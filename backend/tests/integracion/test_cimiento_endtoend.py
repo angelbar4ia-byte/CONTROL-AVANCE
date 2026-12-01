@@ -10,15 +10,11 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-<<<<<<< HEAD
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
-=======
 from obractrl.domain.cuantificacion.muro_cimentacion import (
     EntradaMuroDeCimentacion,
     calcular_muro_de_cimentacion,
 )
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
->>>>>>> origin/main
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
