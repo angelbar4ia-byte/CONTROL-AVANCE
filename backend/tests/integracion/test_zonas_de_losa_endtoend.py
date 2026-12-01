@@ -17,7 +17,7 @@ import pytest
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import Escenario, quitar_escala
 
 CUARTO_3 = "POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))"
 CUARTO_4 = "POLYGON((6 -4, 12 -4, 12 0, 6 0, 6 -4))"
@@ -76,9 +76,11 @@ async def test_control_crea_zonas_con_sus_cotas_y_las_lista_con_sus_losas(escena
     assert (D(z3["cota_inferior_m"]), D(z3["cota_superior_m"])) == (D("3.000"), D("3.120"))
     assert D(z4["cota_superior_m"]) == D("4.400")
 
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     lista = (await control.get(f"/api/v1/planos/{plano}/zonas-de-losa")).json()
     assert [z["nombre"] for z in lista["zonas"]] == ["Entrepiso 3.00", "Entrepiso 4.20"]
     assert lista["escala_definida"] is False
+    assert (await control.put(f"/api/v1/planos/{plano}/escala", json={"punto_a": [0, 0], "punto_b": [1, 0], "distancia_m": "1"})).status_code == 200  # se vuelve a calibrar 1:1 para seguir trazando
     assert [x["trazo_id"] for x in lista["zonas"][0]["losas"]] == [l3]
 
     # Varias losas por zona y una subzona con espesor estructural propio.

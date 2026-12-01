@@ -46,6 +46,8 @@ test.describe('Cuantificador · takeoff automático', () => {
       nombre: 'Planta',
       archivo_url: 'e2e/planta.png',
     });
+    // El takeoff propone trazos y no se traza sin escalar primero: 200 px de la imagen son 3 m (1.5 cm por píxel).
+    await llamarApi(request, 'control', 'PUT', `/planos/${plano.id}/escala`, { punto_a: [0, 0], punto_b: [200, 0], distancia_m: '3' });
     const cantidad = async () => {
       const nodos = await llamarApi<{ nodo_id: string; cantidad_medida: string }[]>(
         request,
@@ -108,8 +110,8 @@ test.describe('Cuantificador · takeoff automático', () => {
 
     // --- 3. Al aceptar, miden el área de los dos cuartos ---------------------------------------------------------
     await panel.getByRole('button', { name: 'Aceptar 2' }).click();
-    await expect.poll(cantidad, { timeout: 15_000 }).toBeGreaterThan(130_000);
-    expect(await cantidad()).toBeLessThan(165_000);
+    await expect.poll(cantidad, { timeout: 15_000 }).toBeGreaterThan(29);
+    expect(await cantidad()).toBeLessThan(37.2);
 
     // --- 4. Los muros macizos ----------------------------------------------------------------------------------------
     await page.getByRole('toolbar', { name: 'Funciones' }).getByRole('button', { name: 'Takeoff automático' }).click();

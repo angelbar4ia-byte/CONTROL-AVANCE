@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 
 API = "/api/v1"
 CUARTO = "POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))"  # 24 m²
@@ -108,6 +108,7 @@ async def test_la_zona_nace_maciza_de_entrepiso_y_el_tipo_y_el_uso_se_cambian_si
 
 async def test_la_matriz_mide_los_poligonos_de_la_zona_y_su_subzona(control: httpx.AsyncClient, escenario: Escenario) -> None:
     plano, z = await _zona_con_losas(control, escenario)
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     m = await _matriz(control, z["id"])
     assert m["zona"]["nombre"] == "Entrepiso 3.00" and m["tipo"] == "maciza" and m["escala_definida"] is False
     assert m["area_m2"] == pytest.approx(32.0)

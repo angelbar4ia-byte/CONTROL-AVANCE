@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 from tests.integracion.test_espacios_endtoend import _espacio  # noqa: F401
 from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
     _trazo,
@@ -173,6 +173,7 @@ async def test_las_guias_del_plano_traen_las_bajadas_la_linea_de_pendiente_y_los
 
 async def test_sin_escala_calibrada_el_relleno_con_bajadas_no_da_cantidades_ni_guias(control: httpx.AsyncClient, escenario: Escenario) -> None:
     plano, z = await _zona_con_losas(control, escenario)  # sin calibrar
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     rel = (await control.post(_rellenos(z["id"]), json={"elemento_clave": "REL-AZOTEA"})).json()
     await _bajada(control, rel["id"], plano, "POINT(0 -4)")
     c = await _calculo(control, z["id"])

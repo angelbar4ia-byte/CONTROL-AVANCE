@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -87,6 +87,7 @@ async def test_la_zona_de_cimentacion_usa_el_concreto_td_200_y_su_concepto_se_pr
 async def test_el_cimiento_toma_su_altura_de_las_cotas_y_su_longitud_de_la_linea_y_sigue_a_la_escala(control: httpx.AsyncClient, escenario: Escenario) -> None:
     plano, z = await _zona_de_cimentacion(control, escenario, cota_piso_m="0")
     linea = await _trazo(control, plano, "LINESTRING(0 0, 10 0)")
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     r = await control.post(_cimientos(z["id"]), json={"trazo_id": linea, "cota_desplante_m": -0.8})
     assert r.status_code == 201, r.text
     nuevo = r.json()

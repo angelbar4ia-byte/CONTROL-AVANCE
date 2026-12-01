@@ -188,6 +188,11 @@ class TrazoNoEncontrado(LookupError):
     (§12.4)."""
 
 
+class PlanoSinEscala(ErrorDeCuantificacion):
+    """Se intentó trazar una medida (línea o área) en un plano sin escala calibrada (decisión del usuario, 2026-11-22: no se
+    traza sin escalar primero). Responde 422 con el motivo y la salida: calibrar la escala del plano."""
+
+
 class MedicionNoEncontrada(LookupError):
     """La medición no existe o salió del alcance (RLS): indistinguibles a propósito (§12.4)."""
 
@@ -645,11 +650,13 @@ class RegistrarTrazoConEnlaces:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
+        planos: RepositorioPlanos,
         eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         mediciones: RepositorioMediciones | None = None,
         tramos_de_zona: Callable[[UUID], Awaitable[list[dict[str, Any]] | None]] | None = None,
     ) -> None:
+        self._planos = planos
         self._trazos = trazos
         self._enlaces = enlaces
         self._actividades = actividades
@@ -660,6 +667,20 @@ class RegistrarTrazoConEnlaces:
         self._matrices = matrices
         self._mediciones = mediciones
         self._tramos_de_zona = tramos_de_zona
+
+    async def _exigir_escala(self, cmd: ComandoRegistrarTrazo, tipo: str) -> None:
+        """No se traza sin escalar primero: una línea o un área en un plano sin calibrar miden unidades de plano, no metros.
+
+        Solo el **conteo de piezas** (un punto) no depende de la escala —cuenta, no mide— y se permite siempre. Una forma estampada llega
+        como polígono (en metros) y sí la necesita. Los trazos que ya existen en un plano sin escala no se tocan."""
+        if tipo == "ST_Point":
+            return
+        plano = await self._planos.obtener(cmd.plano_id)
+        if plano is not None and plano.get("escala_m_por_unidad") is None:
+            raise PlanoSinEscala(
+                "Este plano no tiene escala calibrada: calibra la escala (dos puntos de una distancia conocida) antes de trazar. "
+                "Solo el conteo de piezas se puede marcar sin escala."
+            )
 
     async def _con_altura_base(self, trazo_id: UUID, tipo: str, conversion: dict[str, Any]) -> dict[str, Any]:
         """Una conversión NUEVA de una línea que mide por altura y no trae la suya (ni partes) nace con la altura de la zona de losa
@@ -714,6 +735,7 @@ class RegistrarTrazoConEnlaces:
         # El grosor es de una línea y la forma de un polígono: en otra geometría no
         # significan nada y se rechazan en vez de guardarse callados.
         tipo = await self._trazos.tipo_de_geometria(cmd.geometria_wkt)
+        await self._exigir_escala(cmd, tipo)
         if (cmd.grosor_m is not None or cmd.alineacion is not None) and tipo != "ST_LineString":
             raise ErrorDeCuantificacion("El grosor y la alineación son de una línea (un muro).")
         if (cmd.grosor_m is None) != (cmd.alineacion is None):

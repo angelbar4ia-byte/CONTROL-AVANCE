@@ -17,7 +17,8 @@ import {
   useCambiarAbanicosApiV1EscalerasDeZonaEscaleraIdAbanicosPut,
   useCambiarDescansosApiV1EscalerasDeZonaEscaleraIdDescansosPut,
 } from '@/api/generado/escaleras/escaleras';
-import type { AbanicoDeLaPeticion, DescansoDeLaPeticion, EscaleraDeLaZonaCalculada } from '@/api/generado/modelo';
+import { useTrazosDePlanoApiV1PlanosPlanoIdTrazosGet } from '@/api/generado/cuantificacion/cuantificacion';
+import type { AbanicoDeLaPeticion, DescansoDeLaPeticion, EscaleraDeLaZonaCalculada, TrazosDePlanoRespuesta, ZonaDeLosa } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -52,11 +53,63 @@ const NOMBRE_DEL_ORIGEN_DEL_DESCANSO: Record<string, string> = {
 };
 
 interface Comun {
+  /** El plano de la zona: de él salen los polígonos que pueden dar el área de un descanso. */
+  readonly planoId?: string;
+  /** Las zonas del plano: una losa de ellas no puede ser además un descanso (se contaría dos veces). */
+  readonly zonas?: readonly ZonaDeLosa[];
   readonly e: EscaleraDeLaZonaCalculada;
   readonly numero: number;
   readonly puedeEditar: boolean;
   readonly onCambio: (aviso: string) => void;
   readonly onError: (mensaje: string) => void;
+}
+
+/** Un polígono del plano que podría dar el área de un descanso. */
+export interface PoligonoCandidato {
+  readonly id: string;
+  readonly nombre: string;
+}
+
+/**
+ * Los polígonos del plano que sirven de descanso: no es un hueco (los huecos no vienen como trazos), no es una propuesta sin revisar, no es una losa de una zona
+ * (contaría en la losa y en el descanso) y no lo usa ya otro descanso de esta escalera. Que lo use el descanso de OTRA escalera lo comprueba el servidor al guardar.
+ */
+export function poligonosParaDescanso(trazos: TrazosDePlanoRespuesta | undefined, zonas: readonly ZonaDeLosa[], usados: readonly string[]): PoligonoCandidato[] {
+  const deLosa = new Set(zonas.flatMap((z) => z.losas.map((l) => l.trazo_id)));
+  let n = 0;
+  const salida: PoligonoCandidato[] = [];
+  for (const f of trazos?.features ?? []) {
+    const tipo = String(f.geometry.type);
+    if (tipo !== 'Polygon' && tipo !== 'MultiPolygon') continue;
+    n += 1;
+    const id = String(f.properties.trazo_id);
+    if (f.properties.propuesta || f.properties.losa_zona_id || deLosa.has(id) || usados.includes(id)) continue;
+    salida.push({ id, nombre: `Polígono ${n} (${id.slice(0, 8)})` });
+  }
+  return salida;
+}
+
+/** El cuerpo del `PUT` de descansos con este polígono asignado a la posición dada: conserva los demás descansos de la escalera tal como están guardados. */
+export function descansosConPoligono(e: EscaleraDeLaZonaCalculada, posicion: number, giro: 0 | 90 | 180, trazoId: string): DescansoDeLaPeticion[] {
+  const propio = (e.descansos ?? []).find((d) => d.posicion === posicion);
+  const guardados: DescansoDeLaPeticion[] = (e.descansos ?? [])
+    .filter((d) => d.posicion !== posicion)
+    .map((d) => ({
+      posicion: d.posicion,
+      giro_grados: d.giro_grados as DescansoDeLaPeticion['giro_grados'],
+      ...(d.largo_m != null ? { largo_m: d.largo_m } : {}),
+      ...(d.ancho_m != null ? { ancho_m: d.ancho_m } : {}),
+      ...(d.espesor_m != null ? { espesor_m: d.espesor_m } : {}),
+      ...(d.trazo_id ? { trazo_id: d.trazo_id } : {}),
+    }));
+  // Un descanso que ya existe en esa posición conserva su giro y su espesor; las medidas propias se sueltan: el polígono manda sobre largo × ancho.
+  guardados.push({
+    posicion,
+    giro_grados: (propio ? propio.giro_grados : giro) as DescansoDeLaPeticion['giro_grados'],
+    ...(propio?.espesor_m != null ? { espesor_m: propio.espesor_m } : {}),
+    trazo_id: trazoId,
+  });
+  return guardados.sort((a, b) => a.posicion - b.posicion);
 }
 
 // ── Descansos ───────────────────────────────────────────────────────────────────────────────────────
@@ -72,14 +125,15 @@ interface BorradorDeDescanso {
 
 const texto = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
 
-export function DescansosDeLaEscalera({ e, numero, puedeEditar, onCambio, onError }: Comun) {
+export function DescansosDeLaEscalera({ e, numero, puedeEditar, onCambio, onError, planoId, zonas }: Comun) {
   // Al guardar, el servidor devuelve las filas y el panel cambia de `key`: el borrador vuelve a salir de lo guardado.
   const llave = JSON.stringify((e.descansos ?? []).map((d) => [d.id, d.posicion, d.giro_grados, d.largo_m, d.ancho_m, d.espesor_m, d.trazo_id]));
   const rampas = e.calculo?.parametros.rampas ?? 1;
-  return <CuerpoDeLosDescansos key={`${llave}-${rampas}`} e={e} numero={numero} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} rampas={rampas} />;
+  return <CuerpoDeLosDescansos key={`${llave}-${rampas}`} e={e} numero={numero} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} rampas={rampas} planoId={planoId} zonas={zonas} />;
 }
 
-function CuerpoDeLosDescansos({ e, numero, puedeEditar, onCambio, onError, rampas }: Comun & { readonly rampas: number }) {
+function CuerpoDeLosDescansos({ e, numero, puedeEditar, onCambio, onError, rampas, planoId = '', zonas = [] }: Comun & { readonly rampas: number }) {
+  const trazosDelPlano = useTrazosDePlanoApiV1PlanosPlanoIdTrazosGet(planoId, { query: { enabled: planoId !== '' && puedeEditar } });
   const cambiar = useCambiarDescansosApiV1EscalerasDeZonaEscaleraIdDescansosPut<ErrorApi>();
   const [filas, setFilas] = useState<BorradorDeDescanso[]>(() =>
     (e.descansos ?? []).map((d) => ({
@@ -87,6 +141,11 @@ function CuerpoDeLosDescansos({ e, numero, puedeEditar, onCambio, onError, rampa
     })),
   );
   const detalle = e.calculo?.geometria.descansos_detalle ?? [];
+  const candidatos = poligonosParaDescanso(
+    trazosDelPlano.data,
+    zonas,
+    filas.flatMap((f) => (f.trazo ? [f.trazo] : [])),
+  );
   const libres = Array.from({ length: Math.max(rampas - 1, 0) }, (_, i) => i + 1).filter((p) => !filas.some((f) => f.posicion === String(p)));
 
   function cambiarFila(i: number, parte: Partial<BorradorDeDescanso>) {
@@ -167,6 +226,31 @@ function CuerpoDeLosDescansos({ e, numero, puedeEditar, onCambio, onError, rampa
                   <input className="input" inputMode="decimal" aria-label={nombre('Espesor')} disabled={!puedeEditar} placeholder="el de la escalera" value={f.espesor} onChange={(x) => cambiarFila(i, { espesor: x.target.value })} />
                 </label>
                 {f.trazo && <span className="badge badge--outline">área de un polígono del plano</span>}
+                {puedeEditar && f.trazo && (
+                  <button type="button" className="btn btn--sm" aria-label={`Dejar de usar el polígono del descanso ${n} de la escalera ${numero}`} onClick={() => cambiarFila(i, { trazo: null })}>
+                    Dejar de usar el polígono
+                  </button>
+                )}
+                {puedeEditar && !f.trazo && (
+                  <label className="mct__campo">
+                    Usar polígono del plano
+                    <select
+                      className="input"
+                      aria-label={nombre('Polígono del plano')}
+                      value=""
+                      onChange={(x) => {
+                        if (x.target.value !== '') cambiarFila(i, { trazo: x.target.value, largo: '', ancho: '' });
+                      }}
+                    >
+                      <option value="">{candidatos.length === 0 ? 'No hay polígonos libres' : 'Elegir un polígono…'}</option>
+                      {candidatos.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 {puedeEditar && (
                   <button type="button" className="btn btn--sm" aria-label={`Quitar el descanso ${n} de la escalera ${numero}`} onClick={() => setFilas((previas) => previas.filter((_, j) => j !== i))}>
                     Quitar

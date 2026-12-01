@@ -63,6 +63,7 @@ _RECTANGULO_4X3 = "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))"
 
 def _caso_uso_registrar_trazo(sesion) -> RegistrarTrazoConEnlaces:
     return RegistrarTrazoConEnlaces(
+        planos=RepositorioPlanosSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         actividades=RepositorioActividadesSQL(sesion),

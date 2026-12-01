@@ -253,7 +253,7 @@ test.describe('Cuantificador · pantalla de trabajo', () => {
     await expect(page.getByTestId('etiquetas')).toBeVisible();
     // Solo se numeran las piezas de la herramienta Punto (aquí, el castillo): los vértices no.
     await expect(page.getByTestId('etiquetas').getByTestId('punto-numerado')).toHaveCount(1);
-    await expect(page.getByTestId('etiquetas').locator('.visor__etiqueta--area').first()).toContainText('u²');
+    await expect(page.getByTestId('etiquetas').locator('.visor__etiqueta--area').first()).toContainText('m2');
     await page.getByRole('button', { name: 'Cota', exact: true }).click();
     await expect(page.getByTestId('cotas')).toBeVisible();
     await page.getByRole('button', { name: 'Cuadro de datos', exact: true }).click();

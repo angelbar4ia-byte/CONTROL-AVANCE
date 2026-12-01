@@ -30,7 +30,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 
 
 def _cliente(contexto: ContextoSesion) -> httpx.AsyncClient:
@@ -120,16 +120,62 @@ def _calibrar(cliente: httpx.AsyncClient, plano_id: str, metros: str, hasta: lis
     )
 
 
-async def test_sin_calibrar_la_medida_es_la_del_plano_y_lo_avisa(
+async def test_un_plano_de_prueba_nace_calibrado_1_a_1(
+    escenario: Escenario, residente: httpx.AsyncClient
+) -> None:
+    """Fuera del gate, los planos de las pruebas nacen calibrados 1:1 (conftest): las cantidades son las del plano."""
+    plano_id = await _plano(residente, escenario)
+    await _trazo(residente, escenario, plano_id, "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))", "area")
+    assert await _medida(residente, escenario) == 12
+    [plano] = (await residente.get(f"/api/v1/obras/{escenario.obra_id}/planos")).json()
+    assert Decimal(plano["escala_m_por_unidad"]) == 1
+
+
+@pytest.mark.sin_escala
+async def test_no_se_traza_una_medida_sin_escalar_primero(
+    escenario: Escenario, residente: httpx.AsyncClient
+) -> None:
+    """Decisión del usuario: NO se permiten trazos sin escalar primero. Un área o una línea en un plano sin escala es 422 con el
+    motivo y no se guarda nada; el conteo de piezas (un punto) no mide y pasa."""
+    plano_id = await _plano(residente, escenario)
+    [plano] = (await residente.get(f"/api/v1/obras/{escenario.obra_id}/planos")).json()
+    assert plano["escala_m_por_unidad"] is None
+
+    for wkt in ("POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))", "LINESTRING(0 0, 3 4)"):
+        r = await residente.post(
+            f"/api/v1/planos/{plano_id}/trazos", json={"version_plano": 1, "fuente": "pdf", "geometria_wkt": wkt, "enlaces": []}
+        )
+        assert r.status_code == 422, r.text
+        assert "escala" in r.text
+    assert (await residente.get(f"/api/v1/planos/{plano_id}/trazos")).json()["features"] == []
+
+    conteo = await _trazo(residente, escenario, plano_id, "POINT(1 1)", "conteo")
+    assert conteo["trazo_id"]
+    assert await _medida(residente, escenario) == 1
+
+    # Calibrar abre el trazo de medidas.
+    assert (await _calibrar(residente, plano_id, "8")).status_code == 200
+    await _trazo(residente, escenario, plano_id, "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))", "area")
+    assert await _medida(residente, escenario) == 49
+
+
+@pytest.mark.sin_escala
+async def test_proponer_areas_sin_escala_se_rechaza_pero_el_conteo_no(
     escenario: Escenario, residente: httpx.AsyncClient
 ) -> None:
     plano_id = await _plano(residente, escenario)
-    await _trazo(residente, escenario, plano_id, "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))", "area")
-
-    assert await _medida(residente, escenario) == 12
-    [plano] = (await residente.get(f"/api/v1/obras/{escenario.obra_id}/planos")).json()
-    assert plano["escala_m_por_unidad"] is None
-    assert plano["escala_referencia"] is None
+    base = {"actividad_id": str(escenario.actividad_id), "origen": "takeoff"}
+    area = await residente.post(
+        f"/api/v1/planos/{plano_id}/propuestas",
+        json={**base, "medida": "area", "propuestas": [{"wkt": "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))", "confianza": "0.9"}]},
+    )
+    assert area.status_code == 422, area.text
+    assert "escala" in area.text
+    conteo = await residente.post(
+        f"/api/v1/planos/{plano_id}/propuestas",
+        json={**base, "origen": "conteo_auto", "medida": "conteo", "propuestas": [{"wkt": "POINT(1 1)", "confianza": "0.9"}]},
+    )
+    assert conteo.status_code == 201, conteo.text
 
 
 async def test_el_area_escala_con_el_cuadrado_y_se_recalcula_lo_que_alimenta(
@@ -200,6 +246,7 @@ async def test_una_calibracion_invalida_se_rechaza_y_no_escribe(
 ) -> None:
     plano_id = await _plano(residente, escenario)
     await _trazo(residente, escenario, plano_id, "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))", "area")
+    await quitar_escala(plano_id)  # datos viejos: un plano con trazos y sin escala
 
     # Dos puntos iguales, distancia cero y una escala implausible (metros por
     # centímetros): ninguna se acepta.
@@ -212,6 +259,7 @@ async def test_una_calibracion_invalida_se_rechaza_y_no_escribe(
     assert plano["escala_m_por_unidad"] is None
 
 
+@pytest.mark.sin_escala
 async def test_otra_organizacion_no_ve_ni_calibra(
     escenario: Escenario, residente: httpx.AsyncClient, ajeno: httpx.AsyncClient
 ) -> None:

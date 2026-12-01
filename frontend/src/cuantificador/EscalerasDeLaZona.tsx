@@ -430,7 +430,7 @@ function FilaDeLaEscalera({
           </tbody>
         </table>
       )}
-      <DescansosDeLaEscalera e={e} numero={numero} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
+      <DescansosDeLaEscalera e={e} numero={numero} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} planoId={zona.plano_id} zonas={[zona, ...otras]} />
       <AbanicosDeLaEscalera e={e} numero={numero} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
       {e.conciliacion && (
         <div data-testid="conciliacion-de-la-escalera" data-concepto-conciliado={e.conciliacion.concepto.clave}>

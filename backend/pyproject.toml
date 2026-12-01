@@ -64,6 +64,7 @@ pythonpath = ["src", "."]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 addopts = "-q --strict-markers"
+markers = ["sin_escala: el plano de la prueba nace SIN escala calibrada (el gate de escala no deja trazar medidas en él)"]
 
 # ---------------------------------------------------------------------
 [tool.ruff]

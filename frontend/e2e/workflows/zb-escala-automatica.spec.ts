@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
 
 /**
  * Escala automática (Fase 2): la hoja de un PDF dice «ESC. 1:50».
@@ -40,10 +40,8 @@ test.describe('Cuantificador · escala automática', () => {
       residente_id: usuarios.find((u) => u.nombre === 'Rosa Residente')!.id,
       clave,
     });
-    const pdf = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, {
-      nombre: 'Con escala',
-      archivo_url: 'e2e/escala.pdf',
-    });
+    // Un plano que nace SIN escala (como de verdad): la propuesta de la hoja es lo que lo calibra.
+    const pdf = await crearPlanoSinEscala(request, obra.id, { nombre: 'Con escala', archivo_url: 'e2e/escala.pdf' });
     const dwg = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Sin PDF',
       archivo_url: 'e2e/sin-pdf.dwg',

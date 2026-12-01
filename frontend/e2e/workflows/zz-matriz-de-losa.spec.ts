@@ -69,11 +69,10 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');
 
-    // La matriz mide los dos polígonos de la zona: 24 m² y la subzona de 8 m² de 20 cm; sin escala calibrada, 1 unidad = 1 m.
+    // La matriz mide los dos polígonos de la zona: 24 m² y la subzona de 8 m² de 20 cm; el plano de prueba nace calibrado 1:1 (1 unidad = 1 m).
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('Área 32.00 m²');
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('CON-00003'); // entrepiso
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('cimbra 32.00 m²');
-    await expect(matriz.getByText(/no tiene escala calibrada/).first()).toBeVisible();
     await expect(matriz.locator('[data-concepto="EJ-800"]')).toBeVisible(); // el concepto de la losa por m² (provisional)
     await expect(matriz.getByTestId('matriz-sin-mano-de-obra')).toContainText('Sin precios');
 

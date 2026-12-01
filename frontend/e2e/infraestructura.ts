@@ -206,7 +206,26 @@ export async function llamarApi<T = unknown>(
   ).toBeTruthy();
   // Un 204 no trae cuerpo.
   const texto = await respuesta.text();
-  return (texto ? JSON.parse(texto) : undefined) as T;
+  const resultado = (texto ? JSON.parse(texto) : undefined) as T;
+  // Un plano nace sin escala y NO se puede trazar sin escalar primero (gate de escala): los planos que arman los specs nacen calibrados 1:1
+  // (1 unidad de plano = 1 m), así sus cantidades siguen siendo las de siempre. Para probar el gate, `crearPlanoSinEscala`.
+  if (metodo === 'POST' && /^\/obras\/[^/]+\/planos$/.test(ruta) && (resultado as { id?: string } | undefined)?.id) {
+    await calibrarUnoAUno(request, (resultado as { id: string }).id);
+  }
+  return resultado;
+}
+
+/** Calibra un plano 1:1: dos puntos a una unidad de plano de distancia valen un metro. */
+export async function calibrarUnoAUno(request: APIRequestContext, planoId: string): Promise<void> {
+  const r = await solicitarApi(request, 'control', 'PUT', `/planos/${planoId}/escala`, { punto_a: [0, 0], punto_b: [1, 0], distancia_m: '1' });
+  expect(r.ok(), `calibrar el plano ${planoId}: ${r.status()} ${await r.text()}`).toBeTruthy();
+}
+
+/** Un plano SIN escala (como nace de verdad): el gate de escala no deja trazar en él hasta calibrarlo. */
+export async function crearPlanoSinEscala(request: APIRequestContext, obraId: string, cuerpo: { nombre: string; archivo_url: string; version?: number }): Promise<{ id: string }> {
+  const respuesta = await solicitarApi(request, 'control', 'POST', `/obras/${obraId}/planos`, cuerpo);
+  expect(respuesta.ok(), `POST plano sin escala: ${respuesta.status()} ${await respuesta.text()}`).toBeTruthy();
+  return (await respuesta.json()) as { id: string };
 }
 
 /** Id de la actividad de un concepto en una obra, por sus claves (las de la semilla). */
@@ -361,7 +380,8 @@ export async function cajaEstable(
  *   13.0 zz-escalera (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(13.0)`) ·
  *   14.0 zz-cimentacion (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(14.0)`) ·
  *   15.0 zz-relleno-dinamico (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(15.0)`) ·
- *   16.0 zz-escalera-descansos-abanico (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(16.0)`).
+ *   16.0 zz-escalera-descansos-abanico (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(16.0)`) ·
+ *   17.0 zz-gate-escala (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(17.0)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */
