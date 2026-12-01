@@ -18,8 +18,10 @@ from pathlib import Path
 
 from obractrl.domain.cuantificacion.muro_sillar import (
     _COMPOSICION_DEL_CATALOGO,
+    CLAVE_DE_CANTERA_ROSA,
     CLAVE_DEL_ELEMENTO,
     CLAVE_PIEZA,
+    CLAVE_PIEZA_DE_CANTERA,
     ELEMENTOS_DE_SILLAR,
 )
 
@@ -75,6 +77,18 @@ def main(carpeta: Path) -> int:
             errores.append(f"{CLAVE_DEL_ELEMENTO}: la descripción del módulo no abre la del catálogo: {matriz[2]!r}")
         if matriz[3].strip().lower() != "m2":
             errores.append(f"{CLAVE_DEL_ELEMENTO}: la unidad del módulo es m2 y el CSV trae {matriz[3]!r}")
+
+    # Cantera rosa (EJ-840): la pieza existe con las medidas del módulo y el concepto NO está en el catálogo (es nuevo y propuesto: no se asume EST-02080).
+    cantera = ELEMENTOS_DE_SILLAR[CLAVE_DE_CANTERA_ROSA]
+    pieza_c = next((f for f in materiales if len(f) > 4 and f[1] == CLAVE_PIEZA_DE_CANTERA), None)
+    medidas_c = f"{cantera.largo_cm:g}X{cantera.alto_cm:g}X{cantera.espesor_cm:g}"
+    if pieza_c is None or "SILLAR ROSA" not in pieza_c[2].upper() or medidas_c not in pieza_c[2].upper().replace(" ", "") or pieza_c[4].strip() != "PZ":
+        errores.append(f"{CLAVE_PIEZA_DE_CANTERA}: el módulo dice «SILLAR ROSA {medidas_c}» en PZ y el CSV trae {pieza_c[:5] if pieza_c else 'nada'}")
+    if any(len(f) > 4 and f[1] == CLAVE_DE_CANTERA_ROSA for f in matrices):
+        errores.append(f"{CLAVE_DE_CANTERA_ROSA}: ya existe en CATALOGO_DE_MATRICES; el concepto dejó de ser provisional y hay que ligarlo")
+    gris = next((f for f in matrices if len(f) > 4 and f[1] == "EST-02080"), None)
+    if gris is None or "cantera gris" not in gris[2].lower():
+        errores.append("EST-02080: el módulo dice que el catálogo lo llama «sillar de cantera gris» (por eso no se asume cantera rosa) y el CSV trae otra cosa")
 
     for m in errores:
         print("DIFERENCIA", m)

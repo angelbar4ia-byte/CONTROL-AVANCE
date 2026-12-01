@@ -1,5 +1,6 @@
 /**
- * La tarjeta del muro de sillar amarillo de 19 cm (BAP-01010; biblioteca › Muros › Muros de sillar). Como las demás, **no calcula nada**: cada
+ * La tarjeta de los muros de sillar de la biblioteca: el sillar amarillo de 19 cm (BAP-01010; Muros › Muros de sillar) y la cantera rosa de 20 cm (EJ-840; Muros ›
+ * Muros de cantera rosa, concepto NUEVO PROPUESTO: clave provisional, sin destajo ni precio, a autorizar por Control de obra). Como las demás, **no calcula nada**: cada
  * cambio se manda al servidor (`/biblioteca-de-elementos/sillar/{clave}/calcular`) y se dibuja lo que responde.
  *
  * Muestra la pieza real del catálogo (PET-00008, 19 × 25 × 45 cm, a hilo), las piezas y la mezcla por m², el concepto que lo paga (BAP-01010, el
@@ -15,6 +16,7 @@ import {
   useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost as useAutorizarPropuesta,
   useCalcularSillarApiV1BibliotecaDeElementosSillarClaveCalcularPost as useCalcularSillar,
   useDefinicionDelSillarApiV1BibliotecaDeElementosSillarClaveGet as useDefinicion,
+  useProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost as useProponerConceptoNuevo,
   useProponerActualizacionDeApuDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasActualizarApuPost as useProponerApu,
   usePropuestasDeSillarApiV1BibliotecaDeElementosSillarClavePropuestasGet as usePropuestas,
   useRechazarPropuestaApiV1PropuestasDeEstructuraPropuestaIdRechazarPost as useRechazarPropuesta,
@@ -57,6 +59,7 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
   const calcular = useCalcularSillar<ErrorApi>();
   const propuestas = usePropuestas(clave);
   const proponerApu = useProponerApu<ErrorApi>();
+  const proponerConcepto = useProponerConceptoNuevo<ErrorApi>();
   const autorizar = useAutorizarPropuesta<ErrorApi>();
   const rechazar = useRechazarPropuesta<ErrorApi>();
   const d = definicion.data;
@@ -130,6 +133,9 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
   const lista = propuestas.data ?? [];
   const pendientes = lista.filter((p) => p.estado === 'pendiente');
   const concepto = d.conceptos[0];
+  const nuevo = concepto ? !concepto.en_catalogo : false;
+  const conceptoClave = concepto?.clave ?? clave;
+  const nombreDeLaPieza = d.subcategoria.clave === 'cantera_rosa' ? 'Cantera rosa' : 'Sillar';
   const hayDiferencias = (calculo?.conciliacion ?? []).some((c) => (c.resumen['≈'] ?? 0) + (c.resumen['≠'] ?? 0) > 0);
   // La versión propuesta de cada insumo: la autorizada gana a la pendiente.
   const propuestaDe = (insumo: string) => {
@@ -154,8 +160,8 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
             {d.categoria.nombre} › {d.subcategoria.nombre} · se mide por {d.se_mide_por} · espesor real {num(d.espesor_real_cm, 1)} cm
           </div>
         </div>
-        <span className="badge badge--outline" data-testid="sillar-concepto">
-          {concepto?.clave ?? clave} · del catálogo
+        <span className={nuevo ? 'badge badge--warn' : 'badge badge--outline'} data-testid="sillar-concepto">
+          {conceptoClave} · {nuevo ? 'propuesto' : 'del catálogo'}
         </span>
       </header>
 
@@ -197,7 +203,7 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
         <>
           <section className="mct__resumen" aria-label="Resultado">
             <span className="chip" data-testid="sillar-piezas">
-              Sillar <b>{num(calculo.piezas.por_unidad, 2)} pza</b> por {calculo.unidad}
+              {nombreDeLaPieza} <b>{num(calculo.piezas.por_unidad, 2)} pza</b> por {calculo.unidad}
             </span>
             <span className="chip" data-testid="sillar-mezcla">
               Mezcla 1:4 <b>{num(calculo.mezcla.por_unidad, 4)} m³</b> por {calculo.unidad}
@@ -218,10 +224,13 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
             <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <span className="mono">{calculo.concepto.clave}</span>
               <span className="text-sm">{calculo.concepto.descripcion}</span>
-              <span className="badge badge--ok">Matriz del catálogo</span>
+              {nuevo ? <span className="badge badge--warn">Concepto propuesto · clave provisional</span> : <span className="badge badge--ok">Matriz del catálogo</span>}
             </div>
             <p className="text-mute text-xs">
-              El elemento se liga al concepto que el catálogo ya tiene (regla F7): no se propone un concepto nuevo ni se inventan precios. {calculo.mano_de_obra.nota}
+              {nuevo
+                ? 'El catálogo no trae este concepto: es nuevo y propuesto (regla F7), sin destajo ni precio, y lo autoriza Control de obra. '
+                : 'El elemento se liga al concepto que el catálogo ya tiene (regla F7): no se propone un concepto nuevo ni se inventan precios. '}
+              {calculo.mano_de_obra.nota}
             </p>
           </section>
 
@@ -275,9 +284,14 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
           <section className="mct__bloque" aria-label="Conciliación con el catálogo">
             <h3>Conciliación con el catálogo</h3>
             <p className="text-mute text-xs">
-              = hasta 3 %, ≈ hasta 8 %, ≠ más de 8 %. Lo que el catálogo trae distinto se muestra: no se edita; si hace falta se propone como nueva versión de
-              BAP-01010. La mano de obra y el destajo no se calculan.
+              = hasta 3 %, ≈ hasta 8 %, ≠ más de 8 %. Lo que el catálogo trae distinto se muestra: no se edita; si hace falta se propone como nueva versión de{' '}
+              {conceptoClave}. La mano de obra y el destajo no se calculan.
             </p>
+            {calculo.conciliacion.length === 0 && (
+              <p className="text-sm" data-testid="sillar-sin-conciliacion">
+                {conceptoClave} es un concepto propuesto: no hay composición del catálogo con la que conciliar.
+              </p>
+            )}
             {calculo.conciliacion.map((c) => (
               <div key={c.concepto.clave} className="mct__bloque" data-conciliacion={c.concepto.clave}>
                 <div>
@@ -349,7 +363,7 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
         <h3>Versiones propuestas del catálogo</h3>
         <p className="text-mute text-xs">
           Costos propone y solo Control de obra autoriza; cada autorización crea la versión siguiente del concepto. El catálogo no se edita y no se inventan
-          precios ni destajos.
+          precios ni destajos.{nuevo ? ' El concepto nuevo nace como propuesta con clave provisional.' : ''}
         </p>
         {lista.length === 0 && <p className="text-sm">Este elemento no tiene propuestas.</p>}
         {lista.map((p) => (
@@ -361,7 +375,7 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
                 {p.version ? ` · versión ${p.version}` : ''}
               </span>
               <span className="text-mute text-xs">
-                Nueva versión · propuso {p.propuso_nombre ?? '—'} ({ROL[p.propuso_rol ?? ''] ?? '—'})
+                {p.clase === 'concepto_nuevo' ? 'Concepto nuevo' : 'Nueva versión'} · propuso {p.propuso_nombre ?? '—'} ({ROL[p.propuso_rol ?? ''] ?? '—'})
               </span>
             </div>
             <div className="text-sm">{p.resumen}</div>
@@ -404,7 +418,24 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
         ))}
         {puedeProponer && (
           <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            {peticion !== null && (
+            {nuevo && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={proponerConcepto.isPending}
+                onClick={() =>
+                  void correr(async () => {
+                    const r = await proponerConcepto.mutateAsync({ clave });
+                    return r.creadas.length === 0
+                      ? 'No hay un concepto nuevo que proponer (ya hay uno vigente).'
+                      : `Concepto nuevo ${conceptoClave} propuesto: espera la autorización de Control de obra.`;
+                  })
+                }
+              >
+                Proponer el concepto nuevo {conceptoClave}
+              </button>
+            )}
+            {!nuevo && peticion !== null && (
               <button
                 type="button"
                 className="btn btn--sm"
@@ -415,7 +446,7 @@ export function TarjetaMuroSillar({ clave, obraId = '' }: Props) {
                     const r = await proponerApu.mutateAsync({ clave, data: peticion });
                     return r.creadas.length === 0
                       ? 'No hay una versión nueva que proponer (ya hay una vigente).'
-                      : 'Versión de BAP-01010 propuesta: espera la autorización de Control de obra.';
+                      : `Versión de ${conceptoClave} propuesta: espera la autorización de Control de obra.`;
                   })
                 }
               >

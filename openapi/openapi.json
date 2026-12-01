@@ -15462,7 +15462,7 @@
         "tags": [
           "biblioteca de elementos"
         ],
-        "summary": "La ficha del muro de sillar amarillo de la biblioteca (pieza 19×25×45, concepto BAP-01010, supuestos y pendientes)",
+        "summary": "La ficha de un muro de sillar de la biblioteca: sillar amarillo BAP-01010 o cantera rosa EJ-840 (pieza, concepto, supuestos y pendientes)",
         "operationId": "definicion_del_sillar_api_v1_biblioteca_de_elementos_sillar__clave__get",
         "parameters": [
           {
@@ -15507,7 +15507,7 @@
         "tags": [
           "biblioteca de elementos"
         ],
-        "summary": "Calcula el muro de sillar amarillo por m², lo contrasta con BAP-01010 y dice qué drivers leyó (solo cálculo)",
+        "summary": "Calcula el muro de sillar (amarillo o cantera rosa) por m², lo contrasta con el catálogo si tiene composición y dice qué drivers leyó (solo cálculo)",
         "operationId": "calcular_sillar_api_v1_biblioteca_de_elementos_sillar__clave__calcular_post",
         "parameters": [
           {
@@ -15600,6 +15600,52 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/sillar/{clave}/propuestas/concepto-nuevo": {
+      "post": {
+        "tags": [
+          "biblioteca de elementos"
+        ],
+        "summary": "Proponer el concepto nuevo de la cantera rosa (EJ-840, clave provisional, sin destajo ni precio); el sillar amarillo ya tiene BAP-01010",
+        "operationId": "proponer_concepto_nuevo_del_sillar_api_v1_biblioteca_de_elementos_sillar__clave__propuestas_concepto_nuevo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de sillar con esa clave."
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "422": {
+            "description": "El elemento ya está en el catálogo."
           }
         }
       }
@@ -34129,7 +34175,7 @@
               }
             ],
             "title": "Cota Corona M",
-            "description": "Cota de la corona; sin ella vale el piso de la zona."
+            "description": "Cota de la corona; sin ella vale el arranque de la cadena de desplante (piso de la zona − peralte de la cadena, 20 cm). Una cota tecleada manda."
           },
           "caras": {
             "type": "integer",
@@ -54458,7 +54504,7 @@
               }
             ],
             "title": "Concepto",
-            "description": "El concepto del catálogo que cubre el material (tabique rojo → EST-02010, sillar amarillo → BAP-01010). `null` = no hay concepto, por capturar (block hueco, cantera rosa): una plantilla con ese material no se puede validar."
+            "description": "El concepto del catálogo que cubre el material (tabique rojo → EST-02010, sillar amarillo → BAP-01010). `null` = no hay concepto, por capturar (block hueco): una plantilla con ese material no se puede validar."
           }
         },
         "type": "object",
@@ -57582,9 +57628,11 @@
             "type": "string",
             "enum": [
               "explicita",
+              "cadena_de_desplante",
               "zona"
             ],
-            "title": "Corona"
+            "title": "Corona",
+            "description": "`cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato."
           }
         },
         "type": "object",
