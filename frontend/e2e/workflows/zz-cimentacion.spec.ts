@@ -4,8 +4,8 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * La cimentación de la Fase 4b: el uso «cimentación» de la losa y el muro de cimentación con cotas de desplante, en el panel de zonas del plano.
  *
  *  1. Control de obra pone la zona en uso «cimentación»: la matriz usa el concreto CON-00001 (TD 200) y el concepto nuevo propuesto EJ-802, sin cimbra por m².
- *  2. Un cimiento (muro de cimentación de piedra medido con una línea del plano) toma su altura de las cotas: desplante −0.80 m y corona en el piso de la zona (0.00) son 0.80 m
- *     de altura y 5.32 m³ en 10 m (concepto MCT-01011 del catálogo). Se cambia el desplante a un punto de nivel exterior, se corona a mano, se ponen dos caras y dentellón, se
+ *  2. Un cimiento (muro de cimentación de piedra medido con una línea del plano) toma su altura de las cotas: desplante −0.80 m y corona en el arranque de la cadena de desplante (piso 0.00 − 0.20 = −0.20, C1) son 0.60 m
+ *     de altura y 3.60 m³ en 10 m (concepto MCT-01011 del catálogo). Se cambia el desplante a un punto de nivel exterior, se corona a mano, se ponen dos caras y dentellón, se
  *     asigna a un espacio y se quita. Nada de esto toca la matriz de la losa.
  *  3. Costos lee los cimientos sin poder editarlos. Si la corona queda por debajo del desplante el cimiento dice por qué sin romper el panel.
  *
@@ -79,16 +79,16 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     const cimiento = panel.locator('[data-cimiento-de-la-zona]').first();
     const resumen = cimiento.getByTestId('cimiento-de-la-zona-resumen');
     await expect(resumen).toContainText('Desplante -0.80 m (tecleada)');
-    await expect(resumen).toContainText('altura 0.80 m');
-    await expect(resumen).toContainText('5.320 m³ de MCT-01011'); // 0.532 m³ por metro × 10 m
+    await expect(resumen).toContainText('altura 0.60 m');
+    await expect(resumen).toContainText('3.600 m³ de MCT-01011'); // 0.360 m³ por metro × 10 m (corona −0.20, C1)
     await expect(cimiento.getByText(/MCT-01011 · del catálogo/)).toBeVisible();
 
-    // El desplante de un punto de nivel exterior (-1.20 m): altura 1.20 m; con corona a mano, dos caras y dentellón el volumen cambia.
+    // El desplante de un punto de nivel exterior (-1.20 m): altura 1.00 m con la corona de la cadena (−0.20); con corona a mano, dos caras y dentellón el volumen cambia.
     await cimiento.getByLabel('Cota de desplante del cimiento 1').fill('');
     await cimiento.getByLabel('Punto de nivel del cimiento 1').selectOption(punto);
     await cimiento.getByRole('button', { name: 'Guardar el cimiento 1' }).click();
     await expect(resumen).toContainText('Desplante -1.20 m (de un punto de nivel exterior)');
-    await expect(resumen).toContainText('altura 1.20 m');
+    await expect(resumen).toContainText('altura 1.00 m');
     await cimiento.getByLabel('Cota de la corona del cimiento 1').fill('0.80');
     await cimiento.getByLabel('Caras del cimiento 1').selectOption('2');
     await cimiento.getByRole('button', { name: 'Guardar el cimiento 1' }).click();
