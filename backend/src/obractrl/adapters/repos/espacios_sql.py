@@ -15,6 +15,10 @@ __all__ = ["RepositorioEspaciosSQL"]
 
 _SELECCION = """
     select e.id, e.obra_id, e.nombre, e.tipo, e.nivel_id, e.area_m2, e.orden,
+           e.herencia, e.origen_id, e.version_origen,
+           (select o.nombre from espacio_prototipo o where o.id = e.origen_id) as origen_nombre,
+           (select o.version from espacio_prototipo o where o.id = e.origen_id) as version_prototipo,
+           coalesce(e.version_origen < (select o.version from espacio_prototipo o where o.id = e.origen_id), false) as desfasado,
            (select count(*) from trazo t where (t.espacio_id = e.id or t.espacio_comparte_id = e.id)
                and geometrytype(t.geometria) = 'LINESTRING' and t.hueco_de is null) as muros,
            (select count(*) from trazo t where t.espacio_id = e.id and t.losa_zona_id is not null) as losas,
@@ -87,6 +91,15 @@ class RepositorioEspaciosSQL:
 
     async def eliminar(self, espacio_id: UUID) -> None:
         # Lo asignado al espacio queda sin espacio (las claves foráneas lo sueltan); sus ramas del árbol vuelven a ser generales.
+        # Una copia desvinculada que se borra anota que la obra no quiere ese espacio base, para que el prototipo no lo vuelva a crear (0149).
+        await self._sesion.execute(
+            text(
+                "insert into espacio_prototipo_omitido (org_id, obra_id, espacio_prototipo_id, motivo) "
+                "select app.current_org_id(), obra_id, origen_id, 'decidido' from espacio where id = :e and origen_id is not null "
+                "on conflict (obra_id, espacio_prototipo_id) do nothing"
+            ),
+            {"e": str(espacio_id)},
+        )
         await self._sesion.execute(text("delete from espacio where id = :e"), {"e": str(espacio_id)})
 
     async def nodos_de_la_obra(self, obra_id: UUID, nodo_ids: list[UUID]) -> list[UUID]:

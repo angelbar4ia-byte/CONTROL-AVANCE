@@ -117,6 +117,21 @@ select :org_id, :'proto_id', :'n_nivel', 'concepto', c.descripcion, 'N-' || c.cl
        row_number() over (order by c.clave)
 from concepto c where c.org_id = :org_id and c.clave like 'E2E-%';
 
+-- Un prototipo aparte para los espacios por prototipo (0149): sus plantillas de espacio se propagan a TODAS las obras del prototipo, así que el spec
+-- `zz-espacios-prototipo` no puede usar CAS-E2E (rompería los demás specs). Mismo árbol: etapa -> nivel -> un concepto.
+insert into prototipo (org_id, proyecto_id, clave, nombre, plantas)
+values (:org_id, :'proyecto_id', 'CAS-ESP-E2E', 'Casa E2E de espacios', 1)
+returning id as proto_esp_id \gset
+insert into prototipo_nodo (org_id, prototipo_id, tipo, nombre, clave, etapa_id, orden)
+values (:org_id, :'proto_esp_id', 'etapa', 'Cimentación', 'N-ETA', :'etapa_id', 1)
+returning id as n_etapa_esp \gset
+insert into prototipo_nodo (org_id, prototipo_id, parent_id, tipo, nombre, clave, nivel_id, orden)
+values (:org_id, :'proto_esp_id', :'n_etapa_esp', 'nivel', 'Planta baja', 'N-NIV', :'nivel_id', 1);
+insert into prototipo_nodo (org_id, prototipo_id, parent_id, tipo, nombre, clave, concepto_id, cantidad, orden)
+select :org_id, :'proto_esp_id', n.id, 'concepto', c.descripcion, 'N-' || c.clave, c.id, 10, 1
+from concepto c, prototipo_nodo n
+where c.org_id = :org_id and c.clave = 'E2E-EXC' and n.prototipo_id = :'proto_esp_id' and n.tipo = 'nivel';
+
 -- Calendario del año en curso y ancla de semana (§3.1). Sin el ancla el sistema
 -- no sabe qué semana es y se niega a numerarlas: la estimación (§11.3 E) lo
 -- dice con «Nadie ha fijado el ancla de semana». Se ancla a la semana que

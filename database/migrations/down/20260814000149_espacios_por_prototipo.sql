@@ -1,0 +1,21 @@
+-- Revierte la 0149: desaparecen las plantillas de espacio por prototipo, las decisiones de herencia y sus avisos. Los espacios de las obras SE CONSERVAN (como propios).
+drop trigger if exists trg_espacio_heredar_al_crear_obra on obra;
+drop trigger if exists trg_espacio_plantilla_borrada on espacio_prototipo;
+drop function if exists app._espacio_heredar_al_crear_obra();
+drop function if exists app._espacio_plantilla_borrada();
+drop function if exists app.espacio_volver_a_heredar(uuid);
+drop function if exists app.espacio_heredar_plantilla(uuid, uuid);
+drop function if exists app.espacio_propagar_prototipo(uuid, boolean);
+drop function if exists app._espacio_sincronizar(uuid, uuid, boolean, boolean, boolean);
+drop function if exists app._espacio_aplicar_ramas(uuid, uuid, uuid, uuid, uuid);
+drop function if exists app._espacio_avisar(uuid, uuid, uuid, text, text);
+drop function if exists app.espacio_nodos_equivalentes(uuid, uuid);
+drop table if exists espacio_aviso;
+drop table if exists espacio_prototipo_omitido;
+drop index if exists ix_espacio_origen;
+drop index if exists ux_espacio_origen;
+alter table espacio drop constraint if exists ck_espacio_herencia;
+alter table espacio drop constraint if exists espacio_origen_id_fkey;
+alter table espacio drop column if exists version_origen, drop column if exists herencia, drop column if exists origen_id;
+drop table if exists espacio_prototipo_nodo;
+drop table if exists espacio_prototipo;

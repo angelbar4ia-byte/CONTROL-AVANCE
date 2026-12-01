@@ -22,6 +22,7 @@ import {
 } from '@/api/generado/espacios/espacios';
 import type { Espacio } from '@/api/generado/modelo';
 
+import { NOMBRE_DE_LA_HERENCIA, herenciaDe } from './herenciaDeEspacios';
 import {
   NOMBRE_DE_TIPO_DE_ESPACIO,
   TIPOS_DE_ESPACIO,
@@ -106,7 +107,10 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
             {e.muros} {e.muros === 1 ? 'muro' : 'muros'} · {e.losas} {e.losas === 1 ? 'losa' : 'losas'} · {e.elementos}{' '}
             {e.elementos === 1 ? 'elemento' : 'elementos'}
           </span>
-          {puedeEditar && (
+          <span className={herenciaDe(e.herencia) === 'hereda' ? 'badge badge--ok' : 'text-mute text-xs'} data-herencia={herenciaDe(e.herencia)}>
+            {NOMBRE_DE_LA_HERENCIA[herenciaDe(e.herencia)]}
+          </span>
+          {puedeEditar && herenciaDe(e.herencia) !== 'hereda' && (
             <button type="button" className="btn btn--sm" aria-label={`Borrar el espacio ${e.nombre}`} onClick={() => void quitar(e)}>
               Borrar
             </button>

@@ -70,6 +70,7 @@ from obractrl.adapters.repos.elementos_parametricos_sql import (
 )
 from obractrl.adapters.repos.ensambles_sql import RepositorioEnsamblesSQL
 from obractrl.adapters.repos.escalera_de_zona_sql import RepositorioEscalerasDeZonaSQL
+from obractrl.adapters.repos.espacios_prototipo_sql import RepositorioEspaciosPrototipoSQL
 from obractrl.adapters.repos.espacios_sql import RepositorioEspaciosSQL
 from obractrl.adapters.repos.especialidades_sql import (
     RepositorioEspecialidadesSQL,
@@ -223,6 +224,10 @@ from obractrl.application.casos_uso.escalera_de_zona import (
     GestionarPropuestasDeEscalera,
 )
 from obractrl.application.casos_uso.espacios import GestionarEspacios
+from obractrl.application.casos_uso.espacios_prototipo import (
+    GestionarEspaciosDePrototipo,
+    HerenciaDeEspacios,
+)
 from obractrl.application.casos_uso.exportar_estimacion import (
     ArmarReporteDeEstimacion,
 )
@@ -543,6 +548,7 @@ __all__ = [
     "GestionarEnlacesDeHojaDep",
     "GestionarEnlacesDeRanuraDep",
     "GestionarEscalerasDep",
+    "GestionarEspaciosDePrototipoDep",
     "GestionarEspaciosDep",
     "GestionarInsumosDeElementoDep",
     "GestionarMatricesDeConceptoDep",
@@ -560,6 +566,7 @@ __all__ = [
     "GestionarRellenosDep",
     "GestionarVanosDep",
     "GestionarZonasDeLosaDep",
+    "HerenciaDeEspaciosDep",
     "IniciarObraDep",
     "InstanciarProgramaObraDep",
     "MarcarParteIndependienteDep",
@@ -1251,6 +1258,21 @@ def obtener_gestionar_espacios(sesion: SesionRLS) -> GestionarEspacios:
     )
 
 
+def obtener_gestionar_espacios_de_prototipo(sesion: SesionRLS) -> GestionarEspaciosDePrototipo:
+    return GestionarEspaciosDePrototipo(
+        plantillas=RepositorioEspaciosPrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
+
+
+def obtener_herencia_de_espacios(sesion: SesionRLS) -> HerenciaDeEspacios:
+    return HerenciaDeEspacios(
+        plantillas=RepositorioEspaciosPrototipoSQL(sesion),
+        espacios=RepositorioEspaciosSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
+    )
+
+
 def obtener_gestionar_propuestas_de_tabique(sesion: SesionRLS) -> GestionarPropuestasDeTabique:
     return GestionarPropuestasDeTabique(
         propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
@@ -1644,6 +1666,8 @@ GestionarPropuestasDeEscaleraDep = Annotated[GestionarPropuestasDeEscalera, Depe
 GestionarCimientosDep = Annotated[GestionarCimientos, Depends(obtener_gestionar_cimientos)]
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
+GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]
+HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]
 ConsultarFachadaPorBandasDep = Annotated[ConsultarFachadaPorBandas, Depends(obtener_consultar_fachada_por_bandas)]
 AplicarZonaAlMuroDep = Annotated[AplicarZonaAlMuro, Depends(obtener_aplicar_zona_al_muro)]
 MatrizQueCuentaDep = Annotated[MatrizQueCuenta, Depends(obtener_matriz_que_cuenta)]
