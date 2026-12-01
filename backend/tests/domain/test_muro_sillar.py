@@ -143,7 +143,7 @@ def test_lo_que_no_vale_se_rechaza(kw: dict) -> None:
 def test_una_clave_desconocida_no_existe() -> None:
     with pytest.raises(ElementoDeSillarNoEncontrado):
         calcular_muro_de_sillar("BAP-99999")
-    assert claves_de_sillar() == ("BAP-01010",) == tuple(ELEMENTOS_DE_SILLAR)
+    assert claves_de_sillar() == ("BAP-01010", "EJ-840") == tuple(ELEMENTOS_DE_SILLAR)
 
 
 def test_la_ficha_dice_los_supuestos_y_el_driver() -> None:
@@ -156,7 +156,7 @@ def test_la_ficha_dice_los_supuestos_y_el_driver() -> None:
 
 def test_la_biblioteca_trae_muros_de_sillar_junto_a_los_de_tabique_y_su_ficha_es_de_sillar() -> None:
     muros = next(c for c in BIBLIOTECA if c["clave"] == "muros")
-    assert [s["clave"] for s in muros["subcategorias"]] == ["tabique", "sillar"]
+    assert [s["clave"] for s in muros["subcategorias"]] == ["tabique", "sillar", "cantera_rosa"]
     sillar = next(s for s in muros["subcategorias"] if s["clave"] == "sillar")
     assert [(e["clave"], e["tipo"], e["concepto"]["clave"]) for e in sillar["elementos"]] == [("BAP-01010", "sillar", "BAP-01010")]
     assert elemento_de_la_biblioteca("BAP-01010") is None  # su ficha es la de /sillar, no la del muro de piedra
@@ -166,10 +166,11 @@ def test_la_biblioteca_trae_muros_de_sillar_junto_a_los_de_tabique_y_su_ficha_es
 def test_el_material_sillar_amarillo_ya_tiene_elemento_y_el_aviso_desaparece() -> None:
     assert MATERIALES_DE_MURO["sillar_amarillo"]["elemento"] == MATERIALES_DE_MURO["sillar_amarillo"]["concepto"] == "BAP-01010"
     assert alertas_del_material("sillar_amarillo", lleva_muro_propio=False) == []
-    # Lo que no tiene concepto sigue bloqueando: no se inventa un concepto ni un elemento (block hueco, cantera rosa).
-    for material in ("block_hueco", "cantera_rosa"):
-        (a,) = alertas_del_material(material, lleva_muro_propio=False)
-        assert (a.nivel, a.codigo) == ("bloquea", "material_sin_concepto")
+    # Lo que no tiene concepto sigue bloqueando: no se inventa un concepto ni un elemento (block hueco). La cantera rosa ya tiene elemento y concepto propuesto.
+    (a,) = alertas_del_material("block_hueco", lleva_muro_propio=False)
+    assert (a.nivel, a.codigo) == ("bloquea", "material_sin_concepto")
+    assert MATERIALES_DE_MURO["cantera_rosa"]["elemento"] == MATERIALES_DE_MURO["cantera_rosa"]["concepto"] == "EJ-840"
+    assert alertas_del_material("cantera_rosa", lleva_muro_propio=False) == []
 
 
 def test_el_aviso_material_sin_elemento_sigue_existiendo_para_un_material_con_concepto_y_sin_elemento(monkeypatch: pytest.MonkeyPatch) -> None:

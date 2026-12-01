@@ -1,4 +1,13 @@
-"""Muro de sillar amarillo de 19 cm, BAP-01010 (elemento paramétrico de la biblioteca; decisión del usuario 2026-11-20: «realizar el elemento»).
+"""Muros de sillar como elemento de la biblioteca: el sillar amarillo de 19 cm (BAP-01010) y la cantera rosa de 20 cm (EJ-840, concepto PROPUESTO).
+
+**Cantera rosa** (decisión del usuario 2026-11-22: «el muro de sillar y cantera rosa primero como elemento y después realizamos el artefacto»): el mismo
+elemento con otra pieza y un concepto que el catálogo no trae. La pieza es la del catálogo PET-00014 «SILLAR ROSA 45X25X20» (45 de largo × 25 de alto ×
+20 de espesor, a hilo; CATALOGO_DE_MATERIALES línea 287). El concepto es **nuevo y propuesto** (clave provisional ``EJ-840``, la siguiente libre tras EJ-830; regla F7), sin
+destajo ni precio, a autorizar por Control de obra. **No se liga a EST-02080**: ese concepto del catálogo dice «sillar de cantera **gris**» de 20 cm (aunque lleve la pieza PET-00014 y el
+destajo MOE-02015) y nadie ha confirmado que sea la cantera rosa; queda como pregunta abierta (CR1). Calcula piezas y mezcla por geometría (junta de 2 cm editable, desperdicio
+del driver ``desperdicio_mamposteria``) y no tiene composición del catálogo contra la que conciliar. El artefacto vendrá después.
+
+**Sillar amarillo** (decisión del usuario 2026-11-20: «realizar el elemento»).
 
 El PR 195 dejó el material `sillar_amarillo` con su concepto sugerido BAP-01010 y el aviso `material_sin_elemento`. Este módulo construye el
 elemento que lo paga, con el mismo patrón que `muro_tabique` (versionado por propuestas, conciliación contra el catálogo vigente, desglose y
@@ -54,8 +63,10 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 __all__ = [
     "CLAVE_DEL_DRIVER_DE_DESPERDICIO",
     "CLAVE_DEL_ELEMENTO",
+    "CLAVE_DE_CANTERA_ROSA",
     "CLAVE_MEZCLA",
     "CLAVE_PIEZA",
+    "CLAVE_PIEZA_DE_CANTERA",
     "DESPERDICIO_POR_DEFECTO_PCT",
     "ELEMENTOS_DE_SILLAR",
     "JUNTA_POR_DEFECTO_CM",
@@ -73,6 +84,9 @@ __all__ = [
 
 CLAVE_DEL_ELEMENTO = "BAP-01010"
 CLAVE_PIEZA = "PET-00008"
+CLAVE_DE_CANTERA_ROSA = "EJ-840"
+"""Clave provisional del elemento y de su concepto propuesto (la siguiente libre tras EJ-830; la autoriza o renombra Control de obra)."""
+CLAVE_PIEZA_DE_CANTERA = "PET-00014"
 CLAVE_DEL_DRIVER_DE_DESPERDICIO = "desperdicio_mamposteria"
 ESPESOR_CM = 19.0
 ALTO_CM = 25.0
@@ -81,7 +95,9 @@ JUNTA_POR_DEFECTO_CM = 2.0
 DESPERDICIO_POR_DEFECTO_PCT = 5.0
 """Debe valer lo mismo que el valor de partida del driver `desperdicio_mamposteria` (una prueba lo comprueba)."""
 
-_DESCRIPCIONES = {CLAVE_PIEZA: "SILLAR 19X25X45 AMARILLO", CLAVE_MEZCLA: "MEZCLA CEMENTO-ARENA 1:4"}
+_DESCRIPCIONES = {
+    CLAVE_PIEZA: "SILLAR 19X25X45 AMARILLO", CLAVE_PIEZA_DE_CANTERA: "SILLAR ROSA 45X25X20", CLAVE_MEZCLA: "MEZCLA CEMENTO-ARENA 1:4",
+}
 _C = "ANALISIS_DE_BASICOS_CONCEPTOS"
 _DESTAJO = ("MOE-02016", "MO MURO DE SILLAR- HILO", "m2")
 
@@ -98,6 +114,36 @@ _DESCRIPCION_DEL_CONCEPTO = (
 _FUENTE = (
     "BAP-01010 (CATALOGO_DE_MATRICES línea 91; composición en ANALISIS_DE_BASICOS_CONCEPTOS líneas 501 a 503); pieza PET-00008 (CATALOGO_DE_MATERIALES "
     "línea 285); destajo MOE-02016 (CATALOGO_DE_TRABAJOS línea 134). La junta de 2 cm y el desperdicio del driver son supuestos, no datos del catálogo."
+)
+
+ESPESOR_CANTERA_CM = 20.0
+_DESCRIPCION_DE_CANTERA = "Muro de 20 cm. de espesor, de cantera rosa 45x25x20, asentado con mezcla cemento-arena 1:4"
+_FUENTE_CANTERA = (
+    "Pieza PET-00014 «SILLAR ROSA 45X25X20» (CATALOGO_DE_MATERIALES línea 287); mezcla MEZ-07010 (la del sillar y el tabique). El catálogo NO trae un concepto de cantera rosa: "
+    "EST-02080 (ANALISIS_DE_BASICOS_CONCEPTOS líneas 817 a 819) se llama «sillar de cantera gris», con la pieza PET-00014 y el destajo MOE-02015, y no se confirmó que sea la "
+    "cantera rosa. El concepto EJ-840 es nuevo y propuesto (regla F7); la junta de 2 cm y el desperdicio del driver son supuestos."
+)
+_PENDIENTES_CANTERA: tuple[tuple[str, str], ...] = (
+    (
+        "CR1",
+        "¿EST-02080 («sillar de cantera gris» de 20 cm, que lleva la pieza PET-00014 «SILLAR ROSA 45X25X20» y el destajo MOE-02015) es la cantera rosa? Sin confirmar, el elemento "
+        "NO se liga a EST-02080 y se paga con el concepto nuevo propuesto EJ-840; si se confirma, Control de obra puede ligarlo o proponer una versión de EST-02080.",
+    ),
+    (
+        "CR2",
+        "El concepto EJ-840 es propuesto (clave provisional, sin destajo ni precio): lo autoriza Control de obra (regla F7). El destajo lo define Costos (MOE-02015 es el de EST-02080, no se asigna).",
+    ),
+    (
+        "CR3",
+        "La junta de la cantera no viene en el catálogo: se calcula con 2 cm (la del tabique y el sillar) y es editable. Con 2 cm y 5 % el elemento da 8.3 pza y 0.0238 m³ por m²; "
+        "no hay composición del catálogo contra la que conciliar (EST-02080 trae 9 pza y 0.0292 m³, pero no se confirmó que sea la cantera rosa).",
+    ),
+    (
+        "CR4",
+        "El desperdicio sale del driver «desperdicio_mamposteria» (5 % de partida, por confirmar), uno solo para pieza y mezcla; la cantera suele pedir más (corte y labrado): "
+        "Control de obra lo ajusta por obra en el Paramétrico.",
+    ),
+    ("CR5", "El artefacto (la plantilla simple de barda por material que usa este elemento como driver) se construye después."),
 )
 
 _PENDIENTES: tuple[tuple[str, str], ...] = (
@@ -138,7 +184,19 @@ class ElementoDeSillar:
     largo_cm: float
     concepto_clave: str
     concepto_descripcion: str
-    destajo: tuple[str, str, str]
+    destajo: tuple[str, str, str] | None
+    pieza_clave: str = CLAVE_PIEZA
+    nuevo: bool = False
+    """El concepto es nuevo y propuesto (clave provisional, sin destajo ni precio): el catálogo no lo trae."""
+    subcategoria: tuple[str, str, str] = ("sillar", "Muros de sillar", "MS")
+    etiqueta_del_concepto: str = "Concepto del catálogo (matriz BAP-01010)"
+    material: str = "sillar_amarillo"
+    """El material de la plantilla de muro que este elemento paga (`muro_ubicacion.MATERIALES_DE_MURO`)."""
+    composicion: tuple[tuple[str, float, bool, float | None, str], ...] = ()
+    """La composición del concepto en el catálogo (vacía = no hay contra qué conciliar)."""
+    aparejo_texto: str = ""
+    fuente: str = ""
+    pendientes: tuple[tuple[str, str], ...] = ()
 
 
 _LISTA: tuple[ElementoDeSillar, ...] = (
@@ -152,6 +210,36 @@ _LISTA: tuple[ElementoDeSillar, ...] = (
         concepto_clave=CLAVE_DEL_ELEMENTO,
         concepto_descripcion=_DESCRIPCION_DEL_CONCEPTO,
         destajo=_DESTAJO,
+        composicion=_COMPOSICION_DEL_CATALOGO,
+        aparejo_texto=(
+            "colocada a hilo: la cara de 45 × 25 cm queda a la vista y tendida; el espesor del muro es el de la pieza, 19 cm. Las hiladas se traban "
+            "a media pieza."
+        ),
+        fuente=_FUENTE,
+        pendientes=_PENDIENTES,
+    ),
+    ElementoDeSillar(
+        clave=CLAVE_DE_CANTERA_ROSA,
+        nombre="Muro de cantera rosa 20 cm, a hilo",
+        nombre_nominal="Muro de cantera rosa de 20 cm",
+        espesor_cm=ESPESOR_CANTERA_CM,
+        alto_cm=ALTO_CM,
+        largo_cm=LARGO_CM,
+        concepto_clave=CLAVE_DE_CANTERA_ROSA,
+        concepto_descripcion=_DESCRIPCION_DE_CANTERA,
+        destajo=None,
+        pieza_clave=CLAVE_PIEZA_DE_CANTERA,
+        nuevo=True,
+        subcategoria=("cantera_rosa", "Muros de cantera rosa", "MR"),
+        etiqueta_del_concepto="Concepto nuevo propuesto (clave provisional EJ-840)",
+        material="cantera_rosa",
+        composicion=(),
+        aparejo_texto=(
+            "colocada a hilo: la cara de 45 × 25 cm queda a la vista y tendida; el espesor del muro es el de la pieza, 20 cm. Las hiladas se traban "
+            "a media pieza."
+        ),
+        fuente=_FUENTE_CANTERA,
+        pendientes=_PENDIENTES_CANTERA,
     ),
 )
 
@@ -173,23 +261,22 @@ def elemento_de_sillar(clave: str) -> ElementoDeSillar:
 
 
 def categorias_de_biblioteca() -> tuple[dict[str, Any], ...]:
-    """Lo que el elemento agrega a la biblioteca: Muros › Muros de sillar (se une a la categoría «Muros» del tabique)."""
-    elementos = tuple(
-        {
-            "clave": e.clave,
-            "nombre": e.nombre,
-            "tipo": "sillar",
-            "se_mide_por": "m²",
-            "concepto": {"clave": e.concepto_clave, "descripcion": e.concepto_descripcion, "unidad": "m2"},
-        }
-        for e in _LISTA
-    )
-    return (
-        {
-            "clave": "muros", "nombre": "Muros", "prefijo": "MT",
-            "subcategorias": ({"clave": "sillar", "nombre": "Muros de sillar", "prefijo": "MS", "elementos": elementos},),
-        },
-    )
+    """Lo que el elemento agrega a la biblioteca: Muros › Muros de sillar y Muros › Muros de cantera rosa (se unen a la categoría «Muros» del tabique)."""
+    subcategorias = []
+    for clave_sub, nombre_sub, prefijo in dict.fromkeys(e.subcategoria for e in _LISTA):
+        elementos = tuple(
+            {
+                "clave": e.clave,
+                "nombre": e.nombre,
+                "tipo": "sillar",
+                "se_mide_por": "m²",
+                "concepto": {"clave": e.concepto_clave, "descripcion": e.concepto_descripcion, "unidad": "m2"},
+            }
+            for e in _LISTA
+            if e.subcategoria[0] == clave_sub
+        )
+        subcategorias.append({"clave": clave_sub, "nombre": nombre_sub, "prefijo": prefijo, "elementos": elementos})
+    return ({"clave": "muros", "nombre": "Muros", "prefijo": "MT", "subcategorias": tuple(subcategorias)},)
 
 
 # --- Cálculo -----------------------------------------------------------------------------------------------------------------
@@ -242,25 +329,27 @@ def _geometria(e: ElementoDeSillar, i: EntradaMuroDeSillar) -> dict[str, Any]:
     }
 
 
-def _conciliar(piezas: float, mezcla: float) -> list[dict[str, Any]]:
+def _conciliar(e: ElementoDeSillar, piezas: float, mezcla: float) -> list[dict[str, Any]]:
+    if not e.composicion:
+        return []
     composicion = [
         FilaDeComposicion(
-            clave=clave, cantidad=cantidad, descripcion=_DESCRIPCIONES.get(clave) or _DESTAJO[1],
-            unidad=("pza" if clave == CLAVE_PIEZA else "m3" if clave == CLAVE_MEZCLA else "m2"),
+            clave=clave, cantidad=cantidad, descripcion=_DESCRIPCIONES.get(clave) or (e.destajo[1] if e.destajo else clave),
+            unidad=("pza" if clave == e.pieza_clave else "m3" if clave == CLAVE_MEZCLA else "m2"),
             es_mano_de_obra=es_mo, costo=costo if es_mo else None,
         )
-        for clave, cantidad, es_mo, costo, _ in _COMPOSICION_DEL_CATALOGO
+        for clave, cantidad, es_mo, costo, _ in e.composicion
     ]
-    comparado = comparar_con_concepto({CLAVE_PIEZA: piezas, CLAVE_MEZCLA: mezcla}, composicion, descripciones=_DESCRIPCIONES)
+    comparado = comparar_con_concepto({e.pieza_clave: piezas, CLAVE_MEZCLA: mezcla}, composicion, descripciones=_DESCRIPCIONES)
     return [
         {
-            "concepto": {"clave": CLAVE_DEL_ELEMENTO, "descripcion": _DESCRIPCION_DEL_CONCEPTO, "unidad": "m2"},
+            "concepto": {"clave": e.concepto_clave, "descripcion": e.concepto_descripcion, "unidad": "m2"},
             "sobre": "por m² de muro",
             "filas": comparado["filas"],
             "mano_de_obra": comparado["mano_de_obra"],
             "resumen": comparado["resumen"],
             "coincide": comparado["coincide"],
-            "fuente_de_las_filas": [linea for *_, linea in _COMPOSICION_DEL_CATALOGO],
+            "fuente_de_las_filas": [linea for *_, linea in e.composicion],
             "avisos": [],
         }
     ]
@@ -279,7 +368,7 @@ def calcular_muro_de_sillar(clave: str, i: EntradaMuroDeSillar | None = None) ->
     total_mezcla = mezcla * cantidad
     insumos = [
         {
-            "parte": "sillar", "clave": CLAVE_PIEZA, "descripcion": _DESCRIPCIONES[CLAVE_PIEZA], "unidad": "pza",
+            "parte": "sillar", "clave": e.pieza_clave, "descripcion": _DESCRIPCIONES[e.pieza_clave], "unidad": "pza",
             "por_unidad": piezas, "total": piezas * cantidad, "a_comprar": float(math.ceil(piezas * cantidad - 1e-9)),
         },
         {
@@ -291,13 +380,19 @@ def calcular_muro_de_sillar(clave: str, i: EntradaMuroDeSillar | None = None) ->
         {"clave": k, "descripcion": d, "unidad": u, "por_m3": q, "total": q * total_mezcla, "linea": linea}
         for k, d, u, q, linea in MEZCLA_COMPUESTA
     ]
-    conciliacion = _conciliar(piezas, mezcla)
+    conciliacion = _conciliar(e, piezas, mezcla)
     avisos = []
-    if not all(f["marca"] == "=" for f in conciliacion[0]["filas"]):
+    medida = f"{e.espesor_cm:g}×{e.alto_cm:g}×{e.largo_cm:g}"
+    if conciliacion and not all(f["marca"] == "=" for f in conciliacion[0]["filas"]):
         avisos.append(
-            f"El catálogo trae {_COMPOSICION_DEL_CATALOGO[0][1]:g} pza y {_COMPOSICION_DEL_CATALOGO[1][1]:g} m³ por m²; con la pieza 19×25×45, junta de "
+            f"El catálogo trae {e.composicion[0][1]:g} pza y {e.composicion[1][1]:g} m³ por m²; con la pieza {medida}, junta de "
             f"{entrada.junta_cm:g} cm y {entrada.desperdicio_pct:g} % el cálculo da {piezas:.2f} pza y {mezcla:.4f} m³. La diferencia está en la "
             "conciliación: el catálogo no se edita."
+        )
+    if e.nuevo:
+        avisos.append(
+            f"{e.concepto_clave} es un concepto nuevo propuesto (clave provisional, sin destajo ni precio): el catálogo no trae un concepto de cantera rosa "
+            "y no hay composición con la que conciliar; lo autoriza Control de obra."
         )
     return {
         "clave": e.clave,
@@ -310,12 +405,12 @@ def calcular_muro_de_sillar(clave: str, i: EntradaMuroDeSillar | None = None) ->
             "clave": e.concepto_clave,
             "descripcion": e.concepto_descripcion,
             "unidad": "m2",
-            "etiqueta": "Concepto del catálogo (matriz BAP-01010)",
-            "estado": "catalogo",
-            "clave_provisional": False,
+            "etiqueta": e.etiqueta_del_concepto,
+            "estado": "propuesto" if e.nuevo else "catalogo",
+            "clave_provisional": e.nuevo,
             "nivel_desde": None,
         },
-        "pieza": {"insumo": CLAVE_PIEZA, "ancho_cm": e.espesor_cm, "alto_cm": e.alto_cm, "largo_cm": e.largo_cm},
+        "pieza": {"insumo": e.pieza_clave, "ancho_cm": e.espesor_cm, "alto_cm": e.alto_cm, "largo_cm": e.largo_cm},
         "parametros": {
             "junta_cm": entrada.junta_cm,
             "junta_entre_hileras_cm": None,
@@ -337,12 +432,19 @@ def calcular_muro_de_sillar(clave: str, i: EntradaMuroDeSillar | None = None) ->
         "mezcla": {"neta_por_unidad": g["mezcla_neta"], "por_unidad": mezcla, "total_m3": total_mezcla},
         "insumos": insumos,
         "mezcla_compuesta": compuesta,
-        "mano_de_obra": {
-            "estado": "destajo_del_catalogo",
-            "destajo": {"clave": e.destajo[0], "descripcion": e.destajo[1], "unidad": e.destajo[2]},
-            "cantidad": cantidad,
-            "nota": "El destajo es el del catálogo y se paga por m² con el concepto; el elemento no lo calcula ni pone precio.",
-        },
+        "mano_de_obra": (
+            {
+                "estado": "destajo_del_catalogo",
+                "destajo": {"clave": e.destajo[0], "descripcion": e.destajo[1], "unidad": e.destajo[2]},
+                "cantidad": cantidad,
+                "nota": "El destajo es el del catálogo y se paga por m² con el concepto; el elemento no lo calcula ni pone precio.",
+            }
+            if e.destajo
+            else {
+                "estado": "sin_destajo", "destajo": None, "cantidad": cantidad,
+                "nota": "Concepto nuevo propuesto: sin destajo (pendiente de definir por Costos) y sin precio.",
+            }
+        ),
         "herramienta": [],
         "conciliacion": conciliacion,
         "avisos": avisos,
@@ -364,17 +466,14 @@ def definicion_de(clave: str) -> dict[str, Any]:
         "medida": "m2",
         "se_mide_por": "m²",
         "categoria": {"clave": "muros", "nombre": "Muros"},
-        "subcategoria": {"clave": "sillar", "nombre": "Muros de sillar"},
+        "subcategoria": {"clave": e.subcategoria[0], "nombre": e.subcategoria[1]},
         "espesor_nominal_cm": int(e.espesor_cm),
         "espesor_real_cm": e.espesor_cm,
         "aparejo": "a hilo (soga)",
         "aparejo_largo": "A hilo: la cara de 45 × 25 cm queda a la vista, tendida",
-        "aparejo_texto": (
-            "colocada a hilo: la cara de 45 × 25 cm queda a la vista y tendida; el espesor del muro es el de la pieza, 19 cm. Las hiladas se traban "
-            "a media pieza."
-        ),
-        "planta_nota": "Planta de la hilada: una pieza a hilo de 19 cm de espesor.",
-        "pieza": {"insumo": CLAVE_PIEZA, "ancho_cm": e.espesor_cm, "alto_cm": e.alto_cm, "largo_cm": e.largo_cm},
+        "aparejo_texto": e.aparejo_texto,
+        "planta_nota": f"Planta de la hilada: una pieza a hilo de {e.espesor_cm:g} cm de espesor.",
+        "pieza": {"insumo": e.pieza_clave, "ancho_cm": e.espesor_cm, "alto_cm": e.alto_cm, "largo_cm": e.largo_cm},
         "mezcla": CLAVE_MEZCLA,
         "parametros_por_defecto": {
             "junta_cm": JUNTA_POR_DEFECTO_CM,
@@ -390,21 +489,21 @@ def definicion_de(clave: str) -> dict[str, Any]:
         "conceptos": [
             {
                 "clave": e.concepto_clave,
-                "etiqueta": "Concepto del catálogo (matriz BAP-01010)",
+                "etiqueta": e.etiqueta_del_concepto,
                 "descripcion": e.concepto_descripcion,
                 "unidad": "m2",
-                "estado": "catalogo",
-                "clave_provisional": False,
-                "en_catalogo": True,
-                "destajo": {"clave": e.destajo[0], "descripcion": e.destajo[1], "unidad": e.destajo[2]},
+                "estado": "propuesto" if e.nuevo else "catalogo",
+                "clave_provisional": e.nuevo,
+                "en_catalogo": not e.nuevo,
+                "destajo": {"clave": e.destajo[0], "descripcion": e.destajo[1], "unidad": e.destajo[2]} if e.destajo else None,
                 "nivel_desde": None,
             }
         ],
         "driver_de_desperdicio": CLAVE_DEL_DRIVER_DE_DESPERDICIO,
         "piezas_por_unidad_de_partida": g["netas"] * (1 + DESPERDICIO_POR_DEFECTO_PCT / 100),
-        "fuente": _FUENTE,
+        "fuente": e.fuente,
         "avisos_de_catalogo": [],
-        "pendientes": [{"clave": k, "texto": t} for k, t in _PENDIENTES],
+        "pendientes": [{"clave": k, "texto": t} for k, t in e.pendientes],
     }
 
 
@@ -412,9 +511,31 @@ def definicion_de(clave: str) -> dict[str, Any]:
 
 
 def concepto_nuevo_de(clave: str) -> dict[str, Any]:
-    """El sillar amarillo **no** necesita concepto nuevo: BAP-01010 ya es una matriz del catálogo y cubre el elemento (regla F7)."""
+    """El concepto nuevo propuesto de la cantera rosa (clave provisional, sin destajo ni precio). El sillar amarillo **no** lo necesita: BAP-01010 ya es una
+    matriz del catálogo y cubre el elemento (regla F7)."""
     e = elemento_de_sillar(clave)
-    raise ErrorDeMuroDeSillar(f"{e.clave} ya está en el catálogo (matriz BAP-01010): no hace falta un concepto nuevo.")
+    if not e.nuevo:
+        raise ErrorDeMuroDeSillar(f"{e.clave} ya está en el catálogo (matriz {e.concepto_clave}): no hace falta un concepto nuevo.")
+    r = calcular_muro_de_sillar(e.clave)
+    insumos = {x["clave"]: round(x["por_unidad"], 6) for x in r["insumos"]}
+    return {
+        "elemento_clave": e.clave,
+        "concepto_clave": e.concepto_clave,
+        "clase": "concepto_nuevo",
+        "resumen": f"Concepto nuevo {e.concepto_clave} (clave provisional): {e.nombre_nominal}, por m², sin destajo ni precio",
+        "detalle": {
+            "descripcion": e.concepto_descripcion,
+            "unidad": "m2",
+            "clave_provisional": True,
+            "insumos": insumos,
+            "motivos": [
+                "El catálogo no trae un concepto de cantera rosa (EST-02080 es «sillar de cantera gris» y no se confirmó que sea la rosa): queda como concepto nuevo propuesto, "
+                "pendiente de autorizar por Control de obra (regla F7).",
+                "Sin destajo: pendiente de definir por Costos (MOE-02015 es el de EST-02080 y no se asigna). Sin precio.",
+            ],
+            "cambios": [],
+        },
+    }
 
 
 def propuestas_de_actualizacion_de_apu(calculo: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -441,7 +562,7 @@ def propuestas_de_actualizacion_de_apu(calculo: Mapping[str, Any]) -> list[dict[
                 "detalle": {
                     "cambios": cambios,
                     "motivos": [
-                        "Confirmar cálculo → actualizar APU: los coeficientes del cálculo con la pieza 19×25×45, "
+                        f"Confirmar cálculo → actualizar APU: los coeficientes del cálculo con la pieza {calculo['pieza']['ancho_cm']:g}×{calculo['pieza']['alto_cm']:g}×{calculo['pieza']['largo_cm']:g}, "
                         f"junta de {params['junta_cm']:g} cm y {params['desperdicio_de_pieza_pct']:g} % de desperdicio (driver desperdicio_mamposteria).",
                         "La junta del sillar no viene en el catálogo (supuesto de 2 cm, editable): Control de obra decide si autoriza la versión.",
                     ],

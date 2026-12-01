@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   calcular: vi.fn(),
   proponerApu: vi.fn(),
+  proponerConcepto: vi.fn(),
   autorizar: vi.fn(),
   rechazar: vi.fn(),
   rol: { current: 'costos' as string },
@@ -24,6 +25,7 @@ vi.mock('@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos', () => 
   useCalcularSillarApiV1BibliotecaDeElementosSillarClaveCalcularPost: () => ({ mutateAsync: m.calcular }),
   usePropuestasDeSillarApiV1BibliotecaDeElementosSillarClavePropuestasGet: () => ({ data: m.propuestas.current }),
   useProponerActualizacionDeApuDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasActualizarApuPost: () => ({ mutateAsync: m.proponerApu }),
+  useProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost: () => ({ mutateAsync: m.proponerConcepto }),
   useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost: () => ({ mutateAsync: m.autorizar }),
   useRechazarPropuestaApiV1PropuestasDeEstructuraPropuestaIdRechazarPost: () => ({ mutateAsync: m.rechazar }),
 }));
@@ -139,9 +141,10 @@ const PROPUESTA = {
 };
 
 beforeEach(() => {
-  for (const f of [m.calcular, m.proponerApu, m.autorizar, m.rechazar]) f.mockReset();
+  for (const f of [m.calcular, m.proponerApu, m.proponerConcepto, m.autorizar, m.rechazar]) f.mockReset();
   m.calcular.mockResolvedValue(CALCULO);
   m.proponerApu.mockResolvedValue({ creadas: ['p1'], omitidas: [] });
+  m.proponerConcepto.mockResolvedValue({ creadas: ['p2'], omitidas: [] });
   m.autorizar.mockResolvedValue({ version: 2 });
   m.rol.current = 'costos';
   m.definicion.current = DEFINICION;
@@ -212,6 +215,78 @@ describe('TarjetaMuroSillar', () => {
     render(<TarjetaMuroSillar clave="BAP-01010" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('La junta va en centímetros');
     expect(screen.getByRole('region', { name: 'Pendientes por confirmar' })).toHaveTextContent('La junta del sillar no viene en el catálogo');
+  });
+});
+
+const DEFINICION_CANTERA = {
+  ...DEFINICION,
+  clave: 'EJ-840',
+  nombre: 'Muro de cantera rosa 20 cm, a hilo',
+  subcategoria: { clave: 'cantera_rosa', nombre: 'Muros de cantera rosa' },
+  espesor_nominal_cm: 20,
+  espesor_real_cm: 20,
+  pieza: { insumo: 'PET-00014', ancho_cm: 20, alto_cm: 25, largo_cm: 45 },
+  conceptos: [
+    { clave: 'EJ-840', etiqueta: 'Concepto nuevo propuesto', descripcion: 'Muro de 20 cm de cantera rosa', unidad: 'm2', estado: 'propuesto', clave_provisional: true, en_catalogo: false, destajo: null, nivel_desde: null },
+  ],
+  pendientes: [{ clave: 'CR1', texto: 'EST-02080 es sillar de cantera gris: sin confirmar que sea la rosa.' }],
+};
+
+const CALCULO_CANTERA = {
+  ...CALCULO,
+  clave: 'EJ-840',
+  nombre: DEFINICION_CANTERA.nombre,
+  concepto: { clave: 'EJ-840', descripcion: 'Muro de 20 cm de cantera rosa', unidad: 'm2', etiqueta: 'Concepto nuevo propuesto', estado: 'propuesto', clave_provisional: true, nivel_desde: null },
+  pieza: DEFINICION_CANTERA.pieza,
+  geometria: { ...CALCULO.geometria, espesor_real_cm: 20 },
+  insumos: [
+    { parte: 'sillar', clave: 'PET-00014', descripcion: 'SILLAR ROSA 45X25X20', unidad: 'pza', por_unidad: 8.2742, total: 8.2742, a_comprar: 9 },
+    CALCULO.insumos[1],
+  ],
+  mezcla: { neta_por_unidad: 0.0227, por_unidad: 0.02383, total_m3: 0.02383 },
+  mano_de_obra: { estado: 'sin_destajo', destajo: null, cantidad: 1, nota: 'Concepto nuevo propuesto: sin destajo y sin precio.' },
+  conciliacion: [],
+  avisos: ['EJ-840 es un concepto nuevo propuesto.'],
+};
+
+describe('TarjetaMuroSillar · cantera rosa EJ-840', () => {
+  beforeEach(() => {
+    m.definicion.current = DEFINICION_CANTERA;
+    m.calcular.mockResolvedValue(CALCULO_CANTERA);
+  });
+
+  it('pinta la cantera con su concepto propuesto, sin destajo ni conciliación', async () => {
+    render(<TarjetaMuroSillar clave="EJ-840" />);
+    expect(await screen.findByTestId('sillar-piezas')).toHaveTextContent('Cantera rosa 8.27 pza');
+    expect(screen.getByTestId('sillar-mezcla')).toHaveTextContent('0.0238 m³');
+    expect(screen.getByTestId('sillar-espesor')).toHaveTextContent('20.0 cm');
+    expect(screen.getByTestId('sillar-concepto')).toHaveTextContent('EJ-840 · propuesto');
+    expect(screen.getByTestId('sillar-mano-de-obra')).toHaveTextContent('Sin destajo');
+    expect(screen.getByRole('region', { name: 'Concepto que lo paga' })).toHaveTextContent('Concepto propuesto · clave provisional');
+    expect(screen.getByTestId('sillar-sin-conciliacion')).toHaveTextContent('no hay composición del catálogo');
+    expect(screen.getByRole('region', { name: 'Pendientes por confirmar' })).toHaveTextContent('sin confirmar que sea la rosa');
+    expect(screen.getByRole('region', { name: 'Concepto que lo paga' }).textContent).not.toMatch(/\$/);
+  });
+
+  it('Costos propone el concepto nuevo (no hay «confirmar cálculo») y no puede autorizar', async () => {
+    render(<TarjetaMuroSillar clave="EJ-840" />);
+    await screen.findByTestId('sillar-piezas');
+    const region = screen.getByRole('region', { name: 'Versiones propuestas' });
+    expect(within(region).queryByRole('button', { name: /Confirmar cálculo/ })).not.toBeInTheDocument();
+    expect(within(region).queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    fireEvent.click(within(region).getByRole('button', { name: /Proponer el concepto nuevo EJ-840/ }));
+    await waitFor(() => expect(m.proponerConcepto).toHaveBeenCalledWith({ clave: 'EJ-840' }));
+    expect(await screen.findByTestId('sillar-aviso')).toHaveTextContent('Concepto nuevo EJ-840 propuesto');
+  });
+
+  it('Control de obra autoriza el concepto nuevo pendiente', async () => {
+    m.rol.current = 'control_obra';
+    m.propuestas.current = [{ ...PROPUESTA, id: 'p2', elemento_clave: 'EJ-840', concepto_clave: 'EJ-840', clase: 'concepto_nuevo', resumen: 'Concepto nuevo EJ-840', cambios: [] }];
+    render(<TarjetaMuroSillar clave="EJ-840" />);
+    const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
+    expect(region).toHaveTextContent('Concepto nuevo · propuso Ana');
+    fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
+    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p2' }));
   });
 });
 
