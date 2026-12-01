@@ -3622,18 +3622,6 @@ export function EspacioDeTrazo({
                     ? 'Sin calibrar: cantidades en unidades de plano'
                     : `Escala 1 u = ${escalaDelPlano.toPrecision(4)} m`}
                 </span>
-                {sinEscala && (
-                  <div className="badge badge--warn row" role="alert" data-testid="aviso-sin-escala" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span>
-                      {features.some((f) => f.geometry.type !== 'Point')
-                        ? 'Este plano ya tiene trazos pero no tiene escala: sus medidas están en unidades de plano, no en metros. Calibra la escala para corregirlas y para poder trazar más.'
-                        : 'Este plano no tiene escala: calibra la escala antes de trazar (el conteo de piezas sí se puede marcar sin ella).'}
-                    </span>
-                    <button type="button" className="btn btn--sm" data-testid="calibrar-escala-aviso" onClick={() => cambiarHerramienta('escala')}>
-                      Calibrar escala (E)
-                    </button>
-                  </div>
-                )}
                 {filtrando && (
                   <span className="badge badge--info" role="status">
                     Solo {elegidos.size} {elegidos.size === 1 ? 'concepto' : 'conceptos'}
@@ -3708,6 +3696,18 @@ export function EspacioDeTrazo({
               />
 
               <div className="estacion__mensajes">
+                {sinEscala && (
+                  <div className="badge badge--warn row" role="alert" data-testid="aviso-sin-escala" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span>
+                      {features.some((f) => f.geometry.type !== 'Point')
+                        ? 'Este plano ya tiene trazos pero no tiene escala: sus medidas están en unidades de plano, no en metros. Calibra la escala para corregirlas y para poder trazar más.'
+                        : 'Este plano no tiene escala: calibra la escala antes de trazar (el conteo de piezas sí se puede marcar sin ella).'}
+                    </span>
+                    <button type="button" className="btn btn--sm" data-testid="calibrar-escala-aviso" onClick={() => cambiarHerramienta('escala')}>
+                      Calibrar escala (E)
+                    </button>
+                  </div>
+                )}
                 {aviso && (
                   <div className="text-sm" role="status">
                     {aviso}

@@ -55,6 +55,10 @@ test.describe('Cuantificador · no se traza sin escalar primero', () => {
     const aviso = page.getByTestId('aviso-sin-escala');
     await expect(aviso).toBeVisible();
     await expect(aviso).toContainText('calibra la escala antes de trazar');
+    // El aviso no tapa controles: con él visible las pestañas siguen siendo clicables (sin subir el tiempo de espera de Playwright).
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.getByRole('tab', { name: /Trazos/ }).click({ timeout: 5_000 });
+    await expect(page.getByRole('tab', { name: /Trazos/ })).toHaveAttribute('aria-selected', 'true');
 
     // Las herramientas que miden quedan deshabilitadas; Mano, Zoom, Punto y Calibrar escala siguen.
     for (const nombre of ['Polígono', 'Línea', 'Polilínea', 'Rectángulo', 'Círculo']) {
