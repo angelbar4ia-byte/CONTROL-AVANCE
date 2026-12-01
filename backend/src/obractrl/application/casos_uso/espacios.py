@@ -22,6 +22,7 @@ from obractrl.domain.cuantificacion.espacios import (
     validar_espacio,
     validar_que_edita,
 )
+from obractrl.domain.cuantificacion.espacios_prototipo import exigir_que_no_herede
 
 __all__ = ["EspacioNoEncontrado", "GestionarEspacios"]
 
@@ -51,6 +52,9 @@ class GestionarEspacios:
         if self._tomas is not None:
             await self._tomas.de_la_obra(obra_id)
 
+    async def uno(self, espacio_id: UUID) -> dict[str, Any]:
+        return await self._espacio(espacio_id)
+
     async def listar(self, obra_id: UUID) -> list[dict[str, Any]]:
         await self._obra(obra_id)
         return await self._espacios.listar(obra_id)
@@ -66,7 +70,7 @@ class GestionarEspacios:
 
     async def cambiar(self, espacio_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any) -> dict[str, Any]:
         validar_que_edita(rol)
-        await self._espacio(espacio_id)
+        exigir_que_no_herede(await self._espacio(espacio_id))
         datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
         async with self._uow:
             await self._espacios.actualizar(espacio_id, datos)
@@ -76,6 +80,7 @@ class GestionarEspacios:
     async def borrar(self, espacio_id: UUID, *, rol: str) -> None:
         validar_que_edita(rol)
         e = await self._espacio(espacio_id)
+        exigir_que_no_herede(e)
         async with self._uow:
             await self._espacios.eliminar(espacio_id)
             await self._resincronizar(UUID(str(e["obra_id"])))
@@ -85,6 +90,7 @@ class GestionarEspacios:
         """Las ramas del árbol del presupuesto que pertenecen al espacio (sus partidas heredan el espacio)."""
         validar_que_edita(rol)
         e = await self._espacio(espacio_id)
+        exigir_que_no_herede(e)
         obra_id = UUID(str(e["obra_id"]))
         unicos = list(dict.fromkeys(nodo_ids))
         validos = set(await self._espacios.nodos_de_la_obra(obra_id, unicos))
