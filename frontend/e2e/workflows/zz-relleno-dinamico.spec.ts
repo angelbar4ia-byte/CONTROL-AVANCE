@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
 
 /**
  * El relleno DINÁMICO de azotea (0147): arenilla de espesor variable según las bajadas pluviales y plantilla de mortero de 5 cm.
@@ -44,10 +44,15 @@ async function prepararZona(request: Llamada, prefijo: string, { calibrar = true
     clave: `${prefijo}-${sufijo}`,
   });
   const [actividad] = await llamarApi<{ id: string }[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);
-  const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, {
+  const v1 = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, {
     nombre: 'Azotea con bajadas',
     archivo_url: 'planos/azotea-dinamica.dwg',
+    version: 1,
   });
+  // Un plano SIN escala no deja trazar áreas: el escenario «sin escala» (datos viejos) lo arma el empalme de versiones, que trae los polígonos a una versión sin calibrar.
+  const plano = calibrar
+    ? v1
+    : await crearPlanoSinEscala(request, obra.id, { nombre: 'Azotea con bajadas', archivo_url: 'planos/azotea-dinamica-v2.dwg', version: 2 });
   const nombre = `Azotea ${sufijo}`;
   const zona = await llamarApi<{ id: string }>(request, 'control', 'POST', `/planos/${plano.id}/zonas-de-losa`, {
     nombre,
@@ -57,9 +62,10 @@ async function prepararZona(request: Llamada, prefijo: string, { calibrar = true
   });
   const poligonos: string[] = [];
   for (const wkt of [CUARTO, SUBZONA]) {
-    const t = await llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/planos/${plano.id}/trazos`, {
+    let t = await llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/planos/${v1.id}/trazos`, {
       version_plano: 1, fuente: 'pdf', geometria_wkt: wkt, enlaces: [],
     });
+    if (!calibrar) t = await llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/trazos/${t.trazo_id}/traer`, { plano_destino_id: plano.id });
     await llamarApi(request, 'control', 'PUT', `/trazos/${t.trazo_id}/losa`, { zona_id: zona.id });
     poligonos.push(t.trazo_id);
   }

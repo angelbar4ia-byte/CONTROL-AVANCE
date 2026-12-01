@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -152,6 +152,7 @@ async def test_con_varias_rampas_la_escalera_paga_su_descanso_con_un_concepto_pr
 async def test_el_recorrido_sale_de_una_linea_del_plano_y_sigue_a_la_escala_sin_guardar_la_huella(control: httpx.AsyncClient, escenario: Escenario) -> None:
     plano, z = await _vacia(control, escenario)
     linea = await _trazo(control, plano, "LINESTRING(0 -1, 4.25 -1)")  # 4.25 unidades de plano
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     r = await control.post(_escaleras(z["id"]), json={"trazo_id": linea})
     assert r.status_code == 201 and r.json()["trazo_id"] == linea, r.text
     c = await _calculo(control, z["id"])
@@ -400,6 +401,7 @@ async def test_la_escalera_de_cada_espacio_se_escribe_en_la_partida_de_ese_espac
 
 async def test_sin_escala_calibrada_la_escalera_no_escribe_en_ninguna_partida(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
     plano, z = await _vacia(control, escenario)
+    await quitar_escala(plano)
     est = await _catalogo_de_la_escalera(escenario)
     esc = await _espacio(control, escenario.obra_id, "Escalera")
     de = await _rama_de_espacio(escenario, arbol, "Escalera", est, "pza")
@@ -486,6 +488,7 @@ async def test_el_area_de_un_descanso_sale_de_un_poligono_del_plano_con_la_escal
     plano, z = await _vacia(control, escenario)
     e = (await control.post(_escaleras(z["id"]), json={"rampas": 2})).json()
     poligono = await _trazo(control, plano, "POLYGON((10 10, 11.2 10, 11.2 12.4, 10 12.4, 10 10))")  # 1.2 × 2.4 = 2.88 unidades²
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     r = await control.put(_descansos(e["id"]), json={"descansos": [{"posicion": 1, "giro_grados": 180, "largo_m": 1.0, "ancho_m": 1.0, "trazo_id": poligono}]})
     assert r.status_code == 200 and r.json()["descansos"][0]["trazo_id"] == poligono, r.text
     c = await _calculo(control, z["id"])

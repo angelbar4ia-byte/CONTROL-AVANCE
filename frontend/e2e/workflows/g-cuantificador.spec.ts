@@ -538,13 +538,13 @@ test.describe('Cuantificador · trazar un polígono', () => {
       return Number(nodos.find((n) => n.nodo_id === actividadId)?.cantidad_medida);
     };
 
-    // Sin calibrar: la cantidad está en unidades de plano (40 × 30) y la pantalla lo dice.
+    // El plano de prueba nace calibrado 1:1 (los planos sin escala no se pueden trazar): la cantidad es 40 × 30 y la pantalla lo dice.
     expect(await medido()).toBe(1200);
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
     await elegirObra(page, clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano para calibrar · v1' });
-    await expect(page.getByText('Sin calibrar: cantidades en unidades de plano')).toBeVisible();
+    await expect(page.getByText(/^Escala 1 u = 1\.000 m$/)).toBeVisible();
 
     // Marcar dos puntos de una distancia conocida y decir cuántos metros son.
     const caja = (await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' })));

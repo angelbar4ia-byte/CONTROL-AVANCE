@@ -30,7 +30,11 @@ import {
 } from '@/api/generado/zonas-de-losa/zonas-de-losa';
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 import { useAgregarCimientoApiV1ZonasDeLosaZonaIdCimientosPost } from '@/api/generado/cimientos/cimientos';
-import { useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost } from '@/api/generado/escaleras/escaleras';
+import {
+  useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost,
+  useCalculoDeLasEscalerasApiV1ZonasDeLosaZonaIdEscalerasCalculoGet,
+  useCambiarDescansosApiV1EscalerasDeZonaEscaleraIdDescansosPut,
+} from '@/api/generado/escaleras/escaleras';
 import {
   useAgregarElementoApiV1ZonasDeLosaZonaIdElementosPost,
   useDefinicionDeLaLosaApiV1BibliotecaDeElementosLosaClaveGet,
@@ -39,6 +43,7 @@ import { EspacioDelTrazo, PanelDeEspacios, useEspaciosDeLaObra } from './Espacio
 import { HerenciaDeEspacios } from './HerenciaDeEspacios';
 import { MatrizDeLaZona } from './MatrizDeLaZona';
 import { CimientosDeLaZona, cotaOpcional, refrescarCimientos } from './CimientosDeLaZona';
+import { descansosConPoligono } from './DescansosYAbanicos';
 import { EscalerasDeLaZona } from './EscalerasDeLaZona';
 import { RellenosDeLaZona } from './RellenosDeLaZona';
 import { NOMBRE_DE_CARA, NOMBRE_DE_ORIGEN_DE_ALTURA, NOMBRE_DE_ORIGEN_DE_LADO, textoDeCota, textoDeMetros } from './zonasDeLosa';
@@ -304,6 +309,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
     return (
       <>
         <RolDeLosa {...p} zonas={zonas} />
+        {p.puedeEditar && !p.losaZonaId && hayZonas && <DescansoDelPoligono {...p} zonas={zonas} />}
         {p.losaZonaId && obraId !== '' && (
           <EspacioDelTrazo obraId={obraId} trazoId={p.trazoId} esMuro={false} puedeEditar={p.puedeEditar} onCambio={p.onCambio} onError={p.onError} />
         )}
@@ -591,6 +597,98 @@ function ElementoDeLosaDeLaLinea(p: TrazoProps & { readonly zonas: readonly Zona
       <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
         Medir con esta línea
       </button>
+    </div>
+  );
+}
+
+/**
+ * En el detalle de un polígono que no es una losa: tomarlo como el área de un descanso de una escalera (Fase 4d). Se elige la zona de la escalera, la escalera y la posición
+ * (entre qué rampas va); un descanso que ya existe en esa posición conserva su giro y su espesor. El polígono manda sobre largo × ancho. El servidor impide un polígono que ya
+ * es losa o que ya da el área de otro descanso.
+ */
+function DescansoDelPoligono(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
+  const [zonaId, setZonaId] = useState('');
+  const [escaleraId, setEscaleraId] = useState('');
+  const [posicion, setPosicion] = useState('');
+  const [giro, setGiro] = useState('90');
+  const cambiar = useCambiarDescansosApiV1EscalerasDeZonaEscaleraIdDescansosPut<ErrorApi>();
+  const zona = p.zonas.find((z) => z.id === zonaId) ?? p.zonas[0];
+  const consulta = useCalculoDeLasEscalerasApiV1ZonasDeLosaZonaIdEscalerasCalculoGet(zona?.id ?? '', undefined, { query: { enabled: zona !== undefined, retry: false } });
+  if (!zona) return null;
+  const conRampas = (consulta.data?.escaleras ?? []).filter((x) => (x.calculo?.parametros.rampas ?? 1) >= 2);
+  const escalera = conRampas.find((x) => x.id === escaleraId) ?? conRampas[0];
+  const rampas = escalera?.calculo?.parametros.rampas ?? 1;
+  const posiciones = Array.from({ length: Math.max(rampas - 1, 0) }, (_, i) => i + 1);
+  const posicionElegida = posiciones.includes(Number(posicion)) ? Number(posicion) : (posiciones[0] ?? 0);
+  const yaEnLaPosicion = escalera?.descansos?.find((d) => d.posicion === posicionElegida);
+  async function asignar() {
+    if (!escalera || posicionElegida === 0) return;
+    try {
+      await cambiar.mutateAsync({ escaleraId: escalera.id, data: { descansos: descansosConPoligono(escalera, posicionElegida, Number(giro) as 0 | 90 | 180, p.trazoId) } });
+      refrescarTodo();
+      void consulta.refetch();
+      p.onCambio(`Este polígono da el área del descanso entre las rampas ${posicionElegida} y ${posicionElegida + 1} de la escalera.`);
+    } catch (err) {
+      p.onError(mensaje(err, 'No se pudo usar el polígono como descanso.'));
+    }
+  }
+  return (
+    <div className="zonas-losa__trazo" data-testid="descanso-del-poligono">
+      <div className="opciones__titulo">Usar como descanso de una escalera</div>
+      <p className="text-mute text-xs">
+        El área de este polígono (con la escala del plano) es la del descanso entre dos rampas: si el polígono cambia, el descanso cambia. No sirve un polígono que ya es una losa ni uno que ya
+        da el área de otro descanso.
+      </p>
+      <label className="mct__campo">
+        Zona de la escalera
+        <select className="input" aria-label="Zona de la escalera del descanso" value={zona.id} onChange={(e) => { setZonaId(e.target.value); setEscaleraId(''); }}>
+          {p.zonas.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      {conRampas.length === 0 ? (
+        <p className="text-mute text-xs">Esta zona no tiene una escalera con dos rampas o más: un descanso va entre dos rampas.</p>
+      ) : (
+        <>
+          <label className="mct__campo">
+            Escalera
+            <select className="input" aria-label="Escalera del descanso" value={escalera?.id ?? ''} onChange={(e) => setEscaleraId(e.target.value)}>
+              {conRampas.map((x, i) => (
+                <option key={x.id} value={x.id}>
+                  Escalera {i + 1} ({x.calculo?.parametros.rampas} rampas)
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mct__campo">
+            Posición
+            <select className="input" aria-label="Posición del descanso del polígono" value={posicionElegida} onChange={(e) => setPosicion(e.target.value)}>
+              {posiciones.map((n) => (
+                <option key={n} value={n}>
+                  Entre la rampa {n} y la {n + 1}
+                  {escalera?.descansos?.some((d) => d.posicion === n) ? ' (ya tiene descanso propio)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!yaEnLaPosicion && (
+            <label className="mct__campo">
+              Giro
+              <select className="input" aria-label="Giro del descanso del polígono" value={giro} onChange={(e) => setGiro(e.target.value)}>
+                <option value="0">Recto (0°)</option>
+                <option value="90">Cambio de dirección (90°)</option>
+                <option value="180">Vuelta (180°)</option>
+              </select>
+            </label>
+          )}
+          <button type="button" className="btn btn--sm" disabled={cambiar.isPending} onClick={() => void asignar()}>
+            Usar este polígono como descanso
+          </button>
+        </>
+      )}
     </div>
   );
 }

@@ -17,6 +17,7 @@ from uuid import UUID
 from obractrl.application.casos_uso.cuantificar import (
     ErrorDeCuantificacion,
     PlanoNoEncontrado,
+    PlanoSinEscala,
     ResultadoDeRecalculo,
     _avisar_reaperturas,
     _recalcular_nodo,
@@ -114,6 +115,11 @@ class ProponerTrazos:
             if await self._trazos.motivo_de_geometria_invalida(wkt) is not None:
                 continue  # se descarta y se cuenta: no se pierde el lote por una geometría mala
             tipo = await self._trazos.tipo_de_geometria(wkt)
+            if tipo != "ST_Point" and plano.get("escala_m_por_unidad") is None:
+                raise PlanoSinEscala(
+                    "Este plano no tiene escala calibrada: calibra la escala antes de proponer líneas o áreas. "
+                    "Solo el conteo de piezas se puede proponer sin escala."
+                )
             if cmd.medida not in _MEDIDAS_POR_GEOMETRIA.get(tipo, frozenset()):
                 raise ErrorDeCuantificacion(
                     f"La medida {cmd.medida!r} no va con una geometría {tipo}."

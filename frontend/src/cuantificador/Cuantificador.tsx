@@ -195,7 +195,10 @@ import { acabadoPorDefecto, ClasificacionDelMuro, type Acabado, type TipoDeMuro 
 import { VanosDelTrazo } from './VanosDelTrazo';
 import { VanoElegido } from './VanoElegido';
 import { VanosDelPlano } from './VanosDelPlano';
-import { usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut } from '@/api/generado/elementos-parametricos/elementos-parametricos';
+import {
+  usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
+  useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
+} from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { useAccionesDeVano } from './accionesDeVano';
 import { TIPOS_DE_VANO, claveSiguiente, type DatosDeVano } from './vanos';
 import { alternarEnSeleccion, trazosElegidos } from './seleccion';
@@ -267,6 +270,24 @@ const HERRAMIENTAS: readonly Herramienta[] = [
   'enlace',
   'conteo_auto',
 ];
+
+/** Las herramientas que miden una línea o un área: sin escala calibrada no se traza con ellas (decisión del usuario, 2026-11-22). El punto (conteo de piezas) no mide y siempre se puede. */
+const HERRAMIENTAS_QUE_MIDEN: readonly Herramienta[] = [
+  'linea',
+  'polilinea',
+  'arco',
+  'poligono',
+  'rectangulo',
+  'circulo',
+  'elipse',
+  'contorno',
+  'rectangulo_l',
+  'circulo_l',
+  'elipse_l',
+];
+
+const AVISO_SIN_ESCALA =
+  'Este plano no tiene escala calibrada: sin ella lo que se traza no está en metros. Calibra la escala primero (herramienta «Calibrar escala», tecla E); el conteo de piezas (punto) sí se puede marcar.';
 
 /** Anotar el plano es solo de Residente y Supervisor (MODELO.md §1b); el
  *  servidor lo impone con 403, esto solo evita ofrecer un botón que fallaría. */
@@ -513,6 +534,7 @@ export function EspacioDeTrazo({
   const [trayendo, setTrayendo] = useState(false);
   const [empalmeOpacidad, setEmpalmeOpacidad] = useState(55);
   const [proponiendoEscala, setProponiendoEscala] = useState(false);
+  const sincronizarTomas = useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost<ErrorApi>();
   // Enlaces entre hojas: la zona que se marca con dos clics y a dónde lleva.
   const [zonaDeEnlace, setZonaDeEnlace] = useState<readonly [Punto, Punto] | null>(null);
   // Conteo automático: el símbolo que se marcó con dos clics y las coincidencias que se ven de antemano.
@@ -839,6 +861,8 @@ export function EspacioDeTrazo({
   // que filtrar, y se ve todo.
   const escalaDelPlano = plano?.escala_m_por_unidad != null ? Number(plano.escala_m_por_unidad) : null;
   /** Unidades de plano por metro: lo que convierte un grosor o un tamaño en metros a coordenadas. */
+  /** El plano ya cargó y no tiene escala calibrada: no se traza (el conteo de piezas sí). Lo ya trazado no se toca. */
+  const sinEscala = plano !== undefined && escalaDelPlano === null;
   const unidadesPorMetro = escalaDelPlano !== null && escalaDelPlano > 0 ? 1 / escalaDelPlano : 1;
   const filtrando = soloElegidos && elegidos.size > 0;
   const featuresVisibles = useMemo(
@@ -1291,6 +1315,24 @@ export function EspacioDeTrazo({
     }
   }
 
+  /** Tras fijar la escala: se avisa, se vuelven a leer los trazos y las cantidades y se rehacen las tomas de los elementos (el sincronizador de tomas), que dependen de ella. */
+  function trasCalibrar(r: EscalaRespuesta, verbo: 'calibrada' | 'aplicada') {
+    const nodos = r.recalculos.length === 0 ? 'Todavía no hay trazos enlazados que recalcular.' : `Se recalcularon ${r.recalculos.length} ${r.recalculos.length === 1 ? 'nodo' : 'nodos'}.`;
+    const base = `Escala ${verbo}: 1 unidad de plano = ${Number(r.escala_m_por_unidad).toPrecision(4)} m. ${nodos}`;
+    setAviso(base);
+    void queryClient.invalidateQueries({ queryKey: getListarPlanosApiV1ObrasObraIdPlanosGetQueryKey(obraId) });
+    void queryClient.invalidateQueries({ queryKey: getTrazosDePlanoApiV1PlanosPlanoIdTrazosGetQueryKey(planoElegido) });
+    void queryClient.invalidateQueries({ queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId) });
+    sincronizarTomas.mutateAsync({ obraId }).then(
+      () => {
+        setAviso(`${base} Las tomas de los elementos también se recalcularon.`);
+        void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/cuantificacion') });
+        void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/matriz') });
+      },
+      () => undefined,
+    );
+  }
+
   function limpiarDibujo() {
     setBorrador([]);
     setTramosContorno([]);
@@ -1300,6 +1342,10 @@ export function EspacioDeTrazo({
   }
 
   function cambiarHerramienta(nueva: Herramienta) {
+    if (sinEscala && HERRAMIENTAS_QUE_MIDEN.includes(nueva)) {
+      setAviso(AVISO_SIN_ESCALA);
+      return;
+    }
     const esDeTrazo = !['seleccionar', 'mano', 'zoom', 'copiar', 'mover', 'vano', 'hueco', 'borrar', 'nota', 'escala', 'enlace', 'conteo_auto'].includes(nueva);
     if (esDeTrazo && matrizQueCuenta !== null && !sustitucionConfirmada.current) {
       setPidiendoSustituir(nueva);
@@ -1747,6 +1793,12 @@ export function EspacioDeTrazo({
    * sin botón (D-588): la cantidad cambia al cerrar. Si falta destino o hay que elegir la medida, abre el cajón.
    */
   function cerrarTrazo(tipo: GeometriaBase, puntos: readonly Punto[], conForma: Forma | null) {
+    // Un punto sin forma es conteo y no depende de la escala; cualquier otro trazo mide.
+    if (sinEscala && (tipo !== 'punto' || conForma !== null)) {
+      setAviso(AVISO_SIN_ESCALA);
+      limpiarDibujo();
+      return;
+    }
     const abrirCajon = () => {
       setAGuardar({ tipo, puntos });
       if (conForma) setFormaEstampada(conForma);
@@ -2224,7 +2276,7 @@ export function EspacioDeTrazo({
     else if (clave === 'cotas') setMostrarCotas(!mostrarCotas);
     else if (clave === 'datos') setDatosAbiertos(!datosAbiertos);
     else if (clave === 'volumen') abrirVolumen();
-    else if (clave === 'takeoff') setTakeoffAbierto(fondoUrl !== null && !takeoffAbierto);
+    else if (clave === 'takeoff') setTakeoffAbierto(fondoUrl !== null && !sinEscala && !takeoffAbierto);
     else if (clave === 'escalaAuto') setProponiendoEscala(esPdf && archivo.data?.url !== undefined);
     else if (clave === 'empalme') {
       if (versionesPrevias.length > 0 || empalmeAbierto) setEmpalmeAbierto(!empalmeAbierto);
@@ -2249,9 +2301,11 @@ export function EspacioDeTrazo({
     {
       clave: 'takeoff',
       activo: takeoffAbierto,
-      deshabilitado: fondoUrl === null,
+      deshabilitado: fondoUrl === null || sinEscala,
       descripcion:
-        fondoUrl !== null
+        sinEscala
+          ? 'El takeoff automático propone áreas y muros: calibra la escala del plano primero'
+          : fondoUrl !== null
           ? 'Takeoff automático: propone áreas y muros que encuentra en la imagen (por revisar)'
           : 'El takeoff automático busca en la imagen del plano: este plano no tiene una (imagen o PDF)',
     },
@@ -2453,7 +2507,7 @@ export function EspacioDeTrazo({
     return () => window.removeEventListener('keydown', alTeclear);
     // `cambiarHerramienta` lee estado del render: se rearma con él.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayCajon, puedeAnotar, borrador, areaElegida, seleccionado, vanoElegido, herramienta, mostrarMedidas, mostrarCotas, datosAbiertos]);
+  }, [hayCajon, puedeAnotar, borrador, areaElegida, seleccionado, vanoElegido, herramienta, mostrarMedidas, mostrarCotas, datosAbiertos, sinEscala]);
 
   // Al cambiar de plano se olvida lo que se podía deshacer y la medición activa: ya no es lo que se está viendo.
   useEffect(() => {
@@ -2706,7 +2760,10 @@ export function EspacioDeTrazo({
                 alturaPorDefectoM={ALTURA_DE_HERRAMIENTA_M}
                 onColocar={(r) => {
                   setRevestimientoPorColocar(r);
-                  if (r) {
+                  if (r && sinEscala) {
+                    setRevestimientoPorColocar(null);
+                    setAviso(AVISO_SIN_ESCALA);
+                  } else if (r) {
                     setHerramienta('linea');
                     setAviso(`Dibuja el largo de ${r.clave} sobre el muro (dos clics). Esc cancela.`);
                   }
@@ -3220,6 +3277,9 @@ export function EspacioDeTrazo({
             activa={herramienta}
             onElegir={cambiarHerramienta}
             deshabilitadas={{
+              ...(sinEscala
+                ? Object.fromEntries(HERRAMIENTAS_QUE_MIDEN.map((h) => [h, 'Sin escala calibrada: calibra la escala del plano para trazar (tecla E)']))
+                : {}),
               ...(areaElegida === null
                 ? { hueco: 'Para abrir un hueco, primero elige el área con Seleccionar' }
                 : {}),
@@ -3636,6 +3696,18 @@ export function EspacioDeTrazo({
               />
 
               <div className="estacion__mensajes">
+                {sinEscala && (
+                  <div className="badge badge--warn row" role="alert" data-testid="aviso-sin-escala" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span>
+                      {features.some((f) => f.geometry.type !== 'Point')
+                        ? 'Este plano ya tiene trazos pero no tiene escala: sus medidas están en unidades de plano, no en metros. Calibra la escala para corregirlas y para poder trazar más.'
+                        : 'Este plano no tiene escala: calibra la escala antes de trazar (el conteo de piezas sí se puede marcar sin ella).'}
+                    </span>
+                    <button type="button" className="btn btn--sm" data-testid="calibrar-escala-aviso" onClick={() => cambiarHerramienta('escala')}>
+                      Calibrar escala (E)
+                    </button>
+                  </div>
+                )}
                 {aviso && (
                   <div className="text-sm" role="status">
                     {aviso}
@@ -4085,21 +4157,7 @@ export function EspacioDeTrazo({
             setCalibrando(false);
             setBorrador([]);
             setHerramienta('seleccionar');
-            setAviso(
-              `Escala calibrada: 1 unidad de plano = ${Number(r.escala_m_por_unidad).toPrecision(4)} m. ` +
-                (r.recalculos.length === 0
-                  ? 'Todavía no hay trazos enlazados que recalcular.'
-                  : `Se recalcularon ${r.recalculos.length} ${r.recalculos.length === 1 ? 'nodo' : 'nodos'}.`),
-            );
-            void queryClient.invalidateQueries({
-              queryKey: getListarPlanosApiV1ObrasObraIdPlanosGetQueryKey(obraId),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: getTrazosDePlanoApiV1PlanosPlanoIdTrazosGetQueryKey(planoElegido),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
-            });
+            trasCalibrar(r, 'calibrada');
           }}
         />
       )}
@@ -4178,15 +4236,7 @@ export function EspacioDeTrazo({
           onCerrar={() => setProponiendoEscala(false)}
           onAplicada={(r: EscalaRespuesta) => {
             setProponiendoEscala(false);
-            setAviso(
-              `Escala aplicada: 1 unidad de plano = ${Number(r.escala_m_por_unidad).toPrecision(4)} m. ` +
-                (r.recalculos.length === 0
-                  ? 'Todavía no hay trazos enlazados que recalcular.'
-                  : `Se recalcularon ${r.recalculos.length} ${r.recalculos.length === 1 ? 'nodo' : 'nodos'}.`),
-            );
-            void queryClient.invalidateQueries({ queryKey: getListarPlanosApiV1ObrasObraIdPlanosGetQueryKey(obraId) });
-            void queryClient.invalidateQueries({ queryKey: getTrazosDePlanoApiV1PlanosPlanoIdTrazosGetQueryKey(planoElegido) });
-            void queryClient.invalidateQueries({ queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId) });
+            trasCalibrar(r, 'aplicada');
           }}
         />
       )}

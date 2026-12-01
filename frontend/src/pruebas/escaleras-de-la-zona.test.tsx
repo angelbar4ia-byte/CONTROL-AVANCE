@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   proponer: vi.fn(),
   descansos: vi.fn(),
   abanicos: vi.fn(),
+  trazos: { current: undefined as unknown },
 }));
 
 vi.mock('@/api/generado/escaleras/escaleras', () => ({
@@ -28,6 +29,9 @@ vi.mock('@/api/generado/escaleras/escaleras', () => ({
   useProponerConceptosDeLasEscalerasApiV1ZonasDeLosaZonaIdEscalerasPropuestasPost: () => ({ mutateAsync: m.proponer, isPending: false }),
   useCambiarDescansosApiV1EscalerasDeZonaEscaleraIdDescansosPut: () => ({ mutateAsync: m.descansos, isPending: false }),
   useCambiarAbanicosApiV1EscalerasDeZonaEscaleraIdAbanicosPut: () => ({ mutateAsync: m.abanicos, isPending: false }),
+}));
+vi.mock('@/api/generado/cuantificacion/cuantificacion', () => ({
+  useTrazosDePlanoApiV1PlanosPlanoIdTrazosGet: () => ({ data: m.trazos.current }),
 }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 
@@ -117,6 +121,7 @@ beforeEach(() => {
   m.quitar.mockResolvedValue(undefined);
   m.proponer.mockResolvedValue({ creadas: ['a'], omitidas: [] });
   m.calculo.current = CALCULO();
+  m.trazos.current = undefined;
   m.calculo.error = null;
   m.calculo.parametros = [];
 });
@@ -338,6 +343,28 @@ describe('EscalerasDeLaZona', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Guardar los descansos de la escalera 1' }));
       await waitFor(() => expect(m.descansos).toHaveBeenCalledWith({ escaleraId: 'e1', data: { descansos: [] } }));
       await waitFor(() => expect(onCambio).toHaveBeenCalledWith('Escalera 1: vuelve al descanso implícito.'));
+    });
+
+    it('«Usar polígono del plano» ofrece los polígonos libres (no la losa ni el ya usado), manda el trazo al guardar y se puede soltar', async () => {
+      const poligono = (id: string, extra: Record<string, unknown> = {}) => ({ geometry: { type: 'Polygon' }, properties: { trazo_id: id, ...extra } });
+      m.trazos.current = {
+        features: [poligono('libre-1'), poligono('es-losa', { losa_zona_id: 'z1' }), poligono('propuesto', { propuesta: true }), { geometry: { type: 'LineString' }, properties: { trazo_id: 'linea' } }],
+      };
+      m.calculo.current = CON_DOS_RAMPAS({ descansos: [] });
+      pintar('control_obra', true);
+      fireEvent.click(screen.getByRole('button', { name: 'Agregar un descanso a la escalera 1' }));
+      const lista = screen.getByLabelText('Polígono del plano del descanso 1 de la escalera 1') as HTMLSelectElement;
+      expect(Array.from(lista.options).map((o) => o.value)).toEqual(['', 'libre-1']);
+      fireEvent.change(lista, { target: { value: 'libre-1' } });
+      expect(screen.getByText('área de un polígono del plano')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar los descansos de la escalera 1' }));
+      await waitFor(() => expect(m.descansos).toHaveBeenCalledWith({ escaleraId: 'e1', data: { descansos: [{ posicion: 1, giro_grados: 90, trazo_id: 'libre-1' }] } }));
+    });
+
+    it('los demás roles no ven el control «Usar polígono del plano»', () => {
+      m.calculo.current = CON_DOS_RAMPAS();
+      pintar('costos', false);
+      expect(screen.queryByLabelText('Polígono del plano del descanso 1 de la escalera 1')).not.toBeInTheDocument();
     });
 
     it('un descanso con el área de un polígono del plano lo conserva al guardar y no deja teclear su largo ni su ancho', async () => {

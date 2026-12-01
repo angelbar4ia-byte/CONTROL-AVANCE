@@ -133,7 +133,7 @@ test.describe('Cuantificador · mediciones', () => {
     await page.getByRole('button', { name: 'Mostrar medidas', exact: true }).click();
     const rotulos = page.getByTestId('rotulo-de-medida');
     await expect(rotulos.first()).toBeVisible();
-    await expect(rotulos.filter({ hasText: 'Recámara 1' }).first()).toContainText(/u²/); // plano sin calibrar: en unidades de plano (calibrado, la unidad del concepto: ver u-herramientas-de-dibujo)
+    await expect(rotulos.filter({ hasText: 'Recámara 1' }).first()).toContainText(/m2/); // plano calibrado: en la unidad del concepto
     await expect(rotulos.filter({ hasText: 'Recámara 1' }).first()).toContainText(/E2E|FIR|CIM|PLA|EXC/);
     await page.getByRole('button', { name: 'Mostrar medidas', exact: true }).click();
 

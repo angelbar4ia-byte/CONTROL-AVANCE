@@ -26,6 +26,8 @@ import os
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
 
 import pytest
 from sqlalchemy import text
@@ -93,6 +95,51 @@ async def _apuntar_backend_a_bd_de_prueba() -> AsyncIterator[None]:
         await sesion_mod._engine.dispose()
     sesion_mod._engine = None
     sesion_mod._sessionmaker = None
+
+
+@pytest.fixture(autouse=True)
+def _planos_nacen_calibrados(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """No se traza sin escalar primero (gate de escala): un plano sin escala rechaza los trazos que miden con 422.
+
+    La mayoría de las pruebas no hablan de la escala: arman un plano y trazan en él. Para que sigan siendo lo que eran, sus planos nacen
+    **calibrados 1:1** (1 unidad de plano = 1 m): las cantidades son las mismas que sin escala (el factor es 1). Una prueba que necesita el plano
+    SIN escala —como las del gate— lo pide con `@pytest.mark.sin_escala`."""
+    if request.node.get_closest_marker("sin_escala") is not None:
+        return
+    from obractrl.adapters.repos.cuantificacion_sql import RepositorioPlanosSQL
+
+    crear_original = RepositorioPlanosSQL.crear
+
+    async def crear_calibrado(self: RepositorioPlanosSQL, **kwargs: Any) -> uuid.UUID:
+        plano_id = await crear_original(self, **kwargs)
+        await self.fijar_escala(
+            plano_id,
+            escala_m_por_unidad=Decimal(1),
+            referencia={"punto_a": [0, 0], "punto_b": [1, 0], "distancia_m": "1"},
+            usuario_id=kwargs["subido_por"],
+        )
+        return plano_id
+
+    monkeypatch.setattr(RepositorioPlanosSQL, "crear", crear_calibrado)
+
+
+async def quitar_escala(plano_id: uuid.UUID | str) -> None:
+    """Deja un plano SIN escala aunque ya tenga trazos: los datos viejos (de antes del gate de escala) que el gate no rompe.
+
+    Por la API ya no se puede trazar sin escala, así que el plano de una prueba de «sin escala» se arma calibrado, se traza y después se le quita la escala
+    con el rol admin (como estaban los planos que ya tenían trazos)."""
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "update plano set escala_m_por_unidad = null, escala_referencia = null, "
+                    "escala_calibrada_por = null, escala_calibrada_en = null where id = :id"
+                ),
+                {"id": str(plano_id)},
+            )
+    finally:
+        await engine.dispose()
 
 
 @dataclass(frozen=True, slots=True)

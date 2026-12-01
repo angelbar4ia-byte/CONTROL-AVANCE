@@ -943,6 +943,7 @@ def obtener_registrar_plano(sesion: SesionRLS) -> RegistrarPlano:
 
 def obtener_registrar_trazo_con_enlaces(sesion: SesionRLS, ctx: ContextoActual) -> RegistrarTrazoConEnlaces:
     return RegistrarTrazoConEnlaces(
+        planos=RepositorioPlanosSQL(sesion),
         mediciones=RepositorioMedicionesSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),

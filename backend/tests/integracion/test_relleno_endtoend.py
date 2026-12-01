@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -80,6 +80,7 @@ async def test_el_calculo_mide_los_poligonos_de_la_zona_con_la_compensacion_de_l
     control: httpx.AsyncClient, escenario: Escenario
 ) -> None:
     plano, z = await _zona_con_losas(control, escenario)  # cuarto de 24 m² (12 cm) y subzona de 8 m² (20 cm)
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     assert (await control.post(_rellenos(z["id"]), json={"elemento_clave": "REL-AZOTEA"})).status_code == 201
     c = await _calculo(control, z["id"])
     assert c["escala_definida"] is False and c["zona"]["espesor_maximo_m"] == pytest.approx(0.20)
@@ -332,6 +333,7 @@ async def test_el_relleno_de_cada_espacio_se_escribe_en_la_partida_de_ese_espaci
 
 async def test_sin_escala_calibrada_el_relleno_no_escribe_en_ninguna_partida(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
     plano, zona, p_recamara, _ = await _zona_de_dos_cuartos(control, escenario)
+    await quitar_escala(plano)  # datos viejos: un plano con trazos y sin escala
     alb = await _catalogo_del_relleno(escenario)
     recamara = await _espacio(control, escenario.obra_id, "Recámara 1")
     de_r = await _rama_de_espacio(escenario, arbol, "Recámara 1", alb, "m2")
