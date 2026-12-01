@@ -5440,7 +5440,7 @@ export const useProponerCorreccionesDeTabiqueApiV1BibliotecaDeElementosTabiqueCl
     return useMutation(mutationOptions, queryClient);
   };
 /**
- * @summary La ficha del muro de sillar amarillo de la biblioteca (pieza 19×25×45, concepto BAP-01010, supuestos y pendientes)
+ * @summary La ficha de un muro de sillar de la biblioteca: sillar amarillo BAP-01010 o cantera rosa EJ-840 (pieza, concepto, supuestos y pendientes)
  */
 export const definicionDelSillarApiV1BibliotecaDeElementosSillarClaveGet = (
   clave: string,
@@ -5665,7 +5665,7 @@ export function useDefinicionDelSillarApiV1BibliotecaDeElementosSillarClaveGetIn
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary La ficha del muro de sillar amarillo de la biblioteca (pieza 19×25×45, concepto BAP-01010, supuestos y pendientes)
+ * @summary La ficha de un muro de sillar de la biblioteca: sillar amarillo BAP-01010 o cantera rosa EJ-840 (pieza, concepto, supuestos y pendientes)
  */
 
 export function useDefinicionDelSillarApiV1BibliotecaDeElementosSillarClaveGetInfinite<
@@ -5902,7 +5902,7 @@ export function useDefinicionDelSillarApiV1BibliotecaDeElementosSillarClaveGet<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary La ficha del muro de sillar amarillo de la biblioteca (pieza 19×25×45, concepto BAP-01010, supuestos y pendientes)
+ * @summary La ficha de un muro de sillar de la biblioteca: sillar amarillo BAP-01010 o cantera rosa EJ-840 (pieza, concepto, supuestos y pendientes)
  */
 
 export function useDefinicionDelSillarApiV1BibliotecaDeElementosSillarClaveGet<
@@ -5949,7 +5949,7 @@ export function useDefinicionDelSillarApiV1BibliotecaDeElementosSillarClaveGet<
 }
 
 /**
- * @summary Calcula el muro de sillar amarillo por m², lo contrasta con BAP-01010 y dice qué drivers leyó (solo cálculo)
+ * @summary Calcula el muro de sillar (amarillo o cantera rosa) por m², lo contrasta con el catálogo si tiene composición y dice qué drivers leyó (solo cálculo)
  */
 export const calcularSillarApiV1BibliotecaDeElementosSillarClaveCalcularPost = (
   clave: string,
@@ -6037,7 +6037,7 @@ export type CalcularSillarApiV1BibliotecaDeElementosSillarClaveCalcularPostMutat
   void;
 
 /**
- * @summary Calcula el muro de sillar amarillo por m², lo contrasta con BAP-01010 y dice qué drivers leyó (solo cálculo)
+ * @summary Calcula el muro de sillar (amarillo o cantera rosa) por m², lo contrasta con el catálogo si tiene composición y dice qué drivers leyó (solo cálculo)
  */
 export const useCalcularSillarApiV1BibliotecaDeElementosSillarClaveCalcularPost =
   <TError = void, TContext = unknown>(
@@ -6584,6 +6584,126 @@ export function usePropuestasDeSillarApiV1BibliotecaDeElementosSillarClavePropue
   return query;
 }
 
+/**
+ * @summary Proponer el concepto nuevo de la cantera rosa (EJ-840, clave provisional, sin destajo ni precio); el sillar amarillo ya tiene BAP-01010
+ */
+export const proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost =
+  (
+    clave: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ResultadoDeProponer>(
+      {
+        url: `/api/v1/biblioteca-de-elementos/sillar/${clave}/propuestas/concepto-nuevo`,
+        method: "POST",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost
+        >
+      >,
+      TError,
+      { clave: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost
+      >
+    >,
+    TError,
+    { clave: string },
+    TContext
+  > => {
+    const mutationKey = [
+      "proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost
+        >
+      >,
+      { clave: string }
+    > = (props) => {
+      const { clave } = props ?? {};
+
+      return proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost(
+        clave,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost
+      >
+    >
+  >;
+
+export type ProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPostMutationError =
+  void;
+
+/**
+ * @summary Proponer el concepto nuevo de la cantera rosa (EJ-840, clave provisional, sin destajo ni precio); el sillar amarillo ya tiene BAP-01010
+ */
+export const useProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost
+          >
+        >,
+        TError,
+        { clave: string },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPost
+      >
+    >,
+    TError,
+    { clave: string },
+    TContext
+  > => {
+    const mutationOptions =
+      getProponerConceptoNuevoDelSillarApiV1BibliotecaDeElementosSillarClavePropuestasConceptoNuevoPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
 /**
  * @summary Confirmar el cálculo: proponer como nueva versión de BAP-01010 los coeficientes que difieren del catálogo
  */

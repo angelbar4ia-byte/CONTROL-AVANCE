@@ -106,7 +106,7 @@ CONSUMIDORES: tuple[Consumidor, ...] = (
         constantes=("escarpio_minimo", "corona_cimiento_cm"),
     ),
     Consumidor(
-        "muro_de_sillar", "elemento", "Muro de sillar amarillo BAP-01010 (biblioteca › Muros › Muros de sillar): desperdicio de pieza y de mezcla",
+        "muro_de_sillar", "elemento", "Muros de sillar amarillo BAP-01010 y de cantera rosa EJ-840 (biblioteca › Muros): desperdicio de pieza y de mezcla",
         ("desperdicio_mamposteria",),
     ),
     Consumidor(

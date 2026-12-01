@@ -8,7 +8,7 @@ enlazada a los conceptos del elemento. El Cuantificador solo elige la plantilla 
   contra la matriz de los conceptos de sus elementos (`validar_contra_matriz`): cada parte que toma un concepto debe existir en su
   matriz y no puede quedar tomada dos veces. Lo que no cuadra se avisa como *alerta por revisar* y se acepta con casilla; lo que
   impide validar *bloquea*: un elemento que ya no existe, una parte **sin concepto del catálogo** (C3) o un material de mampostería sin
-  concepto (block hueco, cantera rosa: por capturar, no se inventa uno).
+  concepto (block hueco: por capturar, no se inventa uno).
 - **Versiones** (Q9): al cambiar una plantilla **ya validada** nace una versión nueva y los trazos ya medidos conservan la anterior
   (apuntan a su fila). Una plantilla aún por validar se edita en el lugar.
 - **El castillo depende de la plantilla** y no del tipo «con cadena»: un castillo se coloca en el plano si la plantilla del muro
@@ -426,7 +426,7 @@ def alertas_del_material(material: str, *, lleva_muro_propio: bool) -> list[Aler
     """La mampostería de la plantilla (su material) también es una parte que necesita concepto (C3, F7).
 
     - El material con elemento de la biblioteca (tabique rojo → EST-02010, sillar amarillo → BAP-01010) se revisa como cualquier elemento: aquí no avisa.
-    - ``material_sin_concepto`` (**bloquea**): el catálogo no tiene concepto para ese material (block hueco, cantera rosa): queda por
+    - ``material_sin_concepto`` (**bloquea**): el catálogo no tiene concepto para ese material (block hueco): queda por
       capturar y no se inventa uno; la plantilla no se valida hasta que haya concepto (o el muro se coloque con un elemento de la biblioteca).
     - ``material_sin_elemento`` (alerta): el catálogo tiene concepto pero el material aún no es un elemento de la biblioteca (regla F7: si se
       crea el elemento se crea también su concepto); se acepta con casilla. Hoy ningún material con concepto está en ese caso: el sillar

@@ -1,4 +1,4 @@
-"""Definición, cálculo y propuestas del muro de sillar amarillo BAP-01010 (elemento de la biblioteca, Muros › Muros de sillar).
+"""Definición, cálculo y propuestas de los muros de sillar de la biblioteca: el sillar amarillo BAP-01010 (Muros › Muros de sillar) y la cantera rosa EJ-840 (Muros › Muros de cantera rosa, concepto nuevo propuesto).
 
 El cálculo vive en el dominio (`muro_sillar`); aquí solo se valida la entrada y se devuelve el resultado. `calcular` no guarda nada. El
 desperdicio sale del driver `desperdicio_mamposteria` (F6): lo que manda la petición > el driver de la obra (`obra_id`) > el valor de partida.
@@ -157,7 +157,7 @@ async def _entrada(p: CalculoDelSillarPeticion, drivers_de_obra: DriversDeObraDe
 @router.get(
     "/biblioteca-de-elementos/sillar/{clave}",
     response_model=DefinicionDelSillar,
-    summary="La ficha del muro de sillar amarillo de la biblioteca (pieza 19×25×45, concepto BAP-01010, supuestos y pendientes)",
+    summary="La ficha de un muro de sillar de la biblioteca: sillar amarillo BAP-01010 o cantera rosa EJ-840 (pieza, concepto, supuestos y pendientes)",
     responses=_RESPUESTAS_DE_ELEMENTO,
 )
 async def definicion_del_sillar(clave: str) -> dict[str, Any]:
@@ -170,7 +170,7 @@ async def definicion_del_sillar(clave: str) -> dict[str, Any]:
 @router.post(
     "/biblioteca-de-elementos/sillar/{clave}/calcular",
     response_model=CalculoDelSillar,
-    summary="Calcula el muro de sillar amarillo por m², lo contrasta con BAP-01010 y dice qué drivers leyó (solo cálculo)",
+    summary="Calcula el muro de sillar (amarillo o cantera rosa) por m², lo contrasta con el catálogo si tiene composición y dice qué drivers leyó (solo cálculo)",
     responses={**_RESPUESTAS_DE_ELEMENTO, 422: {"description": "Un dato no vale."}},
 )
 async def calcular_sillar(clave: str, peticion: CalculoDelSillarPeticion, drivers_de_obra: DriversDeObraDep) -> dict[str, Any]:
@@ -191,6 +191,22 @@ async def calcular_sillar(clave: str, peticion: CalculoDelSillarPeticion, driver
 )
 async def propuestas_de_sillar(clave: str, caso_uso: GestionarPropuestasDeSillarDep) -> list[PropuestaDeEstructura]:
     return [a_propuesta(f) for f in await caso_uso.listar(clave)]
+
+
+@router.post(
+    "/biblioteca-de-elementos/sillar/{clave}/propuestas/concepto-nuevo",
+    response_model=ResultadoDeProponer,
+    status_code=status.HTTP_201_CREATED,
+    summary="Proponer el concepto nuevo de la cantera rosa (EJ-840, clave provisional, sin destajo ni precio); el sillar amarillo ya tiene BAP-01010",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
+    responses={**_PROPONEN, 422: {"description": "El elemento ya está en el catálogo."}},
+)
+async def proponer_concepto_nuevo_del_sillar(clave: str, ctx: ContextoActual, caso_uso: GestionarPropuestasDeSillarDep) -> ResultadoDeProponer:
+    try:
+        r = await caso_uso.proponer_concepto_nuevo(clave, usuario_id=ctx.usuario_id, rol=ctx.rol)
+    except ErrorDeMuroDeSillar as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    return ResultadoDeProponer(**r)
 
 
 @router.post(
