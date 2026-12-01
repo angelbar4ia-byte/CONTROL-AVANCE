@@ -7,6 +7,6 @@
  */
 
 /**
- * El concepto del catálogo que cubre el material (tabique rojo → EST-02010, sillar amarillo → BAP-01010). `null` = no hay concepto, por capturar (block hueco, cantera rosa): una plantilla con ese material no se puede validar.
+ * El concepto del catálogo que cubre el material (tabique rojo → EST-02010, sillar amarillo → BAP-01010). `null` = no hay concepto, por capturar (block hueco): una plantilla con ese material no se puede validar.
  */
 export type MaterialDeMuroConcepto = string | null;
