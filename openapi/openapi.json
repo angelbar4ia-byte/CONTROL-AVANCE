@@ -5957,7 +5957,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmarPeticion"
+                "$ref": "#/components/schemas/obractrl__adapters__api__v1__confirmacion_avance__ConfirmarPeticion"
               }
             }
           }
@@ -19627,6 +19627,793 @@
         }
       }
     },
+    "/api/v1/prototipos/{prototipo_id}/espacios": {
+      "get": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Los espacios base del prototipo, con cuántas obras los heredan, los desvincularon o no los quieren",
+        "operationId": "espacios_del_prototipo_api_v1_prototipos__prototipo_id__espacios_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EspacioBase"
+                  },
+                  "title": "Response Espacios Del Prototipo Api V1 Prototipos  Prototipo Id  Espacios Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Crear un espacio base del prototipo: las obras del prototipo lo heredan (solo Control de obra)",
+        "operationId": "crear_espacio_base_api_v1_prototipos__prototipo_id__espacios_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EspacioBasePeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EspacioBase"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/espacios/obras": {
+      "get": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Por obra del prototipo y espacio base: si lo hereda, lo desvinculó, lo omitió o aún no lo tiene (solo las obras que el rol ve)",
+        "operationId": "obras_de_los_espacios_base_api_v1_prototipos__prototipo_id__espacios_obras_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObraDelEspacioBase"
+                  },
+                  "title": "Response Obras De Los Espacios Base Api V1 Prototipos  Prototipo Id  Espacios Obras Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/espacios-base/{plantilla_id}": {
+      "put": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Cambiar un espacio base: las copias que heredan se actualizan y avisan; las desvinculadas no se tocan (solo Control de obra)",
+        "operationId": "cambiar_espacio_base_api_v1_espacios_base__plantilla_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EspacioBasePeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EspacioBase"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Borrar un espacio base: las copias que lo seguían quedan como espacios propios de sus obras, con lo asignado (solo Control de obra)",
+        "operationId": "borrar_espacio_base_api_v1_espacios_base__plantilla_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BorradoDelEspacioBase"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/espacios-base/{plantilla_id}/nodos": {
+      "put": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Fijar las ramas del árbol del prototipo del espacio base; cada obra que hereda las lleva a su árbol (solo Control de obra)",
+        "operationId": "fijar_nodos_del_espacio_base_api_v1_espacios_base__plantilla_id__nodos_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NodosDelEspacioBasePeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EspacioBase"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/espacios/herencia": {
+      "get": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "El panel de herencia de la obra: por cada espacio base del prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene",
+        "operationId": "herencia_de_la_obra_api_v1_obras__obra_id__espacios_herencia_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HerenciaDeLaObra"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/espacios/avisos": {
+      "get": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Los avisos de herencia de la obra (el prototipo cambió, se heredó un espacio, una rama no tiene equivalente…)",
+        "operationId": "avisos_de_espacios_api_v1_obras__obra_id__espacios_avisos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "solo_sin_leer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Solo Sin Leer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AvisoDeEspacio"
+                  },
+                  "title": "Response Avisos De Espacios Api V1 Obras  Obra Id  Espacios Avisos Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/espacios/avisos/leidos": {
+      "post": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Marcar avisos de herencia como leídos (todos, o los que se indiquen)",
+        "operationId": "marcar_avisos_de_espacios_api_v1_obras__obra_id__espacios_avisos_leidos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcarLeidosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarcadosComoLeidos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/espacios/herencia/{plantilla_id}/heredar": {
+      "post": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "La obra hereda un espacio base que no tenía (lo había omitido o aún no tenía copia) (solo Control de obra)",
+        "operationId": "heredar_espacio_base_api_v1_obras__obra_id__espacios_herencia__plantilla_id__heredar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeredadaRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/herencia/impacto": {
+      "get": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Qué se descarta y qué se conserva antes de volver a heredar o de no heredar un espacio (para confirmar)",
+        "operationId": "impacto_de_la_herencia_api_v1_espacios__espacio_id__herencia_impacto_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          },
+          {
+            "name": "accion",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "volver_a_heredar",
+                "no_heredar"
+              ],
+              "type": "string",
+              "default": "volver_a_heredar",
+              "title": "Accion"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactoDeLaHerencia"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/desvincular": {
+      "post": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Desvincular el espacio del prototipo: queda como copia propia ajustable y deja de seguirlo; no se pierde nada (solo Control de obra)",
+        "operationId": "desvincular_espacio_api_v1_espacios__espacio_id__desvincular_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Espacio"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/volver-a-heredar": {
+      "post": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "Volver a heredar: el espacio vuelve a seguir al prototipo y descarta sus ajustes; exige `confirmar` si hay algo que perder (solo Control de obra)",
+        "operationId": "volver_a_heredar_espacio_api_v1_espacios__espacio_id__volver_a_heredar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/obractrl__adapters__api__v1__espacios_prototipo__ConfirmarPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolverAHeredarRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/no-heredar": {
+      "post": {
+        "tags": [
+          "espacios por prototipo"
+        ],
+        "summary": "No heredar el espacio base en esta obra: se borra la copia (lo asignado queda sin espacio), no se vuelve a crear y, si se pide, nace uno propio nuevo (solo Control de obra)",
+        "operationId": "no_heredar_espacio_api_v1_espacios__espacio_id__no_heredar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoHeredarPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoHeredarRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra decide los espacios."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/fachada-por-bandas": {
       "get": {
         "tags": [
@@ -28621,6 +29408,81 @@
         ],
         "title": "AvanceRespuesta"
       },
+      "AvisoDeEspacio": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "espacio_prototipo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Prototipo Id"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "heredado",
+              "actualizado",
+              "prototipo_borrado",
+              "nombre_repetido",
+              "rama_sin_equivalente",
+              "rama_en_conflicto"
+            ],
+            "title": "Tipo"
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          },
+          "leido": {
+            "type": "boolean",
+            "title": "Leido"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "obra_id",
+          "espacio_id",
+          "espacio_prototipo_id",
+          "tipo",
+          "mensaje",
+          "leido",
+          "created_at"
+        ],
+        "title": "AvisoDeEspacio"
+      },
       "BajadaCalculada": {
         "properties": {
           "id": {
@@ -29120,6 +29982,26 @@
           "tipo"
         ],
         "title": "Body_subir_carga_api_v1_cargas_post"
+      },
+      "BorradoDelEspacioBase": {
+        "properties": {
+          "hereda": {
+            "type": "integer",
+            "title": "Hereda",
+            "description": "Copias que lo seguían y quedan como espacios propios de sus obras (con su aviso)."
+          },
+          "desvinculadas": {
+            "type": "integer",
+            "title": "Desvinculadas",
+            "description": "Copias propias que ya no lo seguían: sin cambio."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hereda",
+          "desvinculadas"
+        ],
+        "title": "BorradoDelEspacioBase"
       },
       "BorradorDeConceptoDeColado": {
         "properties": {
@@ -36976,33 +37858,6 @@
           "pu_despues"
         ],
         "title": "ConfirmarApuRespuesta"
-      },
-      "ConfirmarPeticion": {
-        "properties": {
-          "momento": {
-            "type": "string",
-            "enum": [
-              "al_terminar",
-              "antes_de_estimar"
-            ],
-            "title": "Momento",
-            "description": "Los dos momentos del cerebro (D-533): al terminar la actividad y antes de estimar.",
-            "default": "antes_de_estimar"
-          },
-          "nota": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nota"
-          }
-        },
-        "type": "object",
-        "title": "ConfirmarPeticion"
       },
       "ConfirmarVersionPeticion": {
         "properties": {
@@ -46021,6 +46876,72 @@
             "type": "array",
             "title": "Nodos",
             "description": "Las ramas del árbol del presupuesto (nodos del prototipo) que pertenecen al espacio: sus partidas lo heredan."
+          },
+          "herencia": {
+            "type": "string",
+            "enum": [
+              "propio",
+              "hereda",
+              "desvinculado"
+            ],
+            "title": "Herencia",
+            "description": "`propio`: nació en la obra; `hereda`: copia que sigue al espacio base del prototipo; `desvinculado`: copia propia que ya no sigue (0149).",
+            "default": "propio"
+          },
+          "origen_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Id",
+            "description": "El espacio base del prototipo del que viene (heredado o desvinculado)."
+          },
+          "origen_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Nombre",
+            "description": "El nombre del espacio base de origen."
+          },
+          "version_origen": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Origen",
+            "description": "La versión del espacio base con la que esta copia quedó al día."
+          },
+          "version_prototipo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Prototipo",
+            "description": "La versión actual del espacio base."
+          },
+          "desfasado": {
+            "type": "boolean",
+            "title": "Desfasado",
+            "description": "El espacio base cambió después de esta copia (una desvinculada no lo sigue; una que hereda se actualiza sola).",
+            "default": false
           }
         },
         "type": "object",
@@ -46038,6 +46959,214 @@
           "nodos"
         ],
         "title": "Espacio"
+      },
+      "EspacioBase": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "recamara",
+              "bano",
+              "cocina",
+              "sala",
+              "comedor",
+              "estancia",
+              "cochera",
+              "pasillo",
+              "escalera",
+              "patio",
+              "azotea",
+              "bodega",
+              "otro"
+            ],
+            "title": "Tipo"
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id"
+          },
+          "nivel_numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Numero",
+            "description": "Número de nivel resuelto (el explícito `numero_de_nivel`; sin él, `orden` solo si no hay saltos). `null` si no se puede saber."
+          },
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Sube con cada cambio de la definición o de las ramas: las copias comparan contra ella."
+          },
+          "nodos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Nodos",
+            "description": "Las ramas del árbol del prototipo base (nivel, etapa, agrupador) del espacio base; sus partidas lo heredan en cada obra."
+          },
+          "hereda": {
+            "type": "integer",
+            "title": "Hereda",
+            "description": "Obras cuya copia sigue al prototipo."
+          },
+          "desvinculadas": {
+            "type": "integer",
+            "title": "Desvinculadas",
+            "description": "Obras con copia propia (ya no sigue al prototipo)."
+          },
+          "omitidas": {
+            "type": "integer",
+            "title": "Omitidas",
+            "description": "Obras que decidieron no heredar este espacio."
+          },
+          "propagacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Propagacion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo al crear o cambiar: lo que la propagación hizo en las obras."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prototipo_id",
+          "nombre",
+          "tipo",
+          "nivel_id",
+          "nivel_numero",
+          "area_m2",
+          "orden",
+          "version",
+          "nodos",
+          "hereda",
+          "desvinculadas",
+          "omitidas"
+        ],
+        "title": "EspacioBase"
+      },
+      "EspacioBasePeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre",
+            "description": "Nombre del espacio base (único en el prototipo), p. ej. «Recámara 1»."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "recamara",
+                  "bano",
+                  "cocina",
+                  "sala",
+                  "comedor",
+                  "estancia",
+                  "cochera",
+                  "pasillo",
+                  "escalera",
+                  "patio",
+                  "azotea",
+                  "bodega",
+                  "otro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "Clasifica el espacio; sin él, «otro». No cambia ningún cálculo."
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id",
+            "description": "El nivel del catálogo donde está; su número (`numero_de_nivel` explícito) se resuelve aparte."
+          },
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2",
+            "description": "m² del espacio, si se conocen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "title": "EspacioBasePeticion"
       },
       "EspacioDelArbol": {
         "properties": {
@@ -46091,6 +47220,81 @@
           "tipo"
         ],
         "title": "EspacioDelArbol"
+      },
+      "EspacioNuevoPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre",
+            "description": "Nombre del espacio base (único en el prototipo), p. ej. «Recámara 1»."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "recamara",
+                  "bano",
+                  "cocina",
+                  "sala",
+                  "comedor",
+                  "estancia",
+                  "cochera",
+                  "pasillo",
+                  "escalera",
+                  "patio",
+                  "azotea",
+                  "bodega",
+                  "otro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "Clasifica el espacio; sin él, «otro». No cambia ningún cálculo."
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id",
+            "description": "El nivel del catálogo donde está; su número (`numero_de_nivel` explícito) se resuelve aparte."
+          },
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2",
+            "description": "m² del espacio, si se conocen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "title": "EspacioNuevoPeticion",
+        "description": "El espacio propio que sustituye al heredado."
       },
       "EspacioPeticion": {
         "properties": {
@@ -49839,6 +51043,111 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HeredadaRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "creados": {
+            "type": "integer",
+            "title": "Creados"
+          },
+          "actualizados": {
+            "type": "integer",
+            "title": "Actualizados"
+          },
+          "omitidos": {
+            "type": "integer",
+            "title": "Omitidos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "plantilla_id",
+          "creados",
+          "actualizados",
+          "omitidos"
+        ],
+        "title": "HeredadaRespuesta"
+      },
+      "HerenciaDeLaObra": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "prototipo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Id"
+          },
+          "prototipo_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Clave"
+          },
+          "prototipo_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Nombre"
+          },
+          "arbol_propio": {
+            "type": "boolean",
+            "title": "Arbol Propio",
+            "description": "La obra usa su copia del árbol: las ramas del espacio base se llevan a ella por posición."
+          },
+          "plantillas": {
+            "items": {
+              "$ref": "#/components/schemas/PlantillaEnLaObra"
+            },
+            "type": "array",
+            "title": "Plantillas"
+          },
+          "avisos_sin_leer": {
+            "type": "integer",
+            "title": "Avisos Sin Leer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "prototipo_id",
+          "prototipo_clave",
+          "prototipo_nombre",
+          "arbol_propio",
+          "plantillas",
+          "avisos_sin_leer"
+        ],
+        "title": "HerenciaDeLaObra"
+      },
       "HiladaCalculada": {
         "properties": {
           "peso": {
@@ -50022,6 +51331,62 @@
           "trazo_ids"
         ],
         "title": "IdsDeTrazoPeticion"
+      },
+      "ImpactoDeLaHerencia": {
+        "properties": {
+          "accion": {
+            "type": "string",
+            "enum": [
+              "volver_a_heredar",
+              "no_heredar"
+            ],
+            "title": "Accion"
+          },
+          "destructivo": {
+            "type": "boolean",
+            "title": "Destructivo",
+            "description": "La acción descarta algo de la obra: la interfaz debe pedir confirmación y mostrar `pierde`."
+          },
+          "pierde": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Pierde",
+            "description": "Lo que se descarta, en palabras."
+          },
+          "conserva": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Conserva",
+            "description": "Lo que se conserva."
+          },
+          "muros": {
+            "type": "integer",
+            "title": "Muros"
+          },
+          "losas": {
+            "type": "integer",
+            "title": "Losas"
+          },
+          "elementos": {
+            "type": "integer",
+            "title": "Elementos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accion",
+          "destructivo",
+          "pierde",
+          "conserva",
+          "muros",
+          "losas",
+          "elementos"
+        ],
+        "title": "ImpactoDeLaHerencia"
       },
       "ImpactoIncidencia": {
         "type": "string",
@@ -53059,6 +54424,42 @@
         ],
         "title": "MarcaDeCambioRespuesta"
       },
+      "MarcadosComoLeidos": {
+        "properties": {
+          "marcados": {
+            "type": "integer",
+            "title": "Marcados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "marcados"
+        ],
+        "title": "MarcadosComoLeidos"
+      },
+      "MarcarLeidosPeticion": {
+        "properties": {
+          "aviso_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso Ids",
+            "description": "Los avisos a marcar; sin ellos, todos los de la obra."
+          }
+        },
+        "type": "object",
+        "title": "MarcarLeidosPeticion"
+      },
       "MaterialDeMuro": {
         "properties": {
           "clave": {
@@ -54503,6 +55904,58 @@
         ],
         "title": "NivelRespuesta"
       },
+      "NoHeredarPeticion": {
+        "properties": {
+          "confirmar": {
+            "type": "boolean",
+            "title": "Confirmar",
+            "description": "`true` confirma que lo asignado al espacio heredado queda sin espacio.",
+            "default": false
+          },
+          "nuevo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EspacioNuevoPeticion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si viene, nace en su lugar un espacio propio nuevo de la obra."
+          }
+        },
+        "type": "object",
+        "title": "NoHeredarPeticion"
+      },
+      "NoHeredarRespuesta": {
+        "properties": {
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "efecto": {
+            "$ref": "#/components/schemas/ImpactoDeLaHerencia"
+          },
+          "nuevo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Espacio"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "plantilla_id",
+          "efecto",
+          "nuevo"
+        ],
+        "title": "NoHeredarRespuesta"
+      },
       "NoIncluidoDelCimiento": {
         "properties": {
           "clave": {
@@ -55113,6 +56566,25 @@
         ],
         "title": "NodoPrototipoRespuesta"
       },
+      "NodosDelEspacioBasePeticion": {
+        "properties": {
+          "nodo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "title": "Nodo Ids",
+            "description": "Las ramas del árbol del prototipo base del espacio base; sustituyen a las anteriores."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodo_ids"
+        ],
+        "title": "NodosDelEspacioBasePeticion"
+      },
       "NodosDelEspacioPeticion": {
         "properties": {
           "nodo_ids": {
@@ -55561,6 +57033,65 @@
         ],
         "title": "ObraCreadaRespuesta",
         "description": "La obra recién creada y lo que se hizo por ella: sus partidas se generan solas (D-626)."
+      },
+      "ObraDelEspacioBase": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "plantilla": {
+            "type": "string",
+            "title": "Plantilla"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "hereda",
+              "desvinculado",
+              "omitido",
+              "sin_heredar"
+            ],
+            "title": "Estado"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "desfasado": {
+            "type": "boolean",
+            "title": "Desfasado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "clave",
+          "plantilla_id",
+          "plantilla",
+          "estado",
+          "espacio_id",
+          "desfasado"
+        ],
+        "title": "ObraDelEspacioBase"
       },
       "ObraDesdeCeroPeticion": {
         "properties": {
@@ -59226,6 +60757,151 @@
         ],
         "title": "PlantillaDelCambio"
       },
+      "PlantillaEnLaObra": {
+        "properties": {
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "recamara",
+              "bano",
+              "cocina",
+              "sala",
+              "comedor",
+              "estancia",
+              "cochera",
+              "pasillo",
+              "escalera",
+              "patio",
+              "azotea",
+              "bodega",
+              "otro"
+            ],
+            "title": "Tipo"
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id"
+          },
+          "nivel_numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Numero"
+          },
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "ramas": {
+            "type": "integer",
+            "title": "Ramas"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "hereda",
+              "desvinculado",
+              "omitido",
+              "sin_heredar"
+            ],
+            "title": "Estado"
+          },
+          "desfasado": {
+            "type": "boolean",
+            "title": "Desfasado",
+            "description": "La copia quedó atrás de la versión actual del espacio base (una desvinculada no se actualiza sola)."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "espacio_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Nombre"
+          },
+          "motivo_omitido": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "decidido",
+                  "nombre_repetido"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Omitido"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plantilla_id",
+          "nombre",
+          "tipo",
+          "nivel_id",
+          "nivel_numero",
+          "area_m2",
+          "version",
+          "ramas",
+          "estado",
+          "desfasado",
+          "espacio_id",
+          "espacio_nombre",
+          "motivo_omitido"
+        ],
+        "title": "PlantillaEnLaObra"
+      },
       "PoligonoCalculadoDelRelleno": {
         "properties": {
           "id": {
@@ -60110,6 +61786,38 @@
         ],
         "title": "ProgramarNodoPeticion",
         "description": "§11.2 `POST /obras/{id}/programa/nodos/{prototipo_nodo_id}`."
+      },
+      "Propagacion": {
+        "properties": {
+          "obras": {
+            "type": "integer",
+            "title": "Obras",
+            "description": "Obras del prototipo alcanzadas (incluidas las que el rol no ve)."
+          },
+          "creados": {
+            "type": "integer",
+            "title": "Creados",
+            "description": "Copias nuevas creadas (obras que no tenían el espacio)."
+          },
+          "actualizados": {
+            "type": "integer",
+            "title": "Actualizados",
+            "description": "Copias que heredan y se actualizaron con el prototipo."
+          },
+          "omitidos": {
+            "type": "integer",
+            "title": "Omitidos",
+            "description": "Obras donde NO se creó (su nombre ya existía o decidieron no heredarlo)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "obras",
+          "creados",
+          "actualizados",
+          "omitidos"
+        ],
+        "title": "Propagacion"
       },
       "ProponerCorreccionPeticion": {
         "properties": {
@@ -70240,6 +71948,22 @@
         ],
         "title": "VolumenDelTrazo"
       },
+      "VolverAHeredarRespuesta": {
+        "properties": {
+          "espacio": {
+            "$ref": "#/components/schemas/Espacio"
+          },
+          "efecto": {
+            "$ref": "#/components/schemas/ImpactoDeLaHerencia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio",
+          "efecto"
+        ],
+        "title": "VolverAHeredarRespuesta"
+      },
       "ZonaAplicadaAlMuro": {
         "properties": {
           "trazo_id": {
@@ -71183,6 +72907,45 @@
           "cumple"
         ],
         "title": "EscarpioDelCimiento"
+      },
+      "obractrl__adapters__api__v1__confirmacion_avance__ConfirmarPeticion": {
+        "properties": {
+          "momento": {
+            "type": "string",
+            "enum": [
+              "al_terminar",
+              "antes_de_estimar"
+            ],
+            "title": "Momento",
+            "description": "Los dos momentos del cerebro (D-533): al terminar la actividad y antes de estimar.",
+            "default": "antes_de_estimar"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "title": "ConfirmarPeticion"
+      },
+      "obractrl__adapters__api__v1__espacios_prototipo__ConfirmarPeticion": {
+        "properties": {
+          "confirmar": {
+            "type": "boolean",
+            "title": "Confirmar",
+            "description": "`true` confirma una acción que descarta cambios de la obra (ver el impacto).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ConfirmarPeticion"
       },
       "obractrl__adapters__api__v1__insumos__PeriodoRespuesta": {
         "properties": {

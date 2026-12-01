@@ -8,6 +8,11 @@
 import type { EspacioTipo } from "./espacioTipo";
 import type { EspacioNivelId } from "./espacioNivelId";
 import type { EspacioAreaM2 } from "./espacioAreaM2";
+import type { EspacioHerencia } from "./espacioHerencia";
+import type { EspacioOrigenId } from "./espacioOrigenId";
+import type { EspacioOrigenNombre } from "./espacioOrigenNombre";
+import type { EspacioVersionOrigen } from "./espacioVersionOrigen";
+import type { EspacioVersionPrototipo } from "./espacioVersionPrototipo";
 
 export interface Espacio {
   id: string;
@@ -25,4 +30,16 @@ export interface Espacio {
   elementos: number;
   /** Las ramas del árbol del presupuesto (nodos del prototipo) que pertenecen al espacio: sus partidas lo heredan. */
   nodos: string[];
+  /** `propio`: nació en la obra; `hereda`: copia que sigue al espacio base del prototipo; `desvinculado`: copia propia que ya no sigue (0149). */
+  herencia?: EspacioHerencia;
+  /** El espacio base del prototipo del que viene (heredado o desvinculado). */
+  origen_id?: EspacioOrigenId;
+  /** El nombre del espacio base de origen. */
+  origen_nombre?: EspacioOrigenNombre;
+  /** La versión del espacio base con la que esta copia quedó al día. */
+  version_origen?: EspacioVersionOrigen;
+  /** La versión actual del espacio base. */
+  version_prototipo?: EspacioVersionPrototipo;
+  /** El espacio base cambió después de esta copia (una desvinculada no lo sigue; una que hereda se actualiza sola). */
+  desfasado?: boolean;
 }
