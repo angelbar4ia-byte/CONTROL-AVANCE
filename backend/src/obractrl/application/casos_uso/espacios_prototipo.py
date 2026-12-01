@@ -53,11 +53,14 @@ class GestionarEspaciosDePrototipo:
             raise PlantillaNoEncontrada(f"La plantilla de espacio {plantilla_id} no existe o no está en tu alcance.")
         return p
 
-    async def _resincronizar(self, prototipo_id: UUID) -> None:
-        """Las obras del prototipo que el rol ve rehacen sus tomas (una rama o un nivel nuevo cambia la partida donde se mide)."""
-        if self._tomas is None:
+    async def _resincronizar(self, prototipo_id: UUID, plantillas: list[UUID]) -> None:
+        """Rehace las tomas de las obras que heredan esas plantillas (y que el rol ve): solo un cambio de RAMAS mueve la partida donde se mide algo. Crear, renombrar o
+        cambiar los m² no toca ninguna toma, así que no se recorren las obras del prototipo (pueden ser cientos)."""
+        if self._tomas is None or not plantillas:
             return
-        for obra_id in dict.fromkeys(f["obra_id"] for f in await self._p.obras_del_prototipo(prototipo_id)):
+        afectadas = {str(p) for p in plantillas}
+        filas = await self._p.obras_del_prototipo(prototipo_id)
+        for obra_id in dict.fromkeys(f["obra_id"] for f in filas if str(f["plantilla_id"]) in afectadas and f["estado"] == "hereda"):
             await self._tomas.de_la_obra(UUID(str(obra_id)))
 
     async def listar(self, prototipo_id: UUID) -> list[dict[str, Any]]:
@@ -77,7 +80,6 @@ class GestionarEspaciosDePrototipo:
         async with self._uow:
             nuevo = await self._p.crear_plantilla(prototipo_id=prototipo_id, datos=datos, autor_id=autor_id)
             propagacion = await self._p.propagar(nuevo, crear=True)
-            await self._resincronizar(prototipo_id)
             await self._uow.commit()
         return {**await self._plantilla(nuevo), "propagacion": propagacion}
 
@@ -85,12 +87,11 @@ class GestionarEspaciosDePrototipo:
         self, plantilla_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any
     ) -> dict[str, Any]:
         validar_que_edita(rol)
-        actual = await self._plantilla(plantilla_id)
+        await self._plantilla(plantilla_id)
         datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
         async with self._uow:
             await self._p.actualizar_plantilla(plantilla_id, datos)
             propagacion = await self._p.propagar(plantilla_id, crear=False)
-            await self._resincronizar(UUID(str(actual["prototipo_id"])))
             await self._uow.commit()
         return {**await self._plantilla(plantilla_id), "propagacion": propagacion}
 
@@ -108,8 +109,7 @@ class GestionarEspaciosDePrototipo:
             # Primero las que perdieron ramas (para que la rama quede libre en las obras) y al final ésta.
             for cambiada in cambiadas:
                 propagacion = await self._p.propagar(cambiada, crear=False)
-            if cambiadas:
-                await self._resincronizar(prototipo_id)
+            await self._resincronizar(prototipo_id, cambiadas)
             await self._uow.commit()
         return {**await self._plantilla(plantilla_id), "propagacion": propagacion}
 
