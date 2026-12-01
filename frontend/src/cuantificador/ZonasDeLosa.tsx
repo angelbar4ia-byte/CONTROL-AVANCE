@@ -36,6 +36,7 @@ import {
   useDefinicionDeLaLosaApiV1BibliotecaDeElementosLosaClaveGet,
 } from '@/api/generado/losas/losas';
 import { EspacioDelTrazo, PanelDeEspacios, useEspaciosDeLaObra } from './EspaciosDeLaObra';
+import { HerenciaDeEspacios } from './HerenciaDeEspacios';
 import { MatrizDeLaZona } from './MatrizDeLaZona';
 import { CimientosDeLaZona, cotaOpcional, refrescarCimientos } from './CimientosDeLaZona';
 import { EscalerasDeLaZona } from './EscalerasDeLaZona';
@@ -149,6 +150,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
   return (
     <>
     {obraId !== '' && <PanelDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
+    {obraId !== '' && <HerenciaDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     <section className="zonas-losa" aria-label="Zonas de losa" data-testid="zonas-de-losa">
       <div className="estacion__subencabezado">
         <span className="estacion__subtitulo">Zonas de losa</span>
