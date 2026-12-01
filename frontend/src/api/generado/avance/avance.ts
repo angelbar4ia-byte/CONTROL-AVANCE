@@ -30,8 +30,8 @@ import type {
   CapturaAvancePeticion,
   ConfirmacionDeActividad,
   ConfirmacionRespuesta,
-  ConfirmarPeticion,
   HTTPValidationError,
+  ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -167,7 +167,7 @@ de nuevo.
  */
 export const confirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPost = (
   actividadId: string,
-  confirmarPeticion: ConfirmarPeticion,
+  obractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion: ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion,
   options?: SecondParameter<typeof peticion>,
   signal?: AbortSignal,
 ) => {
@@ -176,7 +176,7 @@ export const confirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPost = (
       url: `/api/v1/actividades/${actividadId}/avance/confirmar`,
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      data: confirmarPeticion,
+      data: obractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion,
       signal,
     },
     options,
@@ -192,7 +192,10 @@ export const getConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPostMut
         >
       >,
       TError,
-      { actividadId: string; data: ConfirmarPeticion },
+      {
+        actividadId: string;
+        data: ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion;
+      },
       TContext
     >;
     request?: SecondParameter<typeof peticion>;
@@ -203,7 +206,10 @@ export const getConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPostMut
       >
     >,
     TError,
-    { actividadId: string; data: ConfirmarPeticion },
+    {
+      actividadId: string;
+      data: ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion;
+    },
     TContext
   > => {
     const mutationKey = [
@@ -223,7 +229,10 @@ export const getConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPostMut
           typeof confirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPost
         >
       >,
-      { actividadId: string; data: ConfirmarPeticion }
+      {
+        actividadId: string;
+        data: ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion;
+      }
     > = (props) => {
       const { actividadId, data } = props ?? {};
 
@@ -246,7 +255,7 @@ export type ConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPostMutatio
     >
   >;
 export type ConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPostMutationBody =
-  ConfirmarPeticion;
+  ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion;
 export type ConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPostMutationError =
   void;
 
@@ -263,7 +272,10 @@ export const useConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPost =
           >
         >,
         TError,
-        { actividadId: string; data: ConfirmarPeticion },
+        {
+          actividadId: string;
+          data: ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion;
+        },
         TContext
       >;
       request?: SecondParameter<typeof peticion>;
@@ -276,7 +288,10 @@ export const useConfirmarAvanceApiV1ActividadesActividadIdAvanceConfirmarPost =
       >
     >,
     TError,
-    { actividadId: string; data: ConfirmarPeticion },
+    {
+      actividadId: string;
+      data: ObractrlAdaptersApiV1ConfirmacionAvanceConfirmarPeticion;
+    },
     TContext
   > => {
     const mutationOptions =
