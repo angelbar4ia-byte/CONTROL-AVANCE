@@ -123,6 +123,9 @@ from obractrl.adapters.repos.usuarios_sql import RepositorioUsuariosSQL
 from obractrl.adapters.repos.versiones_de_elemento_sql import (
     RepositorioVersionesDeElementoSQL,
 )
+from obractrl.adapters.repos.zapata_corrida_de_zona_sql import (
+    RepositorioZapatasCorridasDeZonaSQL,
+)
 from obractrl.adapters.repos.zonas_de_losa_sql import RepositorioZonasDeLosaSQL
 from obractrl.application.casos_uso.aplicar_carga import (
     AplicadorAlmacen,
@@ -428,6 +431,10 @@ from obractrl.application.casos_uso.valuacion_de_partes import (
     ConsultarValuacion,
     RedisenarParte,
 )
+from obractrl.application.casos_uso.zapata_corrida_de_zona import (
+    GestionarPropuestasDeZapataCorrida,
+    GestionarZapatasCorridas,
+)
 from obractrl.application.casos_uso.zonas_de_losa import GestionarZonasDeLosa
 from obractrl.application.eventos import (
     ActividadCerrada,
@@ -572,8 +579,10 @@ __all__ = [
     "GestionarPropuestasDeRellenoDep",
     "GestionarPropuestasDeSillarDep",
     "GestionarPropuestasDeTabiqueDep",
+    "GestionarPropuestasDeZapataCorridaDep",
     "GestionarRellenosDep",
     "GestionarVanosDep",
+    "GestionarZapatasCorridasDep",
     "GestionarZonasDeLosaDep",
     "HerenciaDeEspaciosDep",
     "IniciarObraDep",
@@ -997,6 +1006,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         escaleras=TomasDeEscaleras(zonas=RepositorioZonasDeLosaSQL(sesion), escaleras=_escalera_de_zona(sesion)),
         cimientos=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_cimiento_de_zona(sesion)),
         muros_de_concreto=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_muro_de_concreto_de_zona(sesion)),
+        zapatas_corridas=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_zapata_corrida_de_zona(sesion)),
     )
 
 
@@ -1245,6 +1255,7 @@ def _cimiento_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None 
         uow=UnidadDeTrabajoSQL(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
+        zapatas=RepositorioZapatasCorridasDeZonaSQL(sesion),
     )
 
 
@@ -1276,6 +1287,30 @@ def _muro_de_concreto_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas
 def obtener_gestionar_muros_de_concreto(sesion: SesionRLS) -> GestionarMurosDeConcreto:
     # La que escribe muros de concreto rehace las tomas de la obra (el muro se mide en la partida de su espacio) (0151).
     return _muro_de_concreto_de_zona(sesion, _sincronizador_de_tomas(sesion))
+
+
+def obtener_gestionar_propuestas_de_zapata_corrida(sesion: SesionRLS) -> GestionarPropuestasDeZapataCorrida:
+    return GestionarPropuestasDeZapataCorrida(
+        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def _zapata_corrida_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarZapatasCorridas:
+    return GestionarZapatasCorridas(
+        zonas=RepositorioZonasDeLosaSQL(sesion),
+        zapatas=RepositorioZapatasCorridasDeZonaSQL(sesion),
+        cimientos=RepositorioCimientosDeZonaSQL(sesion),
+        propuestas=obtener_gestionar_propuestas_de_zapata_corrida(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        sincronizador=sincronizador,
+    )
+
+
+def obtener_gestionar_zapatas_corridas(sesion: SesionRLS) -> GestionarZapatasCorridas:
+    # La que escribe zapatas rehace las tomas de la obra (la zapata se mide en la partida de su espacio) (0152).
+    return _zapata_corrida_de_zona(sesion, _sincronizador_de_tomas(sesion))
 
 
 def obtener_gestionar_escaleras(sesion: SesionRLS) -> GestionarEscaleras:
@@ -1701,6 +1736,10 @@ GestionarRellenosDep = Annotated[GestionarRellenos, Depends(obtener_gestionar_re
 GestionarPropuestasDeEscaleraDep = Annotated[GestionarPropuestasDeEscalera, Depends(obtener_gestionar_propuestas_de_escalera)]
 GestionarCimientosDep = Annotated[GestionarCimientos, Depends(obtener_gestionar_cimientos)]
 GestionarMurosDeConcretoDep = Annotated[GestionarMurosDeConcreto, Depends(obtener_gestionar_muros_de_concreto)]
+GestionarZapatasCorridasDep = Annotated[GestionarZapatasCorridas, Depends(obtener_gestionar_zapatas_corridas)]
+GestionarPropuestasDeZapataCorridaDep = Annotated[
+    GestionarPropuestasDeZapataCorrida, Depends(obtener_gestionar_propuestas_de_zapata_corrida)
+]
 GestionarPropuestasDeMuroDeConcretoDep = Annotated[
     GestionarPropuestasDeMuroDeConcreto, Depends(obtener_gestionar_propuestas_de_muro_de_concreto)
 ]

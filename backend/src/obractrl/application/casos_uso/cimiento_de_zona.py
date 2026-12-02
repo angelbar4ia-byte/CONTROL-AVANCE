@@ -50,9 +50,11 @@ def _numero(valor: Any) -> Any:
 class GestionarCimientos:
     def __init__(
         self, *, zonas: RepositorioZonasDeLosa, cimientos: RepositorioCimientosDeZona, uow: UnidadDeTrabajo, parametrico: Any | None = None,
-        sincronizador: Any | None = None,
+        sincronizador: Any | None = None, zapatas: Any | None = None,
     ) -> None:
         self._sincronizador = sincronizador
+        # El repositorio de las zapatas corridas (0152): una línea sirve a un solo cimiento (muro de piedra o zapata corrida).
+        self._zapatas = zapatas
         self._parametrico = parametrico
         self._zonas = zonas
         self._cimientos = cimientos
@@ -120,6 +122,8 @@ class GestionarCimientos:
         ya = await self._cimientos.con_la_linea(trazo_id)
         if ya is not None and ya != propio:
             raise ErrorDeCimiento("Esa línea ya mide otro cimiento: se contaría dos veces.")
+        if self._zapatas is not None and await self._zapatas.con_la_linea(trazo_id) is not None:
+            raise ErrorDeCimiento("Esa línea ya mide una zapata corrida: una línea mide un solo cimiento (muro de piedra o zapata corrida).")
         return {
             "elemento_clave": elemento_clave, "trazo_id": trazo_id, "cota_desplante_m": cota_desplante_m, "punto_nivel_id": punto_nivel_id,
             "cota_corona_m": cota_corona_m, "caras": caras, "dentellon": dentellon, "espacio_id": espacio_id,
