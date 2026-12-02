@@ -10,6 +10,8 @@ import type { CalculoDelBastonParametros } from "./calculoDelBastonParametros";
 import type { GanchoDelBaston } from "./ganchoDelBaston";
 import type { PlanAjustado } from "./planAjustado";
 import type { PlanExacto } from "./planExacto";
+import type { TraslapeDelBaston } from "./traslapeDelBaston";
+import type { AlambreDelBaston } from "./alambreDelBaston";
 import type { PagoDelBaston } from "./pagoDelBaston";
 import type { ConceptoDelBaston } from "./conceptoDelBaston";
 import type { CalculoDelBastonEscalon } from "./calculoDelBastonEscalon";
@@ -30,6 +32,10 @@ export interface CalculoDelBaston {
   ajustado: PlanAjustado;
   /** El corte exacto del mockup, solo como referencia. */
   exacto: PlanExacto;
+  /** E2: el traslape de 40 diámetros de un bastón de más de 6 m, desglosado. */
+  traslape: TraslapeDelBaston;
+  /** E4: el alambre recocido de amarre por fórmula editable. */
+  alambre: AlambreDelBaston;
   varillas_por_metro: number;
   pago: PagoDelBaston;
   concepto: ConceptoDelBaston;

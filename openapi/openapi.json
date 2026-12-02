@@ -17999,6 +17999,62 @@
         }
       }
     },
+    "/api/v1/biblioteca-de-elementos/baston/{clave}/propuestas/escalones-nuevos": {
+      "post": {
+        "tags": [
+          "biblioteca de elementos"
+        ],
+        "summary": "E3: proponer en lote los escalones nuevos (conceptos nuevos provisionales, sin precio ni destajo) que el catálogo no trae",
+        "operationId": "proponer_escalones_nuevos_api_v1_biblioteca_de_elementos_baston__clave__propuestas_escalones_nuevos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EscalonesNuevosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeEscalonesNuevos"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un bastón con esa clave."
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "422": {
+            "description": "Un dato no vale."
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/baston/{clave}/propuestas/actualizar-apu": {
       "post": {
         "tags": [
@@ -28011,6 +28067,77 @@
         ],
         "title": "AlambreDeLaReceta"
       },
+      "AlambreDelBaston": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "factor_kg_por_kg": {
+            "type": "number",
+            "title": "Factor Kg Por Kg"
+          },
+          "kg_acero": {
+            "type": "number",
+            "title": "Kg Acero"
+          },
+          "kg": {
+            "type": "number",
+            "title": "Kg"
+          },
+          "por_metro_de_trazo_kg": {
+            "type": "number",
+            "title": "Por Metro De Trazo Kg"
+          },
+          "catalogo_por_metro_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogo Por Metro Kg",
+            "description": "El alambre por metro de trazo del escalón del catálogo, si hay escalón."
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "pregunta": {
+            "type": "string",
+            "title": "Pregunta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "unidad",
+          "factor_kg_por_kg",
+          "kg_acero",
+          "kg",
+          "por_metro_de_trazo_kg",
+          "catalogo_por_metro_kg",
+          "origen",
+          "formula",
+          "pregunta"
+        ],
+        "title": "AlambreDelBaston"
+      },
       "AlcancePeticion": {
         "properties": {
           "gente": {
@@ -30779,6 +30906,14 @@
             "$ref": "#/components/schemas/PlanExacto",
             "description": "El corte exacto del mockup, solo como referencia."
           },
+          "traslape": {
+            "$ref": "#/components/schemas/TraslapeDelBaston",
+            "description": "E2: el traslape de 40 diámetros de un bastón de más de 6 m, desglosado."
+          },
+          "alambre": {
+            "$ref": "#/components/schemas/AlambreDelBaston",
+            "description": "E4: el alambre recocido de amarre por fórmula editable."
+          },
           "varillas_por_metro": {
             "type": "number",
             "title": "Varillas Por Metro"
@@ -30833,6 +30968,8 @@
           "gancho",
           "ajustado",
           "exacto",
+          "traslape",
+          "alambre",
           "varillas_por_metro",
           "pago",
           "concepto",
@@ -30937,6 +31074,14 @@
             "title": "Max Piezas Corte",
             "description": "Máximo de piezas por bastón largo. Si no se manda, vale el driver `max_piezas_corte` de la obra.",
             "default": 3
+          },
+          "alambre_kg_por_kg": {
+            "type": "number",
+            "maximum": 0.3,
+            "minimum": 0.0,
+            "title": "Alambre Kg Por Kg",
+            "description": "E4: kg de alambre recocido de amarre por kg de acero del bastón (fórmula editable; 0.05 por defecto, por confirmar con el estructurista).",
+            "default": 0.05
           },
           "obra_id": {
             "anyOf": [
@@ -46790,6 +46935,55 @@
         ],
         "title": "EscalonDelCatalogo"
       },
+      "EscalonNuevo": {
+        "properties": {
+          "varilla_numero": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Numero",
+            "description": "3 = 3/8, 4 = 1/2, 5 = 5/8, 6 = 3/4.",
+            "default": 3
+          },
+          "recto_cm": {
+            "type": "number",
+            "maximum": 3000.0,
+            "minimum": 10.0,
+            "title": "Recto Cm",
+            "description": "Largo del tramo RECTO del escalón (el que nombra el concepto), sin ganchos."
+          },
+          "sep_cm": {
+            "type": "number",
+            "maximum": 200.0,
+            "minimum": 5.0,
+            "title": "Sep Cm"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recto_cm",
+          "sep_cm"
+        ],
+        "title": "EscalonNuevo"
+      },
+      "EscalonesNuevosPeticion": {
+        "properties": {
+          "escalones": {
+            "items": {
+              "$ref": "#/components/schemas/EscalonNuevo"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Escalones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "escalones"
+        ],
+        "title": "EscalonesNuevosPeticion"
+      },
       "Espacio": {
         "properties": {
           "id": {
@@ -57797,6 +57991,10 @@
             "type": "number",
             "title": "Traslape Diametros"
           },
+          "alambre_kg_por_kg": {
+            "type": "number",
+            "title": "Alambre Kg Por Kg"
+          },
           "trazo_m": {
             "type": "number",
             "title": "Trazo M"
@@ -57811,6 +58009,7 @@
           "ganchos",
           "gancho_diametros",
           "traslape_diametros",
+          "alambre_kg_por_kg",
           "trazo_m"
         ],
         "title": "ParametrosDelBaston"
@@ -66183,6 +66382,40 @@
         ],
         "title": "RespuestaItem"
       },
+      "ResultadoDeEscalonesNuevos": {
+        "properties": {
+          "creadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Creadas"
+          },
+          "omitidas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Omitidas",
+            "description": "Conceptos que ya tenían una propuesta pendiente o autorizada."
+          },
+          "ya_en_catalogo": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ya En Catalogo",
+            "description": "Escalones pedidos que el catálogo ya trae con ese largo: no se proponen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "creadas",
+          "omitidas"
+        ],
+        "title": "ResultadoDeEscalonesNuevos"
+      },
       "ResultadoDeProponer": {
         "properties": {
           "creadas": {
@@ -68692,6 +68925,61 @@
           "creada_en"
         ],
         "title": "TransicionDeParteRespuesta"
+      },
+      "TraslapeDelBaston": {
+        "properties": {
+          "aplica": {
+            "type": "boolean",
+            "title": "Aplica",
+            "description": "E2: el bastón pasa de 6 m y se corta en piezas con traslape."
+          },
+          "umbral_m": {
+            "type": "number",
+            "title": "Umbral M"
+          },
+          "diametros": {
+            "type": "number",
+            "title": "Diametros"
+          },
+          "cada_cm": {
+            "type": "number",
+            "title": "Cada Cm"
+          },
+          "traslapes_por_baston": {
+            "type": "integer",
+            "title": "Traslapes Por Baston"
+          },
+          "por_baston_m": {
+            "type": "number",
+            "title": "Por Baston M"
+          },
+          "total_m": {
+            "type": "number",
+            "title": "Total M",
+            "description": "Lo que el traslape suma al material de todos los bastones (ya está en la cantidad)."
+          },
+          "kg": {
+            "type": "number",
+            "title": "Kg"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aplica",
+          "umbral_m",
+          "diametros",
+          "cada_cm",
+          "traslapes_por_baston",
+          "por_baston_m",
+          "total_m",
+          "kg",
+          "formula"
+        ],
+        "title": "TraslapeDelBaston"
       },
       "TrazoAprobadoRespuesta": {
         "properties": {

@@ -70,6 +70,12 @@ export interface CalculoDelBastonPeticion {
    * @maximum 12
    */
   max_piezas_corte?: number;
+  /**
+   * E4: kg de alambre recocido de amarre por kg de acero del bastón (fórmula editable; 0.05 por defecto, por confirmar con el estructurista).
+   * @minimum 0
+   * @maximum 0.3
+   */
+  alambre_kg_por_kg?: number;
   /** La obra cuyos drivers (Paramétrico) se leen. Precedencia: lo que manda la petición > el driver de la obra > el valor por defecto. Sin obra, todo vale lo de siempre. */
   obra_id?: CalculoDelBastonPeticionObraId;
 }
