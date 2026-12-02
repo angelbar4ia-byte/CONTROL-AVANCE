@@ -84,4 +84,76 @@ test.describe('Cuantificador · escala automática', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${dwg.id}`);
     await expect(funciones.getByRole('button', { name: 'Proponer la escala' })).toBeDisabled();
   });
+
+  async function obraConPdf(request: Parameters<typeof llamarApi>[0], prefijo: string) {
+    const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
+    const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
+    const obra = await llamarApi<{ id: string }>(request, 'control', 'POST', '/obras', {
+      cluster_id: clusters.find((c) => c.clave === 'CLU-E2E')!.id,
+      prototipo_id: prototipos.find((p) => p.clave === 'CAS-E2E')!.id,
+      clave: `${prefijo}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
+    });
+    const plano = await crearPlanoSinEscala(request, obra.id, { nombre: 'Con escala', archivo_url: 'e2e/escala.pdf' });
+    return { obra, plano };
+  }
+
+  async function servirPdf(page: Parameters<typeof entrarComo>[0], cuerpo: string) {
+    await page.route('**/api/v1/planos/*/archivo', (ruta) =>
+      ruta.fulfill({ json: { url: 'http://127.0.0.1:5173/__e2e/escala.pdf', expira_en_segundos: 900, expira_en: new Date(Date.now() + 900_000).toISOString() } }),
+    );
+    await page.route('**/__e2e/escala.pdf', (ruta) => ruta.fulfill({ contentType: 'application/pdf', body: cuerpo }));
+  }
+
+  const escalaDe = async (request: Parameters<typeof llamarApi>[0], obraId: string, planoId: string) =>
+    (await llamarApi<{ id: string; escala_m_por_unidad: string | null }[]>(request, 'control', 'GET', `/obras/${obraId}/planos`)).find((p) => p.id === planoId)?.escala_m_por_unidad ?? null;
+
+  test('al abrir un PDF sin escala se propone en el aviso, con su confianza, y rechazarla no cambia nada', async ({ page, request }) => {
+    const { obra, plano } = await obraConPdf(request, 'EPR');
+    await servirPdf(page, PDF);
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
+    const propuesta = page.getByTestId('propuesta-de-escala');
+    await expect(propuesta).toBeVisible();
+    await expect(page.getByTestId('propuesta-de-escala-valor')).toContainText('1:50');
+    await expect(page.getByTestId('propuesta-de-escala-confianza')).toHaveAttribute('data-nivel', 'alta');
+    // Solo propone: el plano sigue sin escala y el aviso del gate sigue ahí.
+    expect(await escalaDe(request, obra.id, plano.id)).toBeNull();
+    await expect(page.getByTestId('aviso-sin-escala')).toBeVisible();
+
+    await page.getByTestId('rechazar-escala-propuesta').click();
+    await expect(propuesta).toHaveCount(0);
+    expect(await escalaDe(request, obra.id, plano.id)).toBeNull();
+    await expect(page.getByTestId('aviso-sin-escala')).toBeVisible();
+    await expect(page.getByTestId('calibrar-escala-aviso')).toBeVisible();
+  });
+
+  test('aceptar la propuesta calibra el plano por el mismo camino y quita el aviso', async ({ page, request }) => {
+    const { obra, plano } = await obraConPdf(request, 'EPA');
+    await servirPdf(page, PDF);
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
+    await page.getByTestId('aceptar-escala-propuesta').click();
+    await expect(page.getByRole('status')).toContainText('Escala aplicada');
+    await expect.poll(async () => Number(await escalaDe(request, obra.id, plano.id))).toBeCloseTo((0.0254 / 72) * 25, 5);
+    await expect(page.getByTestId('aviso-sin-escala')).toHaveCount(0);
+    await expect(page.getByTestId('propuesta-de-escala')).toHaveCount(0);
+  });
+
+  test('si la hoja no dice escala no hay propuesta y el aviso queda como siempre; un plano ya calibrado no propone', async ({ page, request }) => {
+    const { obra, plano } = await obraConPdf(request, 'EPN');
+    await servirPdf(page, PDF.replace('(ESC. 1:50)', '(PLANTA BAJA)'));
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
+    await expect(page.getByTestId('aviso-sin-escala')).toBeVisible();
+    await expect(page.getByTestId('propuesta-de-escala')).toHaveCount(0);
+
+    // Con escala ya puesta (aunque la hoja diga otra cosa) no se propone ni se pisa.
+    const { obra: obra2, plano: plano2 } = await obraConPdf(request, 'EPC');
+    await llamarApi(request, 'control', 'PUT', `/planos/${plano2.id}/escala`, { punto_a: [0, 0], punto_b: [1, 0], distancia_m: '1' });
+    await page.unroute('**/__e2e/escala.pdf');
+    await page.route('**/__e2e/escala.pdf', (ruta) => ruta.fulfill({ contentType: 'application/pdf', body: PDF }));
+    await page.goto(`/cuantificador?obra=${obra2.id}&plano=${plano2.id}`);
+    await expect(page.getByTestId('propuesta-de-escala')).toHaveCount(0);
+    expect(Number(await escalaDe(request, obra2.id, plano2.id))).toBe(1);
+  });
 });

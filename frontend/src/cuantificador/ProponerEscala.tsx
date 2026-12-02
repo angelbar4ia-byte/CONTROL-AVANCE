@@ -13,7 +13,7 @@ import type { EscalaRespuesta } from '@/api/generado/modelo';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtNum } from '@/lib/formato';
 import { Sheet } from '@/lib/Sheet';
-import { candidatosDeEscala, coberturaDeLaHoja, metrosPorUnidad, type CandidatoDeEscala } from './escalaAuto';
+import { candidatosDeEscala, coberturaDeLaHoja, cuerpoDeEscalaDeHoja, metrosPorUnidad, type CandidatoDeEscala } from './escalaAuto';
 import { ESCALA_PDF, textoDeLaHoja } from './pdf';
 
 interface Props {
@@ -25,9 +25,6 @@ interface Props {
   readonly onCerrar: () => void;
   readonly onAplicada: (respuesta: EscalaRespuesta) => void;
 }
-
-/** Dos puntos de referencia a 1 000 unidades de plano: la escala sale de los metros que se les dan. */
-const LARGO_DE_REFERENCIA = 1000;
 
 export function ProponerEscala({ planoId, urlDelPdf, escalaActual, onCerrar, onAplicada }: Props) {
   const [hoja, setHoja] = useState<{ candidatos: CandidatoDeEscala[]; anchoPt: number; altoPt: number } | null>(null);
@@ -54,16 +51,8 @@ export function ProponerEscala({ planoId, urlDelPdf, escalaActual, onCerrar, onA
   async function aplicar() {
     if (elegida === null) return;
     setError(null);
-    const porUnidad = metrosPorUnidad(elegida, ESCALA_PDF);
     try {
-      const r = await calibrar.mutateAsync({
-        planoId,
-        data: {
-          punto_a: [0, 0],
-          punto_b: [LARGO_DE_REFERENCIA, 0],
-          distancia_m: (porUnidad * LARGO_DE_REFERENCIA).toFixed(6),
-        },
-      });
+      const r = await calibrar.mutateAsync({ planoId, data: cuerpoDeEscalaDeHoja(elegida, ESCALA_PDF) });
       onAplicada(r);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo aplicar la escala.');
