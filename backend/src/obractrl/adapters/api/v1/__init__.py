@@ -103,6 +103,7 @@ from obractrl.adapters.api.v1.revisiones import router as router_revisiones
 from obractrl.adapters.api.v1.torre import router as router_torre
 from obractrl.adapters.api.v1.usuarios import router as router_usuarios
 from obractrl.adapters.api.v1.vanos_catalogo import router as router_vanos_catalogo
+from obractrl.adapters.api.v1.zapatas_corridas import router as router_zapatas_corridas
 from obractrl.adapters.api.v1.zonas_de_losa import router as router_zonas_de_losa
 
 api_v1 = APIRouter()
@@ -153,6 +154,7 @@ api_v1.include_router(router_rellenos)
 api_v1.include_router(router_escaleras)
 api_v1.include_router(router_cimientos)
 api_v1.include_router(router_muros_de_concreto)
+api_v1.include_router(router_zapatas_corridas)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
 api_v1.include_router(router_zonas_de_losa)
