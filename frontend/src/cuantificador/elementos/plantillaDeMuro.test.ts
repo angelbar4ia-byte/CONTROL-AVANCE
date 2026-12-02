@@ -20,7 +20,7 @@ import {
 
 /** Un elemento del borrador con lo que no se dice en blanco. */
 const elemento = (e: Pick<ElementoBorrador, 'uid' | 'ref' | 'clase'> & Partial<ElementoBorrador>): ElementoBorrador => ({
-  sep: '', posicion: '', z: '', regla: '', piezasPorMl: '', totalM: '', baseM2: '', origen: '', ...e,
+  sep: '', posicion: '', z: '', regla: '', piezasPorMl: '', totalM: '', baseM2: '', origen: '', junta: '', ...e,
 });
 
 const PLANTILLA = {
@@ -239,5 +239,13 @@ describe('plantilla de muro confinado por prototipo', () => {
     expect(prototipoDeNueva('nueva:oro_401:PA')).toEqual({ prototipo: 'oro_401', planta: 'PA' });
     expect(prototipoDeNueva('nueva:global_1:')).toEqual({ prototipo: 'global_1', planta: '' });
     expect(prototipoDeNueva('nueva')).toEqual({ prototipo: '', planta: '' });
+  });
+
+  it('la junta propia del artefacto solo viaja en el muro de sillar y vacía es null (lo ya guardado no cambia)', () => {
+    const base = { ...oro, elementos: [elemento({ uid: 'BAP-01010', ref: 'BAP-01010', clase: 'muro' })] };
+    const con = peticionDe({ ...base, elementos: [{ ...base.elementos[0]!, junta: '1,5' }] });
+    const sin = peticionDe(base);
+    expect('peticion' in con && con.peticion.elementos![0]!.junta_cm).toBe(1.5);
+    expect('peticion' in sin && sin.peticion.elementos![0]!.junta_cm).toBeNull();
   });
 });
