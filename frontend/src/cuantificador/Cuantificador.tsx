@@ -3170,6 +3170,7 @@ export function EspacioDeTrazo({
                   }
                 : null
             }
+            destinoCargando={!!conceptoEnFoco && !matrizActiva && !actividadDeFoco && actividadesConsulta.isFetching}
             onPedirDestino={() => setPestana('presupuesto')}
             activaId={medicionActivaId}
             onActivar={(m) => {
