@@ -44,6 +44,9 @@ interface Props {
   readonly conceptoEnFoco?: string;
   /** Sobre qué se crea una medición: el concepto (o la matriz) elegido en el Presupuesto. Sin él no se crea. */
   readonly destino?: DestinoDeMedicion | null;
+  /** Hay un concepto en foco pero su unidad aún no llega (la lista de actividades sigue cargando): sin ella no se sabe si
+   *  la medición se asigna sola al concepto, así que no se crea hasta tenerla. */
+  readonly destinoCargando?: boolean;
   /** Se pidió crear sin tener elegido un concepto o una matriz: la pantalla lleva al Presupuesto. */
   readonly onPedirDestino?: () => void;
   readonly activaId: string | null;
@@ -93,6 +96,7 @@ export function PanelDeMediciones({
   elementos,
   conceptoEnFoco,
   destino = null,
+  destinoCargando = false,
   onPedirDestino,
   activaId,
   onActivar,
@@ -126,7 +130,7 @@ export function PanelDeMediciones({
 
   async function alCrear(e: FormEvent) {
     e.preventDefault();
-    if (!creando || nombreNuevo.trim() === '') return;
+    if (!creando || nombreNuevo.trim() === '' || destinoCargando) return;
     try {
       const r = await crear.mutateAsync({
         planoId,
@@ -398,6 +402,8 @@ export function PanelDeMediciones({
         <button
           type="button"
           className="btn btn--sm btn--accent"
+          disabled={destinoCargando}
+          title={destinoCargando ? 'Cargando el concepto elegido…' : undefined}
           onClick={() => {
             if (!destino) {
               onError('Elige primero un concepto o una matriz en el Presupuesto: la medición se crea sobre esa selección.');
@@ -449,7 +455,7 @@ export function PanelDeMediciones({
             </select>
           </div>
           <div className="row" style={{ gap: 4 }}>
-            <button type="submit" className="btn btn--sm btn--accent" disabled={nombreNuevo.trim() === '' || crear.isPending}>
+            <button type="submit" className="btn btn--sm btn--accent" disabled={nombreNuevo.trim() === '' || crear.isPending || destinoCargando}>
               Crear medición
             </button>
             <button

@@ -50,6 +50,12 @@ test.describe('Cuantificador · mediciones', () => {
     };
 
     await entrarComo(page, 'control');
+    // La unidad del concepto llega con la lista de actividades. Se retrasa a propósito: «Nueva medición» debe esperarla (si no, la
+    // medición nace sin asignar al concepto, y en CI esa carrera se perdía de vez en cuando). Con la lista rápida el hueco es de ms.
+    await page.route(/\/obras\/[^/]+\/actividades(\?|$)/, async (ruta) => {
+      await new Promise((listo) => setTimeout(listo, 1_500));
+      await ruta.continue();
+    });
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
