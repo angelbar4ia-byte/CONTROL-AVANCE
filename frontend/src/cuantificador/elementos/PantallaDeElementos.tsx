@@ -26,7 +26,7 @@ const TIPO_DE_BASTON = 'baston';
 const TIPO_DE_LOSA = 'losa_de_concreto';
 const TIPO_DE_RELLENO = 'relleno';
 const TIPO_DE_ESCALERA = 'escalera';
-const TIPO_DE_MURO_DE_CONCRETO = 'muro_de_concreto';
+const TIPO_DE_MURO_DE_CONCRETO = 'concreto_armado_muro';
 const TIPOS_LINEALES = new Set(['lineal_estructural', 'zapata_aislada', 'columna_de_concreto']);
 
 export function PantallaDeElementos({

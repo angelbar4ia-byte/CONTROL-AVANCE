@@ -52,7 +52,7 @@ __all__ = [
 CLAVE_DE_MURO_DE_CONCRETO = "MUR-CONCRETO"
 NOMBRE = "Muro de concreto armado"
 SE_MIDE_POR = "metro lineal de trazo × altura (m²) × espesor (m³)"
-TIPO = "muro_de_concreto"
+TIPO = "concreto_armado_muro"
 
 CONCEPTO_DE_CONCRETO: dict[str, Any] = {
     "clave": "EJ-850",

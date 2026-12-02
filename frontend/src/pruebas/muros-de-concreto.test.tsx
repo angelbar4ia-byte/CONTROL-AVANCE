@@ -77,7 +77,7 @@ beforeEach(() => {
   m.definicion.current = FICHA;
   m.propuestas.current = [];
   m.biblioteca.current = [
-    { clave: 'muros_concreto', nombre: 'Muros de concreto', subcategorias: [{ clave: 'armados', nombre: 'Concreto armado', elementos: [{ clave: 'MUR-CONCRETO', nombre: 'Muro de concreto armado', tipo: 'muro_de_concreto' }] }] },
+    { clave: 'muros_concreto', nombre: 'Muros de concreto', subcategorias: [{ clave: 'armados', nombre: 'Concreto armado', elementos: [{ clave: 'MUR-CONCRETO', nombre: 'Muro de concreto armado', tipo: 'concreto_armado_muro' }] }] },
   ];
 });
 
