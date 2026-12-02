@@ -80,6 +80,7 @@ class ParametrosDelBaston(BaseModel):
     ganchos: int
     gancho_diametros: float
     traslape_diametros: float
+    alambre_kg_por_kg: float
     trazo_m: float
 
 
@@ -110,6 +111,7 @@ class CalculoDelBastonPeticion(BaseModel):
     traslape_diametros: float = Field(default=40.0, ge=0, le=100, description="Traslape entre las piezas de un bastón largo (Q22). Si no se manda, vale el driver `traslape_varilla_diametros` de la obra.")
     tolerancia_corte_cm: float = Field(default=0.0, ge=0, le=200, description="Falta que se acepta sin pasar al corte siguiente. Si no se manda, vale el driver `tolerancia_corte_cm` de la obra.")
     max_piezas_corte: int = Field(default=3, ge=1, le=12, description="Máximo de piezas por bastón largo. Si no se manda, vale el driver `max_piezas_corte` de la obra.")
+    alambre_kg_por_kg: float = Field(default=0.05, ge=0, le=0.3, description="E4: kg de alambre recocido de amarre por kg de acero del bastón (fórmula editable; 0.05 por defecto, por confirmar con el estructurista).")
     obra_id: UUID | None = Field(
         default=None,
         description="La obra cuyos drivers (Paramétrico) se leen. Precedencia: lo que manda la petición > el driver de la obra > el valor por defecto. Sin obra, todo vale lo de siempre.",
@@ -163,6 +165,32 @@ class PlanExacto(BaseModel):
     material_m: float
     kg: float
     sobra_m: float
+
+
+class TraslapeDelBaston(BaseModel):
+    aplica: bool = Field(description="E2: el bastón pasa de 6 m y se corta en piezas con traslape.")
+    umbral_m: float
+    diametros: float
+    cada_cm: float
+    traslapes_por_baston: int
+    por_baston_m: float
+    total_m: float = Field(description="Lo que el traslape suma al material de todos los bastones (ya está en la cantidad).")
+    kg: float
+    formula: str
+
+
+class AlambreDelBaston(BaseModel):
+    clave: str
+    nombre: str
+    unidad: str
+    factor_kg_por_kg: float
+    kg_acero: float
+    kg: float
+    por_metro_de_trazo_kg: float
+    catalogo_por_metro_kg: float | None = Field(description="El alambre por metro de trazo del escalón del catálogo, si hay escalón.")
+    origen: str
+    formula: str
+    pregunta: str
 
 
 class PagoDelBaston(BaseModel):
@@ -230,6 +258,8 @@ class CalculoDelBaston(BaseModel):
     gancho: GanchoDelBaston = Field(description="El gancho incluido en la longitud de corte (E1): cuántos, cuánto mide cada uno y su fórmula.")
     ajustado: PlanAjustado = Field(description="El corte ajustado a módulos: lo que se paga (Q28, lo más conservador).")
     exacto: PlanExacto = Field(description="El corte exacto del mockup, solo como referencia.")
+    traslape: TraslapeDelBaston = Field(description="E2: el traslape de 40 diámetros de un bastón de más de 6 m, desglosado.")
+    alambre: AlambreDelBaston = Field(description="E4: el alambre recocido de amarre por fórmula editable.")
     varillas_por_metro: float
     pago: PagoDelBaston
     concepto: ConceptoDelBaston
@@ -273,6 +303,7 @@ async def _entrada(p: CalculoDelBastonPeticion, drivers_de_obra: DriversDeObraDe
         traslape_diametros=traslape.valor,
         tolerancia_corte_cm=tolerancia.valor,
         max_piezas_corte=int(max_piezas.valor),
+        alambre_kg_por_kg=p.alambre_kg_por_kg,
     )
     return entrada, [traslape, tolerancia, max_piezas]
 
@@ -340,6 +371,40 @@ async def proponer_concepto_nuevo(
     except ErrorDeBaston as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
     return ResultadoDeProponer(**r)
+
+
+class EscalonNuevo(BaseModel):
+    varilla_numero: int = Field(default=3, ge=3, le=6, description="3 = 3/8, 4 = 1/2, 5 = 5/8, 6 = 3/4.")
+    recto_cm: float = Field(ge=10, le=3000, description="Largo del tramo RECTO del escalón (el que nombra el concepto), sin ganchos.")
+    sep_cm: float = Field(ge=5, le=200)
+
+
+class EscalonesNuevosPeticion(BaseModel):
+    escalones: list[EscalonNuevo] = Field(min_length=1, max_length=200)
+
+
+class ResultadoDeEscalonesNuevos(ResultadoDeProponer):
+    ya_en_catalogo: list[str] = Field(default_factory=list, description="Escalones pedidos que el catálogo ya trae con ese largo: no se proponen.")
+
+
+@router.post(
+    "/biblioteca-de-elementos/baston/{clave}/propuestas/escalones-nuevos",
+    response_model=ResultadoDeEscalonesNuevos,
+    status_code=status.HTTP_201_CREATED,
+    summary="E3: proponer en lote los escalones nuevos (conceptos nuevos provisionales, sin precio ni destajo) que el catálogo no trae",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
+    responses={**_PROPONEN, 422: {"description": "Un dato no vale."}},
+)
+async def proponer_escalones_nuevos(
+    clave: str, peticion: EscalonesNuevosPeticion, ctx: ContextoActual, caso_uso: GestionarPropuestasDeBastonDep
+) -> ResultadoDeEscalonesNuevos:
+    try:
+        r = await caso_uso.proponer_escalones_nuevos(
+            clave, [(e.varilla_numero, e.recto_cm, e.sep_cm) for e in peticion.escalones], usuario_id=ctx.usuario_id, rol=ctx.rol
+        )
+    except ErrorDeBaston as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    return ResultadoDeEscalonesNuevos(**r)
 
 
 @router.post(

@@ -25,6 +25,7 @@ from obractrl.domain.cuantificacion.baston import (
     EntradaDeBaston,
     calcular_baston,
     concepto_nuevo_de,
+    escalones_nuevos_de,
     propuestas_de_actualizacion_de_apu,
 )
 from obractrl.domain.cuantificacion.correcciones_de_catalogo import numero_de_version
@@ -79,6 +80,16 @@ class GestionarPropuestasDeBaston:
         validar_que_propone(rol)
         _validar_elemento(elemento_clave)
         return await self._registrar_las_que_faltan([concepto_nuevo_de(entrada)], usuario_id=usuario_id, rol=rol)
+
+    async def proponer_escalones_nuevos(
+        self, elemento_clave: str, especificaciones: list[tuple[int, float, float]], *, usuario_id: UUID, rol: str
+    ) -> dict[str, Any]:
+        """E3: los escalones que el catálogo no trae, en lote: conceptos nuevos con clave provisional, sin precio ni destajo. Idempotente."""
+        validar_que_propone(rol)
+        _validar_elemento(elemento_clave)
+        propuestas, en_catalogo = escalones_nuevos_de(especificaciones)
+        r = await self._registrar_las_que_faltan(propuestas, usuario_id=usuario_id, rol=rol)
+        return {**r, "ya_en_catalogo": en_catalogo}
 
     async def proponer_actualizacion_de_apu(
         self, elemento_clave: str, entrada: EntradaDeBaston, *, usuario_id: UUID, rol: str
