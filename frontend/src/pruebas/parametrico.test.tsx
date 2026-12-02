@@ -17,6 +17,14 @@ const m = vi.hoisted(() => ({
   bitacora: { current: [] as unknown[] },
   drivers: { current: [] as unknown[] },
   enlaces: { current: undefined as unknown },
+  semilla: { current: undefined as unknown },
+  cargarSemilla: vi.fn(),
+}));
+
+vi.mock('@/api/generado/elementos-parametricos/elementos-parametricos', () => ({
+  getVerSemillaApiV1SemillaDeConfinadoGetQueryKey: () => ['semilla'],
+  useVerSemillaApiV1SemillaDeConfinadoGet: () => ({ data: m.semilla.current, isLoading: false }),
+  useCargarSemillaApiV1SemillaDeConfinadoPost: () => ({ mutateAsync: m.cargarSemilla, isPending: false }),
 }));
 
 vi.mock('@/api/generado/parametrico/parametrico', () => ({
@@ -80,6 +88,19 @@ const ENLACES = {
   conceptos_del_arbol: [{ clave: 'EST-02010', descripcion: 'Muro de tabique de 14 cm' }],
 };
 
+const SEMILLA = {
+  elementos: [
+    { clave: 'K-1', nombre: 'Castillo K-1', existe: true, conceptos: [{ clave: 'EST-10010', unidad: 'pza', alto_hasta_m: 4, por_confirmar: false, esta: true }] },
+    { clave: 'CD-1', nombre: 'Cadena CD-1', existe: false, conceptos: [{ clave: 'BAP-01100', unidad: 'ml', alto_hasta_m: null, por_confirmar: true, esta: false }] },
+  ],
+  cadenas: [
+    {
+      ranura: 'elemento:CD-1:completo', elemento: 'CD-1', posicion: 'desplante', concepto: 'BAP-01100',
+      fuente: 'Ningún driver MURO trae una cadena de desplante.', pregunta: '¿Qué concepto paga la cadena de desplante?',
+    },
+  ],
+};
+
 function pintar(rol: string) {
   return render(<PantallaParametrica obraId="o1" obraClave="F1" rol={rol} />);
 }
@@ -91,6 +112,10 @@ beforeEach(() => {
   m.autorizar.mockResolvedValue({});
   m.rechazar.mockResolvedValue({});
   m.enlaces.current = ENLACES;
+  m.semilla.current = SEMILLA;
+  m.cargarSemilla.mockResolvedValue({
+    creados: ['K-1'], ya_estaban: [], conceptos: { agregados: 2, propuestos: ['K-1:EST-10010'], autorizados: 0, existentes: 0 }, avisos: [], cadenas: [],
+  });
   m.fijarGlobal.mockResolvedValue({});
   m.fijarDeObra.mockResolvedValue({});
   m.quitarDeObra.mockResolvedValue({});
@@ -302,5 +327,29 @@ describe('Paramétrico · enlace de ranuras', () => {
   it('sin obra elegida no pinta tablas', () => {
     render(<PantallaParametrica obraId="" rol="costos" />);
     expect(screen.getByText('Elige una obra')).toBeInTheDocument();
+  });
+});
+
+
+describe('Paramétrico · muro confinado', () => {
+  it('muestra cuántos elementos de la semilla hay y el concepto propuesto de cada cadena como por confirmar', () => {
+    pintar('control_obra');
+    expect(screen.getByText('1 de 2 elementos cargados; faltan 1 conceptos por cargar.')).toBeInTheDocument();
+    const fila = screen.getByRole('table', { name: 'Concepto propuesto de cada cadena' }).querySelector('[data-cadena="CD-1"]') as HTMLElement;
+    expect(within(fila).getByText('BAP-01100')).toBeInTheDocument();
+    expect(within(fila).getByText('por confirmar')).toBeInTheDocument();
+    expect(within(fila).getByText('¿Qué concepto paga la cadena de desplante?')).toBeInTheDocument();
+  });
+
+  it('Control de obra carga la semilla y ve el resumen; un residente solo mira', async () => {
+    pintar('control_obra');
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar elementos y conceptos del muro confinado' }));
+    await waitFor(() => expect(m.cargarSemilla).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/1 elementos nuevos, 2 conceptos enlazados, 1 propuestos/)).toBeInTheDocument();
+  });
+
+  it('quien no edita no ve el botón de cargar', () => {
+    pintar('residente');
+    expect(screen.queryByRole('button', { name: 'Cargar elementos y conceptos del muro confinado' })).toBeNull();
   });
 });

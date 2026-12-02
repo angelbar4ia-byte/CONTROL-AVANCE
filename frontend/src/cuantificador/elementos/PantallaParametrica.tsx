@@ -4,6 +4,7 @@
  */
 
 import { EnlacesDeRanuras } from './EnlacesDeRanuras';
+import { SemillaDeConfinado } from './SemillaDeConfinado';
 import { TablaDeDrivers } from './TablaDeDrivers';
 
 interface Props {
@@ -40,6 +41,7 @@ export function PantallaParametrica({ obraId, obraClave, rol }: Props) {
           ) : (
             <>
               <TablaDeDrivers obraId={obraId} obraClave={obraClave} puedeEditar={puedeEditar} puedeAutorizar={puedeAutorizarDrivers(rol)} />
+              <SemillaDeConfinado puedeEditar={puedeEditar} />
               <EnlacesDeRanuras obraId={obraId} puedeEditar={puedeEditar} />
             </>
           )}

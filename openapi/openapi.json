@@ -13226,6 +13226,59 @@
         }
       }
     },
+    "/api/v1/semilla-de-confinado": {
+      "get": {
+        "tags": [
+          "elementos parametricos"
+        ],
+        "summary": "Qué hay de la semilla del muro confinado en la base y qué concepto se propone para cada cadena",
+        "operationId": "ver_semilla_api_v1_semilla_de_confinado_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaDeLaSemilla"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "elementos parametricos"
+        ],
+        "summary": "Carga K-1 a K-8, los aparentes y las cadenas con sus conceptos (idempotente: solo suma lo que falta)",
+        "operationId": "cargar_semilla_api_v1_semilla_de_confinado_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemillaCargada"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La cargan Control de obra y Costos."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/elementos-parametricos/{elemento_id}/conceptos-por-contexto": {
       "get": {
         "tags": [
@@ -31334,6 +31387,49 @@
         ],
         "title": "CPURespuesta"
       },
+      "CadenaDeLaSemilla": {
+        "properties": {
+          "ranura": {
+            "type": "string",
+            "title": "Ranura",
+            "description": "`elemento:{clave}:completo`: la ranura del Paramétrico que enlaza el concepto de la cadena en una obra."
+          },
+          "elemento": {
+            "type": "string",
+            "title": "Elemento"
+          },
+          "posicion": {
+            "type": "string",
+            "title": "Posicion",
+            "description": "`cerramiento` o `desplante`."
+          },
+          "concepto": {
+            "type": "string",
+            "title": "Concepto",
+            "description": "El concepto propuesto, por confirmar."
+          },
+          "fuente": {
+            "type": "string",
+            "title": "Fuente",
+            "description": "Qué driver del Paramétrico lo dice, o por qué no lo dice ninguno."
+          },
+          "pregunta": {
+            "type": "string",
+            "title": "Pregunta",
+            "description": "La pregunta abierta para el usuario."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ranura",
+          "elemento",
+          "posicion",
+          "concepto",
+          "fuente",
+          "pregunta"
+        ],
+        "title": "CadenaDeLaSemilla"
+      },
       "CalculoDeConversionRespuesta": {
         "properties": {
           "valor": {
@@ -37197,6 +37293,49 @@
         ],
         "title": "ConceptoDeLaMatriz"
       },
+      "ConceptoDeLaSemilla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "alto_hasta_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto Hasta M",
+            "description": "Escalón de altura del acero de un castillo; `null` si no es un escalón."
+          },
+          "por_confirmar": {
+            "type": "boolean",
+            "title": "Por Confirmar",
+            "description": "El concepto es un valor propuesto (las cadenas) que el usuario aún no confirma."
+          },
+          "esta": {
+            "type": "boolean",
+            "title": "Esta",
+            "description": "El elemento ya lo tiene en ese contexto y escalón."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "unidad",
+          "alto_hasta_m",
+          "por_confirmar",
+          "esta"
+        ],
+        "title": "ConceptoDeLaSemilla"
+      },
       "ConceptoDeLaZapataCorrida": {
         "properties": {
           "parte": {
@@ -39145,6 +39284,41 @@
           "toma"
         ],
         "title": "ConceptoTomaPeticion"
+      },
+      "ConceptosCargados": {
+        "properties": {
+          "agregados": {
+            "type": "integer",
+            "title": "Agregados",
+            "description": "Conceptos del catálogo de la organización enlazados a su elemento."
+          },
+          "propuestos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Propuestos",
+            "description": "`elemento:concepto` aún no cargados en el catálogo: quedan propuestos, sin precio."
+          },
+          "autorizados": {
+            "type": "integer",
+            "title": "Autorizados",
+            "description": "Propuestas anteriores que ya se pudieron enlazar al catálogo."
+          },
+          "existentes": {
+            "type": "integer",
+            "title": "Existentes",
+            "description": "Ya estaban."
+          }
+        },
+        "type": "object",
+        "required": [
+          "agregados",
+          "propuestos",
+          "autorizados",
+          "existentes"
+        ],
+        "title": "ConceptosCargados"
       },
       "ConceptosDelOficioPeticion": {
         "properties": {
@@ -46567,6 +46741,37 @@
         ],
         "title": "ElementoDeLaMatrizPeticion"
       },
+      "ElementoDeLaSemilla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "existe": {
+            "type": "boolean",
+            "title": "Existe"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "existe",
+          "conceptos"
+        ],
+        "title": "ElementoDeLaSemilla"
+      },
       "ElementoDeLaZona": {
         "properties": {
           "id": {
@@ -48035,6 +48240,14 @@
             },
             "type": "array",
             "title": "Ranuras De Plantilla"
+          },
+          "ranuras_de_cadena": {
+            "items": {
+              "$ref": "#/components/schemas/RanuraDePlantilla"
+            },
+            "type": "array",
+            "title": "Ranuras De Cadena",
+            "description": "Las ranuras de las cadenas del muro confinado (`elemento:CE-1:completo`…) con el concepto propuesto, siempre por confirmar."
           },
           "niveles": {
             "items": {
@@ -66114,7 +66327,8 @@
             "type": "string",
             "enum": [
               "mamposteria",
-              "acabado"
+              "acabado",
+              "cadena"
             ],
             "title": "Grupo"
           },
@@ -66129,6 +66343,24 @@
             ],
             "title": "Sugerido Clave",
             "description": "Un concepto del catálogo que la especificación propone; nunca se aplica solo."
+          },
+          "por_confirmar": {
+            "type": "boolean",
+            "title": "Por Confirmar",
+            "description": "El concepto sugerido es un valor propuesto que el usuario aún no confirma (las cadenas).",
+            "default": false
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente",
+            "description": "De dónde sale el valor propuesto y la pregunta abierta."
           }
         },
         "type": "object",
@@ -70415,6 +70647,52 @@
           "fuera_de_tabla"
         ],
         "title": "SeccionDelMuro"
+      },
+      "SemillaCargada": {
+        "properties": {
+          "creados": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Creados",
+            "description": "Elementos nuevos."
+          },
+          "ya_estaban": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ya Estaban",
+            "description": "Elementos que ya existían: no se tocan."
+          },
+          "conceptos": {
+            "$ref": "#/components/schemas/ConceptosCargados"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "cadenas": {
+            "items": {
+              "$ref": "#/components/schemas/CadenaDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Cadenas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creados",
+          "ya_estaban",
+          "conceptos",
+          "avisos",
+          "cadenas"
+        ],
+        "title": "SemillaCargada"
       },
       "SolicitarCambioPeticion": {
         "properties": {
@@ -75296,6 +75574,30 @@
           "hay_version_nueva"
         ],
         "title": "VersionVigenteRespuesta"
+      },
+      "VistaDeLaSemilla": {
+        "properties": {
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Elementos"
+          },
+          "cadenas": {
+            "items": {
+              "$ref": "#/components/schemas/CadenaDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Cadenas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "elementos",
+          "cadenas"
+        ],
+        "title": "VistaDeLaSemilla"
       },
       "VistaPeticion": {
         "properties": {

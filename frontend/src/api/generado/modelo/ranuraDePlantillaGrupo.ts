@@ -13,4 +13,5 @@ export type RanuraDePlantillaGrupo =
 export const RanuraDePlantillaGrupo = {
   mamposteria: "mamposteria",
   acabado: "acabado",
+  cadena: "cadena",
 } as const;

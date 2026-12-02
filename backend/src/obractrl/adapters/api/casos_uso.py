@@ -422,6 +422,7 @@ from obractrl.application.casos_uso.relleno_de_zona import (
     GestionarPropuestasDeRelleno,
     GestionarRellenos,
 )
+from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
 from obractrl.application.casos_uso.tomas_de_cimientos import TomasDeCimientos
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
@@ -482,6 +483,7 @@ __all__ = [
     "CambioDeUnidadDep",
     "CapturarAvanceDep",
     "CapturarCausaDeDesviacionDep",
+    "CargarSemillaDeConfinadoDep",
     "CerrarIncidenciaDep",
     "ColaDeTrabajosDep",
     "ColocarElementosDeMuroDep",
@@ -1361,6 +1363,16 @@ def obtener_gestionar_conceptos_de_elemento(sesion: SesionRLS) -> GestionarConce
     )
 
 
+def obtener_cargar_semilla_de_confinado(sesion: SesionRLS) -> CargarSemillaDeConfinado:
+    elementos = RepositorioElementosParametricosSQL(sesion)
+    return CargarSemillaDeConfinado(
+        elementos=elementos,
+        elementos_uc=obtener_gestionar_elementos_parametricos(sesion),
+        conceptos_uc=obtener_gestionar_conceptos_de_elemento(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_actualizar_apu_desde_elemento(sesion: SesionRLS) -> ActualizarApuDesdeElemento:
     return ActualizarApuDesdeElemento(
         elementos=RepositorioElementosParametricosSQL(sesion),
@@ -1693,6 +1705,7 @@ GestionarEnlacesDeHojaDep = Annotated[GestionarEnlacesDeHoja, Depends(obtener_ge
 ProponerTrazosDep = Annotated[ProponerTrazos, Depends(obtener_proponer_trazos)]
 AceptarPropuestasDep = Annotated[AceptarPropuestas, Depends(obtener_aceptar_propuestas)]
 RechazarPropuestasDep = Annotated[RechazarPropuestas, Depends(obtener_rechazar_propuestas)]
+CargarSemillaDeConfinadoDep = Annotated[CargarSemillaDeConfinado, Depends(obtener_cargar_semilla_de_confinado)]
 GestionarElementosParametricosDep = Annotated[
     GestionarElementosParametricos, Depends(obtener_gestionar_elementos_parametricos)
 ]

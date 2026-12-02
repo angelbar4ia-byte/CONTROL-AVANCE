@@ -599,6 +599,13 @@ class RepositorioElementosParametricosSQL:
         fila = (await self._sesion.execute(text("select clave from concepto where id = :c"), {"c": str(concepto_id)})).first()
         return str(fila[0]) if fila else None
 
+    async def concepto_id_de_clave(self, clave: str) -> UUID | None:
+        """El id del concepto del catálogo de la organización con esa clave, o `None` si aún no está cargado."""
+        fila = (
+            await self._sesion.execute(text("select id from concepto where upper(clave) = upper(:k) limit 1"), {"k": clave})
+        ).first()
+        return UUID(str(fila[0])) if fila else None
+
     async def concepto_con_clave(self, clave: str) -> bool:
         return bool(
             (await self._sesion.execute(text("select 1 from concepto where upper(clave) = upper(:k)"), {"k": clave})).first()

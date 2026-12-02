@@ -37,6 +37,7 @@ __all__ = [
     "elegir_enlace",
     "partida_en_capa",
     "puntaje_de_la_capa",
+    "ranuras_de_cadena",
     "ranuras_de_plantilla",
     "resolver_ranura",
     "validar_que_enlaza",
@@ -121,9 +122,13 @@ class Resolucion:
 class RanuraConocida:
     ranura: str
     nombre: str
-    grupo: Literal["mamposteria", "acabado"]
+    grupo: Literal["mamposteria", "acabado", "cadena"]
     sugerido_clave: str | None = None
     """Un concepto del catálogo que la especificación propone para la ranura (verificado contra el catálogo); nunca se aplica solo."""
+    por_confirmar: bool = False
+    """El concepto sugerido es un valor propuesto que el usuario aún no confirma (las cadenas del muro confinado)."""
+    fuente: str | None = None
+    """De dónde sale el valor propuesto (qué driver del Paramétrico lo dice, o por qué ninguno)."""
 
 
 _CONCEPTO_SUGERIDO = {"tabique_rojo": "EST-02010", "sillar_amarillo": "BAP-01010"}
@@ -147,6 +152,20 @@ def ranuras_de_plantilla() -> list[RanuraConocida]:
         for u in UBICACIONES_DE_ACABADO
     ]
     return salida
+
+
+def ranuras_de_cadena() -> list[RanuraConocida]:
+    """Las ranuras de las cadenas del muro confinado: el concepto propuesto sale de la misma tabla que la semilla de los elementos
+    (`semilla_de_confinado.RANURAS_DE_CADENA`) y siempre queda **por confirmar** (ningún driver numérico nombra un concepto)."""
+    from obractrl.domain.cuantificacion.semilla_de_confinado import RANURAS_DE_CADENA
+
+    return [
+        RanuraConocida(
+            r.ranura, f"Cadena de {r.posicion} {r.elemento} · concepto propuesto", "cadena", r.concepto, por_confirmar=True,
+            fuente=f"{r.fuente} {r.pregunta}",
+        )
+        for r in RANURAS_DE_CADENA
+    ]
 
 
 def validar_que_enlaza(rol: str) -> None:
