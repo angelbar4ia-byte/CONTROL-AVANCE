@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
   agregarEscalera: vi.fn(),
   agregarCimiento: vi.fn(),
   agregarMuroDeConcreto: vi.fn(),
+  agregarZapataCorrida: vi.fn(),
   zonas: { current: undefined as unknown },
 }));
 
@@ -37,6 +38,9 @@ vi.mock('@/api/generado/cimientos/cimientos', () => ({
 }));
 vi.mock('@/api/generado/muros-de-concreto/muros-de-concreto', () => ({
   useAgregarMuroDeConcretoApiV1ZonasDeLosaZonaIdMurosDeConcretoPost: () => ({ mutateAsync: m.agregarMuroDeConcreto, isPending: false }),
+}));
+vi.mock('@/api/generado/zapatas-corridas/zapatas-corridas', () => ({
+  useAgregarZapataCorridaApiV1ZonasDeLosaZonaIdZapatasCorridasPost: () => ({ mutateAsync: m.agregarZapataCorrida, isPending: false }),
 }));
 vi.mock('@/api/generado/escaleras/escaleras', () => ({
   useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost: () => ({ mutateAsync: m.agregarEscalera, isPending: false }),
@@ -72,6 +76,8 @@ beforeEach(() => {
   m.agregarCimiento.mockResolvedValue({});
   m.agregarMuroDeConcreto.mockReset();
   m.agregarMuroDeConcreto.mockResolvedValue({});
+  m.agregarZapataCorrida.mockReset();
+  m.agregarZapataCorrida.mockResolvedValue({});
   m.agregarEscalera.mockReset();
   m.agregarEscalera.mockResolvedValue({});
   m.zonas.current = ZONAS;
@@ -157,6 +163,35 @@ describe('Una línea como elemento de la losa', () => {
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('ya mide otro muro de concreto')));
   });
 
+  it('la misma línea puede ser una zapata corrida con su cota de desplante, ancho y peralte opcionales: manda la línea', async () => {
+    m.zonas.current = { ...ZONAS, puntos_de_nivel: [{ trazo_id: 'pn1', cota_m: '-0.600', rotulo: 'Desplante ZC-1' }] };
+    const { onCambio, onError } = pintar(true);
+    expect(screen.getByTestId('zapata-corrida-de-la-linea')).toHaveTextContent('excavación y el relleno van incluidos');
+    fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('Teclea la cota de desplante')));
+    expect(m.agregarZapataCorrida).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Zona de la zapata corrida de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Cota de desplante de la zapata corrida de la línea'), { target: { value: '-0.8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
+    await waitFor(() => expect(m.agregarZapataCorrida).toHaveBeenCalledWith({ zonaId: 'z2', data: { trazo_id: 't1', cota_desplante_m: -0.8 } }));
+    await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Zapata corrida agregada a «Entrepiso 4.20»')));
+    fireEvent.change(screen.getByLabelText('Cota de desplante de la zapata corrida de la línea'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Punto de nivel de la zapata corrida de la línea'), { target: { value: 'pn1' } });
+    fireEvent.change(screen.getByLabelText('Ancho de la zapata corrida de la línea'), { target: { value: '80' } });
+    fireEvent.change(screen.getByLabelText('Peralte de la zapata corrida de la línea'), { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
+    await waitFor(() =>
+      expect(m.agregarZapataCorrida).toHaveBeenLastCalledWith({ zonaId: 'z2', data: { trazo_id: 't1', punto_nivel_id: 'pn1', ancho_cm: 80, peralte_cm: 25 } }),
+    );
+    fireEvent.change(screen.getByLabelText('Ancho de la zapata corrida de la línea'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('de 20 a 300 cm')));
+    fireEvent.change(screen.getByLabelText('Ancho de la zapata corrida de la línea'), { target: { value: '60' } });
+    m.agregarZapataCorrida.mockRejectedValue(new Error('Esa línea ya mide un muro de cimentación: una línea mide un solo cimiento.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('un solo cimiento')));
+  });
+
   it('si la línea ya es el recorrido de otra escalera el error se avisa', async () => {
     m.agregarEscalera.mockRejectedValue(new Error('Esa línea ya da el recorrido de otra escalera: se contaría dos veces.'));
     const { onError } = pintar(true);
@@ -170,6 +205,7 @@ describe('Una línea como elemento de la losa', () => {
     expect(screen.queryByTestId('escalera-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cimiento-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('muro-de-concreto-de-la-linea')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('zapata-corrida-de-la-linea')).not.toBeInTheDocument();
   });
 
   it('sin zonas en el plano no hay nada que medir', () => {
