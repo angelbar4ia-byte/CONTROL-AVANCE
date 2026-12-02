@@ -18770,6 +18770,493 @@
         }
       }
     },
+    "/api/v1/biblioteca-de-elementos/instalacion-hidrosanitaria/{clave}": {
+      "get": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "La ficha de una salida o un recorrido hidrosanitario (aparatos y conceptos del catálogo, diámetros y conceptos nuevos propuestos, fórmulas y pendientes)",
+        "operationId": "definicion_de_la_instalacion_api_v1_biblioteca_de_elementos_instalacion_hidrosanitaria__clave__get",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinicionDeLaInstalacion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación hidrosanitaria con esa clave (SAL-HID, SAL-SAN, REC-HID, REC-SAN)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-hidrosanitaria/{clave}/calcular": {
+      "post": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Calcula una salida (aparato, variante) o un recorrido (largo, diámetro, salidas que alimenta) con lo que se manda (solo cálculo; no guarda nada)",
+        "operationId": "calcular_la_instalacion_api_v1_biblioteca_de_elementos_instalacion_hidrosanitaria__clave__calcular_post",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculoDeLaInstalacionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionCalculada"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación hidrosanitaria con esa clave (SAL-HID, SAL-SAN, REC-HID, REC-SAN)."
+          },
+          "422": {
+            "description": "Un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-hidrosanitaria/{clave}/propuestas": {
+      "get": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Las propuestas de concepto nuevo del recorrido: pendientes, autorizadas y rechazadas",
+        "operationId": "propuestas_de_la_instalacion_api_v1_biblioteca_de_elementos_instalacion_hidrosanitaria__clave__propuestas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropuestaDeEstructura"
+                  },
+                  "title": "Response Propuestas De La Instalacion Api V1 Biblioteca De Elementos Instalacion Hidrosanitaria  Clave  Propuestas Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación hidrosanitaria con esa clave (SAL-HID, SAL-SAN, REC-HID, REC-SAN)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-hidrosanitaria/{clave}/propuestas/concepto": {
+      "post": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Proponer los conceptos nuevos por ml del recorrido, uno por diámetro (claves provisionales EJ-870…876, sin precio ni destajo; los autoriza Control de obra)",
+        "operationId": "proponer_concepto_de_la_instalacion_api_v1_biblioteca_de_elementos_instalacion_hidrosanitaria__clave__propuestas_concepto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "404": {
+            "description": "No existe ese elemento o no es un recorrido."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-hidrosanitarias": {
+      "get": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Las salidas y recorridos hidrosanitarios de una zona de losa",
+        "operationId": "instalaciones_de_la_zona_api_v1_zonas_de_losa__zona_id__instalaciones_hidrosanitarias_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstalacionDeLaZona"
+                  },
+                  "title": "Response Instalaciones De La Zona Api V1 Zonas De Losa  Zona Id  Instalaciones Hidrosanitarias Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Agregar una salida (punto) o un recorrido (línea) a la zona (solo Control de obra)",
+        "operationId": "agregar_instalacion_api_v1_zonas_de_losa__zona_id__instalaciones_hidrosanitarias_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalacionDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El punto o la línea, el aparato, la variante, el diámetro, el espacio o una conexión no valen, o el trazo ya mide otra instalación."
+          }
+        }
+      }
+    },
+    "/api/v1/instalaciones-hidrosanitarias-de-zona/{instalacion_id}": {
+      "put": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Cambiar una salida o un recorrido (solo Control de obra); sin `espacio_id` conserva su espacio; `salidas_conectadas` reemplaza las conexiones del recorrido",
+        "operationId": "cambiar_instalacion_api_v1_instalaciones_hidrosanitarias_de_zona__instalacion_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "instalacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Instalacion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalacionDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El punto o la línea, el aparato, la variante, el diámetro, el espacio o una conexión no valen, o el trazo ya mide otra instalación."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Quitar una salida o un recorrido de la zona (solo Control de obra)",
+        "operationId": "quitar_instalacion_api_v1_instalaciones_hidrosanitarias_de_zona__instalacion_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "instalacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Instalacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-hidrosanitarias/calculo": {
+      "get": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "El cálculo de las salidas y recorridos de una zona: conceptos del catálogo, tubo que ya traen las salidas, exceso de cada recorrido y lo que paga cada espacio",
+        "operationId": "calculo_de_las_instalaciones_api_v1_zonas_de_losa__zona_id__instalaciones_hidrosanitarias_calculo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculoDeLasInstalacionesDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-hidrosanitarias/proponer-conceptos": {
+      "post": {
+        "tags": [
+          "instalaciones-hidrosanitarias"
+        ],
+        "summary": "Proponer los conceptos nuevos por ml (EJ-870…876) de los diámetros que los recorridos de la zona usan; idempotente",
+        "operationId": "proponer_conceptos_de_las_instalaciones_api_v1_zonas_de_losa__zona_id__instalaciones_hidrosanitarias_proponer_conceptos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/baston/{clave}": {
       "get": {
         "tags": [
@@ -29626,6 +30113,82 @@
         ],
         "title": "AnillosDeLaReceta"
       },
+      "AparatoCalculado": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "AparatoCalculado"
+      },
+      "AparatoDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "salida": {
+            "$ref": "#/components/schemas/ConceptoDeAparato"
+          },
+          "ranura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` = el catálogo vigente no la trae (o está en revisión)."
+          },
+          "mueble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "variantes": {
+            "items": {
+              "$ref": "#/components/schemas/VarianteDeAparato"
+            },
+            "type": "array",
+            "title": "Variantes"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "salida",
+          "ranura",
+          "mueble",
+          "variantes",
+          "tubo_m"
+        ],
+        "title": "AparatoDeLaFicha"
+      },
       "AplicarConversionPeticion": {
         "properties": {
           "conversion": {
@@ -31746,6 +32309,135 @@
         "type": "object",
         "title": "CalculoDeLaEscaleraPeticion"
       },
+      "CalculoDeLaInstalacionPeticion": {
+        "properties": {
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro",
+            "description": "Pulgadas: 1/2, 3/4, 1 (CPVC) o 2, 3, 4, 6 (PVC sanitario); vacía = 1/2 o 4."
+          },
+          "servicio_de_agua": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fria",
+                  "caliente"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio De Agua",
+            "description": "Solo la hidráulica."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "El tubo que sube a Planta Alta y no se ve en la planta, en metros."
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El aparato (wc, lavamanos, regadera…); solo en las salidas."
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante",
+            "description": "Solo la sanitaria: la clave exacta del catálogo (ISN-01xxx); vacía = la primera del aparato."
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura",
+            "description": "Ranura y conexión en muro; vacía = sí si el catálogo la trae."
+          },
+          "con_mueble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mueble",
+            "description": "El mueble (MSA-01xxx); vacía = no."
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo M",
+            "description": "Solo el recorrido: el largo de la línea en el plano."
+          },
+          "salidas": {
+            "items": {
+              "$ref": "#/components/schemas/SalidaConectadaDelCalculo"
+            },
+            "type": "array",
+            "title": "Salidas",
+            "description": "Solo el recorrido: las salidas que alimenta (su tubo se resta)."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          }
+        },
+        "type": "object",
+        "title": "CalculoDeLaInstalacionPeticion"
+      },
       "CalculoDeLaLosaPeticion": {
         "properties": {
           "espesor_m": {
@@ -32100,6 +32792,52 @@
           "advertencias"
         ],
         "title": "CalculoDeLasEscalerasDeLaZona"
+      },
+      "CalculoDeLasInstalacionesDeLaZona": {
+        "properties": {
+          "zona": {
+            "$ref": "#/components/schemas/ZonaDeLaInstalacion"
+          },
+          "escala_definida": {
+            "type": "boolean",
+            "title": "Escala Definida",
+            "description": "Sin escala calibrada el largo de los recorridos no vale y no se escribe en las partidas; las salidas sí."
+          },
+          "instalaciones": {
+            "items": {
+              "$ref": "#/components/schemas/InstalacionDeLaZonaCalculada"
+            },
+            "type": "array",
+            "title": "Instalaciones"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDeLasInstalaciones"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDeLaInstalacionPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zona",
+          "escala_definida",
+          "instalaciones",
+          "totales",
+          "por_espacio",
+          "advertencias"
+        ],
+        "title": "CalculoDeLasInstalacionesDeLaZona"
       },
       "CalculoDeLasZapatasCorridasDeLaZona": {
         "properties": {
@@ -36856,6 +37594,43 @@
         ],
         "title": "ConceptoConciliadoDeLaLosa"
       },
+      "ConceptoDeAparato": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "catalogo",
+              "propuesto"
+            ],
+            "title": "Estado"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad",
+          "estado",
+          "provisional"
+        ],
+        "title": "ConceptoDeAparato"
+      },
       "ConceptoDeConciliacion": {
         "properties": {
           "clave": {
@@ -37121,6 +37896,167 @@
           "provisional"
         ],
         "title": "ConceptoDeLaFicha"
+      },
+      "ConceptoDeLaInstalacion": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "ranura",
+              "mueble",
+              "recorrido"
+            ],
+            "title": "Parte"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "toma": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toma"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad",
+            "description": "Una pieza por parte en la salida; los metros de exceso en el recorrido."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Su propuesta vigente (pendiente o autorizada); `null` si nadie la ha propuesto o es del catálogo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "elemento_clave",
+          "ref",
+          "concepto",
+          "toma",
+          "cantidad",
+          "unidad",
+          "nota"
+        ],
+        "title": "ConceptoDeLaInstalacion"
+      },
+      "ConceptoDeLaInstalacionPorEspacio": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "ranura",
+              "mueble",
+              "recorrido"
+            ],
+            "title": "Parte"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "toma": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toma"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad",
+            "description": "Una pieza por parte en la salida; los metros de exceso en el recorrido."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Su propuesta vigente (pendiente o autorizada); `null` si nadie la ha propuesto o es del catálogo."
+          },
+          "resolucion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResolucionDelConcepto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "En qué partida del árbol se mide (solo el cálculo de una zona; el cálculo suelto no consulta el árbol)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "elemento_clave",
+          "ref",
+          "concepto",
+          "toma",
+          "cantidad",
+          "unidad",
+          "nota"
+        ],
+        "title": "ConceptoDeLaInstalacionPorEspacio"
       },
       "ConceptoDeLaMatriz": {
         "properties": {
@@ -37437,6 +38373,38 @@
           "cantidad"
         ],
         "title": "ConceptoDeLosTotalesDeEscaleras"
+      },
+      "ConceptoDeLosTotalesDeInstalaciones": {
+        "properties": {
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto",
+          "unidad",
+          "cantidad"
+        ],
+        "title": "ConceptoDeLosTotalesDeInstalaciones"
       },
       "ConceptoDeLosTotalesDeMurosDeConcreto": {
         "properties": {
@@ -38479,6 +39447,48 @@
           "nivel_desde"
         ],
         "title": "ConceptoElegido"
+      },
+      "ConceptoNuevoDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "catalogo",
+              "propuesto"
+            ],
+            "title": "Estado"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          },
+          "diametro": {
+            "type": "string",
+            "title": "Diametro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad",
+          "estado",
+          "provisional",
+          "diametro"
+        ],
+        "title": "ConceptoNuevoDeLaFicha"
       },
       "ConceptoNuevoPeticion": {
         "properties": {
@@ -43015,6 +44025,101 @@
           "pendientes"
         ],
         "title": "DefinicionDeLaEscalera"
+      },
+      "DefinicionDeLaInstalacion": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "se_mide_por": {
+            "type": "string",
+            "title": "Se Mide Por"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "recorrido"
+            ],
+            "title": "Forma"
+          },
+          "servicio": {
+            "type": "string",
+            "enum": [
+              "hidraulica",
+              "sanitaria"
+            ],
+            "title": "Servicio"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "subcategoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "aparatos": {
+            "items": {
+              "$ref": "#/components/schemas/AparatoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Aparatos"
+          },
+          "diametros": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diametros"
+          },
+          "conceptos_nuevos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoNuevoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Conceptos Nuevos"
+          },
+          "parametros_por_defecto": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parametros Por Defecto"
+          },
+          "formulas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formulas"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "se_mide_por",
+          "forma",
+          "servicio",
+          "categoria",
+          "subcategoria",
+          "aparatos",
+          "diametros",
+          "conceptos_nuevos",
+          "parametros_por_defecto",
+          "formulas",
+          "pendientes"
+        ],
+        "title": "DefinicionDeLaInstalacion"
       },
       "DefinicionDeLaLosa": {
         "properties": {
@@ -52994,6 +54099,46 @@
         ],
         "title": "GrupoDeLaEscaleraPorEspacio"
       },
+      "GrupoDeLaInstalacionPorEspacio": {
+        "properties": {
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio; `null` = lo que no está asignado a ninguno."
+          },
+          "espacio_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Nombre"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaInstalacionPorEspacio"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "conceptos"
+        ],
+        "title": "GrupoDeLaInstalacionPorEspacio"
+      },
       "GrupoDeLaZapataCorridaPorEspacio": {
         "properties": {
           "espacio_id": {
@@ -53984,6 +55129,574 @@
         "title": "IniciarObraPeticion",
         "description": "La junta de arranque (WORKFLOWS.md §8.1, D-537)."
       },
+      "InstalacionCalculada": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "recorrido"
+            ],
+            "title": "Forma"
+          },
+          "servicio": {
+            "type": "string",
+            "enum": [
+              "hidraulica",
+              "sanitaria"
+            ],
+            "title": "Servicio"
+          },
+          "parametros": {
+            "$ref": "#/components/schemas/ParametrosCalculados"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AparatoCalculado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salida": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalidaDelCatalogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tubo_incluido": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TuboDeLaSalida"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tubo Incluido"
+          },
+          "tubo_incluido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tubo Incluido M",
+            "description": "Solo la salida: el tubo que ya trae su APU."
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialDelRecorrido"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "largo_de_la_linea_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo De La Linea M"
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M"
+          },
+          "medido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medido M",
+            "description": "Solo el recorrido: largo de la línea con la escala + subida."
+          },
+          "resta_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resta M",
+            "description": "Solo el recorrido: el tubo que ya traen las salidas conectadas."
+          },
+          "restas": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RestaDelRecorrido"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restas"
+          },
+          "exceso_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exceso M",
+            "description": "Solo el recorrido: lo único que paga su concepto (medido − resta, no menos de cero)."
+          },
+          "suma": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suma",
+            "description": "Solo el recorrido: `false` si lo medido no pasa del tubo de las salidas."
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDeLaInstalacionPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "mano_de_obra": {
+            "$ref": "#/components/schemas/ManoDeObraDeLaInstalacion"
+          },
+          "no_incluye": {
+            "items": {
+              "$ref": "#/components/schemas/NoIncluyeDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "No Incluye"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "forma",
+          "servicio",
+          "parametros",
+          "insumos",
+          "conceptos",
+          "por_espacio",
+          "mano_de_obra",
+          "no_incluye",
+          "advertencias",
+          "pendientes"
+        ],
+        "title": "InstalacionCalculada"
+      },
+      "InstalacionDeLaZona": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "zona_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zona Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-HID",
+              "SAL-SAN",
+              "REC-HID",
+              "REC-SAN"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "con_ranura": {
+            "type": "boolean",
+            "title": "Con Ranura"
+          },
+          "con_mueble": {
+            "type": "boolean",
+            "title": "Con Mueble"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "servicio_de_agua": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio De Agua"
+          },
+          "subida_m": {
+            "type": "number",
+            "title": "Subida M"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zona_id",
+          "elemento_clave",
+          "trazo_id",
+          "aparato",
+          "variante",
+          "con_ranura",
+          "con_mueble",
+          "diametro",
+          "servicio_de_agua",
+          "subida_m",
+          "espacio_id",
+          "salidas_conectadas"
+        ],
+        "title": "InstalacionDeLaZona"
+      },
+      "InstalacionDeLaZonaCalculada": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-HID",
+              "SAL-SAN",
+              "REC-HID",
+              "REC-SAN"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "longitud_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitud M",
+            "description": "Solo el recorrido: la de la línea del plano con la escala (derivada)."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Si un dato no vale: el motivo; sin él no hay cálculo."
+          },
+          "calculo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstalacionCalculada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "elemento_clave",
+          "trazo_id",
+          "espacio_id",
+          "longitud_m",
+          "error",
+          "calculo"
+        ],
+        "title": "InstalacionDeLaZonaCalculada"
+      },
+      "InstalacionDeLaZonaPeticion": {
+        "properties": {
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro",
+            "description": "Pulgadas: 1/2, 3/4, 1 (CPVC) o 2, 3, 4, 6 (PVC sanitario); vacía = 1/2 o 4."
+          },
+          "servicio_de_agua": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "fria",
+                  "caliente"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio De Agua",
+            "description": "Solo la hidráulica."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "El tubo que sube a Planta Alta y no se ve en la planta, en metros."
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El aparato (wc, lavamanos, regadera…); solo en las salidas."
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante",
+            "description": "Solo la sanitaria: la clave exacta del catálogo (ISN-01xxx); vacía = la primera del aparato."
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura",
+            "description": "Ranura y conexión en muro; vacía = sí si el catálogo la trae."
+          },
+          "con_mueble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mueble",
+            "description": "El mueble (MSA-01xxx); vacía = no."
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-HID",
+              "SAL-SAN",
+              "REC-HID",
+              "REC-SAN"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "El punto (salida) o la línea (recorrido) del plano; el largo del recorrido se deriva al calcular. Un trazo mide una sola instalación."
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas",
+            "description": "Solo el recorrido: las salidas de su mismo servicio y zona que alimenta; una salida alimenta a un solo recorrido."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "elemento_clave",
+          "trazo_id"
+        ],
+        "title": "InstalacionDeLaZonaPeticion"
+      },
       "InstanciaEnsambleRespuesta": {
         "properties": {
           "id": {
@@ -54448,6 +56161,44 @@
           "fuente"
         ],
         "title": "InsumoDeLaFichaDelRelleno"
+      },
+      "InsumoDeLaInstalacion": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "title": "Parte"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "clave",
+          "descripcion",
+          "unidad",
+          "cantidad",
+          "nota"
+        ],
+        "title": "InsumoDeLaInstalacion"
       },
       "InsumoDeLaMatriz": {
         "properties": {
@@ -56562,6 +58313,28 @@
         ],
         "title": "MamposteriaDelArtefactoPeticion"
       },
+      "ManoDeObraDeLaInstalacion": {
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "sin_mano_de_obra",
+              "incluida_en_el_catalogo"
+            ],
+            "title": "Estado"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado",
+          "nota"
+        ],
+        "title": "ManoDeObraDeLaInstalacion"
+      },
       "ManoDeObraDeLaLosa": {
         "properties": {
           "estado": {
@@ -57034,6 +58807,24 @@
           "elemento"
         ],
         "title": "MaterialDeMuro"
+      },
+      "MaterialDelRecorrido": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "MaterialDelRecorrido"
       },
       "MaterialElegido": {
         "properties": {
@@ -58858,6 +60649,24 @@
         ],
         "title": "NoIncluidoDelCimiento"
       },
+      "NoIncluyeDeLaInstalacion": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "texto"
+        ],
+        "title": "NoIncluyeDeLaInstalacion"
+      },
       "NoIncluyeDelCimiento": {
         "properties": {
           "clave": {
@@ -60631,6 +62440,89 @@
           "texto"
         ],
         "title": "PagoDelBaston"
+      },
+      "ParametrosCalculados": {
+        "properties": {
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura"
+          },
+          "con_mueble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mueble"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "servicio_de_agua": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio De Agua"
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M"
+          }
+        },
+        "type": "object",
+        "title": "ParametrosCalculados"
       },
       "ParametrosDeLaEscalera": {
         "properties": {
@@ -69311,6 +71203,62 @@
         ],
         "title": "RespuestaItem"
       },
+      "RestaDelRecorrido": {
+        "properties": {
+          "salida_id": {
+            "type": "string",
+            "title": "Salida Id"
+          },
+          "aparato": {
+            "type": "string",
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M",
+            "description": "El tubo de esta salida que ya trae su APU y se resta del recorrido."
+          },
+          "tubo": {
+            "items": {
+              "$ref": "#/components/schemas/TuboDeLaSalida"
+            },
+            "type": "array",
+            "title": "Tubo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "salida_id",
+          "aparato",
+          "variante",
+          "concepto",
+          "tubo_m",
+          "tubo"
+        ],
+        "title": "RestaDelRecorrido"
+      },
       "ResultadoDeEscalonesNuevos": {
         "properties": {
           "creadas": {
@@ -70112,6 +72060,48 @@
           "calendario"
         ],
         "title": "RutaCriticaRespuesta"
+      },
+      "SalidaConectadaDelCalculo": {
+        "properties": {
+          "aparato": {
+            "type": "string",
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aparato"
+        ],
+        "title": "SalidaConectadaDelCalculo"
+      },
+      "SalidaDelCatalogo": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion"
+        ],
+        "title": "SalidaDelCatalogo"
       },
       "SalidaRespuesta": {
         "properties": {
@@ -71199,6 +73189,47 @@
           "conceptos"
         ],
         "title": "TotalesDeLasEscaleras"
+      },
+      "TotalesDeLasInstalaciones": {
+        "properties": {
+          "salidas": {
+            "type": "integer",
+            "title": "Salidas"
+          },
+          "recorridos": {
+            "type": "integer",
+            "title": "Recorridos"
+          },
+          "medido_m": {
+            "type": "number",
+            "title": "Medido M"
+          },
+          "resta_m": {
+            "type": "number",
+            "title": "Resta M"
+          },
+          "exceso_m": {
+            "type": "number",
+            "title": "Exceso M"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLosTotalesDeInstalaciones"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "salidas",
+          "recorridos",
+          "medido_m",
+          "resta_m",
+          "exceso_m",
+          "conceptos"
+        ],
+        "title": "TotalesDeLasInstalaciones"
       },
       "TotalesDeLasZapatasCorridas": {
         "properties": {
@@ -73050,6 +75081,34 @@
         "title": "TrazosDePlanoRespuesta",
         "description": "`FeatureCollection` de GeoJSON con los trazos de un plano."
       },
+      "TuboDeLaSalida": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "enum": [
+              "cpvc",
+              "pvc",
+              "pvc_hd"
+            ],
+            "title": "Material"
+          },
+          "diametro": {
+            "type": "string",
+            "title": "Diametro"
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "diametro",
+          "metros"
+        ],
+        "title": "TuboDeLaSalida"
+      },
       "TuboDelDren": {
         "properties": {
           "clave": {
@@ -74334,6 +76393,36 @@
           "llega_al_piso"
         ],
         "title": "VanoRespuesta"
+      },
+      "VarianteDeAparato": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave",
+            "description": "La clave exacta de la salida sanitaria del catálogo (ISN-01xxx)."
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M",
+            "description": "El tubo que ya trae su APU."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "etiqueta",
+          "descripcion",
+          "tubo_m"
+        ],
+        "title": "VarianteDeAparato"
       },
       "VarillaCalculada": {
         "properties": {
@@ -76146,6 +78235,48 @@
           "cota_de_la_losa_m"
         ],
         "title": "ZonaDeLaEscalera"
+      },
+      "ZonaDeLaInstalacion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "cota_piso_m": {
+            "type": "number",
+            "title": "Cota Piso M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plano_id",
+          "nombre",
+          "nivel",
+          "cota_piso_m"
+        ],
+        "title": "ZonaDeLaInstalacion"
       },
       "ZonaDeLaMatriz": {
         "properties": {

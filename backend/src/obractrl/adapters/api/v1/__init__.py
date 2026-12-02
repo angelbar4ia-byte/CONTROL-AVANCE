@@ -72,6 +72,9 @@ from obractrl.adapters.api.v1.fachada_por_bandas import (
 )
 from obractrl.adapters.api.v1.identidad import router as router_identidad
 from obractrl.adapters.api.v1.incidencias import router as router_incidencias
+from obractrl.adapters.api.v1.instalaciones_hidrosanitarias import (
+    router as router_instalaciones_hidrosanitarias,
+)
 from obractrl.adapters.api.v1.insumos import router as router_insumos
 from obractrl.adapters.api.v1.insumos_de_elemento import (
     router as router_insumos_de_elemento,
@@ -155,6 +158,7 @@ api_v1.include_router(router_escaleras)
 api_v1.include_router(router_cimientos)
 api_v1.include_router(router_muros_de_concreto)
 api_v1.include_router(router_zapatas_corridas)
+api_v1.include_router(router_instalaciones_hidrosanitarias)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
 api_v1.include_router(router_zonas_de_losa)
