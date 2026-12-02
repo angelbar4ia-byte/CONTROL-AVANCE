@@ -178,6 +178,7 @@ import { OpcionesDeEmpalme } from './OpcionesDeEmpalme';
 import { PanelDelArbol } from './PanelDelArbol';
 import { PanelDePropuestas } from './PanelDePropuestas';
 import { ProponerEscala } from './ProponerEscala';
+import { PropuestaAutomaticaDeEscala } from './PropuestaAutomaticaDeEscala';
 import { ElementoDelTrazo } from './ElementoDelTrazo';
 import { MarcasDeUnidadDelTrazo } from './MarcasDeUnidadDelTrazo';
 import { ConversionDelEnlace } from './ConversionDelEnlace';
@@ -3708,6 +3709,13 @@ export function EspacioDeTrazo({
                       Calibrar escala (E)
                     </button>
                   </div>
+                )}
+                {sinEscala && esPdf && plano && archivo.data?.url && (
+                  <PropuestaAutomaticaDeEscala
+                    planoId={plano.id}
+                    urlDelPdf={archivo.data.url}
+                    onAplicada={(r: EscalaRespuesta) => trasCalibrar(r, 'aplicada')}
+                  />
                 )}
                 {aviso && (
                   <div className="text-sm" role="status">

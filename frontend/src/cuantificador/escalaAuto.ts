@@ -63,3 +63,44 @@ export function coberturaDeLaHoja(anchoPt: number, altoPt: number, denominador: 
   const porPunto = METROS_POR_PUNTO_DE_PAPEL * denominador;
   return { ancho: anchoPt * porPunto, alto: altoPt * porPunto };
 }
+
+/** Qué tan fiable es la propuesta: se muestra siempre junto a ella para que quien la acepta sepa cuánto creerle. */
+export interface ConfianzaDeEscala {
+  readonly nivel: 'alta' | 'media' | 'baja';
+  readonly motivo: string;
+}
+
+/**
+ * La confianza de proponer el primer candidato:
+ * - alta: dice «escala» y es la única escala escrita en la hoja;
+ * - media: dice «escala» pero la hoja trae otras (detalles a otra escala) o es una relación 1:N suelta y única;
+ * - baja: relación 1:N suelta entre varias, sin rótulo «escala».
+ * Ninguna se aplica sola: es solo lo que se le muestra a quien confirma.
+ */
+export function confianzaDeLaPropuesta(candidatos: readonly CandidatoDeEscala[]): ConfianzaDeEscala | null {
+  const primero = candidatos[0];
+  if (!primero) return null;
+  if (primero.rotulada) {
+    return candidatos.length === 1
+      ? { nivel: 'alta', motivo: 'dice «escala» y es la única escala escrita en la hoja' }
+      : { nivel: 'media', motivo: 'dice «escala», pero la hoja trae otras relaciones (detalles a otra escala)' };
+  }
+  return candidatos.length === 1
+    ? { nivel: 'media', motivo: 'es una relación 1:N suelta, sin la palabra «escala»' }
+    : { nivel: 'baja', motivo: 'ninguna dice «escala» y hay varias relaciones 1:N' };
+}
+
+/** Largo en unidades de plano de la referencia con que se aplica una escala leída de la hoja (como calibrar con dos puntos). */
+export const LARGO_DE_REFERENCIA_DE_HOJA = 1000;
+
+/** El cuerpo de `PUT /planos/{id}/escala` que aplica 1:`denominador` de un PDF a su tamaño de impresión. */
+export function cuerpoDeEscalaDeHoja(
+  denominador: number,
+  escalaDelPdf: number,
+): { punto_a: [number, number]; punto_b: [number, number]; distancia_m: string } {
+  return {
+    punto_a: [0, 0],
+    punto_b: [LARGO_DE_REFERENCIA_DE_HOJA, 0],
+    distancia_m: (metrosPorUnidad(denominador, escalaDelPdf) * LARGO_DE_REFERENCIA_DE_HOJA).toFixed(6),
+  };
+}

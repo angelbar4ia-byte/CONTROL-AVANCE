@@ -120,7 +120,21 @@ export function useImagenDePdf(urlDelPdf: string | null): {
 }
 
 /** El texto de la primera hoja de un PDF y su tamaño en puntos (1/72 de pulgada): lo que lee la escala automática. */
-export async function textoDeLaHoja(urlDelPdf: string): Promise<{ textos: string[]; anchoPt: number; altoPt: number }> {
+export function textoDeLaHoja(urlDelPdf: string): Promise<TextoDeLaHoja> {
+  // Un solo trabajo por URL: la propuesta automática del aviso y la hoja «Proponer la escala» leen lo mismo.
+  let previa = textosPorUrl.get(urlDelPdf);
+  if (!previa) {
+    previa = leerTextoDeLaHoja(urlDelPdf);
+    textosPorUrl.set(urlDelPdf, previa);
+    previa.catch(() => textosPorUrl.delete(urlDelPdf));
+  }
+  return previa;
+}
+
+type TextoDeLaHoja = { textos: string[]; anchoPt: number; altoPt: number };
+const textosPorUrl = new Map<string, Promise<TextoDeLaHoja>>();
+
+async function leerTextoDeLaHoja(urlDelPdf: string): Promise<TextoDeLaHoja> {
   const [pdfjs, trabajador] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
