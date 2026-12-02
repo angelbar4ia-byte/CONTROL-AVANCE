@@ -77,7 +77,7 @@ test.describe('Cuantificador · escala automática', () => {
 
     // --- 3. Al confirmar queda calibrado -------------------------------------------------------------------
     await hoja.getByRole('button', { name: 'Aplicar esta escala' }).click();
-    await expect(page.getByRole('status')).toContainText('Escala aplicada');
+    await expect(page.getByRole('status').filter({ hasText: 'Escala aplicada' })).toBeVisible();
     await expect.poll(async () => Number(await escala())).toBeCloseTo((0.0254 / 72) * 25, 5);
 
     // --- 4. Un plano que no es PDF no la ofrece --------------------------------------------------------------
@@ -133,7 +133,7 @@ test.describe('Cuantificador · escala automática', () => {
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     await page.getByTestId('aceptar-escala-propuesta').click();
-    await expect(page.getByRole('status')).toContainText('Escala aplicada');
+    await expect(page.getByRole('status').filter({ hasText: 'Escala aplicada' })).toBeVisible();
     await expect.poll(async () => Number(await escalaDe(request, obra.id, plano.id))).toBeCloseTo((0.0254 / 72) * 25, 5);
     await expect(page.getByTestId('aviso-sin-escala')).toHaveCount(0);
     await expect(page.getByTestId('propuesta-de-escala')).toHaveCount(0);
