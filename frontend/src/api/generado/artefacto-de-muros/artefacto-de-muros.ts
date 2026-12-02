@@ -28,6 +28,7 @@ import type {
 import type {
   AplicarUbicacionPeticion,
   AplicarUbicacionRespuesta,
+  CalculoDeLaMamposteriaDelArtefacto,
   CambiarPlantillaPeticion,
   CambioAplicadoRespuesta,
   CambioDePlantillaRespuesta,
@@ -36,6 +37,7 @@ import type {
   ElegirPlantillaPeticion,
   ElegirPlantillaRespuesta,
   HTTPValidationError,
+  MamposteriaDelArtefactoPeticion,
   MuroColocadoRespuesta,
   MuroRetiradoRespuesta,
   PlantillaDeMuro,
@@ -1347,6 +1349,128 @@ export const useCrearPlantillaApiV1MuroPlantillasPost = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * @summary Calcula la mampostería de sillar o de cantera rosa con los parámetros del artefacto; el desperdicio lo lee del driver (solo cálculo)
+ */
+export const calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost = (
+  mamposteriaDelArtefactoPeticion: MamposteriaDelArtefactoPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CalculoDeLaMamposteriaDelArtefacto>(
+    {
+      url: `/api/v1/muro-artefacto/mamposteria/calcular`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: mamposteriaDelArtefactoPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCalcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost
+        >
+      >,
+      TError,
+      { data: MamposteriaDelArtefactoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost
+      >
+    >,
+    TError,
+    { data: MamposteriaDelArtefactoPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost
+        >
+      >,
+      { data: MamposteriaDelArtefactoPeticion }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CalcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost
+      >
+    >
+  >;
+export type CalcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPostMutationBody =
+  MamposteriaDelArtefactoPeticion;
+export type CalcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPostMutationError =
+  void;
+
+/**
+ * @summary Calcula la mampostería de sillar o de cantera rosa con los parámetros del artefacto; el desperdicio lo lee del driver (solo cálculo)
+ */
+export const useCalcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost
+          >
+        >,
+        TError,
+        { data: MamposteriaDelArtefactoPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof calcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPost
+      >
+    >,
+    TError,
+    { data: MamposteriaDelArtefactoPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getCalcularLaMamposteriaApiV1MuroArtefactoMamposteriaCalcularPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
 /**
  * @summary Una plantilla de muro
  */

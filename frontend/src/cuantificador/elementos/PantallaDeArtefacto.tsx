@@ -50,6 +50,7 @@ import {
   type RolDeParte,
   type TipoDeMuro,
 } from './plantillaDeMuro';
+import { MamposteriaDelArtefacto, esMuroDeSillar } from './MamposteriaDelArtefacto';
 import { VistaPreviaDePlantilla } from './VistaPreviaDePlantilla';
 
 const ROLES_DE_PARTE: readonly RolDeParte[] = ['cuerpo', 'enrase', 'pretil', 'cadena'];
@@ -234,7 +235,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
           ...b.elementos,
           {
             uid, ref: o.ref, clase: o.clase, sep: '', posicion: o.clase === 'cadena' ? 'cerramiento' : '', z: '',
-            regla: '', piezasPorMl: '', totalM: '', baseM2: '', origen: '',
+            regla: '', piezasPorMl: '', totalM: '', baseM2: '', origen: '', junta: '',
           },
         ],
       };
@@ -576,6 +577,8 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
           )}
         </div>
 
+        <MamposteriaDelArtefacto material={borrador.material} elementos={borrador.elementos} obraId={obraId} />
+
         <div className="mct__bloque">
           <h3>Elementos de la plantilla</h3>
           <p className="text-mute text-xs">
@@ -666,6 +669,20 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
                       </span>
                     )}
                   </>
+                )}
+                {e.clase === 'muro' && esMuroDeSillar(e.ref) && (
+                  <label className="text-xs">
+                    Junta (cm)
+                    <input
+                      className="input"
+                      inputMode="decimal"
+                      aria-label={`Junta de ${e.uid} (cm)`}
+                      placeholder="2 (la del elemento)"
+                      value={e.junta}
+                      disabled={!editable}
+                      onChange={(ev) => /^[0-9]*[.,]?[0-9]*$/.test(ev.target.value) && cambiarElemento(i, { junta: ev.target.value })}
+                    />
+                  </label>
                 )}
                 {e.clase === 'cadena' && (
                   <label className="text-xs">

@@ -35,6 +35,11 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import REGLAS_DE_CAS
 from obractrl.domain.cuantificacion.elementos_parametricos import (
     ErrorDeElementoParametrico,
 )
+from obractrl.domain.cuantificacion.mamposteria_de_artefacto import junta_del_artefacto
+from obractrl.domain.cuantificacion.muro_sillar import (
+    ELEMENTOS_DE_SILLAR,
+    ErrorDeMuroDeSillar,
+)
 from obractrl.domain.cuantificacion.muro_tipo import (
     CASTILLO_MODO_POR_TIPO,
     acabado_normalizado,
@@ -225,9 +230,18 @@ def _instancias(tipo: str, entradas: Sequence[Mapping[str, Any]], info: Mapping[
             except ErrorDeElementoParametrico as err:
                 raise ErrorDePlantillaDeMuro(str(err)) from err
             item["posicion"] = str(posicion)
-        else:  # el muro de tabique
+        else:  # el muro de la mampostería
             if any(x["clase"] == "muro" for x in salida):
                 raise ErrorDePlantillaDeMuro("Una plantilla lleva un solo elemento de muro (el de la mampostería).")
+            # La junta es un parámetro del artefacto para el sillar y la cantera rosa; sin ella no se escribe la clave (lo ya guardado no cambia).
+            if e.get("junta_cm") not in (None, ""):
+                if ref.upper() not in ELEMENTOS_DE_SILLAR:
+                    raise ErrorDePlantillaDeMuro(f"La junta propia es de la mampostería de sillar y de cantera rosa: {ref} lleva la suya en su elemento.")
+                try:
+                    junta = junta_del_artefacto(e.get("junta_cm"))
+                except ErrorDeMuroDeSillar as err:
+                    raise ErrorDePlantillaDeMuro(str(err)) from err
+                item["junta_cm"] = str(junta)
         salida.append(item)
     return salida
 

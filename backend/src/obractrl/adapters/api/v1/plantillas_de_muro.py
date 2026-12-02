@@ -19,10 +19,22 @@ from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
     ColocarElementosDeMuroDep,
+    DriversDeObraDep,
     GestionarPlantillasDeMuroDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
+from obractrl.adapters.api.v1.drivers_usados import a_respuesta
+from obractrl.adapters.api.v1.muros_de_sillar import CalculoDelSillar
 from obractrl.application.casos_uso.plantillas_de_muro import PlantillaEnUso
+from obractrl.domain.cuantificacion.drivers_de_elementos import valor_de_driver
+from obractrl.domain.cuantificacion.mamposteria_de_artefacto import (
+    ErrorDeMamposteriaDelArtefacto,
+    calcular_mamposteria_del_artefacto,
+)
+from obractrl.domain.cuantificacion.muro_sillar import (
+    CLAVE_DEL_DRIVER_DE_DESPERDICIO,
+    DESPERDICIO_POR_DEFECTO_PCT,
+)
 from obractrl.domain.cuantificacion.muro_tipo import CASTILLO_MODO_POR_TIPO, TIPOS_DE_MURO
 from obractrl.domain.cuantificacion.muro_ubicacion import (
     CARAS,
@@ -33,6 +45,7 @@ from obractrl.domain.cuantificacion.muro_ubicacion import (
     sugerencia_por_losa,
     ubicacion_resultante,
 )
+from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["artefacto de muros"])
@@ -81,6 +94,11 @@ class ElementoDePlantilla(BaseModel):
     origen: str | None = Field(default=None, max_length=300, description="De dónde sale el dato (fila y celda del Excel).")
     posicion: Literal["desplante", "cerramiento", "remate"] | None = Field(default=None, description="Solo cadenas.")
     z_m: Decimal | None = Field(default=None, ge=0, description="Altura de arranque sobre el cuerpo del muro (m).")
+    junta_cm: Decimal | None = Field(
+        default=None, ge=0, le=10,
+        description="Solo el muro de sillar amarillo (BAP-01010) o de cantera rosa (EJ-840): la junta propia del artefacto, en cm. `null` = la del elemento (2 cm). "
+        "El desperdicio no se guarda aquí: lo da el driver `desperdicio_mamposteria`.",
+    )
 
 
 class PlantillaDeMuroPeticion(BaseModel):
@@ -345,6 +363,57 @@ async def prototipos_de_muro(caso_uso: GestionarPlantillasDeMuroDep) -> list[Pro
 @router.get("/muro-plantillas", response_model=list[PlantillaDeMuro], summary="Las plantillas de muro vigentes")
 async def listar_plantillas(caso_uso: GestionarPlantillasDeMuroDep) -> list[PlantillaDeMuro]:
     return [_plantilla(f) for f in await caso_uso.listar()]
+
+
+class MamposteriaDelArtefactoPeticion(BaseModel):
+    material: str = Field(description="El material de la plantilla: `sillar_amarillo` o `cantera_rosa` (el tabique rojo se calcula con su elemento; el block hueco no tiene concepto).")
+    elemento_ref: str | None = Field(default=None, max_length=40, description="El muro de la biblioteca que la plantilla lleva a mano (BAP-01010, EJ-840); sin él, el del material.")
+    junta_cm: float | None = Field(default=None, ge=0, le=10, description="La junta propia del artefacto; `null` = la del elemento (2 cm).")
+    cantidad: float = Field(default=1.0, gt=0, le=1_000_000, description="m² de muro, ya sin huecos.")
+    desperdicio_pct: float | None = Field(
+        default=None, ge=0, le=100, description="Solo para probar: manda sobre el driver `desperdicio_mamposteria`. Sin él vale el de la obra (5 % de partida)."
+    )
+    obra_id: UUID | None = Field(default=None, description="La obra cuyos drivers (Paramétrico) lee el artefacto. Sin obra, el valor de partida.")
+
+
+class ParametrosDeLaMamposteria(BaseModel):
+    material: str
+    elemento: str
+    espesor_cm: float = Field(description="El de la pieza del material (no se edita).")
+    junta_cm: float
+    junta_fuente: Literal["artefacto", "defecto"]
+    driver_de_desperdicio: str
+    desperdicio_pct: float
+    mortero: str = Field(description="La mezcla del elemento (MEZ-07010); fija.")
+    concepto: str
+    concepto_propuesto: bool
+
+
+class CalculoDeLaMamposteriaDelArtefacto(CalculoDelSillar):
+    artefacto: ParametrosDeLaMamposteria
+
+
+@router.post(
+    "/muro-artefacto/mamposteria/calcular",
+    response_model=CalculoDeLaMamposteriaDelArtefacto,
+    summary="Calcula la mampostería de sillar o de cantera rosa con los parámetros del artefacto; el desperdicio lo lee del driver (solo cálculo)",
+    responses={422: {"description": "El material no se calcula en el artefacto (block hueco sin concepto, tabique rojo) o un dato no vale."}},
+)
+async def calcular_la_mamposteria(peticion: MamposteriaDelArtefactoPeticion, drivers_de_obra: DriversDeObraDep) -> dict[str, Any]:
+    vigentes = await drivers_de_obra.valores(peticion.obra_id)
+    desperdicio = valor_de_driver(
+        CLAVE_DEL_DRIVER_DE_DESPERDICIO, explicito=peticion.desperdicio_pct, defecto=DESPERDICIO_POR_DEFECTO_PCT, vigentes=vigentes
+    )
+    try:
+        calculo = calcular_mamposteria_del_artefacto(
+            peticion.material, cantidad=peticion.cantidad, desperdicio_pct=desperdicio.valor, junta_cm=peticion.junta_cm,
+            elemento_ref=peticion.elemento_ref,
+        )
+    except ErrorDeMamposteriaDelArtefacto as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    except ErrorDeCuantificacion as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
+    return {**calculo, "drivers_usados": a_respuesta([desperdicio])}
 
 
 @router.post(

@@ -16,6 +16,7 @@ import type { ElementoDePlantillaOutputBaseM2 } from "./elementoDePlantillaOutpu
 import type { ElementoDePlantillaOutputOrigen } from "./elementoDePlantillaOutputOrigen";
 import type { ElementoDePlantillaOutputPosicion } from "./elementoDePlantillaOutputPosicion";
 import type { ElementoDePlantillaOutputZM } from "./elementoDePlantillaOutputZM";
+import type { ElementoDePlantillaOutputJuntaCm } from "./elementoDePlantillaOutputJuntaCm";
 
 export interface ElementoDePlantillaOutput {
   /** Identifica esta instancia; se genera si falta (K-1, K-1#2…). */
@@ -46,4 +47,6 @@ export interface ElementoDePlantillaOutput {
   posicion?: ElementoDePlantillaOutputPosicion;
   /** Altura de arranque sobre el cuerpo del muro (m). */
   z_m?: ElementoDePlantillaOutputZM;
+  /** Solo el muro de sillar amarillo (BAP-01010) o de cantera rosa (EJ-840): la junta propia del artefacto, en cm. `null` = la del elemento (2 cm). El desperdicio no se guarda aquí: lo da el driver `desperdicio_mamposteria`. */
+  junta_cm?: ElementoDePlantillaOutputJuntaCm;
 }

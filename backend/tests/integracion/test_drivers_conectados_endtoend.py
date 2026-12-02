@@ -106,6 +106,6 @@ async def test_get_drivers_dice_quien_usa_cada_uno(control: httpx.AsyncClient, e
     assert {c["id"] for c in filas["altura_estandar"]["lo_usan"]} == {"estructura"}
     assert {c["id"] for c in filas["separacion_castillos"]["lo_usan"]} >= {"plantilla_colocar", "plantilla_vista_previa"}
     assert {c["id"]: c["lectura"] for c in filas["escarpio_minimo"]["lo_usan"]} == {"cimentacion_de_piedra": "constante"}
-    # F6: el desperdicio de mampostería lo lee el elemento del sillar amarillo (el tabique de 14 cm no).
-    assert {c["id"] for c in filas["desperdicio_mamposteria"]["lo_usan"]} == {"muro_de_sillar"}
+    # F6: el desperdicio de mampostería lo leen el elemento del sillar y el artefacto de mampostería (el tabique de 14 cm no).
+    assert {c["id"] for c in filas["desperdicio_mamposteria"]["lo_usan"]} == {"muro_de_sillar", "plantilla_mamposteria"}
     assert filas["desperdicio_mamposteria"]["sin_consumidor"] is None
