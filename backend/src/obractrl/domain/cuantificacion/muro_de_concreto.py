@@ -42,6 +42,7 @@ __all__ = [
     "TramoDeMuroDeConcreto",
     "calcular_muro_de_concreto",
     "categorias_de_biblioteca",
+    "con_traslapes",
     "concepto_nuevo_de",
     "conceptos_nuevos",
     "definicion_de_muro_de_concreto",
@@ -243,7 +244,7 @@ def _validar_tramos(tramos: tuple[TramoDeMuroDeConcreto, ...]) -> None:
 # --------------------------------------------------------------------------------------------------------------
 
 
-def _con_traslapes(largo_m: float, diametro_cm: float) -> float:
+def con_traslapes(largo_m: float, diametro_cm: float) -> float:
     """El largo de una varilla que no cabe en una pieza comercial de 12 m: suma un traslape de 40 diámetros por cada empalme."""
     empalmes = max(0, math.ceil(largo_m / LARGO_COMERCIAL_M - 1e-9) - 1)
     return largo_m + empalmes * TRASLAPE_EN_DIAMETROS * diametro_cm / 100.0
@@ -254,8 +255,8 @@ def _acero_del_tramo(t: TramoDeMuroDeConcreto, factor: float, p: dict[str, Any])
     n_v = math.floor(t.longitud_m / sv + 1e-9) + 1
     n_h = math.floor(t.altura_m / sh + 1e-9) + 1
     dv, dh = VARILLAS[p["varilla_vertical"]]["diametro_cm"], VARILLAS[p["varilla_horizontal"]]["diametro_cm"]
-    m_v = n_v * _con_traslapes(t.altura_m, dv) * p["parrillas"] * factor
-    m_h = n_h * _con_traslapes(t.longitud_m, dh) * p["parrillas"] * factor
+    m_v = n_v * con_traslapes(t.altura_m, dv) * p["parrillas"] * factor
+    m_h = n_h * con_traslapes(t.longitud_m, dh) * p["parrillas"] * factor
     return {"verticales": n_v, "horizontales": n_h, "m_verticales": m_v, "m_horizontales": m_h, "cruces": n_v * n_h * p["parrillas"] * factor}
 
 
