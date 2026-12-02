@@ -15,6 +15,7 @@ import { TarjetaEscalera } from './TarjetaEscalera';
 import { TarjetaRelleno } from './TarjetaRelleno';
 
 import { TarjetaMuroCimentacion } from './TarjetaMuroCimentacion';
+import { TarjetaMuroConcreto } from './TarjetaMuroConcreto';
 import { TarjetaMuroContencion } from './TarjetaMuroContencion';
 import { TarjetaMuroSillar } from './TarjetaMuroSillar';
 import { TarjetaMuroTabique } from './TarjetaMuroTabique';
@@ -25,6 +26,7 @@ const TIPO_DE_BASTON = 'baston';
 const TIPO_DE_LOSA = 'losa_de_concreto';
 const TIPO_DE_RELLENO = 'relleno';
 const TIPO_DE_ESCALERA = 'escalera';
+const TIPO_DE_MURO_DE_CONCRETO = 'concreto_armado_muro';
 const TIPOS_LINEALES = new Set(['lineal_estructural', 'zapata_aislada', 'columna_de_concreto']);
 
 export function PantallaDeElementos({
@@ -63,6 +65,9 @@ export function PantallaDeElementos({
   const esEscalera = (biblioteca.data ?? []).some((c) =>
     c.subcategorias.some((s) => s.elementos.some((e) => e.clave === clave && e.tipo === TIPO_DE_ESCALERA)),
   );
+  const esMuroDeConcreto = (biblioteca.data ?? []).some((c) =>
+    c.subcategorias.some((s) => s.elementos.some((e) => e.clave === clave && e.tipo === TIPO_DE_MURO_DE_CONCRETO)),
+  );
   return (
     <section className="pantalla-elementos" role="region" id="area-elementos" aria-label="Elementos">
       <div className="pantalla-elementos__tarjeta">
@@ -80,6 +85,8 @@ export function PantallaDeElementos({
           <TarjetaRelleno key={clave} clave={clave} rol={rol} />
         ) : clave && esEscalera ? (
           <TarjetaEscalera key={clave} clave={clave} rol={rol} />
+        ) : clave && esMuroDeConcreto ? (
+          <TarjetaMuroConcreto key={clave} clave={clave} rol={rol} />
         ) : clave && esBaston ? (
           <TarjetaBaston key={clave} clave={clave} obraId={obraId} />
         ) : clave && esLineal ? (

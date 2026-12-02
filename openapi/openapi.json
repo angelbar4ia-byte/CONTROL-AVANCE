@@ -17796,6 +17796,493 @@
         }
       }
     },
+    "/api/v1/biblioteca-de-elementos/muro-de-concreto/{clave}": {
+      "get": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "La ficha del muro de concreto armado (qué calcula, sus dos conceptos nuevos propuestos, la parrilla por omisión y los pendientes)",
+        "operationId": "definicion_del_muro_de_concreto_api_v1_biblioteca_de_elementos_muro_de_concreto__clave__get",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinicionDelMuroDeConcreto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de muro de concreto con esa clave (MUR-CONCRETO)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/muro-de-concreto/{clave}/calcular": {
+      "post": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Calcula un muro de concreto con las medidas que se mandan (solo cálculo; no guarda nada)",
+        "operationId": "calcular_el_muro_de_concreto_api_v1_biblioteca_de_elementos_muro_de_concreto__clave__calcular_post",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculoDelMuroDeConcretoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuroDeConcretoCalculado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de muro de concreto con esa clave (MUR-CONCRETO)."
+          },
+          "422": {
+            "description": "Un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/muro-de-concreto/{clave}/propuestas": {
+      "get": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Las propuestas de concepto nuevo del muro de concreto: pendientes, autorizadas y rechazadas",
+        "operationId": "propuestas_del_muro_de_concreto_api_v1_biblioteca_de_elementos_muro_de_concreto__clave__propuestas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropuestaDeEstructura"
+                  },
+                  "title": "Response Propuestas Del Muro De Concreto Api V1 Biblioteca De Elementos Muro De Concreto  Clave  Propuestas Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de muro de concreto con esa clave (MUR-CONCRETO)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/muro-de-concreto/{clave}/propuestas/concepto": {
+      "post": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Proponer los dos conceptos nuevos del muro de concreto: concreto por m³ y acero con cimbra por m² (claves provisionales, sin precio ni destajo; los autoriza Control de obra)",
+        "operationId": "proponer_conceptos_del_muro_de_concreto_api_v1_biblioteca_de_elementos_muro_de_concreto__clave__propuestas_concepto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "404": {
+            "description": "No existe ese elemento."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/muros-de-concreto": {
+      "get": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Los muros de concreto de una zona de losa",
+        "operationId": "muros_de_concreto_de_la_zona_api_v1_zonas_de_losa__zona_id__muros_de_concreto_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MuroDeConcretoDeLaZona"
+                  },
+                  "title": "Response Muros De Concreto De La Zona Api V1 Zonas De Losa  Zona Id  Muros De Concreto Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Agregar un muro de concreto a la zona, medido con una línea del plano (solo Control de obra)",
+        "operationId": "agregar_muro_de_concreto_api_v1_zonas_de_losa__zona_id__muros_de_concreto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuroDeConcretoDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuroDeConcretoDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La línea, el espacio, el espesor o la parrilla no valen, o la línea ya mide otro muro de concreto."
+          }
+        }
+      }
+    },
+    "/api/v1/muros-de-concreto-de-zona/{muro_id}": {
+      "put": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Cambiar un muro de concreto (solo Control de obra); sin `espacio_id` conserva su espacio",
+        "operationId": "cambiar_muro_de_concreto_api_v1_muros_de_concreto_de_zona__muro_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "muro_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Muro Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuroDeConcretoDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MuroDeConcretoDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La línea, el espacio, el espesor o la parrilla no valen, o la línea ya mide otro muro de concreto."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Quitar un muro de concreto de la zona (solo Control de obra)",
+        "operationId": "quitar_muro_de_concreto_api_v1_muros_de_concreto_de_zona__muro_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "muro_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Muro Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/muros-de-concreto/calculo": {
+      "get": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "El cálculo de los muros de concreto de una zona: largo y altura de su línea, vanos, volumen, acero, cimbra, conceptos y lo que paga cada espacio",
+        "operationId": "calculo_de_los_muros_de_concreto_api_v1_zonas_de_losa__zona_id__muros_de_concreto_calculo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculoDeLosMurosDeConcretoDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/muros-de-concreto/proponer-conceptos": {
+      "post": {
+        "tags": [
+          "muros-de-concreto"
+        ],
+        "summary": "Proponer los dos conceptos nuevos que los muros de concreto de la zona necesitan (EJ-850 y EJ-851); idempotente",
+        "operationId": "proponer_conceptos_de_los_muros_de_concreto_api_v1_zonas_de_losa__zona_id__muros_de_concreto_proponer_conceptos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/baston/{clave}": {
       "get": {
         "tags": [
@@ -26516,6 +27003,47 @@
         ],
         "title": "Accion"
       },
+      "AceroDelMuroDeConcreto": {
+        "properties": {
+          "parrillas": {
+            "type": "integer",
+            "title": "Parrillas"
+          },
+          "varillas": {
+            "items": {
+              "$ref": "#/components/schemas/VarillaDelMuroDeConcreto"
+            },
+            "type": "array",
+            "title": "Varillas"
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros"
+          },
+          "kg": {
+            "type": "number",
+            "title": "Kg"
+          },
+          "cruces": {
+            "type": "number",
+            "title": "Cruces"
+          },
+          "alambre_kg": {
+            "type": "number",
+            "title": "Alambre Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parrillas",
+          "varillas",
+          "metros",
+          "kg",
+          "cruces",
+          "alambre_kg"
+        ],
+        "title": "AceroDelMuroDeConcreto"
+      },
       "ActividadDetalleRespuesta": {
         "properties": {
           "id": {
@@ -30975,6 +31503,52 @@
         ],
         "title": "CalculoDeLosCimientosDeLaZona"
       },
+      "CalculoDeLosMurosDeConcretoDeLaZona": {
+        "properties": {
+          "zona": {
+            "$ref": "#/components/schemas/ZonaDelMuroDeConcreto"
+          },
+          "escala_definida": {
+            "type": "boolean",
+            "title": "Escala Definida",
+            "description": "Sin escala calibrada se toma 1 unidad de plano = 1 m y no se escribe nada en las partidas."
+          },
+          "muros": {
+            "items": {
+              "$ref": "#/components/schemas/MuroDeConcretoDeLaZonaCalculado"
+            },
+            "type": "array",
+            "title": "Muros"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDeLosMurosDeConcreto"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDelMuroDeConcretoPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zona",
+          "escala_definida",
+          "muros",
+          "totales",
+          "por_espacio",
+          "advertencias"
+        ],
+        "title": "CalculoDeLosMurosDeConcretoDeLaZona"
+      },
       "CalculoDeLosRellenosDeLaZona": {
         "properties": {
           "zona": {
@@ -31684,6 +32258,85 @@
         ],
         "title": "CalculoDelMuro",
         "description": "El resultado completo por metro lineal de trazo."
+      },
+      "CalculoDelMuroDeConcretoPeticion": {
+        "properties": {
+          "espesor_cm": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 8.0,
+            "title": "Espesor Cm",
+            "description": "Espesor del muro en cm (editable por muro; 12 cm por omisión, a confirmar).",
+            "default": 12.0
+          },
+          "parrillas": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Parrillas",
+            "description": "Una parrilla centrada (1) o una por cara (2).",
+            "default": 1
+          },
+          "varilla_vertical": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Vertical",
+            "description": "Número de la varilla vertical (3 = 3/8″ … 6 = 3/4″).",
+            "default": 3
+          },
+          "separacion_vertical_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Vertical Cm",
+            "description": "Separación de las varillas verticales, en cm.",
+            "default": 20.0
+          },
+          "varilla_horizontal": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Horizontal",
+            "description": "Número de la varilla horizontal.",
+            "default": 3
+          },
+          "separacion_horizontal_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Horizontal Cm",
+            "description": "Separación de las varillas horizontales, en cm.",
+            "default": 20.0
+          },
+          "tramos": {
+            "items": {
+              "$ref": "#/components/schemas/TramoDelCalculoSueltoPeticion"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Tramos"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramos"
+        ],
+        "title": "CalculoDelMuroDeConcretoPeticion"
       },
       "CalculoDelMuroPeticion": {
         "properties": {
@@ -35944,6 +36597,38 @@
         ],
         "title": "ConceptoDeLosTotalesDeEscaleras"
       },
+      "ConceptoDeLosTotalesDeMurosDeConcreto": {
+        "properties": {
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto",
+          "unidad",
+          "cantidad"
+        ],
+        "title": "ConceptoDeLosTotalesDeMurosDeConcreto"
+      },
       "ConceptoDelArbol": {
         "properties": {
           "clave": {
@@ -36300,6 +36985,163 @@
           "lados"
         ],
         "title": "ConceptoDelElementoRespuesta"
+      },
+      "ConceptoDelMuroDeConcreto": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "concreto",
+              "acero_y_cimbra"
+            ],
+            "title": "Parte"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "toma": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toma"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad",
+            "description": "La cantidad medida, en la unidad del concepto (concreto: m³; acero y cimbra: m² netos de muro)."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Su propuesta vigente (pendiente o autorizada); `null` si nadie la ha propuesto (el cálculo suelto no consulta propuestas)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "elemento_clave",
+          "ref",
+          "concepto",
+          "toma",
+          "cantidad",
+          "unidad",
+          "nota"
+        ],
+        "title": "ConceptoDelMuroDeConcreto"
+      },
+      "ConceptoDelMuroDeConcretoPorEspacio": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "concreto",
+              "acero_y_cimbra"
+            ],
+            "title": "Parte"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "toma": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toma"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad",
+            "description": "La cantidad medida, en la unidad del concepto (concreto: m³; acero y cimbra: m² netos de muro)."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Su propuesta vigente (pendiente o autorizada); `null` si nadie la ha propuesto (el cálculo suelto no consulta propuestas)."
+          },
+          "resolucion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResolucionDelConcepto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "En qué partida del árbol se mide (solo el cálculo de una zona; el cálculo suelto no consulta el árbol)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "elemento_clave",
+          "ref",
+          "concepto",
+          "toma",
+          "cantidad",
+          "unidad",
+          "nota"
+        ],
+        "title": "ConceptoDelMuroDeConcretoPorEspacio"
       },
       "ConceptoDelPlanoRespuesta": {
         "properties": {
@@ -41709,6 +42551,78 @@
           "correcciones_de_fabrica"
         ],
         "title": "DefinicionDelElementoEstructural"
+      },
+      "DefinicionDelMuroDeConcreto": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "se_mide_por": {
+            "type": "string",
+            "title": "Se Mide Por"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "subcategoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "concepto_de_concreto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "concepto_de_acero_y_cimbra": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "parametros_por_defecto": {
+            "$ref": "#/components/schemas/ParametrosDelMuroDeConcreto"
+          },
+          "varillas": {
+            "items": {
+              "$ref": "#/components/schemas/VarillaDeLaFicha"
+            },
+            "type": "array",
+            "title": "Varillas"
+          },
+          "concreto": {
+            "$ref": "#/components/schemas/InsumoDeLaFichaDelMuroDeConcreto"
+          },
+          "cimbra": {
+            "$ref": "#/components/schemas/InsumoDeLaFichaDelMuroDeConcreto"
+          },
+          "desperdicio_concreto": {
+            "type": "number",
+            "title": "Desperdicio Concreto"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "se_mide_por",
+          "categoria",
+          "subcategoria",
+          "concepto_de_concreto",
+          "concepto_de_acero_y_cimbra",
+          "parametros_por_defecto",
+          "varillas",
+          "concreto",
+          "cimbra",
+          "desperdicio_concreto",
+          "pendientes"
+        ],
+        "title": "DefinicionDelMuroDeConcreto"
       },
       "DefinicionDelRelleno": {
         "properties": {
@@ -51140,6 +52054,46 @@
         ],
         "title": "GrupoDelCimientoPorEspacio"
       },
+      "GrupoDelMuroDeConcretoPorEspacio": {
+        "properties": {
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio; `null` = lo que no está asignado a ninguno."
+          },
+          "espacio_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Nombre"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDelMuroDeConcretoPorEspacio"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "conceptos"
+        ],
+        "title": "GrupoDelMuroDeConcretoPorEspacio"
+      },
       "GrupoDelRellenoPorEspacio": {
         "properties": {
           "espacio_id": {
@@ -52409,6 +53363,29 @@
         ],
         "title": "InsumoDeLaFichaDeLaEscalera"
       },
+      "InsumoDeLaFichaDelMuroDeConcreto": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad"
+        ],
+        "title": "InsumoDeLaFichaDelMuroDeConcreto"
+      },
       "InsumoDeLaFichaDelRelleno": {
         "properties": {
           "clave": {
@@ -52628,6 +53605,49 @@
           "detalle"
         ],
         "title": "InsumoDelDren"
+      },
+      "InsumoDelMuroDeConcreto": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "concreto",
+              "acero",
+              "cimbra"
+            ],
+            "title": "Parte"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "clave",
+          "descripcion",
+          "unidad",
+          "cantidad",
+          "nota"
+        ],
+        "title": "InsumoDelMuroDeConcreto"
       },
       "InsumoDelRelleno": {
         "properties": {
@@ -54744,6 +55764,25 @@
         ],
         "title": "ManoDeObraDelElemento"
       },
+      "ManoDeObraDelMuroDeConcreto": {
+        "properties": {
+          "estado": {
+            "type": "string",
+            "const": "sin_mano_de_obra",
+            "title": "Estado"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado",
+          "nota"
+        ],
+        "title": "ManoDeObraDelMuroDeConcreto"
+      },
       "ManoDeObraDelTabique": {
         "properties": {
           "estado": {
@@ -55969,6 +57008,371 @@
         ],
         "title": "MuroColocadoRespuesta"
       },
+      "MuroDeConcretoCalculado": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "parametros": {
+            "$ref": "#/components/schemas/ParametrosDelMuroDeConcreto"
+          },
+          "longitud_m": {
+            "type": "number",
+            "title": "Longitud M"
+          },
+          "altura_minima_m": {
+            "type": "number",
+            "title": "Altura Minima M"
+          },
+          "altura_maxima_m": {
+            "type": "number",
+            "title": "Altura Maxima M"
+          },
+          "area_bruta_m2": {
+            "type": "number",
+            "title": "Area Bruta M2"
+          },
+          "vanos_m2": {
+            "type": "number",
+            "title": "Vanos M2"
+          },
+          "area_neta_m2": {
+            "type": "number",
+            "title": "Area Neta M2"
+          },
+          "volumen_m3": {
+            "type": "number",
+            "title": "Volumen M3"
+          },
+          "cimbra_m2": {
+            "type": "number",
+            "title": "Cimbra M2"
+          },
+          "tramos": {
+            "items": {
+              "$ref": "#/components/schemas/TramoCalculadoDelMuroDeConcreto"
+            },
+            "type": "array",
+            "title": "Tramos"
+          },
+          "acero": {
+            "$ref": "#/components/schemas/AceroDelMuroDeConcreto"
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDelMuroDeConcreto"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDelMuroDeConcreto"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDelMuroDeConcretoPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "no_incluye": {
+            "items": {
+              "$ref": "#/components/schemas/NoIncluyeDelMuroDeConcreto"
+            },
+            "type": "array",
+            "title": "No Incluye"
+          },
+          "mano_de_obra": {
+            "$ref": "#/components/schemas/ManoDeObraDelMuroDeConcreto"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "parametros",
+          "longitud_m",
+          "altura_minima_m",
+          "altura_maxima_m",
+          "area_bruta_m2",
+          "vanos_m2",
+          "area_neta_m2",
+          "volumen_m3",
+          "cimbra_m2",
+          "tramos",
+          "acero",
+          "insumos",
+          "conceptos",
+          "por_espacio",
+          "no_incluye",
+          "mano_de_obra",
+          "advertencias",
+          "pendientes"
+        ],
+        "title": "MuroDeConcretoCalculado"
+      },
+      "MuroDeConcretoDeLaZona": {
+        "properties": {
+          "espesor_cm": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 8.0,
+            "title": "Espesor Cm",
+            "description": "Espesor del muro en cm (editable por muro; 12 cm por omisión, a confirmar).",
+            "default": 12.0
+          },
+          "parrillas": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Parrillas",
+            "description": "Una parrilla centrada (1) o una por cara (2).",
+            "default": 1
+          },
+          "varilla_vertical": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Vertical",
+            "description": "Número de la varilla vertical (3 = 3/8″ … 6 = 3/4″).",
+            "default": 3
+          },
+          "separacion_vertical_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Vertical Cm",
+            "description": "Separación de las varillas verticales, en cm.",
+            "default": 20.0
+          },
+          "varilla_horizontal": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Horizontal",
+            "description": "Número de la varilla horizontal.",
+            "default": 3
+          },
+          "separacion_horizontal_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Horizontal Cm",
+            "description": "Separación de las varillas horizontales, en cm.",
+            "default": 20.0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "zona_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zona Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "const": "MUR-CONCRETO",
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zona_id",
+          "elemento_clave",
+          "trazo_id",
+          "espacio_id"
+        ],
+        "title": "MuroDeConcretoDeLaZona"
+      },
+      "MuroDeConcretoDeLaZonaCalculado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "origen_de_altura": {
+            "items": {
+              "$ref": "#/components/schemas/TramoDeAlturaDelMuro"
+            },
+            "type": "array",
+            "title": "Origen De Altura"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Si un dato no vale: el motivo; sin él no hay cálculo."
+          },
+          "calculo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MuroDeConcretoCalculado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "trazo_id",
+          "espacio_id",
+          "origen_de_altura",
+          "error",
+          "calculo"
+        ],
+        "title": "MuroDeConcretoDeLaZonaCalculado"
+      },
+      "MuroDeConcretoDeLaZonaPeticion": {
+        "properties": {
+          "espesor_cm": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 8.0,
+            "title": "Espesor Cm",
+            "description": "Espesor del muro en cm (editable por muro; 12 cm por omisión, a confirmar).",
+            "default": 12.0
+          },
+          "parrillas": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Parrillas",
+            "description": "Una parrilla centrada (1) o una por cara (2).",
+            "default": 1
+          },
+          "varilla_vertical": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Vertical",
+            "description": "Número de la varilla vertical (3 = 3/8″ … 6 = 3/4″).",
+            "default": 3
+          },
+          "separacion_vertical_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Vertical Cm",
+            "description": "Separación de las varillas verticales, en cm.",
+            "default": 20.0
+          },
+          "varilla_horizontal": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Horizontal",
+            "description": "Número de la varilla horizontal.",
+            "default": 3
+          },
+          "separacion_horizontal_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Horizontal Cm",
+            "description": "Separación de las varillas horizontales, en cm.",
+            "default": 20.0
+          },
+          "elemento_clave": {
+            "type": "string",
+            "const": "MUR-CONCRETO",
+            "title": "Elemento Clave",
+            "default": "MUR-CONCRETO"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "La línea del plano que mide el muro: su largo (con la escala) y su altura se derivan al calcular. Una línea mide un solo muro de concreto."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde está el muro (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id"
+        ],
+        "title": "MuroDeConcretoDeLaZonaPeticion"
+      },
       "MuroDelTrazoPeticion": {
         "properties": {
           "altura_m": {
@@ -56452,6 +57856,24 @@
           "texto"
         ],
         "title": "NoIncluyeDelCimiento"
+      },
+      "NoIncluyeDelMuroDeConcreto": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "texto"
+        ],
+        "title": "NoIncluyeDelMuroDeConcreto"
       },
       "NodoCreadoRespuesta": {
         "properties": {
@@ -58344,6 +59766,62 @@
           "trazo_m"
         ],
         "title": "ParametrosDelBaston"
+      },
+      "ParametrosDelMuroDeConcreto": {
+        "properties": {
+          "espesor_cm": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 8.0,
+            "title": "Espesor Cm",
+            "description": "Espesor del muro en cm (editable por muro; 12 cm por omisión, a confirmar).",
+            "default": 12.0
+          },
+          "parrillas": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "title": "Parrillas",
+            "description": "Una parrilla centrada (1) o una por cara (2).",
+            "default": 1
+          },
+          "varilla_vertical": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Vertical",
+            "description": "Número de la varilla vertical (3 = 3/8″ … 6 = 3/4″).",
+            "default": 3
+          },
+          "separacion_vertical_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Vertical Cm",
+            "description": "Separación de las varillas verticales, en cm.",
+            "default": 20.0
+          },
+          "varilla_horizontal": {
+            "type": "integer",
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Varilla Horizontal",
+            "description": "Número de la varilla horizontal.",
+            "default": 3
+          },
+          "separacion_horizontal_cm": {
+            "type": "number",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Separacion Horizontal Cm",
+            "description": "Separación de las varillas horizontales, en cm.",
+            "default": 20.0
+          }
+        },
+        "type": "object",
+        "title": "ParametrosDelMuroDeConcreto"
       },
       "ParametrosDelRelleno": {
         "properties": {
@@ -68600,6 +70078,37 @@
         ],
         "title": "TotalesDeLosCimientos"
       },
+      "TotalesDeLosMurosDeConcreto": {
+        "properties": {
+          "longitud_m": {
+            "type": "number",
+            "title": "Longitud M"
+          },
+          "area_neta_m2": {
+            "type": "number",
+            "title": "Area Neta M2"
+          },
+          "volumen_m3": {
+            "type": "number",
+            "title": "Volumen M3"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLosTotalesDeMurosDeConcreto"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "longitud_m",
+          "area_neta_m2",
+          "volumen_m3",
+          "conceptos"
+        ],
+        "title": "TotalesDeLosMurosDeConcreto"
+      },
       "TotalesDeLosRellenos": {
         "properties": {
           "area_m2": {
@@ -68921,6 +70430,49 @@
         ],
         "title": "TraerTrazoPeticion"
       },
+      "TramoCalculadoDelMuroDeConcreto": {
+        "properties": {
+          "longitud_m": {
+            "type": "number",
+            "title": "Longitud M"
+          },
+          "altura_m": {
+            "type": "number",
+            "title": "Altura M"
+          },
+          "area_bruta_m2": {
+            "type": "number",
+            "title": "Area Bruta M2"
+          },
+          "vanos_m2": {
+            "type": "number",
+            "title": "Vanos M2"
+          },
+          "area_neta_m2": {
+            "type": "number",
+            "title": "Area Neta M2"
+          },
+          "varillas_verticales": {
+            "type": "integer",
+            "title": "Varillas Verticales"
+          },
+          "varillas_horizontales": {
+            "type": "integer",
+            "title": "Varillas Horizontales"
+          }
+        },
+        "type": "object",
+        "required": [
+          "longitud_m",
+          "altura_m",
+          "area_bruta_m2",
+          "vanos_m2",
+          "area_neta_m2",
+          "varillas_verticales",
+          "varillas_horizontales"
+        ],
+        "title": "TramoCalculadoDelMuroDeConcreto"
+      },
       "TramoDTO": {
         "properties": {
           "duracion_dias": {
@@ -68943,6 +70495,30 @@
         ],
         "title": "TramoDTO",
         "description": "Un segmento de una actividad interrumpida (§7.6).\n\nLista vacía = actividad continua, el caso normal. Con tramos, la\n`duracion_dias` de la actividad es la **suma** de sus tramos —los días de\ntrabajo— y lo que ocupa en el calendario es\n`max(offset_dias + duracion_dias)`, que es lo que el CPM encadena."
+      },
+      "TramoDeAlturaDelMuro": {
+        "properties": {
+          "desde_m": {
+            "type": "number",
+            "title": "Desde M"
+          },
+          "hasta_m": {
+            "type": "number",
+            "title": "Hasta M"
+          },
+          "origen_de_altura": {
+            "type": "string",
+            "title": "Origen De Altura",
+            "description": "De dónde salió la altura del tramo: `trazo`, `zona`, `artefacto` (plantilla) o `herramienta` (3.00 m)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde_m",
+          "hasta_m",
+          "origen_de_altura"
+        ],
+        "title": "TramoDeAlturaDelMuro"
       },
       "TramoDeConversion": {
         "properties": {
@@ -68985,6 +70561,35 @@
         ],
         "title": "TramoDeConversion",
         "description": "Un tramo lógico del muro a lo largo de su eje (0138): su altura única o sus partes de altura."
+      },
+      "TramoDelCalculoSueltoPeticion": {
+        "properties": {
+          "longitud_m": {
+            "type": "number",
+            "maximum": 100000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Longitud M"
+          },
+          "altura_m": {
+            "type": "number",
+            "maximum": 30.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Altura M"
+          },
+          "vanos_m2": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Vanos M2",
+            "description": "m² de vanos que restan en el tramo (puertas, ventanas, pasos; no el castillo).",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "longitud_m",
+          "altura_m"
+        ],
+        "title": "TramoDelCalculoSueltoPeticion"
       },
       "TramoDelMuro": {
         "properties": {
@@ -71602,6 +73207,29 @@
         ],
         "title": "VarillaDeBaston"
       },
+      "VarillaDeLaFicha": {
+        "properties": {
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "numero",
+          "clave",
+          "descripcion"
+        ],
+        "title": "VarillaDeLaFicha"
+      },
       "VarillaDeLaReceta": {
         "properties": {
           "clave": {
@@ -71705,6 +73333,44 @@
           "insumo"
         ],
         "title": "VarillaDelArmado"
+      },
+      "VarillaDelMuroDeConcreto": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros"
+          },
+          "piezas_de_12_m": {
+            "type": "number",
+            "title": "Piezas De 12 M"
+          },
+          "kg": {
+            "type": "number",
+            "title": "Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "numero",
+          "metros",
+          "piezas_de_12_m",
+          "kg"
+        ],
+        "title": "VarillaDelMuroDeConcreto"
       },
       "VarillaPeticion": {
         "properties": {
@@ -73098,6 +74764,48 @@
           "cota_piso_m"
         ],
         "title": "ZonaDelCimiento"
+      },
+      "ZonaDelMuroDeConcreto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "cota_piso_m": {
+            "type": "number",
+            "title": "Cota Piso M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plano_id",
+          "nombre",
+          "nivel",
+          "cota_piso_m"
+        ],
+        "title": "ZonaDelMuroDeConcreto"
       },
       "ZonaDelRelleno": {
         "properties": {

@@ -79,6 +79,7 @@ from obractrl.adapters.api.v1.insumos_de_elemento import (
 from obractrl.adapters.api.v1.losas import router as router_losas
 from obractrl.adapters.api.v1.materiales import router as router_materiales
 from obractrl.adapters.api.v1.mediciones import router as router_mediciones
+from obractrl.adapters.api.v1.muros_de_concreto import router as router_muros_de_concreto
 from obractrl.adapters.api.v1.muros_de_sillar import router as router_muros_de_sillar
 from obractrl.adapters.api.v1.muros_de_tabique import router as router_muros_de_tabique
 from obractrl.adapters.api.v1.obras import router as router_obras
@@ -151,6 +152,7 @@ api_v1.include_router(router_losas)
 api_v1.include_router(router_rellenos)
 api_v1.include_router(router_escaleras)
 api_v1.include_router(router_cimientos)
+api_v1.include_router(router_muros_de_concreto)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
 api_v1.include_router(router_zonas_de_losa)

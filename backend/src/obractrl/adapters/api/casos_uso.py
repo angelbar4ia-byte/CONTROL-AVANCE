@@ -94,6 +94,9 @@ from obractrl.adapters.repos.insumos_sql import RepositorioInsumosSQL
 from obractrl.adapters.repos.mano_de_obra_opus_sql import RepositorioManoDeObraOpusSQL
 from obractrl.adapters.repos.materiales_sql import RepositorioMaterialesSQL
 from obractrl.adapters.repos.matriz_de_losa_sql import RepositorioElementosDeLosaSQL
+from obractrl.adapters.repos.muro_de_concreto_de_zona_sql import (
+    RepositorioMurosDeConcretoDeZonaSQL,
+)
 from obractrl.adapters.repos.niveles_etapas_sql import RepositorioNivelesEtapasSQL
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.organizacion_sql import RepositorioOrganizacionSQL
@@ -372,6 +375,10 @@ from obractrl.application.casos_uso.matrices_de_concepto import (
 )
 from obractrl.application.casos_uso.matriz_de_losa import GestionarMatrizDeLosa
 from obractrl.application.casos_uso.mediciones import GestionarMediciones
+from obractrl.application.casos_uso.muro_de_concreto_de_zona import (
+    GestionarMurosDeConcreto,
+    GestionarPropuestasDeMuroDeConcreto,
+)
 from obractrl.application.casos_uso.notificar_estimacion import (
     NotificarEstimacionValidada,
 )
@@ -554,12 +561,14 @@ __all__ = [
     "GestionarMatricesDeConceptoDep",
     "GestionarMatrizDeLosaDep",
     "GestionarMedicionesDep",
+    "GestionarMurosDeConcretoDep",
     "GestionarNumeroDeNivelDep",
     "GestionarPlantillasDeMuroDep",
     "GestionarPropuestasDeBastonDep",
     "GestionarPropuestasDeEscaleraDep",
     "GestionarPropuestasDeEstructuraDep",
     "GestionarPropuestasDeLosaDep",
+    "GestionarPropuestasDeMuroDeConcretoDep",
     "GestionarPropuestasDeRellenoDep",
     "GestionarPropuestasDeSillarDep",
     "GestionarPropuestasDeTabiqueDep",
@@ -987,6 +996,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         rellenos=TomasDeRellenos(zonas=RepositorioZonasDeLosaSQL(sesion), rellenos=_relleno_de_zona(sesion)),
         escaleras=TomasDeEscaleras(zonas=RepositorioZonasDeLosaSQL(sesion), escaleras=_escalera_de_zona(sesion)),
         cimientos=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_cimiento_de_zona(sesion)),
+        muros_de_concreto=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_muro_de_concreto_de_zona(sesion)),
     )
 
 
@@ -1241,6 +1251,31 @@ def _cimiento_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None 
 def obtener_gestionar_cimientos(sesion: SesionRLS) -> GestionarCimientos:
     # La que escribe cimientos rehace las tomas de la obra (el cimiento se mide en la partida de su espacio) (0146).
     return _cimiento_de_zona(sesion, _sincronizador_de_tomas(sesion))
+
+
+def obtener_gestionar_propuestas_de_muro_de_concreto(sesion: SesionRLS) -> GestionarPropuestasDeMuroDeConcreto:
+    return GestionarPropuestasDeMuroDeConcreto(
+        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def _muro_de_concreto_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarMurosDeConcreto:
+    return GestionarMurosDeConcreto(
+        zonas=RepositorioZonasDeLosaSQL(sesion),
+        muros=RepositorioMurosDeConcretoDeZonaSQL(sesion),
+        resolutor=obtener_gestionar_zonas_de_losa(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
+        propuestas=obtener_gestionar_propuestas_de_muro_de_concreto(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        sincronizador=sincronizador,
+    )
+
+
+def obtener_gestionar_muros_de_concreto(sesion: SesionRLS) -> GestionarMurosDeConcreto:
+    # La que escribe muros de concreto rehace las tomas de la obra (el muro se mide en la partida de su espacio) (0151).
+    return _muro_de_concreto_de_zona(sesion, _sincronizador_de_tomas(sesion))
 
 
 def obtener_gestionar_escaleras(sesion: SesionRLS) -> GestionarEscaleras:
@@ -1665,6 +1700,10 @@ GestionarPropuestasDeRellenoDep = Annotated[GestionarPropuestasDeRelleno, Depend
 GestionarRellenosDep = Annotated[GestionarRellenos, Depends(obtener_gestionar_rellenos)]
 GestionarPropuestasDeEscaleraDep = Annotated[GestionarPropuestasDeEscalera, Depends(obtener_gestionar_propuestas_de_escalera)]
 GestionarCimientosDep = Annotated[GestionarCimientos, Depends(obtener_gestionar_cimientos)]
+GestionarMurosDeConcretoDep = Annotated[GestionarMurosDeConcreto, Depends(obtener_gestionar_muros_de_concreto)]
+GestionarPropuestasDeMuroDeConcretoDep = Annotated[
+    GestionarPropuestasDeMuroDeConcreto, Depends(obtener_gestionar_propuestas_de_muro_de_concreto)
+]
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]

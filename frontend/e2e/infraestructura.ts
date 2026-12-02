@@ -385,7 +385,9 @@ export async function cajaEstable(
  *   18.0 zz-cantera-rosa (el castillo de la plantilla de cantera, `altoPropio(18)`) ·
  *   19.0 zz-espacios-prototipo (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(19.0)`) ·
  *   20.0 zz-bastones-traslape (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(20.0)`) ·
- *   21.0 zz-artefacto-sillar (el castillo de la plantilla confinada de cantera, `altoPropio(21)`).
+ *   21.0 zz-artefacto-sillar (el castillo de la plantilla confinada de cantera, `altoPropio(21)`) ·
+ *   23.0 zz-muro-concreto (el castillo que no resta, `altoPropio(23.0)`; 22.0 es de la propuesta automática de escala) ·
+ *   23.1 zz-zapata-corrida (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(23.1)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */

@@ -30,6 +30,7 @@ import {
 } from '@/api/generado/zonas-de-losa/zonas-de-losa';
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 import { useAgregarCimientoApiV1ZonasDeLosaZonaIdCimientosPost } from '@/api/generado/cimientos/cimientos';
+import { useAgregarMuroDeConcretoApiV1ZonasDeLosaZonaIdMurosDeConcretoPost } from '@/api/generado/muros-de-concreto/muros-de-concreto';
 import {
   useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost,
   useCalculoDeLasEscalerasApiV1ZonasDeLosaZonaIdEscalerasCalculoGet,
@@ -43,6 +44,7 @@ import { EspacioDelTrazo, PanelDeEspacios, useEspaciosDeLaObra } from './Espacio
 import { HerenciaDeEspacios } from './HerenciaDeEspacios';
 import { MatrizDeLaZona } from './MatrizDeLaZona';
 import { CimientosDeLaZona, cotaOpcional, refrescarCimientos } from './CimientosDeLaZona';
+import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConcretoDeLaZona';
 import { descansosConPoligono } from './DescansosYAbanicos';
 import { EscalerasDeLaZona } from './EscalerasDeLaZona';
 import { RellenosDeLaZona } from './RellenosDeLaZona';
@@ -198,6 +200,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           <MatrizDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />
           <RellenosDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} colocando={colocando} onColocar={onColocar} onCambio={onCambio} onError={onError} />
           <CimientosDeLaZona zona={z} puntos={puntos} puedeEditar={puedeEditar} espacios={espacios} onCambio={onCambio} onError={onError} />
+          <MurosDeConcretoDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <EscalerasDeLaZona zona={z} zonas={zonas} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />
           {puedeEditar && (
             <div className="row">
@@ -330,6 +333,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
         {p.puedeEditar && <ElementoDeLosaDeLaLinea {...p} zonas={zonas} />}
         {p.puedeEditar && <EscaleraDeLaLinea {...p} zonas={zonas} />}
         {p.puedeEditar && <CimientoDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />}
+        {p.puedeEditar && <MuroDeConcretoDeLaLinea {...p} zonas={zonas} />}
       </>
     );
   }
@@ -791,6 +795,57 @@ function CimientoDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa
       </label>
       <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
         Medir un cimiento con esta línea
+      </button>
+    </div>
+  );
+}
+
+/** En el detalle de una línea: medirla como un muro de concreto armado; su largo deriva de la línea, su altura de la cadena de alturas de los muros y los vanos restan. */
+function MuroDeConcretoDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
+  const agregar = useAgregarMuroDeConcretoApiV1ZonasDeLosaZonaIdMurosDeConcretoPost<ErrorApi>();
+  const [zonaId, setZonaId] = useState('');
+  const [espesor, setEspesor] = useState('');
+  const zona = p.zonas.find((z) => z.id === zonaId) ?? p.zonas[0];
+  if (!zona) return null;
+  async function medir() {
+    if (!zona) return;
+    const texto = espesor.trim();
+    const e = texto === '' ? undefined : Number(texto.replace(',', '.'));
+    if (e !== undefined && !(Number.isFinite(e) && e >= 8 && e <= 100)) {
+      p.onError('El espesor del muro de concreto va de 8 a 100 cm (vacío = 12 cm).');
+      return;
+    }
+    try {
+      await agregar.mutateAsync({ zonaId: zona.id, data: { trazo_id: p.trazoId, ...(e === undefined ? {} : { espesor_cm: e }) } });
+      refrescarMurosDeConcreto();
+      p.onCambio(`Muro de concreto agregado a «${zona.nombre}» con el largo de esta línea.`);
+    } catch (err) {
+      p.onError(mensaje(err, 'No se pudo tomar la línea como muro de concreto.'));
+    }
+  }
+  return (
+    <div className="zonas-losa__trazo" data-testid="muro-de-concreto-de-la-linea">
+      <div className="opciones__titulo">Usar como muro de concreto</div>
+      <p className="text-mute text-xs">
+        El largo de esta línea (con la escala del plano) y su altura (trazo, zona de losa, plantilla o 3.00 m) miden el muro de concreto armado; los vanos restan. El espesor y la parrilla se editan en el
+        panel de la zona. Una línea mide un solo muro de concreto.
+      </p>
+      <label className="mct__campo">
+        Zona
+        <select className="input" aria-label="Zona del muro de concreto de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
+          {p.zonas.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="mct__campo">
+        Espesor (cm)
+        <input className="input" inputMode="decimal" aria-label="Espesor del muro de concreto de la línea" placeholder="12" value={espesor} onChange={(e) => setEspesor(e.target.value)} />
+      </label>
+      <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
+        Medir un muro de concreto con esta línea
       </button>
     </div>
   );
