@@ -77,7 +77,9 @@ describe('Cuerpo del trazo', () => {
 describe('Muro · medir por (D-638)', () => {
   it('la conversión de un muro sobre m² sale de lo elegido antes de trazar', async () => {
     const { conversionDeMuro, OPCIONES_DE_MURO_INICIALES, opcionesDeMuroIniciales, textoDeMuro } = await import('@/cuantificador/trazoPeticion');
-    expect(conversionDeMuro(OPCIONES_DE_MURO_INICIALES)).toMatchObject({ modo: 'area', mide: 'cara2', alt: 3 });
+    // El defecto es el EJE (1 cara): las 2 caras duplicaban los m² de la mampostería; repello y fino se piden con 2 caras.
+    expect(conversionDeMuro(OPCIONES_DE_MURO_INICIALES)).toMatchObject({ modo: 'area', mide: 'eje', alt: 3 });
+    expect(textoDeMuro({ ...OPCIONES_DE_MURO_INICIALES, mide: 'cara2' })).toBe('2 caras × 3 m de altura');
     const eje = { ...OPCIONES_DE_MURO_INICIALES, mide: 'eje' as const, alt: '3,2' };
     expect(conversionDeMuro(eje)).toMatchObject({ mide: 'eje', alt: 3.2 });
     expect(textoDeMuro(eje)).toBe('largo del eje × 3.2 m de altura');
@@ -110,7 +112,7 @@ describe('Muro · altura por partes (D-638)', () => {
       ],
     };
     expect(conversionDeMuro(o)).toMatchObject({ partes: [{ nombre: 'Muro', hasta_m: 2.6, suma: true }, { nombre: 'Antepecho', suma: false }] });
-    expect(textoDeMuro(o)).toBe('2 caras × 1 de 2 partes de altura');
+    expect(textoDeMuro(o)).toBe('largo del eje × 1 de 2 partes de altura');
     expect(conversionDeMuro(OPCIONES_DE_MURO_INICIALES)).not.toHaveProperty('partes');
   });
 });

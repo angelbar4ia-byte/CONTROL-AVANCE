@@ -94,6 +94,12 @@ class CargarSemillaDeConfinado:
         except ElementoDuplicado as e:
             avisos.append(f"{s.clave}: ya existe un elemento idéntico ({e.clave_igual}); no se creó otro. Sus conceptos no se cargaron.")
             return None
+        except Exception:  # noqa: BLE001  (se vuelve a levantar abajo si no fue una carga en paralelo)
+            # Dos cargas a la vez: la otra ganó la carrera y el elemento ya existe (si no es eso, el error es otro y sigue).
+            ya = (await self._existentes()).get(s.clave.upper())
+            if ya is None:
+                raise
+            return UUID(str(ya["id"]))
 
     async def _concepto(self, elemento_id: UUID, c: ConceptoDeSemilla, filas: list[dict[str, Any]], autor_id: UUID, rol: str) -> str:
         """`agregado`, `propuesto`, `autorizado` (una propuesta que ya se pudo enlazar) o `existente`."""
@@ -115,7 +121,13 @@ class CargarSemillaDeConfinado:
                 else {"clave_propuesta": normalizar_clave_propuesta(c.clave), "descripcion": c.descripcion}
             ),
         )
-        await self._conceptos_uc.agregar(cmd)
+        try:
+            await self._conceptos_uc.agregar(cmd)
+        except Exception:  # noqa: BLE001  (se vuelve a levantar abajo si no fue una carga en paralelo)
+            # Dos cargas a la vez: la otra ya lo puso (si no es eso, el error es otro y sigue).
+            if _ya_esta(c, await self._elementos.conceptos_por_contexto(elemento_id)) is None:
+                raise
+            return "existente"
         return "agregado" if concepto_id is not None else "propuesto"
 
     async def cargar(self, *, autor_id: UUID, rol: str) -> dict[str, Any]:

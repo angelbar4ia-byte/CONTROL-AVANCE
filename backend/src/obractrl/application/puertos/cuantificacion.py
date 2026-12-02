@@ -404,9 +404,12 @@ class RepositorioMatrices(Protocol):
         obra_id: UUID,
         tomas: dict[UUID, tuple[Decimal, str]],
         por_partida: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
+        enrutadas: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
     ) -> list[UUID]:
         """Escribe la cantidad que cada matriz de la obra toma de un elemento (D-639); devuelve las actividades a recalcular. `por_partida` (0143):
-        nodo del árbol → concepto → (cantidad, unidad), lo que cae en la partida de un espacio; se suma a lo general solo en esa partida."""
+        nodo del árbol → concepto → (cantidad, unidad), lo que cae en la partida de un espacio; se suma a lo general solo en esa partida.
+        `enrutadas` (primer artefacto muro, F3): lo que un muro de plantilla midió en UNA partida (su nivel y su etapa); solo la actividad de ese nodo lo
+        recibe (la toma general ya no se repite en el mismo concepto de otro nivel). Si ninguna actividad de la obra cuelga de ese nodo, pasa a lo general."""
         ...
 
     async def de_si_misma(self, actividad_id: UUID) -> Decimal | None:

@@ -9,6 +9,8 @@ import type { ColocacionDelMuroRespuestaTipo } from "./colocacionDelMuroRespuest
 import type { ColocacionDelMuroRespuestaAreaUsada } from "./colocacionDelMuroRespuestaAreaUsada";
 import type { ColocacionDelMuroRespuestaNivel } from "./colocacionDelMuroRespuestaNivel";
 import type { ColocacionDelMuroRespuestaUbicacion } from "./colocacionDelMuroRespuestaUbicacion";
+import type { ColocacionDelMuroRespuestaNivelId } from "./colocacionDelMuroRespuestaNivelId";
+import type { ColocacionDelMuroRespuestaEtapaId } from "./colocacionDelMuroRespuestaEtapaId";
 import type { ElementoColocadoRespuesta } from "./elementoColocadoRespuesta";
 
 export interface ColocacionDelMuroRespuesta {
@@ -45,6 +47,17 @@ export interface ColocacionDelMuroRespuesta {
   /** El número de nivel con que se eligen los conceptos (el orden del nivel de la partida que ya mide el muro). */
   nivel: ColocacionDelMuroRespuestaNivel;
   ubicacion: ColocacionDelMuroRespuestaUbicacion;
+  /** El nivel en que se mide el muro (explícito o, sin él, el de su primer enlace). */
+  nivel_id?: ColocacionDelMuroRespuestaNivelId;
+  etapa_id?: ColocacionDelMuroRespuestaEtapaId;
+  /** El nivel sale de la actividad del primer enlace, no es del muro: se avisa para que se fije. */
+  nivel_inferido?: boolean;
+  etapa_inferida?: boolean;
+  /**
+   * m² por cara que restan los castillos ESTIMADOS de la plantilla confinada: ya están descontados de lo que mide el muro (0154).
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  descuento_castillos_m2?: string;
   elementos: ElementoColocadoRespuesta[];
   avisos: string[];
 }

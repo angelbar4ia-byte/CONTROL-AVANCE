@@ -10,6 +10,7 @@ import type { ElegirPlantillaRespuestaMaterial } from "./elegirPlantillaRespuest
 import type { ElegirPlantillaRespuestaUbicacion } from "./elegirPlantillaRespuestaUbicacion";
 import type { ElegirPlantillaRespuestaPlantillaId } from "./elegirPlantillaRespuestaPlantillaId";
 import type { ElegirPlantillaRespuestaAcabado } from "./elegirPlantillaRespuestaAcabado";
+import type { ElegirPlantillaRespuestaMamposteria } from "./elegirPlantillaRespuestaMamposteria";
 
 export interface ElegirPlantillaRespuesta {
   tipo: ElegirPlantillaRespuestaTipo;
@@ -17,4 +18,6 @@ export interface ElegirPlantillaRespuesta {
   ubicacion: ElegirPlantillaRespuestaUbicacion;
   plantilla_id: ElegirPlantillaRespuestaPlantillaId;
   acabado: ElegirPlantillaRespuestaAcabado;
+  /** Lo que la plantilla hizo con la mampostería del muro (F2): el concepto por material y nivel, enlazado en medida Eje. */
+  mamposteria?: ElegirPlantillaRespuestaMamposteria;
 }

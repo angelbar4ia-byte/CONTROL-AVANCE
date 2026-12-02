@@ -173,6 +173,16 @@ class ValidarPeticion(BaseModel):
 
 class ElegirPlantillaPeticion(BaseModel):
     plantilla_id: UUID | None = Field(description="La plantilla (versión) para el muro; `null` la desliga.")
+    nivel_id: UUID | None = Field(default=None, description="El nivel en que se mide el muro (explícito, 0154); sin él se infiere de su primer enlace y se avisa.")
+    etapa_id: UUID | None = Field(default=None, description="La etapa en que se mide el muro (explícita, 0154).")
+
+
+class MamposteriaDelMuroRespuesta(BaseModel):
+    estado: Literal["creado", "ya_tenia", "sin_plantilla", "sin_concepto", "falta_actividad", "falta_nivel"] = Field(
+        description="`creado`: la plantilla enlazó la mampostería en medida Eje; `ya_tenia`: el muro ya medía una (no se pisa); lo demás avisa qué falta."
+    )
+    concepto: str | None = Field(description="El concepto de mampostería del muro (el enlazado o el que decide el artefacto).")
+    avisos: list[str]
 
 
 class ElegirPlantillaRespuesta(BaseModel):
@@ -181,6 +191,9 @@ class ElegirPlantillaRespuesta(BaseModel):
     ubicacion: Ubicacion | None
     plantilla_id: UUID | None
     acabado: dict[str, dict[str, bool]] | None
+    mamposteria: MamposteriaDelMuroRespuesta | None = Field(
+        default=None, description="Lo que la plantilla hizo con la mampostería del muro (F2): el concepto por material y nivel, enlazado en medida Eje."
+    )
 
 
 class TipoDeMuroFicha(BaseModel):
@@ -517,7 +530,7 @@ async def validar_plantilla(
 async def elegir_plantilla_del_trazo(
     trazo_id: UUID, peticion: ElegirPlantillaPeticion, caso_uso: GestionarPlantillasDeMuroDep
 ) -> ElegirPlantillaRespuesta:
-    r = await caso_uso.elegir_en_trazo(trazo_id, peticion.plantilla_id)
+    r = await caso_uso.elegir_en_trazo(trazo_id, peticion.plantilla_id, nivel_id=peticion.nivel_id, etapa_id=peticion.etapa_id)
     return ElegirPlantillaRespuesta(**{k: r[k] for k in ElegirPlantillaRespuesta.model_fields})
 
 
@@ -584,8 +597,28 @@ class ColocacionDelMuroRespuesta(BaseModel):
     area_usada: Literal["bruto", "neto"] = Field(default="bruto", description="El muro es bruto hasta que se coloca un vano; entonces se vuelve neto.")
     nivel: int | None = Field(description="El número de nivel con que se eligen los conceptos (el orden del nivel de la partida que ya mide el muro).")
     ubicacion: str | None
+    nivel_id: UUID | None = Field(default=None, description="El nivel en que se mide el muro (explícito o, sin él, el de su primer enlace).")
+    etapa_id: UUID | None = None
+    nivel_inferido: bool = Field(default=False, description="El nivel sale de la actividad del primer enlace, no es del muro: se avisa para que se fije.")
+    etapa_inferida: bool = False
+    descuento_castillos_m2: Decimal = Field(
+        default=Decimal(0), description="m² por cara que restan los castillos ESTIMADOS de la plantilla confinada: ya están descontados de lo que mide el muro (0154)."
+    )
     elementos: list[ElementoColocadoRespuesta]
     avisos: list[str]
+
+
+class ContextoDelMuroPeticion(BaseModel):
+    nivel_id: UUID | None = Field(default=None, description="El nivel en que se mide el muro; `null` lo deja como estaba.")
+    etapa_id: UUID | None = Field(default=None, description="La etapa en que se mide el muro; `null` la deja como estaba.")
+
+
+class ContextoDelMuroRespuesta(BaseModel):
+    nivel_id: UUID | None
+    etapa_id: UUID | None
+    nivel: int | None = Field(description="El número de nivel con que se eligen los conceptos (PB = 1).")
+    nivel_inferido: bool
+    etapa_inferida: bool
 
 
 class MuroColocadoRespuesta(BaseModel):
@@ -615,6 +648,23 @@ async def colocacion_del_muro(trazo_id: UUID, caso_uso: ColocarElementosDeMuroDe
     """Castillos (piezas, alto, posiciones) y cadenas (metros) de la plantilla según el largo, la altura y el nivel del muro, y el concepto
     que paga cada parte; si falta su partida en el árbol de la obra avisa y no cuenta."""
     return ColocacionDelMuroRespuesta.model_validate(await caso_uso.ver_colocacion(trazo_id))
+
+
+@router.put(
+    "/trazos/{trazo_id}/muro/contexto",
+    response_model=ContextoDelMuroRespuesta,
+    summary="Fijar el nivel y la etapa del muro (explícitos: ya no se infieren del primer enlace)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses=_COLOCAR,
+)
+async def fijar_contexto_del_muro(
+    trazo_id: UUID, peticion: ContextoDelMuroPeticion, ctx: ContextoActual, caso_uso: ColocarElementosDeMuroDep
+) -> ContextoDelMuroRespuesta:
+    """El concepto de cada parte de un castillo o una cadena depende del nivel del muro. Fijarlo aquí lo vuelve explícito y rehace las tomas de la obra."""
+    r = await caso_uso.fijar_contexto(
+        trazo_id, nivel_id=peticion.nivel_id, etapa_id=peticion.etapa_id, rol=Rol(ctx.rol), autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC)
+    )
+    return ContextoDelMuroRespuesta.model_validate(r)
 
 
 @router.post(

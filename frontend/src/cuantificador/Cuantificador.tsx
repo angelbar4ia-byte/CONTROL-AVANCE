@@ -473,7 +473,7 @@ export function EspacioDeTrazo({
   const [alineacion, setAlineacion] = useState<Alineacion>('centro');
   const [cambiosDeMuro, setCambiosDeMuro] = useState<Partial<OpcionesDeMuro>>({});
   /** El tipo de muro y el acabado con que nace el siguiente muro (F-22): el trazo se guarda ya clasificado. */
-  const [muroNuevo, setMuroNuevo] = useState<{ tipo: TipoDeMuro | null; acabado: Acabado; plantillaId?: string | null }>({ tipo: null, acabado: acabadoPorDefecto() });
+  const [muroNuevo, setMuroNuevo] = useState<{ tipo: TipoDeMuro | null; acabado: Acabado; plantillaId?: string | null; nivelId?: string | null; etapaId?: string | null }>({ tipo: null, acabado: acabadoPorDefecto() });
   // La altura que propone el plano al trazar un muro NO sale del driver `altura_estandar`: la fija el ARTEFACTO (la altura base de la
   // plantilla elegida para el muro nuevo) y, sin plantilla o sin altura en ella, la HERRAMIENTA (3.00 m). Se ve y se corrige en el panel de
   // la línea; con una zona de losa manda la de la zona. Un trazo ya guardado conserva la suya (Q1).
@@ -1814,6 +1814,8 @@ export function EspacioDeTrazo({
       grosorM: tipo === 'linea' ? grosorUsado : null,
       alineacion: conGrosor ? alineacion : null,
       muroPlantillaId: conGrosor ? (muroNuevo.plantillaId ?? null) : null,
+      muroNivelId: conGrosor && muroNuevo.plantillaId ? (muroNuevo.nivelId ?? null) : null,
+      muroEtapaId: conGrosor && muroNuevo.plantillaId ? (muroNuevo.etapaId ?? null) : null,
       pendientePct: tipo === 'linea' ? pendientePct : null,
       forma: conForma,
     };
@@ -1955,6 +1957,10 @@ export function EspacioDeTrazo({
           ],
         });
       }
+    }
+    // Un muro con plantilla y sin concepto en foco: el artefacto enlaza su mampostería (por material y nivel, por el eje); no hace falta elegir la actividad.
+    if (!data && conGrosor && muroNuevo.plantillaId && !medicionActiva && !conceptoEnFoco) {
+      data = trazoPeticion({ ...base, enlaces: [] });
     }
     if (!data) return abrirCajon();
     const planoId = plano.id;
@@ -2168,13 +2174,20 @@ export function EspacioDeTrazo({
         .then(async () => {
           if (!plantillaId) return;
           // Un muro que nace con plantilla coloca sus castillos ubicados: toman la altura y el nivel del muro (Ola 4C).
+          let avisosDeLaMamposteria: readonly string[] = [];
           try {
-            await elegirPlantillaDelMuro.mutateAsync({ trazoId: resultado.trazo_id, data: { plantilla_id: plantillaId } });
+            const elegida = await elegirPlantillaDelMuro.mutateAsync({
+              trazoId: resultado.trazo_id,
+              data: { plantilla_id: plantillaId, nivel_id: muroNuevo.nivelId ?? null, etapa_id: muroNuevo.etapaId ?? null },
+            });
+            avisosDeLaMamposteria = elegida.mamposteria?.avisos ?? [];
             const puesto = await colocarPlantillaDelMuro.mutateAsync({ trazoId: resultado.trazo_id });
-            setAviso(`Muro con plantilla: ${puesto.colocados} castillo${puesto.colocados === 1 ? '' : 's'} colocado${puesto.colocados === 1 ? '' : 's'}.`);
+            setAviso(
+              [`Muro con plantilla: ${puesto.colocados} castillo${puesto.colocados === 1 ? '' : 's'} colocado${puesto.colocados === 1 ? '' : 's'}.`, ...avisosDeLaMamposteria].join(' '),
+            );
           } catch (err) {
             // Una plantilla sin castillos ubicados (un muro confinado) no coloca nada: el muro queda con ella y sus elementos se cuentan.
-            setAviso(`Muro con plantilla. ${err instanceof Error ? err.message : ''}`.trim());
+            setAviso(['Muro con plantilla.', ...avisosDeLaMamposteria, err instanceof Error ? err.message : ''].join(' ').trim());
           } finally {
             void queryClient.invalidateQueries({
               predicate: (q) => /vanos|trazos|cuantificacion|elementos-parametricos|muro/.test(JSON.stringify(q.queryKey)),
@@ -2750,6 +2763,7 @@ export function EspacioDeTrazo({
                 }}
                 onError={(m) => setAviso(m)}
                 onEliminarTrazo={() => setPorBorrar(seleccionado.id as string)}
+                obraId={obraId}
               />
             )}
             {seleccionado.geometry.type === 'LineString' && seleccionado.properties.grosor_m != null && (
@@ -3524,6 +3538,7 @@ export function EspacioDeTrazo({
                     onForma={setFormaPunto}
                     contornoElegido={contornoElegido}
                     clasificacion={muroNuevo}
+                    obraId={obraId}
                     onClasificacion={setMuroNuevo}
                     muro={herramienta === 'punto' || tipoDelConcepto !== 'area' || medicionActiva ? null : opcionesMuro}
                     onMuro={(cambio) => setCambiosDeMuro((o) => ({ ...o, ...cambio }))}

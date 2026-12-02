@@ -185,7 +185,8 @@ async def test_cambiar_de_la_plantilla_1_a_la_2_y_volver_dice_que_cambia_y_no_pi
     assert await _medido(control, escenario, arbol["a_acero"]) == pytest.approx(4)
     assert await _medido(control, escenario, arbol["a_cadena"]) == pytest.approx(10)
     medida = await _medido(control, escenario, str(escenario.actividad_id))
-    assert medida == pytest.approx(30)
+    # Primer artefacto muro (decisión del usuario): los castillos ESTIMADOS del confinado restan de la mampostería (muro neto): 30 − 4 × 0.15 × 3.00.
+    assert medida == pytest.approx(30 - 4 * 0.15 * 3)
 
     # --- De la 1 a la 2: dice qué cambia y no cambia nada hasta confirmar -------------------------------------------------
     v = (await control.get(f"{ruta}/cambio", params={"hacia": p2["id"]})).json()
@@ -203,8 +204,8 @@ async def test_cambiar_de_la_plantilla_1_a_la_2_y_volver_dice_que_cambia_y_no_pi
     assert (r.json()["antes"]["tipo"], r.json()["despues"]["tipo"], r.json()["retirados"]) == ("confinado", "con_cadena", 0)
     clasificacion = (await control.get(f"/api/v1/trazos/{muro}/muro/clasificacion")).json()
     assert (clasificacion["plantilla_id"], clasificacion["tipo"]) == (p2["id"], "con_cadena")
-    # Lo medido sigue: el muro mide lo mismo, la cadena sigue contando y los castillos estimados dejan de contarse.
-    assert await _medido(control, escenario, str(escenario.actividad_id)) == pytest.approx(medida)
+    # Lo medido sigue: la cadena sigue contando y los castillos estimados dejan de contarse (y de restar: el muro vuelve a sus 30 m²).
+    assert await _medido(control, escenario, str(escenario.actividad_id)) == pytest.approx(30)
     assert await _medido(control, escenario, arbol["a_cadena"]) == pytest.approx(10)
     assert not await _medido(control, escenario, arbol["a_acero"])
 
@@ -225,7 +226,8 @@ async def test_cambiar_de_la_plantilla_1_a_la_2_y_volver_dice_que_cambia_y_no_pi
     conserva = await control.post(f"{ruta}/cambio", json={"plantilla_id": p1["id"]})
     assert (conserva.json()["retirados"], conserva.json()["conservados"]) == (0, 2)
     assert len((await control.get(f"/api/v1/trazos/{muro}/vanos")).json()) == 2
-    assert await _medido(control, escenario, str(escenario.actividad_id)) == pytest.approx(con_castillos)
+    # Los 2 sembrados restan como vanos y los 2 estimados que quedan (4 − 2) restan como estimados: ni uno más ni uno menos que 4 castillos.
+    assert await _medido(control, escenario, str(escenario.actividad_id)) == pytest.approx(30 - 4 * 0.15 * 3)
     # Los sembrados no se cuentan dos veces: K-1 estima 4 piezas, hay 2 sembradas → la plantilla cuenta 2 y el acero de K-1 suma 4 (2 + 2), no 6.
     c = (await control.get(f"{ruta}/colocacion")).json()
     k1 = next(e for e in c["elementos"] if e["ref"] == "K-1")

@@ -69,9 +69,18 @@ interface Props {
   readonly plantillas?: readonly { readonly id: string; readonly nombre: string; readonly version: number; readonly validacion: string }[];
   readonly plantillaId?: string | null;
   readonly onPlantilla?: (id: string | null) => void;
+  /** El nivel y la etapa EXPLÍCITOS del muro nuevo (0154): con una plantilla, de ellos depende la mampostería y el concepto de cada parte. */
+  readonly niveles?: readonly { readonly id: string; readonly descripcion: string }[];
+  readonly etapas?: readonly { readonly id: string; readonly descripcion: string }[];
+  readonly nivelId?: string | null;
+  readonly etapaId?: string | null;
+  readonly onNivel?: (id: string | null) => void;
+  readonly onEtapa?: (id: string | null) => void;
 }
 
-export function ClasificacionDeMuro({ tipo, acabado, onTipo, onAcabado, ocupado = false, plantillas, plantillaId = null, onPlantilla }: Props) {
+export function ClasificacionDeMuro({
+  tipo, acabado, onTipo, onAcabado, ocupado = false, plantillas, plantillaId = null, onPlantilla, niveles, etapas, nivelId = null, etapaId = null, onNivel, onEtapa,
+}: Props) {
   const ayuda = TIPOS_DE_MURO.find((t) => t.clave === tipo)?.ayuda;
   return (
     <div className="clasificacion-muro">
@@ -111,6 +120,37 @@ export function ClasificacionDeMuro({ tipo, acabado, onTipo, onAcabado, ocupado 
             ))}
           </select>
         </label>
+      )}
+      {tipo && plantillaId && niveles && onNivel && (
+        <>
+          <label className="mct__campo">
+            Nivel del muro
+            <select className="input" aria-label="Nivel del muro nuevo" value={nivelId ?? ''} disabled={ocupado} onChange={(e) => onNivel(e.target.value || null)}>
+              <option value="">Sin nivel (se infiere de la actividad)</option>
+              {niveles.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.descripcion}
+                </option>
+              ))}
+            </select>
+          </label>
+          {etapas && onEtapa && (
+            <label className="mct__campo">
+              Etapa del muro
+              <select className="input" aria-label="Etapa del muro nuevo" value={etapaId ?? ''} disabled={ocupado} onChange={(e) => onEtapa(e.target.value || null)}>
+                <option value="">Sin etapa</option>
+                {etapas.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.descripcion}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="text-mute text-xs">
+            Con plantilla y sin elegir actividad, el muro enlaza solo su mampostería (por material y nivel) midiendo por el eje.
+          </p>
+        </>
       )}
       {tipo && (
         <>
@@ -156,8 +196,11 @@ export function ClasificacionDelMuro({
   onCambio,
   onError,
   onEliminarTrazo,
+  obraId,
 }: {
   readonly trazoId: string;
+  /** La obra del muro: con ella se ofrecen su nivel y su etapa (los del árbol de la obra) en lo que coloca la plantilla. */
+  readonly obraId?: string;
   readonly onCambio: (aviso: string) => void;
   readonly onError: (mensaje: string) => void;
   /** La otra salida de «hay una versión nueva» (C4): borrar el trazo (pide confirmar y se puede deshacer). */
@@ -335,7 +378,7 @@ export function ClasificacionDelMuro({
               onError={onError}
             />
           )}
-          {plantillaId && <ColocacionDeLaPlantilla key={plantillaId} trazoId={trazoId} onCambio={onCambio} onError={onError} />}
+          {plantillaId && <ColocacionDeLaPlantilla key={plantillaId} trazoId={trazoId} obraId={obraId} onCambio={onCambio} onError={onError} />}
         </div>
       )}
     </>

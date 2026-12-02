@@ -373,6 +373,7 @@ from obractrl.application.casos_uso.gestionar_usuarios import (
 from obractrl.application.casos_uso.insumos_de_elemento import (
     GestionarInsumosDeElemento,
 )
+from obractrl.application.casos_uso.mamposteria_del_muro import MamposteriaDelMuro
 from obractrl.application.casos_uso.matrices_de_concepto import (
     GestionarMatricesDeConcepto,
 )
@@ -976,6 +977,8 @@ def obtener_registrar_trazo_con_enlaces(sesion: SesionRLS, ctx: ContextoActual) 
         tramos_de_zona=GestionarZonasDeLosa(
             zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
         ).tramos_del_muro_nuevo,
+        mamposteria=_mamposteria_del_muro(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1076,6 +1079,7 @@ def obtener_transformar_trazos(sesion: SesionRLS) -> TransformarTrazos:
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1116,6 +1120,22 @@ def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElem
     )
 
 
+def _mamposteria_del_muro(sesion: SesionRLS) -> MamposteriaDelMuro:
+    return MamposteriaDelMuro(
+        elementos=RepositorioElementosParametricosSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
+        enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        actividades=RepositorioActividadesSQL(sesion),
+        prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
+        desviaciones=RepositorioDesviacionesSQL(sesion),
+        matrices=RepositorioMatricesSQL(sesion),
+        tramos_de_zona=GestionarZonasDeLosa(
+            zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+        ).tramos_del_muro_nuevo,
+    )
+
+
 def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantillasDeMuro:
     return GestionarPlantillasDeMuro(
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
@@ -1124,6 +1144,7 @@ def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantill
         trazos=RepositorioTrazosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        mamposteria=_mamposteria_del_muro(sesion),
     )
 
 
@@ -1500,6 +1521,7 @@ def obtener_reemplazar_enlace(sesion: SesionRLS, ctx: ContextoActual) -> Reempla
         uow=UnidadDeTrabajoSQL(sesion),
         eventos=_bus_de_partes(sesion, ctx),
         matrices=RepositorioMatricesSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 

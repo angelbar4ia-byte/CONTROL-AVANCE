@@ -163,8 +163,14 @@ class SincronizarTomas:
 
     async def tomas_completas(
         self, obra_id: UUID
-    ) -> tuple[dict[UUID, tuple[Decimal, str]], dict[UUID, dict[UUID, tuple[Decimal, str]]]]:
-        """Lo que se toma de lo colocado en la obra: `(general, por partida)`.
+    ) -> tuple[
+        dict[UUID, tuple[Decimal, str]], dict[UUID, dict[UUID, tuple[Decimal, str]]], dict[UUID, dict[UUID, tuple[Decimal, str]]]
+    ]:
+        """Lo que se toma de lo colocado en la obra: `(general, por partida de espacio, enrutadas)`.
+
+        - `enrutadas` (F3, primer artefacto muro): lo que un muro con plantilla (sus castillos y cadenas) midió en UNA partida del árbol (su nivel y su etapa) que
+          no es de un espacio: se escribe solo en la actividad de ESA partida, no en cada actividad de la obra con el mismo concepto (antes: doble conteo entre
+          niveles). Si ninguna actividad cuelga de la partida, `aplicar_tomas` la pasa a lo general como siempre.
 
         - `general`: concepto → (cantidad, unidad), como siempre (se escribe en cada actividad que tiene el concepto).
         - `por partida` (0143): partida del árbol (nodo del prototipo) → concepto → (cantidad, unidad), solo de lo que cae en una partida **de un
@@ -180,11 +186,13 @@ class SincronizarTomas:
             suma[cid] = (cantidad, f["unidad"])
         de_espacio = await self._partidas_de_espacio(obra_id)
         por_partida: dict[UUID, dict[UUID, tuple[Decimal, str]]] = {pid: {} for pid in de_espacio}
+        enrutadas: dict[UUID, dict[UUID, tuple[Decimal, str]]] = {}
         for cid, cantidad, unidad, partida_id in [
             *await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_plantillas(obra_id)
         ]:
-            if partida_id is not None and partida_id in de_espacio:
-                cubo = por_partida.setdefault(partida_id, {})
+            if partida_id is not None:
+                destino = por_partida if partida_id in de_espacio else enrutadas
+                cubo = destino.setdefault(partida_id, {})
                 antes = cubo.get(cid)
                 cubo[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
                 continue
@@ -198,7 +206,7 @@ class SincronizarTomas:
                 cubo = por_partida[partida_id] if partida_id in de_espacio else suma
                 antes = cubo.get(cid)
                 cubo[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
-        return suma, por_partida
+        return suma, por_partida, enrutadas
 
     async def _tomas_de_plantillas(self, obra_id: UUID) -> list[tuple[UUID, Decimal, str, UUID | None]]:
         """Lo que toman los conceptos de lo que trae la plantilla de cada muro de la obra **sin colocarse en el plano**: las cadenas (el largo
@@ -286,8 +294,9 @@ class SincronizarTomas:
 
     async def de_la_obra(self, obra_id: UUID) -> None:
         """Rehace las cantidades medidas de las matrices que toman de elementos. Se llama dentro de la transacción."""
-        general, por_partida = await self.tomas_completas(obra_id)
-        a_recalcular = await self._matrices.aplicar_tomas(obra_id, general, por_partida)
+        await self._actualizar_descuentos(obra_id)
+        general, por_partida, enrutadas = await self.tomas_completas(obra_id)
+        a_recalcular = await self._matrices.aplicar_tomas(obra_id, general, por_partida, enrutadas)
         for actividad_id in a_recalcular:
             await _recalcular_nodo(
                 tipo_nodo=TipoNodoCuantificacion.ACTIVIDAD,
@@ -300,6 +309,68 @@ class SincronizarTomas:
                 detectada_en=datetime.now(UTC),
                 matrices=self._matrices,
             )
+
+    async def _actualizar_descuentos(self, obra_id: UUID) -> None:
+        """Los castillos ESTIMADOS de un muro confinado restan de su mampostería (muro neto): lo que ocupan por cara (ancho × alto × piezas) se guarda en el trazo
+        (`muro_castillos_m2`, 0154) y `app.cantidad_conversion` lo resta como un vano más. Se rehace con cada sincronización: al cambiar la plantilla, los vanos, la
+        altura… Lo que cambia recalcula los nodos que el muro alimenta. Un muro que ya no es confinado (o ya no tiene plantilla) vuelve a 0."""
+        if self._trazos is None or self._parametrico is None:
+            return
+        catalogo = {str(e["clave"]): e for e in await self._elementos.listar_todos()}
+        vigentes = await vigentes_de_obra(self._parametrico, obra_id)
+        separacion = vigentes.get("separacion_castillos")
+        cambiados: list[UUID] = []
+        vistos: set[Any] = set()
+        for f in await self._elementos.trazos_con_plantilla_de_la_obra(obra_id):
+            vistos.add(f["trazo_id"])
+            nuevo = Decimal(0)
+            estimados = [e for e in (f["elementos"] or []) if e.get("clase") == "castillo" and e.get("modo") == "estimado"]
+            if f.get("tipo_de_plantilla") == "confinado" and estimados:
+                try:
+                    largo = await self._trazos.largo_del_eje(f["trazo_id"])
+                    altura = await altura_del_muro(self._trazos, f["trazo_id"])
+                    neta = (await area_de_muro(self._trazos, f["trazo_id"], largo, altura))[2]
+                    colocacion = colocar_plantilla(
+                        estimados, largo_m=largo, altura_m=altura, anchos_m={}, separacion_m=separacion.valor if separacion is not None else None,
+                        area_m2=neta, sembrados=sembrados_por_tipo(await self._trazos.vanos_de_trazo(f["trazo_id"]), f["elementos"] or []),
+                    )
+                except ErrorDeCuantificacion:
+                    continue
+                for i in colocacion.instancias:
+                    el = catalogo.get(i.ref)
+                    if el is None or i.clase != "castillo" or i.alto_m is None or i.piezas_exactas <= 0:
+                        continue
+                    ancho = Decimal(str(normalizar_parametros(el["tipo"], dict(el["parametros"] or {}))["largo"]))
+                    nuevo += ancho * i.alto_m * i.piezas_exactas
+            nuevo = nuevo.quantize(Decimal("0.000001"))
+            if abs(nuevo - Decimal(str(f.get("muro_castillos_m2") or 0))) > Decimal("0.0000005"):
+                await self._elementos.fijar_castillos_del_muro(f["trazo_id"], nuevo)
+                cambiados.append(f["trazo_id"])
+        for f in await self._elementos.trazos_con_descuento_de_castillos(obra_id):
+            if f["trazo_id"] not in vistos:
+                await self._elementos.fijar_castillos_del_muro(f["trazo_id"], Decimal(0))
+                cambiados.append(f["trazo_id"])
+        for trazo_id in cambiados:
+            for n in await self._enlaces.nodos_vigentes_de_trazo(trazo_id):
+                await _recalcular_nodo(
+                    tipo_nodo=TipoNodoCuantificacion(str(n["tipo_nodo"])),
+                    actividad_id=n["actividad_id"],
+                    prototipo_nodo_id=n["prototipo_nodo_id"],
+                    matriz_concepto_id=n.get("matriz_concepto_id"),
+                    enlaces=self._enlaces,
+                    actividades=self._actividades,
+                    prototipo_nodos=self._prototipo_nodos,
+                    desviaciones=self._desviaciones,
+                    detectada_en=datetime.now(UTC),
+                    matrices=self._matrices,
+                )
+
+    async def del_trazo_si_aplica(self, trazo_id: UUID) -> None:
+        """Rehace las tomas de la obra del trazo si es un muro con plantilla o un elemento (dentro de la transacción de quien llama): para cuando cambia lo que
+        el muro mide (la altura, la conversión, el enlace, el nivel, la geometría)."""
+        obra = await self.obra_si_es_elemento(trazo_id)
+        if obra is not None:
+            await self.de_la_obra(obra)
 
     async def obra_si_es_elemento(self, trazo_id: UUID) -> UUID | None:
         """La obra del trazo, si está marcado como un elemento o eligió una plantilla de muro (para rehacer sus tomas al borrarlo)."""

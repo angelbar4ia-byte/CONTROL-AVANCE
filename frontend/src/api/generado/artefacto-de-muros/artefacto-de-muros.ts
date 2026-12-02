@@ -34,6 +34,8 @@ import type {
   CambioDePlantillaRespuesta,
   CatalogoDelArtefacto,
   ColocacionDelMuroRespuesta,
+  ContextoDelMuroPeticion,
+  ContextoDelMuroRespuesta,
   ElegirPlantillaPeticion,
   ElegirPlantillaRespuesta,
   HTTPValidationError,
@@ -3859,6 +3861,119 @@ export function useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet
   return query;
 }
 
+/**
+ * El concepto de cada parte de un castillo o una cadena depende del nivel del muro. Fijarlo aquí lo vuelve explícito y rehace las tomas de la obra.
+ * @summary Fijar el nivel y la etapa del muro (explícitos: ya no se infieren del primer enlace)
+ */
+export const fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut = (
+  trazoId: string,
+  contextoDelMuroPeticion: ContextoDelMuroPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<ContextoDelMuroRespuesta>(
+    {
+      url: `/api/v1/trazos/${trazoId}/muro/contexto`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: contextoDelMuroPeticion,
+    },
+    options,
+  );
+};
+
+export const getFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPutMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut>
+      >,
+      TError,
+      { trazoId: string; data: ContextoDelMuroPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut>
+    >,
+    TError,
+    { trazoId: string; data: ContextoDelMuroPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut>
+      >,
+      { trazoId: string; data: ContextoDelMuroPeticion }
+    > = (props) => {
+      const { trazoId, data } = props ?? {};
+
+      return fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut(
+        trazoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type FijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut>
+    >
+  >;
+export type FijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPutMutationBody =
+  ContextoDelMuroPeticion;
+export type FijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPutMutationError =
+  void;
+
+/**
+ * @summary Fijar el nivel y la etapa del muro (explícitos: ya no se infieren del primer enlace)
+ */
+export const useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut>
+      >,
+      TError,
+      { trazoId: string; data: ContextoDelMuroPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof fijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut>
+  >,
+  TError,
+  { trazoId: string; data: ContextoDelMuroPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPutMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
 /**
  * Cada castillo es una instancia del elemento de la plantilla: sube la altura del muro menos su arranque y resta de sus m².
 Idempotente: colocar de nuevo reemplaza las instancias anteriores; los vanos y castillos puestos a mano no se tocan.

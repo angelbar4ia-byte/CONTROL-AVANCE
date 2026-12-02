@@ -6,8 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ElegirPlantillaPeticionPlantillaId } from "./elegirPlantillaPeticionPlantillaId";
+import type { ElegirPlantillaPeticionNivelId } from "./elegirPlantillaPeticionNivelId";
+import type { ElegirPlantillaPeticionEtapaId } from "./elegirPlantillaPeticionEtapaId";
 
 export interface ElegirPlantillaPeticion {
   /** La plantilla (versión) para el muro; `null` la desliga. */
   plantilla_id: ElegirPlantillaPeticionPlantillaId;
+  /** El nivel en que se mide el muro (explícito, 0154); sin él se infiere de su primer enlace y se avisa. */
+  nivel_id?: ElegirPlantillaPeticionNivelId;
+  /** La etapa en que se mide el muro (explícita, 0154). */
+  etapa_id?: ElegirPlantillaPeticionEtapaId;
 }
