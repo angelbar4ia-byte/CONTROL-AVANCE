@@ -16,6 +16,7 @@ import {
   useCalcularElBastonApiV1BibliotecaDeElementosBastonClaveCalcularPost as useCalcularBaston,
   useDefinicionDelBastonApiV1BibliotecaDeElementosBastonClaveGet as useDefinicion,
   useProponerActualizacionDeApuApiV1BibliotecaDeElementosBastonClavePropuestasActualizarApuPost as useProponerApu,
+  useProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost as useProponerEscalones,
   useProponerConceptoNuevoApiV1BibliotecaDeElementosBastonClavePropuestasConceptoNuevoPost as useProponerConceptoNuevo,
   usePropuestasDelBastonApiV1BibliotecaDeElementosBastonClavePropuestasGet as usePropuestas,
   useRechazarPropuestaApiV1PropuestasDeEstructuraPropuestaIdRechazarPost as useRechazarPropuesta,
@@ -90,6 +91,7 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
   const propuestas = usePropuestas(clave);
   const proponerNuevo = useProponerConceptoNuevo<ErrorApi>();
   const proponerApu = useProponerApu<ErrorApi>();
+  const proponerEscalones = useProponerEscalones<ErrorApi>();
   const autorizar = useAutorizarPropuesta<ErrorApi>();
   const rechazar = useRechazarPropuesta<ErrorApi>();
   const d = definicion.data;
@@ -105,6 +107,10 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
   const [ganchoCm, setGanchoCm] = useState('');
   // `null` = sin tocar: el traslape lo da el driver de la obra (o el valor por defecto) y no se manda.
   const [traslape, setTraslape] = useState<string | null>(null);
+  // E4: `null` = sin tocar: el factor de alambre lo da el servidor (0.05 por defecto) y no se manda.
+  const [alambre, setAlambre] = useState<string | null>(null);
+  // E3: largos de tramo recto (cm) de los escalones nuevos que se quieren proponer, separados por coma.
+  const [largosNuevos, setLargosNuevos] = useState('');
   const [calculo, setCalculo] = useState<CalculoDelBaston | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -123,6 +129,7 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
     setGanchoDiam(String(p.gancho_diametros));
     setGanchoCm('');
     setTraslape(null);
+    setAlambre(null);
     setCalculo(null);
     setError(null);
     setAviso(null);
@@ -130,17 +137,18 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
 
   const peticion = useMemo<CalculoDelBastonPeticion | null>(() => {
     if (!d) return null;
-    if ([trazo, sep, largo, puntas, ganchos, ganchoDiam, traslape ?? '0'].some((t) => t.trim() === '')) return null;
+    if ([trazo, sep, largo, puntas, ganchos, ganchoDiam, traslape ?? '0', alambre ?? '0'].some((t) => t.trim() === '')) return null;
     const t = numeroTecleado(trazo);
     const s = numeroTecleado(sep);
     const l = numeroTecleado(largo);
     const p = numeroTecleado(puntas);
     const tr = traslape === null ? null : numeroTecleado(traslape);
+    const al = alambre === null ? null : numeroTecleado(alambre);
     const g = Math.trunc(numeroTecleado(ganchos));
     const gd = numeroTecleado(ganchoDiam);
     const gc = ganchoCm.trim() === '' ? null : numeroTecleado(ganchoCm);
     const v = Math.trunc(numeroTecleado(varilla));
-    if (!(t > 0 && s >= 5 && s <= 200 && l >= 10 && l <= 3000 && p >= 0 && p <= 100 && (tr === null || (tr >= 0 && tr <= 100)) && v >= 3 && v <= 6 && g >= 0 && g <= 2 && gd >= 0 && gd <= 40 && (gc === null || (gc >= 0 && gc <= 100)))) return null;
+    if (!(t > 0 && s >= 5 && s <= 200 && l >= 10 && l <= 3000 && p >= 0 && p <= 100 && (tr === null || (tr >= 0 && tr <= 100)) && (al === null || (al >= 0 && al <= 0.3)) && v >= 3 && v <= 6 && g >= 0 && g <= 2 && gd >= 0 && gd <= 40 && (gc === null || (gc >= 0 && gc <= 100)))) return null;
     return {
       trazo_m: t,
       varilla_numero: v,
@@ -151,9 +159,10 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
       gancho_diametros: gd,
       ...(gc === null ? {} : { gancho_cm: gc }),
       ...(tr === null ? {} : { traslape_diametros: tr }),
+      ...(al === null ? {} : { alambre_kg_por_kg: al }),
       ...(obraId === '' ? {} : { obra_id: obraId }),
     };
-  }, [d, trazo, varilla, sep, largo, puntas, ganchos, ganchoDiam, ganchoCm, traslape, obraId]);
+  }, [d, trazo, varilla, sep, largo, puntas, ganchos, ganchoDiam, ganchoCm, traslape, alambre, obraId]);
 
   const { mutateAsync } = calcular;
   useEffect(() => {
@@ -278,6 +287,16 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
           <span>Traslape (diámetros)</span>
           <input className="input" inputMode="decimal" aria-label="Traslape en diámetros" value={traslape ?? String(calculo?.parametros.traslape_diametros ?? d?.parametros_por_defecto.traslape_diametros ?? 40)} onChange={(e) => setTraslape(e.target.value)} />
         </label>
+        <label className="mct__campo">
+          <span>Alambre de amarre (kg por kg de acero)</span>
+          <input
+            className="input"
+            inputMode="decimal"
+            aria-label="Alambre de amarre en kilos por kilo de acero"
+            value={alambre ?? String(calculo?.parametros.alambre_kg_por_kg ?? d.parametros_por_defecto.alambre_kg_por_kg)}
+            onChange={(e) => setAlambre(e.target.value)}
+          />
+        </label>
       </section>
 
       <DriversUsadosDelCalculo usados={calculo?.drivers_usados} hayObra={obraId !== ''} />
@@ -313,6 +332,14 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
             </span>
             <span className="chip" data-testid="baston-varillas">
               <b>{num(calculo.ajustado.varillas, 0)} varillas</b> de {num(calculo.varilla.largo_m, 0)} m
+            </span>
+            {calculo.traslape.aplica && (
+              <span className="chip" data-testid="baston-traslape">
+                Traslape {num(calculo.traslape.traslapes_por_baston, 0)} × {num(calculo.traslape.cada_cm, 2)} cm ({num(calculo.traslape.diametros, 0)} diám.) por bastón: +{num(calculo.traslape.total_m, 2)} m, {num(calculo.traslape.kg, 2)} kg en total
+              </span>
+            )}
+            <span className="chip" data-testid="baston-alambre-chip">
+              Alambre de amarre {num(calculo.alambre.kg, 2)} kg
             </span>
             <span className="chip" data-testid="baston-kg">
               {num(calculo.ajustado.kg, 2)} kg · sobra {num(calculo.ajustado.sobra_m, 2)} m
@@ -358,6 +385,18 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
                 </tbody>
               </table>
             </div>
+          </section>
+
+          <section className="mct__bloque" aria-label="Alambre de amarre" data-testid="baston-alambre">
+            <h3>Alambre de amarre (fórmula editable)</h3>
+            <p className="text-sm" data-testid="baston-alambre-formula">
+              {calculo.alambre.formula}: {num(calculo.alambre.kg_acero, 2)} kg × {num(calculo.alambre.factor_kg_por_kg, 3)} = <b>{num(calculo.alambre.kg, 2)} kg</b> de{' '}
+              <span className="mono">{calculo.alambre.clave}</span> {calculo.alambre.nombre.toLowerCase()} ({num(calculo.alambre.por_metro_de_trazo_kg, 4)} kg por metro de trazo
+              {calculo.alambre.catalogo_por_metro_kg === null || calculo.alambre.catalogo_por_metro_kg === undefined ? '' : `; el escalón del catálogo trae ${num(calculo.alambre.catalogo_por_metro_kg, 4)}`}).
+            </p>
+            <p className="text-xs mct__aviso">
+              Origen: {calculo.alambre.origen}. {calculo.alambre.pregunta} Solo cuenta el acero de estos bastones: no repite el de trabes ni de columnas.
+            </p>
           </section>
 
           <section className="mct__bloque" aria-label="Concepto que lo paga" data-concepto-elegido={calculo.concepto.clave} data-escalon={calculo.escalon}>
@@ -550,6 +589,38 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
           </div>
         )}
       </section>
+
+      {puedeProponer && peticion !== null && (
+        <section className="mct__bloque" aria-label="Escalones nuevos" data-testid="baston-escalones-nuevos">
+          <h3>Proponer escalones nuevos</h3>
+          <p className="text-mute text-xs">
+            Largos de tramo recto (cm) que el catálogo no trae, para la varilla y la separación de arriba; se proponen como conceptos nuevos provisionales, sin precio
+            ni destajo, y solo Control de obra los autoriza. Los que el catálogo ya trae se omiten.
+          </p>
+          <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input className="input" inputMode="decimal" aria-label="Largos rectos nuevos en centímetros" placeholder="135, 700" value={largosNuevos} onChange={(e) => setLargosNuevos(e.target.value)} />
+            <button
+              type="button"
+              className="btn btn--sm"
+              disabled={proponerEscalones.isPending || largosNuevos.trim() === ''}
+              onClick={() =>
+                void correr(async () => {
+                  const largos = largosNuevos.split(/[,;\s]+/).filter((t) => t !== '').map((t) => numeroTecleado(t));
+                  if (largos.length === 0 || largos.some((l) => !(l >= 10 && l <= 3000))) throw new Error('Cada largo recto va de 10 a 3000 cm.');
+                  const r = await proponerEscalones.mutateAsync({
+                    clave,
+                    data: { escalones: largos.map((l) => ({ varilla_numero: peticion.varilla_numero ?? 3, recto_cm: l, sep_cm: peticion.sep_cm ?? 25 })) },
+                  });
+                  const catalogo = r.ya_en_catalogo?.length ?? 0;
+                  return `${r.creadas.length} escalón(es) propuesto(s), ${r.omitidas.length} ya propuesto(s), ${catalogo} ya en el catálogo.`;
+                })
+              }
+            >
+              Proponer escalones nuevos
+            </button>
+          </div>
+        </section>
+      )}
 
       <details className="mct__bloque" aria-label="Preguntas pendientes" data-testid="baston-pendientes">
         <summary>Preguntas pendientes del bastón</summary>
