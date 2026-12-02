@@ -586,25 +586,25 @@ def definicion_de(clave: str) -> dict[str, Any] | None:
         "diametros": [],
         "conceptos_nuevos": [],
     }
+    for ap_clave, ap in APARATOS[servicio].items():
+        variantes = (
+            [{"clave": v[0], "etiqueta": v[1], "descripcion": _CONCEPTOS[v[0]]["descripcion"], "tubo_m": sum(float(t[2]) for t in _CONCEPTOS[v[0]]["tubo"])} for v in ap["variantes"]]
+            if servicio == "sanitaria"
+            else []
+        )
+        salida = ap["salida"] if servicio == "hidraulica" else ap["variantes"][0][0]
+        base["aparatos"].append(
+            {
+                "clave": ap_clave,
+                "nombre": ap["nombre"],
+                "salida": _ficha(salida),
+                "ranura": _ficha(ap["ranura"]) if ap["ranura"] else None,
+                "mueble": _ficha(ap["mueble"]) if ap["mueble"] else None,
+                "variantes": variantes,
+                "tubo_m": sum(float(t[2]) for t in _CONCEPTOS[salida]["tubo"]),
+            }
+        )
     if e["forma"] == "salida":
-        for ap_clave, ap in APARATOS[servicio].items():
-            variantes = (
-                [{"clave": v[0], "etiqueta": v[1], "descripcion": _CONCEPTOS[v[0]]["descripcion"], "tubo_m": sum(float(t[2]) for t in _CONCEPTOS[v[0]]["tubo"])} for v in ap["variantes"]]
-                if servicio == "sanitaria"
-                else []
-            )
-            salida = ap["salida"] if servicio == "hidraulica" else ap["variantes"][0][0]
-            base["aparatos"].append(
-                {
-                    "clave": ap_clave,
-                    "nombre": ap["nombre"],
-                    "salida": _ficha(salida),
-                    "ranura": _ficha(ap["ranura"]) if ap["ranura"] else None,
-                    "mueble": _ficha(ap["mueble"]) if ap["mueble"] else None,
-                    "variantes": variantes,
-                    "tubo_m": sum(float(t[2]) for t in _CONCEPTOS[salida]["tubo"]),
-                }
-            )
         base["parametros_por_defecto"] = {"variante": "la primera del aparato (sanitaria)", "con_ranura": "sí, si el catálogo la trae", "con_mueble": False}
         base["formulas"] = [
             "Una salida = 1 salida del catálogo + 1 ranura y conexión (si el catálogo la trae y se marca) + 1 mueble (si se marca).",

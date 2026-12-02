@@ -47,6 +47,8 @@ import { MatrizDeLaZona } from './MatrizDeLaZona';
 import { CimientosDeLaZona, cotaOpcional, refrescarCimientos } from './CimientosDeLaZona';
 import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConcretoDeLaZona';
 import { refrescarZapatasCorridas, ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
+import { InstalacionesHidrosanitariasDeLaZona } from './InstalacionesHidrosanitariasDeLaZona';
+import { RecorridoDeTuberiaDeLaLinea, SalidaDeAparatoDelPunto } from './InstalacionesHidrosanitariasDelTrazo';
 import { descansosConPoligono } from './DescansosYAbanicos';
 import { EscalerasDeLaZona } from './EscalerasDeLaZona';
 import { RellenosDeLaZona } from './RellenosDeLaZona';
@@ -203,6 +205,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           <RellenosDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} colocando={colocando} onColocar={onColocar} onCambio={onCambio} onError={onError} />
           <CimientosDeLaZona zona={z} puntos={puntos} puedeEditar={puedeEditar} espacios={espacios} onCambio={onCambio} onError={onError} />
           <ZapatasCorridasDeLaZona zona={z} puntos={puntos} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
+          <InstalacionesHidrosanitariasDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <MurosDeConcretoDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <EscalerasDeLaZona zona={z} zonas={zonas} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />
           {puedeEditar && (
@@ -322,7 +325,14 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
       </>
     );
   }
-  if (p.tipoDeGeometria === 'Point') return <PuntoDeNivel {...p} />;
+  if (p.tipoDeGeometria === 'Point') {
+    return (
+      <>
+        <PuntoDeNivel {...p} />
+        {p.puedeEditar && hayZonas && <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
+      </>
+    );
+  }
   if (p.tipoDeGeometria === 'LineString' && p.conGrosor && obraId !== '' && !hayZonas) {
     return <EspacioDelTrazo obraId={obraId} trazoId={p.trazoId} esMuro puedeEditar={p.puedeEditar} onCambio={p.onCambio} onError={p.onError} />;
   }
@@ -338,6 +348,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
         {p.puedeEditar && <CimientoDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />}
         {p.puedeEditar && <ZapataCorridaDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />}
         {p.puedeEditar && <MuroDeConcretoDeLaLinea {...p} zonas={zonas} />}
+        {p.puedeEditar && <RecorridoDeTuberiaDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
       </>
     );
   }

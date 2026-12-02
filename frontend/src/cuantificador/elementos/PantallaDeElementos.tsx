@@ -15,6 +15,7 @@ import { TarjetaEscalera } from './TarjetaEscalera';
 import { TarjetaRelleno } from './TarjetaRelleno';
 
 import { TarjetaMuroCimentacion } from './TarjetaMuroCimentacion';
+import { TarjetaInstalacionHidrosanitaria } from './TarjetaInstalacionHidrosanitaria';
 import { TarjetaMuroConcreto } from './TarjetaMuroConcreto';
 import { TarjetaMuroContencion } from './TarjetaMuroContencion';
 import { TarjetaMuroSillar } from './TarjetaMuroSillar';
@@ -29,6 +30,7 @@ const TIPO_DE_RELLENO = 'relleno';
 const TIPO_DE_ESCALERA = 'escalera';
 const TIPO_DE_MURO_DE_CONCRETO = 'concreto_armado_muro';
 const TIPO_DE_ZAPATA_CORRIDA = 'zapata_corrida';
+const TIPOS_DE_INSTALACION_HIDROSANITARIA = new Set(['salida_hidraulica', 'salida_sanitaria', 'recorrido_hidraulico', 'recorrido_sanitario']);
 const TIPOS_LINEALES = new Set(['lineal_estructural', 'zapata_aislada', 'columna_de_concreto']);
 
 export function PantallaDeElementos({
@@ -73,6 +75,9 @@ export function PantallaDeElementos({
   const esZapataCorrida = (biblioteca.data ?? []).some((c) =>
     c.subcategorias.some((s) => s.elementos.some((e) => e.clave === clave && e.tipo === TIPO_DE_ZAPATA_CORRIDA)),
   );
+  const esInstalacionHidrosanitaria = (biblioteca.data ?? []).some((c) =>
+    c.subcategorias.some((s) => s.elementos.some((e) => e.clave === clave && TIPOS_DE_INSTALACION_HIDROSANITARIA.has(e.tipo))),
+  );
   return (
     <section className="pantalla-elementos" role="region" id="area-elementos" aria-label="Elementos">
       <div className="pantalla-elementos__tarjeta">
@@ -92,6 +97,8 @@ export function PantallaDeElementos({
           <TarjetaEscalera key={clave} clave={clave} rol={rol} />
         ) : clave && esMuroDeConcreto ? (
           <TarjetaMuroConcreto key={clave} clave={clave} rol={rol} />
+        ) : clave && esInstalacionHidrosanitaria ? (
+          <TarjetaInstalacionHidrosanitaria key={clave} clave={clave} rol={rol} />
         ) : clave && esZapataCorrida ? (
           <TarjetaZapataCorrida key={clave} clave={clave} rol={rol} />
         ) : clave && esBaston ? (
