@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { candidatosDeEscala, coberturaDeLaHoja, metrosPorUnidad } from '@/cuantificador/escalaAuto';
+import { candidatosDeEscala, coberturaDeLaHoja, confianzaDeLaPropuesta, cuerpoDeEscalaDeHoja, metrosPorUnidad } from '@/cuantificador/escalaAuto';
 
 describe('Candidatos de escala en el texto de la hoja', () => {
   it('lee «ESC. 1:50» y «ESCALA 1/100» como rotuladas', () => {
@@ -35,5 +35,30 @@ describe('Metros por unidad de plano de un PDF', () => {
     const { ancho, alto } = coberturaDeLaHoja(2384, 1684, 50);
     expect(ancho).toBeCloseTo(42.05, 1);
     expect(alto).toBeCloseTo(29.7, 1);
+  });
+});
+
+describe('Confianza de la propuesta y cuerpo de la calibración', () => {
+  it('una sola escala rotulada es de confianza alta', () => {
+    expect(confianzaDeLaPropuesta(candidatosDeEscala(['ESC. 1:50']))?.nivel).toBe('alta');
+  });
+
+  it('rotulada pero con otras relaciones en la hoja es media', () => {
+    expect(confianzaDeLaPropuesta(candidatosDeEscala(['ESC. 1:50', 'Detalle 1:20']))?.nivel).toBe('media');
+  });
+
+  it('una relación suelta única es media y varias sueltas son baja', () => {
+    expect(confianzaDeLaPropuesta(candidatosDeEscala(['Detalle 1:20']))?.nivel).toBe('media');
+    expect(confianzaDeLaPropuesta(candidatosDeEscala(['Detalle 1:20', 'Corte 1:25']))?.nivel).toBe('baja');
+  });
+
+  it('sin candidatos no hay propuesta ni confianza', () => {
+    expect(confianzaDeLaPropuesta([])).toBeNull();
+  });
+
+  it('el cuerpo de la calibración reproduce los metros por unidad de la propuesta', () => {
+    const cuerpo = cuerpoDeEscalaDeHoja(50, 2);
+    expect(cuerpo.punto_a).toEqual([0, 0]);
+    expect(Number(cuerpo.distancia_m) / (cuerpo.punto_b[0] - cuerpo.punto_a[0])).toBeCloseTo(metrosPorUnidad(50, 2), 6);
   });
 });
