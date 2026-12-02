@@ -26,6 +26,7 @@ from obractrl.adapters.api.v1.elementos_estructurales import router as router_li
 from obractrl.adapters.api.v1.losas import router as router_losas
 from obractrl.adapters.api.v1.muros_de_sillar import router as router_sillar
 from obractrl.adapters.api.v1.muros_de_tabique import router as router_tabique
+from obractrl.adapters.api.v1.plantillas_de_muro import router as router_plantillas
 from obractrl.adapters.api.v1.receta_acero import router as router_receta
 from obractrl.domain.cuantificacion.cambio_de_unidad import (
     medida_para,  # noqa: F401  (el plano lee la altura por aquí)
@@ -78,7 +79,7 @@ class _DriversDeObra:
 
 def _cliente(de_obra: dict[str, str], globales: dict[str, str] | None = None) -> TestClient:
     app = FastAPI()
-    for r in (router_receta, router_estructura, router_lineal, router_bastones, router_tabique, router_sillar, router_losas, router_biblioteca):
+    for r in (router_receta, router_estructura, router_lineal, router_bastones, router_tabique, router_sillar, router_plantillas, router_losas, router_biblioteca):
         app.include_router(r)
     proveedor = _DriversDeObra(de_obra, globales)
     app.dependency_overrides[obtener_drivers_de_obra] = lambda: proveedor
@@ -88,7 +89,7 @@ def _cliente(de_obra: dict[str, str], globales: dict[str, str] | None = None) ->
 def _sin_sesion() -> TestClient:
     """La aplicación tal cual, SIN reemplazar la dependencia: sin `obra_id` no debe pedir token ni base de datos."""
     app = FastAPI()
-    for r in (router_receta, router_estructura, router_lineal, router_bastones, router_tabique, router_sillar, router_losas, router_biblioteca):
+    for r in (router_receta, router_estructura, router_lineal, router_bastones, router_tabique, router_sillar, router_plantillas, router_losas, router_biblioteca):
         app.include_router(r)
     return TestClient(app)
 
@@ -105,6 +106,7 @@ BA = "/biblioteca-de-elementos/baston/BA-1/calcular"
 TRABE = "/biblioteca-de-elementos/estructura-lineal/T-1-15x25/calcular"
 RECETA = "/biblioteca-de-elementos/receta-acero/calcular"
 SILLAR = "/biblioteca-de-elementos/sillar/BAP-01010/calcular"
+ARTEFACTO_MAMPOSTERIA = "/muro-artefacto/mamposteria/calcular"
 
 
 def test_castillo_el_driver_de_la_obra_manda_sobre_el_defecto_y_la_peticion_sobre_el_driver() -> None:
@@ -273,6 +275,9 @@ _BASES_DE_PRUEBA: dict[str, list[tuple[str, dict[str, Any]]]] = {
     ],
     "baston": [(BA, {"trazo_m": 10, "largo_cm": largo, "varilla_numero": 3}) for largo in (120, 400, 900, 1350, 1700)],
     "muro_de_sillar": [(SILLAR, {"cantidad": cantidad}) for cantidad in (1, 25.5)],
+    "plantilla_mamposteria": [
+        (ARTEFACTO_MAMPOSTERIA, {"material": material, "cantidad": cantidad}) for material in ("sillar_amarillo", "cantera_rosa") for cantidad in (1, 25.5)
+    ],
     # La matriz de la losa: la losa (concreto) y todas las trabes, contratrabes y nervaduras por pieza (largas y cortas) y por ml.
     "matriz_de_losa": [
         (

@@ -44,6 +44,8 @@ export interface ElementoBorrador {
   readonly baseM2: string;
   /** De dónde sale el dato (fila y celda del Excel); se conserva tal cual. */
   readonly origen: string;
+  /** Solo el muro de sillar amarillo o de cantera rosa: la junta propia del artefacto (cm); vacía = la del elemento (2 cm). */
+  readonly junta: string;
 }
 
 export interface Borrador {
@@ -144,6 +146,7 @@ export function borradorDe(p: PlantillaDeMuro): Borrador {
       totalM: e.total_m ? String(Number(e.total_m)) : '',
       baseM2: e.base_m2 ? String(Number(e.base_m2)) : '',
       origen: e.origen ?? '',
+      junta: e.junta_cm ? String(Number(e.junta_cm)) : '',
     })),
     prototipo: p.prototipo ?? '',
     planta: (p.planta ?? '') as Planta | '',
@@ -194,6 +197,7 @@ export function peticionDe(b: Borrador): { peticion: PlantillaDeMuroPeticion } |
         total_m: e.clase === 'castillo' && e.regla === 'total' ? numeroTecleado(e.totalM) : null,
         base_m2: e.clase === 'castillo' && e.regla === 'total' ? numeroTecleado(e.baseM2) : null,
         origen: e.origen ? e.origen : null,
+        junta_cm: e.clase === 'muro' && e.junta.trim() !== '' ? numeroTecleado(e.junta) : null,
         posicion: e.clase === 'cadena' && e.posicion ? e.posicion : null,
         z_m: numeroTecleado(e.z) > 0 ? numeroTecleado(e.z) : null,
       })),

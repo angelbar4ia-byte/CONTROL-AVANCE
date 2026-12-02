@@ -31,6 +31,10 @@ la obra: petición > obra > valor de partida) y lo aplica a la pieza y a la mezc
 salió de `SIN_CONSUMIDOR_POR_AHORA`. **No** se aplica al tabique de 14 cm ni a sus aparejos: su desperdicio va en el elemento (12 % de pieza y
 5 % de mezcla, M-105); una prueba comprueba que cambiarlo no mueve el tabique.
 
+El **artefacto** de sillar y cantera rosa (`mamposteria_de_artefacto`) es el segundo consumidor del mismo driver: la plantilla de muro guarda la junta
+propia de su mampostería y **lee** `desperdicio_mamposteria` (no guarda un valor suelto), con el mismo cálculo del elemento; registrarlo aquí como
+`plantilla_mamposteria` mantiene la prueba de «lo usan» en los dos sentidos.
+
 Pendiente: el **block hueco** (sin concepto en el catálogo, por capturar) todavía no es elemento. Cuando lo sea, se le agrega su concepto
 (regla F7, versión propuesta que autoriza Control de obra; sin precios), se pone en `muro_ubicacion.MATERIALES_DE_MURO[material]["elemento"]` y
 su cálculo lee este mismo driver; se agrega a este consumidor. El cambio del valor del driver lo autoriza Control de obra (F3), con su bitácora.
@@ -108,6 +112,10 @@ CONSUMIDORES: tuple[Consumidor, ...] = (
     Consumidor(
         "muro_de_sillar", "elemento", "Muros de sillar amarillo BAP-01010 y de cantera rosa EJ-840 (biblioteca › Muros): desperdicio de pieza y de mezcla",
         ("desperdicio_mamposteria",),
+    ),
+    Consumidor(
+        "plantilla_mamposteria", "artefacto",
+        "Mampostería de la plantilla de muro (artefacto de sillar y cantera rosa): junta propia del artefacto y desperdicio del driver", ("desperdicio_mamposteria",),
     ),
     Consumidor(
         "plantilla_colocar", "artefacto", "Colocar la plantilla de muro en el plano (reparto de los castillos estimados; el alto lo da el muro)", ("separacion_castillos",),

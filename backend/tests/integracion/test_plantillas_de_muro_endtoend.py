@@ -247,6 +247,31 @@ async def test_la_cantera_rosa_es_un_elemento_con_concepto_propuesto_y_la_planti
     assert [(e["ref"], e["clase"]) for e in a_mano.json()["elementos"]] == [("EJ-840", "muro")]
 
 
+async def test_el_artefacto_guarda_la_junta_del_muro_de_sillar_y_cambiarla_crea_version_si_estaba_validada(control: httpx.AsyncClient) -> None:
+    """La junta propia vive en el muro de la plantilla (sin migración): se guarda, se calcula con ella y, validada, cambiarla da versión nueva."""
+    p = await control.post(
+        PLANTILLAS,
+        json=_plantilla(nombre="Barda con junta", tipo="tabique", material="cantera_rosa", elementos=[{"ref": "ej-840", "junta_cm": "1.5"}]),
+    )
+    assert p.status_code == 201, p.text
+    assert [(e["ref"], e["junta_cm"]) for e in p.json()["elementos"]] == [("EJ-840", "1.5")]
+    # Una plantilla sin junta propia no gana la clave (lo ya guardado se lee igual).
+    sin = await control.post(PLANTILLAS, json=_plantilla(nombre="Barda sin junta", tipo="tabique", material="cantera_rosa", elementos=[{"ref": "ej-840"}]))
+    assert sin.json()["elementos"][0]["junta_cm"] is None
+    # La junta fuera de rango y en un muro que no es de sillar no se acepta.
+    assert (await control.post(PLANTILLAS, json=_plantilla(nombre="x", tipo="tabique", material="cantera_rosa", elementos=[{"ref": "EJ-840", "junta_cm": "11"}]))).status_code == 422
+    # Validada, cambiar la junta crea la versión siguiente.
+    pid = p.json()["id"]
+    assert (await control.post(f"{PLANTILLAS}/{pid}/validar", json={"aceptar_alertas": True})).status_code == 200
+    cuerpo = _plantilla(nombre="Barda con junta", tipo="tabique", material="cantera_rosa", elementos=[{"ref": "EJ-840", "junta_cm": "1"}])
+    r = await control.put(f"{PLANTILLAS}/{pid}", json=cuerpo)
+    assert r.status_code == 200, r.text
+    assert r.json()["version_nueva"] is True and r.json()["elementos"][0]["junta_cm"] == "1"
+    # El cálculo del artefacto usa esa junta y el driver del desperdicio.
+    c = (await control.post("/api/v1/muro-artefacto/mamposteria/calcular", json={"material": "cantera_rosa", "junta_cm": 1})).json()
+    assert c["artefacto"]["junta_fuente"] == "artefacto" and c["drivers_usados"][0]["clave"] == "desperdicio_mamposteria"
+
+
 async def test_el_material_de_la_barda_es_independiente_de_la_ubicacion_y_del_tipo(control: httpx.AsyncClient) -> None:
     """F2: pretil, barda e interior se combinan con cualquier material y cualquier tipo de muro; el catálogo del artefacto lo dice."""
     cat = (await control.get("/api/v1/muro-artefacto/catalogo")).json()

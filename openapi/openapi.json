@@ -18263,6 +18263,40 @@
         ]
       }
     },
+    "/api/v1/muro-artefacto/mamposteria/calcular": {
+      "post": {
+        "tags": [
+          "artefacto de muros"
+        ],
+        "summary": "Calcula la mampostería de sillar o de cantera rosa con los parámetros del artefacto; el desperdicio lo lee del driver (solo cálculo)",
+        "operationId": "calcular_la_mamposteria_api_v1_muro_artefacto_mamposteria_calcular_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MamposteriaDelArtefactoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculoDeLaMamposteriaDelArtefacto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El material no se calcula en el artefacto (block hueco sin concepto, tabique rojo) o un dato no vale."
+          }
+        }
+      }
+    },
     "/api/v1/muro-plantillas/{plantilla_id}": {
       "get": {
         "tags": [
@@ -30721,6 +30755,132 @@
         },
         "type": "object",
         "title": "CalculoDeLaLosaPeticion"
+      },
+      "CalculoDeLaMamposteriaDelArtefacto": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "medida": {
+            "type": "string",
+            "const": "m2",
+            "title": "Medida"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoElegido"
+          },
+          "pieza": {
+            "$ref": "#/components/schemas/PiezaDeTabique"
+          },
+          "parametros": {
+            "$ref": "#/components/schemas/ParametrosDelTabique"
+          },
+          "geometria": {
+            "$ref": "#/components/schemas/GeometriaDelTabique"
+          },
+          "piezas": {
+            "$ref": "#/components/schemas/PiezasCalculadas"
+          },
+          "mezcla": {
+            "$ref": "#/components/schemas/MezclaCalculada"
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDelSillar"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "mezcla_compuesta": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDeLaMezcla"
+            },
+            "type": "array",
+            "title": "Mezcla Compuesta"
+          },
+          "mano_de_obra": {
+            "$ref": "#/components/schemas/ManoDeObraDelTabique"
+          },
+          "herramienta": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDeHerramientaCalculado"
+            },
+            "type": "array",
+            "title": "Herramienta"
+          },
+          "conciliacion": {
+            "items": {
+              "$ref": "#/components/schemas/ConciliacionDelTabique"
+            },
+            "type": "array",
+            "title": "Conciliacion"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "drivers_usados": {
+            "items": {
+              "$ref": "#/components/schemas/DriverUsadoRespuesta"
+            },
+            "type": "array",
+            "title": "Drivers Usados",
+            "description": "Los drivers que leyó el cálculo y de dónde salió cada valor."
+          },
+          "artefacto": {
+            "$ref": "#/components/schemas/ParametrosDeLaMamposteria"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "medida",
+          "unidad",
+          "cantidad",
+          "nivel",
+          "concepto",
+          "pieza",
+          "parametros",
+          "geometria",
+          "piezas",
+          "mezcla",
+          "insumos",
+          "mezcla_compuesta",
+          "mano_de_obra",
+          "herramienta",
+          "conciliacion",
+          "avisos",
+          "artefacto"
+        ],
+        "title": "CalculoDeLaMamposteriaDelArtefacto"
       },
       "CalculoDeLasEscalerasDeLaZona": {
         "properties": {
@@ -44912,6 +45072,24 @@
             ],
             "title": "Z M",
             "description": "Altura de arranque sobre el cuerpo del muro (m)."
+          },
+          "junta_cm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Junta Cm",
+            "description": "Solo el muro de sillar amarillo (BAP-01010) o de cantera rosa (EJ-840): la junta propia del artefacto, en cm. `null` = la del elemento (2 cm). El desperdicio no se guarda aquí: lo da el driver `desperdicio_mamposteria`."
           }
         },
         "type": "object",
@@ -45087,6 +45265,19 @@
             ],
             "title": "Z M",
             "description": "Altura de arranque sobre el cuerpo del muro (m)."
+          },
+          "junta_cm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Junta Cm",
+            "description": "Solo el muro de sillar amarillo (BAP-01010) o de cantera rosa (EJ-840): la junta propia del artefacto, en cm. `null` = la del elemento (2 cm). El desperdicio no se guarda aquí: lo da el driver `desperdicio_mamposteria`."
           }
         },
         "type": "object",
@@ -54256,6 +54447,82 @@
         ],
         "title": "LugarDeLaPartidaRespuesta"
       },
+      "MamposteriaDelArtefactoPeticion": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "title": "Material",
+            "description": "El material de la plantilla: `sillar_amarillo` o `cantera_rosa` (el tabique rojo se calcula con su elemento; el block hueco no tiene concepto)."
+          },
+          "elemento_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Ref",
+            "description": "El muro de la biblioteca que la plantilla lleva a mano (BAP-01010, EJ-840); sin él, el del material."
+          },
+          "junta_cm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Junta Cm",
+            "description": "La junta propia del artefacto; `null` = la del elemento (2 cm)."
+          },
+          "cantidad": {
+            "type": "number",
+            "maximum": 1000000.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Cantidad",
+            "description": "m² de muro, ya sin huecos.",
+            "default": 1.0
+          },
+          "desperdicio_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desperdicio Pct",
+            "description": "Solo para probar: manda sobre el driver `desperdicio_mamposteria`. Sin él vale el de la obra (5 % de partida)."
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id",
+            "description": "La obra cuyos drivers (Paramétrico) lee el artefacto. Sin obra, el valor de partida."
+          }
+        },
+        "type": "object",
+        "required": [
+          "material"
+        ],
+        "title": "MamposteriaDelArtefactoPeticion"
+      },
       "ManoDeObraDeLaLosa": {
         "properties": {
           "estado": {
@@ -57960,6 +58227,70 @@
           "largo_descanso_m"
         ],
         "title": "ParametrosDeLaEscalera"
+      },
+      "ParametrosDeLaMamposteria": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "elemento": {
+            "type": "string",
+            "title": "Elemento"
+          },
+          "espesor_cm": {
+            "type": "number",
+            "title": "Espesor Cm",
+            "description": "El de la pieza del material (no se edita)."
+          },
+          "junta_cm": {
+            "type": "number",
+            "title": "Junta Cm"
+          },
+          "junta_fuente": {
+            "type": "string",
+            "enum": [
+              "artefacto",
+              "defecto"
+            ],
+            "title": "Junta Fuente"
+          },
+          "driver_de_desperdicio": {
+            "type": "string",
+            "title": "Driver De Desperdicio"
+          },
+          "desperdicio_pct": {
+            "type": "number",
+            "title": "Desperdicio Pct"
+          },
+          "mortero": {
+            "type": "string",
+            "title": "Mortero",
+            "description": "La mezcla del elemento (MEZ-07010); fija."
+          },
+          "concepto": {
+            "type": "string",
+            "title": "Concepto"
+          },
+          "concepto_propuesto": {
+            "type": "boolean",
+            "title": "Concepto Propuesto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "elemento",
+          "espesor_cm",
+          "junta_cm",
+          "junta_fuente",
+          "driver_de_desperdicio",
+          "desperdicio_pct",
+          "mortero",
+          "concepto",
+          "concepto_propuesto"
+        ],
+        "title": "ParametrosDeLaMamposteria"
       },
       "ParametrosDelBaston": {
         "properties": {
