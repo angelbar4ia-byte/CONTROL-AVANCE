@@ -52,6 +52,7 @@ import type {
   DefinicionDelElementoEstructural,
   DefinicionDelSillar,
   DefinicionDelTabique,
+  EscalonesNuevosPeticion,
   FilaDeTabiqueRevision,
   HTTPValidationError,
   ProponerCorreccionPeticion,
@@ -61,6 +62,7 @@ import type {
   RecetaDeAceroPeticion,
   RechazoDeCorreccionPeticion,
   RechazoDeLaPropuesta,
+  ResultadoDeEscalonesNuevos,
   ResultadoDeProponer,
   TrazoDelMuroPeticion,
   VersionDeLaCorreccion,
@@ -8095,6 +8097,131 @@ export const useProponerConceptoNuevoApiV1BibliotecaDeElementosBastonClavePropue
   > => {
     const mutationOptions =
       getProponerConceptoNuevoApiV1BibliotecaDeElementosBastonClavePropuestasConceptoNuevoPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * @summary E3: proponer en lote los escalones nuevos (conceptos nuevos provisionales, sin precio ni destajo) que el catálogo no trae
+ */
+export const proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost =
+  (
+    clave: string,
+    escalonesNuevosPeticion: EscalonesNuevosPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ResultadoDeEscalonesNuevos>(
+      {
+        url: `/api/v1/biblioteca-de-elementos/baston/${clave}/propuestas/escalones-nuevos`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: escalonesNuevosPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost
+        >
+      >,
+      TError,
+      { clave: string; data: EscalonesNuevosPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost
+      >
+    >,
+    TError,
+    { clave: string; data: EscalonesNuevosPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost
+        >
+      >,
+      { clave: string; data: EscalonesNuevosPeticion }
+    > = (props) => {
+      const { clave, data } = props ?? {};
+
+      return proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost(
+        clave,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost
+      >
+    >
+  >;
+export type ProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPostMutationBody =
+  EscalonesNuevosPeticion;
+export type ProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPostMutationError =
+  void;
+
+/**
+ * @summary E3: proponer en lote los escalones nuevos (conceptos nuevos provisionales, sin precio ni destajo) que el catálogo no trae
+ */
+export const useProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost
+          >
+        >,
+        TError,
+        { clave: string; data: EscalonesNuevosPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof proponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost
+      >
+    >,
+    TError,
+    { clave: string; data: EscalonesNuevosPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPostMutationOptions(
         options,
       );
 

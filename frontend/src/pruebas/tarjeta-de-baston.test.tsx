@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   calcular: vi.fn(),
   proponerNuevo: vi.fn(),
   proponerApu: vi.fn(),
+  proponerEscalones: vi.fn(),
   autorizar: vi.fn(),
   rechazar: vi.fn(),
   rol: { current: 'costos' as string },
@@ -25,6 +26,7 @@ vi.mock('@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos', () => 
   usePropuestasDelBastonApiV1BibliotecaDeElementosBastonClavePropuestasGet: () => ({ data: m.propuestas.current }),
   useProponerConceptoNuevoApiV1BibliotecaDeElementosBastonClavePropuestasConceptoNuevoPost: () => ({ mutateAsync: m.proponerNuevo }),
   useProponerActualizacionDeApuApiV1BibliotecaDeElementosBastonClavePropuestasActualizarApuPost: () => ({ mutateAsync: m.proponerApu }),
+  useProponerEscalonesNuevosApiV1BibliotecaDeElementosBastonClavePropuestasEscalonesNuevosPost: () => ({ mutateAsync: m.proponerEscalones }),
   useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost: () => ({ mutateAsync: m.autorizar }),
   useRechazarPropuestaApiV1PropuestasDeEstructuraPropuestaIdRechazarPost: () => ({ mutateAsync: m.rechazar }),
 }));
@@ -41,7 +43,7 @@ const DEFINICION = {
   se_mide_por: 'metro lineal de trazo',
   categoria: { clave: 'aceros', nombre: 'Acero de refuerzo' },
   subcategoria: { clave: 'bastones', nombre: 'Bastones' },
-  parametros_por_defecto: { varilla_numero: 3, sep_cm: 25, largo_cm: 120, puntas_cm: 0, ganchos: 2, gancho_diametros: 12, traslape_diametros: 40, trazo_m: 1 },
+  parametros_por_defecto: { varilla_numero: 3, sep_cm: 25, largo_cm: 120, puntas_cm: 0, ganchos: 2, gancho_diametros: 12, traslape_diametros: 40, alambre_kg_por_kg: 0.05, trazo_m: 1 },
   varillas: [
     { numero: 3, clave: 'ACR-00001', nombre: '3/8', peso_kg_m: 0.56 },
     { numero: 4, clave: 'ACR-00002', nombre: '1/2', peso_kg_m: 0.994 },
@@ -61,7 +63,7 @@ const CALCULO = {
   unidad: 'ml de trazo',
   trazo_m: 10,
   varilla: { clave: 'ACR-00001', numero: 3, nombre: '3/8', peso_kg_m: 0.56, largo_m: 12 },
-  parametros: { sep_cm: 25, largo_cm: 142.86, recto_cm: 120, puntas_cm: 0, ganchos: 2, gancho_diametros: 12, gancho_cm: 11.43, traslape_diametros: 40 },
+  parametros: { sep_cm: 25, largo_cm: 142.86, recto_cm: 120, puntas_cm: 0, ganchos: 2, gancho_diametros: 12, gancho_cm: 11.43, traslape_diametros: 40, alambre_kg_por_kg: 0.05 },
   gancho: { ganchos: 2, diametros: 12, diametro_varilla_cm: 0.9525, longitud_cm: 11.43, total_por_baston_cm: 22.86, origen: '12 diámetros × 0.9525 cm de diámetro de la varilla', formula: 'recto = largo capturado − ganchos × longitud del gancho; corte = largo capturado + puntas' },
   bastones_por_metro: 4,
   ajustado: {
@@ -72,6 +74,8 @@ const CALCULO = {
     kg: 34.44,
     sobra_m: 10.5,
   },
+  traslape: { aplica: false, umbral_m: 6, diametros: 40, cada_cm: 38.1, traslapes_por_baston: 0, por_baston_m: 0, total_m: 0, kg: 0, formula: 'x' },
+  alambre: { clave: 'ACE-00001', nombre: 'ALAMBRE RECOCIDO', unidad: 'kg', factor_kg_por_kg: 0.05, kg_acero: 34.44, kg: 1.72, por_metro_de_trazo_kg: 0.172, catalogo_por_metro_kg: 0.164724, origen: 'valor por defecto conservador, editable', formula: 'alambre (kg) = kg de acero del bastón (con traslape) × factor', pregunta: '¿Qué factor usa el estructurista?' },
   exacto: { bastones: 41, varillas: 6, material_m: 58.57, kg: 32.8, sobra_m: 13.43 },
   varillas_por_metro: 0.5,
   pago: { modo: 'pieza', unidad: 'pza', cantidad: 41, texto: 'Pago por pieza' },
@@ -126,7 +130,7 @@ const PROPUESTA = {
 const PETICION = { trazo_m: 1, varilla_numero: 3, sep_cm: 25, largo_cm: 120, puntas_cm: 0, ganchos: 2, gancho_diametros: 12 };
 
 beforeEach(() => {
-  for (const f of [m.calcular, m.proponerNuevo, m.proponerApu, m.autorizar, m.rechazar]) f.mockReset();
+  for (const f of [m.proponerEscalones, m.calcular, m.proponerNuevo, m.proponerApu, m.autorizar, m.rechazar]) f.mockReset();
   m.calcular.mockResolvedValue(CALCULO);
   m.proponerNuevo.mockResolvedValue({ creadas: ['p1'], omitidas: [] });
   m.proponerApu.mockResolvedValue({ creadas: ['p1'], omitidas: [] });
@@ -224,6 +228,44 @@ describe('TarjetaBaston', () => {
     const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
     fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
     await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+  });
+
+  it('E4: muestra la fórmula del alambre, no manda el factor sin tocar y lo manda editado', async () => {
+    render(<TarjetaBaston clave="BA-1" />);
+    await waitFor(() => expect(m.calcular).toHaveBeenCalledWith({ clave: 'BA-1', data: PETICION }));
+    const bloque = await screen.findByTestId('baston-alambre');
+    expect(screen.getByTestId('baston-alambre-formula')).toHaveTextContent('34.44 kg × 0.050 = 1.72 kg de ACE-00001 alambre recocido');
+    expect(bloque).toHaveTextContent('¿Qué factor usa el estructurista?');
+    expect(screen.getByTestId('baston-alambre-chip')).toHaveTextContent('1.72 kg');
+    expect(screen.queryByTestId('baston-traslape')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Alambre de amarre en kilos por kilo de acero'), { target: { value: '0.03' } });
+    await waitFor(() => expect(m.calcular).toHaveBeenLastCalledWith({ clave: 'BA-1', data: { ...PETICION, alambre_kg_por_kg: 0.03 } }));
+  });
+
+  it('E2: un bastón de más de 6 m muestra el traslape sumado', async () => {
+    m.calcular.mockResolvedValue({
+      ...CALCULO,
+      traslape: { ...CALCULO.traslape, aplica: true, traslapes_por_baston: 1, por_baston_m: 0.381, total_m: 4.19, kg: 2.35 },
+      avisos: ['E2: el bastón de 7.00 m pasa de 6 m: lleva 1 traslape(s) de 40 diámetros.'],
+    });
+    render(<TarjetaBaston clave="BA-1" />);
+    expect(await screen.findByTestId('baston-traslape')).toHaveTextContent('Traslape 1 × 38.10 cm (40 diám.) por bastón: +4.19 m, 2.35 kg en total');
+    expect(screen.getByRole('list', { name: 'Advertencias' })).toHaveTextContent('E2:');
+  });
+
+  it('E3: Costos propone en lote los escalones nuevos de la varilla y la separación capturadas', async () => {
+    m.proponerEscalones.mockResolvedValue({ creadas: ['a', 'b'], omitidas: [], ya_en_catalogo: ['AUX-02010'] });
+    render(<TarjetaBaston clave="BA-1" />);
+    await screen.findByTestId('baston-piezas');
+    fireEvent.change(screen.getByLabelText('Largos rectos nuevos en centímetros'), { target: { value: '135, 700' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Proponer escalones nuevos' }));
+    await waitFor(() =>
+      expect(m.proponerEscalones).toHaveBeenCalledWith({
+        clave: 'BA-1',
+        data: { escalones: [{ varilla_numero: 3, recto_cm: 135, sep_cm: 25 }, { varilla_numero: 3, recto_cm: 700, sep_cm: 25 }] },
+      }),
+    );
+    expect(await screen.findByTestId('baston-aviso')).toHaveTextContent('2 escalón(es) propuesto(s), 0 ya propuesto(s), 1 ya en el catálogo');
   });
 
   it('trae las preguntas pendientes y un cálculo rechazado se muestra como error', async () => {

@@ -14,5 +14,6 @@ export interface ParametrosDelBaston {
   ganchos: number;
   gancho_diametros: number;
   traslape_diametros: number;
+  alambre_kg_por_kg: number;
   trazo_m: number;
 }

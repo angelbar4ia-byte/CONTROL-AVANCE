@@ -104,3 +104,30 @@ async def test_lo_que_propone_control_de_obra_nace_autorizado_y_el_residente_no_
     assert (await control.post(f"{RUTA}/BA-1/propuestas/concepto-nuevo", json=SIN_ESCALON)).status_code == 201
     (p,) = (await control.get(f"{RUTA}/BA-1/propuestas")).json()
     assert p["estado"] == "autorizada" and p["version"] == 1
+
+
+async def test_e3_los_escalones_nuevos_se_proponen_en_lote_idempotente_y_los_autoriza_control_de_obra(
+    costos: httpx.AsyncClient, control: httpx.AsyncClient, residente: httpx.AsyncClient
+) -> None:
+    lote = {
+        "escalones": [
+            {"varilla_numero": 3, "recto_cm": 135, "sep_cm": 25},
+            {"varilla_numero": 3, "recto_cm": 700, "sep_cm": 30},
+            {"varilla_numero": 4, "recto_cm": 120, "sep_cm": 25},
+            {"varilla_numero": 3, "recto_cm": 120, "sep_cm": 25},
+        ]
+    }
+    assert (await residente.post(f"{RUTA}/BA-1/propuestas/escalones-nuevos", json=lote)).status_code == 403
+    r = await costos.post(f"{RUTA}/BA-1/propuestas/escalones-nuevos", json=lote)
+    assert r.status_code == 201, r.text
+    cuerpo = r.json()
+    assert len(cuerpo["creadas"]) == 3 and cuerpo["ya_en_catalogo"] == ["AUX-02010"]
+    propuestas = (await costos.get(f"{RUTA}/BA-1/propuestas")).json()
+    assert sorted(p["concepto_clave"] for p in propuestas) == ["AUX-B3-135-25", "AUX-B3-700-30", "AUX-B4-120-25"]
+    assert all(p["estado"] == "pendiente" and p["clase"] == "concepto_nuevo" for p in propuestas)
+    otra = (await costos.post(f"{RUTA}/BA-1/propuestas/escalones-nuevos", json=lote)).json()
+    assert otra["creadas"] == [] and len(otra["omitidas"]) == 3
+    assert (await costos.post(f"{PROPUESTAS}/{cuerpo['creadas'][0]}/autorizar")).status_code == 403
+    assert (await control.post(f"{PROPUESTAS}/{cuerpo['creadas'][0]}/autorizar")).json() == {"version": 1}
+    assert (await costos.post(f"{RUTA}/BA-9/propuestas/escalones-nuevos", json=lote)).status_code == 404
+    assert (await costos.post(f"{RUTA}/BA-1/propuestas/escalones-nuevos", json={"escalones": []})).status_code == 422

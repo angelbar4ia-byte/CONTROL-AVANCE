@@ -55,11 +55,13 @@ from obractrl.domain.cuantificacion.receta_acero import (
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
+    "ALAMBRE_KG_POR_KG_POR_DEFECTO",
     "CLAVE_ELEMENTO",
     "ESCALONES_DE_CATALOGO",
     "GANCHOS_POR_BASTON_POR_DEFECTO",
     "GANCHO_DIAMETROS_POR_DEFECTO",
     "PENDIENTES",
+    "UMBRAL_DE_TRASLAPE_M",
     "VARILLAS",
     "ElementoDeBastonNoEncontrado",
     "EntradaDeBaston",
@@ -69,6 +71,7 @@ __all__ = [
     "concepto_nuevo_de",
     "definicion_de",
     "escalon_para",
+    "escalones_nuevos_de",
     "gancho_de",
     "propuestas_de_actualizacion_de_apu",
 ]
@@ -88,6 +91,11 @@ VARILLAS: dict[int, tuple[str, str]] = {
 
 CLAVE_ALAMBRE = "ACE-00001"
 
+UMBRAL_DE_TRASLAPE_M = 6.0
+"""E2: el módulo de corte más largo es de 6 m; un bastón (con ganchos y puntas) que pasa de 6 m se corta en piezas con traslape."""
+ALAMBRE_KG_POR_KG_POR_DEFECTO = 0.05
+"""E4: kg de alambre recocido de amarre por kg de acero del bastón. Defecto editable y conservador (alto): los escalones del catálogo de
+varilla 3/8 traen entre 4 % y 7 % (alambre del ACE-00001 sobre la varilla de ACR-00001); el valor real lo confirma el estructurista."""
 GANCHO_DIAMETROS_POR_DEFECTO = 12.0
 """Longitud del gancho en diámetros de varilla: el «gancho de 12 diámetros» de `drivers.py` (`puntas_superior_diametros`). El mockup no trae
 una tabla por diámetro (Q28/Q60 siguen abiertas): es un parámetro explícito, por confirmar con el estructurista."""
@@ -158,16 +166,16 @@ PENDIENTES: tuple[dict[str, str], ...] = (
     },
     {
         "clave": "E2",
-        "texto": "PENDIENTE (no construido): traslape de 40 diámetros entre piezas de un bastón de más de 6 m (respuesta del usuario: sí).",
+        "texto": "Hecho: traslape de 40 diámetros entre las piezas de un bastón de más de 6 m (el módulo más largo), sumado a la cantidad, desglosado en `traslape` y avisado. Por confirmar: el largo comercial de la varilla se toma de 12 m (hoy); si la varilla comercial es de 6 m, el traslape aplicaría también a bastones de 6 a 12 m.",
     },
     {
         "clave": "E3",
-        "texto": "PENDIENTE (no construido): escalones nuevos (largos como 1.35 o 7 m, separación de 30 cm, varillas de 1/2 a 3/4) como "
-        "propuesta, y que Costos defina el precio. Hoy se avisa y se propone el concepto nuevo provisional, sin precio.",
+        "texto": "Hecho: los escalones nuevos (largos de tramo recto como 1.35 o 7 m, separación de 30 cm, varillas de 1/2 a 3/4) se proponen "
+        "en lote como conceptos nuevos provisionales (clave AUX-B…), sin precio ni destajo, a autorizar por Control de obra. Pendiente: que Costos defina el precio y los largos que se quieren.",
     },
     {
         "clave": "E4",
-        "texto": "PENDIENTE (no construido): alambre de amarre de los bastones (respuesta del usuario: sí, después de definir la fórmula).",
+        "texto": "Hecho: alambre recocido de amarre (ACE-00001) por fórmula editable: kg de acero del bastón × 0.05 kg de alambre por kg de acero (defecto conservador). Pregunta abierta: ¿qué factor usa el estructurista, o es por cruce o traslape?",
     },
 )
 
@@ -224,6 +232,8 @@ class EntradaDeBaston:
     """Falta que se acepta sin pasar al corte siguiente. Es el driver `tolerancia_corte_cm`."""
     max_piezas_corte: int = 3
     """Máximo de piezas por bastón largo. Es el driver `max_piezas_corte`."""
+    alambre_kg_por_kg: float = ALAMBRE_KG_POR_KG_POR_DEFECTO
+    """E4: kg de alambre recocido de amarre por kg de acero del bastón (fórmula editable)."""
 
 
 def _validar(i: EntradaDeBaston) -> None:
@@ -249,6 +259,8 @@ def _validar(i: EntradaDeBaston) -> None:
         raise ErrorDeBaston("La tolerancia de corte va de 0 a 200 cm.")
     if not (1 <= i.max_piezas_corte <= 12):
         raise ErrorDeBaston("El máximo de piezas por corte va de 1 a 12.")
+    if not (0 <= i.alambre_kg_por_kg <= 0.3):
+        raise ErrorDeBaston("El alambre de amarre va de 0 a 0.30 kg por kg de acero.")
 
 
 def gancho_de(i: EntradaDeBaston) -> dict[str, Any]:
@@ -267,6 +279,48 @@ def gancho_de(i: EntradaDeBaston) -> dict[str, Any]:
         "total_por_baston_cm": round(total_cm, 6),
         "origen": origen,
         "formula": "recto = largo capturado − ganchos × longitud del gancho; corte = largo capturado + puntas (el largo ya incluye los ganchos)",
+    }
+
+
+def _traslape_de(i: EntradaDeBaston, ajustado: Mapping[str, Any]) -> dict[str, Any]:
+    """E2: el traslape entre las piezas de un bastón que pasa de 6 m. Ya está sumado a la cantidad (el corte ajustado lo trae); aquí se desglosa."""
+    c = ajustado["corte"]
+    piezas = int(c["piezas_por_baston"])
+    traslapes = max(0, piezas - 1)
+    cada_m = i.traslape_diametros * diametro_de_varilla_m(i.varilla_numero)
+    por_baston_m = traslapes * cada_m
+    total_m = por_baston_m * ajustado["bastones"]
+    return {
+        "aplica": traslapes > 0,
+        "umbral_m": UMBRAL_DE_TRASLAPE_M,
+        "diametros": i.traslape_diametros,
+        "cada_cm": round(cada_m * 100, 6),
+        "traslapes_por_baston": traslapes,
+        "por_baston_m": round(por_baston_m, 6),
+        "total_m": round(total_m, 6),
+        "kg": round(total_m * PESO_VARILLA_KG_M[i.varilla_numero], 6),
+        "formula": "traslapes por bastón = piezas − 1; cada traslape = diámetros × diámetro de la varilla; total = traslapes × cada traslape × bastones; ya está sumado a la cantidad",
+    }
+
+
+def _alambre_de(i: EntradaDeBaston, ajustado: Mapping[str, Any], eleccion: Mapping[str, Any]) -> dict[str, Any]:
+    """E4: alambre recocido de amarre por fórmula editable: kg de alambre = kg de acero del bastón × factor. Usa el insumo ACE-00001 del
+    catálogo. No se cuenta aparte el acero de trabes ni de columnas: solo el de los bastones de este trazo."""
+    kg_acero = float(ajustado["kg"])
+    kg = kg_acero * i.alambre_kg_por_kg
+    e = eleccion["escalon"]
+    return {
+        "clave": CLAVE_ALAMBRE,
+        "nombre": "ALAMBRE RECOCIDO",
+        "unidad": "kg",
+        "factor_kg_por_kg": i.alambre_kg_por_kg,
+        "kg_acero": round(kg_acero, 6),
+        "kg": round(kg, 6),
+        "por_metro_de_trazo_kg": round(kg / i.trazo_m, 6),
+        "catalogo_por_metro_kg": e[4] if e is not None else None,
+        "origen": "valor por defecto conservador, editable" if i.alambre_kg_por_kg == ALAMBRE_KG_POR_KG_POR_DEFECTO else "capturado",
+        "formula": "alambre (kg) = kg de acero del bastón (con traslape) × factor (kg de alambre por kg de acero)",
+        "pregunta": "¿Cuántos kg de alambre recocido por kg de acero (o por amarre) usa el estructurista? Defecto 0.05, por confirmar.",
     }
 
 
@@ -457,6 +511,7 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
     gancho = gancho_de(i)
     gancho_m = gancho["total_por_baston_cm"] / 100
     ajustado = _plan_ajustado(i, n, peso, gancho_m)
+    traslape = _traslape_de(i, ajustado)
     exacto = _plan_exacto(i, n, peso, gancho_m)
     recto_cm = _recto_cm(i, gancho["total_por_baston_cm"])
     eleccion = escalon_para(i.varilla_numero, recto_cm, i.sep_cm)
@@ -467,6 +522,12 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
         avisos.append(
             f"El bastón de {i.largo_cm / 100:.2f} m no cabe en un solo módulo: se corta en {c['piezas_por_baston']} piezas de "
             f"{c['modulo_m']:g} m con traslape de {c['traslape_m']:.2f} m."
+        )
+    if traslape["aplica"]:
+        avisos.append(
+            f"E2: el bastón de {c['necesario_m']:.2f} m pasa de {UMBRAL_DE_TRASLAPE_M:g} m: lleva {traslape['traslapes_por_baston']} traslape(s) de "
+            f"{traslape['diametros']:g} diámetros ({traslape['cada_cm']:.2f} cm cada uno), {traslape['por_baston_m']:.2f} m por bastón; se suman "
+            f"{traslape['total_m']:.2f} m ({traslape['kg']:.2f} kg) a la cantidad de {n} bastones."
         )
     if gancho["total_por_baston_cm"] > 0 and i.largo_cm <= gancho["total_por_baston_cm"] + 1e-9:
         avisos.append(
@@ -493,6 +554,11 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
             f"Falta el escalón en el catálogo: se propone el concepto nuevo {concepto['clave']} (clave provisional, sin precio ni destajo), "
             "pendiente de autorizar por Control de obra."
         )
+    alambre = _alambre_de(i, ajustado, eleccion)
+    avisos.append(
+        f"E4: alambre recocido de amarre por fórmula: {alambre['kg_acero']:.2f} kg de acero × {i.alambre_kg_por_kg:g} = {alambre['kg']:.2f} kg "
+        f"({alambre['origen']}; por confirmar con el estructurista)."
+    )
     avisos.append("Pago por pieza (Q28): el catálogo paga el bastón por metro de trazo; el cálculo da piezas, varillas y kg.")
     por_metro = ajustado["_por_metro"]
     ajustado.pop("_por_metro")
@@ -514,11 +580,14 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
             "traslape_diametros": i.traslape_diametros,
             "tolerancia_corte_cm": i.tolerancia_corte_cm,
             "max_piezas_corte": float(i.max_piezas_corte),
+            "alambre_kg_por_kg": i.alambre_kg_por_kg,
         },
         "bastones_por_metro": 100 / i.sep_cm,
         "gancho": gancho,
         "ajustado": ajustado,
         "exacto": exacto,
+        "traslape": traslape,
+        "alambre": alambre,
         "varillas_por_metro": por_metro,
         "pago": {
             "modo": "pieza",
@@ -554,6 +623,7 @@ def definicion_de(clave: str) -> dict[str, Any]:
             "ganchos": GANCHOS_POR_BASTON_POR_DEFECTO,
             "gancho_diametros": GANCHO_DIAMETROS_POR_DEFECTO,
             "traslape_diametros": 40.0,
+            "alambre_kg_por_kg": ALAMBRE_KG_POR_KG_POR_DEFECTO,
             "trazo_m": 1.0,
         },
         "varillas": [
@@ -602,30 +672,51 @@ def categorias_de_biblioteca() -> tuple[dict[str, Any], ...]:
 # --- Propuestas ------------------------------------------------------------------------------------------------------------------
 
 
+def _propuesta_de_concepto(r: Mapping[str, Any], clave: str, descripcion: str) -> dict[str, Any]:
+    return {
+        "elemento_clave": CLAVE_ELEMENTO,
+        "concepto_clave": clave,
+        "clase": "concepto_nuevo",
+        "resumen": f"Concepto nuevo {clave} (clave provisional): {descripcion}, por metro de trazo, sin destajo ni precio",
+        "detalle": {
+            "descripcion": descripcion,
+            "unidad": "ml",
+            "clave_provisional": True,
+            "insumos": {r["varilla"]["clave"]: round(r["varillas_por_metro"], 6)},
+            "motivos": [
+                "Q27/Q30: el catálogo no trae este escalón de bastón; queda como concepto nuevo propuesto, pendiente de autorizar por Control de obra.",
+                "Q28/E1: corte ajustado a módulos con el gancho incluido en la longitud de corte; el alambre de amarre (E4) se calcula por fórmula aparte, no como insumo del concepto.",
+                "Sin destajo: pendiente de definir por Costos. Sin precio.",
+            ],
+            "cambios": [],
+        },
+    }
+
+
 def concepto_nuevo_de(i: EntradaDeBaston) -> dict[str, Any]:
     """El concepto nuevo de un escalón que el catálogo no trae (clave provisional, sin destajo ni precio)."""
     r = calcular_baston(i)
     c = r["concepto"]
     if c["estado"] != "propuesto":
         raise ErrorDeBaston(f"El catálogo ya trae el escalón {c['clave']}: no hace falta un concepto nuevo.")
-    return {
-        "elemento_clave": CLAVE_ELEMENTO,
-        "concepto_clave": c["clave"],
-        "clase": "concepto_nuevo",
-        "resumen": f"Concepto nuevo {c['clave']} (clave provisional): {c['descripcion']}, por metro de trazo, sin destajo ni precio",
-        "detalle": {
-            "descripcion": c["descripcion"],
-            "unidad": "ml",
-            "clave_provisional": True,
-            "insumos": {r["varilla"]["clave"]: round(r["varillas_por_metro"], 6)},
-            "motivos": [
-                "Q27/Q30: el catálogo no trae este escalón de bastón; queda como concepto nuevo propuesto, pendiente de autorizar por Control de obra.",
-                "Q28/E1: corte ajustado a módulos con el gancho incluido en la longitud de corte; el alambre de amarre no se calcula.",
-                "Sin destajo: pendiente de definir por Costos. Sin precio.",
-            ],
-            "cambios": [],
-        },
-    }
+    return _propuesta_de_concepto(r, c["clave"], c["descripcion"])
+
+
+def escalones_nuevos_de(especificaciones: list[tuple[int, float, float]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """E3: los conceptos nuevos de varios escalones a la vez. Cada especificación es (varilla, largo del tramo RECTO en cm, separación en cm).
+    Devuelve (propuestas, ya_en_catalogo): un escalón que el catálogo ya trae con ese largo exacto no se propone. Si el catálogo solo trae uno
+    más largo (se pagaría de más), sí se propone el escalón del largo exacto. Sin precio ni destajo; claves provisionales."""
+    propuestas: dict[str, dict[str, Any]] = {}
+    en_catalogo: list[str] = []
+    for numero, recto_cm, sep_cm in especificaciones:
+        r = calcular_baston(EntradaDeBaston(varilla_numero=numero, sep_cm=sep_cm, largo_cm=recto_cm, ganchos=0))
+        if r["escalon"] == "exacto":
+            en_catalogo.append(r["concepto"]["clave"])
+            continue
+        clave = clave_provisional(numero, recto_cm, sep_cm)
+        if clave not in propuestas:
+            propuestas[clave] = _propuesta_de_concepto(r, clave, _descripcion_de(numero, recto_cm, sep_cm))
+    return list(propuestas.values()), en_catalogo
 
 
 def propuestas_de_actualizacion_de_apu(calculo: Mapping[str, Any]) -> list[dict[str, Any]]:

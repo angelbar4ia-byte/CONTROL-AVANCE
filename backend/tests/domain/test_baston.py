@@ -19,6 +19,7 @@ from obractrl.domain.cuantificacion.baston import (
     concepto_nuevo_de,
     definicion_de,
     escalon_para,
+    escalones_nuevos_de,
     propuestas_de_actualizacion_de_apu,
 )
 from obractrl.domain.cuantificacion.biblioteca_de_elementos import (
@@ -221,3 +222,48 @@ def test_la_ficha_y_la_biblioteca() -> None:
     sub = next(s for c in BIBLIOTECA if c["clave"] == "aceros" for s in c["subcategorias"])
     assert [e["clave"] for e in sub["elementos"]] == ["BA-1"] and sub["elementos"][0]["tipo"] == "baston"
     assert elemento_de_la_biblioteca("BA-1") is None  # su ficha es propia, como la del tabique
+
+
+def test_e2_el_traslape_de_un_baston_de_mas_de_6_m_se_desglosa_y_se_avisa() -> None:
+    r = _calc(largo_cm=700, sep_cm=40, trazo_m=4)
+    t = r["traslape"]
+    assert t["aplica"] and t["traslapes_por_baston"] == 1 and t["diametros"] == 40
+    assert t["cada_cm"] == pytest.approx(38.1) and t["total_m"] == pytest.approx(0.381 * 11)
+    assert t["kg"] == pytest.approx(t["total_m"] * 0.559, rel=1e-2)
+    assert any(a.startswith("E2:") and "6 m" in a for a in r["avisos"])
+
+
+def test_e2_un_baston_de_6_m_o_menos_no_lleva_traslape_y_nada_cambia() -> None:
+    r = _calc(largo_cm=600)
+    assert not r["traslape"]["aplica"] and r["traslape"]["total_m"] == 0
+    assert not any(a.startswith("E2:") for a in r["avisos"])
+    assert r["ajustado"]["corte"]["piezas_por_baston"] == 1
+
+
+def test_e4_el_alambre_es_kg_de_acero_por_el_factor_y_es_editable() -> None:
+    r = _calc(largo_cm=142.86, trazo_m=4)
+    a = r["alambre"]
+    assert a["clave"] == "ACE-00001" and a["factor_kg_por_kg"] == 0.05 and a["origen"].startswith("valor por defecto")
+    assert a["kg"] == pytest.approx(r["ajustado"]["kg"] * 0.05) and a["por_metro_de_trazo_kg"] == pytest.approx(a["kg"] / 4)
+    assert a["catalogo_por_metro_kg"] == pytest.approx(0.164724)
+    b = _calc(largo_cm=142.86, trazo_m=4, alambre_kg_por_kg=0.02)["alambre"]
+    assert b["kg"] == pytest.approx(a["kg"] * 0.4) and b["origen"] == "capturado"
+    assert _calc(alambre_kg_por_kg=0)["alambre"]["kg"] == 0
+    with pytest.raises(ErrorDeBaston):
+        _calc(alambre_kg_por_kg=0.5)
+
+
+def test_e4_la_conciliacion_existente_no_cambia() -> None:
+    (bloque,) = _calc(largo_cm=142.86)["conciliacion"]
+    assert next(f for f in bloque["filas"] if f["clave"] == "ACE-00001")["marca"] == "solo_catalogo"
+
+
+def test_e3_los_escalones_nuevos_se_proponen_en_lote_sin_repetir_ni_proponer_los_del_catalogo() -> None:
+    propuestas, en_catalogo = escalones_nuevos_de(
+        [(3, 135, 25), (3, 135, 25), (3, 700, 30), (4, 120, 25), (3, 120, 25), (3, 85, 20)]
+    )
+    claves = [p["concepto_clave"] for p in propuestas]
+    assert sorted(claves) == ["AUX-B3-135-25", "AUX-B3-700-30", "AUX-B4-120-25"]
+    assert "AUX-02010" in en_catalogo and "AUX-02110" in en_catalogo
+    for p in propuestas:
+        assert p["clase"] == "concepto_nuevo" and p["detalle"]["clave_provisional"] and "precio" not in p["detalle"]

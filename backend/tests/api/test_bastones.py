@@ -64,3 +64,14 @@ def test_la_biblioteca_lista_el_baston_y_su_ficha_es_aparte(cliente: TestClient)
     categorias = {c["clave"]: c for c in cliente.get("/biblioteca-de-elementos").json()}
     assert "aceros" in categorias
     assert cliente.get("/biblioteca-de-elementos/BA-1").status_code == 404
+
+
+def test_e2_e4_el_calculo_trae_traslape_y_alambre(cliente: TestClient) -> None:
+    c = cliente.post(f"{RUTA}/BA-1/calcular", json={"largo_cm": 700, "sep_cm": 40, "trazo_m": 4}).json()
+    assert c["traslape"]["aplica"] is True and c["traslape"]["traslapes_por_baston"] == 1 and any(a.startswith("E2:") for a in c["avisos"])
+    assert c["alambre"]["clave"] == "ACE-00001" and c["alambre"]["factor_kg_por_kg"] == 0.05
+    c2 = cliente.post(f"{RUTA}/BA-1/calcular", json={"largo_cm": 700, "sep_cm": 40, "trazo_m": 4, "alambre_kg_por_kg": 0.02}).json()
+    assert c2["alambre"]["kg"] == pytest.approx(c["alambre"]["kg"] * 0.4) and c2["parametros"]["alambre_kg_por_kg"] == 0.02
+    assert cliente.post(f"{RUTA}/BA-1/calcular", json={"alambre_kg_por_kg": 1}).status_code == 422
+    assert cliente.post(f"{RUTA}/BA-1/calcular", json={"largo_cm": 120}).json()["traslape"]["aplica"] is False
+    assert cliente.get(f"{RUTA}/BA-1").json()["parametros_por_defecto"]["alambre_kg_por_kg"] == 0.05
