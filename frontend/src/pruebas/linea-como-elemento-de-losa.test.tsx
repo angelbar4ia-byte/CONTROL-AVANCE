@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   agregar: vi.fn(),
   agregarEscalera: vi.fn(),
   agregarCimiento: vi.fn(),
+  agregarMuroDeConcreto: vi.fn(),
   zonas: { current: undefined as unknown },
 }));
 
@@ -33,6 +34,9 @@ vi.mock('@/api/generado/losas/losas', () => ({
 }));
 vi.mock('@/api/generado/cimientos/cimientos', () => ({
   useAgregarCimientoApiV1ZonasDeLosaZonaIdCimientosPost: () => ({ mutateAsync: m.agregarCimiento, isPending: false }),
+}));
+vi.mock('@/api/generado/muros-de-concreto/muros-de-concreto', () => ({
+  useAgregarMuroDeConcretoApiV1ZonasDeLosaZonaIdMurosDeConcretoPost: () => ({ mutateAsync: m.agregarMuroDeConcreto, isPending: false }),
 }));
 vi.mock('@/api/generado/escaleras/escaleras', () => ({
   useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost: () => ({ mutateAsync: m.agregarEscalera, isPending: false }),
@@ -66,6 +70,8 @@ beforeEach(() => {
   m.agregar.mockResolvedValue({});
   m.agregarCimiento.mockReset();
   m.agregarCimiento.mockResolvedValue({});
+  m.agregarMuroDeConcreto.mockReset();
+  m.agregarMuroDeConcreto.mockResolvedValue({});
   m.agregarEscalera.mockReset();
   m.agregarEscalera.mockResolvedValue({});
   m.zonas.current = ZONAS;
@@ -134,6 +140,23 @@ describe('Una línea como elemento de la losa', () => {
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('se contaría dos veces')));
   });
 
+  it('la misma línea puede ser un muro de concreto: manda la línea y el espesor es opcional (vacío = 12 cm)', async () => {
+    const { onCambio, onError } = pintar(true);
+    expect(screen.getByTestId('muro-de-concreto-de-la-linea')).toHaveTextContent('Una línea mide un solo muro de concreto');
+    fireEvent.change(screen.getByLabelText('Zona del muro de concreto de la línea'), { target: { value: 'z2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir un muro de concreto con esta línea' }));
+    await waitFor(() => expect(m.agregarMuroDeConcreto).toHaveBeenCalledWith({ zonaId: 'z2', data: { trazo_id: 't1' } }));
+    await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Muro de concreto agregado a «Entrepiso 4.20»')));
+    fireEvent.change(screen.getByLabelText('Espesor del muro de concreto de la línea'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir un muro de concreto con esta línea' }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('de 8 a 100 cm')));
+    fireEvent.change(screen.getByLabelText('Espesor del muro de concreto de la línea'), { target: { value: '20' } });
+    m.agregarMuroDeConcreto.mockRejectedValue(new Error('Esa línea ya mide otro muro de concreto: se contaría dos veces.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Medir un muro de concreto con esta línea' }));
+    await waitFor(() => expect(m.agregarMuroDeConcreto).toHaveBeenLastCalledWith({ zonaId: 'z2', data: { trazo_id: 't1', espesor_cm: 20 } }));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('ya mide otro muro de concreto')));
+  });
+
   it('si la línea ya es el recorrido de otra escalera el error se avisa', async () => {
     m.agregarEscalera.mockRejectedValue(new Error('Esa línea ya da el recorrido de otra escalera: se contaría dos veces.'));
     const { onError } = pintar(true);
@@ -146,6 +169,7 @@ describe('Una línea como elemento de la losa', () => {
     expect(screen.queryByTestId('elemento-de-losa-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('escalera-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('cimiento-de-la-linea')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('muro-de-concreto-de-la-linea')).not.toBeInTheDocument();
   });
 
   it('sin zonas en el plano no hay nada que medir', () => {
