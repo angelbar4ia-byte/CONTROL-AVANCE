@@ -240,9 +240,7 @@ def _validar(i: EntradaDeBaston) -> None:
     if not (0 < i.trazo_m <= 1_000_000):
         raise ErrorDeBaston("La longitud de trazo debe ser mayor que cero.")
     if i.varilla_numero not in VARILLAS:
-        raise ErrorDeBaston(
-            f"La varilla es una de {', '.join(f'no. {n} ({v[1]})' for n, v in VARILLAS.items())}."
-        )
+        raise ErrorDeBaston(f"La varilla es una de {', '.join(f'no. {n} ({v[1]})' for n, v in VARILLAS.items())}.")
     if not (5 <= i.sep_cm <= 200):
         raise ErrorDeBaston("La separación va de 5 a 200 cm.")
     if not (10 <= i.largo_cm <= 3000):
@@ -271,10 +269,7 @@ def gancho_de(i: EntradaDeBaston) -> dict[str, Any]:
     if i.gancho_cm is not None:
         cada_cm, origen = i.gancho_cm, "gancho_cm capturado"
     else:
-        cada_cm, origen = (
-            i.gancho_diametros * diametro_cm,
-            f"{i.gancho_diametros:g} diámetros × {diametro_cm:.4f} cm de diámetro de la varilla",
-        )
+        cada_cm, origen = i.gancho_diametros * diametro_cm, f"{i.gancho_diametros:g} diámetros × {diametro_cm:.4f} cm de diámetro de la varilla"
     total_cm = i.ganchos * cada_cm
     return {
         "ganchos": i.ganchos,
@@ -308,16 +303,12 @@ def _traslape_de(i: EntradaDeBaston, ajustado: Mapping[str, Any]) -> dict[str, A
     }
 
 
-def _alambre_de(
-    i: EntradaDeBaston, ajustado: Mapping[str, Any], eleccion: Mapping[str, Any]
-) -> dict[str, Any]:
+def _alambre_de(i: EntradaDeBaston, ajustado: Mapping[str, Any], eleccion: Mapping[str, Any]) -> dict[str, Any]:
     """E4: alambre recocido de amarre por fórmula editable: kg de alambre = kg de acero del bastón × factor. Usa el insumo ACE-00001 del
     catálogo. No se cuenta aparte el acero de trabes ni de columnas: solo el de los bastones de este trazo."""
     kg_acero = float(ajustado["kg"])
     kg = kg_acero * i.alambre_kg_por_kg
-    por_metro = kg / i.trazo_m
     e = eleccion["escalon"]
-    catalogo = e[4] if e is not None else None
     return {
         "clave": CLAVE_ALAMBRE,
         "nombre": "ALAMBRE RECOCIDO",
@@ -325,11 +316,9 @@ def _alambre_de(
         "factor_kg_por_kg": i.alambre_kg_por_kg,
         "kg_acero": round(kg_acero, 6),
         "kg": round(kg, 6),
-        "por_metro_de_trazo_kg": round(por_metro, 6),
-        "catalogo_por_metro_kg": catalogo,
-        "origen": "valor por defecto conservador, editable"
-        if i.alambre_kg_por_kg == ALAMBRE_KG_POR_KG_POR_DEFECTO
-        else "capturado",
+        "por_metro_de_trazo_kg": round(kg / i.trazo_m, 6),
+        "catalogo_por_metro_kg": e[4] if e is not None else None,
+        "origen": "valor por defecto conservador, editable" if i.alambre_kg_por_kg == ALAMBRE_KG_POR_KG_POR_DEFECTO else "capturado",
         "formula": "alambre (kg) = kg de acero del bastón (con traslape) × factor (kg de alambre por kg de acero)",
         "pregunta": "¿Cuántos kg de alambre recocido por kg de acero (o por amarre) usa el estructurista? Defecto 0.05, por confirmar.",
     }
@@ -343,27 +332,17 @@ def _por_varilla(modulo_m: float) -> int:
     return max(1, math.floor(LARGO_DE_VARILLA_M / modulo_m + _EPS))
 
 
-def _plan_ajustado(
-    i: EntradaDeBaston, n_bastones: int, peso: float, gancho_m: float
-) -> dict[str, Any]:
+def _plan_ajustado(i: EntradaDeBaston, n_bastones: int, peso: float, gancho_m: float) -> dict[str, Any]:
     d = DriversDeReceta(
-        traslape_varilla_diametros=i.traslape_diametros,
-        tolerancia_corte_cm=i.tolerancia_corte_cm,
-        max_piezas_corte=i.max_piezas_corte,
+        traslape_varilla_diametros=i.traslape_diametros, tolerancia_corte_cm=i.tolerancia_corte_cm, max_piezas_corte=i.max_piezas_corte
     )
     traslape_m = i.traslape_diametros * diametro_de_varilla_m(i.varilla_numero)
     try:
-        c = corte_de(
-            i.largo_cm / 100, LARGO_DE_VARILLA_M, traslape_m, i.puntas_cm / 100, d
-        )
-    except (
-        ErrorDeRecetaAcero
-    ) as e:  # pragma: no cover - los módulos siempre caben en la varilla de 12 m
+        c = corte_de(i.largo_cm / 100, LARGO_DE_VARILLA_M, traslape_m, i.puntas_cm / 100, d)
+    except ErrorDeRecetaAcero as e:  # pragma: no cover - los módulos siempre caben en la varilla de 12 m
         raise ErrorDeBaston(str(e)) from e
     if not c.cubre_completo:
-        raise ErrorDeBaston(
-            "El bastón es demasiado largo: ni 12 piezas de 6 m con su traslape alcanzan."
-        )
+        raise ErrorDeBaston("El bastón es demasiado largo: ni 12 piezas de 6 m con su traslape alcanzan.")
     piezas = n_bastones * c.n
     barras = _techo(piezas / _por_varilla(c.modulo_m))
     material = piezas * c.modulo_m
@@ -377,9 +356,7 @@ def _plan_ajustado(
             "gancho_m": gancho_m,
             "recto_m": round(max(0.0, i.largo_cm / 100 - gancho_m), 6),
             "necesario_m": c.necesario_m,
-            "sobrante_por_baston_m": round(
-                max(0.0, c.total_m - c.traslapes_m - c.necesario_m), 6
-            ),
+            "sobrante_por_baston_m": round(max(0.0, c.total_m - c.traslapes_m - c.necesario_m), 6),
             "piezas_por_varilla": _por_varilla(c.modulo_m),
             "excede_maximo": c.excede_maximo,
         },
@@ -392,14 +369,10 @@ def _plan_ajustado(
     }
 
 
-def _plan_exacto(
-    i: EntradaDeBaston, n_bastones: int, peso: float, gancho_m: float
-) -> dict[str, Any]:
+def _plan_exacto(i: EntradaDeBaston, n_bastones: int, peso: float, gancho_m: float) -> dict[str, Any]:
     """La referencia del mockup: cada bastón se corta de su largo exacto (el largo capturado, que ya incluye los ganchos, más las puntas); sin módulos."""
     traslape_m = i.traslape_diametros * diametro_de_varilla_m(i.varilla_numero)
-    necesario = (
-        i.largo_cm / 100 + i.puntas_cm / 100
-    )  # el largo capturado ya incluye los ganchos
+    necesario = i.largo_cm / 100 + i.puntas_cm / 100  # el largo capturado ya incluye los ganchos
     if necesario <= LARGO_DE_VARILLA_M + _EPS:
         por_varilla = max(1, math.floor(LARGO_DE_VARILLA_M / necesario + _EPS))
         barras = _techo(n_bastones / por_varilla)
@@ -409,11 +382,7 @@ def _plan_exacto(
         piezas = _techo((necesario - traslape_m) / (LARGO_DE_VARILLA_M - traslape_m))
         material = n_bastones * (necesario + (piezas - 1) * traslape_m)
         barras = _techo(material / LARGO_DE_VARILLA_M)
-        por_metro = (
-            (100 / i.sep_cm)
-            * (necesario + (piezas - 1) * traslape_m)
-            / LARGO_DE_VARILLA_M
-        )
+        por_metro = (100 / i.sep_cm) * (necesario + (piezas - 1) * traslape_m) / LARGO_DE_VARILLA_M
     return {
         "bastones": n_bastones,
         "varillas": barras,
@@ -443,10 +412,7 @@ def escalon_para(numero: int, largo_cm: float, sep_cm: float) -> dict[str, Any]:
             "motivo": f"El catálogo solo trae bastones de varilla 3/8, no de {nombre}.",
             "escalon": None,
         }
-    mismos = sorted(
-        (e for e in ESCALONES_DE_CATALOGO if abs(e[2] - sep_cm) < 1e-6),
-        key=lambda e: e[1],
-    )
+    mismos = sorted((e for e in ESCALONES_DE_CATALOGO if abs(e[2] - sep_cm) < 1e-6), key=lambda e: e[1])
     if not mismos:
         seps = sorted({e[2] for e in ESCALONES_DE_CATALOGO})
         return {
@@ -475,9 +441,7 @@ def escalon_para(numero: int, largo_cm: float, sep_cm: float) -> dict[str, Any]:
     }
 
 
-def _concepto_de(
-    eleccion: dict[str, Any], i: EntradaDeBaston, recto_cm: float
-) -> dict[str, Any]:
+def _concepto_de(eleccion: dict[str, Any], i: EntradaDeBaston, recto_cm: float) -> dict[str, Any]:
     e = eleccion["escalon"]
     if eleccion["estado"] != "sin_escalon" and e is not None:
         return {
@@ -502,9 +466,7 @@ def _concepto_de(
     }
 
 
-def _conciliacion(
-    eleccion: dict[str, Any], i: EntradaDeBaston, por_metro: float, recto_cm: float
-) -> list[dict[str, Any]]:
+def _conciliacion(eleccion: dict[str, Any], i: EntradaDeBaston, por_metro: float, recto_cm: float) -> list[dict[str, Any]]:
     e = eleccion["escalon"]
     if e is None:
         return []
@@ -516,33 +478,22 @@ def _conciliacion(
     r = comparar_con_concepto({clave: por_metro}, composicion)
     return [
         {
-            "concepto": {
-                "clave": e[0],
-                "descripcion": _descripcion_de(3, e[1] * 100, e[2]),
-                "unidad": "ml",
-            },
+            "concepto": {"clave": e[0], "descripcion": _descripcion_de(3, e[1] * 100, e[2]), "unidad": "ml"},
             "sobre": "por metro de trazo",
             "filas": r["filas"],
             "mano_de_obra": r["mano_de_obra"],
             "resumen": r["resumen"],
             "coincide": r["coincide"],
-            "fuente_de_las_filas": [
-                f"ANALISIS_DE_BASICOS_CONCEPTOS:{e[6]}",
-                f"ANALISIS_DE_BASICOS_CONCEPTOS:{e[7]}",
-            ],
+            "fuente_de_las_filas": [f"ANALISIS_DE_BASICOS_CONCEPTOS:{e[6]}", f"ANALISIS_DE_BASICOS_CONCEPTOS:{e[7]}"],
             "avisos": [
                 "El bastón no calcula el alambre recocido de amarre: queda «solo en el catálogo» y no se inventa.",
                 *(
-                    [
-                        "El escalón del catálogo es del bastón recto: el gancho incluido en el corte explica parte de la diferencia de la varilla."
-                    ]
+                    ["El escalón del catálogo es del bastón recto: el gancho incluido en el corte explica parte de la diferencia de la varilla."]
                     if i.ganchos > 0
                     else []
                 ),
                 *(
-                    [
-                        f"El escalón {e[0]} es de {e[1]:.2f} m y el tramo recto del bastón es de {recto_cm / 100:.2f} m: se compara contra el escalón que lo cubre."
-                    ]
+                    [f"El escalón {e[0]} es de {e[1]:.2f} m y el tramo recto del bastón es de {recto_cm / 100:.2f} m: se compara contra el escalón que lo cubre."]
                     if eleccion["estado"] == "mayor"
                     else []
                 ),
@@ -578,10 +529,7 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
             f"{traslape['diametros']:g} diámetros ({traslape['cada_cm']:.2f} cm cada uno), {traslape['por_baston_m']:.2f} m por bastón; se suman "
             f"{traslape['total_m']:.2f} m ({traslape['kg']:.2f} kg) a la cantidad de {n} bastones."
         )
-    if (
-        gancho["total_por_baston_cm"] > 0
-        and i.largo_cm <= gancho["total_por_baston_cm"] + 1e-9
-    ):
+    if gancho["total_por_baston_cm"] > 0 and i.largo_cm <= gancho["total_por_baston_cm"] + 1e-9:
         avisos.append(
             f"El largo capturado ({i.largo_cm:.2f} cm) no alcanza para los ganchos ({gancho['total_por_baston_cm']:.2f} cm): no queda "
             "tramo recto. Captura un largo mayor o quita ganchos."
@@ -593,9 +541,7 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
             "escalón del catálogo. Longitud del gancho por confirmar con el estructurista."
         )
     if c["excede_maximo"]:
-        avisos.append(
-            "El corte pasa del máximo de piezas por corte: revisar el largo del bastón."
-        )
+        avisos.append("El corte pasa del máximo de piezas por corte: revisar el largo del bastón.")
     if ajustado["varillas"] > exacto["varillas"] or ajustado["kg"] > exacto["kg"] + 1e-9:
         avisos.append(
             f"Con el corte ajustado a módulos salen {ajustado['varillas']} varillas y {ajustado['kg']:.2f} kg; con el corte exacto "
@@ -613,9 +559,7 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
         f"E4: alambre recocido de amarre por fórmula: {alambre['kg_acero']:.2f} kg de acero × {i.alambre_kg_por_kg:g} = {alambre['kg']:.2f} kg "
         f"({alambre['origen']}; por confirmar con el estructurista)."
     )
-    avisos.append(
-        "Pago por pieza (Q28): el catálogo paga el bastón por metro de trazo; el cálculo da piezas, varillas y kg."
-    )
+    avisos.append("Pago por pieza (Q28): el catálogo paga el bastón por metro de trazo; el cálculo da piezas, varillas y kg.")
     por_metro = ajustado["_por_metro"]
     ajustado.pop("_por_metro")
     exacto.pop("_por_metro")
@@ -624,13 +568,7 @@ def calcular_baston(i: EntradaDeBaston) -> dict[str, Any]:
         "nombre": f'{NOMBRE_DEL_ELEMENTO} de {nombre}" a cada {i.sep_cm:g} cm',
         "unidad": "ml de trazo",
         "trazo_m": i.trazo_m,
-        "varilla": {
-            "clave": insumo,
-            "numero": i.varilla_numero,
-            "nombre": nombre,
-            "peso_kg_m": peso,
-            "largo_m": LARGO_DE_VARILLA_M,
-        },
+        "varilla": {"clave": insumo, "numero": i.varilla_numero, "nombre": nombre, "peso_kg_m": peso, "largo_m": LARGO_DE_VARILLA_M},
         "parametros": {
             "sep_cm": i.sep_cm,
             "largo_cm": i.largo_cm,
@@ -689,23 +627,11 @@ def definicion_de(clave: str) -> dict[str, Any]:
             "trazo_m": 1.0,
         },
         "varillas": [
-            {
-                "numero": n,
-                "clave": v[0],
-                "nombre": v[1],
-                "peso_kg_m": PESO_VARILLA_KG_M[n],
-            }
-            for n, v in VARILLAS.items()
+            {"numero": n, "clave": v[0], "nombre": v[1], "peso_kg_m": PESO_VARILLA_KG_M[n]} for n, v in VARILLAS.items()
         ],
         "modulos_de_corte_m": [1.0, 1.5, 2.0, 3.0, 4.0, 6.0],
         "escalones": [
-            {
-                "clave": e[0],
-                "largo_m": e[1],
-                "sep_cm": float(e[2]),
-                "varilla_pza_por_ml": e[3],
-                "alambre_kg_por_ml": e[4],
-            }
+            {"clave": e[0], "largo_m": e[1], "sep_cm": float(e[2]), "varilla_pza_por_ml": e[3], "alambre_kg_por_ml": e[4]}
             for e in sorted(ESCALONES_DE_CATALOGO, key=lambda x: (x[2], x[1]))
         ],
         "fuente": "CATALOGO_DE_MATERIALES.csv (Bastones var 3/8, AUX-02xxx) y ANALISIS_DE_BASICOS_CONCEPTOS.csv; módulos de corte de receta_acero",
@@ -746,9 +672,7 @@ def categorias_de_biblioteca() -> tuple[dict[str, Any], ...]:
 # --- Propuestas ------------------------------------------------------------------------------------------------------------------
 
 
-def _propuesta_de_concepto(
-    r: Mapping[str, Any], clave: str, descripcion: str
-) -> dict[str, Any]:
+def _propuesta_de_concepto(r: Mapping[str, Any], clave: str, descripcion: str) -> dict[str, Any]:
     return {
         "elemento_clave": CLAVE_ELEMENTO,
         "concepto_clave": clave,
@@ -774,55 +698,36 @@ def concepto_nuevo_de(i: EntradaDeBaston) -> dict[str, Any]:
     r = calcular_baston(i)
     c = r["concepto"]
     if c["estado"] != "propuesto":
-        raise ErrorDeBaston(
-            f"El catálogo ya trae el escalón {c['clave']}: no hace falta un concepto nuevo."
-        )
+        raise ErrorDeBaston(f"El catálogo ya trae el escalón {c['clave']}: no hace falta un concepto nuevo.")
     return _propuesta_de_concepto(r, c["clave"], c["descripcion"])
 
 
-def escalones_nuevos_de(
-    especificaciones: list[tuple[int, float, float]],
-) -> tuple[list[dict[str, Any]], list[str]]:
+def escalones_nuevos_de(especificaciones: list[tuple[int, float, float]]) -> tuple[list[dict[str, Any]], list[str]]:
     """E3: los conceptos nuevos de varios escalones a la vez. Cada especificación es (varilla, largo del tramo RECTO en cm, separación en cm).
     Devuelve (propuestas, ya_en_catalogo): un escalón que el catálogo ya trae con ese largo exacto no se propone. Si el catálogo solo trae uno
     más largo (se pagaría de más), sí se propone el escalón del largo exacto. Sin precio ni destajo; claves provisionales."""
     propuestas: dict[str, dict[str, Any]] = {}
     en_catalogo: list[str] = []
     for numero, recto_cm, sep_cm in especificaciones:
-        r = calcular_baston(
-            EntradaDeBaston(
-                varilla_numero=numero, sep_cm=sep_cm, largo_cm=recto_cm, ganchos=0
-            )
-        )
+        r = calcular_baston(EntradaDeBaston(varilla_numero=numero, sep_cm=sep_cm, largo_cm=recto_cm, ganchos=0))
         if r["escalon"] == "exacto":
             en_catalogo.append(r["concepto"]["clave"])
             continue
         clave = clave_provisional(numero, recto_cm, sep_cm)
         if clave not in propuestas:
-            propuestas[clave] = _propuesta_de_concepto(
-                r, clave, _descripcion_de(numero, recto_cm, sep_cm)
-            )
+            propuestas[clave] = _propuesta_de_concepto(r, clave, _descripcion_de(numero, recto_cm, sep_cm))
     return list(propuestas.values()), en_catalogo
 
 
-def propuestas_de_actualizacion_de_apu(
-    calculo: Mapping[str, Any],
-) -> list[dict[str, Any]]:
+def propuestas_de_actualizacion_de_apu(calculo: Mapping[str, Any]) -> list[dict[str, Any]]:
     """«Confirmar cálculo → actualizar APU»: una versión propuesta del escalón del catálogo si su varilla por metro difiere del cálculo
     (marca ≈ o ≠). El catálogo no se edita. Sin cambios, no hay propuesta."""
     propuestas: list[dict[str, Any]] = []
     for bloque in calculo["conciliacion"]:
         cambios = [
-            {
-                "insumo": f["clave"],
-                "unidad": f["unidad"],
-                "antes": float(f["catalogo"]),
-                "despues": round(float(f["elemento"]), 6),
-            }
+            {"insumo": f["clave"], "unidad": f["unidad"], "antes": float(f["catalogo"]), "despues": round(float(f["elemento"]), 6)}
             for f in bloque["filas"]
-            if f["marca"] in ("≈", "≠")
-            and f["catalogo"] is not None
-            and f["elemento"] is not None
+            if f["marca"] in ("≈", "≠") and f["catalogo"] is not None and f["elemento"] is not None
         ]
         if not cambios:
             continue
@@ -832,15 +737,10 @@ def propuestas_de_actualizacion_de_apu(
                 "elemento_clave": CLAVE_ELEMENTO,
                 "concepto_clave": concepto,
                 "clase": "version_de_concepto",
-                "resumen": f"Nueva versión de {concepto}: "
-                + "; ".join(
-                    f"{c['insumo']} {c['antes']:g} → {c['despues']:g}" for c in cambios
-                ),
+                "resumen": f"Nueva versión de {concepto}: " + "; ".join(f"{c['insumo']} {c['antes']:g} → {c['despues']:g}" for c in cambios),
                 "detalle": {
                     "cambios": cambios,
-                    "motivos": [
-                        "Confirmar cálculo → actualizar APU: la varilla por metro con el corte ajustado a módulos (Q28)."
-                    ],
+                    "motivos": ["Confirmar cálculo → actualizar APU: la varilla por metro con el corte ajustado a módulos (Q28)."],
                     "hasta_m": None,
                 },
             }
