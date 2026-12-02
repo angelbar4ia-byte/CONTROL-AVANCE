@@ -107,8 +107,9 @@ function CuerpoDeLasInstalaciones({ zona, puedeEditar, puedeProponer = false, es
           {a}
         </p>
       ))}
-      {c?.instalaciones.map((e, i) => (
-        <FilaDeLaInstalacion key={e.id} e={e} fila={filas.find((f) => f.id === e.id)} todas={filas} numero={i + 1} puedeEditar={puedeEditar} espacios={espacios} onCambio={onCambio} onError={onError} />
+      {/* La fila arranca su formulario con lo guardado: hasta que la lista llega no se pinta (si no, guardar borraría las conexiones). */}
+      {c && lista.data && c.instalaciones.map((e, i) => (
+        <FilaDeLaInstalacion key={`${e.id}-${filas.some((f) => f.id === e.id) ? 'con' : 'sin'}`} e={e} fila={filas.find((f) => f.id === e.id)} todas={filas} numero={i + 1} puedeEditar={puedeEditar} espacios={espacios} onCambio={onCambio} onError={onError} />
       ))}
       {c && c.instalaciones.length > 0 && (
         <>
