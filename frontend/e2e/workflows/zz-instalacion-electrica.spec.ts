@@ -1,3 +1,5 @@
+import type { Locator } from '@playwright/test';
+
 import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
 
 /**
@@ -16,6 +18,16 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * Las instalaciones se crean por la API (el punto y la línea del plano se eligen en el visor, que otros specs ya cubren); el spec no crea castillos: el rango 27.0 de `altoPropio` queda
  * reservado para él por si lo hiciera (infraestructura.ts).
  */
+
+/** Abre el panel de la zona; si la zona se vuelve a pintar justo después del clic (carga alta) y lo cierra, lo vuelve a abrir. */
+async function abrirPanel(zonaEl: Locator, nombre: string) {
+  const boton = zonaEl.getByRole('button', { name: `Instalación eléctrica de ${nombre}` });
+  const cuerpo = zonaEl.getByTestId('cuerpo-de-las-instalaciones-electricas');
+  await expect(async () => {
+    if ((await boton.getAttribute('aria-expanded')) !== 'true') await boton.click();
+    await expect(cuerpo).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
 
 const ROLES_E = ['control', 'costos'] as const;
 
@@ -155,7 +167,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
-    await zonaEl.getByRole('button', { name: `Instalación eléctrica de ${nombre}` }).click();
+    await abrirPanel(zonaEl, nombre);
     const panel = zonaEl.getByTestId('instalaciones-electricas-de-la-zona');
     await expect(panel.locator('[data-instalacion-electrica-de-la-zona]')).toHaveCount(5);
     const filaDucto = panel.locator(`[data-instalacion-electrica-de-la-zona="${ducto.id}"]`);
@@ -186,7 +198,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await page.reload();
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const zonaCable = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
-    await zonaCable.getByRole('button', { name: `Instalación eléctrica de ${nombre}` }).click();
+    await abrirPanel(zonaCable, nombre);
     const panelCable = zonaCable.getByTestId('instalaciones-electricas-de-la-zona');
     const filaCable = panelCable.locator(`[data-instalacion-electrica-de-la-zona="${cable.id}"]`);
     await expect(filaCable.getByTestId('recorrido-electrico-resumen')).toContainText('Medido 30.00 m de conductor (15.00 m × 2) − cable de 1 salidas conectadas 12.00 m = exceso 18.00 ml');
@@ -213,7 +225,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await page.reload();
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const zonaFinal = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
-    await zonaFinal.getByRole('button', { name: `Instalación eléctrica de ${nombre}` }).click();
+    await abrirPanel(zonaFinal, nombre);
     const panelFinal = zonaFinal.getByTestId('instalaciones-electricas-de-la-zona');
     await expect(panelFinal.locator(`[data-instalacion-electrica-de-la-zona="${ducto.id}"]`).getByText(/EJ-894 · (autorizado|propuesto, pendiente)/)).toBeVisible();
     await panelFinal.getByRole('button', { name: 'Quitar Recorrido de ducto 5' }).click();
@@ -233,7 +245,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
-    await zonaEl.getByRole('button', { name: `Instalación eléctrica de ${nombre}` }).click();
+    await abrirPanel(zonaEl, nombre);
     const panel = zonaEl.getByTestId('instalaciones-electricas-de-la-zona');
     await expect(panel.locator('[data-instalacion-electrica-de-la-zona]')).toHaveCount(5);
     await expect(panel.getByLabel('Aparato de Salida eléctrica 1')).toBeDisabled();
