@@ -62,11 +62,18 @@ pendientes=0
 
 for f in migrations/*.sql; do
   version="$(basename "$f" .sql)"
-  hash="$(sha256sum "$f" | cut -c1-64)"
+  # La huella se calcula sobre el texto SIN retornos de carro (CR). En Windows
+  # `core.autocrlf=true` entrega los .sql con CRLF y la misma migración daría
+  # otra huella que en Linux/CI: «cambió después de aplicarse» sin que cambiara
+  # una sola letra. Lo ya registrado puede venir de cualquiera de las dos
+  # formas (con CR o sin CR), así que se acepta cualquiera de las dos; lo que se
+  # registra de ahora en adelante es siempre la forma normalizada (sin CR).
+  hash="$(tr -d '\r' < "$f" | sha256sum | cut -c1-64)"
+  hash_con_cr="$(sha256sum "$f" | cut -c1-64)"
   registrado="$(consulta "select hash from app.schema_migrations where version = '$version'")"
 
   if [ -n "$registrado" ]; then
-    if [ "$registrado" != "$hash" ]; then
+    if [ "$registrado" != "$hash" ] && [ "$registrado" != "$hash_con_cr" ]; then
       echo "!! $version cambió después de aplicarse." >&2
       echo "   Una migración aplicada es inmutable: corrige con una nueva." >&2
       exit 1
