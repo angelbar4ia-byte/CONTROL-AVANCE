@@ -13,6 +13,7 @@ const m = vi.hoisted(() => ({
   agregarMuroDeConcreto: vi.fn(),
   agregarZapataCorrida: vi.fn(),
   agregarInstalacion: vi.fn(),
+  agregarElectrica: vi.fn(),
   zonas: { current: undefined as unknown },
 }));
 
@@ -47,6 +48,12 @@ vi.mock('@/api/generado/instalaciones-hidrosanitarias/instalaciones-hidrosanitar
   useAgregarInstalacionApiV1ZonasDeLosaZonaIdInstalacionesHidrosanitariasPost: () => ({ mutateAsync: m.agregarInstalacion, isPending: false }),
   useDefinicionDeLaInstalacionApiV1BibliotecaDeElementosInstalacionHidrosanitariaClaveGet: () => ({
     data: { diametros: ['1/2', '3/4', '1'], aparatos: [], parametros_por_defecto: { diametro: '1/2' } },
+  }),
+}));
+vi.mock('@/api/generado/instalaciones-electricas/instalaciones-electricas', () => ({
+  useAgregarInstalacionElectricaApiV1ZonasDeLosaZonaIdInstalacionesElectricasPost: () => ({ mutateAsync: m.agregarElectrica, isPending: false }),
+  useDefinicionDeLaInstalacionElectricaApiV1BibliotecaDeElementosInstalacionElectricaClaveGet: () => ({
+    data: { aparatos: [], tipos_de_ducto: [{ clave: 'poliducto', diametros: ['1/2', '3/4'] }, { clave: 'poliflex', diametros: ['1/2', '3/4', '1'] }], calibres: ['14', '12', '10', '8'], parametros_por_defecto: { diametro: '1/2', calibre: '14' } },
   }),
 }));
 vi.mock('@/api/generado/escaleras/escaleras', () => ({
@@ -87,6 +94,8 @@ beforeEach(() => {
   m.agregarZapataCorrida.mockResolvedValue({});
   m.agregarInstalacion.mockReset();
   m.agregarInstalacion.mockResolvedValue({});
+  m.agregarElectrica.mockReset();
+  m.agregarElectrica.mockResolvedValue({});
   m.agregarEscalera.mockReset();
   m.agregarEscalera.mockResolvedValue({});
   m.zonas.current = ZONAS;
@@ -211,6 +220,26 @@ describe('Una línea como elemento de la losa', () => {
     await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Recorrido de tubería agregado a «Entrepiso 4.20»')));
   });
 
+  it('la misma línea puede ser el recorrido eléctrico de un ducto con su tipo y diámetro, o de un cableado por calibre', async () => {
+    const { onCambio } = pintar(true);
+    expect(screen.getByTestId('recorrido-electrico-de-la-linea')).toHaveTextContent('solo cuenta el exceso');
+    fireEvent.change(screen.getByLabelText('Zona del recorrido eléctrico de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Tipo de ducto del recorrido de la línea'), { target: { value: 'poliflex' } });
+    fireEvent.change(screen.getByLabelText('Diámetro del recorrido eléctrico de la línea'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir un recorrido eléctrico con esta línea' }));
+    await waitFor(() =>
+      expect(m.agregarElectrica).toHaveBeenCalledWith({ zonaId: 'z2', data: { elemento_clave: 'REC-DUC', trazo_id: 't1', tipo_de_ducto: 'poliflex', diametro: '1' } }),
+    );
+    await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Recorrido de ducto agregado a «Entrepiso 4.20»')));
+    fireEvent.change(screen.getByLabelText('Clase del recorrido eléctrico de la línea'), { target: { value: 'REC-CAB' } });
+    fireEvent.change(screen.getByLabelText('Calibre del recorrido de la línea'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Conductores del recorrido de la línea'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir un recorrido eléctrico con esta línea' }));
+    await waitFor(() =>
+      expect(m.agregarElectrica).toHaveBeenLastCalledWith({ zonaId: 'z2', data: { elemento_clave: 'REC-CAB', trazo_id: 't1', calibre: '12', conductores: 3 } }),
+    );
+  });
+
   it('si la línea ya es el recorrido de otra escalera el error se avisa', async () => {
     m.agregarEscalera.mockRejectedValue(new Error('Esa línea ya da el recorrido de otra escalera: se contaría dos veces.'));
     const { onError } = pintar(true);
@@ -226,6 +255,7 @@ describe('Una línea como elemento de la losa', () => {
     expect(screen.queryByTestId('muro-de-concreto-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('zapata-corrida-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('recorrido-de-tuberia-de-la-linea')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recorrido-electrico-de-la-linea')).not.toBeInTheDocument();
   });
 
   it('sin zonas en el plano no hay nada que medir', () => {
