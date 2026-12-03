@@ -32,24 +32,14 @@ from obractrl.application.puertos.instalacion_hidrosanitaria_de_zona import (
 )
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
+from obractrl.domain.cuantificacion import instalacion_hidrosanitaria
 from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
-    DIAMETROS,
     Conectada,
     EntradaDeRecorrido,
     EntradaDeSalida,
     ErrorDeInstalacion,
-    calcular_recorrido,
-    calcular_salida,
-    concepto_nuevo_de,
-    elemento_de_instalacion,
-    es_recorrido,
-    es_salida,
-    normalizar_recorrido,
-    normalizar_salida,
-    servicio_de,
-    tubo_de_salida,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
@@ -65,22 +55,34 @@ def _numero(valor: Any) -> Any:
 
 
 class GestionarPropuestasDeInstalacion(GestionarPropuestasDeLosa):
-    """Las propuestas de los conceptos nuevos por ml del recorrido (EJ-870…876): el mismo ciclo y la misma tabla que la losa (`propuesta_de_estructura`, 0131)."""
+    """Las propuestas de los conceptos nuevos por ml del recorrido (EJ-870…876): el mismo ciclo y la misma tabla que la losa (`propuesta_de_estructura`, 0131).
+
+    `_d` es el módulo de dominio de la instalación (hidrosanitaria aquí; la de gas lo cambia): mismas funciones, otros aparatos y conceptos.
+    """
+
+    _d: Any = instalacion_hidrosanitaria
+    _NOMBRE = "instalación hidrosanitaria"
+    _RECORRIDOS = "REC-HID, REC-SAN"
 
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
-        if not elemento_de_instalacion(elemento_clave):
-            raise ElementoParametricoNoEncontrado(f"No hay un elemento de instalación hidrosanitaria «{elemento_clave}» en la biblioteca.")
+        if not self._d.elemento_de_instalacion(elemento_clave):
+            raise ElementoParametricoNoEncontrado(f"No hay un elemento de {self._NOMBRE} «{elemento_clave}» en la biblioteca.")
         return list(await self._propuestas.del_elemento(elemento_clave))
 
     async def proponer_conceptos_de_recorrido(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Los conceptos nuevos por ml del recorrido (uno por diámetro; regla F7), con clave provisional, sin destajo ni precio. Idempotente."""
-        if not es_recorrido(elemento_clave):
-            raise ElementoParametricoNoEncontrado(f"«{elemento_clave}» no es un recorrido de tubería de la biblioteca (REC-HID, REC-SAN).")
-        servicio = servicio_de(elemento_clave)
-        return await self.proponer([concepto_nuevo_de(servicio, d) for d in DIAMETROS[servicio]], usuario_id=usuario_id, rol=rol)
+        if not self._d.es_recorrido(elemento_clave):
+            raise ElementoParametricoNoEncontrado(f"«{elemento_clave}» no es un recorrido de tubería de la biblioteca ({self._RECORRIDOS}).")
+        servicio = self._d.servicio_de(elemento_clave)
+        return await self.proponer([self._d.concepto_nuevo_de(servicio, d) for d in self._d.DIAMETROS[servicio]], usuario_id=usuario_id, rol=rol)
 
 
 class GestionarInstalacionesHidrosanitarias:
+    # El módulo de dominio de la instalación: la de gas hereda de esta clase y solo cambia el módulo y su repositorio (0155).
+    _d: Any = instalacion_hidrosanitaria
+    _NOMBRE = "instalación hidrosanitaria"
+    _CLAVES = "SAL-HID, SAL-SAN, REC-HID, REC-SAN"
+
     def __init__(
         self,
         *,
@@ -136,8 +138,8 @@ class GestionarInstalacionesHidrosanitarias:
         variante: str | None = None, con_ranura: bool | None = None, con_mueble: bool | None = None, diametro: str | None = None, servicio_de_agua: str | None = None,
         subida_m: float | None = None, salidas_conectadas: list[UUID] | None = None,
     ) -> dict[str, Any]:
-        if not elemento_de_instalacion(elemento_clave):
-            raise ErrorDeInstalacion(f"«{elemento_clave}» no es un elemento de la instalación hidrosanitaria de la biblioteca (SAL-HID, SAL-SAN, REC-HID, REC-SAN).")
+        if not self._d.elemento_de_instalacion(elemento_clave):
+            raise ErrorDeInstalacion(f"«{elemento_clave}» no es un elemento de la {self._NOMBRE} de la biblioteca ({self._CLAVES}).")
         escala, _, obra_id = await self._escala(zona["plano_id"])
         if espacio_id is not None and not await self._instalaciones.espacio_existe(obra_id, espacio_id):
             raise ErrorDeInstalacion("El espacio no existe en esta obra.")
@@ -152,19 +154,19 @@ class GestionarInstalacionesHidrosanitarias:
         if ya is not None and ya != propio:
             raise ErrorDeInstalacion("Ese trazo ya mide otra salida o recorrido: se contaría dos veces.")
         conectadas = list(dict.fromkeys(salidas_conectadas or []))
-        if es_salida(elemento_clave):
+        if self._d.es_salida(elemento_clave):
             if trazo["tipo"] != "POINT":
                 raise ErrorDeInstalacion("La salida de un aparato se mide con un punto del plano (no una línea ni un polígono).")
             if conectadas:
                 raise ErrorDeInstalacion("Solo un recorrido se conecta a salidas: la salida no lleva salidas conectadas.")
-            p = normalizar_salida(elemento_clave, aparato=aparato or "", variante=variante, con_ranura=con_ranura, con_mueble=con_mueble)
+            p = self._d.normalizar_salida(elemento_clave, aparato=aparato or "", variante=variante, con_ranura=con_ranura, con_mueble=con_mueble)
             datos = {**p, "diametro": None, "servicio_de_agua": None, "subida_m": 0.0}
         else:
             if trazo["tipo"] != "LINESTRING":
                 raise ErrorDeInstalacion("El recorrido de tubería se mide con una línea del plano (no un punto ni un polígono).")
             if _largo_de_linea_m(trazo["geojson"], escala) < 0.001:
                 raise ErrorDeInstalacion("La línea no tiene largo.")
-            p = normalizar_recorrido(elemento_clave, diametro=diametro, servicio_de_agua=servicio_de_agua, subida_m=subida_m)
+            p = self._d.normalizar_recorrido(elemento_clave, diametro=diametro, servicio_de_agua=servicio_de_agua, subida_m=subida_m)
             datos = {"aparato": None, "variante": None, "con_ranura": True, "con_mueble": False, **p}
             await self._validar_conexiones(zona, elemento_clave, conectadas, propio)
         return {"elemento_clave": elemento_clave, "trazo_id": trazo_id, "espacio_id": espacio_id, "salidas_conectadas": conectadas, **datos}
@@ -174,9 +176,9 @@ class GestionarInstalacionesHidrosanitarias:
             s = await self._instalaciones.uno(salida_id)
             if s is None or s["zona_id"] != zona["id"]:
                 raise ErrorDeInstalacion("Una salida conectada no existe en esta zona.")
-            if not es_salida(s["elemento_clave"]):
+            if not self._d.es_salida(s["elemento_clave"]):
                 raise ErrorDeInstalacion("Un recorrido solo se conecta con salidas de aparato.")
-            if servicio_de(s["elemento_clave"]) != servicio_de(elemento_clave):
+            if self._d.servicio_de(s["elemento_clave"]) != self._d.servicio_de(elemento_clave):
                 raise ErrorDeInstalacion("El recorrido y la salida son de instalaciones distintas (hidráulica o sanitaria): se conectan por separado.")
             ocupada = await self._instalaciones.recorrido_de(salida_id)
             if ocupada is not None and ocupada != propio:
@@ -187,7 +189,7 @@ class GestionarInstalacionesHidrosanitarias:
         datos = await self._datos(zona, **campos)
         async with self._uow:
             nueva = await self._instalaciones.agregar(zona_id=zona_id, datos=datos, autor_id=autor_id)
-            if es_recorrido(datos["elemento_clave"]):
+            if self._d.es_recorrido(datos["elemento_clave"]):
                 await self._instalaciones.conectar(nueva, datos["salidas_conectadas"])
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()
@@ -206,16 +208,16 @@ class GestionarInstalacionesHidrosanitarias:
         if espacio_id is CONSERVAR_ESPACIO:
             espacio_id = f.get("espacio_id")
         nueva_clave = campos.get("elemento_clave", f["elemento_clave"])
-        if elemento_de_instalacion(nueva_clave) and es_salida(nueva_clave) != es_salida(f["elemento_clave"]):
+        if self._d.elemento_de_instalacion(nueva_clave) and self._d.es_salida(nueva_clave) != self._d.es_salida(f["elemento_clave"]):
             raise ErrorDeInstalacion("Una salida no se vuelve recorrido ni al revés: quítala y agrega la otra.")
-        cambia_de_servicio = es_salida(f["elemento_clave"]) and elemento_de_instalacion(nueva_clave) and servicio_de(nueva_clave) != servicio_de(f["elemento_clave"])
+        cambia_de_servicio = self._d.es_salida(f["elemento_clave"]) and self._d.elemento_de_instalacion(nueva_clave) and self._d.servicio_de(nueva_clave) != self._d.servicio_de(f["elemento_clave"])
         if cambia_de_servicio and await self._instalaciones.recorrido_de(instalacion_id) is not None:
             raise ErrorDeInstalacion("La salida está conectada a un recorrido: desconéctala antes de cambiarla de instalación.")
         zona = await self._zona(f["zona_id"])
         datos = await self._datos(zona, espacio_id=espacio_id, propio=instalacion_id, **campos)
         async with self._uow:
             await self._instalaciones.actualizar(instalacion_id, datos)
-            if es_recorrido(datos["elemento_clave"]):
+            if self._d.es_recorrido(datos["elemento_clave"]):
                 await self._instalaciones.conectar(instalacion_id, datos["salidas_conectadas"])
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()
@@ -244,8 +246,8 @@ class GestionarInstalacionesHidrosanitarias:
             espacio = str(f["espacio_id"]) if f.get("espacio_id") else None
             item: dict[str, Any] = {"id": f["id"], "elemento_clave": clave, "trazo_id": f["trazo_id"], "espacio_id": f.get("espacio_id"), "longitud_m": None, "error": None, "calculo": None}
             try:
-                if es_salida(clave):
-                    r = calcular_salida(
+                if self._d.es_salida(clave):
+                    r = self._d.calcular_salida(
                         EntradaDeSalida(elemento_clave=clave, aparato=f["aparato"], variante=f.get("variante"), con_ranura=f["con_ranura"], con_mueble=f["con_mueble"], espacio_id=espacio)
                     )
                 else:
@@ -259,11 +261,11 @@ class GestionarInstalacionesHidrosanitarias:
                         conectadas.append(
                             Conectada(
                                 salida_id=str(s["id"]), aparato=s["aparato"], variante=s.get("variante"),
-                                concepto=calcular_salida(EntradaDeSalida(s["elemento_clave"], s["aparato"], s.get("variante")))["salida"]["clave"],
-                                tubo=tuple(tubo_de_salida(s["elemento_clave"], aparato=s["aparato"], variante=s.get("variante"))),
+                                concepto=(self._d.calcular_salida(EntradaDeSalida(s["elemento_clave"], s["aparato"], s.get("variante")))["salida"] or {}).get("clave"),
+                                tubo=tuple(self._d.tubo_de_salida(s["elemento_clave"], aparato=s["aparato"], variante=s.get("variante"))),
                             )
                         )
-                    r = calcular_recorrido(
+                    r = self._d.calcular_recorrido(
                         EntradaDeRecorrido(
                             elemento_clave=clave, largo_m=largo, diametro=f["diametro"], servicio_de_agua=f.get("servicio_de_agua"), subida_m=_numero(f["subida_m"]),
                             conectadas=tuple(conectadas), espacio_id=espacio,
@@ -312,10 +314,10 @@ class GestionarInstalacionesHidrosanitarias:
     async def proponer_conceptos(self, zona_id: UUID, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Propone los conceptos nuevos por ml de los diámetros que los recorridos de la zona usan. Idempotente: lo ya propuesto o autorizado se omite."""
         await self._zona(zona_id)
-        usados = {(servicio_de(f["elemento_clave"]), f["diametro"]) for f in await self._instalaciones.de_la_zona(zona_id) if es_recorrido(f["elemento_clave"])}
+        usados = {(self._d.servicio_de(f["elemento_clave"]), f["diametro"]) for f in await self._instalaciones.de_la_zona(zona_id) if self._d.es_recorrido(f["elemento_clave"])}
         if not usados:
             return {"creadas": [], "omitidas": []}
-        return await self._propuestas.proponer([concepto_nuevo_de(s, d) for s, d in sorted(usados)], usuario_id=usuario_id, rol=rol)
+        return await self._propuestas.proponer([self._d.concepto_nuevo_de(s, d) for s, d in sorted(usados)], usuario_id=usuario_id, rol=rol)
 
 
 def _juntar_por_espacio(calculados: list[dict[str, Any]]) -> list[dict[str, Any]]:

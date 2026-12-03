@@ -19310,6 +19310,493 @@
         }
       }
     },
+    "/api/v1/biblioteca-de-elementos/instalacion-de-gas/{clave}": {
+      "get": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "La ficha de una salida o un recorrido de gas (aparatos y conceptos del catálogo, diámetro y concepto nuevo propuesto, fórmulas y pendientes)",
+        "operationId": "definicion_de_la_instalacion_de_gas_api_v1_biblioteca_de_elementos_instalacion_de_gas__clave__get",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinicionDeLaInstalacionDeGas"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación de gas con esa clave (SAL-GAS, REC-GAS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-de-gas/{clave}/calcular": {
+      "post": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Calcula una salida (aparato, variante) o un recorrido (largo, diámetro, salidas que alimenta) de gas con lo que se manda (solo cálculo; no guarda nada)",
+        "operationId": "calcular_la_instalacion_de_gas_api_v1_biblioteca_de_elementos_instalacion_de_gas__clave__calcular_post",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculoDeLaInstalacionDeGasPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionDeGasCalculada"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación de gas con esa clave (SAL-GAS, REC-GAS)."
+          },
+          "422": {
+            "description": "Un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-de-gas/{clave}/propuestas": {
+      "get": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Las propuestas de concepto nuevo del recorrido de gas: pendientes, autorizadas y rechazadas",
+        "operationId": "propuestas_de_la_instalacion_de_gas_api_v1_biblioteca_de_elementos_instalacion_de_gas__clave__propuestas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropuestaDeEstructura"
+                  },
+                  "title": "Response Propuestas De La Instalacion De Gas Api V1 Biblioteca De Elementos Instalacion De Gas  Clave  Propuestas Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación de gas con esa clave (SAL-GAS, REC-GAS)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-de-gas/{clave}/propuestas/concepto": {
+      "post": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Proponer el concepto nuevo por ml del recorrido de gas (clave provisional EJ-880, sin precio ni destajo; lo autoriza Control de obra)",
+        "operationId": "proponer_concepto_de_la_instalacion_de_gas_api_v1_biblioteca_de_elementos_instalacion_de_gas__clave__propuestas_concepto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "404": {
+            "description": "No existe ese elemento o no es un recorrido."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-de-gas": {
+      "get": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Las salidas y recorridos de gas de una zona de losa",
+        "operationId": "instalaciones_de_gas_de_la_zona_api_v1_zonas_de_losa__zona_id__instalaciones_de_gas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstalacionDeGasDeLaZona"
+                  },
+                  "title": "Response Instalaciones De Gas De La Zona Api V1 Zonas De Losa  Zona Id  Instalaciones De Gas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Agregar una salida (punto) o un recorrido (línea) de gas a la zona (solo Control de obra)",
+        "operationId": "agregar_instalacion_de_gas_api_v1_zonas_de_losa__zona_id__instalaciones_de_gas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalacionDeGasDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionDeGasDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El punto o la línea, el aparato, la variante, el diámetro, el espacio o una conexión no valen, o el trazo ya mide otra instalación."
+          }
+        }
+      }
+    },
+    "/api/v1/instalaciones-de-gas-de-zona/{instalacion_id}": {
+      "put": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Cambiar una salida o un recorrido de gas (solo Control de obra); sin `espacio_id` conserva su espacio; `salidas_conectadas` reemplaza las conexiones del recorrido",
+        "operationId": "cambiar_instalacion_de_gas_api_v1_instalaciones_de_gas_de_zona__instalacion_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "instalacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Instalacion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalacionDeGasDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionDeGasDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El punto o la línea, el aparato, la variante, el diámetro, el espacio o una conexión no valen, o el trazo ya mide otra instalación."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Quitar una salida o un recorrido de gas de la zona (solo Control de obra)",
+        "operationId": "quitar_instalacion_de_gas_api_v1_instalaciones_de_gas_de_zona__instalacion_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "instalacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Instalacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-de-gas/calculo": {
+      "get": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "El cálculo de las salidas y recorridos de gas de una zona: conceptos del catálogo, tubo que ya traen las salidas, exceso de cada recorrido y lo que paga cada espacio",
+        "operationId": "calculo_de_las_instalaciones_de_gas_api_v1_zonas_de_losa__zona_id__instalaciones_de_gas_calculo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculoDeLasInstalacionesDeGasDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-de-gas/proponer-conceptos": {
+      "post": {
+        "tags": [
+          "instalaciones-de-gas"
+        ],
+        "summary": "Proponer el concepto nuevo por ml (EJ-880) si los recorridos de gas de la zona lo usan; idempotente",
+        "operationId": "proponer_conceptos_de_las_instalaciones_de_gas_api_v1_zonas_de_losa__zona_id__instalaciones_de_gas_proponer_conceptos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/baston/{clave}": {
       "get": {
         "tags": [
@@ -30242,6 +30729,24 @@
         ],
         "title": "AparatoCalculado"
       },
+      "AparatoCalculadoDeGas": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "AparatoCalculadoDeGas"
+      },
       "AparatoDeLaFicha": {
         "properties": {
           "clave": {
@@ -30299,6 +30804,72 @@
           "tubo_m"
         ],
         "title": "AparatoDeLaFicha"
+      },
+      "AparatoDeLaFichaDeGas": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "salida": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` = el aparato no trae salida en el catálogo (la caja de válvulas solo trae su ranura)."
+          },
+          "ranura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mueble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El equipo del catálogo (estufa, asador, tanque estacionario); `null` si no lo trae."
+          },
+          "variantes": {
+            "items": {
+              "$ref": "#/components/schemas/VarianteDeAparatoDeGas"
+            },
+            "type": "array",
+            "title": "Variantes"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "salida",
+          "ranura",
+          "mueble",
+          "variantes",
+          "tubo_m"
+        ],
+        "title": "AparatoDeLaFichaDeGas"
       },
       "AplicarConversionPeticion": {
         "properties": {
@@ -32463,6 +33034,119 @@
         "type": "object",
         "title": "CalculoDeLaEscaleraPeticion"
       },
+      "CalculoDeLaInstalacionDeGasPeticion": {
+        "properties": {
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro",
+            "description": "Pulgadas: 3/8 (el único tubo de gas del catálogo); vacía = 3/8."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "El tubo que sube a Planta Alta o a la azotea y no se ve en la planta, en metros."
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El aparato (estufa, boiler, asador…); solo en las salidas."
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante",
+            "description": "La clave exacta del catálogo (IGAS-01xxx) cuando el aparato trae más de una; vacía = la primera del aparato."
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura",
+            "description": "Ranura y conexión en muro; vacía = sí."
+          },
+          "con_mueble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mueble",
+            "description": "El equipo (EQU-xxxxx: estufa, asador, tanque); vacía = no."
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo M",
+            "description": "Solo el recorrido: el largo de la línea en el plano."
+          },
+          "salidas": {
+            "items": {
+              "$ref": "#/components/schemas/SalidaConectadaDelCalculo"
+            },
+            "type": "array",
+            "title": "Salidas",
+            "description": "Solo el recorrido: las salidas que alimenta (su tubo se resta)."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          }
+        },
+        "type": "object",
+        "title": "CalculoDeLaInstalacionDeGasPeticion"
+      },
       "CalculoDeLaInstalacionPeticion": {
         "properties": {
           "diametro": {
@@ -32946,6 +33630,52 @@
           "advertencias"
         ],
         "title": "CalculoDeLasEscalerasDeLaZona"
+      },
+      "CalculoDeLasInstalacionesDeGasDeLaZona": {
+        "properties": {
+          "zona": {
+            "$ref": "#/components/schemas/ZonaDeLaInstalacion"
+          },
+          "escala_definida": {
+            "type": "boolean",
+            "title": "Escala Definida",
+            "description": "Sin escala calibrada el largo de los recorridos no vale y no se escribe en las partidas; las salidas sí."
+          },
+          "instalaciones": {
+            "items": {
+              "$ref": "#/components/schemas/InstalacionDeGasDeLaZonaCalculada"
+            },
+            "type": "array",
+            "title": "Instalaciones"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDeLasInstalaciones"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDeLaInstalacionPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zona",
+          "escala_definida",
+          "instalaciones",
+          "totales",
+          "por_espacio",
+          "advertencias"
+        ],
+        "title": "CalculoDeLasInstalacionesDeGasDeLaZona"
       },
       "CalculoDeLasInstalacionesDeLaZona": {
         "properties": {
@@ -44485,6 +45215,98 @@
         ],
         "title": "DefinicionDeLaInstalacion"
       },
+      "DefinicionDeLaInstalacionDeGas": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "se_mide_por": {
+            "type": "string",
+            "title": "Se Mide Por"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "recorrido"
+            ],
+            "title": "Forma"
+          },
+          "servicio": {
+            "type": "string",
+            "const": "gas",
+            "title": "Servicio"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "subcategoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "aparatos": {
+            "items": {
+              "$ref": "#/components/schemas/AparatoDeLaFichaDeGas"
+            },
+            "type": "array",
+            "title": "Aparatos"
+          },
+          "diametros": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diametros"
+          },
+          "conceptos_nuevos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoNuevoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Conceptos Nuevos"
+          },
+          "parametros_por_defecto": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parametros Por Defecto"
+          },
+          "formulas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formulas"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "se_mide_por",
+          "forma",
+          "servicio",
+          "categoria",
+          "subcategoria",
+          "aparatos",
+          "diametros",
+          "conceptos_nuevos",
+          "parametros_por_defecto",
+          "formulas",
+          "pendientes"
+        ],
+        "title": "DefinicionDeLaInstalacionDeGas"
+      },
       "DefinicionDeLaLosa": {
         "properties": {
           "clave": {
@@ -55796,6 +56618,538 @@
         ],
         "title": "InstalacionCalculada"
       },
+      "InstalacionDeGasCalculada": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "recorrido"
+            ],
+            "title": "Forma"
+          },
+          "servicio": {
+            "type": "string",
+            "const": "gas",
+            "title": "Servicio"
+          },
+          "parametros": {
+            "$ref": "#/components/schemas/ParametrosCalculadosDeGas"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AparatoCalculadoDeGas"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salida": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalidaDelCatalogoDeGas"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` en un aparato sin salida (la caja de válvulas) y en el recorrido."
+          },
+          "tubo_incluido": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TuboDeLaSalidaDeGas"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tubo Incluido"
+          },
+          "tubo_incluido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tubo Incluido M",
+            "description": "Solo la salida: el tubo que ya trae su APU."
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialDelRecorrido"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "largo_de_la_linea_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo De La Linea M"
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M"
+          },
+          "medido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medido M",
+            "description": "Solo el recorrido: largo de la línea con la escala + subida."
+          },
+          "resta_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resta M",
+            "description": "Solo el recorrido: el tubo que ya traen las salidas conectadas."
+          },
+          "restas": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RestaDelRecorridoDeGas"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restas"
+          },
+          "exceso_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exceso M",
+            "description": "Solo el recorrido: lo único que paga su concepto (medido − resta, no menos de cero)."
+          },
+          "suma": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suma",
+            "description": "Solo el recorrido: `false` si lo medido no pasa del tubo de las salidas."
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDeLaInstalacionPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "mano_de_obra": {
+            "$ref": "#/components/schemas/ManoDeObraDeLaInstalacion"
+          },
+          "no_incluye": {
+            "items": {
+              "$ref": "#/components/schemas/NoIncluyeDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "No Incluye"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "forma",
+          "servicio",
+          "parametros",
+          "insumos",
+          "conceptos",
+          "por_espacio",
+          "mano_de_obra",
+          "no_incluye",
+          "advertencias",
+          "pendientes"
+        ],
+        "title": "InstalacionDeGasCalculada"
+      },
+      "InstalacionDeGasDeLaZona": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "zona_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zona Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-GAS",
+              "REC-GAS"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "con_ranura": {
+            "type": "boolean",
+            "title": "Con Ranura"
+          },
+          "con_mueble": {
+            "type": "boolean",
+            "title": "Con Mueble"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "subida_m": {
+            "type": "number",
+            "title": "Subida M"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zona_id",
+          "elemento_clave",
+          "trazo_id",
+          "aparato",
+          "variante",
+          "con_ranura",
+          "con_mueble",
+          "diametro",
+          "subida_m",
+          "espacio_id",
+          "salidas_conectadas"
+        ],
+        "title": "InstalacionDeGasDeLaZona"
+      },
+      "InstalacionDeGasDeLaZonaCalculada": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-GAS",
+              "REC-GAS"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "longitud_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitud M",
+            "description": "Solo el recorrido: la de la línea del plano con la escala (derivada)."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Si un dato no vale: el motivo; sin él no hay cálculo."
+          },
+          "calculo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstalacionDeGasCalculada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "elemento_clave",
+          "trazo_id",
+          "espacio_id",
+          "longitud_m",
+          "error",
+          "calculo"
+        ],
+        "title": "InstalacionDeGasDeLaZonaCalculada"
+      },
+      "InstalacionDeGasDeLaZonaPeticion": {
+        "properties": {
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro",
+            "description": "Pulgadas: 3/8 (el único tubo de gas del catálogo); vacía = 3/8."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "El tubo que sube a Planta Alta o a la azotea y no se ve en la planta, en metros."
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El aparato (estufa, boiler, asador…); solo en las salidas."
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante",
+            "description": "La clave exacta del catálogo (IGAS-01xxx) cuando el aparato trae más de una; vacía = la primera del aparato."
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura",
+            "description": "Ranura y conexión en muro; vacía = sí."
+          },
+          "con_mueble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mueble",
+            "description": "El equipo (EQU-xxxxx: estufa, asador, tanque); vacía = no."
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-GAS",
+              "REC-GAS"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "El punto (salida) o la línea (recorrido) del plano; el largo del recorrido se deriva al calcular. Un trazo mide una sola instalación."
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas",
+            "description": "Solo el recorrido: las salidas de gas de su misma zona que alimenta; una salida alimenta a un solo recorrido."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "elemento_clave",
+          "trazo_id"
+        ],
+        "title": "InstalacionDeGasDeLaZonaPeticion"
+      },
       "InstalacionDeLaZona": {
         "properties": {
           "id": {
@@ -63006,6 +64360,89 @@
         },
         "type": "object",
         "title": "ParametrosCalculados"
+      },
+      "ParametrosCalculadosDeGas": {
+        "properties": {
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura"
+          },
+          "con_mueble": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mueble"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "servicio_de_agua": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio De Agua"
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M"
+          }
+        },
+        "type": "object",
+        "title": "ParametrosCalculadosDeGas"
       },
       "ParametrosDeLaEscalera": {
         "properties": {
@@ -71761,6 +73198,62 @@
         ],
         "title": "RestaDelRecorrido"
       },
+      "RestaDelRecorridoDeGas": {
+        "properties": {
+          "salida_id": {
+            "type": "string",
+            "title": "Salida Id"
+          },
+          "aparato": {
+            "type": "string",
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M",
+            "description": "El tubo de esta salida que ya trae su APU y se resta del recorrido."
+          },
+          "tubo": {
+            "items": {
+              "$ref": "#/components/schemas/TuboDeLaSalidaDeGas"
+            },
+            "type": "array",
+            "title": "Tubo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "salida_id",
+          "aparato",
+          "variante",
+          "concepto",
+          "tubo_m",
+          "tubo"
+        ],
+        "title": "RestaDelRecorridoDeGas"
+      },
       "ResultadoDeEscalonesNuevos": {
         "properties": {
           "creadas": {
@@ -72604,6 +74097,29 @@
           "descripcion"
         ],
         "title": "SalidaDelCatalogo"
+      },
+      "SalidaDelCatalogoDeGas": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "desarrollo_m": {
+            "type": "number",
+            "title": "Desarrollo M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "desarrollo_m"
+        ],
+        "title": "SalidaDelCatalogoDeGas"
       },
       "SalidaRespuesta": {
         "properties": {
@@ -75683,6 +77199,30 @@
         ],
         "title": "TuboDeLaSalida"
       },
+      "TuboDeLaSalidaDeGas": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "const": "pe_al_pe",
+            "title": "Material"
+          },
+          "diametro": {
+            "type": "string",
+            "title": "Diametro"
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "diametro",
+          "metros"
+        ],
+        "title": "TuboDeLaSalidaDeGas"
+      },
       "TuboDelDren": {
         "properties": {
           "clave": {
@@ -76997,6 +78537,42 @@
           "tubo_m"
         ],
         "title": "VarianteDeAparato"
+      },
+      "VarianteDeAparatoDeGas": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave",
+            "description": "La clave exacta de la salida de gas del catálogo (IGAS-01xxx / IGAS-03010)."
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M",
+            "description": "El tubo PE-AL-PE que ya trae su APU (cantidad × metros del rollo)."
+          },
+          "desarrollo_m": {
+            "type": "number",
+            "title": "Desarrollo M",
+            "description": "El «desarrollo» que dice su descripción (menor que el tubo del APU: el APU trae desperdicio)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "etiqueta",
+          "descripcion",
+          "tubo_m",
+          "desarrollo_m"
+        ],
+        "title": "VarianteDeAparatoDeGas"
       },
       "VarillaCalculada": {
         "properties": {
