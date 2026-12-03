@@ -49,6 +49,10 @@ vi.mock('@/api/generado/instalaciones-hidrosanitarias/instalaciones-hidrosanitar
     data: { diametros: ['1/2', '3/4', '1'], aparatos: [], parametros_por_defecto: { diametro: '1/2' } },
   }),
 }));
+vi.mock('@/api/generado/instalaciones-de-gas/instalaciones-de-gas', () => ({
+  useAgregarInstalacionDeGasApiV1ZonasDeLosaZonaIdInstalacionesDeGasPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDefinicionDeLaInstalacionDeGasApiV1BibliotecaDeElementosInstalacionDeGasClaveGet: () => ({ data: undefined }),
+}));
 vi.mock('@/api/generado/escaleras/escaleras', () => ({
   useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost: () => ({ mutateAsync: m.agregarEscalera, isPending: false }),
 }));
