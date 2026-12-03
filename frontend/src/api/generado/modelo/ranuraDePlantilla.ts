@@ -7,6 +7,7 @@
  */
 import type { RanuraDePlantillaGrupo } from "./ranuraDePlantillaGrupo";
 import type { RanuraDePlantillaSugeridoClave } from "./ranuraDePlantillaSugeridoClave";
+import type { RanuraDePlantillaFuente } from "./ranuraDePlantillaFuente";
 
 export interface RanuraDePlantilla {
   ranura: string;
@@ -14,4 +15,8 @@ export interface RanuraDePlantilla {
   grupo: RanuraDePlantillaGrupo;
   /** Un concepto del catálogo que la especificación propone; nunca se aplica solo. */
   sugerido_clave: RanuraDePlantillaSugeridoClave;
+  /** El concepto sugerido es un valor propuesto que el usuario aún no confirma (las cadenas). */
+  por_confirmar?: boolean;
+  /** De dónde sale el valor propuesto y la pregunta abierta. */
+  fuente?: RanuraDePlantillaFuente;
 }

@@ -251,8 +251,10 @@ class EnlaceDeRanuraRespuesta(BaseModel):
 class RanuraDePlantilla(BaseModel):
     ranura: str
     nombre: str
-    grupo: Literal["mamposteria", "acabado"]
+    grupo: Literal["mamposteria", "acabado", "cadena"]
     sugerido_clave: str | None = Field(description="Un concepto del catálogo que la especificación propone; nunca se aplica solo.")
+    por_confirmar: bool = Field(default=False, description="El concepto sugerido es un valor propuesto que el usuario aún no confirma (las cadenas).")
+    fuente: str | None = Field(default=None, description="De dónde sale el valor propuesto y la pregunta abierta.")
 
 
 class CapaDelArbol(BaseModel):
@@ -293,6 +295,10 @@ class ConceptoDelArbol(BaseModel):
 class EnlacesDeRanuraRespuesta(BaseModel):
     enlaces: list[EnlaceDeRanuraRespuesta]
     ranuras_de_plantilla: list[RanuraDePlantilla]
+    ranuras_de_cadena: list[RanuraDePlantilla] = Field(
+        default_factory=list,
+        description="Las ranuras de las cadenas del muro confinado (`elemento:CE-1:completo`…) con el concepto propuesto, siempre por confirmar.",
+    )
     niveles: list[NivelDelArbol] = Field(description="Los niveles que usa el árbol de la obra.")
     etapas: list[CapaDelArbol] = Field(description="Las etapas que usa el árbol de la obra.")
     espacios: list[EspacioDelArbol] = Field(default_factory=list, description="Los espacios de la obra (0143): una capa más donde enlazar.")
@@ -341,6 +347,7 @@ async def enlaces_de_ranura(obra_id: UUID, caso_uso: GestionarEnlacesDeRanuraDep
     return EnlacesDeRanuraRespuesta(
         enlaces=[_respuesta_de_enlace(e) for e in r["enlaces"]],
         ranuras_de_plantilla=[RanuraDePlantilla(**x) for x in r["ranuras_de_plantilla"]],
+        ranuras_de_cadena=[RanuraDePlantilla(**x) for x in r["ranuras_de_cadena"]],
         niveles=[NivelDelArbol(**n) for n in r["niveles"]],
         etapas=[CapaDelArbol(**n) for n in r["etapas"]],
         espacios=[EspacioDelArbol(**n) for n in r.get("espacios", [])],

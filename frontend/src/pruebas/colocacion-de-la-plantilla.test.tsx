@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const m = vi.hoisted(() => ({
   colocar: vi.fn(),
   retirar: vi.fn(),
+  fijarContexto: vi.fn(),
   datos: { current: undefined as unknown },
 }));
 
@@ -17,6 +18,12 @@ vi.mock('@/api/generado/artefacto-de-muros/artefacto-de-muros', () => ({
   useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet: () => ({ data: m.datos.current, isLoading: false }),
   useColocarPlantillaEnElMuroApiV1TrazosTrazoIdMuroPlantillaColocarPost: () => ({ mutateAsync: m.colocar, isPending: false }),
   useRetirarPlantillaDelMuroApiV1TrazosTrazoIdMuroPlantillaColocarDelete: () => ({ mutateAsync: m.retirar, isPending: false }),
+  useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut: () => ({ mutateAsync: m.fijarContexto, isPending: false }),
+}));
+vi.mock('@/api/generado/parametrico/parametrico', () => ({
+  useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet: () => ({
+    data: { niveles: [{ id: 'n1', clave: 'NIV-1', descripcion: 'Planta baja' }, { id: 'n2', clave: 'NIV-2', descripcion: 'Planta alta' }], etapas: [{ id: 'e1', clave: 'E', descripcion: 'Estructura' }] },
+  }),
 }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 
@@ -95,5 +102,27 @@ describe('Elementos de la plantilla en el plano', () => {
     render(<ColocacionDeLaPlantilla trazoId="t1" onCambio={vi.fn()} onError={onError} />);
     fireEvent.click(screen.getByRole('button', { name: 'Colocar los elementos de la plantilla' }));
     await waitFor(() => expect(onError).toHaveBeenCalledWith('La plantilla de este muro no lleva castillos ubicados'));
+  });
+});
+
+
+describe('Nivel y etapa del muro (0154)', () => {
+  it('con la obra ofrece fijar el nivel: lo inferido se dice y fijarlo lo manda al servidor', async () => {
+    m.datos.current = base({ nivel_id: 'n1', nivel_inferido: true, etapa_id: null, etapa_inferida: false, descuento_castillos_m2: '0' });
+    m.fijarContexto.mockReset().mockResolvedValue({});
+    const onCambio = vi.fn();
+    render(<ColocacionDeLaPlantilla trazoId="t1" obraId="o1" onCambio={onCambio} onError={vi.fn()} />);
+    const nivel = screen.getByLabelText('Nivel del muro');
+    expect(within(nivel).getByRole('option', { name: 'Inferido de su primer enlace' })).toBeInTheDocument();
+    fireEvent.change(nivel, { target: { value: 'n2' } });
+    await waitFor(() => expect(m.fijarContexto).toHaveBeenCalledWith({ trazoId: 't1', data: { nivel_id: 'n2' } }));
+    await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Nivel y etapa del muro fijados')));
+  });
+
+  it('sin obra no ofrece nivel y, con castillos estimados, dice cuánto restan de la mampostería', () => {
+    m.datos.current = base({ nivel_inferido: false, descuento_castillos_m2: '2.25' });
+    render(<ColocacionDeLaPlantilla trazoId="t1" onCambio={vi.fn()} onError={vi.fn()} />);
+    expect(screen.queryByLabelText('Nivel del muro')).toBeNull();
+    expect(screen.getByTestId('descuento-de-castillos')).toHaveTextContent('Los castillos estimados restan 2.25 m² de la mampostería (muro neto).');
   });
 });

@@ -203,7 +203,10 @@ async def test_borrar_un_espacio_deja_su_muro_sin_perder_ni_duplicar_la_cantidad
     # Se borra también la recámara: el muro queda sin espacio y vuelve a la partida general.
     assert (await control.delete(f"{API}/espacios/{recamara['id']}")).status_code == 204
     assert (await control.get(f"{API}/trazos/{muro}/espacio")).json()["reparto"] == []
-    assert await _medido(control, escenario, arbol["a_cadena"]) == pytest.approx(10)
+    # Con la rama de cada espacio vuelta general, el concepto queda en TRES partidas generales de la misma capa (la original y las dos de los espacios borrados): la toma de
+    # la cadena se escribe en UNA sola (la de menor orden) y suma sus 10 m exactos. Antes se escribía en las tres (30 m en total): era un doble conteo.
+    actividades = (arbol["a_cadena"], de_r["actividad"], de_b["actividad"])
+    assert sum([await _medido(control, escenario, a) or 0 for a in actividades]) == pytest.approx(10)
 
 
 async def test_una_rama_es_de_un_solo_espacio_y_solo_del_arbol_de_la_obra(

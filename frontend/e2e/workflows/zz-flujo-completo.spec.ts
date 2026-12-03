@@ -265,7 +265,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     expect(inicial.elementos.find((e) => e.ref === 'K-2')!.regla).toBe('por_ml');
     expect(inicial.elementos.find((e) => e.ref === 'K-3')!.regla).toBe('extremos');
     const m0 = await medida();
-    expect(m0).toBeCloseTo(28, 2);
+    expect(m0).toBeLessThan(28); // 28 m² menos los castillos estimados del confinado, que restan (muro neto)
 
     const cambio = page.getByRole('region', { name: 'Cambiar de plantilla' });
 
@@ -280,7 +280,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await expect(selector).toHaveValue(conCadena.id);
     expect((await clasificacion()).acabado).toEqual(acabado);
     expect(await vanos()).toHaveLength(1);
-    expect(await medida()).toBeCloseTo(m0, 3);
+    expect(await medida()).toBeCloseTo(28, 3); // sin castillos estimados el muro vuelve a sus 28 m²
 
     // --- Con plano estructural los castillos se siembran uno por uno, cada uno de su K ------------------------------------------------
     const alta = page.getByRole('group', { name: 'Colocar un vano' });
@@ -293,7 +293,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await expect.poll(async () => (await vanos()).length).toBe(3);
     expect((await vanos()).filter((v) => v.tipo === 'castillo').map((v) => v.elemento_uid).sort()).toEqual(['K-2', 'K-7']);
     const sembrados = await medida();
-    expect(sembrados).toBeLessThan(m0); // los castillos a mano restan de los m² del muro
+    expect(sembrados).toBeLessThan(28); // los castillos a mano restan de los m² del muro
 
     // --- De vuelta al confinado: se conservan, sin contarlos dos veces -------------------------------------------------------------------
     await selector.selectOption(confinado.id);
@@ -304,7 +304,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(confinado.id);
     await expect(selector).toHaveValue(confinado.id);
     expect(await vanos()).toHaveLength(3);
-    expect(await medida()).toBeCloseTo(sembrados, 3);
+    expect(await medida()).toBeLessThan(sembrados); // además de los sembrados restan los estimados que quedan
     expect((await clasificacion()).acabado).toEqual(acabado);
     const vuelta = await colocacion();
     const k2 = vuelta.elementos.find((e) => e.ref === 'K-2')!;

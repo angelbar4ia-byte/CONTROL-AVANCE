@@ -139,6 +139,13 @@ class ColocarElementosDeMuro(GestionarVanos):
                 antes, antes_avisos = conceptos.get(g["uid"], ([], []))
                 conceptos[g["uid"]] = ([*antes, *cs], [*antes_avisos, *avisos])
         avisos_generales = list(colocacion.avisos)
+        # Primer artefacto muro (F3): el nivel y la etapa del muro eligen el concepto de cada parte; si se infieren del primer enlace (no son del muro) se dice.
+        if contexto.get("nivel_inferido"):
+            avisos_generales.append(
+                "El nivel del muro se infiere de la actividad de su primer enlace, no es del muro: fíjalo en el muro para que no cambie si se reemplaza ese enlace."
+            )
+        elif contexto.get("nivel_id") is None:
+            avisos_generales.append("El muro no tiene nivel: ningún concepto del elemento se descarta por nivel. Fija el nivel del muro.")
         origenes = {str(e.get("uid")): e.get("origen") for e in plantilla["elementos"] or []}
         elementos = []
         for i in colocacion.instancias:
@@ -162,8 +169,36 @@ class ColocarElementosDeMuro(GestionarVanos):
             "largo_m": colocacion.largo_m, "altura_m": colocacion.altura_m,
             "area_bruta_m2": area[0], "vanos_m2": area[1], "area_neta_m2": area[2], "area_usada": "neto" if area[1] > 0 else "bruto",
             "nivel": nivel_para_conceptos(contexto.get("numero_de_nivel")), "ubicacion": contexto.get("ubicacion"),
+            "nivel_id": contexto.get("nivel_id"), "etapa_id": contexto.get("etapa_id"),
+            "nivel_inferido": bool(contexto.get("nivel_inferido")), "etapa_inferida": bool(contexto.get("etapa_inferida")),
+            "descuento_castillos_m2": await self._descuento_de_castillos(trazo_id),
             "elementos": elementos,
             "avisos": list(dict.fromkeys(avisos_generales)),
+        }
+
+    async def _descuento_de_castillos(self, trazo_id: UUID) -> Decimal:
+        """Lo que restan por cara los castillos estimados del confinado (0154): ya está en lo que mide el muro."""
+        return Decimal(str(await self._elementos.descuento_de_castillos(trazo_id)))
+
+    async def fijar_contexto(
+        self, trazo_id: UUID, *, nivel_id: UUID | None, etapa_id: UUID | None, rol: Rol, autor_id: UUID, detectada_en: datetime
+    ) -> dict[str, Any]:
+        """Fija el nivel y la etapa EXPLÍCITOS del muro (0154, F3): con ellos el concepto de cada parte y la partida donde se mide ya no dependen del primer
+        enlace. Rehace las tomas de la obra. `None` en uno de los dos lo deja como estaba."""
+        if await self._trazos.obtener(trazo_id) is None:
+            raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
+        if not await self._trazos.es_linea(trazo_id):
+            raise ErrorDeCuantificacion("El nivel y la etapa se fijan sobre una línea (un muro).")
+
+        async def guardar() -> UUID:
+            await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=nivel_id, etapa_id=etapa_id, conservar=True)
+            return trazo_id
+
+        await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
+        contexto = await self._elementos.contexto_de_trazo(trazo_id) or {}
+        return {
+            "nivel_id": contexto.get("nivel_id"), "etapa_id": contexto.get("etapa_id"), "nivel": nivel_para_conceptos(contexto.get("numero_de_nivel")),
+            "nivel_inferido": bool(contexto.get("nivel_inferido")), "etapa_inferida": bool(contexto.get("etapa_inferida")),
         }
 
     async def _claves_libres(self, trazo_id: UUID, cuantas: int) -> list[str]:

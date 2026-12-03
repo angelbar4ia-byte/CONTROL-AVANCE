@@ -23,6 +23,8 @@ import type { Punto } from './geometria';
 import { PanelDeOpciones } from './PanelDeOpciones';
 import { numeroTecleado } from './volumen';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
+import { useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet } from '@/api/generado/parametrico/parametrico';
+
 import { ClasificacionDeMuro, type Acabado, type TipoDeMuro } from './ClasificacionDeMuro';
 import { AlturaPorPartes } from './AlturaPorPartes';
 import type { OpcionesDeMuro } from './trazoPeticion';
@@ -102,8 +104,22 @@ interface Props {
   /** Con un concepto en m² la línea cuenta por caras × altura: se elige antes de trazar (D-638). Sin él, no se ofrece. */
   readonly muro?: OpcionesDeMuro | null;
   /** El tipo de muro y el acabado con que nace el siguiente muro (F-22). */
-  readonly clasificacion?: { readonly tipo: TipoDeMuro | null; readonly acabado: Acabado; readonly plantillaId?: string | null };
-  readonly onClasificacion?: (c: { tipo: TipoDeMuro | null; acabado: Acabado; plantillaId?: string | null }) => void;
+  readonly clasificacion?: {
+    readonly tipo: TipoDeMuro | null;
+    readonly acabado: Acabado;
+    readonly plantillaId?: string | null;
+    readonly nivelId?: string | null;
+    readonly etapaId?: string | null;
+  };
+  readonly onClasificacion?: (c: {
+    tipo: TipoDeMuro | null;
+    acabado: Acabado;
+    plantillaId?: string | null;
+    nivelId?: string | null;
+    etapaId?: string | null;
+  }) => void;
+  /** La obra: de su árbol salen los niveles y las etapas con que se fija el nivel de un muro nuevo con plantilla. */
+  readonly obraId?: string;
   readonly onMuro?: (cambio: Partial<OpcionesDeMuro>) => void;
 }
 
@@ -122,11 +138,15 @@ export function OpcionesDeHerramienta({
   onMuro,
   clasificacion,
   onClasificacion,
+  obraId,
 }: Props) {
   const [grosorTecleado, setGrosorTecleado] = useState('');
   const [pendienteTecleada, setPendienteTecleada] = useState('');
   // Las plantillas con que puede nacer un muro nuevo (solo se leen cuando se dibuja una línea con grosor).
   const plantillas = useListarPlantillasApiV1MuroPlantillasGet({ query: { enabled: herramienta === 'linea' && clasificacion !== undefined } });
+  const capas = useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet(obraId ?? '', {
+    query: { enabled: herramienta === 'linea' && clasificacion !== undefined && Boolean(obraId) },
+  });
 
   if (herramienta === 'linea') {
     return (
@@ -251,6 +271,12 @@ export function OpcionesDeHerramienta({
             plantillas={plantillas.data ?? []}
             plantillaId={clasificacion.plantillaId ?? null}
             onPlantilla={(plantillaId) => onClasificacion({ ...clasificacion, plantillaId })}
+            niveles={obraId ? (capas.data?.niveles ?? []) : undefined}
+            etapas={obraId ? (capas.data?.etapas ?? []) : undefined}
+            nivelId={clasificacion.nivelId ?? null}
+            etapaId={clasificacion.etapaId ?? null}
+            onNivel={(nivelId) => onClasificacion({ ...clasificacion, nivelId })}
+            onEtapa={(etapaId) => onClasificacion({ ...clasificacion, etapaId })}
           />
         )}
         <div className="opciones__titulo">Alineación del cuerpo</div>

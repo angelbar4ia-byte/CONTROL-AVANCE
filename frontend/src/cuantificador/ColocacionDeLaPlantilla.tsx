@@ -11,13 +11,17 @@ import {
   getColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGetQueryKey,
   useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet,
   useColocarPlantillaEnElMuroApiV1TrazosTrazoIdMuroPlantillaColocarPost,
+  useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut,
   useRetirarPlantillaDelMuroApiV1TrazosTrazoIdMuroPlantillaColocarDelete,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
+import { useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet } from '@/api/generado/parametrico/parametrico';
 import { queryClient } from '@/app/queryClient';
 import { fmtNum } from '@/lib/formato';
 
 interface Props {
   readonly trazoId: string;
+  /** La obra del muro: con ella se ofrece fijar su nivel y su etapa (explícitos, 0154). */
+  readonly obraId?: string;
   /** Cambió lo colocado: la pantalla recarga lo que depende de ello. */
   readonly onCambio: (aviso: string) => void;
   readonly onError: (mensaje: string) => void;
@@ -38,10 +42,12 @@ function recargar(trazoId: string) {
   });
 }
 
-export function ColocacionDeLaPlantilla({ trazoId, onCambio, onError }: Props) {
+export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: Props) {
   const consulta = useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet<unknown>(trazoId, { query: { retry: false } });
   const colocar = useColocarPlantillaEnElMuroApiV1TrazosTrazoIdMuroPlantillaColocarPost<ErrorApi>();
   const retirar = useRetirarPlantillaDelMuroApiV1TrazosTrazoIdMuroPlantillaColocarDelete<ErrorApi>();
+  const fijarContexto = useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut<ErrorApi>();
+  const capas = useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet(obraId ?? '', { query: { enabled: Boolean(obraId) } });
   const d = consulta.data as import('@/api/generado/modelo').ColocacionDelMuroRespuesta | undefined;
   if (consulta.isLoading) return <p className="text-mute text-xs">Leyendo lo que coloca la plantilla…</p>;
   if (!d) return null;
@@ -57,6 +63,16 @@ export function ColocacionDeLaPlantilla({ trazoId, onCambio, onError }: Props) {
       onCambio(`Plantilla colocada: ${r.colocados} castillo${r.colocados === 1 ? '' : 's'} en el plano.`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'No se pudo colocar la plantilla.');
+    }
+  }
+
+  async function fijarNivelOEtapa(cambio: { nivel_id?: string; etapa_id?: string }) {
+    try {
+      await fijarContexto.mutateAsync({ trazoId, data: cambio });
+      recargar(trazoId);
+      onCambio('Nivel y etapa del muro fijados: se rehicieron las tomas de la obra.');
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'No se pudo fijar el nivel del muro.');
     }
   }
 
@@ -77,6 +93,49 @@ export function ColocacionDeLaPlantilla({ trazoId, onCambio, onError }: Props) {
         {fmtNum(d.largo_m)} m de largo · {fmtNum(d.altura_m)} m de alto
         {d.nivel !== null && d.nivel !== undefined ? ` · nivel ${d.nivel}` : ''}
       </p>
+      {obraId && (capas.data?.niveles?.length ?? 0) > 0 && (
+        <div className="opciones__fila" role="group" aria-label="Nivel y etapa del muro">
+          <label className="mct__campo">
+            Nivel del muro
+            <select
+              className="input"
+              aria-label="Nivel del muro"
+              value={d.nivel_inferido ? '' : (d.nivel_id ?? '')}
+              disabled={fijarContexto.isPending}
+              onChange={(e) => e.target.value && void fijarNivelOEtapa({ nivel_id: e.target.value })}
+            >
+              <option value="">{d.nivel_inferido ? 'Inferido de su primer enlace' : 'Sin nivel'}</option>
+              {capas.data?.niveles.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.descripcion}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mct__campo">
+            Etapa del muro
+            <select
+              className="input"
+              aria-label="Etapa del muro"
+              value={d.etapa_inferida ? '' : (d.etapa_id ?? '')}
+              disabled={fijarContexto.isPending}
+              onChange={(e) => e.target.value && void fijarNivelOEtapa({ etapa_id: e.target.value })}
+            >
+              <option value="">{d.etapa_inferida ? 'Inferida de su primer enlace' : 'Sin etapa'}</option>
+              {capas.data?.etapas.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.descripcion}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {Number(d.descuento_castillos_m2) > 0 && (
+        <p className="text-mute text-xs" data-testid="descuento-de-castillos">
+          Los castillos estimados restan {fmtNum(d.descuento_castillos_m2)} m² de la mampostería (muro neto).
+        </p>
+      )}
       <p className="text-mute text-xs" data-testid="area-de-la-plantilla" data-area={d.area_usada}>
         Área para la regla «total»: {d.area_usada === 'neto' ? 'neta' : 'bruta'} · {fmtNum(d.area_neta_m2)} m²
         {d.area_usada === 'neto'

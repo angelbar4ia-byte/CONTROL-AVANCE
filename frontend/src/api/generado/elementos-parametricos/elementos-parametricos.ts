@@ -62,8 +62,10 @@ import type {
   PlanDeApuRespuesta,
   PropuestaDeCambio,
   RechazoPeticion,
+  SemillaCargada,
   TipoDeElementoRespuesta,
   VersionAutorizada,
+  VistaDeLaSemilla,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -3765,6 +3767,403 @@ export const useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost = <
     getSincronizarTomasApiV1ObrasObraIdTomasSincronizarPostMutationOptions(
       options,
     );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Qué hay de la semilla del muro confinado en la base y qué concepto se propone para cada cadena
+ */
+export const verSemillaApiV1SemillaDeConfinadoGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<VistaDeLaSemilla>(
+    { url: `/api/v1/semilla-de-confinado`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getVerSemillaApiV1SemillaDeConfinadoGetInfiniteQueryKey = () => {
+  return ["infinite", `/api/v1/semilla-de-confinado`] as const;
+};
+
+export const getVerSemillaApiV1SemillaDeConfinadoGetQueryKey = () => {
+  return [`/api/v1/semilla-de-confinado`] as const;
+};
+
+export const getVerSemillaApiV1SemillaDeConfinadoGetInfiniteQueryOptions = <
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  >,
+  TError = unknown,
+>(options?: {
+  query?: Partial<
+    UseInfiniteQueryOptions<
+      Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof peticion>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getVerSemillaApiV1SemillaDeConfinadoGetInfiniteQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  > = ({ signal }) =>
+    verSemillaApiV1SemillaDeConfinadoGet(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type VerSemillaApiV1SemillaDeConfinadoGetInfiniteQueryResult =
+  NonNullable<Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>>;
+export type VerSemillaApiV1SemillaDeConfinadoGetInfiniteQueryError = unknown;
+
+export function useVerSemillaApiV1SemillaDeConfinadoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+          TError,
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSemillaApiV1SemillaDeConfinadoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+          TError,
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSemillaApiV1SemillaDeConfinadoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué hay de la semilla del muro confinado en la base y qué concepto se propone para cada cadena
+ */
+
+export function useVerSemillaApiV1SemillaDeConfinadoGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerSemillaApiV1SemillaDeConfinadoGetInfiniteQueryOptions(options);
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getVerSemillaApiV1SemillaDeConfinadoGetQueryOptions = <
+  TData = Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof peticion>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getVerSemillaApiV1SemillaDeConfinadoGetQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+  > = ({ signal }) =>
+    verSemillaApiV1SemillaDeConfinadoGet(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type VerSemillaApiV1SemillaDeConfinadoGetQueryResult = NonNullable<
+  Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+>;
+export type VerSemillaApiV1SemillaDeConfinadoGetQueryError = unknown;
+
+export function useVerSemillaApiV1SemillaDeConfinadoGet<
+  TData = Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+          TError,
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSemillaApiV1SemillaDeConfinadoGet<
+  TData = Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+          TError,
+          Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSemillaApiV1SemillaDeConfinadoGet<
+  TData = Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué hay de la semilla del muro confinado en la base y qué concepto se propone para cada cadena
+ */
+
+export function useVerSemillaApiV1SemillaDeConfinadoGet<
+  TData = Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof verSemillaApiV1SemillaDeConfinadoGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerSemillaApiV1SemillaDeConfinadoGetQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Carga K-1 a K-8, los aparentes y las cadenas con sus conceptos (idempotente: solo suma lo que falta)
+ */
+export const cargarSemillaApiV1SemillaDeConfinadoPost = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<SemillaCargada>(
+    { url: `/api/v1/semilla-de-confinado`, method: "POST", signal },
+    options,
+  );
+};
+
+export const getCargarSemillaApiV1SemillaDeConfinadoPostMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cargarSemillaApiV1SemillaDeConfinadoPost>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cargarSemillaApiV1SemillaDeConfinadoPost>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["cargarSemillaApiV1SemillaDeConfinadoPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cargarSemillaApiV1SemillaDeConfinadoPost>>,
+    void
+  > = () => {
+    return cargarSemillaApiV1SemillaDeConfinadoPost(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CargarSemillaApiV1SemillaDeConfinadoPostMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof cargarSemillaApiV1SemillaDeConfinadoPost>>
+  >;
+
+export type CargarSemillaApiV1SemillaDeConfinadoPostMutationError = void;
+
+/**
+ * @summary Carga K-1 a K-8, los aparentes y las cadenas con sus conceptos (idempotente: solo suma lo que falta)
+ */
+export const useCargarSemillaApiV1SemillaDeConfinadoPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cargarSemillaApiV1SemillaDeConfinadoPost>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cargarSemillaApiV1SemillaDeConfinadoPost>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationOptions =
+    getCargarSemillaApiV1SemillaDeConfinadoPostMutationOptions(options);
 
   return useMutation(mutationOptions, queryClient);
 };

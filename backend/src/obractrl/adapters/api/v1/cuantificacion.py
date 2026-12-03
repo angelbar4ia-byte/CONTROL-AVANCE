@@ -253,6 +253,12 @@ class TrazoPeticion(BaseModel):
         ),
     )
 
+    muro_nivel_id: UUID | None = Field(
+        default=None,
+        description="El nivel en que se mide el muro (explícito, 0154). Sin él se infiere del primer enlace del trazo y el muro avisa que es inferido. Solo de una línea.",
+    )
+    muro_etapa_id: UUID | None = Field(default=None, description="La etapa en que se mide el muro (explícita, 0154). Solo de una línea.")
+
     revestimiento_muro_id: UUID | None = Field(
         default=None,
         description=(
@@ -461,6 +467,8 @@ async def registrar_trazo(
             forma=peticion.forma.model_dump(mode="json") if peticion.forma else None,
             pendiente_pct=peticion.pendiente_pct,
             muro_plantilla_id=peticion.muro_plantilla_id,
+            muro_nivel_id=peticion.muro_nivel_id,
+            muro_etapa_id=peticion.muro_etapa_id,
             revestimiento_muro_id=peticion.revestimiento_muro_id,
             revestimiento_cara=peticion.revestimiento_cara,
             medicion_id=peticion.medicion_id,

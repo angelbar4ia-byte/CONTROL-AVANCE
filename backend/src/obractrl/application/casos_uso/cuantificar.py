@@ -243,6 +243,9 @@ class ComandoRegistrarTrazo:
     """Pendiente en % de una **línea** inclinada: su longitud real es la de la planta × √(1 + p²) (0087)."""
     muro_plantilla_id: UUID | None = None
     """La plantilla de muro (artefacto) con que se traza la línea: su altura base cuenta desde que el muro nace."""
+    muro_nivel_id: UUID | None = None
+    muro_etapa_id: UUID | None = None
+    """El nivel y la etapa EXPLÍCITOS en que se mide el muro (0154); sin ellos se infieren del primer enlace y se avisa."""
     revestimiento_muro_id: UUID | None = None
     revestimiento_cara: str | None = None
     """Un revestimiento (D-645) nace ligado a su muro y a su cara en la MISMA transacción del trazo y sus enlaces (antes: POST y luego PUT)."""
@@ -637,6 +640,29 @@ async def aplicar_asignaciones_a_trazo(
     return tocados
 
 
+async def conversion_con_altura_base(
+    enlaces: Any, tramos_de_zona: Callable[[UUID], Awaitable[list[dict[str, Any]] | None]] | None, trazo_id: UUID, tipo: str, conversion: dict[str, Any]
+) -> dict[str, Any]:
+    """Una conversión NUEVA de una línea que mide por altura y no trae la suya (ni partes) nace con la altura de la zona de losa
+    bajo la que cae (zonas de losa 1.1); si cruza varias zonas, con sus tramos lógicos (`conversion.tramos`); sin zona, con la
+    altura base (la de la plantilla de su trazo y, sin ella, la de la herramienta, 3.00 m; NUNCA el driver `altura_estandar`), no con los 2.6 m de antes. Solo vale para lo que nace aquí: lo ya
+    guardado conserva la suya (Q1) y `app.cantidad_conversion` sigue respaldando con 2.6 m las conversiones viejas sin `alt`."""
+    if tipo not in ("muro", "linea") or conversion.get("modo") not in ("area", "vol"):
+        return conversion
+    if conversion.get("partes") or conversion.get("alt") not in (None, "") or conversion.get("tramos"):
+        return conversion
+    tramos = await tramos_de_zona(trazo_id) if tramos_de_zona is not None else None
+    if tramos:
+        if len(tramos) == 1:
+            t = tramos[0]
+            return {**conversion, "partes": t["partes"]} if "partes" in t else {**conversion, "alt": t["alt"]}
+        altura = max(
+            (sum(p["hasta_m"] - p["desde_m"] for p in t["partes"] if p["suma"]) if "partes" in t else t["alt"]) for t in tramos
+        )
+        return {**conversion, "alt": altura, "tramos": tramos}
+    return {**conversion, "alt": float(await enlaces.altura_base_de_trazo(trazo_id))}
+
+
 class RegistrarTrazoConEnlaces:
     """Alta de un trazo (WKT) con uno o más enlaces vigentes (MODELO.md
     §1b: "un trazo, varios enlaces")."""
@@ -655,7 +681,12 @@ class RegistrarTrazoConEnlaces:
         matrices: RepositorioMatrices | None = None,
         mediciones: RepositorioMediciones | None = None,
         tramos_de_zona: Callable[[UUID], Awaitable[list[dict[str, Any]] | None]] | None = None,
+        mamposteria: Any | None = None,
+        tomas: Any | None = None,
     ) -> None:
+        # Un muro con plantilla: el artefacto enlaza su mampostería (F2) y se rehacen las tomas de la obra (F3).
+        self._mamposteria = mamposteria
+        self._tomas = tomas
         self._planos = planos
         self._trazos = trazos
         self._enlaces = enlaces
@@ -683,24 +714,8 @@ class RegistrarTrazoConEnlaces:
             )
 
     async def _con_altura_base(self, trazo_id: UUID, tipo: str, conversion: dict[str, Any]) -> dict[str, Any]:
-        """Una conversión NUEVA de una línea que mide por altura y no trae la suya (ni partes) nace con la altura de la zona de losa
-        bajo la que cae (zonas de losa 1.1); si cruza varias zonas, con sus tramos lógicos (`conversion.tramos`); sin zona, con la
-        altura base (la de la plantilla de su trazo y, sin ella, la de la herramienta, 3.00 m; NUNCA el driver `altura_estandar`), no con los 2.6 m de antes. Solo vale para lo que nace aquí: lo ya
-        guardado conserva la suya (Q1) y `app.cantidad_conversion` sigue respaldando con 2.6 m las conversiones viejas sin `alt`."""
-        if tipo not in ("muro", "linea") or conversion.get("modo") not in ("area", "vol"):
-            return conversion
-        if conversion.get("partes") or conversion.get("alt") not in (None, "") or conversion.get("tramos"):
-            return conversion
-        tramos = await self._tramos_de_zona(trazo_id) if self._tramos_de_zona is not None else None
-        if tramos:
-            if len(tramos) == 1:
-                t = tramos[0]
-                return {**conversion, "partes": t["partes"]} if "partes" in t else {**conversion, "alt": t["alt"]}
-            altura = max(
-                (sum(p["hasta_m"] - p["desde_m"] for p in t["partes"] if p["suma"]) if "partes" in t else t["alt"]) for t in tramos
-            )
-            return {**conversion, "alt": altura, "tramos": tramos}
-        return {**conversion, "alt": float(await self._enlaces.altura_base_de_trazo(trazo_id))}
+        """Ver `conversion_con_altura_base`: la conversión nueva de un muro nace con su altura de zona, de artefacto o de herramienta."""
+        return await conversion_con_altura_base(self._enlaces, self._tramos_de_zona, trazo_id, tipo, conversion)
 
     async def _exigir_muro_del_revestimiento(self, cmd: ComandoRegistrarTrazo, tipo: str) -> None:
         """Las mismas reglas de `ligar_revestimiento`, ANTES de abrir la transacción: el revestimiento es una línea, su muro es otra línea del
@@ -779,6 +794,8 @@ class RegistrarTrazoConEnlaces:
             if cmd.muro_plantilla_id is not None:
                 # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta).
                 await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
+            if (cmd.muro_nivel_id is not None or cmd.muro_etapa_id is not None) and self._mamposteria is not None:
+                await self._mamposteria.fijar_contexto(trazo_id, nivel_id=cmd.muro_nivel_id, etapa_id=cmd.muro_etapa_id)
             if cmd.revestimiento_muro_id is not None:
                 await self._trazos.ligar_revestimiento(trazo_id=trazo_id, muro_id=cmd.revestimiento_muro_id, cara=cmd.revestimiento_cara)
 
@@ -845,6 +862,13 @@ class RegistrarTrazoConEnlaces:
                     )
                 ] = None
 
+            if cmd.muro_plantilla_id is not None and self._mamposteria is not None and not cmd.enlaces and cmd.medicion_id is None:
+                # Un muro con plantilla y sin actividad elegida: el artefacto enlaza su mampostería por material y nivel, en medida Eje (F2).
+                await self._mamposteria.asegurar(trazo_id, detectada_en=detectada_en)
+            if cmd.muro_plantilla_id is not None and self._tomas is not None:
+                # Registrar un muro con plantilla cambia lo que sus castillos y cadenas toman: se rehace dentro de la transacción (F3).
+                await self._tomas.del_trazo_si_aplica(trazo_id)
+
             if cmd.medicion_id is not None and self._mediciones is not None:
                 await self._mediciones.poner_trazo(trazo_id, cmd.medicion_id)
                 for actividad_id, matriz_id in await aplicar_asignaciones_a_trazo(
@@ -902,6 +926,7 @@ class ReemplazarEnlace:
         uow: UnidadDeTrabajo,
         eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
+        tomas: Any | None = None,
     ) -> None:
         self._enlaces = enlaces
         self._actividades = actividades
@@ -910,6 +935,8 @@ class ReemplazarEnlace:
         self._uow = uow
         self._eventos = eventos
         self._matrices = matrices
+        # Reemplazar un enlace (aplicar una conversión o altura, cambiar de nivel) cambia lo que un muro con plantilla toma: se rehace (F3).
+        self._tomas = tomas
 
     async def ejecutar(
         self, cmd: ComandoReemplazarEnlace, *, detectada_en: datetime
@@ -974,6 +1001,8 @@ class ReemplazarEnlace:
                 detectada_en=detectada_en,
                 matrices=self._matrices,
             )
+            if self._tomas is not None and anterior.get("trazo_id") is not None:
+                await self._tomas.del_trazo_si_aplica(UUID(str(anterior["trazo_id"])))
 
             await self._uow.commit()
 
@@ -2434,10 +2463,13 @@ class TransformarTrazos:
         trazos: RepositorioTrazos,
         enlaces: RepositorioEnlacesCuantificacion,
         uow: UnidadDeTrabajo,
+        tomas: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
         self._uow = uow
+        # Mover o girar un muro con plantilla puede cambiar su zona de losa o su espacio: se rehacen las tomas de la obra (F3).
+        self._tomas = tomas
 
     async def ejecutar(self, cmd: ComandoTransformarTrazos) -> list[TrazoTransformado]:
         for trazo_id in cmd.trazo_ids:
@@ -2469,6 +2501,8 @@ class TransformarTrazos:
                     trazo_id, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote
                 )
                 resultado.append(TrazoTransformado(trazo_id=trazo_id, pivote=pivote))
+                if self._tomas is not None:
+                    await self._tomas.del_trazo_si_aplica(trazo_id)
             await self._uow.commit()
         return resultado
 

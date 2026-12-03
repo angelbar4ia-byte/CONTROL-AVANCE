@@ -48,6 +48,7 @@ from obractrl.domain.cuantificacion.enlaces_de_ranura import (
     Partida,
     RanuraConocida,
     Resolucion,
+    ranuras_de_cadena,
     ranuras_de_plantilla,
     resolver_ranura,
     validar_que_enlaza,
@@ -353,6 +354,7 @@ class GestionarEnlacesDeRanura:
         return {
             "enlaces": salida,
             "ranuras_de_plantilla": [self._plantilla(r) for r in ranuras_de_plantilla()],
+            "ranuras_de_cadena": [self._plantilla(r) for r in ranuras_de_cadena()],
             "niveles": capas["niveles"],
             "etapas": capas["etapas"],
             "espacios": capas.get("espacios", []),
@@ -362,7 +364,10 @@ class GestionarEnlacesDeRanura:
 
     @staticmethod
     def _plantilla(r: RanuraConocida) -> dict[str, Any]:
-        return {"ranura": r.ranura, "nombre": r.nombre, "grupo": r.grupo, "sugerido_clave": r.sugerido_clave}
+        return {
+            "ranura": r.ranura, "nombre": r.nombre, "grupo": r.grupo, "sugerido_clave": r.sugerido_clave,
+            "por_confirmar": r.por_confirmar, "fuente": r.fuente,
+        }
 
     async def resolver(
         self, obra_id: UUID, ranura: str, *, nivel_id: UUID | None, etapa_id: UUID | None, ubicacion: str | None,

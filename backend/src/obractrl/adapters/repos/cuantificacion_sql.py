@@ -112,6 +112,15 @@ async def _hay_conversion(sesion: AsyncSession) -> bool:
     )
 
 
+def _sumar_tomas(a: tuple[Decimal, str] | None, b: tuple[Decimal, str] | None) -> tuple[Decimal, str] | None:
+    """Suma dos tomas de un mismo concepto (la unidad es la de la primera; si no coinciden, gana la primera)."""
+    if a is None:
+        return b
+    if b is None:
+        return a
+    return (a[0] + b[0], a[1]) if a[1] == b[1] else a
+
+
 async def _hay_columna(sesion: AsyncSession, tabla: str, columna: str) -> bool:
     return bool(
         (
@@ -1813,6 +1822,7 @@ class RepositorioMatricesSQL:
         obra_id: UUID,
         tomas: dict[UUID, tuple[Decimal, str]],
         por_partida: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
+        enrutadas: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
     ) -> list[UUID]:
         """Escribe, en cada matriz de la obra que un elemento alimenta, la cantidad que toma de él (D-639).
 
@@ -1823,6 +1833,10 @@ class RepositorioMatricesSQL:
         `por_partida` (0143): lo que cae en la partida de un espacio (nodo del árbol → concepto → toma; una partida de espacio sin nada trae su
         dict vacío). La actividad de ESA partida recibe solo lo suyo y lo general de la obra no le llega; a las demás no les llega lo de ella: dos
         espacios con el mismo concepto no se cuentan el uno en el otro.
+
+        `enrutadas` (F3, primer artefacto muro): nodo del árbol → concepto → toma, de lo que un muro con plantilla midió en ESA partida (su nivel y su etapa). Solo
+        la actividad que cuelga de ese nodo la recibe, así el mismo concepto en otro nivel no la cuenta otra vez. Si ninguna actividad de la obra cuelga de ese
+        nodo (obras armadas sin árbol de prototipo), la toma pasa a lo general, como siempre.
         """
         if not await _hay_columna(self._sesion, "actividad_matriz", "origen"):
             return []
@@ -1834,16 +1848,29 @@ class RepositorioMatricesSQL:
             )
         ).all()
         a_recalcular: list[UUID] = []
+        con_actividad = {UUID(str(n)) for _, n in actividades if n is not None}
+        tomas = dict(tomas)
+        propias_de_nodo: dict[UUID, dict[UUID, tuple[Decimal, str]]] = {}
+        for nodo, cubo in (enrutadas or {}).items():
+            if nodo in con_actividad:
+                propias_de_nodo[nodo] = cubo
+                continue
+            for cid, (cantidad, unidad) in cubo.items():
+                antes = tomas.get(cid)
+                tomas[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
         for actividad_id, nodo_id in actividades:
             propias = (por_partida or {}).get(UUID(str(nodo_id))) if nodo_id is not None else None
+            enrutada = propias_de_nodo.get(UUID(str(nodo_id)), {}) if nodo_id is not None else {}
             # Una partida de espacio viene en `por_partida` (aunque no reciba nada): lo general de la obra no le toca, es de otras partidas.
             de_espacio = propias is not None
             propias = propias or {}
 
             def toma_de(
-                cid: UUID, propias: dict[UUID, tuple[Decimal, str]] = propias, de_espacio: bool = de_espacio
+                cid: UUID, propias: dict[UUID, tuple[Decimal, str]] = propias, de_espacio: bool = de_espacio,
+                enrutada: dict[UUID, tuple[Decimal, str]] = enrutada,
             ) -> tuple[Decimal, str] | None:
                 general, de_la_partida = (None if de_espacio else tomas.get(cid)), propias.get(cid)
+                de_la_partida = _sumar_tomas(de_la_partida, enrutada.get(cid))
                 if de_la_partida is None:
                     return general
                 if general is None:

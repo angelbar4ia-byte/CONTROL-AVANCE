@@ -103,6 +103,9 @@ from obractrl.adapters.api.v1.rellenos import router as router_rellenos
 from obractrl.adapters.api.v1.reportes import router as router_reportes
 from obractrl.adapters.api.v1.reprogramaciones import router as router_reprogramaciones
 from obractrl.adapters.api.v1.revisiones import router as router_revisiones
+from obractrl.adapters.api.v1.semilla_de_confinado import (
+    router as router_semilla_de_confinado,
+)
 from obractrl.adapters.api.v1.torre import router as router_torre
 from obractrl.adapters.api.v1.usuarios import router as router_usuarios
 from obractrl.adapters.api.v1.vanos_catalogo import router as router_vanos_catalogo
@@ -143,6 +146,7 @@ api_v1.include_router(router_expediente)
 api_v1.include_router(router_cuantificacion)
 api_v1.include_router(router_mediciones)
 api_v1.include_router(router_elementos_parametricos)
+api_v1.include_router(router_semilla_de_confinado)
 api_v1.include_router(router_conceptos_de_elemento)
 api_v1.include_router(router_autorizacion_de_elementos)
 api_v1.include_router(router_insumos_de_elemento)

@@ -87,7 +87,15 @@ def _definicion_de_muro(clave: str) -> dict[str, Any]:
 
 class GestionarPlantillasDeMuro:
     def __init__(
-        self, *, plantillas: Any, elementos: Any, conceptos: Any, trazos: Any, uow: UnidadDeTrabajo, tomas: Any | None = None
+        self,
+        *,
+        plantillas: Any,
+        elementos: Any,
+        conceptos: Any,
+        trazos: Any,
+        uow: UnidadDeTrabajo,
+        tomas: Any | None = None,
+        mamposteria: Any | None = None,
     ) -> None:
         self._plantillas = plantillas
         self._elementos = elementos
@@ -96,6 +104,8 @@ class GestionarPlantillasDeMuro:
         self._uow = uow
         # Lo que un concepto toma de lo que trae la plantilla (castillos estimados y cadenas): al elegirla o cambiarla se rehace (SincronizarTomas).
         self._tomas = tomas
+        # La mampostería del muro (F2): al elegir la plantilla se enlaza el concepto del material y el nivel, en medida Eje.
+        self._mamposteria = mamposteria
 
     # --- Lectura -------------------------------------------------------------------------------------------------
 
@@ -329,14 +339,20 @@ class GestionarPlantillasDeMuro:
 
     # --- Elegir la plantilla en un trazo ---------------------------------------------------------------------------
 
-    async def elegir_en_trazo(self, trazo_id: UUID, plantilla_id: UUID | None) -> dict[str, Any]:
+    async def elegir_en_trazo(
+        self, trazo_id: UUID, plantilla_id: UUID | None, *, nivel_id: UUID | None = None, etapa_id: UUID | None = None
+    ) -> dict[str, Any]:
         """El Cuantificador elige la plantilla de muro de un trazo (M-1): el muro toma su tipo, material, ubicación y acabado y
-        guarda la **versión** elegida (si la plantilla cambia después, este trazo conserva la suya, Q9). `None` la desliga."""
+        guarda la **versión** elegida (si la plantilla cambia después, este trazo conserva la suya, Q9). `None` la desliga.
+
+        Primer artefacto muro (F2/F3): con plantilla, el artefacto **enlaza la mampostería** del muro (el concepto de su material y su nivel, en medida
+        Eje) si el muro no trae una, y el nivel y la etapa EXPLÍCITOS (`nivel_id`, `etapa_id`) se guardan en el muro; el resultado trae los avisos."""
         if await self._trazos.obtener(trazo_id) is None:
             raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
         if not await self._trazos.es_linea(trazo_id):
             raise ErrorDeCuantificacion("La plantilla de muro se elige sobre una línea.")
         actual = await self._trazos.clasificacion_de_muro(trazo_id)
+        mamposteria: dict[str, Any] = {"estado": "sin_plantilla", "concepto": None, "avisos": []}
         if plantilla_id is None:
             async with self._uow:
                 await self._trazos.clasificar_muro(
@@ -352,10 +368,14 @@ class GestionarPlantillasDeMuro:
                     trazo_id=trazo_id, tipo=p["tipo"], acabado=acabado_normalizado(p["acabado"]), material=p["material"],
                     ubicacion=p["ubicacion"], plantilla_id=p["id"],
                 )
+                if nivel_id is not None or etapa_id is not None:
+                    await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=nivel_id, etapa_id=etapa_id, conservar=True)
+                if self._mamposteria is not None:
+                    mamposteria = await self._mamposteria.asegurar(trazo_id)
                 await self._rehacer_tomas(trazo_id)
                 await self._uow.commit()
         c = await self._trazos.clasificacion_de_muro(trazo_id)
-        return {**c, "acabado": acabado_normalizado(c["acabado"]) if c["tipo"] else None}
+        return {**c, "acabado": acabado_normalizado(c["acabado"]) if c["tipo"] else None, "mamposteria": mamposteria}
 
 
 def _ficha(p: Mapping[str, Any]) -> dict[str, Any]:

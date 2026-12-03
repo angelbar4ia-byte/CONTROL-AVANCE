@@ -15,6 +15,8 @@ import type { ConceptoDelArbol } from "./conceptoDelArbol";
 export interface EnlacesDeRanuraRespuesta {
   enlaces: EnlaceDeRanuraRespuesta[];
   ranuras_de_plantilla: RanuraDePlantilla[];
+  /** Las ranuras de las cadenas del muro confinado (`elemento:CE-1:completo`…) con el concepto propuesto, siempre por confirmar. */
+  ranuras_de_cadena?: RanuraDePlantilla[];
   /** Los niveles que usa el árbol de la obra. */
   niveles: NivelDelArbol[];
   /** Las etapas que usa el árbol de la obra. */

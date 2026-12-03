@@ -13226,6 +13226,59 @@
         }
       }
     },
+    "/api/v1/semilla-de-confinado": {
+      "get": {
+        "tags": [
+          "elementos parametricos"
+        ],
+        "summary": "Qué hay de la semilla del muro confinado en la base y qué concepto se propone para cada cadena",
+        "operationId": "ver_semilla_api_v1_semilla_de_confinado_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaDeLaSemilla"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "elementos parametricos"
+        ],
+        "summary": "Carga K-1 a K-8, los aparentes y las cadenas con sus conceptos (idempotente: solo suma lo que falta)",
+        "operationId": "cargar_semilla_api_v1_semilla_de_confinado_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemillaCargada"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "La cargan Control de obra y Costos."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/elementos-parametricos/{elemento_id}/conceptos-por-contexto": {
       "get": {
         "tags": [
@@ -20158,6 +20211,64 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "El trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El muro no es una línea, no tiene plantilla o su plantilla no lleva castillos ubicados."
+          }
+        }
+      }
+    },
+    "/api/v1/trazos/{trazo_id}/muro/contexto": {
+      "put": {
+        "tags": [
+          "artefacto de muros"
+        ],
+        "summary": "Fijar el nivel y la etapa del muro (explícitos: ya no se infieren del primer enlace)",
+        "description": "El concepto de cada parte de un castillo o una cadena depende del nivel del muro. Fijarlo aquí lo vuelve explícito y rehace las tomas de la obra.",
+        "operationId": "fijar_contexto_del_muro_api_v1_trazos__trazo_id__muro_contexto_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextoDelMuroPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextoDelMuroRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "El muro alimenta un prototipo_nodo y el rol no es Control de obra ni Super intendente."
           },
           "404": {
             "description": "El trazo no existe o está fuera de tu alcance."
@@ -31897,6 +32008,49 @@
         ],
         "title": "CPURespuesta"
       },
+      "CadenaDeLaSemilla": {
+        "properties": {
+          "ranura": {
+            "type": "string",
+            "title": "Ranura",
+            "description": "`elemento:{clave}:completo`: la ranura del Paramétrico que enlaza el concepto de la cadena en una obra."
+          },
+          "elemento": {
+            "type": "string",
+            "title": "Elemento"
+          },
+          "posicion": {
+            "type": "string",
+            "title": "Posicion",
+            "description": "`cerramiento` o `desplante`."
+          },
+          "concepto": {
+            "type": "string",
+            "title": "Concepto",
+            "description": "El concepto propuesto, por confirmar."
+          },
+          "fuente": {
+            "type": "string",
+            "title": "Fuente",
+            "description": "Qué driver del Paramétrico lo dice, o por qué no lo dice ninguno."
+          },
+          "pregunta": {
+            "type": "string",
+            "title": "Pregunta",
+            "description": "La pregunta abierta para el usuario."
+          }
+        },
+        "type": "object",
+        "required": [
+          "ranura",
+          "elemento",
+          "posicion",
+          "concepto",
+          "fuente",
+          "pregunta"
+        ],
+        "title": "CadenaDeLaSemilla"
+      },
       "CalculoDeConversionRespuesta": {
         "properties": {
           "valor": {
@@ -37097,6 +37251,49 @@
             ],
             "title": "Ubicacion"
           },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id",
+            "description": "El nivel en que se mide el muro (explícito o, sin él, el de su primer enlace)."
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id"
+          },
+          "nivel_inferido": {
+            "type": "boolean",
+            "title": "Nivel Inferido",
+            "description": "El nivel sale de la actividad del primer enlace, no es del muro: se avisa para que se fije.",
+            "default": false
+          },
+          "etapa_inferida": {
+            "type": "boolean",
+            "title": "Etapa Inferida",
+            "default": false
+          },
+          "descuento_castillos_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Descuento Castillos M2",
+            "description": "m² por cara que restan los castillos ESTIMADOS de la plantilla confinada: ya están descontados de lo que mide el muro (0154).",
+            "default": "0"
+          },
           "elementos": {
             "items": {
               "$ref": "#/components/schemas/ElementoColocadoRespuesta"
@@ -38132,6 +38329,49 @@
           "nota"
         ],
         "title": "ConceptoDeLaMatriz"
+      },
+      "ConceptoDeLaSemilla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "alto_hasta_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto Hasta M",
+            "description": "Escalón de altura del acero de un castillo; `null` si no es un escalón."
+          },
+          "por_confirmar": {
+            "type": "boolean",
+            "title": "Por Confirmar",
+            "description": "El concepto es un valor propuesto (las cadenas) que el usuario aún no confirma."
+          },
+          "esta": {
+            "type": "boolean",
+            "title": "Esta",
+            "description": "El elemento ya lo tiene en ese contexto y escalón."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "unidad",
+          "alto_hasta_m",
+          "por_confirmar",
+          "esta"
+        ],
+        "title": "ConceptoDeLaSemilla"
       },
       "ConceptoDeLaZapataCorrida": {
         "properties": {
@@ -40156,6 +40396,41 @@
         ],
         "title": "ConceptoTomaPeticion"
       },
+      "ConceptosCargados": {
+        "properties": {
+          "agregados": {
+            "type": "integer",
+            "title": "Agregados",
+            "description": "Conceptos del catálogo de la organización enlazados a su elemento."
+          },
+          "propuestos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Propuestos",
+            "description": "`elemento:concepto` aún no cargados en el catálogo: quedan propuestos, sin precio."
+          },
+          "autorizados": {
+            "type": "integer",
+            "title": "Autorizados",
+            "description": "Propuestas anteriores que ya se pudieron enlazar al catálogo."
+          },
+          "existentes": {
+            "type": "integer",
+            "title": "Existentes",
+            "description": "Ya estaban."
+          }
+        },
+        "type": "object",
+        "required": [
+          "agregados",
+          "propuestos",
+          "autorizados",
+          "existentes"
+        ],
+        "title": "ConceptosCargados"
+      },
       "ConceptosDelOficioPeticion": {
         "properties": {
           "concepto_ids": {
@@ -41184,6 +41459,95 @@
         ],
         "title": "ConsumoRespuesta",
         "description": "Fila de `v_consumo_vs_presupuesto`: consumo real vs teórico (§7.7, §10.5)."
+      },
+      "ContextoDelMuroPeticion": {
+        "properties": {
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id",
+            "description": "El nivel en que se mide el muro; `null` lo deja como estaba."
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id",
+            "description": "La etapa en que se mide el muro; `null` la deja como estaba."
+          }
+        },
+        "type": "object",
+        "title": "ContextoDelMuroPeticion"
+      },
+      "ContextoDelMuroRespuesta": {
+        "properties": {
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id"
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel",
+            "description": "El número de nivel con que se eligen los conceptos (PB = 1)."
+          },
+          "nivel_inferido": {
+            "type": "boolean",
+            "title": "Nivel Inferido"
+          },
+          "etapa_inferida": {
+            "type": "boolean",
+            "title": "Etapa Inferida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel_id",
+          "etapa_id",
+          "nivel",
+          "nivel_inferido",
+          "etapa_inferida"
+        ],
+        "title": "ContextoDelMuroRespuesta"
       },
       "ContrasteConElConcepto": {
         "properties": {
@@ -47126,6 +47490,32 @@
             ],
             "title": "Plantilla Id",
             "description": "La plantilla (versión) para el muro; `null` la desliga."
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id",
+            "description": "El nivel en que se mide el muro (explícito, 0154); sin él se infiere de su primer enlace y se avisa."
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id",
+            "description": "La etapa en que se mide el muro (explícita, 0154)."
           }
         },
         "type": "object",
@@ -47210,6 +47600,17 @@
               }
             ],
             "title": "Acabado"
+          },
+          "mamposteria": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MamposteriaDelMuroRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo que la plantilla hizo con la mampostería del muro (F2): el concepto por material y nivel, enlazado en medida Eje."
           }
         },
         "type": "object",
@@ -47671,6 +48072,37 @@
           "clave"
         ],
         "title": "ElementoDeLaMatrizPeticion"
+      },
+      "ElementoDeLaSemilla": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "existe": {
+            "type": "boolean",
+            "title": "Existe"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "existe",
+          "conceptos"
+        ],
+        "title": "ElementoDeLaSemilla"
       },
       "ElementoDeLaZona": {
         "properties": {
@@ -49140,6 +49572,14 @@
             },
             "type": "array",
             "title": "Ranuras De Plantilla"
+          },
+          "ranuras_de_cadena": {
+            "items": {
+              "$ref": "#/components/schemas/RanuraDePlantilla"
+            },
+            "type": "array",
+            "title": "Ranuras De Cadena",
+            "description": "Las ranuras de las cadenas del muro confinado (`elemento:CE-1:completo`…) con el concepto propuesto, siempre por confirmar."
           },
           "niveles": {
             "items": {
@@ -58312,6 +58752,49 @@
           "material"
         ],
         "title": "MamposteriaDelArtefactoPeticion"
+      },
+      "MamposteriaDelMuroRespuesta": {
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "creado",
+              "ya_tenia",
+              "sin_plantilla",
+              "sin_concepto",
+              "falta_actividad",
+              "falta_nivel"
+            ],
+            "title": "Estado",
+            "description": "`creado`: la plantilla enlazó la mampostería en medida Eje; `ya_tenia`: el muro ya medía una (no se pisa); lo demás avisa qué falta."
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto",
+            "description": "El concepto de mampostería del muro (el enlazado o el que decide el artefacto)."
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado",
+          "concepto",
+          "avisos"
+        ],
+        "title": "MamposteriaDelMuroRespuesta"
       },
       "ManoDeObraDeLaInstalacion": {
         "properties": {
@@ -68006,7 +68489,8 @@
             "type": "string",
             "enum": [
               "mamposteria",
-              "acabado"
+              "acabado",
+              "cadena"
             ],
             "title": "Grupo"
           },
@@ -68021,6 +68505,24 @@
             ],
             "title": "Sugerido Clave",
             "description": "Un concepto del catálogo que la especificación propone; nunca se aplica solo."
+          },
+          "por_confirmar": {
+            "type": "boolean",
+            "title": "Por Confirmar",
+            "description": "El concepto sugerido es un valor propuesto que el usuario aún no confirma (las cadenas).",
+            "default": false
+          },
+          "fuente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuente",
+            "description": "De dónde sale el valor propuesto y la pregunta abierta."
           }
         },
         "type": "object",
@@ -72406,6 +72908,52 @@
         ],
         "title": "SeccionDelMuro"
       },
+      "SemillaCargada": {
+        "properties": {
+          "creados": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Creados",
+            "description": "Elementos nuevos."
+          },
+          "ya_estaban": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ya Estaban",
+            "description": "Elementos que ya existían: no se tocan."
+          },
+          "conceptos": {
+            "$ref": "#/components/schemas/ConceptosCargados"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "cadenas": {
+            "items": {
+              "$ref": "#/components/schemas/CadenaDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Cadenas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creados",
+          "ya_estaban",
+          "conceptos",
+          "avisos",
+          "cadenas"
+        ],
+        "title": "SemillaCargada"
+      },
       "SolicitarCambioPeticion": {
         "properties": {
           "tipo": {
@@ -74450,6 +74998,32 @@
             ],
             "title": "Muro Plantilla Id",
             "description": "La plantilla de muro (el ARTEFACTO) con que se traza la línea. Se guarda al nacer para que su altura base cuente: un muro sin altura propia y sin zona de losa nace con la `altura_m` de la plantilla y, sin ella, con la de la herramienta (3.00 m). Solo de una línea."
+          },
+          "muro_nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Nivel Id",
+            "description": "El nivel en que se mide el muro (explícito, 0154). Sin él se infiere del primer enlace del trazo y el muro avisa que es inferido. Solo de una línea."
+          },
+          "muro_etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Etapa Id",
+            "description": "La etapa en que se mide el muro (explícita, 0154). Solo de una línea."
           },
           "revestimiento_muro_id": {
             "anyOf": [
@@ -77385,6 +77959,30 @@
           "hay_version_nueva"
         ],
         "title": "VersionVigenteRespuesta"
+      },
+      "VistaDeLaSemilla": {
+        "properties": {
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Elementos"
+          },
+          "cadenas": {
+            "items": {
+              "$ref": "#/components/schemas/CadenaDeLaSemilla"
+            },
+            "type": "array",
+            "title": "Cadenas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "elementos",
+          "cadenas"
+        ],
+        "title": "VistaDeLaSemilla"
       },
       "VistaPeticion": {
         "properties": {

@@ -393,7 +393,10 @@ class RepositorioElementosParametricosSQL:
                     """
                     select p.obra_id, t.muro_ubicacion as ubicacion, t.muro_plantilla_id,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
-                           n.id as nivel_id, app.numero_de_nivel(n.id) as numero_de_nivel, x.etapa_id
+                           n.id as nivel_id, app.numero_de_nivel(n.id) as numero_de_nivel, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
+                           (t.muro_nivel_id is null and x.nivel_id is not null) as nivel_inferido,
+                           (t.muro_etapa_id is null and x.etapa_id is not null) as etapa_inferida,
+                           (t.muro_nivel_id is not null) as nivel_explicito
                       from trazo t join plano p on p.id = t.plano_id
                       left join lateral (
                         select coalesce(a.nivel_id, pn.nivel_id) as nivel_id, coalesce(a.etapa_id, pn.etapa_id) as etapa_id
@@ -403,7 +406,7 @@ class RepositorioElementosParametricosSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id, a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                      left join nivel n on n.id = x.nivel_id
+                      left join nivel n on n.id = coalesce(t.muro_nivel_id, x.nivel_id)
                      where t.id = :t
                     """
                 ),
@@ -424,7 +427,7 @@ class RepositorioElementosParametricosSQL:
                     """
                     select v.id as vano_id, v.trazo_id, v.alto_m, v.piezas, v.elemento_uid, t.muro_ubicacion as ubicacion,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
-                           ep.id as elemento_id, ep.clave as ref, app.numero_de_nivel(n.id) as numero_de_nivel, x.nivel_id, x.etapa_id
+                           ep.id as elemento_id, ep.clave as ref, app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
                       from vano v
                       join trazo t on t.id = v.trazo_id and t.hueco_de is null and not t.propuesta
                       join plano p on p.id = t.plano_id
@@ -441,7 +444,7 @@ class RepositorioElementosParametricosSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id, a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                      left join nivel n on n.id = x.nivel_id
+                      left join nivel n on n.id = coalesce(t.muro_nivel_id, x.nivel_id)
                      where p.obra_id = :o and v.elemento_uid is not null and v.tipo = 'castillo'
                      order by v.created_at, v.id
                     """
@@ -460,7 +463,9 @@ class RepositorioElementosParametricosSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select t.id as trazo_id, mp.elementos, t.muro_ubicacion as ubicacion, app.numero_de_nivel(n.id) as numero_de_nivel, x.nivel_id, x.etapa_id,
+                    select t.id as trazo_id, mp.elementos, mp.tipo as tipo_de_plantilla, t.muro_castillos_m2, t.muro_ubicacion as ubicacion,
+                           app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
+                           (t.muro_nivel_id is null and x.nivel_id is not null) as nivel_inferido,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct
                       from trazo t
                       join plano p on p.id = t.plano_id
@@ -473,7 +478,7 @@ class RepositorioElementosParametricosSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id, a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                      left join nivel n on n.id = x.nivel_id
+                      left join nivel n on n.id = coalesce(t.muro_nivel_id, x.nivel_id)
                      where p.obra_id = :o and t.hueco_de is null and not t.propuesta
                        and ST_GeometryType(t.geometria) = 'ST_LineString'
                      order by t.id
@@ -483,6 +488,75 @@ class RepositorioElementosParametricosSQL:
             )
         ).mappings().all()
         return [dict(f) for f in filas]
+
+    async def fijar_contexto_del_muro(self, trazo_id: UUID, *, nivel_id: UUID | None, etapa_id: UUID | None, conservar: bool = False) -> None:
+        """Fija el nivel y la etapa EXPLÍCITOS del muro (0154). Con `conservar`, lo que ya tiene el muro no se pisa con un `None`."""
+        await self._sesion.execute(
+            text(
+                "update trazo set muro_nivel_id = " + ("coalesce(cast(:n as uuid), muro_nivel_id)" if conservar else "cast(:n as uuid)")
+                + ", muro_etapa_id = " + ("coalesce(cast(:e as uuid), muro_etapa_id)" if conservar else "cast(:e as uuid)") + " where id = :t"
+            ),
+            {"n": str(nivel_id) if nivel_id else None, "e": str(etapa_id) if etapa_id else None, "t": str(trazo_id)},
+        )
+
+    async def fijar_castillos_del_muro(self, trazo_id: UUID, m2_por_cara: Any) -> None:
+        """Lo que ocupan por cara los castillos estimados de la plantilla confinada: `app.cantidad_conversion` lo resta (0154)."""
+        await self._sesion.execute(
+            text("update trazo set muro_castillos_m2 = :m where id = :t"), {"m": m2_por_cara, "t": str(trazo_id)}
+        )
+
+    async def descuento_de_castillos(self, trazo_id: UUID) -> Any:
+        """Lo que restan por cara los castillos estimados del muro (0154); 0 si no hay."""
+        valor = (await self._sesion.execute(text("select muro_castillos_m2 from trazo where id = :t"), {"t": str(trazo_id)})).scalar_one_or_none()
+        return valor if valor is not None else 0
+
+    async def trazos_con_descuento_de_castillos(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los muros de la obra que traen un descuento de castillos guardado (para ponerlo en 0 si ya no aplica)."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select t.id as trazo_id, t.muro_castillos_m2 from trazo t join plano p on p.id = t.plano_id "
+                    "where p.obra_id = :o and t.muro_castillos_m2 > 0"
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def actividades_de_concepto(self, obra_id: UUID, clave: str) -> list[dict[str, Any]]:
+        """Las actividades de la obra que miden ese concepto, con su nivel y su etapa (la partida donde un muro puede medirlo)."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select a.id, coalesce(a.nivel_id, pn.nivel_id) as nivel_id, coalesce(a.etapa_id, pn.etapa_id) as etapa_id,
+                           a.prototipo_nodo_id, c.id as concepto_id, c.clave as concepto_clave
+                      from actividad a join concepto c on c.id = a.concepto_id
+                      left join prototipo_nodo pn on pn.id = a.prototipo_nodo_id
+                     where a.obra_id = :o and upper(c.clave) = upper(:k)
+                     order by a.created_at, a.id
+                    """
+                ),
+                {"o": str(obra_id), "k": clave},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def conceptos_enlazados_del_trazo(self, trazo_id: UUID) -> list[str]:
+        """Las claves de los conceptos a los que el trazo está enlazado (vigente) por su actividad, sin las matrices internas."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select c.clave from enlace_cuantificacion e
+                      join actividad a on a.id = e.actividad_id join concepto c on c.id = a.concepto_id
+                     where e.trazo_id = :t and e.vigente and e.matriz_concepto_id is null order by e.created_at, e.id
+                    """
+                ),
+                {"t": str(trazo_id)},
+            )
+        ).scalars().all()
+        return [str(f) for f in filas]
 
     async def obra_del_trazo(self, trazo_id: UUID) -> UUID | None:
         fila = (
@@ -598,6 +672,13 @@ class RepositorioElementosParametricosSQL:
     async def clave_de_concepto(self, concepto_id: UUID) -> str | None:
         fila = (await self._sesion.execute(text("select clave from concepto where id = :c"), {"c": str(concepto_id)})).first()
         return str(fila[0]) if fila else None
+
+    async def concepto_id_de_clave(self, clave: str) -> UUID | None:
+        """El id del concepto del catálogo de la organización con esa clave, o `None` si aún no está cargado."""
+        fila = (
+            await self._sesion.execute(text("select id from concepto where upper(clave) = upper(:k) limit 1"), {"k": clave})
+        ).first()
+        return UUID(str(fila[0])) if fila else None
 
     async def concepto_con_clave(self, clave: str) -> bool:
         return bool(

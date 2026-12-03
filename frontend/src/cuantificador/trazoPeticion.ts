@@ -36,6 +36,9 @@ export interface DatosDelTrazo {
   readonly medicionId?: string | null;
   /** La plantilla de muro (artefacto) con que se traza la línea: su altura base cuenta desde que el muro nace. */
   readonly muroPlantillaId?: string | null;
+  /** El nivel y la etapa EXPLÍCITOS del muro (0154): con ellos el artefacto elige la mampostería y el concepto de cada parte sin inferirlos del primer enlace. */
+  readonly muroNivelId?: string | null;
+  readonly muroEtapaId?: string | null;
   readonly enlaces: readonly EnlaceDeTrazo[];
 }
 
@@ -56,6 +59,8 @@ export function trazoPeticion(d: DatosDelTrazo): TrazoPeticion {
     geometria_wkt: aWkt(d.herramienta, d.puntos),
     ...(d.medicionId ? { medicion_id: d.medicionId } : {}),
     ...(conGrosor && d.muroPlantillaId ? { muro_plantilla_id: d.muroPlantillaId } : {}),
+    ...(conGrosor && d.muroNivelId ? { muro_nivel_id: d.muroNivelId } : {}),
+    ...(conGrosor && d.muroEtapaId ? { muro_etapa_id: d.muroEtapaId } : {}),
     ...(conGrosor && d.alineacion != null ? { grosor_m: String(d.grosorM), alineacion: d.alineacion } : {}),
     ...(d.herramienta === 'linea' && d.pendientePct != null ? { pendiente_pct: String(d.pendientePct) } : {}),
     ...(d.forma
@@ -150,9 +155,10 @@ export interface OpcionesDeMuro {
   readonly partes: readonly ParteDeAltura[];
 }
 
-/** Las opciones con que nace un muro, con la altura base que se le pase (la de la plantilla) o, sin ella, la de la herramienta. */
+/** Las opciones con que nace un muro, con la altura base que se le pase (la de la plantilla) o, sin ella, la de la herramienta. Mide por el **eje** (el muro, 1 cara):
+ *  el defecto de 2 caras duplicaba los m² de la mampostería (repello y fino se piden aparte, con 2 caras). */
 export function opcionesDeMuroIniciales(alturaM: number = ALTURA_POR_DEFECTO_M): OpcionesDeMuro {
-  return { mide: 'cara2', cara: 'int', lado: 'der', alt: String(alturaM), partes: [] };
+  return { mide: 'eje', cara: 'int', lado: 'der', alt: String(alturaM), partes: [] };
 }
 
 export const OPCIONES_DE_MURO_INICIALES: OpcionesDeMuro = opcionesDeMuroIniciales();

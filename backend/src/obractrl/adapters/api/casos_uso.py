@@ -381,6 +381,7 @@ from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
 from obractrl.application.casos_uso.insumos_de_elemento import (
     GestionarInsumosDeElemento,
 )
+from obractrl.application.casos_uso.mamposteria_del_muro import MamposteriaDelMuro
 from obractrl.application.casos_uso.matrices_de_concepto import (
     GestionarMatricesDeConcepto,
 )
@@ -430,6 +431,7 @@ from obractrl.application.casos_uso.relleno_de_zona import (
     GestionarPropuestasDeRelleno,
     GestionarRellenos,
 )
+from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
 from obractrl.application.casos_uso.tomas_de_cimientos import TomasDeCimientos
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
@@ -490,6 +492,7 @@ __all__ = [
     "CambioDeUnidadDep",
     "CapturarAvanceDep",
     "CapturarCausaDeDesviacionDep",
+    "CargarSemillaDeConfinadoDep",
     "CerrarIncidenciaDep",
     "ColaDeTrabajosDep",
     "ColocarElementosDeMuroDep",
@@ -984,6 +987,8 @@ def obtener_registrar_trazo_con_enlaces(sesion: SesionRLS, ctx: ContextoActual) 
         tramos_de_zona=GestionarZonasDeLosa(
             zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
         ).tramos_del_muro_nuevo,
+        mamposteria=_mamposteria_del_muro(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1085,6 +1090,7 @@ def obtener_transformar_trazos(sesion: SesionRLS) -> TransformarTrazos:
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1125,6 +1131,22 @@ def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElem
     )
 
 
+def _mamposteria_del_muro(sesion: SesionRLS) -> MamposteriaDelMuro:
+    return MamposteriaDelMuro(
+        elementos=RepositorioElementosParametricosSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
+        enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        actividades=RepositorioActividadesSQL(sesion),
+        prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
+        desviaciones=RepositorioDesviacionesSQL(sesion),
+        matrices=RepositorioMatricesSQL(sesion),
+        tramos_de_zona=GestionarZonasDeLosa(
+            zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+        ).tramos_del_muro_nuevo,
+    )
+
+
 def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantillasDeMuro:
     return GestionarPlantillasDeMuro(
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
@@ -1133,6 +1155,7 @@ def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantill
         trazos=RepositorioTrazosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        mamposteria=_mamposteria_del_muro(sesion),
     )
 
 
@@ -1395,6 +1418,16 @@ def obtener_gestionar_conceptos_de_elemento(sesion: SesionRLS) -> GestionarConce
     )
 
 
+def obtener_cargar_semilla_de_confinado(sesion: SesionRLS) -> CargarSemillaDeConfinado:
+    elementos = RepositorioElementosParametricosSQL(sesion)
+    return CargarSemillaDeConfinado(
+        elementos=elementos,
+        elementos_uc=obtener_gestionar_elementos_parametricos(sesion),
+        conceptos_uc=obtener_gestionar_conceptos_de_elemento(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_actualizar_apu_desde_elemento(sesion: SesionRLS) -> ActualizarApuDesdeElemento:
     return ActualizarApuDesdeElemento(
         elementos=RepositorioElementosParametricosSQL(sesion),
@@ -1522,6 +1555,7 @@ def obtener_reemplazar_enlace(sesion: SesionRLS, ctx: ContextoActual) -> Reempla
         uow=UnidadDeTrabajoSQL(sesion),
         eventos=_bus_de_partes(sesion, ctx),
         matrices=RepositorioMatricesSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1727,6 +1761,7 @@ GestionarEnlacesDeHojaDep = Annotated[GestionarEnlacesDeHoja, Depends(obtener_ge
 ProponerTrazosDep = Annotated[ProponerTrazos, Depends(obtener_proponer_trazos)]
 AceptarPropuestasDep = Annotated[AceptarPropuestas, Depends(obtener_aceptar_propuestas)]
 RechazarPropuestasDep = Annotated[RechazarPropuestas, Depends(obtener_rechazar_propuestas)]
+CargarSemillaDeConfinadoDep = Annotated[CargarSemillaDeConfinado, Depends(obtener_cargar_semilla_de_confinado)]
 GestionarElementosParametricosDep = Annotated[
     GestionarElementosParametricos, Depends(obtener_gestionar_elementos_parametricos)
 ]
