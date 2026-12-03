@@ -127,6 +127,7 @@ class SincronizarTomas:
         cimientos: Any | None = None,
         muros_de_concreto: Any | None = None,
         zapatas_corridas: Any | None = None,
+        instalaciones: Any | None = None,
     ) -> None:
         # Con las zonas de losa (0143), lo que paga la matriz de cada espacio se escribe en la partida de ese espacio.
         self._losas = losas
@@ -140,6 +141,8 @@ class SincronizarTomas:
         self._muros_de_concreto = muros_de_concreto
         # Con las zapatas corridas de las zonas (0152), lo que paga cada zapata (concepto propuesto por metro) se escribe en la partida de su espacio.
         self._zapatas_corridas = zapatas_corridas
+        # Con las salidas y recorridos hidrosanitarios de las zonas (0153), lo que paga cada uno (conceptos del catálogo y exceso de tubería) se escribe en la partida de su espacio.
+        self._instalaciones = instalaciones
         # Con el repositorio del Paramétrico, los castillos colocados desde la plantilla de un muro también alimentan conceptos (Ola 4C).
         self._parametrico = parametrico
         # Con el de trazos, lo que trae la plantilla de un muro (cadenas y castillos estimados) alimenta conceptos sin colocarse en el plano.
@@ -198,7 +201,7 @@ class SincronizarTomas:
                 continue
             antes = suma.get(cid)
             suma[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
-        for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas):
+        for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._instalaciones):
             if fuente is None:
                 continue
             for partida_id, cid, cantidad, unidad in await fuente.tomas_de_la_obra(obra_id):

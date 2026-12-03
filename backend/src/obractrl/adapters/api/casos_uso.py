@@ -87,6 +87,9 @@ from obractrl.adapters.repos.incidencias_sql import RepositorioIncidenciasSQL
 from obractrl.adapters.repos.ingenieria_lote_insumos_sql import (
     RepositorioIngenieriaLoteInsumosSQL,
 )
+from obractrl.adapters.repos.instalacion_hidrosanitaria_de_zona_sql import (
+    RepositorioInstalacionesHidrosanitariasDeZonaSQL,
+)
 from obractrl.adapters.repos.insumos_de_elemento_sql import (
     RepositorioInsumosDeElementoSQL,
 )
@@ -370,6 +373,11 @@ from obractrl.application.casos_uso.gestionar_usuarios import (
     CrearUsuario,
     ResetearContrasena,
 )
+from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
+    GestionarInstalacionesHidrosanitarias,
+    GestionarPropuestasDeInstalacion,
+    TomasDeInstalaciones,
+)
 from obractrl.application.casos_uso.insumos_de_elemento import (
     GestionarInsumosDeElemento,
 )
@@ -567,6 +575,7 @@ __all__ = [
     "GestionarEscalerasDep",
     "GestionarEspaciosDePrototipoDep",
     "GestionarEspaciosDep",
+    "GestionarInstalacionesHidrosanitariasDep",
     "GestionarInsumosDeElementoDep",
     "GestionarMatricesDeConceptoDep",
     "GestionarMatrizDeLosaDep",
@@ -577,6 +586,7 @@ __all__ = [
     "GestionarPropuestasDeBastonDep",
     "GestionarPropuestasDeEscaleraDep",
     "GestionarPropuestasDeEstructuraDep",
+    "GestionarPropuestasDeInstalacionDep",
     "GestionarPropuestasDeLosaDep",
     "GestionarPropuestasDeMuroDeConcretoDep",
     "GestionarPropuestasDeRellenoDep",
@@ -1012,6 +1022,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         cimientos=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_cimiento_de_zona(sesion)),
         muros_de_concreto=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_muro_de_concreto_de_zona(sesion)),
         zapatas_corridas=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_zapata_corrida_de_zona(sesion)),
+        instalaciones=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_hidrosanitaria_de_zona(sesion)),
     )
 
 
@@ -1329,6 +1340,29 @@ def _zapata_corrida_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas |
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
     )
+
+
+def obtener_gestionar_propuestas_de_instalacion(sesion: SesionRLS) -> GestionarPropuestasDeInstalacion:
+    return GestionarPropuestasDeInstalacion(
+        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarInstalacionesHidrosanitarias:
+    return GestionarInstalacionesHidrosanitarias(
+        zonas=RepositorioZonasDeLosaSQL(sesion),
+        instalaciones=RepositorioInstalacionesHidrosanitariasDeZonaSQL(sesion),
+        propuestas=obtener_gestionar_propuestas_de_instalacion(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        sincronizador=sincronizador,
+    )
+
+
+def obtener_gestionar_instalaciones_hidrosanitarias(sesion: SesionRLS) -> GestionarInstalacionesHidrosanitarias:
+    # La que escribe salidas y recorridos rehace las tomas de la obra (cada una se mide en la partida de su espacio) (0153).
+    return _instalacion_hidrosanitaria_de_zona(sesion, _sincronizador_de_tomas(sesion))
 
 
 def obtener_gestionar_zapatas_corridas(sesion: SesionRLS) -> GestionarZapatasCorridas:
@@ -1771,6 +1805,8 @@ GestionarRellenosDep = Annotated[GestionarRellenos, Depends(obtener_gestionar_re
 GestionarPropuestasDeEscaleraDep = Annotated[GestionarPropuestasDeEscalera, Depends(obtener_gestionar_propuestas_de_escalera)]
 GestionarCimientosDep = Annotated[GestionarCimientos, Depends(obtener_gestionar_cimientos)]
 GestionarMurosDeConcretoDep = Annotated[GestionarMurosDeConcreto, Depends(obtener_gestionar_muros_de_concreto)]
+GestionarInstalacionesHidrosanitariasDep = Annotated[GestionarInstalacionesHidrosanitarias, Depends(obtener_gestionar_instalaciones_hidrosanitarias)]
+GestionarPropuestasDeInstalacionDep = Annotated[GestionarPropuestasDeInstalacion, Depends(obtener_gestionar_propuestas_de_instalacion)]
 GestionarZapatasCorridasDep = Annotated[GestionarZapatasCorridas, Depends(obtener_gestionar_zapatas_corridas)]
 GestionarPropuestasDeZapataCorridaDep = Annotated[
     GestionarPropuestasDeZapataCorrida, Depends(obtener_gestionar_propuestas_de_zapata_corrida)

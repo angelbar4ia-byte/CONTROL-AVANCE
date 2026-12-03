@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   agregarCimiento: vi.fn(),
   agregarMuroDeConcreto: vi.fn(),
   agregarZapataCorrida: vi.fn(),
+  agregarInstalacion: vi.fn(),
   zonas: { current: undefined as unknown },
 }));
 
@@ -41,6 +42,12 @@ vi.mock('@/api/generado/muros-de-concreto/muros-de-concreto', () => ({
 }));
 vi.mock('@/api/generado/zapatas-corridas/zapatas-corridas', () => ({
   useAgregarZapataCorridaApiV1ZonasDeLosaZonaIdZapatasCorridasPost: () => ({ mutateAsync: m.agregarZapataCorrida, isPending: false }),
+}));
+vi.mock('@/api/generado/instalaciones-hidrosanitarias/instalaciones-hidrosanitarias', () => ({
+  useAgregarInstalacionApiV1ZonasDeLosaZonaIdInstalacionesHidrosanitariasPost: () => ({ mutateAsync: m.agregarInstalacion, isPending: false }),
+  useDefinicionDeLaInstalacionApiV1BibliotecaDeElementosInstalacionHidrosanitariaClaveGet: () => ({
+    data: { diametros: ['1/2', '3/4', '1'], aparatos: [], parametros_por_defecto: { diametro: '1/2' } },
+  }),
 }));
 vi.mock('@/api/generado/escaleras/escaleras', () => ({
   useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost: () => ({ mutateAsync: m.agregarEscalera, isPending: false }),
@@ -78,6 +85,8 @@ beforeEach(() => {
   m.agregarMuroDeConcreto.mockResolvedValue({});
   m.agregarZapataCorrida.mockReset();
   m.agregarZapataCorrida.mockResolvedValue({});
+  m.agregarInstalacion.mockReset();
+  m.agregarInstalacion.mockResolvedValue({});
   m.agregarEscalera.mockReset();
   m.agregarEscalera.mockResolvedValue({});
   m.zonas.current = ZONAS;
@@ -192,6 +201,16 @@ describe('Una línea como elemento de la losa', () => {
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('un solo cimiento')));
   });
 
+  it('la misma línea puede ser el recorrido de una tubería con su diámetro y su subida opcionales', async () => {
+    const { onCambio } = pintar(true);
+    expect(screen.getByTestId('recorrido-de-tuberia-de-la-linea')).toHaveTextContent('solo cuenta el exceso');
+    fireEvent.change(screen.getByLabelText('Zona del recorrido de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Diámetro del recorrido de la línea'), { target: { value: '3/4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Medir un recorrido con esta línea' }));
+    await waitFor(() => expect(m.agregarInstalacion).toHaveBeenCalledWith({ zonaId: 'z2', data: { elemento_clave: 'REC-HID', trazo_id: 't1', diametro: '3/4' } }));
+    await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Recorrido de tubería agregado a «Entrepiso 4.20»')));
+  });
+
   it('si la línea ya es el recorrido de otra escalera el error se avisa', async () => {
     m.agregarEscalera.mockRejectedValue(new Error('Esa línea ya da el recorrido de otra escalera: se contaría dos veces.'));
     const { onError } = pintar(true);
@@ -206,6 +225,7 @@ describe('Una línea como elemento de la losa', () => {
     expect(screen.queryByTestId('cimiento-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('muro-de-concreto-de-la-linea')).not.toBeInTheDocument();
     expect(screen.queryByTestId('zapata-corrida-de-la-linea')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('recorrido-de-tuberia-de-la-linea')).not.toBeInTheDocument();
   });
 
   it('sin zonas en el plano no hay nada que medir', () => {
