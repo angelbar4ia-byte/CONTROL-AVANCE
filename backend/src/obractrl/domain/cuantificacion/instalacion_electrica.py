@@ -320,6 +320,8 @@ def _ficha_nueva(c: dict[str, Any]) -> dict[str, Any]:
 
 
 def _aparato(aparato: str) -> dict[str, Any]:
+    if not aparato:
+        raise ErrorDeInstalacionElectrica(f"Falta el aparato de la salida eléctrica: {', '.join(APARATOS)}.")
     ap = APARATOS.get(aparato)
     if ap is None:
         raise ErrorDeInstalacionElectrica(f"«{aparato}» no es una salida eléctrica de la biblioteca: {', '.join(APARATOS)}.")

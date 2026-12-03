@@ -19310,6 +19310,493 @@
         }
       }
     },
+    "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}": {
+      "get": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "La ficha de una salida o un recorrido eléctrico (aparatos y conceptos del catálogo, tipos, diámetros y calibres con sus conceptos nuevos propuestos, fórmulas, anomalías y pendientes)",
+        "operationId": "definicion_de_la_instalacion_electrica_api_v1_biblioteca_de_elementos_instalacion_electrica__clave__get",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefinicionDeLaInstalacionElectrica"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación eléctrica con esa clave (SAL-ELE, REC-DUC, REC-CAB)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}/calcular": {
+      "post": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Calcula una salida (aparato, variante, tipo) o un recorrido (largo, tipo y diámetro o calibre, salidas que alimenta) con lo que se manda (solo cálculo; no guarda nada)",
+        "operationId": "calcular_la_instalacion_electrica_api_v1_biblioteca_de_elementos_instalacion_electrica__clave__calcular_post",
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalculoDeLaInstalacionElectricaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionElectricaCalculada"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación eléctrica con esa clave (SAL-ELE, REC-DUC, REC-CAB)."
+          },
+          "422": {
+            "description": "Un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}/propuestas": {
+      "get": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Las propuestas de concepto nuevo del recorrido eléctrico: pendientes, autorizadas y rechazadas",
+        "operationId": "propuestas_de_la_instalacion_electrica_api_v1_biblioteca_de_elementos_instalacion_electrica__clave__propuestas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropuestaDeEstructura"
+                  },
+                  "title": "Response Propuestas De La Instalacion Electrica Api V1 Biblioteca De Elementos Instalacion Electrica  Clave  Propuestas Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No hay un elemento de instalación eléctrica con esa clave (SAL-ELE, REC-DUC, REC-CAB)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}/propuestas/concepto": {
+      "post": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Proponer los conceptos nuevos por ml del recorrido, uno por tipo y diámetro o por calibre (claves provisionales EJ-890…898, sin precio ni destajo; los autoriza Control de obra)",
+        "operationId": "proponer_concepto_de_la_instalacion_electrica_api_v1_biblioteca_de_elementos_instalacion_electrica__clave__propuestas_concepto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clave",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clave"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "404": {
+            "description": "No existe ese elemento o no es un recorrido."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-electricas": {
+      "get": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Las salidas y recorridos eléctricos de una zona de losa",
+        "operationId": "instalaciones_electricas_de_la_zona_api_v1_zonas_de_losa__zona_id__instalaciones_electricas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InstalacionElectricaDeLaZona"
+                  },
+                  "title": "Response Instalaciones Electricas De La Zona Api V1 Zonas De Losa  Zona Id  Instalaciones Electricas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Agregar una salida (punto) o un recorrido de ducto o de cableado (línea) a la zona (solo Control de obra)",
+        "operationId": "agregar_instalacion_electrica_api_v1_zonas_de_losa__zona_id__instalaciones_electricas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalacionElectricaDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionElectricaDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El punto o la línea, el aparato, la variante, el tipo, el diámetro, el calibre, el espacio o una conexión no valen, o el trazo ya mide otra instalación."
+          }
+        }
+      }
+    },
+    "/api/v1/instalaciones-electricas-de-zona/{instalacion_id}": {
+      "put": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Cambiar una salida o un recorrido (solo Control de obra); sin `espacio_id` conserva su espacio; `salidas_conectadas` reemplaza las conexiones del recorrido",
+        "operationId": "cambiar_instalacion_electrica_api_v1_instalaciones_electricas_de_zona__instalacion_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "instalacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Instalacion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstalacionElectricaDeLaZonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalacionElectricaDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "El punto o la línea, el aparato, la variante, el tipo, el diámetro, el calibre, el espacio o una conexión no valen, o el trazo ya mide otra instalación."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Quitar una salida o un recorrido eléctrico de la zona (solo Control de obra)",
+        "operationId": "quitar_instalacion_electrica_api_v1_instalaciones_electricas_de_zona__instalacion_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "instalacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Instalacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-electricas/calculo": {
+      "get": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "El cálculo de las salidas y recorridos eléctricos de una zona: conceptos del catálogo, ducto y cable que ya traen las salidas, exceso de cada recorrido, lo que paga cada espacio y la precedencia con la cadena de cerramiento",
+        "operationId": "calculo_de_las_instalaciones_electricas_api_v1_zonas_de_losa__zona_id__instalaciones_electricas_calculo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculoDeLasInstalacionesElectricasDeLaZona"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/zonas-de-losa/{zona_id}/instalaciones-electricas/proponer-conceptos": {
+      "post": {
+        "tags": [
+          "instalaciones-electricas"
+        ],
+        "summary": "Proponer los conceptos nuevos por ml (EJ-890…898) de los tipos, diámetros y calibres que los recorridos de la zona usan; idempotente",
+        "operationId": "proponer_conceptos_de_las_instalaciones_electricas_api_v1_zonas_de_losa__zona_id__instalaciones_electricas_proponer_conceptos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "zona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Zona Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/baston/{clave}": {
       "get": {
         "tags": [
@@ -30224,6 +30711,27 @@
         ],
         "title": "AnillosDeLaReceta"
       },
+      "AnomaliaDelCatalogo": {
+        "properties": {
+          "claves": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Claves"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claves",
+          "texto"
+        ],
+        "title": "AnomaliaDelCatalogo"
+      },
       "AparatoCalculado": {
         "properties": {
           "clave": {
@@ -30299,6 +30807,70 @@
           "tubo_m"
         ],
         "title": "AparatoDeLaFicha"
+      },
+      "AparatoElectricoCalculado": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "AparatoElectricoCalculado"
+      },
+      "AparatoElectricoDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "ranura": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` = el catálogo vigente no trae ranura y conexión en muro de este aparato."
+          },
+          "variantes": {
+            "items": {
+              "$ref": "#/components/schemas/VarianteElectricaDeLaFicha"
+            },
+            "type": "array",
+            "title": "Variantes"
+          },
+          "tipos": {
+            "items": {
+              "$ref": "#/components/schemas/TipoElectricoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Tipos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "ranura",
+          "variantes",
+          "tipos"
+        ],
+        "title": "AparatoElectricoDeLaFicha"
       },
       "AplicarConversionPeticion": {
         "properties": {
@@ -32463,6 +33035,191 @@
         "type": "object",
         "title": "CalculoDeLaEscaleraPeticion"
       },
+      "CalculoDeLaInstalacionElectricaPeticion": {
+        "properties": {
+          "tipo_de_ducto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "poliducto",
+                  "poliflex"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo De Ducto",
+            "description": "Solo el recorrido de ducto; vacío = poliducto."
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro",
+            "description": "Pulgadas: 1/2 o 3/4 en el poliducto; 1/2, 3/4 o 1 en el poliflex; vacío = 1/2."
+          },
+          "calibre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "14",
+                  "12",
+                  "10",
+                  "8"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibre",
+            "description": "Solo el recorrido de cableado; vacío = 14."
+          },
+          "conductores": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conductores",
+            "description": "Solo el recorrido de cableado: cuántos conductores corren por la línea; vacío = 2."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "Lo que sube a Planta Alta y no se ve en la planta, en metros."
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El aparato (contacto, apagador, spot_plafon…); solo en las salidas."
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante",
+            "description": "La clave exacta de la salida con su ducto (IEC-01xxx); vacía = la primera del aparato."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "El tipo del aparato (duplex, sencillo, escalera…) que fija su cableado y su mecanismo; vacío = el primero."
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura",
+            "description": "Ranura y conexión en muro; vacía = sí si el catálogo la trae."
+          },
+          "con_cableado": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Cableado",
+            "description": "El cableado (IEC-10xxx); vacía = sí si el catálogo lo trae."
+          },
+          "con_mecanismo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mecanismo",
+            "description": "La placa, la tapa o la luminaria; vacía = sí si el catálogo la trae."
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo M",
+            "description": "Solo el recorrido: el largo de la línea en el plano."
+          },
+          "salidas": {
+            "items": {
+              "$ref": "#/components/schemas/SalidaConectadaDelCalculoElectrico"
+            },
+            "type": "array",
+            "title": "Salidas",
+            "description": "Solo el recorrido: las salidas que alimenta (su ducto o su cable se resta)."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          }
+        },
+        "type": "object",
+        "title": "CalculoDeLaInstalacionElectricaPeticion"
+      },
       "CalculoDeLaInstalacionPeticion": {
         "properties": {
           "diametro": {
@@ -32992,6 +33749,61 @@
           "advertencias"
         ],
         "title": "CalculoDeLasInstalacionesDeLaZona"
+      },
+      "CalculoDeLasInstalacionesElectricasDeLaZona": {
+        "properties": {
+          "zona": {
+            "$ref": "#/components/schemas/ZonaDeLaInstalacion"
+          },
+          "escala_definida": {
+            "type": "boolean",
+            "title": "Escala Definida",
+            "description": "Sin escala calibrada el largo de los recorridos no vale y no se escribe en las partidas; las salidas sí."
+          },
+          "instalaciones": {
+            "items": {
+              "$ref": "#/components/schemas/InstalacionElectricaDeLaZonaCalculada"
+            },
+            "type": "array",
+            "title": "Instalaciones"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesDeLasInstalacionesElectricas"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDeLaInstalacionElectricaPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "precedencias": {
+            "items": {
+              "$ref": "#/components/schemas/PrecedenciaDeMuro"
+            },
+            "type": "array",
+            "title": "Precedencias",
+            "description": "D-387/D-388: ranuras eléctricas en muro cuya partida está en una etapa posterior a la de una cadena de cerramiento del mismo nivel y espacio (deberían ir antes)."
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "zona",
+          "escala_definida",
+          "instalaciones",
+          "totales",
+          "por_espacio",
+          "precedencias",
+          "advertencias"
+        ],
+        "title": "CalculoDeLasInstalacionesElectricasDeLaZona"
       },
       "CalculoDeLasZapatasCorridasDeLaZona": {
         "properties": {
@@ -38169,6 +38981,169 @@
         ],
         "title": "ConceptoDeLaInstalacion"
       },
+      "ConceptoDeLaInstalacionElectrica": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "ranura",
+              "cableado",
+              "mecanismo",
+              "recorrido"
+            ],
+            "title": "Parte"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "toma": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toma"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad",
+            "description": "Una pieza por parte en la salida; los metros de exceso en el recorrido."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Su propuesta vigente (pendiente o autorizada); `null` si nadie la ha propuesto o es del catálogo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "elemento_clave",
+          "ref",
+          "concepto",
+          "toma",
+          "cantidad",
+          "unidad",
+          "nota"
+        ],
+        "title": "ConceptoDeLaInstalacionElectrica"
+      },
+      "ConceptoDeLaInstalacionElectricaPorEspacio": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "ranura",
+              "cableado",
+              "mecanismo",
+              "recorrido"
+            ],
+            "title": "Parte"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "toma": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Toma"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad",
+            "description": "Una pieza por parte en la salida; los metros de exceso en el recorrido."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "nota": {
+            "type": "string",
+            "title": "Nota"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Su propuesta vigente (pendiente o autorizada); `null` si nadie la ha propuesto o es del catálogo."
+          },
+          "resolucion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResolucionDelConcepto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "En qué partida del árbol se mide (solo el cálculo de una zona; el cálculo suelto no consulta el árbol)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "elemento_clave",
+          "ref",
+          "concepto",
+          "toma",
+          "cantidad",
+          "unidad",
+          "nota"
+        ],
+        "title": "ConceptoDeLaInstalacionElectricaPorEspacio"
+      },
       "ConceptoDeLaInstalacionPorEspacio": {
         "properties": {
           "parte": {
@@ -38709,6 +39684,38 @@
           "cantidad"
         ],
         "title": "ConceptoDeLosTotalesDeZapatasCorridas"
+      },
+      "ConceptoDeLosTotalesElectricos": {
+        "properties": {
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeLaFicha"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaDelConceptoDeLosa"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto",
+          "unidad",
+          "cantidad"
+        ],
+        "title": "ConceptoDeLosTotalesElectricos"
       },
       "ConceptoDelArbol": {
         "properties": {
@@ -39729,6 +40736,49 @@
           "diametro"
         ],
         "title": "ConceptoNuevoDeLaFicha"
+      },
+      "ConceptoNuevoElectricoDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "catalogo",
+              "propuesto"
+            ],
+            "title": "Estado"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          },
+          "variante": {
+            "type": "string",
+            "title": "Variante",
+            "description": "`poliducto:1/2`, `poliflex:1`… en el ducto; el calibre en el cableado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad",
+          "estado",
+          "provisional",
+          "variante"
+        ],
+        "title": "ConceptoNuevoElectricoDeLaFicha"
       },
       "ConceptoNuevoPeticion": {
         "properties": {
@@ -44484,6 +45534,127 @@
           "pendientes"
         ],
         "title": "DefinicionDeLaInstalacion"
+      },
+      "DefinicionDeLaInstalacionElectrica": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "se_mide_por": {
+            "type": "string",
+            "title": "Se Mide Por"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "recorrido"
+            ],
+            "title": "Forma"
+          },
+          "familia": {
+            "type": "string",
+            "enum": [
+              "",
+              "ducto",
+              "cable"
+            ],
+            "title": "Familia"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "subcategoria": {
+            "$ref": "#/components/schemas/ClaveYNombreDeLosa"
+          },
+          "aparatos": {
+            "items": {
+              "$ref": "#/components/schemas/AparatoElectricoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Aparatos"
+          },
+          "tipos_de_ducto": {
+            "items": {
+              "$ref": "#/components/schemas/TipoDeDuctoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Tipos De Ducto"
+          },
+          "calibres": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Calibres"
+          },
+          "diametros": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diametros"
+          },
+          "conceptos_nuevos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoNuevoElectricoDeLaFicha"
+            },
+            "type": "array",
+            "title": "Conceptos Nuevos"
+          },
+          "parametros_por_defecto": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parametros Por Defecto"
+          },
+          "formulas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Formulas"
+          },
+          "anomalias": {
+            "items": {
+              "$ref": "#/components/schemas/AnomaliaDelCatalogo"
+            },
+            "type": "array",
+            "title": "Anomalias",
+            "description": "Lo que el catálogo trae de raro y el usuario revisa; el elemento no depende de ello."
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "se_mide_por",
+          "forma",
+          "familia",
+          "categoria",
+          "subcategoria",
+          "aparatos",
+          "tipos_de_ducto",
+          "calibres",
+          "diametros",
+          "conceptos_nuevos",
+          "parametros_por_defecto",
+          "formulas",
+          "anomalias",
+          "pendientes"
+        ],
+        "title": "DefinicionDeLaInstalacionElectrica"
       },
       "DefinicionDeLaLosa": {
         "properties": {
@@ -54539,6 +55710,46 @@
         ],
         "title": "GrupoDeLaEscaleraPorEspacio"
       },
+      "GrupoDeLaInstalacionElectricaPorEspacio": {
+        "properties": {
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio; `null` = lo que no está asignado a ninguno."
+          },
+          "espacio_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Nombre"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaInstalacionElectricaPorEspacio"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "conceptos"
+        ],
+        "title": "GrupoDeLaInstalacionElectricaPorEspacio"
+      },
       "GrupoDeLaInstalacionPorEspacio": {
         "properties": {
           "espacio_id": {
@@ -56136,6 +57347,705 @@
           "trazo_id"
         ],
         "title": "InstalacionDeLaZonaPeticion"
+      },
+      "InstalacionElectricaCalculada": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "salida",
+              "recorrido"
+            ],
+            "title": "Forma"
+          },
+          "familia": {
+            "type": "string",
+            "enum": [
+              "",
+              "ducto",
+              "cable"
+            ],
+            "title": "Familia"
+          },
+          "parametros": {
+            "$ref": "#/components/schemas/ParametrosElectricosCalculados"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AparatoElectricoCalculado"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "salida": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalidaElectricaDelCatalogo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tubo_incluido": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TuboElectricoDeLaSalida"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tubo Incluido"
+          },
+          "tubo_incluido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tubo Incluido M",
+            "description": "Solo la salida: el ducto que ya trae su APU."
+          },
+          "cable_incluido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cable Incluido M",
+            "description": "Solo la salida: los metros de conductor que ya traen su cableado y su mecanismo."
+          },
+          "material": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MaterialDelRecorridoElectrico"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "largo_de_la_linea_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo De La Linea M"
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M"
+          },
+          "trayecto_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trayecto M",
+            "description": "Solo el recorrido: largo de la línea con la escala + subida."
+          },
+          "conductores": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conductores",
+            "description": "Solo el recorrido de cableado."
+          },
+          "medido_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medido M",
+            "description": "Solo el recorrido: lo medido en la unidad del concepto (ducto: el trayecto; cableado: el trayecto × conductores)."
+          },
+          "resta_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resta M",
+            "description": "Solo el recorrido: el ducto o el cable que ya traen las salidas conectadas."
+          },
+          "restas": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RestaDelRecorridoElectrico"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restas"
+          },
+          "exceso_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exceso M",
+            "description": "Solo el recorrido: lo único que paga su concepto (medido − resta, no menos de cero)."
+          },
+          "suma": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suma",
+            "description": "Solo el recorrido: `false` si lo medido no pasa de lo que traen las salidas."
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLaInstalacionElectrica"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "por_espacio": {
+            "items": {
+              "$ref": "#/components/schemas/GrupoDeLaInstalacionElectricaPorEspacio"
+            },
+            "type": "array",
+            "title": "Por Espacio"
+          },
+          "mano_de_obra": {
+            "$ref": "#/components/schemas/ManoDeObraDeLaInstalacion"
+          },
+          "no_incluye": {
+            "items": {
+              "$ref": "#/components/schemas/NoIncluyeDeLaInstalacion"
+            },
+            "type": "array",
+            "title": "No Incluye"
+          },
+          "advertencias": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advertencias"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/PendienteDeLaLosa"
+            },
+            "type": "array",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "forma",
+          "familia",
+          "parametros",
+          "insumos",
+          "conceptos",
+          "por_espacio",
+          "mano_de_obra",
+          "no_incluye",
+          "advertencias",
+          "pendientes"
+        ],
+        "title": "InstalacionElectricaCalculada"
+      },
+      "InstalacionElectricaDeLaZona": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "zona_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zona Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-ELE",
+              "REC-DUC",
+              "REC-CAB"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "con_ranura": {
+            "type": "boolean",
+            "title": "Con Ranura"
+          },
+          "con_cableado": {
+            "type": "boolean",
+            "title": "Con Cableado"
+          },
+          "con_mecanismo": {
+            "type": "boolean",
+            "title": "Con Mecanismo"
+          },
+          "tipo_de_ducto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo De Ducto"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "calibre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibre"
+          },
+          "conductores": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conductores"
+          },
+          "subida_m": {
+            "type": "number",
+            "title": "Subida M"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zona_id",
+          "elemento_clave",
+          "trazo_id",
+          "aparato",
+          "variante",
+          "tipo",
+          "con_ranura",
+          "con_cableado",
+          "con_mecanismo",
+          "tipo_de_ducto",
+          "diametro",
+          "calibre",
+          "conductores",
+          "subida_m",
+          "espacio_id",
+          "salidas_conectadas"
+        ],
+        "title": "InstalacionElectricaDeLaZona"
+      },
+      "InstalacionElectricaDeLaZonaCalculada": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-ELE",
+              "REC-DUC",
+              "REC-CAB"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "longitud_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitud M",
+            "description": "Solo el recorrido: la de la línea del plano con la escala (derivada)."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Si un dato no vale: el motivo; sin él no hay cálculo."
+          },
+          "calculo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstalacionElectricaCalculada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "elemento_clave",
+          "trazo_id",
+          "espacio_id",
+          "longitud_m",
+          "error",
+          "calculo"
+        ],
+        "title": "InstalacionElectricaDeLaZonaCalculada"
+      },
+      "InstalacionElectricaDeLaZonaPeticion": {
+        "properties": {
+          "tipo_de_ducto": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "poliducto",
+                  "poliflex"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo De Ducto",
+            "description": "Solo el recorrido de ducto; vacío = poliducto."
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro",
+            "description": "Pulgadas: 1/2 o 3/4 en el poliducto; 1/2, 3/4 o 1 en el poliflex; vacío = 1/2."
+          },
+          "calibre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "14",
+                  "12",
+                  "10",
+                  "8"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibre",
+            "description": "Solo el recorrido de cableado; vacío = 14."
+          },
+          "conductores": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 6.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conductores",
+            "description": "Solo el recorrido de cableado: cuántos conductores corren por la línea; vacío = 2."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "Lo que sube a Planta Alta y no se ve en la planta, en metros."
+          },
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato",
+            "description": "El aparato (contacto, apagador, spot_plafon…); solo en las salidas."
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante",
+            "description": "La clave exacta de la salida con su ducto (IEC-01xxx); vacía = la primera del aparato."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "El tipo del aparato (duplex, sencillo, escalera…) que fija su cableado y su mecanismo; vacío = el primero."
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura",
+            "description": "Ranura y conexión en muro; vacía = sí si el catálogo la trae."
+          },
+          "con_cableado": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Cableado",
+            "description": "El cableado (IEC-10xxx); vacía = sí si el catálogo lo trae."
+          },
+          "con_mecanismo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mecanismo",
+            "description": "La placa, la tapa o la luminaria; vacía = sí si el catálogo la trae."
+          },
+          "elemento_clave": {
+            "type": "string",
+            "enum": [
+              "SAL-ELE",
+              "REC-DUC",
+              "REC-CAB"
+            ],
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "El punto (salida) o la línea (recorrido) del plano; el largo del recorrido se deriva al calcular. Un trazo mide una sola instalación."
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas",
+            "description": "Solo el recorrido: las salidas de su misma zona que alimenta; una salida alimenta a un recorrido de ducto y a uno de cableado como máximo."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "elemento_clave",
+          "trazo_id"
+        ],
+        "title": "InstalacionElectricaDeLaZonaPeticion"
       },
       "InstanciaEnsambleRespuesta": {
         "properties": {
@@ -59309,6 +61219,24 @@
         ],
         "title": "MaterialDelRecorrido"
       },
+      "MaterialDelRecorridoElectrico": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "MaterialDelRecorridoElectrico"
+      },
       "MaterialElegido": {
         "properties": {
           "material": {
@@ -60122,6 +62050,29 @@
         ],
         "title": "MedidaCuantificacion",
         "description": "Qué métrica del trazo alimenta la cantidad (ENLACE_CUANTIFICACION.\nmedida, MODELO.md §1b). `AREA`/`PERIMETRO`/`LONGITUD` se calculan en\nSQL con `ST_Area`/`ST_Perimeter`/`ST_Length` sobre la geometría\n(§12.11: el dominio nunca toca PostGIS); `CONTEO` no es una función de\nPostGIS, es \"este trazo cuenta como una instancia\"."
+      },
+      "MedidaDeLosRecorridosElectricos": {
+        "properties": {
+          "medido_m": {
+            "type": "number",
+            "title": "Medido M"
+          },
+          "resta_m": {
+            "type": "number",
+            "title": "Resta M"
+          },
+          "exceso_m": {
+            "type": "number",
+            "title": "Exceso M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "medido_m",
+          "resta_m",
+          "exceso_m"
+        ],
+        "title": "MedidaDeLosRecorridosElectricos"
       },
       "MezclaCalculada": {
         "properties": {
@@ -63460,6 +65411,133 @@
         ],
         "title": "ParametrosDelTabique"
       },
+      "ParametrosElectricosCalculados": {
+        "properties": {
+          "aparato": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "con_ranura": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Ranura"
+          },
+          "con_cableado": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Cableado"
+          },
+          "con_mecanismo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mecanismo"
+          },
+          "tipo_de_ducto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo De Ducto"
+          },
+          "diametro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro"
+          },
+          "calibre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibre"
+          },
+          "conductores": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conductores"
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M"
+          }
+        },
+        "type": "object",
+        "title": "ParametrosElectricosCalculados"
+      },
       "ParametrosReporte": {
         "properties": {
           "obra_id": {
@@ -66605,6 +68683,91 @@
         },
         "type": "object",
         "title": "PonerMatrizPeticion"
+      },
+      "PrecedenciaDeMuro": {
+        "properties": {
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "espacio_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Nombre"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "ranura": {
+            "type": "string",
+            "title": "Ranura",
+            "description": "El concepto de la ranura eléctrica en muro."
+          },
+          "etapa_de_la_ranura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa De La Ranura"
+          },
+          "cadena": {
+            "type": "string",
+            "title": "Cadena",
+            "description": "El concepto de la cadena de cerramiento."
+          },
+          "etapa_de_la_cadena": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa De La Cadena"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "espacio_nombre",
+          "nivel",
+          "ranura",
+          "etapa_de_la_ranura",
+          "cadena",
+          "etapa_de_la_cadena",
+          "texto"
+        ],
+        "title": "PrecedenciaDeMuro"
       },
       "PrecioArmadoRespuesta": {
         "properties": {
@@ -71761,6 +73924,62 @@
         ],
         "title": "RestaDelRecorrido"
       },
+      "RestaDelRecorridoElectrico": {
+        "properties": {
+          "salida_id": {
+            "type": "string",
+            "title": "Salida Id"
+          },
+          "aparato": {
+            "type": "string",
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M",
+            "description": "El ducto o el cable de esta salida que ya trae su APU y se resta del recorrido."
+          },
+          "tubo": {
+            "items": {
+              "$ref": "#/components/schemas/TuboElectricoDeLaSalida"
+            },
+            "type": "array",
+            "title": "Tubo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "salida_id",
+          "aparato",
+          "variante",
+          "concepto",
+          "tubo_m",
+          "tubo"
+        ],
+        "title": "RestaDelRecorridoElectrico"
+      },
       "ResultadoDeEscalonesNuevos": {
         "properties": {
           "creadas": {
@@ -72587,6 +74806,63 @@
         ],
         "title": "SalidaConectadaDelCalculo"
       },
+      "SalidaConectadaDelCalculoElectrico": {
+        "properties": {
+          "aparato": {
+            "type": "string",
+            "title": "Aparato"
+          },
+          "variante": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variante"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "con_cableado": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Cableado"
+          },
+          "con_mecanismo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Con Mecanismo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aparato"
+        ],
+        "title": "SalidaConectadaDelCalculoElectrico"
+      },
       "SalidaDelCatalogo": {
         "properties": {
           "clave": {
@@ -72604,6 +74880,24 @@
           "descripcion"
         ],
         "title": "SalidaDelCatalogo"
+      },
+      "SalidaElectricaDelCatalogo": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion"
+        ],
+        "title": "SalidaElectricaDelCatalogo"
       },
       "SalidaRespuesta": {
         "properties": {
@@ -73318,6 +75612,27 @@
         ],
         "title": "TipoControlCambio"
       },
+      "TipoDeDuctoDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "diametros": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Diametros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "diametros"
+        ],
+        "title": "TipoDeDuctoDeLaFicha"
+      },
       "TipoDeElementoRespuesta": {
         "properties": {
           "tipo": {
@@ -73452,6 +75767,54 @@
           "descripcion"
         ],
         "title": "TipoDeSardinel"
+      },
+      "TipoElectricoDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "cableado": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`null` = el catálogo vigente no trae cableado de este tipo."
+          },
+          "mecanismo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeAparato"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La placa, la tapa o la luminaria; `null` = el catálogo no la trae."
+          },
+          "cable_m": {
+            "type": "number",
+            "title": "Cable M",
+            "description": "Los metros de conductor que ya traen su cableado y su mecanismo (APU)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "etiqueta",
+          "cableado",
+          "mecanismo",
+          "cable_m"
+        ],
+        "title": "TipoElectricoDeLaFicha"
       },
       "TipoExpedienteDoc": {
         "type": "string",
@@ -73778,6 +76141,40 @@
           "conceptos"
         ],
         "title": "TotalesDeLasInstalaciones"
+      },
+      "TotalesDeLasInstalacionesElectricas": {
+        "properties": {
+          "salidas": {
+            "type": "integer",
+            "title": "Salidas"
+          },
+          "recorridos": {
+            "type": "integer",
+            "title": "Recorridos"
+          },
+          "ducto": {
+            "$ref": "#/components/schemas/MedidaDeLosRecorridosElectricos"
+          },
+          "cable": {
+            "$ref": "#/components/schemas/MedidaDeLosRecorridosElectricos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeLosTotalesElectricos"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "salidas",
+          "recorridos",
+          "ducto",
+          "cable",
+          "conceptos"
+        ],
+        "title": "TotalesDeLasInstalacionesElectricas"
       },
       "TotalesDeLasZapatasCorridas": {
         "properties": {
@@ -75736,6 +78133,36 @@
         ],
         "title": "TuboDelDren"
       },
+      "TuboElectricoDeLaSalida": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "enum": [
+              "poliducto",
+              "poliflex",
+              "cable"
+            ],
+            "title": "Material"
+          },
+          "diametro": {
+            "type": "string",
+            "title": "Diametro",
+            "description": "El diámetro del ducto en pulgadas o el calibre del cable."
+          },
+          "metros": {
+            "type": "number",
+            "title": "Metros",
+            "description": "Metros de ducto o metros de conductor."
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "diametro",
+          "metros"
+        ],
+        "title": "TuboElectricoDeLaSalida"
+      },
       "UbicacionDeMuroFicha": {
         "properties": {
           "clave": {
@@ -76997,6 +79424,36 @@
           "tubo_m"
         ],
         "title": "VarianteDeAparato"
+      },
+      "VarianteElectricaDeLaFicha": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave",
+            "description": "La clave exacta de la salida con su ducto del catálogo (IEC-01xxx o IEC-03010)."
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "tubo_m": {
+            "type": "number",
+            "title": "Tubo M",
+            "description": "El ducto que ya trae su APU."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "etiqueta",
+          "descripcion",
+          "tubo_m"
+        ],
+        "title": "VarianteElectricaDeLaFicha"
       },
       "VarillaCalculada": {
         "properties": {
