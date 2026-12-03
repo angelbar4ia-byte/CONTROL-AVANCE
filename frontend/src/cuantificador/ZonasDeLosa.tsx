@@ -49,7 +49,9 @@ import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConc
 import { refrescarZapatasCorridas, ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
 import { InstalacionesElectricasDeLaZona } from './InstalacionesElectricasDeLaZona';
 import { RecorridoElectricoDeLaLinea, SalidaElectricaDelPunto } from './InstalacionesElectricasDelTrazo';
+import { InstalacionesDeGasDeLaZona } from './InstalacionesDeGasDeLaZona';
 import { InstalacionesHidrosanitariasDeLaZona } from './InstalacionesHidrosanitariasDeLaZona';
+import { RecorridoDeGasDeLaLinea, SalidaDeGasDelPunto } from './InstalacionesDeGasDelTrazo';
 import { RecorridoDeTuberiaDeLaLinea, SalidaDeAparatoDelPunto } from './InstalacionesHidrosanitariasDelTrazo';
 import { descansosConPoligono } from './DescansosYAbanicos';
 import { EscalerasDeLaZona } from './EscalerasDeLaZona';
@@ -209,6 +211,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           <ZapatasCorridasDeLaZona zona={z} puntos={puntos} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <InstalacionesHidrosanitariasDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <InstalacionesElectricasDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
+          <InstalacionesDeGasDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <MurosDeConcretoDeLaZona zona={z} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
           <EscalerasDeLaZona zona={z} zonas={zonas} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />
           {puedeEditar && (
@@ -334,6 +337,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
         <PuntoDeNivel {...p} />
         {p.puedeEditar && hayZonas && <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
         {p.puedeEditar && hayZonas && <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
+        {p.puedeEditar && hayZonas && <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
       </>
     );
   }
@@ -354,6 +358,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
         {p.puedeEditar && <MuroDeConcretoDeLaLinea {...p} zonas={zonas} />}
         {p.puedeEditar && <RecorridoDeTuberiaDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
         {p.puedeEditar && <RecorridoElectricoDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
+        {p.puedeEditar && <RecorridoDeGasDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
       </>
     );
   }

@@ -14,6 +14,7 @@ from obractrl.domain.cuantificacion import (
     baston,
     escalera,
     instalacion_electrica,
+    instalacion_gas,
     instalacion_hidrosanitaria,
     matriz_de_losa,
     muro_cimentacion,
@@ -123,6 +124,7 @@ BIBLIOTECA: tuple[dict[str, Any], ...] = _unir(
     matriz_de_losa.categorias_de_biblioteca(), relleno.categorias_de_biblioteca(), escalera.categorias_de_biblioteca(),
     muro_de_concreto.categorias_de_biblioteca(), zapata_corrida.categorias_de_biblioteca(), instalacion_hidrosanitaria.categorias_de_biblioteca(),
     instalacion_electrica.categorias_de_biblioteca(),
+    instalacion_gas.categorias_de_biblioteca(),
 )
 
 
@@ -130,7 +132,7 @@ def elemento_de_la_biblioteca(clave: str) -> dict[str, Any] | None:
     for categoria in BIBLIOTECA:
         for sub in categoria["subcategorias"]:
             for elemento in sub["elementos"]:
-                if elemento["clave"] == clave and elemento.get("tipo") != "estructura_de_catalogo" and elemento.get("tipo") not in _TIPOS_LINEALES and elemento.get("tipo") not in ("tabique", "sillar", "baston", "losa_de_concreto", "relleno", "escalera", "concreto_armado_muro", "zapata_corrida", *instalacion_hidrosanitaria.TIPOS_DE_BIBLIOTECA, *instalacion_electrica.TIPOS_DE_BIBLIOTECA):
+                if elemento["clave"] == clave and elemento.get("tipo") != "estructura_de_catalogo" and elemento.get("tipo") not in _TIPOS_LINEALES and elemento.get("tipo") not in ("tabique", "sillar", "baston", "losa_de_concreto", "relleno", "escalera", "concreto_armado_muro", "zapata_corrida", *instalacion_hidrosanitaria.TIPOS_DE_BIBLIOTECA, *instalacion_electrica.TIPOS_DE_BIBLIOTECA, *instalacion_gas.TIPOS_DE_BIBLIOTECA):
                     cimiento = clave == muro_cimentacion.CLAVE_ELEMENTO
                     return {
                         **elemento,

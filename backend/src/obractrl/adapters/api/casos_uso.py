@@ -90,6 +90,9 @@ from obractrl.adapters.repos.ingenieria_lote_insumos_sql import (
 from obractrl.adapters.repos.instalacion_electrica_de_zona_sql import (
     RepositorioInstalacionesElectricasDeZonaSQL,
 )
+from obractrl.adapters.repos.instalacion_gas_de_zona_sql import (
+    RepositorioInstalacionesDeGasDeZonaSQL,
+)
 from obractrl.adapters.repos.instalacion_hidrosanitaria_de_zona_sql import (
     RepositorioInstalacionesHidrosanitariasDeZonaSQL,
 )
@@ -380,6 +383,10 @@ from obractrl.application.casos_uso.instalacion_electrica_de_zona import (
     GestionarInstalacionesElectricas,
     GestionarPropuestasDeInstalacionElectrica,
 )
+from obractrl.application.casos_uso.instalacion_gas_de_zona import (
+    GestionarInstalacionesDeGas,
+    GestionarPropuestasDeInstalacionDeGas,
+)
 from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
     GestionarInstalacionesHidrosanitarias,
     GestionarPropuestasDeInstalacion,
@@ -582,6 +589,7 @@ __all__ = [
     "GestionarEscalerasDep",
     "GestionarEspaciosDePrototipoDep",
     "GestionarEspaciosDep",
+    "GestionarInstalacionesDeGasDep",
     "GestionarInstalacionesElectricasDep",
     "GestionarInstalacionesHidrosanitariasDep",
     "GestionarInsumosDeElementoDep",
@@ -594,6 +602,7 @@ __all__ = [
     "GestionarPropuestasDeBastonDep",
     "GestionarPropuestasDeEscaleraDep",
     "GestionarPropuestasDeEstructuraDep",
+    "GestionarPropuestasDeInstalacionDeGasDep",
     "GestionarPropuestasDeInstalacionDep",
     "GestionarPropuestasDeInstalacionElectricaDep",
     "GestionarPropuestasDeLosaDep",
@@ -1033,6 +1042,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         zapatas_corridas=TomasDeCimientos(zonas=RepositorioZonasDeLosaSQL(sesion), cimientos=_zapata_corrida_de_zona(sesion)),
         instalaciones=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_hidrosanitaria_de_zona(sesion)),
         instalaciones_electricas=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_electrica_de_zona(sesion)),
+        instalaciones_de_gas=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_de_gas_de_zona(sesion)),
     )
 
 
@@ -1396,6 +1406,29 @@ def obtener_gestionar_instalaciones_electricas(sesion: SesionRLS) -> GestionarIn
 def obtener_gestionar_instalaciones_hidrosanitarias(sesion: SesionRLS) -> GestionarInstalacionesHidrosanitarias:
     # La que escribe salidas y recorridos rehace las tomas de la obra (cada una se mide en la partida de su espacio) (0153).
     return _instalacion_hidrosanitaria_de_zona(sesion, _sincronizador_de_tomas(sesion))
+
+
+def obtener_gestionar_propuestas_de_instalacion_de_gas(sesion: SesionRLS) -> GestionarPropuestasDeInstalacionDeGas:
+    return GestionarPropuestasDeInstalacionDeGas(
+        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def _instalacion_de_gas_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarInstalacionesDeGas:
+    return GestionarInstalacionesDeGas(
+        zonas=RepositorioZonasDeLosaSQL(sesion),
+        instalaciones=RepositorioInstalacionesDeGasDeZonaSQL(sesion),
+        propuestas=obtener_gestionar_propuestas_de_instalacion_de_gas(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        sincronizador=sincronizador,
+    )
+
+
+def obtener_gestionar_instalaciones_de_gas(sesion: SesionRLS) -> GestionarInstalacionesDeGas:
+    # La que escribe salidas y recorridos de gas rehace las tomas de la obra (cada una se mide en la partida de su espacio) (0155).
+    return _instalacion_de_gas_de_zona(sesion, _sincronizador_de_tomas(sesion))
 
 
 def obtener_gestionar_zapatas_corridas(sesion: SesionRLS) -> GestionarZapatasCorridas:
@@ -1843,6 +1876,10 @@ GestionarPropuestasDeInstalacionDep = Annotated[GestionarPropuestasDeInstalacion
 GestionarInstalacionesElectricasDep = Annotated[GestionarInstalacionesElectricas, Depends(obtener_gestionar_instalaciones_electricas)]
 GestionarPropuestasDeInstalacionElectricaDep = Annotated[
     GestionarPropuestasDeInstalacionElectrica, Depends(obtener_gestionar_propuestas_de_instalacion_electrica)
+]
+GestionarInstalacionesDeGasDep = Annotated[GestionarInstalacionesDeGas, Depends(obtener_gestionar_instalaciones_de_gas)]
+GestionarPropuestasDeInstalacionDeGasDep = Annotated[
+    GestionarPropuestasDeInstalacionDeGas, Depends(obtener_gestionar_propuestas_de_instalacion_de_gas)
 ]
 GestionarZapatasCorridasDep = Annotated[GestionarZapatasCorridas, Depends(obtener_gestionar_zapatas_corridas)]
 GestionarPropuestasDeZapataCorridaDep = Annotated[

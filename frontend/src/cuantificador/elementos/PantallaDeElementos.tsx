@@ -16,6 +16,7 @@ import { TarjetaRelleno } from './TarjetaRelleno';
 
 import { TarjetaMuroCimentacion } from './TarjetaMuroCimentacion';
 import { TarjetaInstalacionElectrica } from './TarjetaInstalacionElectrica';
+import { TarjetaInstalacionDeGas } from './TarjetaInstalacionDeGas';
 import { TarjetaInstalacionHidrosanitaria } from './TarjetaInstalacionHidrosanitaria';
 import { TarjetaMuroConcreto } from './TarjetaMuroConcreto';
 import { TarjetaMuroContencion } from './TarjetaMuroContencion';
@@ -32,6 +33,7 @@ const TIPO_DE_ESCALERA = 'escalera';
 const TIPO_DE_MURO_DE_CONCRETO = 'concreto_armado_muro';
 const TIPO_DE_ZAPATA_CORRIDA = 'zapata_corrida';
 const TIPOS_DE_INSTALACION_ELECTRICA = new Set(['salida_electrica', 'recorrido_de_ducto', 'recorrido_de_cableado']);
+const TIPOS_DE_INSTALACION_DE_GAS = new Set(['salida_gas', 'recorrido_gas']);
 const TIPOS_DE_INSTALACION_HIDROSANITARIA = new Set(['salida_hidraulica', 'salida_sanitaria', 'recorrido_hidraulico', 'recorrido_sanitario']);
 const TIPOS_LINEALES = new Set(['lineal_estructural', 'zapata_aislada', 'columna_de_concreto']);
 
@@ -83,6 +85,9 @@ export function PantallaDeElementos({
   const esInstalacionHidrosanitaria = (biblioteca.data ?? []).some((c) =>
     c.subcategorias.some((s) => s.elementos.some((e) => e.clave === clave && TIPOS_DE_INSTALACION_HIDROSANITARIA.has(e.tipo))),
   );
+  const esInstalacionDeGas = (biblioteca.data ?? []).some((c) =>
+    c.subcategorias.some((s) => s.elementos.some((e) => e.clave === clave && TIPOS_DE_INSTALACION_DE_GAS.has(e.tipo))),
+  );
   return (
     <section className="pantalla-elementos" role="region" id="area-elementos" aria-label="Elementos">
       <div className="pantalla-elementos__tarjeta">
@@ -106,6 +111,8 @@ export function PantallaDeElementos({
           <TarjetaInstalacionElectrica key={clave} clave={clave} rol={rol} />
         ) : clave && esInstalacionHidrosanitaria ? (
           <TarjetaInstalacionHidrosanitaria key={clave} clave={clave} rol={rol} />
+        ) : clave && esInstalacionDeGas ? (
+          <TarjetaInstalacionDeGas key={clave} clave={clave} rol={rol} />
         ) : clave && esZapataCorrida ? (
           <TarjetaZapataCorrida key={clave} clave={clave} rol={rol} />
         ) : clave && esBaston ? (

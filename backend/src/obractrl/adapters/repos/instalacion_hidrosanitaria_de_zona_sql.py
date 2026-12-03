@@ -11,11 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 __all__ = ["RepositorioInstalacionesHidrosanitariasDeZonaSQL"]
 
-_SELECCION = """
+def _seleccion(tabla: str, conexion: str) -> str:
+    return f"""
     select i.id, i.zona_id, i.elemento_clave, i.trazo_id, i.aparato, i.variante, i.con_ranura, i.con_mueble, i.diametro, i.servicio_de_agua, i.subida_m, i.espacio_id, i.created_at,
            ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson,
-           coalesce((select array_agg(c.salida_id order by c.created_at, c.salida_id) from instalacion_hidrosanitaria_conexion c where c.recorrido_id = i.id), '{}') as conectadas
-      from instalacion_hidrosanitaria_zona i
+           coalesce((select array_agg(c.salida_id order by c.created_at, c.salida_id) from {conexion} c where c.recorrido_id = i.id), '{{}}') as conectadas
+      from {tabla} i
       join trazo t on t.id = i.trazo_id
 """
 
@@ -28,23 +29,30 @@ def _fila(f: Any) -> dict[str, Any]:
 
 
 class RepositorioInstalacionesHidrosanitariasDeZonaSQL:
+    # Las tablas: la instalación de gas (0155) hereda de esta clase y solo cambia estos dos nombres.
+    _TABLA = "instalacion_hidrosanitaria_zona"
+    _CONEXION = "instalacion_hidrosanitaria_conexion"
+
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
 
+    def _seleccion(self) -> str:
+        return _seleccion(self._TABLA, self._CONEXION)
+
     async def de_la_zona(self, zona_id: UUID) -> list[dict[str, Any]]:
-        filas = (await self._sesion.execute(text(_SELECCION + " where i.zona_id = :z order by i.created_at, i.id"), {"z": str(zona_id)})).mappings().all()
+        filas = (await self._sesion.execute(text(self._seleccion() + " where i.zona_id = :z order by i.created_at, i.id"), {"z": str(zona_id)})).mappings().all()
         return [_fila(f) for f in filas]
 
     async def uno(self, instalacion_id: UUID) -> dict[str, Any] | None:
-        fila = (await self._sesion.execute(text(_SELECCION + " where i.id = :i"), {"i": str(instalacion_id)})).mappings().first()
+        fila = (await self._sesion.execute(text(self._seleccion() + " where i.id = :i"), {"i": str(instalacion_id)})).mappings().first()
         return _fila(fila) if fila else None
 
     async def agregar(self, *, zona_id: UUID, datos: dict[str, Any], autor_id: UUID) -> UUID:
         nuevo = (
             await self._sesion.execute(
                 text(
-                    """
-                    insert into instalacion_hidrosanitaria_zona (org_id, zona_id, elemento_clave, trazo_id, aparato, variante, con_ranura, con_mueble, diametro, servicio_de_agua,
+                    f"""
+                    insert into {self._TABLA} (org_id, zona_id, elemento_clave, trazo_id, aparato, variante, con_ranura, con_mueble, diametro, servicio_de_agua,
                                                                  subida_m, espacio_id, autor_id)
                     select app.current_org_id(), :z, :clave, cast(:trazo as uuid), :aparato, :variante, :ranura, :mueble, :diametro, :agua, :subida, cast(:espacio as uuid), :autor
                     returning id
@@ -58,29 +66,29 @@ class RepositorioInstalacionesHidrosanitariasDeZonaSQL:
     async def actualizar(self, instalacion_id: UUID, datos: dict[str, Any]) -> None:
         await self._sesion.execute(
             text(
-                "update instalacion_hidrosanitaria_zona set elemento_clave = :clave, trazo_id = cast(:trazo as uuid), aparato = :aparato, variante = :variante, con_ranura = :ranura, "
+                f"update {self._TABLA} set elemento_clave = :clave, trazo_id = cast(:trazo as uuid), aparato = :aparato, variante = :variante, con_ranura = :ranura, "
                 "con_mueble = :mueble, diametro = :diametro, servicio_de_agua = :agua, subida_m = :subida, espacio_id = cast(:espacio as uuid) where id = :i"
             ),
             {**self._valores(datos), "i": str(instalacion_id)},
         )
 
     async def eliminar(self, instalacion_id: UUID) -> None:
-        await self._sesion.execute(text("delete from instalacion_hidrosanitaria_zona where id = :i"), {"i": str(instalacion_id)})
+        await self._sesion.execute(text(f"delete from {self._TABLA} where id = :i"), {"i": str(instalacion_id)})
 
     async def con_el_trazo(self, trazo_id: UUID) -> UUID | None:
-        fila = (await self._sesion.execute(text("select id from instalacion_hidrosanitaria_zona where trazo_id = :t"), {"t": str(trazo_id)})).first()
+        fila = (await self._sesion.execute(text(f"select id from {self._TABLA} where trazo_id = :t"), {"t": str(trazo_id)})).first()
         return UUID(str(fila[0])) if fila else None
 
     async def conectar(self, recorrido_id: UUID, salida_ids: list[UUID]) -> None:
-        await self._sesion.execute(text("delete from instalacion_hidrosanitaria_conexion where recorrido_id = :r"), {"r": str(recorrido_id)})
+        await self._sesion.execute(text(f"delete from {self._CONEXION} where recorrido_id = :r"), {"r": str(recorrido_id)})
         for salida in salida_ids:
             await self._sesion.execute(
-                text("insert into instalacion_hidrosanitaria_conexion (org_id, recorrido_id, salida_id) select app.current_org_id(), :r, :s"),
+                text(f"insert into {self._CONEXION} (org_id, recorrido_id, salida_id) select app.current_org_id(), :r, :s"),
                 {"r": str(recorrido_id), "s": str(salida)},
             )
 
     async def recorrido_de(self, salida_id: UUID) -> UUID | None:
-        fila = (await self._sesion.execute(text("select recorrido_id from instalacion_hidrosanitaria_conexion where salida_id = :s"), {"s": str(salida_id)})).first()
+        fila = (await self._sesion.execute(text(f"select recorrido_id from {self._CONEXION} where salida_id = :s"), {"s": str(salida_id)})).first()
         return UUID(str(fila[0])) if fila else None
 
     async def espacio_existe(self, obra_id: UUID, espacio_id: UUID) -> bool:

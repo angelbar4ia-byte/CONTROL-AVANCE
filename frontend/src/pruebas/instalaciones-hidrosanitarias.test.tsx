@@ -41,6 +41,10 @@ vi.mock('@/api/generado/instalaciones-electricas/instalaciones-electricas', () =
     data: { aparatos: [], tipos_de_ducto: [{ clave: 'poliducto', diametros: ['1/2', '3/4'] }, { clave: 'poliflex', diametros: ['1/2', '3/4', '1'] }], calibres: ['14', '12', '10', '8'], parametros_por_defecto: { diametro: '1/2', calibre: '14' } },
   }),
 }));
+vi.mock('@/api/generado/instalaciones-de-gas/instalaciones-de-gas', () => ({
+  useAgregarInstalacionDeGasApiV1ZonasDeLosaZonaIdInstalacionesDeGasPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDefinicionDeLaInstalacionDeGasApiV1BibliotecaDeElementosInstalacionDeGasClaveGet: () => ({ data: undefined }),
+}));
 vi.mock('@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos', () => ({
   useBibliotecaDeElementosApiV1BibliotecaDeElementosGet: () => ({ data: m.biblioteca.current }),
   useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost: () => ({ mutateAsync: m.autorizar }),

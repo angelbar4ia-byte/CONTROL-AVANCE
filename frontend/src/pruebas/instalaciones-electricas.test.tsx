@@ -36,6 +36,10 @@ vi.mock('@/api/generado/instalaciones-electricas/instalaciones-electricas', () =
   useQuitarInstalacionElectricaApiV1InstalacionesElectricasDeZonaInstalacionIdDelete: () => ({ mutateAsync: m.quitar, isPending: false }),
   useAgregarInstalacionElectricaApiV1ZonasDeLosaZonaIdInstalacionesElectricasPost: () => ({ mutateAsync: m.agregar, isPending: false }),
 }));
+vi.mock('@/api/generado/instalaciones-de-gas/instalaciones-de-gas', () => ({
+  useAgregarInstalacionDeGasApiV1ZonasDeLosaZonaIdInstalacionesDeGasPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDefinicionDeLaInstalacionDeGasApiV1BibliotecaDeElementosInstalacionDeGasClaveGet: () => ({ data: undefined }),
+}));
 vi.mock('@/api/generado/instalaciones-hidrosanitarias/instalaciones-hidrosanitarias', () => ({
   useAgregarInstalacionApiV1ZonasDeLosaZonaIdInstalacionesHidrosanitariasPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDefinicionDeLaInstalacionApiV1BibliotecaDeElementosInstalacionHidrosanitariaClaveGet: () => ({ data: { diametros: [], aparatos: [], parametros_por_defecto: {} } }),
