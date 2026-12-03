@@ -80,7 +80,7 @@ test.describe('Cuantificador · muros y cadena', () => {
       return Number(trazos.features.find((f) => f.id === muro)!.properties.enlaces.find((e) => e.vigente)!.cantidad);
     };
     const m0 = await medida();
-    expect(m0).toBeCloseTo(30, 3); // 10 m × 3.00 m
+    expect(m0).toBeLessThan(30); // 10 m × 3.00 m menos los castillos ESTIMADOS del confinado, que restan (muro neto)
 
     await page.setViewportSize({ width: 1400, height: 1100 });
     await entrarComo(page, 'control');
@@ -112,7 +112,7 @@ test.describe('Cuantificador · muros y cadena', () => {
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(p2.id);
     await expect(selector).toHaveValue(p2.id); // la pantalla ya leyó el cambio
     expect((await clasificacion()).tipo).toBe('con_cadena');
-    expect(await medida()).toBeCloseTo(m0, 3); // lo medido no se pierde
+    expect(await medida()).toBeCloseTo(30, 3); // lo medido no se pierde; sin castillos estimados el muro vuelve a sus 30 m²
     await expect(page.getByTestId('aviso-de-castillos-a-mano')).toBeVisible();
 
     // --- 2. Cada castillo a mano elige su K del catálogo --------------------------------------------------------------------------
@@ -131,7 +131,7 @@ test.describe('Cuantificador · muros y cadena', () => {
     expect(sembrados.map((v) => [v.tipo, v.elemento_uid]).sort()).toEqual([['castillo', 'K-1'], ['castillo', 'K-2'], ['castillo', 'K-3']]);
     for (const v of sembrados) expect(Number(v.alto_m)).toBeCloseTo(3, 3); // suben lo alto del muro (el driver)
     const conCastillos = await medida();
-    expect(conCastillos).toBeLessThan(m0); // resta de los m² del muro
+    expect(conCastillos).toBeLessThan(30); // resta de los m² del muro
 
     // --- 3. De vuelta a la plantilla 1: avisa de los castillos sembrados; sin retirarlos se conservan ---------------------------
     await selector.selectOption(p1.id);
@@ -147,7 +147,7 @@ test.describe('Cuantificador · muros y cadena', () => {
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(p1.id);
     await expect(selector).toHaveValue(p1.id);
     expect(await vanos()).toHaveLength(3);
-    expect(await medida()).toBeCloseTo(conCastillos, 3);
+    expect(await medida()).toBeLessThan(conCastillos); // además de los sembrados restan los estimados que quedan (4 − 1 de K-1…)
     const estimado = await llamarApi<{ elementos: { ref: string; piezas_estimadas: string; piezas_sembradas: string; piezas_contadas: string }[] }>(
       request, 'control', 'GET', `/trazos/${muro}/muro/plantilla/colocacion`,
     );

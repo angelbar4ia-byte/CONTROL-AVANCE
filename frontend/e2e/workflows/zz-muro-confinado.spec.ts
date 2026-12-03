@@ -1,6 +1,6 @@
 import { type APIRequestContext } from '@playwright/test';
 
-import { cajaEstable, calibrarUnoAUno, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Primer artefacto muro: el muro de tabique confinado (castillos + cadenas) dibujado en el plano SUMA SUS CONCEPTOS CORRECTOS al presupuesto.
@@ -86,11 +86,28 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
       return Number(estado.find((n) => n.nodo_id === actividadDe[clave])?.cantidad_medida ?? 0);
     };
 
+    // Los elementos de ESTA corrida (la base de los E2E es compartida y otros specs crean sus propios K-1 y CE-1: la semilla respeta lo que ya existe). El castillo
+    // lleva el alto propio del rango 25.0 (firma anti-duplicados) y las cadenas, un ancho propio; cada uno se paga con los conceptos que el catálogo trae.
+    const n = Math.floor(Math.random() * 900) + 100;
+    const castillo = `KM${sufijo}`.slice(0, 20);
+    const cerramiento = `CM${sufijo}`.slice(0, 20);
+    const desplante = `DM${sufijo}`.slice(0, 20);
+    const el = (cuerpo: Record<string, unknown>) => llamarApi<{ id: string }>(request, 'control', 'POST', '/elementos-parametricos', cuerpo);
+    const k = await el({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15, alto: Number(altoPropio(25).toFixed(6)) } });
+    const ce = await el({ clave: cerramiento, nombre: `Cadena ${cerramiento}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'cerramiento', parametros: { ancho: 0.15 + n / 10000, alto: 0.2 } });
+    const cd = await el({ clave: desplante, nombre: `Cadena ${desplante}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'desplante', parametros: { ancho: 0.15 + n / 10000, alto: 0.2 } });
+    const concepto = (id: string, cuerpo: Record<string, unknown>) => llamarApi(request, 'control', 'POST', `/elementos-parametricos/${id}/conceptos-por-contexto`, cuerpo);
+    const completo = { acero: true, estribos: true, alambre: true, concreto: true, cimbra: true };
+    await concepto(k.id, { concepto_id: ids.get('EST-10010'), unidad: 'pza', toma: { acero: true, estribos: true, alambre: true }, alto_hasta_m: 4 });
+    await concepto(k.id, { concepto_id: ids.get('EST-02110'), unidad: 'ml', toma: { concreto: true, cimbra: true } });
+    await concepto(ce.id, { concepto_id: ids.get('EST-02310'), unidad: 'ml', toma: completo });
+    await concepto(cd.id, { concepto_id: ids.get('BAP-01100'), unidad: 'ml', toma: completo });
+
     const nombre = `Confinado ${sufijo}`;
     const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
       nombre, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior',
       partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }],
-      elementos: [{ ref: 'K-1', regla: 'separacion', sep_m: '3' }, { ref: 'CE-1' }, { ref: 'CD-1' }],
+      elementos: [{ ref: castillo, regla: 'separacion', sep_m: '3' }, { ref: cerramiento }, { ref: desplante }],
     });
     const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: 'Muro confinado', archivo_url: 'planos/muro-confinado.dwg' });
     await calibrarUnoAUno(request, plano.id);
@@ -135,11 +152,11 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
 
     const elementos = page.getByRole('region', { name: 'Elementos de la plantilla' });
     await expect(elementos).toBeVisible();
-    await expect(elementos.locator('[data-elemento="K-1"]')).toContainText('5.00 pza × 3.00 m');
-    await expect(elementos.locator('[data-elemento="K-1"] [data-concepto="EST-10010"]')).toHaveAttribute('data-cuenta', 'si');
-    await expect(elementos.locator('[data-elemento="K-1"] [data-concepto="EST-02110"]')).toContainText('15.00 ml');
-    await expect(elementos.locator('[data-elemento="CE-1"] [data-concepto="EST-02310"]')).toContainText('10.00 ml');
-    await expect(elementos.locator('[data-elemento="CD-1"] [data-concepto="BAP-01100"]')).toContainText('10.00 ml');
+    await expect(elementos.locator(`[data-elemento="${castillo}"]`)).toContainText('5.00 pza × 3.00 m');
+    await expect(elementos.locator(`[data-elemento="${castillo}"] [data-concepto="EST-10010"]`)).toHaveAttribute('data-cuenta', 'si');
+    await expect(elementos.locator(`[data-elemento="${castillo}"] [data-concepto="EST-02110"]`)).toContainText('15.00 ml');
+    await expect(elementos.locator(`[data-elemento="${cerramiento}"] [data-concepto="EST-02310"]`)).toContainText('10.00 ml');
+    await expect(elementos.locator(`[data-elemento="${desplante}"] [data-concepto="BAP-01100"]`)).toContainText('10.00 ml');
     await expect(elementos.getByTestId('descuento-de-castillos')).toContainText('2.25 m²');
     await expect(elementos.getByLabel('Nivel del muro')).toHaveValue(nivelId); // el nivel es del muro, no inferido de su primer enlace
 
