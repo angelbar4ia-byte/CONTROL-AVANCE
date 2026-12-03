@@ -281,7 +281,7 @@ export function TarjetaInstalacionElectrica({ clave, rol }: Props) {
           <div className="mct__campo">
             <span>Salidas que alimenta (su {esCable ? 'cable' : 'ducto'} se resta)</span>
             <div className="row" style={{ gap: 6 }}>
-              <select className="input" aria-label="Salida que alimenta" value={nueva} onChange={(e) => setNueva(e.target.value)}>
+              <select className="input" aria-label="Aparato de la salida que alimenta" value={nueva} onChange={(e) => setNueva(e.target.value)}>
                 {/* Los aparatos de la ficha de la salida no vienen en la del recorrido: la lista es la del catálogo de la biblioteca. */}
                 {['apagador', 'contacto', 'timbre', 'zumbador', 'tv', 'tv_aerea', 'voz_y_datos', 'acometida', 'paneles_solares', 'centro', 'arbotante', 'spot_plafon', 'spot_escalera', 'mini_split', 'centro_de_carga'].map((a) => (
                   <option key={a} value={a}>

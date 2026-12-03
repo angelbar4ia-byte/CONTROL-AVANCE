@@ -202,10 +202,10 @@ CONCEPTOS_NUEVOS: dict[tuple[str, str], dict[str, Any]] = {
     ("REC-CAB", "10"): {"clave": "EJ-897", "insumo": ("ELE-00032", "CABLE NEGRO 10", "RLL", 0.01)},
     ("REC-CAB", "8"): {"clave": "EJ-898", "insumo": ("ELE-00078", "CABLE NEGRO 8", "RLL", 0.01)},
 }
-for (_clave, _variante), _c in CONCEPTOS_NUEVOS.items():
-    if _clave == "REC-DUC":
-        _tipo, _diametro = _variante.split(":")
-        _c["descripcion"] = f'{_tipo.capitalize()} de {_diametro}" por ml instalado: solo el exceso sobre el ducto que ya traen las salidas conectadas (sin mano de obra)'
+for (_elemento, _variante), _c in CONCEPTOS_NUEVOS.items():
+    if _elemento == "REC-DUC":
+        _clase, _pulgadas = _variante.split(":")
+        _c["descripcion"] = f'{_clase.capitalize()} de {_pulgadas}" por ml instalado: solo el exceso sobre el ducto que ya traen las salidas conectadas (sin mano de obra)'
     else:
         _c["descripcion"] = f"Cable calibre {_variante} por ml de conductor instalado: solo el exceso sobre el cable que ya traen las salidas conectadas (sin mano de obra)"
     _c["unidad"] = "ml"

@@ -71,6 +71,7 @@ class GestionarPropuestasDeInstalacionElectrica(GestionarPropuestasDeLosa):
 
 def _conceptos_de(elemento_clave: str, usados: set[tuple[str | None, str | None, str | None]] | None = None) -> list[dict[str, Any]]:
     """Las propuestas de concepto nuevo del recorrido: todas las del elemento o solo las de lo `usados` (tipo de ducto, diámetro, calibre)."""
+    todas: list[tuple[str | None, str | None, str | None]]
     if ele.familia_de(elemento_clave) == "ducto":
         todas = [(t, d, None) for t, ds in ele.TIPOS_DE_DUCTO.items() for d in ds]
     else:
