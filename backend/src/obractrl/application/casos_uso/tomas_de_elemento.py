@@ -215,8 +215,9 @@ class SincronizarTomas:
         en el árbol, unidad no admitida) avisa en el reporte de lo colocado y no suma. Un muro cuya plantilla no cabe se omite aquí; el
         reporte de su colocación dice por qué.
 
-        B7: esta toma **no se rehace en cada edición del trazo**: la rehace la sincronización de las tomas de la obra (`de_la_obra`, igual que el
-        resto de las tomas), que se dispara al elegir o cambiar la plantilla, al colocar o quitar sus castillos y al pedirla
+        B7 (ampliada en el primer artefacto muro, F3): la rehace la sincronización de las tomas de la obra (`de_la_obra`, igual que el resto de las
+        tomas), que se dispara al elegir o cambiar la plantilla, al colocar o quitar sus castillos, al reemplazar el enlace del muro (aplicar una
+        conversión o altura, cambiar de nivel), al fijar su nivel y su etapa, al mover o girar el muro, al registrar un muro con plantilla y al pedirla
         (`POST /obras/{id}/tomas/sincronizar`)."""
         if self._parametrico is None or self._trazos is None:
             return []

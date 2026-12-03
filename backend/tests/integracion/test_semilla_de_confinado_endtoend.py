@@ -132,3 +132,13 @@ async def test_las_ranuras_de_cadena_salen_en_el_parametrico_por_confirmar(contr
         "elemento:CD-1:completo": ("BAP-01100", True, "cadena"),
     }
     assert all(v["fuente"] for v in cadenas.values())
+
+
+async def test_la_semilla_de_una_organizacion_no_la_ve_otra(control: httpx.AsyncClient, contexto_ajeno: ContextoSesion) -> None:
+    """RLS: los elementos y conceptos que carga la semilla son de la organización que la cargó."""
+    assert (await control.post(SEMILLA)).status_code == 200
+    async with _cliente(contexto_ajeno) as ajeno:
+        vista = await ajeno.get(SEMILLA)
+        assert vista.status_code == 200
+        assert not any(e["existe"] for e in vista.json()["elementos"])
+        assert (await ajeno.get(ELEMENTOS)).json() == []
