@@ -1,0 +1,2453 @@
+{
+  "01_trazo_simple_enlace_directo": {
+    "actividades": {
+      "TRZ-AREA | - | -": {
+        "cantidad_medida": "12",
+        "matrices": {}
+      },
+      "TRZ-CONT | - | -": {
+        "cantidad_medida": "3",
+        "matrices": {}
+      },
+      "TRZ-LIN | - | -": {
+        "cantidad_medida": "7",
+        "matrices": {}
+      },
+      "TRZ-MURO | - | -": {
+        "cantidad_medida": "82",
+        "matrices": {}
+      },
+      "TRZ-VOL | - | -": {
+        "cantidad_medida": "1.44",
+        "matrices": {}
+      }
+    }
+  },
+  "02_medicion_reutilizada_varias_asignaciones": {
+    "actividades": {
+      "MED-AREA | - | -": {
+        "cantidad_medida": "156",
+        "matrices": {}
+      },
+      "MED-AREA-B | - | -": {
+        "cantidad_medida": "16",
+        "matrices": {}
+      },
+      "MED-CONT | - | -": {
+        "cantidad_medida": "3",
+        "matrices": {}
+      },
+      "MED-LIN | - | -": {
+        "cantidad_medida": "15",
+        "matrices": {}
+      }
+    }
+  },
+  "03_vanos_que_restan": {
+    "con_puerta": {
+      "actividades": {
+        "VAN-MURO | - | -": {
+          "cantidad_medida": "48.22",
+          "matrices": {}
+        }
+      }
+    },
+    "con_puerta_y_ventana": {
+      "actividades": {
+        "VAN-MURO | - | -": {
+          "cantidad_medida": "45.34",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_vanos": {
+      "actividades": {
+        "VAN-MURO | - | -": {
+          "cantidad_medida": "52",
+          "matrices": {}
+        }
+      }
+    }
+  },
+  "04_muro_confinado_con_plantilla": {
+    "colocacion_del_muro": {
+      "descuento_castillos_m2": "2.25",
+      "elementos": {
+        "CD-1": {
+          "conceptos": {
+            "BAP-01100": "10"
+          },
+          "piezas_contadas": "0"
+        },
+        "CE-1": {
+          "conceptos": {
+            "EST-02310": "10"
+          },
+          "piezas_contadas": "0"
+        },
+        "K-1": {
+          "conceptos": {
+            "EST-02110": "15",
+            "EST-10010": "5"
+          },
+          "piezas_contadas": "5"
+        }
+      },
+      "nivel": 1
+    },
+    "con_puerta_y_ventana": {
+      "actividades": {
+        "BAP-01100 | NIV-1 | BAP-01100@1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "BAP-01100": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "BAP-01100 | NIV-2 | BAP-01100@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02010 | NIV-1 | EST-02010@1": {
+          "cantidad_medida": "24.42",
+          "matrices": {}
+        },
+        "EST-02010 | NIV-2 | EST-02010@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02011 | NIV-3 | EST-02011@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02110 | NIV-1 | EST-02110@1": {
+          "cantidad_medida": "15",
+          "matrices": {
+            "EST-02110": {
+              "cantidad": "15",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02110 | NIV-2 | EST-02110@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02110 | NIV-3 | EST-02110@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02310 | NIV-1 | EST-02310@1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "EST-02310": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02310 | NIV-2 | EST-02310@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-10010 | NIV-1 | EST-10010@1": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "EST-10010": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-10010 | NIV-2 | EST-10010@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-10010 | NIV-3 | EST-10010@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      }
+    },
+    "con_un_segundo_muro_en_el_nivel_2": {
+      "actividades": {
+        "BAP-01100 | NIV-1 | BAP-01100@1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "BAP-01100": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "BAP-01100 | NIV-2 | BAP-01100@2": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "BAP-01100": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02010 | NIV-1 | EST-02010@1": {
+          "cantidad_medida": "24.42",
+          "matrices": {}
+        },
+        "EST-02010 | NIV-2 | EST-02010@2": {
+          "cantidad_medida": "27.75",
+          "matrices": {}
+        },
+        "EST-02011 | NIV-3 | EST-02011@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02110 | NIV-1 | EST-02110@1": {
+          "cantidad_medida": "15",
+          "matrices": {
+            "EST-02110": {
+              "cantidad": "15",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02110 | NIV-2 | EST-02110@2": {
+          "cantidad_medida": "15",
+          "matrices": {
+            "EST-02110": {
+              "cantidad": "15",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02110 | NIV-3 | EST-02110@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02310 | NIV-1 | EST-02310@1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "EST-02310": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02310 | NIV-2 | EST-02310@2": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "EST-02310": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-10010 | NIV-1 | EST-10010@1": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "EST-10010": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-10010 | NIV-2 | EST-10010@2": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "EST-10010": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-10010 | NIV-3 | EST-10010@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      }
+    },
+    "sin_vanos": {
+      "actividades": {
+        "BAP-01100 | NIV-1 | BAP-01100@1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "BAP-01100": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "BAP-01100 | NIV-2 | BAP-01100@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02010 | NIV-1 | EST-02010@1": {
+          "cantidad_medida": "27.75",
+          "matrices": {}
+        },
+        "EST-02010 | NIV-2 | EST-02010@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02011 | NIV-3 | EST-02011@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02110 | NIV-1 | EST-02110@1": {
+          "cantidad_medida": "15",
+          "matrices": {
+            "EST-02110": {
+              "cantidad": "15",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02110 | NIV-2 | EST-02110@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02110 | NIV-3 | EST-02110@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-02310 | NIV-1 | EST-02310@1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "EST-02310": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-02310 | NIV-2 | EST-02310@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-10010 | NIV-1 | EST-10010@1": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "EST-10010": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-10010 | NIV-2 | EST-10010@2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-10010 | NIV-3 | EST-10010@3": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      }
+    }
+  },
+  "05_muro_con_cadena_y_castillos_ubicados": {
+    "con_tres_castillos": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "ACE-1": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACE-2 | NIV-1 | -": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "ACE-2": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": "3",
+          "matrices": {
+            "COL-1": {
+              "cantidad": "3",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-2 | NIV-1 | -": {
+          "cantidad_medida": "6",
+          "matrices": {
+            "COL-2": {
+              "cantidad": "6",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "28.65",
+          "matrices": {}
+        }
+      }
+    },
+    "solo_la_cadena": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACE-2 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-2 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    }
+  },
+  "06_espacios_tomas_por_partida": {
+    "compartido_30_70": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | Baño": {
+          "cantidad_medida": "7",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "7",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CAD-1 | NIV-1 | Recámara 1": {
+          "cantidad_medida": "3",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "3",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    },
+    "compartido_50_50": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | Baño": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CAD-1 | NIV-1 | Recámara 1": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    },
+    "con_partidas_de_espacio_y_muro_sin_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CAD-1 | NIV-1 | Baño": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | Recámara 1": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    },
+    "muro_de_la_recamara": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | Baño": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | Recámara 1": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    },
+    "otra_vez_sin_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CAD-1 | NIV-1 | Baño": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | Recámara 1": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_espacios": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": "10",
+          "matrices": {
+            "CAD-1": {
+              "cantidad": "10",
+              "origen": "elemento"
+            }
+          }
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": "30",
+          "matrices": {}
+        }
+      }
+    }
+  },
+  "07_dos_niveles_misma_partida_general": {
+    "actividades": {
+      "MAD-K9 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {
+          "HAB-K9": {
+            "cantidad": "2",
+            "origen": "elemento"
+          }
+        }
+      },
+      "MAD-K9 | NIV-2 | -": {
+        "cantidad_medida": null,
+        "matrices": {
+          "HAB-K9": {
+            "cantidad": "2",
+            "origen": "elemento"
+          }
+        }
+      }
+    },
+    "nota": "valor actual conocido, ver fase 0.4: la toma general se repite en cada actividad con el concepto (H1)"
+  },
+  "08_zona_de_losa_con_losa_y_relleno": {
+    "por_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ALB-03014 | NIV-1 | Baño relleno": {
+          "cantidad_medida": "8",
+          "matrices": {
+            "ALB-03014": {
+              "cantidad": "8",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ALB-03014 | NIV-1 | Recámara 1 relleno": {
+          "cantidad_medida": "12",
+          "matrices": {
+            "ALB-03014": {
+              "cantidad": "12",
+              "origen": "elemento"
+            }
+          }
+        },
+        "AUX-00008 | NIV-1 | Baño losa": {
+          "cantidad_medida": "2.5",
+          "matrices": {
+            "AUX-00008": {
+              "cantidad": "2.5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "AUX-00008 | NIV-1 | Recámara 1 losa": {
+          "cantidad_medida": "5",
+          "matrices": {
+            "AUX-00008": {
+              "cantidad": "5",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "matriz": {
+          "area_m2": "20",
+          "conceptos": {
+            "acero | AUX-00008 | T-1-15x25": {
+              "cantidad": "7.5",
+              "estado": "catalogo"
+            },
+            "losa | EJ-800 | LOSA-MACIZA": {
+              "cantidad": "20",
+              "estado": "propuesto"
+            }
+          },
+          "concreto_m3": "2.815312",
+          "longitud_de_elementos_ml": "7.5",
+          "por_espacio": {
+            "Baño | AUX-00008": {
+              "cantidad": "2.5",
+              "estado": "cuenta",
+              "unidad": "ml"
+            },
+            "Baño | EJ-800": {
+              "cantidad": "8",
+              "estado": "propuesto",
+              "unidad": "m²"
+            },
+            "Recámara 1 | AUX-00008": {
+              "cantidad": "5",
+              "estado": "cuenta",
+              "unidad": "ml"
+            },
+            "Recámara 1 | EJ-800": {
+              "cantidad": "12",
+              "estado": "propuesto",
+              "unidad": "m²"
+            }
+          }
+        },
+        "relleno": {
+          "area_m2": "20",
+          "por_espacio": {
+            "Baño | ALB-03014": {
+              "cantidad": "8",
+              "estado": "cuenta",
+              "unidad": "m²"
+            },
+            "Recámara 1 | ALB-03014": {
+              "cantidad": "12",
+              "estado": "cuenta",
+              "unidad": "m²"
+            }
+          }
+        }
+      }
+    },
+    "sin_espacios": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ALB-03014 | NIV-1 | Baño relleno": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ALB-03014 | NIV-1 | Recámara 1 relleno": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "AUX-00008 | NIV-1 | Baño losa": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "AUX-00008 | NIV-1 | Recámara 1 losa": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "matriz": {
+          "area_m2": "20",
+          "conceptos": {
+            "acero | AUX-00008 | T-1-15x25": {
+              "cantidad": "7.5",
+              "estado": "catalogo"
+            },
+            "losa | EJ-800 | LOSA-MACIZA": {
+              "cantidad": "20",
+              "estado": "propuesto"
+            }
+          },
+          "concreto_m3": "2.815312",
+          "longitud_de_elementos_ml": "7.5",
+          "por_espacio": {
+            "(sin espacio) | AUX-00008": {
+              "cantidad": "7.5",
+              "estado": "sin_espacio",
+              "unidad": "ml"
+            },
+            "(sin espacio) | EJ-800": {
+              "cantidad": "20",
+              "estado": "sin_espacio",
+              "unidad": "m²"
+            }
+          }
+        },
+        "relleno": {
+          "area_m2": "20",
+          "por_espacio": {
+            "(sin espacio) | ALB-03014": {
+              "cantidad": "20",
+              "estado": "sin_espacio",
+              "unidad": "m²"
+            }
+          }
+        }
+      }
+    }
+  },
+  "09_escalera": {
+    "dos_rampas_con_descanso_propuesto": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-01510 | NIV-1 | Escalera 1 escalones": {
+          "cantidad_medida": "18",
+          "matrices": {
+            "EST-01510": {
+              "cantidad": "18",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-01510 | NIV-1 | Escalera 2 escalones": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "escaleras": {
+          "Escalera 1 | EJ-820": {
+            "cantidad": "1.44",
+            "estado": "propuesto",
+            "unidad": "m²"
+          },
+          "Escalera 1 | EST-01510": {
+            "cantidad": "18",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    },
+    "en_el_espacio_1": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-01510 | NIV-1 | Escalera 1 escalones": {
+          "cantidad_medida": "18",
+          "matrices": {
+            "EST-01510": {
+              "cantidad": "18",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-01510 | NIV-1 | Escalera 2 escalones": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "escaleras": {
+          "Escalera 1 | EST-01510": {
+            "cantidad": "18",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    },
+    "las_dos_en_el_espacio_1": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-01510 | NIV-1 | Escalera 1 escalones": {
+          "cantidad_medida": "54",
+          "matrices": {
+            "EST-01510": {
+              "cantidad": "54",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-01510 | NIV-1 | Escalera 2 escalones": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "escaleras": {
+          "Escalera 1 | EST-01510": {
+            "cantidad": "54",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    },
+    "segunda_escalera_en_el_espacio_2": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-01510 | NIV-1 | Escalera 1 escalones": {
+          "cantidad_medida": "18",
+          "matrices": {
+            "EST-01510": {
+              "cantidad": "18",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EST-01510 | NIV-1 | Escalera 2 escalones": {
+          "cantidad_medida": "36",
+          "matrices": {
+            "EST-01510": {
+              "cantidad": "36",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "escaleras": {
+          "Escalera 1 | EST-01510": {
+            "cantidad": "18",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Escalera 2 | EST-01510": {
+            "cantidad": "36",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    },
+    "sin_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-01510 | NIV-1 | Escalera 1 escalones": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EST-01510 | NIV-1 | Escalera 2 escalones": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "escaleras": {
+          "(sin espacio) | EST-01510": {
+            "cantidad": "18",
+            "estado": "sin_espacio",
+            "unidad": "pza"
+          }
+        }
+      }
+    }
+  },
+  "10_cimentacion_losa_y_cimiento": {
+    "cada_cimiento_en_su_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MCT-01011 | NIV-1 | Cimiento norte muro": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "MCT-01011": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MCT-01011 | NIV-1 | Cimiento sur muro": {
+          "cantidad_medida": "2.88",
+          "matrices": {
+            "MCT-01011": {
+              "cantidad": "2.88",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "cimientos": {
+          "por_espacio": {
+            "Cimiento norte | MCT-01011": {
+              "cantidad": "1.44",
+              "estado": "cuenta",
+              "unidad": "m3"
+            },
+            "Cimiento sur | MCT-01011": {
+              "cantidad": "2.88",
+              "estado": "cuenta",
+              "unidad": "m3"
+            }
+          },
+          "volumen_m3": "4.32"
+        },
+        "losa": {
+          "area_m2": "100",
+          "conceptos": {
+            "losa | EJ-802 | LOSA-MACIZA": {
+              "cantidad": "100",
+              "estado": "propuesto"
+            }
+          },
+          "concreto_m3": "14.7",
+          "longitud_de_elementos_ml": "0",
+          "por_espacio": {
+            "(sin espacio) | EJ-802": {
+              "cantidad": "100",
+              "estado": "sin_espacio",
+              "unidad": "m²"
+            }
+          }
+        }
+      }
+    },
+    "sin_cimientos": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MCT-01011 | NIV-1 | Cimiento norte muro": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MCT-01011 | NIV-1 | Cimiento sur muro": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "cimientos": {
+          "por_espacio": {},
+          "volumen_m3": "0"
+        },
+        "losa": {
+          "area_m2": "100",
+          "conceptos": {
+            "losa | EJ-802 | LOSA-MACIZA": {
+              "cantidad": "100",
+              "estado": "propuesto"
+            }
+          },
+          "concreto_m3": "14.7",
+          "longitud_de_elementos_ml": "0",
+          "por_espacio": {
+            "(sin espacio) | EJ-802": {
+              "cantidad": "100",
+              "estado": "sin_espacio",
+              "unidad": "m²"
+            }
+          }
+        }
+      }
+    },
+    "sin_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MCT-01011 | NIV-1 | Cimiento norte muro": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MCT-01011 | NIV-1 | Cimiento sur muro": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "cimientos": {
+          "por_espacio": {
+            "(sin espacio) | MCT-01011": {
+              "cantidad": "4.32",
+              "estado": "sin_espacio",
+              "unidad": "m3"
+            }
+          },
+          "volumen_m3": "4.32"
+        },
+        "losa": {
+          "area_m2": "100",
+          "conceptos": {
+            "losa | EJ-802 | LOSA-MACIZA": {
+              "cantidad": "100",
+              "estado": "propuesto"
+            }
+          },
+          "concreto_m3": "14.7",
+          "longitud_de_elementos_ml": "0",
+          "por_espacio": {
+            "(sin espacio) | EJ-802": {
+              "cantidad": "100",
+              "estado": "sin_espacio",
+              "unidad": "m²"
+            }
+          }
+        }
+      }
+    }
+  },
+  "11_zapata_corrida": {
+    "concepto_autorizado_en_cada_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-860 | NIV-1 | Zapata norte": {
+          "cantidad_medida": "4",
+          "matrices": {
+            "EJ-860": {
+              "cantidad": "4",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EJ-860 | NIV-1 | Zapata sur": {
+          "cantidad_medida": "8",
+          "matrices": {
+            "EJ-860": {
+              "cantidad": "8",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "zapatas": {
+          "longitud_m": "12",
+          "por_espacio": {
+            "Zapata norte | EJ-860": {
+              "cantidad": "4",
+              "estado": "cuenta",
+              "unidad": "m"
+            },
+            "Zapata sur | EJ-860": {
+              "cantidad": "8",
+              "estado": "cuenta",
+              "unidad": "m"
+            }
+          }
+        }
+      }
+    },
+    "concepto_propuesto": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "zapatas": {
+          "longitud_m": "12",
+          "por_espacio": {
+            "Zapata norte | EJ-860": {
+              "cantidad": "4",
+              "estado": "propuesto",
+              "unidad": "m"
+            },
+            "Zapata sur | EJ-860": {
+              "cantidad": "8",
+              "estado": "propuesto",
+              "unidad": "m"
+            }
+          }
+        }
+      }
+    }
+  },
+  "12_muro_de_concreto": {
+    "conceptos_autorizados_en_el_espacio": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-850 | NIV-1 | Muro norte EJ-850": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "EJ-850": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EJ-851 | NIV-1 | Muro norte EJ-851": {
+          "cantidad_medida": "12",
+          "matrices": {
+            "EJ-851": {
+              "cantidad": "12",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "muros": {
+          "por_espacio": {
+            "Muro norte | EJ-850": {
+              "cantidad": "1.44",
+              "estado": "cuenta",
+              "unidad": "m³"
+            },
+            "Muro norte | EJ-851": {
+              "cantidad": "12",
+              "estado": "cuenta",
+              "unidad": "m²"
+            }
+          },
+          "volumen_m3": "1.44"
+        }
+      }
+    },
+    "conceptos_propuestos": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "muros": {
+          "por_espacio": {
+            "Muro norte | EJ-850": {
+              "cantidad": "1.44",
+              "estado": "propuesto",
+              "unidad": "m³"
+            },
+            "Muro norte | EJ-851": {
+              "cantidad": "12",
+              "estado": "propuesto",
+              "unidad": "m²"
+            }
+          },
+          "volumen_m3": "1.44"
+        }
+      }
+    }
+  },
+  "13_instalacion_hidrosanitaria": {
+    "recorrido_con_escala_y_exceso": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-870 | NIV-1 | Baño norte 2": {
+          "cantidad_medida": "8",
+          "matrices": {
+            "EJ-870": {
+              "cantidad": "8",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EJ-870 | NIV-1 | Baño sur 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IHD-01040 | NIV-1 | Baño norte 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IHD-01040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-01040 | NIV-1 | Baño sur 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IHD-01040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-02040 | NIV-1 | Baño norte 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IHD-02040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-02040 | NIV-1 | Baño sur 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IHD-02040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Baño norte | EJ-870": {
+            "cantidad": "8",
+            "estado": "cuenta",
+            "unidad": "ml"
+          },
+          "Baño norte | IHD-01040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño norte | IHD-02040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño sur | IHD-01040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño sur | IHD-02040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          }
+        }
+      }
+    },
+    "recorrido_sin_escala": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-870 | NIV-1 | Baño norte 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-870 | NIV-1 | Baño sur 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IHD-01040 | NIV-1 | Baño norte 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IHD-01040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-01040 | NIV-1 | Baño sur 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IHD-01040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-02040 | NIV-1 | Baño norte 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IHD-02040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-02040 | NIV-1 | Baño sur 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IHD-02040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Baño norte | EJ-870": {
+            "cantidad": "8",
+            "estado": "cuenta",
+            "unidad": "ml"
+          },
+          "Baño norte | IHD-01040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño norte | IHD-02040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño sur | IHD-01040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño sur | IHD-02040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          }
+        }
+      }
+    },
+    "salidas_sin_escala": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-870 | NIV-1 | Baño norte 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-870 | NIV-1 | Baño sur 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IHD-01040 | NIV-1 | Baño norte 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IHD-01040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-01040 | NIV-1 | Baño sur 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IHD-01040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-02040 | NIV-1 | Baño norte 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IHD-02040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IHD-02040 | NIV-1 | Baño sur 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IHD-02040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Baño norte | IHD-01040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño norte | IHD-02040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño sur | IHD-01040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Baño sur | IHD-02040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          }
+        }
+      }
+    }
+  },
+  "14_instalacion_de_gas": {
+    "recorrido_con_escala_y_exceso": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-880 | NIV-1 | Cocina norte 2": {
+          "cantidad_medida": "16",
+          "matrices": {
+            "EJ-880": {
+              "cantidad": "16",
+              "origen": "elemento"
+            }
+          }
+        },
+        "EJ-880 | NIV-1 | Cocina sur 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IGAS-01030 | NIV-1 | Cocina norte 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IGAS-01030": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-01030 | NIV-1 | Cocina sur 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IGAS-01030": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-02030 | NIV-1 | Cocina norte 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IGAS-02030": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-02030 | NIV-1 | Cocina sur 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IGAS-02030": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Cocina norte | EJ-880": {
+            "cantidad": "16",
+            "estado": "cuenta",
+            "unidad": "ml"
+          },
+          "Cocina norte | IGAS-01030": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina norte | IGAS-02030": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina sur | IGAS-01030": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina sur | IGAS-02030": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          }
+        }
+      }
+    },
+    "recorrido_sin_escala": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-880 | NIV-1 | Cocina norte 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-880 | NIV-1 | Cocina sur 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IGAS-01030 | NIV-1 | Cocina norte 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IGAS-01030": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-01030 | NIV-1 | Cocina sur 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IGAS-01030": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-02030 | NIV-1 | Cocina norte 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IGAS-02030": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-02030 | NIV-1 | Cocina sur 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IGAS-02030": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Cocina norte | EJ-880": {
+            "cantidad": "16",
+            "estado": "cuenta",
+            "unidad": "ml"
+          },
+          "Cocina norte | IGAS-01030": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina norte | IGAS-02030": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina sur | IGAS-01030": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina sur | IGAS-02030": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          }
+        }
+      }
+    },
+    "salidas_sin_escala": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-880 | NIV-1 | Cocina norte 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-880 | NIV-1 | Cocina sur 2": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IGAS-01030 | NIV-1 | Cocina norte 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IGAS-01030": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-01030 | NIV-1 | Cocina sur 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IGAS-01030": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-02030 | NIV-1 | Cocina norte 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IGAS-02030": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IGAS-02030 | NIV-1 | Cocina sur 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IGAS-02030": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Cocina norte | IGAS-01030": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina norte | IGAS-02030": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina sur | IGAS-01030": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina sur | IGAS-02030": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          }
+        }
+      }
+    }
+  },
+  "15_instalacion_electrica": {
+    "recorrido_con_escala_y_exceso": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-890 | NIV-1 | Cocina 4": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-890 | NIV-1 | Sala 4": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "EJ-890": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-01011 | NIV-1 | Cocina 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-01011": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-01011 | NIV-1 | Sala 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-01011": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-02010 | NIV-1 | Cocina 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-02010": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-02010 | NIV-1 | Sala 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-02010": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-10040 | NIV-1 | Cocina 2": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-10040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-10040 | NIV-1 | Sala 2": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-10040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-11040 | NIV-1 | Cocina 3": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-11040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-11040 | NIV-1 | Sala 3": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-11040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Cocina | IEC-01011": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina | IEC-02010": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina | IEC-10040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Cocina | IEC-11040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Sala | EJ-890": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "ml"
+          },
+          "Sala | IEC-01011": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Sala | IEC-02010": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Sala | IEC-10040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Sala | IEC-11040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    },
+    "recorrido_sin_escala": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-890 | NIV-1 | Cocina 4": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-890 | NIV-1 | Sala 4": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IEC-01011 | NIV-1 | Cocina 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-01011": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-01011 | NIV-1 | Sala 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-01011": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-02010 | NIV-1 | Cocina 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-02010": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-02010 | NIV-1 | Sala 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-02010": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-10040 | NIV-1 | Cocina 2": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-10040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-10040 | NIV-1 | Sala 2": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-10040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-11040 | NIV-1 | Cocina 3": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-11040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-11040 | NIV-1 | Sala 3": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-11040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Cocina | IEC-01011": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina | IEC-02010": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina | IEC-10040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Cocina | IEC-11040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Sala | EJ-890": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "ml"
+          },
+          "Sala | IEC-01011": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Sala | IEC-02010": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Sala | IEC-10040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Sala | IEC-11040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    },
+    "salidas_sin_escala": {
+      "actividades": {
+        "ACE-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CAD-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "COL-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-890 | NIV-1 | Cocina 4": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "EJ-890 | NIV-1 | Sala 4": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "IEC-01011 | NIV-1 | Cocina 0": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-01011": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-01011 | NIV-1 | Sala 0": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-01011": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-02010 | NIV-1 | Cocina 1": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-02010": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-02010 | NIV-1 | Sala 1": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-02010": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-10040 | NIV-1 | Cocina 2": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-10040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-10040 | NIV-1 | Sala 2": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-10040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-11040 | NIV-1 | Cocina 3": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "IEC-11040": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "IEC-11040 | NIV-1 | Sala 3": {
+          "cantidad_medida": "2",
+          "matrices": {
+            "IEC-11040": {
+              "cantidad": "2",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MUR-1 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      },
+      "calculos": {
+        "instalacion": {
+          "Cocina | IEC-01011": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina | IEC-02010": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Cocina | IEC-10040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Cocina | IEC-11040": {
+            "cantidad": "1",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Sala | IEC-01011": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Sala | IEC-02010": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "sal"
+          },
+          "Sala | IEC-10040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "pza"
+          },
+          "Sala | IEC-11040": {
+            "cantidad": "2",
+            "estado": "cuenta",
+            "unidad": "pza"
+          }
+        }
+      }
+    }
+  }
+}
