@@ -159,6 +159,7 @@ import {
   type Alineacion,
   type Forma,
 } from './formas';
+import { useHerramientas } from './useHerramientas';
 import { PanelLateral } from './panel-lateral/PanelLateral';
 import { PestanaArbol } from './panel-lateral/PestanaArbol';
 import { PestanaArtefacto } from './panel-lateral/PestanaArtefacto';
@@ -182,7 +183,7 @@ import { PropuestaAutomaticaDeEscala } from './PropuestaAutomaticaDeEscala';
 import { ElementoDelTrazo } from './ElementoDelTrazo';
 import { MarcasDeUnidadDelTrazo } from './MarcasDeUnidadDelTrazo';
 import { ConversionDelEnlace } from './ConversionDelEnlace';
-import { OPCIONES_DE_VANO_INICIALES, OpcionesDeVano, versionDelVano, type OpcionesDelVano } from './OpcionesDeVano';
+import { OpcionesDeVano, versionDelVano } from './OpcionesDeVano';
 import { useListarVersionesApiV1VanosVersionGet } from '@/api/generado/vanos-catalogo/vanos-catalogo';
 import { UnionesDelMuro } from './UnionesDelMuro';
 import {
@@ -191,8 +192,8 @@ import {
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 import { ALTURA_DE_HERRAMIENTA_M, alturaBaseDeLaPlantilla } from './alturaDeHerramienta';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
-import { RevestimientosDelMuro, type RevestimientoPorColocar } from './RevestimientosDelMuro';
-import { acabadoPorDefecto, ClasificacionDelMuro, type Acabado, type TipoDeMuro } from './ClasificacionDeMuro';
+import { RevestimientosDelMuro } from './RevestimientosDelMuro';
+import { ClasificacionDelMuro } from './ClasificacionDeMuro';
 import { VanosDelTrazo } from './VanosDelTrazo';
 import { VanoElegido } from './VanoElegido';
 import {
@@ -204,7 +205,7 @@ import { TIPOS_DE_VANO, claveSiguiente, type DatosDeVano } from './vanos';
 import { alternarEnSeleccion, trazosElegidos } from './seleccion';
 import { PanelVolumen } from './PanelVolumen';
 import { PantallaDeArtefacto } from './elementos/PantallaDeArtefacto';
-import { ZonaDeLosaDelTrazo, type PorColocar } from './ZonasDeLosa';
+import { ZonaDeLosaDelTrazo } from './ZonasDeLosa';
 import { etiquetasDeZonas } from './zonasDeLosa';
 import { useFijarLosaApiV1TrazosTrazoIdLosaPut, useFijarNivelExteriorApiV1TrazosTrazoIdNivelExteriorPut, useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet } from '@/api/generado/zonas-de-losa/zonas-de-losa';
 import {
@@ -450,7 +451,22 @@ export function EspacioDeTrazo({
   const [planoElegido, setPlanoElegido] = useState(
     planoInicial ?? useMemoriaDelCuantificador.getState().planoPorObra[obraId] ?? '',
   );
-  const [herramienta, setHerramienta] = useState<Herramienta>('seleccionar');
+  // La herramienta activa y lo que se espera colocar con ella (muro nuevo, vano, revestimiento, elemento, zona);
+  // el largo de un revestimiento, «Dibujar losa» y «Colocar este elemento» terminan con Esc.
+  const {
+    herramienta,
+    setHerramienta,
+    muroNuevo,
+    setMuroNuevo,
+    opcionesVano,
+    setOpcionesVano,
+    revestimientoPorColocar,
+    setRevestimientoPorColocar,
+    elementoPorColocar,
+    setElementoPorColocar,
+    zonaPorColocar,
+    setZonaPorColocar,
+  } = useHerramientas();
   const [borrador, setBorrador] = useState<readonly Punto[]>([]);
   // El contorno mezcla tramos rectos y arcos: cómo se llegó a cada clic después del primero, y cómo es el siguiente.
   const [tramosContorno, setTramosContorno] = useState<readonly TramoDeContorno[]>([]);
@@ -469,7 +485,6 @@ export function EspacioDeTrazo({
   const [alineacion, setAlineacion] = useState<Alineacion>('centro');
   const [cambiosDeMuro, setCambiosDeMuro] = useState<Partial<OpcionesDeMuro>>({});
   /** El tipo de muro y el acabado con que nace el siguiente muro (F-22): el trazo se guarda ya clasificado. */
-  const [muroNuevo, setMuroNuevo] = useState<{ tipo: TipoDeMuro | null; acabado: Acabado; plantillaId?: string | null; nivelId?: string | null; etapaId?: string | null }>({ tipo: null, acabado: acabadoPorDefecto() });
   // La altura que propone el plano al trazar un muro NO sale del driver `altura_estandar`: la fija el ARTEFACTO (la altura base de la
   // plantilla elegida para el muro nuevo) y, sin plantilla o sin altura en ella, la HERRAMIENTA (3.00 m). Se ve y se corrige en el panel de
   // la línea; con una zona de losa manda la de la zona. Un trazo ya guardado conserva la suya (Q1).
@@ -486,8 +501,6 @@ export function EspacioDeTrazo({
   const elegirPlantillaDelMuro = useElegirPlantillaDelTrazoApiV1TrazosTrazoIdMuroPlantillaPut<ErrorApi>();
   const colocarPlantillaDelMuro = useColocarPlantillaEnElMuroApiV1TrazosTrazoIdMuroPlantillaColocarPost<ErrorApi>();
   const clasificarMuro = useFijarClasificacionDeMuroApiV1TrazosTrazoIdMuroClasificacionPut<ErrorApi>();
-  /** Un revestimiento (un concepto del catálogo) que espera su largo sobre un muro: la siguiente línea que se dibuje (D-645). */
-  const [revestimientoPorColocar, setRevestimientoPorColocar] = useState<RevestimientoPorColocar | null>(null);
   const [formaPunto, setFormaPunto] = useState<Forma | null>(null);
   /** La forma con la que se está guardando el trazo (solo cuando nació de un punto con forma). */
   const [formaEstampada, setFormaEstampada] = useState<Forma | null>(null);
@@ -998,9 +1011,6 @@ export function EspacioDeTrazo({
   const [elementoDeBiblioteca, setElementoDeBiblioteca] = useState<string | null>('MCT-01010');
   // La plantilla de muro que se edita en la pestaña Artefacto (o «nueva»).
   const [plantillaDeMuro, setPlantillaDeMuro] = useState<string | null>(null);
-  const [elementoPorColocar, setElementoPorColocar] = useState<{ id: string; clave: string; tipo: string } | null>(null);
-  // Zonas de losa (0137): «Dibujar losa» de una zona o «Colocar punto de nivel exterior»: lo que se trace nace con ese rol.
-  const [zonaPorColocar, setZonaPorColocar] = useState<PorColocar | null>(null);
   const fijarLosa = useFijarLosaApiV1TrazosTrazoIdLosaPut<ErrorApi>();
   const fijarNivelExterior = useFijarNivelExteriorApiV1TrazosTrazoIdNivelExteriorPut<ErrorApi>();
   const zonasDelPlano = useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet(planoElegido, { query: { enabled: planoElegido !== '' } });
@@ -1026,7 +1036,6 @@ export function EspacioDeTrazo({
     (pestana === 'elementos' || pestana === 'artefacto' || pestana === 'parametrico') && elementoPorColocar === null;
   const ponerElemento = usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut<ErrorApi>();
   const [menuDelVano, setMenuDelVano] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [opcionesVano, setOpcionesVano] = useState<OpcionesDelVano>(OPCIONES_DE_VANO_INICIALES);
   /** Por línea: el primer clic (sobre qué trazo y a qué distancia de su inicio, en unidades de plano). */
   const [vanoIni, setVanoIni] = useState<{ trazoId: string; distancia: number } | null>(null);
   const versionesDeVano = useListarVersionesApiV1VanosVersionGet(undefined, { query: { enabled: herramienta === 'vano' } });
@@ -2045,33 +2054,6 @@ export function EspacioDeTrazo({
     }
   }
 
-  // El largo de un revestimiento también termina con Esc.
-  useEffect(() => {
-    if (revestimientoPorColocar === null) return;
-    const cerrar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setRevestimientoPorColocar(null);
-    };
-    window.addEventListener('keydown', cerrar);
-    return () => window.removeEventListener('keydown', cerrar);
-  }, [revestimientoPorColocar]);
-  // «Dibujar losa» y «Colocar punto de nivel» terminan con Esc.
-  useEffect(() => {
-    if (zonaPorColocar === null) return;
-    const cerrar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setZonaPorColocar(null);
-    };
-    window.addEventListener('keydown', cerrar);
-    return () => window.removeEventListener('keydown', cerrar);
-  }, [zonaPorColocar]);
-  // «Colocar este elemento» termina con Esc.
-  useEffect(() => {
-    if (elementoPorColocar === null) return;
-    const cerrar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setElementoPorColocar(null);
-    };
-    window.addEventListener('keydown', cerrar);
-    return () => window.removeEventListener('keydown', cerrar);
-  }, [elementoPorColocar]);
   // Un vano elegido se suelta con Esc, al cambiar de herramienta (salvo Seleccionar) o de plano.
   useEffect(() => {
     if (vanoElegidoId === null) return;
@@ -2105,7 +2087,7 @@ export function EspacioDeTrazo({
     };
     window.addEventListener('keydown', cerrar);
     return () => window.removeEventListener('keydown', cerrar);
-  }, [menuDelTrazo]);
+  }, [menuDelTrazo, setElementoPorColocar]);
 
   // Atajos mientras se dibuja. El efecto se rearma con cada cambio del borrador:
   // los manejadores leen el estado de este render, no uno viejo.
