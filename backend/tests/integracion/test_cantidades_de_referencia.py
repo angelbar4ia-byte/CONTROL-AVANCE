@@ -16,6 +16,7 @@ from __future__ import annotations
 import sys
 import uuid
 from collections.abc import Iterator
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -23,10 +24,64 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from obractrl.domain.cuantificacion.elementos_lineales import elemento_estructural
+from tests.integracion import (
+    test_cimiento_endtoend as t_cimiento,
+)
+from tests.integracion import (
+    test_escalera_endtoend as t_escalera,
+)
+from tests.integracion import (
+    test_instalacion_electrica_endtoend as t_electrica,
+)
+from tests.integracion import (
+    test_instalacion_gas_endtoend as t_gas,
+)
+from tests.integracion import (
+    test_instalacion_hidrosanitaria_endtoend as t_hidro,
+)
+from tests.integracion import (
+    test_muro_de_concreto_endtoend as t_muro_concreto,
+)
+from tests.integracion import (
+    test_relleno_endtoend as t_relleno,
+)
+from tests.integracion import (
+    test_zapata_corrida_endtoend as t_zapata,
+)
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.test_elementos_parametricos_endtoend import _plano_con_trazos
+from tests.integracion.test_espacios_endtoend import (  # noqa: F401
+    _con_la_plantilla_de_cadena,
+    _espacio,
+    _rama_de_espacio,
+    _zona_de_dos_cuartos,
+)
 from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401  (fixtures y ayudas compartidas)
     _trazo,
     control,
+)
+from tests.integracion.test_muros_y_cadena_endtoend import (  # noqa: F401
+    _plantilla_2,
+    _segundo_castillo_con_sus_conceptos,
+    _sembrar,
+)
+from tests.integracion.test_plantillas_de_prototipo_endtoend import (  # noqa: F401
+    PLANTILLAS,
+    _conceptos_de_los_elementos,
+    _elementos_de_oro,
+    _muro,
+    arbol,
+)
+from tests.integracion.test_primer_artefacto_muro_endtoend import (  # noqa: F401
+    SEMILLA,
+    _muro_con_plantilla,
+    _plantilla_confinada,
+    _vanos_del_ejemplo,
+    presupuesto,
+)
+from tests.integracion.test_primer_artefacto_muro_endtoend import (
+    _plano as _plano_del_presupuesto,
 )
 from tests.referencia import cantidades as ref
 
@@ -36,6 +91,18 @@ ESCENARIOS = (
     "01_trazo_simple_enlace_directo",
     "02_medicion_reutilizada_varias_asignaciones",
     "03_vanos_que_restan",
+    "04_muro_confinado_con_plantilla",
+    "05_muro_con_cadena_y_castillos_ubicados",
+    "06_espacios_tomas_por_partida",
+    "07_dos_niveles_misma_partida_general",
+    "08_zona_de_losa_con_losa_y_relleno",
+    "09_escalera",
+    "10_cimentacion_losa_y_cimiento",
+    "11_zapata_corrida",
+    "12_muro_de_concreto",
+    "13_instalacion_hidrosanitaria",
+    "14_instalacion_de_gas",
+    "15_instalacion_electrica",
 )
 
 
@@ -175,3 +242,380 @@ async def test_vanos_que_restan(control: httpx.AsyncClient, escenario: Escenario
     assert r.status_code == 201, r.text
     pasos["con_puerta_y_ventana"] = await ref.observar(control, escenario)
     ref.verificar("03_vanos_que_restan", pasos)
+
+
+# ── 4. Muro con plantilla de confinado (el ejemplo del PR 223) ──────────────────────────────────────
+
+
+async def test_muro_confinado_con_plantilla_y_vanos(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """10 m × 3.00 m con puerta 0.90 × 2.10 y ventana 1.20 × 1.20: mampostería neta 24.42 m², 5 pza de K-1, 15 ml de colado y 10 ml por cadena."""
+    n1, n2 = presupuesto["nivel"][1], presupuesto["nivel"][2]
+    await control.post(SEMILLA)
+    plano, plantilla = await _plano_del_presupuesto(control, escenario), await _plantilla_confinada(control)
+    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1)
+    pasos = {"sin_vanos": await ref.observar(control, escenario)}  # 30 − 5 × 0.15 × 3.00 = 27.75 m²
+    await _vanos_del_ejemplo(control, muro)
+    pasos["con_puerta_y_ventana"] = await ref.observar(control, escenario)  # 24.42 m²
+    await _muro_con_plantilla(control, plano, plantilla, nivel=n2, wkt="LINESTRING(0 5, 10 5)")  # mismo muro en el nivel 2: cada nivel recibe lo suyo
+    pasos["con_un_segundo_muro_en_el_nivel_2"] = await ref.observar(control, escenario)
+    informe = (await control.get(f"{API}/trazos/{muro}/muro/plantilla/colocacion")).json()
+    pasos["colocacion_del_muro"] = {
+        "nivel": informe["nivel"], "descuento_castillos_m2": ref.n(informe["descuento_castillos_m2"]),
+        "elementos": {e["ref"]: {"piezas_contadas": ref.n(e["piezas_contadas"]), "conceptos": {c["clave"]: ref.n(c["cantidad"]) for c in e["conceptos"]}} for e in informe["elementos"]},
+    }
+    ref.verificar("04_muro_confinado_con_plantilla", pasos)
+
+
+# ── 5. Muro con cadena y castillos ubicados a mano ─────────────────────────────────────────────────
+
+
+async def test_muro_con_cadena_y_castillos_ubicados(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Plantilla «muros y cadena»: la cadena toma los 10 m del muro y cada castillo sembrado a mano paga con los conceptos de SU elemento (K-1 y K-2)."""
+    ids = await _elementos_de_oro(control)
+    await _conceptos_de_los_elementos(control, arbol, ids)
+    await _segundo_castillo_con_sus_conceptos(control, escenario, ids)
+    plantilla = (await control.post(PLANTILLAS, json=_plantilla_2())).json()
+    muro = await _muro(control, escenario)
+    assert (await control.put(f"{API}/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla["id"]})).status_code == 200
+    pasos = {"solo_la_cadena": await ref.observar(control, escenario)}
+    for clave, posicion, k in (("K-01", "1", "K-1"), ("K-02", "5", "K-2"), ("K-03", "9", "K-2")):
+        assert (await _sembrar(control, muro, clave, posicion, k)).status_code == 201
+    pasos["con_tres_castillos"] = await ref.observar(control, escenario)
+    ref.verificar("05_muro_con_cadena_y_castillos_ubicados", pasos)
+
+
+# ── 6. Espacios: las tomas por partida ──────────────────────────────────────────────────────────────
+
+
+async def test_espacios_con_tomas_por_partida(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """La cadena de un muro de 10 m: sin espacio va a la partida general; con espacio, a la partida de ese espacio; compartida se reparte (50/50 y 30/70)."""
+    muro = await _con_la_plantilla_de_cadena(control, escenario, arbol)
+    pasos = {"sin_espacios": await ref.observar(control, escenario)}
+    recamara, bano = await _espacio(control, escenario.obra_id, "Recámara 1"), await _espacio(control, escenario.obra_id, "Baño")
+    for espacio in (recamara, bano):
+        rama = await _rama_de_espacio(escenario, arbol, espacio["nombre"], arbol["cadena"])
+        assert (await control.put(f"{API}/espacios/{espacio['id']}/nodos", json={"nodo_ids": [rama["rama"]]})).status_code == 200
+    pasos["con_partidas_de_espacio_y_muro_sin_espacio"] = await ref.observar(control, escenario)
+    for nombre, cuerpo in (
+        ("muro_de_la_recamara", {"espacio_id": recamara["id"]}),
+        ("compartido_50_50", {"espacio_id": recamara["id"], "espacio_comparte_id": bano["id"]}),
+        ("compartido_30_70", {"espacio_id": recamara["id"], "espacio_comparte_id": bano["id"], "reparto_pct": "30"}),
+        ("otra_vez_sin_espacio", {}),
+    ):
+        assert (await control.put(f"{API}/trazos/{muro}/espacio", json=cuerpo)).status_code == 200
+        pasos[nombre] = await ref.observar(control, escenario)
+    ref.verificar("06_espacios_tomas_por_partida", pasos)
+
+
+# ── 7. Dos niveles con la misma partida general (el hueco H1) ───────────────────────────────────────
+
+
+async def test_dos_niveles_con_la_misma_partida_general(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """Dos castillos K-9 colocados en el plano toman un concepto de matriz que existe en DOS niveles, sin partida de espacio: la toma es general.
+
+    valor actual conocido, ver fase 0.4: la toma general se escribe en CADA actividad con ese concepto (2 piezas en el nivel 1 y 2 en el nivel 2: 4 en total
+    para 2 castillos). Es el doble conteo H1 del mapa B; esta prueba fija el número tal cual está hoy, aunque esté mal."""
+    org, obra = str(escenario.org_id), str(escenario.obra_id)
+    unidad, madre, hab, n1, n2 = (str(uuid.uuid4()) for _ in range(5))
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            await c.execute(text("insert into unidad (id, org_id, clave, nombre) values (:i, :o, 'pza', 'Pieza')"), {"i": unidad, "o": org})
+            await c.execute(text("insert into concepto (id, org_id, clave, descripcion) values (:i, :o, 'MAD-K9', 'Castillos')"), {"i": madre, "o": org})
+            await c.execute(text("insert into concepto (id, org_id, clave, descripcion, unidad_id) values (:i, :o, 'HAB-K9', 'Habilitado K-9', :u)"), {"i": hab, "o": org, "u": unidad})
+            await c.execute(
+                text("insert into explosion (org_id, concepto_id, tipo_hijo, concepto_hijo_id, categoria, cantidad) values (:o, :p, 'concepto', :h, 'matriz', 1)"),
+                {"o": org, "p": madre, "h": hab},
+            )
+            for ident, numero in ((n1, 1), (n2, 2)):
+                await c.execute(
+                    text("insert into nivel (id, org_id, clave, descripcion, orden, numero_de_nivel) values (:i, :o, :k, :k, :n, :n)"),
+                    {"i": ident, "o": org, "k": f"NIV-{numero}", "n": numero},
+                )
+                await c.execute(
+                    text(
+                        "insert into actividad (id, org_id, obra_id, concepto_id, nivel_id, cant_base, cant_programada, precio_unitario) "
+                        "values (gen_random_uuid(), :o, :ob, :c, :n, 10, 10, 100)"
+                    ),
+                    {"o": org, "ob": obra, "c": madre, "n": ident},
+                )
+    finally:
+        await motor.dispose()
+    k9 = (await control.post(f"{API}/elementos-parametricos", json={"clave": "K-9", "nombre": "Castillo K-9", "tipo": "castillo"})).json()["id"]
+    assert (await control.put(f"{API}/elementos-parametricos/{k9}/conceptos/{hab}", json={"unidad": "pza", "toma": {"acero": True}})).status_code == 204
+    _plano, trazos = await _plano_con_trazos(control, escenario)
+    for t in (trazos["punto"], trazos["punto2"]):
+        assert (await control.put(f"{API}/trazos/{t}/elemento-parametrico", json={"elemento_id": k9})).status_code == 204
+    observado = await ref.observar(control, escenario)
+    ref.verificar(
+        "07_dos_niveles_misma_partida_general",
+        {"nota": "valor actual conocido, ver fase 0.4: la toma general se repite en cada actividad con el concepto (H1)", **observado},
+    )
+
+
+# ── Ayudas de las zonas ─────────────────────────────────────────────────────────────────────────────
+
+
+async def _espacio_con_ramas(
+    control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str], nombre: str, conceptos: list[tuple[str, str, str]]
+) -> dict[str, Any]:
+    """Un espacio con una rama del árbol por concepto `(sufijo, id del concepto, unidad)`: devuelve el espacio con sus ramas por sufijo."""
+    espacio = await _espacio(control, escenario.obra_id, nombre)
+    ramas = {suf: await _rama_de_espacio(escenario, arbol, f"{nombre} {suf}", concepto, unidad) for suf, concepto, unidad in conceptos}
+    r = await control.put(f"{API}/espacios/{espacio['id']}/nodos", json={"nodo_ids": [x["rama"] for x in ramas.values()]})
+    assert r.status_code == 200, r.text
+    return {**espacio, "ramas": ramas}
+
+
+def _resumen_de_matriz(m: dict[str, Any]) -> dict[str, Any]:
+    """Lo que la matriz de una zona de losa dice que cuesta: áreas, volúmenes y cada concepto con su cantidad (por parte y elemento)."""
+    conceptos: dict[str, Any] = {}
+    for c in m["conceptos"]:
+        clave = f"{c['parte']} | {c['concepto']['clave']} | {c.get('elemento_clave') or '-'}"
+        # Dos elementos iguales en la zona (misma parte, concepto y elemento) se suman: el total es lo que se compara.
+        antes = Decimal(conceptos[clave]["cantidad"]) if clave in conceptos else Decimal(0)
+        conceptos[clave] = {"cantidad": ref.n(antes + Decimal(str(c["cantidad"]))), "estado": c["concepto"].get("estado")}
+    return {
+        "area_m2": ref.n(m["area_m2"]), "concreto_m3": ref.n(m["totales"]["concreto_m3"]), "longitud_de_elementos_ml": ref.n(m["totales"]["longitud_de_elementos_ml"]),
+        "conceptos": dict(sorted(conceptos.items())), "por_espacio": ref.conceptos_por_espacio(m),
+    }
+
+
+async def _con_cuadro(control: httpx.AsyncClient, escenario: Escenario, **calculos: Any) -> dict[str, Any]:
+    """Lo escrito en las actividades más los cálculos que se pasan ya resumidos (nombre → resumen)."""
+    return {**(await ref.observar(control, escenario)), "calculos": calculos}
+
+
+# ── 8. Zona de losa con losa (matriz) y relleno ─────────────────────────────────────────────────────
+
+
+async def test_zona_de_losa_con_losa_y_relleno(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Dos cuartos de 12 y 8 m² en una zona de 12 cm: la losa (matriz con trabes por ml) y el relleno de azotea, sin espacios y repartidos por espacio."""
+    plano, zona, p_recamara, p_bano = await _zona_de_dos_cuartos(control, escenario)
+    await t_relleno._calibrar(control, plano)
+    aux = elemento_estructural("T-1-15x25")["catalogo"][0]["clave"]
+    ml = await t_zapata._catalogo(escenario, aux, "ml")
+    alb = await t_relleno._catalogo_del_relleno(escenario)
+    recamara = await _espacio_con_ramas(control, escenario, arbol, "Recámara 1", [("losa", ml, "ml"), ("relleno", alb, "m2")])
+    bano = await _espacio_con_ramas(control, escenario, arbol, "Baño", [("losa", ml, "ml"), ("relleno", alb, "m2")])
+    for cantidad in (5, 2.5):
+        r = await control.post(f"{API}/zonas-de-losa/{zona}/elementos", json={"elemento_clave": "T-1-15x25", "cantidad": cantidad})
+        assert r.status_code == 201, r.text
+    assert (await control.post(t_relleno._rellenos(zona), json={"elemento_clave": "REL-AZOTEA"})).status_code == 201
+
+    async def instantanea() -> dict[str, Any]:
+        matriz = _resumen_de_matriz((await control.get(f"{API}/zonas-de-losa/{zona}/matriz")).json())
+        relleno = (await t_relleno._calculo(control, zona))
+        return await _con_cuadro(
+            control, escenario, matriz=matriz, relleno={"area_m2": ref.n(relleno["totales"]["area_m2"]) if "area_m2" in relleno["totales"] else None, "por_espacio": ref.conceptos_por_espacio(relleno)}
+        )
+
+    pasos = {"sin_espacios": await instantanea()}
+    for trazo, espacio in ((p_recamara, recamara), (p_bano, bano)):
+        assert (await control.put(f"{API}/trazos/{trazo}/espacio", json={"espacio_id": espacio["id"]})).status_code == 200
+    elementos = (await control.get(f"{API}/zonas-de-losa/{zona}/elementos")).json()
+    for elemento, espacio in zip(sorted(elementos, key=lambda e: -e["cantidad"]), (recamara, bano), strict=True):
+        r = await control.put(f"{API}/elementos-de-losa/{elemento['id']}", json={"elemento_clave": "T-1-15x25", "cantidad": elemento["cantidad"], "espacio_id": espacio["id"]})
+        assert r.status_code == 200, r.text
+    pasos["por_espacio"] = await instantanea()
+    ref.verificar("08_zona_de_losa_con_losa_y_relleno", pasos)
+
+
+# ── 9. Escalera ─────────────────────────────────────────────────────────────────────────────────────
+
+
+async def test_escalera(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Una escalera de 3.12 m de desnivel (18 escalones de 1.20 m): sin espacio, en su espacio, una segunda más ancha y con descanso."""
+    plano, z = await t_escalera._vacia(control, escenario)
+    await t_escalera._calibrar(control, plano)
+    est = await t_escalera._catalogo_de_la_escalera(escenario)
+    esc1 = await _espacio_con_ramas(control, escenario, arbol, "Escalera 1", [("escalones", est, "pza")])
+    esc2 = await _espacio_con_ramas(control, escenario, arbol, "Escalera 2", [("escalones", est, "pza")])
+
+    async def instantanea() -> dict[str, Any]:
+        return await _con_cuadro(control, escenario, escaleras=ref.conceptos_por_espacio(await t_escalera._calculo(control, z["id"])))
+
+    a = (await control.post(t_escalera._escaleras(z["id"]), json={})).json()
+    pasos = {"sin_espacio": await instantanea()}
+    assert (await control.put(f"{API}/escaleras-de-zona/{a['id']}", json={"espacio_id": esc1["id"]})).status_code == 200
+    pasos["en_el_espacio_1"] = await instantanea()
+    b = await control.post(t_escalera._escaleras(z["id"]), json={"ancho_m": 2.4, "espacio_id": esc2["id"]})
+    assert b.status_code == 201, b.text
+    pasos["segunda_escalera_en_el_espacio_2"] = await instantanea()
+    assert (await control.put(f"{API}/escaleras-de-zona/{b.json()['id']}", json={"ancho_m": 2.4, "espacio_id": esc1["id"]})).status_code == 200
+    pasos["las_dos_en_el_espacio_1"] = await instantanea()
+    assert (await control.delete(f"{API}/escaleras-de-zona/{b.json()['id']}")).status_code == 204
+    assert (await control.put(f"{API}/escaleras-de-zona/{a['id']}", json={"espacio_id": esc1["id"], "rampas": 2})).status_code == 200
+    pasos["dos_rampas_con_descanso_propuesto"] = await instantanea()
+    ref.verificar("09_escalera", pasos)
+
+
+# ── 10. Cimentación: losa y cimiento ────────────────────────────────────────────────────────────────
+
+
+async def test_cimentacion_losa_y_cimiento(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """La losa de cimentación de 100 m² (concreto TD-200, concepto propuesto) y dos cimientos de 4 y 8 m con desplante en −0.80 m, cada uno en su espacio."""
+    plano, z = await t_cimiento._zona_de_cimentacion(control, escenario)
+    losa = await _trazo(control, plano, "POLYGON((0 -10, 10 -10, 10 0, 0 0, 0 -10))")
+    assert (await control.put(f"{API}/trazos/{losa}/losa", json={"zona_id": z["id"]})).status_code == 200
+    await t_cimiento._calibrar(control, plano)
+    matriz = _resumen_de_matriz((await control.get(f"{API}/zonas-de-losa/{z['id']}/matriz")).json())
+    mct = await t_cimiento._catalogo_del_muro(escenario)
+    norte = await _espacio_con_ramas(control, escenario, arbol, "Cimiento norte", [("muro", mct, "m3")])
+    sur = await _espacio_con_ramas(control, escenario, arbol, "Cimiento sur", [("muro", mct, "m3")])
+    lineas = (await _trazo(control, plano, "LINESTRING(20 0, 24 0)"), await _trazo(control, plano, "LINESTRING(20 2, 28 2)"))
+
+    async def instantanea() -> dict[str, Any]:
+        c = await t_cimiento._calculo(control, z["id"])
+        return await _con_cuadro(control, escenario, losa=matriz, cimientos={"volumen_m3": ref.n(c["totales"]["volumen_m3"]), "por_espacio": ref.conceptos_por_espacio(c)})
+
+    pasos = {"sin_cimientos": await instantanea()}
+    for linea in lineas:
+        r = await control.post(t_cimiento._cimientos(z["id"]), json={"trazo_id": linea, "cota_desplante_m": -0.8})
+        assert r.status_code == 201, r.text
+    pasos["sin_espacio"] = await instantanea()
+    for cimiento, linea, espacio in zip((await control.get(t_cimiento._cimientos(z["id"]))).json(), lineas, (norte, sur), strict=True):
+        r = await control.put(f"{API}/cimientos-de-zona/{cimiento['id']}", json={"trazo_id": linea, "cota_desplante_m": -0.8, "espacio_id": espacio["id"]})
+        assert r.status_code == 200, r.text
+    pasos["cada_cimiento_en_su_espacio"] = await instantanea()
+    ref.verificar("10_cimentacion_losa_y_cimiento", pasos)
+
+
+# ── 11. Zapata corrida ──────────────────────────────────────────────────────────────────────────────
+
+
+async def test_zapata_corrida(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Dos zapatas corridas de 4 y 8 m (desplante −0.80 m): con el concepto propuesto no cuentan; autorizado (EJ-860), cada una en la partida de su espacio."""
+    plano, z = await t_zapata._zona(control, escenario)
+    await t_zapata._calibrar(control, plano)
+    norte, sur = await _espacio(control, escenario.obra_id, "Zapata norte"), await _espacio(control, escenario.obra_id, "Zapata sur")
+    lineas = (await _trazo(control, plano, "LINESTRING(0 0, 4 0)"), await _trazo(control, plano, "LINESTRING(0 2, 8 2)"))
+    zapatas = []
+    for linea, espacio in zip(lineas, (norte, sur), strict=True):
+        r = await control.post(t_zapata._zapatas(z["id"]), json={"trazo_id": linea, "cota_desplante_m": -0.8, "espacio_id": espacio["id"]})
+        assert r.status_code == 201, r.text
+        zapatas.append(r.json())
+
+    async def instantanea() -> dict[str, Any]:
+        c = await t_zapata._calculo(control, z["id"])
+        return await _con_cuadro(control, escenario, zapatas={"longitud_m": ref.n(c["totales"]["longitud_m"]), "por_espacio": ref.conceptos_por_espacio(c)})
+
+    pasos = {"concepto_propuesto": await instantanea()}
+    ejc = await t_zapata._catalogo(escenario, "EJ-860", "m")
+    for espacio, nombre in ((norte, "Zapata norte"), (sur, "Zapata sur")):
+        rama = await _rama_de_espacio(escenario, arbol, nombre, ejc, "m")
+        assert (await control.put(f"{API}/espacios/{espacio['id']}/nodos", json={"nodo_ids": [rama["rama"]]})).status_code == 200
+    for zapata, linea, espacio in zip(zapatas, lineas, (norte, sur), strict=True):
+        r = await control.put(f"{API}/zapatas-corridas-de-zona/{zapata['id']}", json={"trazo_id": linea, "cota_desplante_m": -0.8, "espacio_id": espacio["id"]})
+        assert r.status_code == 200, r.text
+    pasos["concepto_autorizado_en_cada_espacio"] = await instantanea()
+    ref.verificar("11_zapata_corrida", pasos)
+
+
+# ── 12. Muro de concreto ────────────────────────────────────────────────────────────────────────────
+
+
+async def test_muro_de_concreto(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Un muro de concreto de 4 m × 3.00 m × 0.12 m: concreto (m³) y acero con cimbra (m²) propuestos al principio y autorizados en la partida de su espacio."""
+    plano, z = await t_muro_concreto._zona(control, escenario)
+    await t_muro_concreto._calibrar(control, plano)
+    muro = await _trazo(control, plano, "LINESTRING(0 0, 4 0)")
+    espacio = await _espacio(control, escenario.obra_id, "Muro norte")
+    a = (await control.post(t_muro_concreto._muros(z["id"]), json={"trazo_id": muro, "espacio_id": espacio["id"]})).json()
+
+    async def instantanea() -> dict[str, Any]:
+        c = await t_muro_concreto._calculo(control, z["id"])
+        return await _con_cuadro(control, escenario, muros={"volumen_m3": ref.n(c["totales"]["volumen_m3"]), "por_espacio": ref.conceptos_por_espacio(c)})
+
+    pasos = {"conceptos_propuestos": await instantanea()}
+    ids = await t_muro_concreto._catalogo(escenario, {"EJ-850": "m3", "EJ-851": "m2"})
+    ramas = [await _rama_de_espacio(escenario, arbol, f"Muro norte {clave}", ids[clave], unidad) for clave, unidad in (("EJ-850", "m3"), ("EJ-851", "m2"))]
+    assert (await control.put(f"{API}/espacios/{espacio['id']}/nodos", json={"nodo_ids": [r["rama"] for r in ramas]})).status_code == 200
+    assert (await control.put(f"{API}/muros-de-concreto-de-zona/{a['id']}", json={"trazo_id": muro, "espacio_id": espacio["id"]})).status_code == 200
+    pasos["conceptos_autorizados_en_el_espacio"] = await instantanea()
+    ref.verificar("12_muro_de_concreto", pasos)
+
+
+# ── 13 a 15. Una instalación por familia: salidas, recorrido y exceso ───────────────────────────────
+
+
+async def test_instalacion_hidrosanitaria(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Tres WC (dos en el baño norte, uno en el sur) y un recorrido de 10 m conectado a los dos del norte: el exceso es lo medido menos el tubo de las salidas."""
+    plano, z = await t_zapata._zona(control, escenario)
+    await t_zapata._calibrar(control, plano)
+    linea = await _trazo(control, plano, "LINESTRING(0 0, 10 0)")
+    await quitar_escala(plano)
+    conceptos = [(await t_zapata._catalogo(escenario, c, u), u) for c, u in (("IHD-01040", "sal"), ("IHD-02040", "sal"), ("EJ-870", "ml"))]
+    norte = await _espacio_con_ramas(control, escenario, arbol, "Baño norte", [(str(n), c, u) for n, (c, u) in enumerate(conceptos)])
+    sur = await _espacio_con_ramas(control, escenario, arbol, "Baño sur", [(str(n), c, u) for n, (c, u) in enumerate(conceptos)])
+
+    async def instantanea() -> dict[str, Any]:
+        return await _con_cuadro(control, escenario, instalacion=ref.conceptos_por_espacio(await t_hidro._calculo(control, z["id"])))
+
+    a = await t_hidro._salida(control, z["id"], plano, "SAL-HID", "wc", espacio_id=norte["id"])
+    b = await t_hidro._salida(control, z["id"], plano, "SAL-HID", "wc", "POINT(2 1)", espacio_id=norte["id"])
+    await t_hidro._salida(control, z["id"], plano, "SAL-HID", "wc", "POINT(3 1)", espacio_id=sur["id"])
+    pasos = {"salidas_sin_escala": await instantanea()}
+    rec = {"elemento_clave": "REC-HID", "trazo_id": linea, "salidas_conectadas": [a["id"], b["id"]], "espacio_id": norte["id"]}
+    r = await control.post(t_hidro._url(z["id"]), json=rec)
+    assert r.status_code == 201, r.text
+    pasos["recorrido_sin_escala"] = await instantanea()
+    await t_zapata._calibrar(control, plano)  # 4 unidades = 4 m: la línea mide 10 m
+    assert (await control.put(t_hidro._una(r.json()["id"]), json=rec)).status_code == 200
+    pasos["recorrido_con_escala_y_exceso"] = await instantanea()
+    ref.verificar("13_instalacion_hidrosanitaria", pasos)
+
+
+async def test_instalacion_de_gas(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Tres estufas (dos en la cocina norte, una en la sur) y un recorrido de 40 m conectado a las dos del norte: 40 − 2 × 12 m de tubo."""
+    plano, z = await t_zapata._zona(control, escenario)
+    await t_zapata._calibrar(control, plano)
+    linea = await _trazo(control, plano, "LINESTRING(0 0, 40 0)")
+    await quitar_escala(plano)
+    conceptos = [(await t_zapata._catalogo(escenario, c, u), u) for c, u in (("IGAS-01030", "sal"), ("IGAS-02030", "sal"), ("EJ-880", "ml"))]
+    norte = await _espacio_con_ramas(control, escenario, arbol, "Cocina norte", [(str(n), c, u) for n, (c, u) in enumerate(conceptos)])
+    sur = await _espacio_con_ramas(control, escenario, arbol, "Cocina sur", [(str(n), c, u) for n, (c, u) in enumerate(conceptos)])
+
+    async def instantanea() -> dict[str, Any]:
+        return await _con_cuadro(control, escenario, instalacion=ref.conceptos_por_espacio(await t_gas._calculo(control, z["id"])))
+
+    a = await t_gas._salida(control, z["id"], plano, "estufa", espacio_id=norte["id"])
+    b = await t_gas._salida(control, z["id"], plano, "estufa", "POINT(2 1)", espacio_id=norte["id"])
+    await t_gas._salida(control, z["id"], plano, "estufa", "POINT(3 1)", espacio_id=sur["id"])
+    pasos = {"salidas_sin_escala": await instantanea()}
+    rec = {"elemento_clave": "REC-GAS", "trazo_id": linea, "salidas_conectadas": [a["id"], b["id"]], "espacio_id": norte["id"]}
+    r = await control.post(t_gas._url(z["id"]), json=rec)
+    assert r.status_code == 201, r.text
+    pasos["recorrido_sin_escala"] = await instantanea()
+    await t_zapata._calibrar(control, plano)  # 4 unidades = 4 m: la línea mide 40 m
+    assert (await control.put(t_gas._una(r.json()["id"]), json=rec)).status_code == 200
+    pasos["recorrido_con_escala_y_exceso"] = await instantanea()
+    ref.verificar("14_instalacion_de_gas", pasos)
+
+
+async def test_instalacion_electrica(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Tres contactos (dos en la sala, uno en la cocina) y un recorrido de ducto de 10 m conectado a los dos de la sala: 10 − 2 × 4 m de ducto."""
+    plano, z = await t_zapata._zona(control, escenario)
+    await t_zapata._calibrar(control, plano)
+    linea = await _trazo(control, plano, "LINESTRING(0 0, 10 0)")
+    await quitar_escala(plano)
+    claves = (("IEC-01011", "sal"), ("IEC-02010", "sal"), ("IEC-10040", "pza"), ("IEC-11040", "pza"), ("EJ-890", "ml"))
+    conceptos = [(await t_zapata._catalogo(escenario, c, u), u) for c, u in claves]
+    sala = await _espacio_con_ramas(control, escenario, arbol, "Sala", [(str(n), c, u) for n, (c, u) in enumerate(conceptos)])
+    cocina = await _espacio_con_ramas(control, escenario, arbol, "Cocina", [(str(n), c, u) for n, (c, u) in enumerate(conceptos)])
+
+    async def instantanea() -> dict[str, Any]:
+        return await _con_cuadro(control, escenario, instalacion=ref.conceptos_por_espacio(await t_electrica._calculo(control, z["id"])))
+
+    a = await t_electrica._salida(control, z["id"], plano, "contacto", espacio_id=sala["id"])
+    b = await t_electrica._salida(control, z["id"], plano, "contacto", "POINT(2 1)", espacio_id=sala["id"])
+    await t_electrica._salida(control, z["id"], plano, "contacto", "POINT(3 1)", espacio_id=cocina["id"])
+    pasos = {"salidas_sin_escala": await instantanea()}
+    rec = {"elemento_clave": "REC-DUC", "trazo_id": linea, "salidas_conectadas": [a["id"], b["id"]], "espacio_id": sala["id"]}
+    r = await control.post(t_electrica._url(z["id"]), json=rec)
+    assert r.status_code == 201, r.text
+    pasos["recorrido_sin_escala"] = await instantanea()
+    await t_zapata._calibrar(control, plano)  # 4 unidades = 4 m: la línea mide 10 m
+    assert (await control.put(t_electrica._una(r.json()["id"]), json=rec)).status_code == 200
+    pasos["recorrido_con_escala_y_exceso"] = await instantanea()
+    ref.verificar("15_instalacion_electrica", pasos)

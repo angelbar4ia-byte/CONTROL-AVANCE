@@ -102,7 +102,10 @@ def conceptos_por_espacio(calculo: dict[str, Any]) -> dict[str, Any]:
     for grupo in calculo.get("por_espacio", []):
         for c in grupo["conceptos"]:
             clave = f"{grupo.get('espacio_nombre') or '(sin espacio)'} | {c['concepto']['clave']}"
-            salida[clave] = {"cantidad": n(c["cantidad"]), "unidad": c.get("unidad"), "estado": (c.get("resolucion") or {}).get("estado")}
+            previo = salida.get(clave)
+            # Varias filas del mismo concepto en el mismo espacio (p. ej. dos elementos iguales) se suman.
+            cantidad = Decimal(str(c["cantidad"])) + (Decimal(previo["cantidad"]) if previo else Decimal(0))
+            salida[clave] = {"cantidad": n(cantidad), "unidad": c.get("unidad"), "estado": (c.get("resolucion") or {}).get("estado")}
     return dict(sorted(salida.items()))
 
 
