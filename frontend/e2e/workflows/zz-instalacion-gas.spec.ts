@@ -194,6 +194,11 @@ test.describe('Cuantificador · instalación de gas', () => {
     const { obra, actividad, plano, nombre, linea, url, salidas } = await prepararInstalacion(request, 'GE');
     await llamarApi(request, 'control', 'POST', url, { elemento_clave: 'REC-GAS', trazo_id: linea, salidas_conectadas: salidas });
     await page.setViewportSize({ width: 1280, height: 1000 });
+    // Costos puede proponer, y lo prueba su propia llamada a la API (idempotente por clave: crea lo que falte o reconoce lo ya propuesto; un 403 la haría fallar).
+    // Las propuestas son de toda la organización y otros specs en paralelo las crean a su ritmo; dejarlas ya propuestas ANTES de abrir la página fija el
+    // estado que se observa (sin botón de proponer) en lugar de depender del orden en que corrió cada spec.
+    const propuesta = await solicitarApi(request, 'costos', 'POST', '/biblioteca-de-elementos/instalacion-de-gas/REC-GAS/propuestas/concepto');
+    expect(propuesta.ok(), `Costos propone: ${propuesta.status()} ${await propuesta.text()}`).toBeTruthy();
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
     await page.getByRole('tab', { name: /Trazos/ }).click();
@@ -206,7 +211,8 @@ test.describe('Cuantificador · instalación de gas', () => {
     await expect(panel.getByLabel('Espacio de Salida de gas 1')).toBeDisabled();
     await expect(panel.getByRole('button', { name: /^Quitar / })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /^Guardar / })).toHaveCount(0);
-    // Costos puede proponer el concepto de la zona, pero no editarla.
-    await expect(panel.getByRole('button', { name: 'Proponer el concepto de tubería de gas' }).or(panel.getByTestId('instalaciones-de-gas-resumen'))).toBeVisible();
+    // Resumen (siempre presente) y botón (solo si falta proponer) son cosas distintas: se afirman por separado, ya sin depender de lo que otro spec haya propuesto.
+    await expect(panel.getByTestId('instalaciones-de-gas-resumen')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Proponer el concepto de tubería de gas' })).toHaveCount(0);
   });
 });
