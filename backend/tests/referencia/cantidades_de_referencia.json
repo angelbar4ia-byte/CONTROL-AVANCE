@@ -2449,5 +2449,95 @@
         }
       }
     }
+  },
+  "16_zona_en_partida_general_con_dos_niveles": {
+    "actividades": {
+      "ACE-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "CAD-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "COL-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "EST-01510 | NIV-1 | General nivel 1": {
+        "cantidad_medida": "18",
+        "matrices": {
+          "EST-01510": {
+            "cantidad": "18",
+            "origen": "elemento"
+          }
+        }
+      },
+      "EST-01510 | NIV-2 | General nivel 2": {
+        "cantidad_medida": "18",
+        "matrices": {
+          "EST-01510": {
+            "cantidad": "18",
+            "origen": "elemento"
+          }
+        }
+      },
+      "MUR-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      }
+    },
+    "calculos": {
+      "escaleras": {
+        "Escalera sin partida propia | EST-01510": {
+          "cantidad": "18",
+          "estado": "cuenta",
+          "unidad": "pza"
+        }
+      }
+    }
+  },
+  "17_trazo_con_enlace_directo_y_elemento": {
+    "con_enlace_y_elemento": {
+      "actividades": {
+        "H3-ELEMENTO | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "H3-ELEMENTO": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "H3-ENLACE | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_la_marca_de_elemento": {
+      "actividades": {
+        "H3-ELEMENTO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "H3-ENLACE | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {}
+        }
+      }
+    },
+    "solo_con_enlace": {
+      "actividades": {
+        "H3-ELEMENTO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "H3-ENLACE | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {}
+        }
+      }
+    }
   }
 }
