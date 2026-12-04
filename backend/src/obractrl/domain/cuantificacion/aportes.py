@@ -74,6 +74,7 @@ class Aporte:
     matriz_concepto_id: UUID | None = None
     origen_id: UUID | None = None
     espacio_id: UUID | None = None
+    nivel_id: UUID | None = None
     vigente: bool = True
 
 
@@ -123,16 +124,22 @@ def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unid
 
 @dataclass
 class Reparto:
-    """A dónde va lo que se toma de lo colocado en la obra.
+    """A dónde va lo que se toma de lo colocado en la obra (regla H1, fase 0.4 paso B: **un aporte se escribe solo donde cae**).
 
-    - `general`: concepto → toma. Se escribe en cada actividad de la obra que tiene el concepto (menos las partidas de espacio).
     - `por_partida` (0143): partida de espacio → concepto → toma. La actividad de ESA partida recibe solo lo suyo; una partida de espacio sin nada trae su dict
-      vacío y por eso lo general no le llega.
-    - `enrutadas` (F3): partida → concepto → toma, de lo que se midió en UNA partida que no es de un espacio (su nivel y etapa). Solo la actividad de ese nodo lo recibe."""
+      vacío y por eso nada general le llega.
+    - `enrutadas`: partida → concepto → toma, de lo que se midió en UNA partida que no es de un espacio (su nivel y etapa): un muro con plantilla o lo que paga
+      una zona cuyo concepto se resolvió a una partida general. Solo la actividad que cuelga de ese nodo la recibe.
+    - `por_nivel`: nivel → concepto → toma, de un elemento colocado cuyo trazo está en un nivel y no resolvió partida. Solo las actividades de ese nivel.
+    - `sin_contexto`: concepto → toma, de un elemento colocado sin nivel, espacio ni partida. Solo se escribe si el concepto tiene UNA sola actividad en la obra;
+      con varias es ambiguo (cada una la contaría) y no se escribe en ninguna.
+    - `general`: lo que ya no tenía a dónde ir (las enrutadas a una partida sin actividad: obras armadas sin árbol) se escribe en cada actividad con el concepto."""
 
     general: dict[UUID, Toma] = field(default_factory=dict)
     por_partida: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     enrutadas: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
+    por_nivel: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
+    sin_contexto: dict[UUID, Toma] = field(default_factory=dict)
 
     def con_actividades(self, con_actividad: set[UUID]) -> Reparto:
         """Las enrutadas a una partida sin ninguna actividad (obras armadas sin árbol de prototipo) pasan a lo general, como siempre."""
@@ -144,37 +151,49 @@ class Reparto:
                 continue
             for cid, (cantidad, unidad) in cubo.items():
                 _acumular(general, cid, cantidad, unidad)
-        return Reparto(general=general, por_partida=self.por_partida, enrutadas=enrutadas)
+        return Reparto(general=general, por_partida=self.por_partida, enrutadas=enrutadas, por_nivel=self.por_nivel, sin_contexto=self.sin_contexto)
 
 
 def repartir_aportes(aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> Reparto:
     """Las reglas de a dónde va cada aporte de elemento, zona o espacio (el orden de `aportes` importa solo entre aportes del mismo concepto y unidad distinta).
 
-    - Un aporte **sin partida** (un elemento colocado en el plano) es general.
-    - Un aporte en la **partida de un espacio** se escribe solo en ESA partida (R2): dos espacios con el mismo concepto no se cuentan el uno en el otro.
-    - Un aporte de **elemento o espacio** en otra partida (un muro con plantilla, en su nivel y etapa) se enruta a ella (R3).
-    - Un aporte de **zona** en una partida que no es de un espacio sigue la regla general: se escribe en cada actividad con el concepto (el hueco H1 del mapa B)."""
+    1. Con **partida en un espacio**: se escribe solo en ESA partida (R2): dos espacios con el mismo concepto no se cuentan el uno en el otro.
+    2. Con **otra partida** (su nivel y etapa): se enruta a ella (R3), sea de un muro con plantilla o de una zona. Ya no se repite en cada actividad con el concepto (H1).
+    3. Sin partida pero con **nivel**: solo las actividades de ese nivel.
+    4. Sin nada de eso: solo si el concepto tiene una única actividad (ver `toma_para_actividad`)."""
     reparto = Reparto(por_partida={pid: {} for pid in partidas_de_espacio})
     for a in aportes:
         if a.concepto_id is None or a.unidad is None:
             continue
         if a.partida_id is not None and a.partida_id in partidas_de_espacio:
             destino = reparto.por_partida[a.partida_id]
-        elif a.partida_id is not None and a.fuente is not FuenteDeAporte.ZONA:
+        elif a.partida_id is not None:
             destino = reparto.enrutadas.setdefault(a.partida_id, {})
+        elif a.nivel_id is not None:
+            destino = reparto.por_nivel.setdefault(a.nivel_id, {})
         else:
-            destino = reparto.general
+            _acumular(reparto.sin_contexto, a.concepto_id, a.cantidad, a.unidad)
+            continue
         _acumular(destino, a.concepto_id, a.cantidad, a.unidad)
     return reparto
 
 
-def toma_para_actividad(reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID) -> Toma | None:
-    """Lo que le toca a la actividad que cuelga de `nodo_id` por el concepto: lo suyo (de su partida o enrutado) más lo general, salvo que su partida sea de un espacio
-    (ahí lo general de la obra no entra). Si la unidad de lo general no coincide con la de lo suyo, gana lo general (como siempre)."""
+def toma_para_actividad(
+    reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID, *, nivel_id: UUID | None = None, unica: bool = True
+) -> Toma | None:
+    """Lo que le toca a la actividad que cuelga de `nodo_id` (y está en `nivel_id`) por el concepto: lo de su partida (de espacio o enrutada), lo de su nivel, lo
+    general que no tenía a dónde ir y, solo si `unica` (es la única actividad que puede recibir el concepto), lo que no trae contexto. Una actividad en la partida de
+    un espacio no recibe nada que no sea de ella. Si las unidades no coinciden, gana lo general (como siempre)."""
     propias = reparto.por_partida.get(nodo_id) if nodo_id is not None else None
     enrutada = reparto.enrutadas.get(nodo_id, {}) if nodo_id is not None else {}
     de_espacio = propias is not None
-    general = None if de_espacio else reparto.general.get(concepto_id)
+    general: Toma | None = None
+    if not de_espacio:
+        general = reparto.general.get(concepto_id)
+        if nivel_id is not None:
+            general = _sumar(general, reparto.por_nivel.get(nivel_id, {}).get(concepto_id))
+        if unica:
+            general = _sumar(general, reparto.sin_contexto.get(concepto_id))
     de_la_partida = (propias or {}).get(concepto_id)
     de_la_partida = _sumar(de_la_partida, enrutada.get(concepto_id))
     if de_la_partida is None:

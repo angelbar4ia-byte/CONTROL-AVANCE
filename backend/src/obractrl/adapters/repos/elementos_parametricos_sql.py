@@ -358,7 +358,8 @@ class RepositorioElementosParametricosSQL:
         return [dict(f) for f in filas]
 
     async def trazos_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Cada trazo de la obra (de todos sus planos) que es un elemento, con lo que aporta: 1 pieza, sus metros o sus m² (ya con la escala)."""
+        """Cada trazo de la obra (de todos sus planos) que es un elemento, con lo que aporta: 1 pieza, sus metros o sus m² (ya con la escala), y dónde está: su nivel
+        (el que se le fijó o el de la partida que ya mide con un enlace) y su espacio. Ese contexto decide en qué actividad se escribe su toma."""
         filas = (
             await self._sesion.execute(
                 text(
@@ -371,10 +372,19 @@ class RepositorioElementosParametricosSQL:
                              when 'losa'   then ST_Area(app.geometria_efectiva(t.id, t.geometria))
                                                 * power(coalesce(p.escala_m_por_unidad, 1), 2)
                              else 1
-                           end as cantidad
+                           end as cantidad,
+                           coalesce(t.muro_nivel_id, x.nivel_id) as nivel_id, t.espacio_id
                       from trazo t
                       join plano p on p.id = t.plano_id
                       join elemento_parametrico ep on ep.id = t.elemento_parametrico_id
+                      left join lateral (
+                        select coalesce(a.nivel_id, pn.nivel_id) as nivel_id
+                          from enlace_cuantificacion e
+                          left join actividad a on a.id = e.actividad_id
+                          left join prototipo_nodo pn on pn.id = e.prototipo_nodo_id
+                         where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id) is not null
+                         order by e.created_at, e.id limit 1
+                      ) x on true
                      where p.obra_id = :obra and t.hueco_de is null and not t.propuesta
                     """
                 ),

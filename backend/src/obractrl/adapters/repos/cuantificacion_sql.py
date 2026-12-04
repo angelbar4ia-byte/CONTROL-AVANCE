@@ -1607,6 +1607,8 @@ class RepositorioEnlacesCuantificacionSQL:
                        )
                        -- La actividad entera no suma sus matrices internas, ni al revés.
                        and e.matriz_concepto_id is not distinct from cast(:matriz_concepto_id as uuid)
+                       -- Una fuente por trazo (H3): si el trazo es un elemento, manda el elemento y su enlace directo no suma.
+                       and t.elemento_parametrico_id is null
                     """
                 ),
                 {
@@ -1691,6 +1693,7 @@ class RepositorioEnlacesCuantificacionSQL:
                     select e.id, e.tipo_nodo, e.actividad_id,
                            e.prototipo_nodo_id, e.matriz_concepto_id, e.medida, e.factor, e.vigente,
                            {await _medida_valor_sql(self._sesion)} as medida_valor,
+                           (t.elemento_parametrico_id is not null) as de_elemento,
                            (t.version_plano < p.version) as por_revisar,
                            coalesce(a.descripcion, pn.nombre) as descripcion,
                            coalesce(a.cant_base, pn.cantidad) as cant_base
@@ -1830,22 +1833,39 @@ class RepositorioMatricesSQL:
 
         actividades = (
             await self._sesion.execute(
-                text("select id, prototipo_nodo_id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)}
+                text("select id, prototipo_nodo_id, nivel_id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)}
             )
         ).all()
-        reparto = repartir_aportes(aportes, partidas_de_espacio).con_actividades({UUID(str(n)) for _, n in actividades if n is not None})
+        reparto = repartir_aportes(aportes, partidas_de_espacio).con_actividades({UUID(str(n)) for _, n, _ in actividades if n is not None})
         medido = await self._lo_medido(obra_id)
-        a_recalcular: list[UUID] = []
-        for actividad_id, nodo_id in actividades:
-            nodo = UUID(str(nodo_id)) if nodo_id is not None else None
+        arboles: dict[UUID, dict[str, Any]] = {}
+        for actividad_id, _, _ in actividades:
             arbol = await self.arbol_de_actividad(UUID(str(actividad_id)))
+            if arbol is not None:
+                arboles[UUID(str(actividad_id))] = arbol
+        # Lo que no trae nivel, espacio ni partida solo se escribe si el concepto tiene UNA actividad que pueda recibirlo (H1: no se repite en cada una).
+        receptoras: dict[UUID, int] = {}
+        for actividad_id, nodo_id, _ in actividades:
+            arbol = arboles.get(UUID(str(actividad_id)))
+            if arbol is None or (nodo_id is not None and UUID(str(nodo_id)) in reparto.por_partida):
+                continue
+            posibles = {UUID(str(m["concepto_id"])) for m in arbol["matrices"] if UUID(str(m["concepto_id"])) in reparto.sin_contexto}
+            if arbol.get("concepto_id") is not None and UUID(str(arbol["concepto_id"])) in reparto.sin_contexto:
+                posibles.add(UUID(str(arbol["concepto_id"])))
+            for cid in posibles:
+                receptoras[cid] = receptoras.get(cid, 0) + 1
+        a_recalcular: list[UUID] = []
+        for actividad_id, nodo_id, nivel_actividad in actividades:
+            nodo = UUID(str(nodo_id)) if nodo_id is not None else None
+            nivel = UUID(str(nivel_actividad)) if nivel_actividad is not None else None
+            arbol = arboles.get(UUID(str(actividad_id)))
             if arbol is None:
                 continue
             con_trazos = medido.matrices_de(UUID(str(actividad_id)))
             conservadas: list[str] = []
             for m in arbol["matrices"]:
                 cid = UUID(str(m["concepto_id"]))
-                toma = toma_para_actividad(reparto, nodo, cid)
+                toma = toma_para_actividad(reparto, nodo, cid, nivel_id=nivel, unica=receptoras.get(cid, 0) <= 1)
                 if toma is None or cid in con_trazos or not coincide_la_unidad(str(m["unidad"] or ""), toma[1]):
                     continue
                 await self.fijar_cantidad(actividad_id=UUID(str(actividad_id)), concepto_id=cid, cantidad=toma[0], origen="elemento")
@@ -1853,7 +1873,9 @@ class RepositorioMatricesSQL:
             # El concepto de la actividad misma también puede tomar de un elemento (D-639): su cantidad se guarda con su
             # propio concepto como clave y solo vale mientras no tenga trazos directos (lo medido manda).
             propio = arbol.get("concepto_id")
-            toma_propia = toma_para_actividad(reparto, nodo, UUID(str(propio))) if propio is not None else None
+            toma_propia = (
+                toma_para_actividad(reparto, nodo, UUID(str(propio)), nivel_id=nivel, unica=receptoras.get(UUID(str(propio)), 0) <= 1) if propio is not None else None
+            )
             if toma_propia is not None:
                 _, del_concepto = await self.unidades(UUID(str(actividad_id)), UUID(str(propio)))
                 if not medido.tiene_directos(UUID(str(actividad_id))) and coincide_la_unidad(del_concepto or "", toma_propia[1]):
@@ -1878,7 +1900,8 @@ class RepositorioMatricesSQL:
             await self._sesion.execute(
                 text(
                     "select distinct e.actividad_id, e.matriz_concepto_id from enlace_cuantificacion e "
-                    "join actividad a on a.id = e.actividad_id where a.obra_id = :o and e.vigente"
+                    "join actividad a on a.id = e.actividad_id join trazo t on t.id = e.trazo_id "
+                    "where a.obra_id = :o and e.vigente and t.elemento_parametrico_id is null"  # H3: un trazo que es elemento no mide por su enlace
                 ),
                 {"o": str(obra_id)},
             )

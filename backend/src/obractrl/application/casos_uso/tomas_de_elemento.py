@@ -22,7 +22,7 @@ from obractrl.application.casos_uso.cuantificar import (
     altura_del_muro,
     area_de_muro,
 )
-from obractrl.application.casos_uso.parametrico import vigentes_de_obra
+from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
 from obractrl.domain.cuantificacion.aportes import Aporte, FuenteDeAporte
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
@@ -35,6 +35,7 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
     receta,
     toma_por_unidad,
 )
+from obractrl.domain.cuantificacion.enlaces_de_ranura import Contexto, partida_en_capa
 from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
     TipoNodoCuantificacion,
@@ -186,14 +187,29 @@ class SincronizarTomas:
 
         A dónde va cada aporte (partida de espacio, enrutada o general) lo decide `repartir_aportes`, en el dominio."""
         elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
-        totales = totales_de_trazos(elementos, await self._elementos.trazos_de_la_obra(obra_id))
-        aportes: list[Aporte] = [
-            Aporte(
-                fuente=FuenteDeAporte.ELEMENTO, concepto_id=UUID(str(f["concepto_id"])), cantidad=Decimal(str(f["cantidad"])), unidad=f["unidad"],
-                origen_id=UUID(str(f["elemento_id"])),
-            )
-            for f in filas_de_toma(elementos, totales, await self._elementos.de_todos_los_elementos())
-        ]
+        vinculos = await self._elementos.de_todos_los_elementos()
+        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)] if self._parametrico is not None else []
+        # Los elementos colocados se suman por contexto (nivel y espacio de su trazo): cada grupo se escribe solo donde cae (H1).
+        grupos: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
+        for trazo in await self._elementos.trazos_de_la_obra(obra_id):
+            grupos.setdefault((trazo.get("nivel_id"), trazo.get("espacio_id")), []).append(trazo)
+        aportes: list[Aporte] = []
+        for (nivel_id, espacio_id), trazos in grupos.items():
+            for f in filas_de_toma(elementos, totales_de_trazos(elementos, trazos), vinculos):
+                concepto_id = UUID(str(f["concepto_id"]))
+                # Con espacio, el concepto se mide en la partida de ese espacio o, si no la tiene, en la general de su nivel.
+                partida = (
+                    partida_en_capa(partidas, concepto_id, Contexto(espacio_id=UUID(str(espacio_id)), nivel_id=UUID(str(nivel_id)) if nivel_id else None))
+                    if espacio_id is not None else None
+                )
+                aportes.append(
+                    Aporte(
+                        fuente=FuenteDeAporte.ESPACIO if espacio_id is not None else FuenteDeAporte.ELEMENTO, concepto_id=concepto_id,
+                        cantidad=Decimal(str(f["cantidad"])), unidad=f["unidad"], origen_id=UUID(str(f["elemento_id"])),
+                        partida_id=partida.id if partida is not None else None, espacio_id=UUID(str(espacio_id)) if espacio_id is not None else None,
+                        nivel_id=UUID(str(nivel_id)) if nivel_id is not None else None,
+                    )
+                )
         aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_plantillas(obra_id)])
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
@@ -278,6 +294,23 @@ class SincronizarTomas:
         ):
             salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
         return salida
+
+    async def recalcular_enlaces_del_trazo(self, trazo_id: UUID) -> None:
+        """Rehace los nodos que mide el enlace de un trazo (H3): al marcarlo como elemento su enlace directo deja de sumar (el elemento manda) y al quitarle la
+        marca vuelve a sumar."""
+        for n in await self._enlaces.nodos_vigentes_de_trazo(trazo_id):
+            await _recalcular_nodo(
+                tipo_nodo=TipoNodoCuantificacion(str(n["tipo_nodo"])),
+                actividad_id=n["actividad_id"],
+                prototipo_nodo_id=n["prototipo_nodo_id"],
+                matriz_concepto_id=n.get("matriz_concepto_id"),
+                enlaces=self._enlaces,
+                actividades=self._actividades,
+                prototipo_nodos=self._prototipo_nodos,
+                desviaciones=self._desviaciones,
+                detectada_en=datetime.now(UTC),
+                matrices=self._matrices,
+            )
 
     async def de_la_obra_del_trazo(self, trazo_id: UUID) -> None:
         """Rehace las tomas de la obra del trazo (dentro de la transacción de quien llama). Para cuando cambian los castillos de un muro."""

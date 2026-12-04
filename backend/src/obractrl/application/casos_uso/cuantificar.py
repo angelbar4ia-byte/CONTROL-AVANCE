@@ -2276,7 +2276,7 @@ class ConsultarCuantificacion:
                 aporte_de_enlace(
                     medida_valor=Decimal(str(e["medida_valor"])),
                     factor=Decimal(str(e["factor"])),
-                    vigente=bool(e["vigente"]),
+                    vigente=bool(e["vigente"]) and not e.get("de_elemento"),  # H3: el trazo que es elemento no suma por su enlace
                 )
                 for e in enlaces
             )

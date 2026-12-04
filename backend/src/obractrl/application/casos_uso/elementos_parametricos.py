@@ -355,6 +355,8 @@ class GestionarElementosParametricos:
             await self._elementos.poner_en_trazo(trazo_id, elemento_id, lados)
             obra_id = await self._elementos.obra_del_trazo(trazo_id)
             if self._sincronizador is not None and obra_id is not None:
+                # Una sola fuente por trazo (H3): el elemento manda, así que el enlace directo del trazo deja de sumar (o vuelve a sumar al quitar la marca).
+                await self._sincronizador.recalcular_enlaces_del_trazo(trazo_id)
                 await self._sincronizador.de_la_obra(obra_id)
             await self._uow.commit()
 
