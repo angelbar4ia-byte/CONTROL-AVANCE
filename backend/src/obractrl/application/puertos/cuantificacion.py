@@ -11,9 +11,12 @@ tablas nuevas, y no una extensión de un puerto ya existente.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
+
+from obractrl.domain.cuantificacion.aportes import Aporte
 
 __all__ = [
     "RepositorioEnlacesCuantificacion",
@@ -399,17 +402,10 @@ class RepositorioMatrices(Protocol):
         la deja sin medir."""
         ...
 
-    async def aplicar_tomas(
-        self,
-        obra_id: UUID,
-        tomas: dict[UUID, tuple[Decimal, str]],
-        por_partida: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
-        enrutadas: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
-    ) -> list[UUID]:
-        """Escribe la cantidad que cada matriz de la obra toma de un elemento (D-639); devuelve las actividades a recalcular. `por_partida` (0143):
-        nodo del árbol → concepto → (cantidad, unidad), lo que cae en la partida de un espacio; se suma a lo general solo en esa partida.
-        `enrutadas` (primer artefacto muro, F3): lo que un muro de plantilla midió en UNA partida (su nivel y su etapa); solo la actividad de ese nodo lo
-        recibe (la toma general ya no se repite en el mismo concepto de otro nivel). Si ninguna actividad de la obra cuelga de ese nodo, pasa a lo general."""
+    async def aplicar_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> list[UUID]:
+        """La escritura única (fase 0.4): aplica los aportes de elementos, zonas y espacios a las matrices de la obra (D-639) y devuelve las actividades a recalcular.
+        `partidas_de_espacio` (0143) son las partidas del árbol que están dentro de un espacio: lo que cae en una se escribe solo en ella. Las reglas contra el doble
+        conteo (R1 lo medido manda, R2 partida de espacio exclusiva, R3 enrutadas) son las de `domain.cuantificacion.aportes`."""
         ...
 
     async def de_si_misma(self, actividad_id: UUID) -> Decimal | None:

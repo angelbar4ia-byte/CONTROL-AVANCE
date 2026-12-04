@@ -33,6 +33,7 @@ from obractrl.application.puertos.instalacion_hidrosanitaria_de_zona import (
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion import instalacion_hidrosanitaria
+from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_zona
 from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
@@ -370,8 +371,8 @@ class TomasDeInstalaciones:
         self._zonas = zonas
         self._instalaciones = instalaciones
 
-    async def tomas_de_la_obra(self, obra_id: UUID) -> list[tuple[UUID, UUID, Decimal, str]]:
-        salida: list[tuple[UUID, UUID, Decimal, str]] = []
+    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+        salida: list[Aporte] = []
         for zona in await self._zonas.zonas_de_la_obra(obra_id):
             try:
                 r = await self._instalaciones.calculo(UUID(str(zona["id"])))
@@ -383,5 +384,5 @@ class TomasDeInstalaciones:
                         continue
                     res = c["resolucion"]
                     if res["cuenta"] and res["partida_id"] is not None and res["concepto_id"] is not None:
-                        salida.append((UUID(str(res["partida_id"])), UUID(str(res["concepto_id"])), Decimal(str(c["cantidad"])), str(c["unidad"])))
+                        salida.append(aporte_de_zona(zona_id=UUID(str(zona["id"])), espacio_id=grupo.get("espacio_id"), resolucion=res, cantidad=c["cantidad"], unidad=c["unidad"]))
         return salida

@@ -75,6 +75,7 @@ from obractrl.application.puertos.repositorios import (
     RepositorioPrototipoNodo,
     UnidadDeTrabajo,
 )
+from obractrl.domain.cuantificacion.aportes import aporte_de_enlace, total_de_enlaces
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_castillo
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
@@ -107,8 +108,6 @@ from obractrl.domain.cuantificacion.muro_ubicacion import (
 from obractrl.domain.cuantificacion.reglas import (
     EnlaceCuantificacion,
     ErrorDeCuantificacion,
-    MedidaDeEnlace,
-    cantidad_medida,
 )
 from obractrl.domain.desviacion.desviacion import Desviacion
 from obractrl.domain.presupuesto.rendimiento import UMBRAL_DESVIACION, desviacion_de
@@ -460,15 +459,20 @@ async def _recalcular_nodo(
         prototipo_nodo_id=prototipo_nodo_id,
         matriz_concepto_id=matriz_concepto_id,
     )
-    medidas = tuple(
-        MedidaDeEnlace(
+    # Los enlaces del nodo, como aportes de trazo simple o de medición: la suma es la misma función del dominio que usa toda la escritura de cantidades.
+    aportes = tuple(
+        aporte_de_enlace(
             medida_valor=Decimal(str(fila["medida_valor"])),
             factor=Decimal(str(fila["factor"])),
             vigente=bool(fila["vigente"]),
+            trazo_id=fila.get("trazo_id"),
+            asignacion_id=fila.get("asignacion_id"),
+            actividad_id=actividad_id,
+            matriz_concepto_id=matriz_concepto_id,
         )
         for fila in filas
     )
-    cantidad_total = cantidad_medida(medidas)
+    cantidad_total = total_de_enlaces(aportes)
 
     if matriz_concepto_id is not None:
         # Una matriz interna de la actividad (nervaduras, trabes…, D-583): su cantidad es de esta
@@ -478,7 +482,7 @@ async def _recalcular_nodo(
             await matrices.fijar_cantidad(
                 actividad_id=actividad_id,  # type: ignore[arg-type]
                 concepto_id=matriz_concepto_id,
-                cantidad=cantidad_total if any(m.vigente for m in medidas) else None,
+                cantidad=cantidad_total if any(a.vigente for a in aportes) else None,
             )
             # Si es la matriz que cuenta para el concepto (D-636), la cantidad de la actividad se rehace con ella.
             cuenta = await matrices.la_que_cuenta(actividad_id)  # type: ignore[arg-type]
@@ -508,7 +512,7 @@ async def _recalcular_nodo(
         cuenta = await matrices.la_que_cuenta(actividad_id)  # type: ignore[arg-type]
         if cuenta is not None:
             cantidad_total = Decimal(str(cuenta["cantidad"])) if cuenta["cantidad"] is not None else Decimal(0)
-        elif not any(m.vigente for m in medidas):
+        elif not any(a.vigente for a in aportes):
             # Sin trazos directos, el concepto puede tomar su cantidad de un elemento colocado (D-639).
             propia = await matrices.de_si_misma(actividad_id)  # type: ignore[arg-type]
             if propia is not None:
@@ -2268,15 +2272,13 @@ class ConsultarCuantificacion:
         for (tipo_nodo, nodo_id), enlaces in por_nodo.items():
             vigentes = [e for e in enlaces if e["vigente"]]
             primero = enlaces[0]
-            medida_del_nodo = cantidad_medida(
-                [
-                    MedidaDeEnlace(
-                        medida_valor=Decimal(str(e["medida_valor"])),
-                        factor=Decimal(str(e["factor"])),
-                        vigente=bool(e["vigente"]),
-                    )
-                    for e in enlaces
-                ]
+            medida_del_nodo = total_de_enlaces(
+                aporte_de_enlace(
+                    medida_valor=Decimal(str(e["medida_valor"])),
+                    factor=Decimal(str(e["factor"])),
+                    vigente=bool(e["vigente"]),
+                )
+                for e in enlaces
             )
             if self._matrices is not None and tipo_nodo == TipoNodoCuantificacion.ACTIVIDAD.value:
                 # Con una matriz que cuenta (D-636) la cantidad del concepto es la de esa matriz.

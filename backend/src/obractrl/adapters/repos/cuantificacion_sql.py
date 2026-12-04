@@ -20,6 +20,7 @@ escribir; `ST_Area`/`ST_Perimeter`/`ST_Length` —o el literal `1` para
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -28,6 +29,13 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.domain.cuantificacion.aportes import (
+    Aporte,
+    LoMedido,
+    lo_medido,
+    repartir_aportes,
+    toma_para_actividad,
+)
 from obractrl.domain.cuantificacion.muro import ALTURA_POR_DEFECTO_M
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
@@ -110,15 +118,6 @@ async def _hay_conversion(sesion: AsyncSession) -> bool:
             )
         ).scalar_one()
     )
-
-
-def _sumar_tomas(a: tuple[Decimal, str] | None, b: tuple[Decimal, str] | None) -> tuple[Decimal, str] | None:
-    """Suma dos tomas de un mismo concepto (la unidad es la de la primera; si no coinciden, gana la primera)."""
-    if a is None:
-        return b
-    if b is None:
-        return a
-    return (a[0] + b[0], a[1]) if a[1] == b[1] else a
 
 
 async def _hay_columna(sesion: AsyncSession, tabla: str, columna: str) -> bool:
@@ -1594,7 +1593,7 @@ class RepositorioEnlacesCuantificacionSQL:
             await self._sesion.execute(
                 text(
                     f"""
-                    select e.id, e.vigente, e.factor,
+                    select e.id, e.vigente, e.factor, e.trazo_id, e.asignacion_id,
                            {await _medida_valor_sql(self._sesion)} as medida_valor
                       from enlace_cuantificacion e
                       join trazo t on t.id = e.trazo_id
@@ -1817,26 +1816,13 @@ class RepositorioMatricesSQL:
             {"actividad": str(actividad_id), "concepto": str(concepto_id), "cantidad": cantidad, **({"origen": origen} if con_origen else {})},
         )
 
-    async def aplicar_tomas(
-        self,
-        obra_id: UUID,
-        tomas: dict[UUID, tuple[Decimal, str]],
-        por_partida: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
-        enrutadas: dict[UUID, dict[UUID, tuple[Decimal, str]]] | None = None,
-    ) -> list[UUID]:
-        """Escribe, en cada matriz de la obra que un elemento alimenta, la cantidad que toma de él (D-639).
+    async def aplicar_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> list[UUID]:
+        """Escribe, en cada matriz de la obra que un elemento, una zona o un espacio alimenta, la cantidad que le aportan (D-639). ES la escritura única de los aportes
+        a las partidas (fase 0.4): las reglas de a dónde va cada aporte son `repartir_aportes` y `toma_para_actividad` (dominio) y R1 es `LoMedido`.
 
-        `tomas`: concepto → (cantidad, unidad del concepto). Una matriz medida con trazos propios no se toca (lo medido
-        manda). Las que venían de un elemento y ya no lo tienen se borran. Devuelve las actividades cuya cantidad sale de
-        una de esas matrices (la que cuenta, D-636): hay que recalcularlas.
-
-        `por_partida` (0143): lo que cae en la partida de un espacio (nodo del árbol → concepto → toma; una partida de espacio sin nada trae su
-        dict vacío). La actividad de ESA partida recibe solo lo suyo y lo general de la obra no le llega; a las demás no les llega lo de ella: dos
-        espacios con el mismo concepto no se cuentan el uno en el otro.
-
-        `enrutadas` (F3, primer artefacto muro): nodo del árbol → concepto → toma, de lo que un muro con plantilla midió en ESA partida (su nivel y su etapa). Solo
-        la actividad que cuelga de ese nodo la recibe, así el mismo concepto en otro nivel no la cuenta otra vez. Si ninguna actividad de la obra cuelga de ese
-        nodo (obras armadas sin árbol de prototipo), la toma pasa a lo general, como siempre.
+        Una matriz medida con trazos propios no se toca (lo medido manda). Las que venían de un elemento y ya no lo tienen se borran. Devuelve las actividades cuya
+        cantidad sale de una de esas matrices (la que cuenta, D-636): hay que recalcularlas. Con `partidas_de_espacio` (0143) lo que cae en la partida de un espacio
+        se escribe solo en ella; lo que un muro con plantilla midió en una partida (su nivel y su etapa) lo recibe solo la actividad de ese nodo.
         """
         if not await _hay_columna(self._sesion, "actividad_matriz", "origen"):
             return []
@@ -1847,55 +1833,19 @@ class RepositorioMatricesSQL:
                 text("select id, prototipo_nodo_id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)}
             )
         ).all()
+        reparto = repartir_aportes(aportes, partidas_de_espacio).con_actividades({UUID(str(n)) for _, n in actividades if n is not None})
+        medido = await self._lo_medido(obra_id)
         a_recalcular: list[UUID] = []
-        con_actividad = {UUID(str(n)) for _, n in actividades if n is not None}
-        tomas = dict(tomas)
-        propias_de_nodo: dict[UUID, dict[UUID, tuple[Decimal, str]]] = {}
-        for nodo, cubo in (enrutadas or {}).items():
-            if nodo in con_actividad:
-                propias_de_nodo[nodo] = cubo
-                continue
-            for cid, (cantidad, unidad) in cubo.items():
-                antes = tomas.get(cid)
-                tomas[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
         for actividad_id, nodo_id in actividades:
-            propias = (por_partida or {}).get(UUID(str(nodo_id))) if nodo_id is not None else None
-            enrutada = propias_de_nodo.get(UUID(str(nodo_id)), {}) if nodo_id is not None else {}
-            # Una partida de espacio viene en `por_partida` (aunque no reciba nada): lo general de la obra no le toca, es de otras partidas.
-            de_espacio = propias is not None
-            propias = propias or {}
-
-            def toma_de(
-                cid: UUID, propias: dict[UUID, tuple[Decimal, str]] = propias, de_espacio: bool = de_espacio,
-                enrutada: dict[UUID, tuple[Decimal, str]] = enrutada,
-            ) -> tuple[Decimal, str] | None:
-                general, de_la_partida = (None if de_espacio else tomas.get(cid)), propias.get(cid)
-                de_la_partida = _sumar_tomas(de_la_partida, enrutada.get(cid))
-                if de_la_partida is None:
-                    return general
-                if general is None:
-                    return de_la_partida
-                return (general[0] + de_la_partida[0], general[1]) if general[1] == de_la_partida[1] else general
-
+            nodo = UUID(str(nodo_id)) if nodo_id is not None else None
             arbol = await self.arbol_de_actividad(UUID(str(actividad_id)))
             if arbol is None:
                 continue
-            con_trazos = {
-                UUID(str(m))
-                for m in (
-                    await self._sesion.execute(
-                        text(
-                            "select distinct matriz_concepto_id from enlace_cuantificacion "
-                            "where actividad_id = :a and vigente and matriz_concepto_id is not null"
-                        ),
-                        {"a": str(actividad_id)},
-                    )
-                ).scalars().all()
-            }
+            con_trazos = medido.matrices_de(UUID(str(actividad_id)))
             conservadas: list[str] = []
             for m in arbol["matrices"]:
                 cid = UUID(str(m["concepto_id"]))
-                toma = toma_de(cid)
+                toma = toma_para_actividad(reparto, nodo, cid)
                 if toma is None or cid in con_trazos or not coincide_la_unidad(str(m["unidad"] or ""), toma[1]):
                     continue
                 await self.fijar_cantidad(actividad_id=UUID(str(actividad_id)), concepto_id=cid, cantidad=toma[0], origen="elemento")
@@ -1903,19 +1853,10 @@ class RepositorioMatricesSQL:
             # El concepto de la actividad misma también puede tomar de un elemento (D-639): su cantidad se guarda con su
             # propio concepto como clave y solo vale mientras no tenga trazos directos (lo medido manda).
             propio = arbol.get("concepto_id")
-            toma_propia = toma_de(UUID(str(propio))) if propio is not None else None
+            toma_propia = toma_para_actividad(reparto, nodo, UUID(str(propio))) if propio is not None else None
             if toma_propia is not None:
-                directos = (
-                    await self._sesion.execute(
-                        text(
-                            "select exists (select 1 from enlace_cuantificacion where actividad_id = :a and vigente "
-                            "and matriz_concepto_id is null)"
-                        ),
-                        {"a": str(actividad_id)},
-                    )
-                ).scalar_one()
                 _, del_concepto = await self.unidades(UUID(str(actividad_id)), UUID(str(propio)))
-                if not directos and coincide_la_unidad(del_concepto or "", toma_propia[1]):
+                if not medido.tiene_directos(UUID(str(actividad_id))) and coincide_la_unidad(del_concepto or "", toma_propia[1]):
                     await self.fijar_cantidad(
                         actividad_id=UUID(str(actividad_id)), concepto_id=UUID(str(propio)), cantidad=toma_propia[0], origen="elemento"
                     )
@@ -1930,6 +1871,19 @@ class RepositorioMatricesSQL:
             if await self.la_que_cuenta(UUID(str(actividad_id))) is not None:
                 a_recalcular.append(UUID(str(actividad_id)))
         return a_recalcular
+
+    async def _lo_medido(self, obra_id: UUID) -> LoMedido:
+        """R1: las actividades y matrices de la obra que ya miden con enlaces vigentes (una consulta para toda la obra)."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select distinct e.actividad_id, e.matriz_concepto_id from enlace_cuantificacion e "
+                    "join actividad a on a.id = e.actividad_id where a.obra_id = :o and e.vigente"
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        return lo_medido(filas)
 
     async def de_si_misma(self, actividad_id: UUID) -> Decimal | None:
         """Lo que el concepto de la actividad toma de un elemento colocado (D-639), si lo toma."""
