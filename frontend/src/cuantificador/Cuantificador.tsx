@@ -159,6 +159,7 @@ import {
   type Alineacion,
   type Forma,
 } from './formas';
+import { ATAJOS, useAtajosDeHerramienta, useTeclasDeAyudas } from './atajos';
 import { useHerramientas } from './useHerramientas';
 import { PanelLateral } from './panel-lateral/PanelLateral';
 import { PestanaArbol } from './panel-lateral/PestanaArbol';
@@ -304,29 +305,6 @@ const PASOS_DE_LA_FORMA: Readonly<Record<HerramientaDeDibujo, string>> = {
   rectangulo_l: 'Clic en una esquina y en la opuesta (recorrido cerrado)',
   circulo_l: 'Clic en el centro y en un punto del borde (recorrido cerrado)',
   elipse_l: 'Clic en el centro, en el extremo de un eje y en un punto del otro (recorrido cerrado)',
-};
-
-/** Atajo de teclado de cada herramienta de la barra. */
-const ATAJOS: Readonly<Record<string, Herramienta>> = {
-  v: 'seleccionar',
-  h: 'mano',
-  z: 'zoom',
-  u: 'hueco',
-  b: 'borrar',
-  p: 'poligono',
-  l: 'linea',
-  y: 'polilinea',
-  a: 'arco',
-  r: 'rectangulo',
-  i: 'circulo',
-  j: 'elipse',
-  w: 'contorno',
-  o: 'punto',
-  k: 'copiar',
-  m: 'mover',
-  g: 'vano',
-  e: 'escala',
-  n: 'nota',
 };
 
 const NOMBRE_DE_ANOTACION: Readonly<Record<ClaseDeNota, string>> = {
@@ -2466,30 +2444,21 @@ export function EspacioDeTrazo({
   // cajón abierto, igual que los del dibujo: escribir «0.5» no debe cambiar de herramienta.
   const hayCajon =
     guardando || subiendoPlano || notaPunto !== null || reemplazando !== null || calibrando || porBorrar !== null;
-  useEffect(() => {
-    if (hayCajon) return;
-    function alTeclear(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const destino = e.target as HTMLElement | null;
-      if (destino && /^(INPUT|SELECT|TEXTAREA)$/.test(destino.tagName)) return;
-      if (destino?.isContentEditable) return;
-      if ((e.key === 'Delete' || e.key === 'Backspace') && (seleccionado || vanoElegido) && herramienta !== 'poligono' && herramienta !== 'linea' && herramienta !== 'hueco') {
-        e.preventDefault();
-        pedirBorrado();
-        return;
-      }
-      const tecla = e.key.toLowerCase();
-      if (tecla === 'm') return setMostrarMedidas((v) => !v);
-      if (tecla === 'c') return setMostrarCotas((v) => !v);
-      if (tecla === 'd') return setDatosAbiertos((v) => !v);
-      const h = ATAJOS[tecla];
-      if (h && herramientasDisponibles.includes(h)) cambiarHerramienta(h);
-    }
-    window.addEventListener('keydown', alTeclear);
-    return () => window.removeEventListener('keydown', alTeclear);
+  useAtajosDeHerramienta(
+    {
+      hayCajon,
+      hayAlgoElegido: Boolean(seleccionado || vanoElegido),
+      herramienta,
+      herramientasDisponibles,
+      cambiarHerramienta,
+      pedirBorrado,
+      alternarMedidas: () => setMostrarMedidas((v) => !v),
+      alternarCotas: () => setMostrarCotas((v) => !v),
+      alternarDatos: () => setDatosAbiertos((v) => !v),
+    },
     // `cambiarHerramienta` lee estado del render: se rearma con él.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hayCajon, puedeAnotar, borrador, areaElegida, seleccionado, vanoElegido, herramienta, mostrarMedidas, mostrarCotas, datosAbiertos, sinEscala]);
+    [puedeAnotar, borrador, areaElegida, seleccionado, vanoElegido, herramienta, mostrarMedidas, mostrarCotas, datosAbiertos, sinEscala],
+  );
 
   // Al cambiar de plano se olvida lo que se podía deshacer y la medición activa: ya no es lo que se está viendo.
   useEffect(() => {
@@ -2525,32 +2494,7 @@ export function EspacioDeTrazo({
   });
 
   // Mayús invierte el ortogonal mientras se mantiene; F8 y F3 encienden y apagan ortogonal y referencia.
-  useEffect(() => {
-    const suelta = () => {
-      mayus.current = false;
-    };
-    function alApretar(e: KeyboardEvent) {
-      if (e.key === 'Shift') mayus.current = true;
-      else if (e.key === 'F8') {
-        e.preventDefault();
-        setOrtogonal((v) => !v);
-      } else if (e.key === 'F3') {
-        e.preventDefault();
-        setReferenciasOn((v) => !v);
-      }
-    }
-    function alSoltar(e: KeyboardEvent) {
-      if (e.key === 'Shift') mayus.current = false;
-    }
-    window.addEventListener('keydown', alApretar);
-    window.addEventListener('keyup', alSoltar);
-    window.addEventListener('blur', suelta);
-    return () => {
-      window.removeEventListener('keydown', alApretar);
-      window.removeEventListener('keyup', alSoltar);
-      window.removeEventListener('blur', suelta);
-    };
-  }, []);
+  useTeclasDeAyudas(mayus, setOrtogonal, setReferenciasOn);
 
   const nombreDelTrazo = seleccionado
     ? (seleccionado.properties.enlaces.find((e) => e.vigente)
