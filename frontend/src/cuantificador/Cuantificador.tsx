@@ -52,7 +52,6 @@ import {
   getMatricesDeLaActividadApiV1ActividadesActividadIdMatricesGetQueryOptions,
 } from '@/api/generado/cuantificacion/cuantificacion';
 import {
-  getListarElementosApiV1ElementosGetQueryKey,
   getListarMedicionesApiV1PlanosPlanoIdMedicionesGetQueryKey,
   usePonerTrazoEnMedicionApiV1TrazosTrazoIdMedicionPut,
   useListarElementosApiV1ElementosGet,
@@ -93,7 +92,6 @@ import {
   useListarProyectosApiV1ProyectosGet,
 } from '@/api/generado/proyectos/proyectos';
 import {
-  getActividadesDeObraApiV1ObrasObraIdActividadesGetQueryKey,
   useActividadesDeObraApiV1ObrasObraIdActividadesGet,
 } from '@/api/generado/torre/torre';
 import { queryClient } from '@/app/queryClient';
@@ -105,18 +103,13 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { SelectorObra } from '@/lib/SelectorObra';
 import { AltaNota } from './AltaNota';
 import { EditorDeTrabajo } from './EditorDeTrabajo';
-import { PanelDeElementos } from './PanelDeElementos';
-import { PanelDeParametricos } from './PanelDeParametricos';
 import { AltaDeTrabajo } from './AltaDeTrabajo';
-import { PanelDeTrabajos, cuadrillasDeLosTrabajos, type TrabajoElegido } from './PanelDeTrabajos';
-import { PanelDeMediciones } from './PanelDeMediciones';
-import { TrazosDelPlano } from './TrazosDelPlano';
+import { cuadrillasDeLosTrabajos, type TrabajoElegido } from './PanelDeTrabajos';
 import { admiteGeometria, asignacionesEfectivas, colorDeConcepto, coloresDeMediciones, idsDeRama } from './mediciones';
 import { OpcionesDeContorno } from './OpcionesDeContorno';
 import { OpcionesDeNota, type ClaseDeNota } from './OpcionesDeNota';
 import { bloqueDeTipo, NOMBRE_DE_TIPO, tipoDeMedicion } from './tipos';
 import { girar, rotacionValida, type VistaDelPlano } from './vista';
-import { AltaDeConcepto } from './AltaDeConcepto';
 import { AltaPlano } from './AltaPlano';
 import { AltaTrazo, type NodoDePrototipo } from './AltaTrazo';
 import {
@@ -134,7 +127,6 @@ import { CalibrarEscala } from './CalibrarEscala';
 import { useAjuste, useAnchoAjustable } from '@/lib/useAjuste';
 import { SeparadorDeAncho } from './SeparadorDeAncho';
 import { arbolDeCuantificacion, trazosDeConceptos } from './arbol';
-import { ArbolPresupuesto } from './ArbolPresupuesto';
 import { Modal } from '@/lib/Modal';
 import { BarraDeFunciones, BarraDeTrazo, type ClaveDeInterruptor, type Interruptor } from './BarraDeHerramientas';
 import { CuadroDeDatos } from './CuadroDeDatos';
@@ -167,7 +159,16 @@ import {
   type Alineacion,
   type Forma,
 } from './formas';
-import { NavegadorDePlanos } from './NavegadorDePlanos';
+import { PanelLateral } from './panel-lateral/PanelLateral';
+import { PestanaArbol } from './panel-lateral/PestanaArbol';
+import { PestanaArtefacto } from './panel-lateral/PestanaArtefacto';
+import { PestanaElementos } from './panel-lateral/PestanaElementos';
+import { PestanaMediciones } from './panel-lateral/PestanaMediciones';
+import { PestanaPlanos } from './panel-lateral/PestanaPlanos';
+import { PestanaPresupuesto } from './panel-lateral/PestanaPresupuesto';
+import { PestanaTrabajos } from './panel-lateral/PestanaTrabajos';
+import { PestanaTrazos } from './panel-lateral/PestanaTrazos';
+import type { MatrizActiva, Pestana } from './panel-lateral/pestanas';
 import { OpcionesDeHerramienta } from './OpcionesDeHerramienta';
 import { useMemoriaDelCuantificador } from './memoria';
 import { desfaseDeTexto, porTraer, versionesAnteriores } from './empalme';
@@ -175,7 +176,6 @@ import { AltaEnlaceDeHoja } from './AltaEnlaceDeHoja';
 import { ConteoAutomatico } from './ConteoAutomatico';
 import { TakeoffAutomatico } from './TakeoffAutomatico';
 import { OpcionesDeEmpalme } from './OpcionesDeEmpalme';
-import { PanelDelArbol } from './PanelDelArbol';
 import { PanelDePropuestas } from './PanelDePropuestas';
 import { ProponerEscala } from './ProponerEscala';
 import { PropuestaAutomaticaDeEscala } from './PropuestaAutomaticaDeEscala';
@@ -195,7 +195,6 @@ import { RevestimientosDelMuro, type RevestimientoPorColocar } from './Revestimi
 import { acabadoPorDefecto, ClasificacionDelMuro, type Acabado, type TipoDeMuro } from './ClasificacionDeMuro';
 import { VanosDelTrazo } from './VanosDelTrazo';
 import { VanoElegido } from './VanoElegido';
-import { VanosDelPlano } from './VanosDelPlano';
 import {
   usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
   useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
@@ -205,8 +204,7 @@ import { TIPOS_DE_VANO, claveSiguiente, type DatosDeVano } from './vanos';
 import { alternarEnSeleccion, trazosElegidos } from './seleccion';
 import { PanelVolumen } from './PanelVolumen';
 import { PantallaDeArtefacto } from './elementos/PantallaDeArtefacto';
-import { PanelDeFachadaPorBandas } from './FachadaPorBandas';
-import { PanelDeZonasDeLosa, ZonaDeLosaDelTrazo, type PorColocar } from './ZonasDeLosa';
+import { ZonaDeLosaDelTrazo, type PorColocar } from './ZonasDeLosa';
 import { etiquetasDeZonas } from './zonasDeLosa';
 import { useFijarLosaApiV1TrazosTrazoIdLosaPut, useFijarNivelExteriorApiV1TrazosTrazoIdNivelExteriorPut, useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet } from '@/api/generado/zonas-de-losa/zonas-de-losa';
 import {
@@ -214,8 +212,6 @@ import {
   useCambiarBajadaApiV1BajadasDeRellenoBajadaIdPut,
   useGuiasDeRellenoDelPlanoApiV1PlanosPlanoIdGuiasDeRellenoGet,
 } from '@/api/generado/rellenos/rellenos';
-import { PanelDePlantillas } from './elementos/PanelDePlantillas';
-import { PanelDeBiblioteca } from './elementos/PanelDeBiblioteca';
 import { PantallaDeElementos } from './elementos/PantallaDeElementos';
 import { PantallaParametrica } from './elementos/PantallaParametrica';
 import { resumenDePantalla, type TrazoParaResumen } from './resumen';
@@ -462,7 +458,7 @@ export function EspacioDeTrazo({
   /** El concepto que se está midiendo (clic en el árbol): manda el tipo de medición y es el que trae el cajón de guardar. */
   const [conceptoActivo, setConceptoActivo] = useState<string | null>(null);
   /** Si lo que se mide es una matriz interna del concepto activo (nervaduras, trabes…): su id, clave y unidad. */
-  const [matrizActiva, setMatrizActiva] = useState<{ id: string; clave: string; unidad: string | null } | null>(null);
+  const [matrizActiva, setMatrizActiva] = useState<MatrizActiva | null>(null);
   // El hueco que se está dibujando sobre el área elegida (la ventana de un muro, el cubo de una
   // escalera). Se descuenta del área al cerrarlo con Enter.
   const [huecoEnCurso, setHuecoEnCurso] = useState<readonly Punto[]>([]);
@@ -568,16 +564,6 @@ export function EspacioDeTrazo({
   const [volumenAbierto, setVolumenAbierto] = useState(false);
   const [arbolAbierto, setArbolAbierto] = useAjuste('arbol', !compacto);
   // La segunda pestaña del panel lateral: el navegador de planos (el presupuesto es la primera).
-  type Pestana =
-    | 'presupuesto'
-    | 'planos'
-    | 'mediciones'
-    | 'trazos'
-    | 'elementos'
-    | 'trabajos'
-    | 'arbol'
-    | 'artefacto'
-    | 'parametrico';
   const [pestana, setPestana] = useState<Pestana>(
     () => (useMemoriaDelCuantificador.getState().pestanaPorObra[obraId] as Pestana | undefined) ?? 'presupuesto',
   );
@@ -2898,381 +2884,162 @@ export function EspacioDeTrazo({
     </aside>
   );
 
+  const permisosDePestanas = { puedeVerTrabajos, puedePonerPeso };
   const panelDelArbol = (
-    <aside className="estacion__arbol" aria-label="Presupuesto">
-      <div className="estacion__pestanas" role="tablist" aria-label="Panel lateral">
-        <button
-          type="button"
-          role="tab"
-          id="pestana-presupuesto"
-          aria-selected={pestana === 'presupuesto'}
-          aria-controls="panel-presupuesto"
-          className={pestana === 'presupuesto' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('presupuesto')}
-        >
-          Presupuesto
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="pestana-planos"
-          aria-selected={pestana === 'planos'}
-          aria-controls="panel-planos"
-          className={pestana === 'planos' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('planos')}
-        >
-          Planos <span className="estacion__contador">{listaDePlanos.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="pestana-mediciones"
-          aria-selected={pestana === 'mediciones'}
-          aria-controls="panel-mediciones"
-          className={pestana === 'mediciones' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('mediciones')}
-        >
-          Mediciones <span className="estacion__contador">{listaDeMediciones.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="pestana-trazos"
-          aria-selected={pestana === 'trazos'}
-          aria-controls="panel-trazos"
-          className={pestana === 'trazos' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('trazos')}
-        >
-          Trazos <span className="estacion__contador">{features.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="pestana-elementos"
-          aria-selected={pestana === 'elementos'}
-          aria-controls="panel-elementos"
-          className={pestana === 'elementos' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('elementos')}
-        >
-          Elementos
-        </button>
-        {puedeVerTrabajos && (
-          <button
-            type="button"
-            role="tab"
-            id="pestana-trabajos"
-            aria-selected={pestana === 'trabajos'}
-            aria-controls="panel-trabajos"
-            className={pestana === 'trabajos' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-            onClick={() => setPestana('trabajos')}
-          >
-            Trabajos <span className="estacion__contador">{listaDeTrabajos.length}</span>
-          </button>
-        )}
-        {puedePonerPeso && (
-          <button
-            type="button"
-            role="tab"
-            id="pestana-arbol"
-            aria-selected={pestana === 'arbol'}
-            aria-controls="panel-arbol"
-            className={pestana === 'arbol' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-            onClick={() => setPestana('arbol')}
-          >
-            Árbol
-          </button>
-        )}
-        <button
-          type="button"
-          role="tab"
-          id="pestana-artefacto"
-          aria-selected={pestana === 'artefacto'}
-          aria-controls="panel-artefacto"
-          className={pestana === 'artefacto' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('artefacto')}
-        >
-          Artefacto
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="pestana-parametrico"
-          aria-selected={pestana === 'parametrico'}
-          aria-controls="panel-parametrico"
-          className={pestana === 'parametrico' ? 'estacion__pestana is-activa' : 'estacion__pestana'}
-          onClick={() => setPestana('parametrico')}
-        >
-          Paramétrico
-        </button>
-      </div>
-      {pestana === 'arbol' && puedePonerPeso ? (
-        <div role="tabpanel" id="panel-arbol" aria-labelledby="pestana-arbol" className="estacion__panel-pestana">
-          <>
-          <div className="estacion__subencabezado">
-            <span className="estacion__subtitulo">Conceptos de la obra</span>
-            <AltaDeConcepto
-              obraId={obraId}
-              onError={(m) => setAviso(m)}
-              onCreado={(actividadId, claveNueva) => {
-                void queryClient.invalidateQueries({
-                  queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
-                });
-                void queryClient.invalidateQueries({
-                  queryKey: getActividadesDeObraApiV1ObrasObraIdActividadesGetQueryKey(obraId),
-                });
-                setMatrizActiva(null);
-                setConceptoActivo(actividadId);
-                setAviso(`Concepto ${claveNueva} creado: llega sin cantidad, se mide en el plano.`);
-              }}
-            />
-          </div>
-          <PanelDelArbol
-            obraId={obraId}
-            actividades={actividades}
-            medidaPorActividad={medidaPorActividad}
-            onCambio={(aviso) => {
-              setAviso(aviso);
-              void queryClient.invalidateQueries({
-                queryKey: getActividadesDeObraApiV1ObrasObraIdActividadesGetQueryKey(obraId),
-              });
-              void queryClient.invalidateQueries({
-                queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
-              });
-            }}
-            onError={(m) => setAviso(m)}
-          />
-          </>
-        </div>
-      ) : pestana === 'trazos' ? (
-        <div role="tabpanel" id="panel-trazos" aria-labelledby="pestana-trazos" className="estacion__panel-pestana">
-          <TrazosDelPlano
-            trazos={features}
-            elegidoId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
-            opciones={opcionesDeLaListaDeTrazos}
-            onElegir={(trazoId) => setSeleccion({ tipo: 'trazo', id: trazoId })}
-          />
-          <PanelDeElementos
-            elementos={listaDeElementos}
-            puedePonerPeso={puedePonerPeso}
-            onCambio={(aviso) => {
-              void elementosConsulta.refetch();
-              if (aviso) setAviso(aviso);
-            }}
-            onError={(m) => setAviso(m)}
-          />
-          <PanelDeZonasDeLosa
-            planoId={planoElegido}
-            obraId={obraId}
-            puedeEditar={sesion?.rol === 'control_obra'}
-            rol={sesion?.rol ?? null}
-            colocando={zonaPorColocar}
-            onColocar={(c) => {
-              setZonaPorColocar(c);
-              if (c) {
-                setElementoPorColocar(null);
-                cambiarHerramienta(c.tipo === 'losa' ? 'rectangulo' : c.tipo === 'pendiente' ? 'linea' : 'punto');
-                setAviso(
-                  c.tipo === 'losa'
-                    ? `Traza el área de la losa de «${c.nombre}». Esc termina.`
-                    : c.tipo === 'bajada'
-                      ? 'Un clic en el plano por cada bajada pluvial del relleno. Esc termina.'
-                      : c.tipo === 'pendiente'
-                        ? 'Traza la línea de pendiente hacia la bajada (de lo alto a la bajada). Esc termina.'
-                        : 'Un clic en el plano por cada punto de nivel exterior. Esc termina.',
-                );
-              }
-            }}
-            onCambio={(a) => {
-              setAviso(a);
-              invalidarTrazos();
-            }}
-            onError={(m) => setAviso(m)}
-          />
-          <PanelDeFachadaPorBandas planoId={planoElegido} huella={`${trazosConsulta.dataUpdatedAt}:${vanosConsulta.dataUpdatedAt}`} />
-          <PanelDeParametricos
-            planoId={planoElegido}
-            puedeDefinir={puedePonerPeso}
-            puedeAutorizar={sesion?.rol === 'control_obra'}
-            onCambio={(aviso) => {
-              if (aviso) setAviso(aviso);
-            }}
-            onError={(m) => setAviso(m)}
-            onColocar={colocarElemento}
-            colocandoId={elementoPorColocar?.id ?? null}
-            abrirId={elementoAVer}
-          />
-          <VanosDelPlano
-            vanos={vanosConsulta.data ?? []}
-            elegidoId={vanoElegidoId}
-            nombreDelMuro={nombreDeTrazoPorId}
-            onElegir={(id) => {
-              cambiarHerramienta('seleccionar');
-              elegirVano(id);
-            }}
-          />
-        </div>
-      ) : pestana === 'trabajos' && puedeVerTrabajos ? (
-        <div role="tabpanel" id="panel-trabajos" aria-labelledby="pestana-trabajos" className="estacion__panel-pestana">
-          <PanelDeTrabajos
-            trabajos={listaDeTrabajos}
-            medidaPorActividad={medidaPorActividad}
-            elegido={trabajoElegido}
-            cargando={trabajosConsulta.isLoading}
-            onElegir={setTrabajoElegido}
-            cuadrillasDelCatalogo={cuadrillasDelCatalogo}
-            alta={
-              puedeEditarTrabajos ? (
-                <AltaDeTrabajo
-                  conceptos={actividades.flatMap((a) =>
-                    a.concepto_id
-                      ? [{ conceptoId: a.concepto_id, actividadId: a.id, clave: a.concepto_clave ?? '', descripcion: a.descripcion ?? a.concepto_clave ?? '' }]
-                      : [],
-                  )}
-                  onCambio={(aviso) => setAviso(aviso)}
-                  onError={(m) => setAviso(m)}
-                  onRecargar={() => void trabajosConsulta.refetch()}
-                  onDestajo={(actividadId, insumoId) => setTrabajoElegido({ tipo: 'destajo', actividadId, insumoId })}
-                  onCuadrilla={(id) => {
-                    void cuadrillasConsulta.refetch();
-                    setTrabajoElegido({ tipo: 'cuadrilla', id });
-                  }}
-                />
-              ) : undefined
-            }
-          />
-        </div>
-      ) : pestana === 'artefacto' || pestana === 'parametrico' ? (
-        <div
-          role="tabpanel"
-          id={`panel-${pestana}`}
-          aria-labelledby={`pestana-${pestana}`}
-          className="estacion__panel-pestana"
-        >
-          {pestana === 'artefacto' ? (
-            <PanelDePlantillas
-              elegida={plantillaDeMuro}
-              onElegir={setPlantillaDeMuro}
-              puedeCrear={sesion?.rol === 'control_obra' || sesion?.rol === 'costos'}
-            />
-          ) : (
-            <p className="text-mute text-sm" style={{ padding: 10, margin: 0 }}>
-              Paramétrico: los modelos paramétricos de la obra. Su pantalla está en el área de trabajo.
-            </p>
-          )}
-        </div>
-      ) : pestana === 'elementos' ? (
-        <div role="tabpanel" id="panel-elementos" aria-labelledby="pestana-elementos" className="estacion__panel-pestana">
-          <PanelDeBiblioteca elegida={elementoDeBiblioteca} onElegir={setElementoDeBiblioteca} />
-        </div>
-      ) : pestana === 'mediciones' ? (
-        <div role="tabpanel" id="panel-mediciones" aria-labelledby="pestana-mediciones" className="estacion__panel-pestana">
-          <PanelDeMediciones
-            planoId={planoElegido}
-            mediciones={listaDeMediciones}
-            cargando={medicionesConsulta.isLoading}
-            actividades={actividades}
-            elementos={listaDeElementos}
-            conceptoEnFoco={conceptoEnFoco}
-            destino={
-              conceptoEnFoco
-                ? {
-                    actividadId: conceptoEnFoco,
-                    ...(matrizActiva ? { matrizId: matrizActiva.id } : {}),
-                    nombre: matrizActiva
-                      ? `${matrizActiva.clave}`
-                      : `${actividadDeFoco?.concepto_clave ?? ''} ${actividadDeFoco?.descripcion ?? ''}`.trim(),
-                    unidad: unidadEnFoco ?? null,
-                  }
-                : null
-            }
-            destinoCargando={!!conceptoEnFoco && !matrizActiva && !actividadDeFoco && actividadesConsulta.isFetching}
-            onPedirDestino={() => setPestana('presupuesto')}
-            activaId={medicionActivaId}
-            onActivar={(m) => {
-              setMedicionActivaId(m ? m.id : null);
-              // Dibujar en una medición pide su tipo: se suelta lo que se estaba trazando.
-              limpiarDibujo();
-            }}
-            onCambio={(aviso) => {
-              if (aviso) setAviso(aviso);
-              void queryClient.invalidateQueries({
-                queryKey: getListarMedicionesApiV1PlanosPlanoIdMedicionesGetQueryKey(planoElegido),
-              });
-              void queryClient.invalidateQueries({ queryKey: getListarElementosApiV1ElementosGetQueryKey() });
-              invalidarTrazos();
-            }}
-            onError={(mensaje) => setAviso(mensaje)}
-          />
-        </div>
-      ) : pestana === 'planos' ? (
-        <div role="tabpanel" id="panel-planos" aria-labelledby="pestana-planos" className="estacion__panel-pestana">
-          <NavegadorDePlanos
-            planos={listaDePlanos}
-            cargando={planos.isLoading}
-            activoId={planoElegido}
-            onElegir={(id) => {
-              setPlanoElegido(id);
-              setBorrador([]);
-              setSeleccion(null);
-            }}
-            onSubir={() => setSubiendoPlano(true)}
-          />
-        </div>
-      ) : (
-      <div role="tabpanel" id="panel-presupuesto" aria-labelledby="pestana-presupuesto" className="estacion__panel-pestana">
-      <div className="estacion__subencabezado">
-        <span className="estacion__subtitulo">
-          {elegidos.size === 0
-            ? 'Medido contra la base'
-            : `${elegidos.size} ${elegidos.size === 1 ? 'elegido' : 'elegidos'}`}
-        </span>
-        {elegidos.size > 0 && (
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            style={{ marginLeft: 'auto' }}
-            onClick={() => {
-              setElegidos(new Set());
-              setSoloElegidos(false);
-            }}
-          >
-            Limpiar
-          </button>
-        )}
-      </div>
-      {estado.error ? (
-        <div style={{ padding: 8 }}>
-          <ErrorBanner mensaje={estado.error.message} />
-        </div>
-      ) : arbol.length === 0 ? (
-        <div className="text-mute text-sm" style={{ padding: 10 }}>
-          La obra todavía no tiene actividades: genérala para empezar a medir.
-        </div>
-      ) : (
-        <ArbolPresupuesto
-          memoriaId={obraId}
-          arbol={arbol}
-          elegidos={elegidos}
-          onElegir={elegirConceptos}
-          actividadFocoId={conceptoEnFoco}
-          onActivar={(id) => {
-            setMatrizActiva(null);
-            setConceptoActivo((actual) => (actual === id && !matrizActiva ? null : id));
-          }}
-          matrizActivaId={matrizActiva?.id ?? null}
-          onActivarMatriz={(actividadId, m) => {
-            if (matrizActiva?.id === m.id && conceptoActivo === actividadId) {
-              setMatrizActiva(null);
-              return;
-            }
-            setConceptoActivo(actividadId);
-            setMatrizActiva(m);
-          }}
-        />
-      )}
-      </div>
-      )}
-    </aside>
+    <PanelLateral
+      pestana={pestana}
+      onPestana={setPestana}
+      permisos={permisosDePestanas}
+      contadores={{
+        planos: listaDePlanos.length,
+        mediciones: listaDeMediciones.length,
+        trazos: features.length,
+        trabajos: listaDeTrabajos.length,
+      }}
+      cuerpo={(mostrada) => {
+        switch (mostrada) {
+          case 'arbol':
+            return (
+              <PestanaArbol
+                obraId={obraId}
+                actividades={actividades}
+                medidaPorActividad={medidaPorActividad}
+                setAviso={setAviso}
+                setMatrizActiva={setMatrizActiva}
+                setConceptoActivo={setConceptoActivo}
+              />
+            );
+          case 'trazos':
+            return (
+              <PestanaTrazos
+                planoElegido={planoElegido}
+                obraId={obraId}
+                rol={sesion?.rol ?? null}
+                puedePonerPeso={puedePonerPeso}
+                trazos={features}
+                trazoElegidoId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
+                opcionesDeLaLista={opcionesDeLaListaDeTrazos}
+                onElegirTrazo={(trazoId) => setSeleccion({ tipo: 'trazo', id: trazoId })}
+                elementos={listaDeElementos}
+                onRecargarElementos={() => void elementosConsulta.refetch()}
+                zonaPorColocar={zonaPorColocar}
+                setZonaPorColocar={setZonaPorColocar}
+                setElementoPorColocar={setElementoPorColocar}
+                cambiarHerramienta={cambiarHerramienta}
+                elementoPorColocarId={elementoPorColocar?.id ?? null}
+                elementoAVer={elementoAVer}
+                onColocarElemento={colocarElemento}
+                huellaDeLaFachada={`${trazosConsulta.dataUpdatedAt}:${vanosConsulta.dataUpdatedAt}`}
+                vanos={vanosConsulta.data ?? []}
+                vanoElegidoId={vanoElegidoId}
+                nombreDeTrazoPorId={nombreDeTrazoPorId}
+                elegirVano={elegirVano}
+                setAviso={setAviso}
+                invalidarTrazos={invalidarTrazos}
+              />
+            );
+          case 'trabajos':
+            return (
+              <PestanaTrabajos
+                trabajos={listaDeTrabajos}
+                medidaPorActividad={medidaPorActividad}
+                elegido={trabajoElegido}
+                cargando={trabajosConsulta.isLoading}
+                onElegir={setTrabajoElegido}
+                cuadrillasDelCatalogo={cuadrillasDelCatalogo}
+                alta={
+                  puedeEditarTrabajos ? (
+                    <AltaDeTrabajo
+                      conceptos={actividades.flatMap((a) =>
+                        a.concepto_id
+                          ? [{ conceptoId: a.concepto_id, actividadId: a.id, clave: a.concepto_clave ?? '', descripcion: a.descripcion ?? a.concepto_clave ?? '' }]
+                          : [],
+                      )}
+                      onCambio={(aviso) => setAviso(aviso)}
+                      onError={(m) => setAviso(m)}
+                      onRecargar={() => void trabajosConsulta.refetch()}
+                      onDestajo={(actividadId, insumoId) => setTrabajoElegido({ tipo: 'destajo', actividadId, insumoId })}
+                      onCuadrilla={(id) => {
+                        void cuadrillasConsulta.refetch();
+                        setTrabajoElegido({ tipo: 'cuadrilla', id });
+                      }}
+                    />
+                  ) : undefined
+                }
+              />
+            );
+          case 'artefacto':
+          case 'parametrico':
+            return (
+              <PestanaArtefacto
+                pestana={mostrada}
+                plantillaElegida={plantillaDeMuro}
+                onElegirPlantilla={setPlantillaDeMuro}
+                puedeCrearPlantillas={sesion?.rol === 'control_obra' || sesion?.rol === 'costos'}
+              />
+            );
+          case 'elementos':
+            return <PestanaElementos elegido={elementoDeBiblioteca} onElegir={setElementoDeBiblioteca} />;
+          case 'mediciones':
+            return (
+              <PestanaMediciones
+                planoElegido={planoElegido}
+                mediciones={listaDeMediciones}
+                cargando={medicionesConsulta.isLoading}
+                actividades={actividades}
+                elementos={listaDeElementos}
+                conceptoEnFoco={conceptoEnFoco}
+                matrizActiva={matrizActiva}
+                actividadDeFoco={actividadDeFoco}
+                unidadEnFoco={unidadEnFoco}
+                actividadesCargando={actividadesConsulta.isFetching}
+                medicionActivaId={medicionActivaId}
+                onActivarMedicion={(m) => {
+                  setMedicionActivaId(m ? m.id : null);
+                  // Dibujar en una medición pide su tipo: se suelta lo que se estaba trazando.
+                  limpiarDibujo();
+                }}
+                onPedirDestino={() => setPestana('presupuesto')}
+                setAviso={setAviso}
+                invalidarTrazos={invalidarTrazos}
+              />
+            );
+          case 'planos':
+            return (
+              <PestanaPlanos
+                planos={listaDePlanos}
+                cargando={planos.isLoading}
+                planoElegido={planoElegido}
+                onElegirPlano={(id) => {
+                  setPlanoElegido(id);
+                  setBorrador([]);
+                  setSeleccion(null);
+                }}
+                onSubir={() => setSubiendoPlano(true)}
+              />
+            );
+          default:
+            return (
+              <PestanaPresupuesto
+                obraId={obraId}
+                arbol={arbol}
+                errorDelEstado={estado.error}
+                elegidos={elegidos}
+                onLimpiarElegidos={() => {
+                  setElegidos(new Set());
+                  setSoloElegidos(false);
+                }}
+                onElegirConceptos={elegirConceptos}
+                conceptoEnFoco={conceptoEnFoco}
+                conceptoActivo={conceptoActivo}
+                matrizActiva={matrizActiva}
+                setConceptoActivo={setConceptoActivo}
+                setMatrizActiva={setMatrizActiva}
+              />
+            );
+        }
+      }}
+    />
   );
 
   const claseEspacio = [
