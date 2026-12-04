@@ -15,10 +15,10 @@ Qué cuenta y qué no (valor conservador, el mismo de la losa y el relleno):
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_zona
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["TomasDeEscaleras"]
@@ -29,9 +29,9 @@ class TomasDeEscaleras:
         self._zonas = zonas
         self._escaleras = escaleras
 
-    async def tomas_de_la_obra(self, obra_id: UUID) -> list[tuple[UUID, UUID, Decimal, str]]:
-        """`(partida_id, concepto_id, cantidad, unidad)` de lo que paga la escalera de cada espacio de la obra y cuenta."""
-        salida: list[tuple[UUID, UUID, Decimal, str]] = []
+    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+        """Los aportes (`Aporte` de la fuente zona) de lo que paga la escalera de cada espacio de la obra y cuenta."""
+        salida: list[Aporte] = []
         for zona in await self._zonas.zonas_de_la_obra(obra_id):
             try:
                 r = await self._escaleras.calculo(UUID(str(zona["id"])))
@@ -43,5 +43,5 @@ class TomasDeEscaleras:
                 for c in grupo["conceptos"]:
                     res = c["resolucion"]
                     if res["cuenta"] and res["partida_id"] is not None and res["concepto_id"] is not None:
-                        salida.append((UUID(str(res["partida_id"])), UUID(str(res["concepto_id"])), Decimal(str(c["cantidad"])), str(c["unidad"])))
+                        salida.append(aporte_de_zona(zona_id=UUID(str(zona["id"])), espacio_id=grupo.get("espacio_id"), resolucion=res, cantidad=c["cantidad"], unidad=c["unidad"]))
         return salida

@@ -173,6 +173,11 @@ export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = fa
               {Object.entries(c.materiales)
                 .map(([m, v]) => `${m} ${formatoDeReceta(v.cantidad, 2)} ${v.unidad}`)
                 .join(' · ')}
+              {c.aviso && (
+                <div role="alert" className="text-xs" data-aviso-de-toma={c.clave}>
+                  {c.aviso}
+                </div>
+              )}
             </div>
           ))}
         </div>

@@ -638,24 +638,48 @@
     "actividades": {
       "MAD-K9 | NIV-1 | -": {
         "cantidad_medida": null,
-        "matrices": {
-          "HAB-K9": {
-            "cantidad": "2",
-            "origen": "elemento"
-          }
-        }
+        "matrices": {}
       },
       "MAD-K9 | NIV-2 | -": {
         "cantidad_medida": null,
-        "matrices": {
-          "HAB-K9": {
-            "cantidad": "2",
-            "origen": "elemento"
-          }
-        }
+        "matrices": {}
       }
     },
-    "nota": "valor actual conocido, ver fase 0.4: la toma general se repite en cada actividad con el concepto (H1)"
+    "avisos_sin_nivel": {
+      "HAB-K9": {
+        "aviso": "Castillo K-9 (HAB-K9) no cuenta: el concepto está en NIV-1 y NIV-2; asígnale nivel o espacio.",
+        "candidatas": [
+          "NIV-1",
+          "NIV-2"
+        ]
+      }
+    },
+    "con_cada_castillo_en_su_nivel": {
+      "actividades": {
+        "MAD-K9 | NIV-1 | -": {
+          "cantidad_medida": null,
+          "matrices": {
+            "HAB-K9": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "MAD-K9 | NIV-2 | -": {
+          "cantidad_medida": null,
+          "matrices": {
+            "HAB-K9": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        }
+      },
+      "avisos": {
+        "HAB-K9": null
+      }
+    },
+    "nota": "regla H1: la toma se escribe solo donde cae; sin nivel ni partida y con dos actividades es ambigua y no cuenta"
   },
   "08_zona_de_losa_con_losa_y_relleno": {
     "por_espacio": {
@@ -1604,8 +1628,8 @@
       "calculos": {
         "instalacion": {
           "Baño norte | EJ-870": {
-            "cantidad": "8",
-            "estado": "cuenta",
+            "cantidad": "0",
+            "estado": "sin_cantidad",
             "unidad": "ml"
           },
           "Baño norte | IHD-01040": {
@@ -1885,8 +1909,8 @@
       "calculos": {
         "instalacion": {
           "Cocina norte | EJ-880": {
-            "cantidad": "16",
-            "estado": "cuenta",
+            "cantidad": "0",
+            "estado": "sin_cantidad",
             "unidad": "ml"
           },
           "Cocina norte | IGAS-01030": {
@@ -2278,8 +2302,8 @@
             "unidad": "pza"
           },
           "Sala | EJ-890": {
-            "cantidad": "2",
-            "estado": "cuenta",
+            "cantidad": "0",
+            "estado": "sin_cantidad",
             "unidad": "ml"
           },
           "Sala | IEC-01011": {
@@ -2446,6 +2470,91 @@
             "estado": "cuenta",
             "unidad": "pza"
           }
+        }
+      }
+    }
+  },
+  "16_zona_en_partida_general_con_dos_niveles": {
+    "actividades": {
+      "ACE-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "CAD-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "COL-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "EST-01510 | NIV-1 | General nivel 1": {
+        "cantidad_medida": "18",
+        "matrices": {
+          "EST-01510": {
+            "cantidad": "18",
+            "origen": "elemento"
+          }
+        }
+      },
+      "EST-01510 | NIV-2 | General nivel 2": {
+        "cantidad_medida": null,
+        "matrices": {}
+      },
+      "MUR-1 | NIV-1 | -": {
+        "cantidad_medida": null,
+        "matrices": {}
+      }
+    },
+    "calculos": {
+      "escaleras": {
+        "Escalera sin partida propia | EST-01510": {
+          "cantidad": "18",
+          "estado": "cuenta",
+          "unidad": "pza"
+        }
+      }
+    }
+  },
+  "17_trazo_con_enlace_directo_y_elemento": {
+    "con_enlace_y_elemento": {
+      "actividades": {
+        "H3-ELEMENTO | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "H3-ELEMENTO": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "H3-ENLACE | - | -": {
+          "cantidad_medida": "0",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_la_marca_de_elemento": {
+      "actividades": {
+        "H3-ELEMENTO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "H3-ENLACE | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {}
+        }
+      }
+    },
+    "solo_con_enlace": {
+      "actividades": {
+        "H3-ELEMENTO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "H3-ENLACE | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {}
         }
       }
     }
