@@ -634,7 +634,7 @@ async def test_zona_en_partida_general_con_dos_niveles(control: httpx.AsyncClien
     plano, z = await t_escalera._vacia(control, escenario)
     await t_escalera._calibrar(control, plano)
     est = await t_escalera._catalogo_de_la_escalera(escenario)
-    general_1 = await _rama_de_espacio(escenario, arbol, "General nivel 1", est, "pza")
+    await _rama_de_espacio(escenario, arbol, "General nivel 1", est, "pza")
     general_2 = await _rama_de_espacio(escenario, arbol, "General nivel 2", est, "pza")
     nivel_2 = str(uuid.uuid4())
     motor = create_async_engine(DATABASE_URL_ADMIN)
