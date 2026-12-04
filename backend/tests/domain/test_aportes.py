@@ -7,8 +7,11 @@ from uuid import uuid4
 
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
+    Candidata,
     FuenteDeAporte,
     aporte_de_enlace,
+    avisos_de_tomas_ambiguas,
+    conceptos_ambiguos,
     lo_medido,
     repartir_aportes,
     toma_para_actividad,
@@ -72,3 +75,26 @@ def test_lo_medido_distingue_las_matrices_con_trazos_de_los_enlaces_directos() -
     medido = lo_medido([{"actividad_id": a1, "matriz_concepto_id": m}, {"actividad_id": a2, "matriz_concepto_id": None}])
     assert medido.matrices_de(a1) == {m} and not medido.tiene_directos(a1)
     assert medido.tiene_directos(a2) and not medido.matrices_de(a2)
+
+
+def test_un_aporte_ambiguo_no_cuenta_y_el_aviso_sale_de_la_misma_decision_con_las_candidatas() -> None:
+    k, origen, a1, a2 = uuid4(), uuid4(), uuid4(), uuid4()
+    aporte = Aporte(
+        fuente=FuenteDeAporte.ELEMENTO, concepto_id=k, cantidad=D(2), unidad="pza", origen_id=origen, origen_nombre="Castillo K-9", concepto_clave="HAB-K9",
+    )
+    candidatas = {k: [Candidata(a1, "Nivel 1"), Candidata(a2, "Nivel 2")]}
+    reparto = repartir_aportes([aporte], set())
+    assert conceptos_ambiguos(reparto, candidatas) == {k}
+    (aviso,) = avisos_de_tomas_ambiguas([aporte], set(), candidatas)
+    assert aviso.mensaje == "Castillo K-9 (HAB-K9) no cuenta: el concepto está en Nivel 1 y Nivel 2; asígnale nivel o espacio."
+    assert [c.actividad_id for c in aviso.candidatas] == [a1, a2] and aviso.origen_id == origen
+
+
+def test_con_una_sola_actividad_o_con_nivel_no_hay_aviso() -> None:
+    k, n = uuid4(), uuid4()
+    sin_nivel = Aporte(fuente=FuenteDeAporte.ELEMENTO, concepto_id=k, cantidad=D(1), unidad="pza", origen_id=uuid4())
+    una = {k: [Candidata(uuid4(), "Nivel 1")]}
+    dos = {k: [Candidata(uuid4(), "Nivel 1"), Candidata(uuid4(), "Nivel 2")]}
+    assert avisos_de_tomas_ambiguas([sin_nivel], set(), una) == []
+    con_nivel = Aporte(fuente=FuenteDeAporte.ELEMENTO, concepto_id=k, cantidad=D(1), unidad="pza", origen_id=uuid4(), nivel_id=n)
+    assert avisos_de_tomas_ambiguas([con_nivel], set(), dos) == []

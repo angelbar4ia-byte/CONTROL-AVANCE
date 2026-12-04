@@ -23,7 +23,7 @@ from obractrl.application.casos_uso.cuantificar import (
     area_de_muro,
 )
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
-from obractrl.domain.cuantificacion.aportes import Aporte, FuenteDeAporte
+from obractrl.domain.cuantificacion.aportes import Aporte, AvisoDeToma, FuenteDeAporte
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
     sembrados_por_tipo,
@@ -171,6 +171,11 @@ class SincronizarTomas:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
 
+    async def avisos_de_la_obra(self, obra_id: UUID) -> list[AvisoDeToma]:
+        """Lo que NO cuenta por ambiguo (un elemento sin nivel ni espacio cuyo concepto está en varias actividades), dicho por el dominio con las actividades candidatas:
+        es la misma decisión con que `de_la_obra` decide no escribirlo."""
+        return await self._matrices.avisos_de_aportes(obra_id, await self.aportes_de_la_obra(obra_id), await self._partidas_de_espacio(obra_id))
+
     async def _partidas_de_espacio(self, obra_id: UUID) -> set[UUID]:
         """Las partidas del árbol que están dentro de un espacio (0143): lo que cae en ellas se escribe en ESA partida y no en todas las que tienen el concepto."""
         if self._parametrico is None:
@@ -208,6 +213,7 @@ class SincronizarTomas:
                         cantidad=Decimal(str(f["cantidad"])), unidad=f["unidad"], origen_id=UUID(str(f["elemento_id"])),
                         partida_id=partida.id if partida is not None else None, espacio_id=UUID(str(espacio_id)) if espacio_id is not None else None,
                         nivel_id=UUID(str(nivel_id)) if nivel_id is not None else None,
+                        origen_nombre=str(elementos[f["elemento_id"]]["nombre"]) if f["elemento_id"] in elementos else None, concepto_clave=str(f["clave"]),
                     )
                 )
         aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_plantillas(obra_id)])

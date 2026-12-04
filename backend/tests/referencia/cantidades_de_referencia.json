@@ -645,6 +645,15 @@
         "matrices": {}
       }
     },
+    "avisos_sin_nivel": {
+      "HAB-K9": {
+        "aviso": "Castillo K-9 (HAB-K9) no cuenta: el concepto está en NIV-1 y NIV-2; asígnale nivel o espacio.",
+        "candidatas": [
+          "NIV-1",
+          "NIV-2"
+        ]
+      }
+    },
     "con_cada_castillo_en_su_nivel": {
       "actividades": {
         "MAD-K9 | NIV-1 | -": {
@@ -665,6 +674,9 @@
             }
           }
         }
+      },
+      "avisos": {
+        "HAB-K9": null
       }
     },
     "nota": "regla H1: la toma se escribe solo donde cae; sin nivel ni partida y con dos actividades es ambigua y no cuenta"

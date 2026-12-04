@@ -25,12 +25,16 @@ from uuid import UUID
 
 __all__ = [
     "Aporte",
+    "AvisoDeToma",
+    "Candidata",
     "FuenteDeAporte",
     "LoMedido",
     "Reparto",
     "Toma",
     "aporte_de_enlace",
     "aporte_de_zona",
+    "avisos_de_tomas_ambiguas",
+    "conceptos_ambiguos",
     "lo_medido",
     "repartir_aportes",
     "toma_para_actividad",
@@ -76,6 +80,9 @@ class Aporte:
     espacio_id: UUID | None = None
     nivel_id: UUID | None = None
     vigente: bool = True
+    origen_nombre: str | None = None
+    """Cómo se llama lo que origina el aporte (el elemento), para los avisos."""
+    concepto_clave: str | None = None
 
 
 def aporte_de_enlace(
@@ -176,6 +183,62 @@ def repartir_aportes(aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) 
             continue
         _acumular(destino, a.concepto_id, a.cantidad, a.unidad)
     return reparto
+
+
+@dataclass(frozen=True)
+class Candidata:
+    """Una actividad que podría recibir un concepto, con cómo se llama (su nivel o su descripción) para decirlo en el aviso."""
+
+    actividad_id: UUID
+    etiqueta: str
+
+
+def conceptos_ambiguos(reparto: Reparto, candidatas: Mapping[UUID, Sequence[Candidata]]) -> set[UUID]:
+    """Los conceptos con aportes sin contexto (ni nivel, ni espacio, ni partida) que tienen MÁS de una actividad candidata: no se escriben en ninguna. Es la
+    misma decisión que toma `toma_para_actividad` con `unica`, así que lo que no se escribe y lo que se avisa nunca difieren."""
+    return {cid for cid in reparto.sin_contexto if len(candidatas.get(cid, ())) > 1}
+
+
+@dataclass(frozen=True)
+class AvisoDeToma:
+    """Un aporte que NO cuenta porque no se sabe en cuál de varias actividades escribirlo. Sale del dominio: la pantalla solo lo muestra."""
+
+    origen_id: UUID | None
+    concepto_id: UUID
+    mensaje: str
+    candidatas: tuple[Candidata, ...]
+
+
+def _lista(nombres: Sequence[str]) -> str:
+    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
+
+
+def avisos_de_tomas_ambiguas(
+    aportes: Sequence[Aporte], partidas_de_espacio: set[UUID], candidatas: Mapping[UUID, Sequence[Candidata]]
+) -> list[AvisoDeToma]:
+    """Un aviso por cada (origen, concepto) de los aportes sin contexto cuyo concepto es ambiguo (`conceptos_ambiguos`), en el orden en que se suman."""
+    reparto = repartir_aportes(aportes, partidas_de_espacio)
+    ambiguos = conceptos_ambiguos(reparto, candidatas)
+    vistos: set[tuple[UUID | None, UUID]] = set()
+    avisos: list[AvisoDeToma] = []
+    for a in aportes:
+        if a.concepto_id is None or a.unidad is None or a.concepto_id not in ambiguos or a.partida_id is not None or a.nivel_id is not None:
+            continue
+        if (a.origen_id, a.concepto_id) in vistos:
+            continue
+        vistos.add((a.origen_id, a.concepto_id))
+        cand = tuple(candidatas[a.concepto_id])
+        quien = a.origen_nombre or "Un elemento colocado"
+        clave = f" ({a.concepto_clave})" if a.concepto_clave else ""
+        avisos.append(
+            AvisoDeToma(
+                origen_id=a.origen_id,
+                concepto_id=a.concepto_id,
+                mensaje=f"{quien}{clave} no cuenta: el concepto está en {_lista([c.etiqueta for c in cand])}; asígnale nivel o espacio.",
+                candidatas=cand,
+            )
+        )
+    return avisos
 
 
 def toma_para_actividad(

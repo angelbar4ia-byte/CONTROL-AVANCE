@@ -412,7 +412,15 @@ class GestionarElementosParametricos:
         concepto y los materiales que toma (D-630)."""
         elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
         totales = {t["elemento_id"]: t for t in (await self.totales_del_plano(plano_id))["totales"]}
-        return filas_de_toma(elementos, totales, await self._elementos.de_todos_los_elementos())
+        filas = filas_de_toma(elementos, totales, await self._elementos.de_todos_los_elementos())
+        # Lo que no cuenta por ambiguo (sin nivel ni espacio y con varias actividades) sale del dominio como aviso con sus actividades candidatas.
+        obra_id = await self._elementos.obra_del_plano(plano_id)
+        avisos = {(a.origen_id, a.concepto_id): a for a in await self._sincronizador.avisos_de_la_obra(obra_id)} if self._sincronizador and obra_id else {}
+        for f in filas:
+            a = avisos.get((UUID(str(f["elemento_id"])), UUID(str(f["concepto_id"]))))
+            f["aviso"] = a.mensaje if a else None
+            f["actividades_candidatas"] = [{"actividad_id": c.actividad_id, "etiqueta": c.etiqueta} for c in a.candidatas] if a else []
+        return filas
 
     async def totales_del_plano(self, plano_id: UUID) -> dict[str, Any]:
         """Lo que llevan en total los elementos colocados en un plano: la receta de una muestra × lo que aporta cada trazo."""

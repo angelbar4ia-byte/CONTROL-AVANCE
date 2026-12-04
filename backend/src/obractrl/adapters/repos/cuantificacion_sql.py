@@ -31,7 +31,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
+    AvisoDeToma,
+    Candidata,
     LoMedido,
+    Reparto,
+    avisos_de_tomas_ambiguas,
+    conceptos_ambiguos,
     lo_medido,
     repartir_aportes,
     toma_para_actividad,
@@ -1838,22 +1843,9 @@ class RepositorioMatricesSQL:
         ).all()
         reparto = repartir_aportes(aportes, partidas_de_espacio).con_actividades({UUID(str(n)) for _, n, _ in actividades if n is not None})
         medido = await self._lo_medido(obra_id)
-        arboles: dict[UUID, dict[str, Any]] = {}
-        for actividad_id, _, _ in actividades:
-            arbol = await self.arbol_de_actividad(UUID(str(actividad_id)))
-            if arbol is not None:
-                arboles[UUID(str(actividad_id))] = arbol
+        arboles = await self._arboles_de(actividades)
         # Lo que no trae nivel, espacio ni partida solo se escribe si el concepto tiene UNA actividad que pueda recibirlo (H1: no se repite en cada una).
-        receptoras: dict[UUID, int] = {}
-        for actividad_id, nodo_id, _ in actividades:
-            arbol = arboles.get(UUID(str(actividad_id)))
-            if arbol is None or (nodo_id is not None and UUID(str(nodo_id)) in reparto.por_partida):
-                continue
-            posibles = {UUID(str(m["concepto_id"])) for m in arbol["matrices"] if UUID(str(m["concepto_id"])) in reparto.sin_contexto}
-            if arbol.get("concepto_id") is not None and UUID(str(arbol["concepto_id"])) in reparto.sin_contexto:
-                posibles.add(UUID(str(arbol["concepto_id"])))
-            for cid in posibles:
-                receptoras[cid] = receptoras.get(cid, 0) + 1
+        ambiguos = conceptos_ambiguos(reparto, await self._candidatas(obra_id, reparto, arboles))
         a_recalcular: list[UUID] = []
         for actividad_id, nodo_id, nivel_actividad in actividades:
             nodo = UUID(str(nodo_id)) if nodo_id is not None else None
@@ -1865,7 +1857,7 @@ class RepositorioMatricesSQL:
             conservadas: list[str] = []
             for m in arbol["matrices"]:
                 cid = UUID(str(m["concepto_id"]))
-                toma = toma_para_actividad(reparto, nodo, cid, nivel_id=nivel, unica=receptoras.get(cid, 0) <= 1)
+                toma = toma_para_actividad(reparto, nodo, cid, nivel_id=nivel, unica=cid not in ambiguos)
                 if toma is None or cid in con_trazos or not coincide_la_unidad(str(m["unidad"] or ""), toma[1]):
                     continue
                 await self.fijar_cantidad(actividad_id=UUID(str(actividad_id)), concepto_id=cid, cantidad=toma[0], origen="elemento")
@@ -1874,7 +1866,7 @@ class RepositorioMatricesSQL:
             # propio concepto como clave y solo vale mientras no tenga trazos directos (lo medido manda).
             propio = arbol.get("concepto_id")
             toma_propia = (
-                toma_para_actividad(reparto, nodo, UUID(str(propio)), nivel_id=nivel, unica=receptoras.get(UUID(str(propio)), 0) <= 1) if propio is not None else None
+                toma_para_actividad(reparto, nodo, UUID(str(propio)), nivel_id=nivel, unica=UUID(str(propio)) not in ambiguos) if propio is not None else None
             )
             if toma_propia is not None:
                 _, del_concepto = await self.unidades(UUID(str(actividad_id)), UUID(str(propio)))
@@ -1893,6 +1885,51 @@ class RepositorioMatricesSQL:
             if await self.la_que_cuenta(UUID(str(actividad_id))) is not None:
                 a_recalcular.append(UUID(str(actividad_id)))
         return a_recalcular
+
+    async def _arboles_de(self, actividades: Sequence[Any]) -> dict[UUID, dict[str, Any]]:
+        """El árbol de matrices de cada actividad (una consulta recursiva por actividad: se hace una vez por sincronización)."""
+        arboles: dict[UUID, dict[str, Any]] = {}
+        for fila in actividades:
+            arbol = await self.arbol_de_actividad(UUID(str(fila[0])))
+            if arbol is not None:
+                arboles[UUID(str(fila[0]))] = arbol
+        return arboles
+
+    async def _candidatas(self, obra_id: UUID, reparto: Reparto, arboles: dict[UUID, dict[str, Any]]) -> dict[UUID, list[Candidata]]:
+        """Para cada concepto con aportes sin contexto, las actividades que podrían recibirlo (las que lo tienen como matriz o como concepto propio y no están en la
+        partida de un espacio, que no recibe nada general), con su nivel o descripción para decirlo en el aviso."""
+        if not reparto.sin_contexto:
+            return {}
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select a.id, a.prototipo_nodo_id, coalesce(n.descripcion, a.descripcion, c.clave, '') as etiqueta "
+                    "from actividad a left join nivel n on n.id = a.nivel_id left join concepto c on c.id = a.concepto_id "
+                    "where a.obra_id = :o and a.concepto_id is not null order by n.orden nulls last, a.id"
+                ),
+                {"o": str(obra_id)},
+            )
+        ).all()
+        candidatas: dict[UUID, list[Candidata]] = {}
+        for actividad_id, nodo_id, etiqueta in filas:
+            arbol = arboles.get(UUID(str(actividad_id)))
+            if arbol is None or (nodo_id is not None and UUID(str(nodo_id)) in reparto.por_partida):
+                continue
+            posibles = {UUID(str(m["concepto_id"])) for m in arbol["matrices"] if UUID(str(m["concepto_id"])) in reparto.sin_contexto}
+            if arbol.get("concepto_id") is not None and UUID(str(arbol["concepto_id"])) in reparto.sin_contexto:
+                posibles.add(UUID(str(arbol["concepto_id"])))
+            for cid in sorted(posibles, key=str):
+                candidatas.setdefault(cid, []).append(Candidata(UUID(str(actividad_id)), str(etiqueta)))
+        return candidatas
+
+    async def avisos_de_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> list[AvisoDeToma]:
+        """Los aportes que `aplicar_aportes` NO escribe por ambiguos (sin nivel, espacio ni partida y con varias actividades candidatas), como avisos."""
+        actividades = (
+            await self._sesion.execute(text("select id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)})
+        ).all()
+        reparto = repartir_aportes(aportes, partidas_de_espacio)
+        candidatas = await self._candidatas(obra_id, reparto, await self._arboles_de(actividades))
+        return avisos_de_tomas_ambiguas(aportes, partidas_de_espacio, candidatas)
 
     async def _lo_medido(self, obra_id: UUID) -> LoMedido:
         """R1: las actividades y matrices de la obra que ya miden con enlaces vigentes (una consulta para toda la obra)."""

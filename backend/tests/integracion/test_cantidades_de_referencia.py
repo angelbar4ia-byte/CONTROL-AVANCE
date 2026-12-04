@@ -350,6 +350,11 @@ async def test_dos_niveles_con_la_misma_partida_general(control: httpx.AsyncClie
     for t in (trazos["punto"], trazos["punto2"]):
         assert (await control.put(f"{API}/trazos/{t}/elemento-parametrico", json={"elemento_id": k9})).status_code == 204
     observado = await ref.observar(control, escenario)
+    # Lo que no cuenta por ambiguo SÍ avisa en el reporte de lo colocado del plano, con las actividades candidatas (el aviso lo dice el dominio).
+    reporte = (await control.get(f"{API}/planos/{_plano}/elementos-parametricos/conceptos")).json()
+    avisos = {
+        f"{f['clave']}": {"aviso": f["aviso"], "candidatas": sorted(c["etiqueta"] for c in f["actividades_candidatas"])} for f in reporte
+    }
     # Cada castillo en su nivel (el nivel de un trazo es el que se le fija o el de la partida que ya mide): el castillo 1 en el nivel 1 y el 2 en el 2.
     motor = create_async_engine(DATABASE_URL_ADMIN)
     try:
@@ -364,7 +369,13 @@ async def test_dos_niveles_con_la_misma_partida_general(control: httpx.AsyncClie
         {
             "nota": "regla H1: la toma se escribe solo donde cae; sin nivel ni partida y con dos actividades es ambigua y no cuenta",
             **observado,
-            "con_cada_castillo_en_su_nivel": await ref.observar(control, escenario),
+            "avisos_sin_nivel": avisos,
+            "con_cada_castillo_en_su_nivel": {
+                **await ref.observar(control, escenario),
+                "avisos": {
+                    f["clave"]: f["aviso"] for f in (await control.get(f"{API}/planos/{_plano}/elementos-parametricos/conceptos")).json()
+                },
+            },
         },
     )
 

@@ -568,6 +568,10 @@ class RepositorioElementosParametricosSQL:
         ).scalars().all()
         return [str(f) for f in filas]
 
+    async def obra_del_plano(self, plano_id: UUID) -> UUID | None:
+        fila = (await self._sesion.execute(text("select obra_id from plano where id = :p"), {"p": str(plano_id)})).scalar_one_or_none()
+        return UUID(str(fila)) if fila else None
+
     async def obra_del_trazo(self, trazo_id: UUID) -> UUID | None:
         fila = (
             await self._sesion.execute(
