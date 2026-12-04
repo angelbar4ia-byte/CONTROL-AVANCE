@@ -1,0 +1,72 @@
+{
+  "01_trazo_simple_enlace_directo": {
+    "actividades": {
+      "TRZ-AREA | - | -": {
+        "cantidad_medida": "12",
+        "matrices": {}
+      },
+      "TRZ-CONT | - | -": {
+        "cantidad_medida": "3",
+        "matrices": {}
+      },
+      "TRZ-LIN | - | -": {
+        "cantidad_medida": "7",
+        "matrices": {}
+      },
+      "TRZ-MURO | - | -": {
+        "cantidad_medida": "82",
+        "matrices": {}
+      },
+      "TRZ-VOL | - | -": {
+        "cantidad_medida": "1.44",
+        "matrices": {}
+      }
+    }
+  },
+  "02_medicion_reutilizada_varias_asignaciones": {
+    "actividades": {
+      "MED-AREA | - | -": {
+        "cantidad_medida": "156",
+        "matrices": {}
+      },
+      "MED-AREA-B | - | -": {
+        "cantidad_medida": "16",
+        "matrices": {}
+      },
+      "MED-CONT | - | -": {
+        "cantidad_medida": "3",
+        "matrices": {}
+      },
+      "MED-LIN | - | -": {
+        "cantidad_medida": "15",
+        "matrices": {}
+      }
+    }
+  },
+  "03_vanos_que_restan": {
+    "con_puerta": {
+      "actividades": {
+        "VAN-MURO | - | -": {
+          "cantidad_medida": "48.22",
+          "matrices": {}
+        }
+      }
+    },
+    "con_puerta_y_ventana": {
+      "actividades": {
+        "VAN-MURO | - | -": {
+          "cantidad_medida": "45.34",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_vanos": {
+      "actividades": {
+        "VAN-MURO | - | -": {
+          "cantidad_medida": "52",
+          "matrices": {}
+        }
+      }
+    }
+  }
+}
