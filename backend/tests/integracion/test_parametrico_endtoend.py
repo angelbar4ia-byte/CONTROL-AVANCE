@@ -294,99 +294,21 @@ async def test_la_funcion_de_la_base_resuelve_como_el_dominio(costos: httpx.Asyn
     assert await vigente() == Decimal("2.9")
 
 
-# --- enlace de ranuras ----------------------------------------------------------------------------------------------------
+# --- sin enlace de ranuras (fase 1.3): el concepto vive en el elemento ---------------------------------------------------------
 
 
-async def test_el_listado_trae_las_capas_del_arbol_y_las_ranuras_de_plantilla(costos: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
-    r = await costos.get(f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura")
+async def test_las_capas_del_arbol_traen_los_niveles_y_las_etapas_de_la_obra(costos: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
+    r = await costos.get(f"/api/v1/obras/{escenario.obra_id}/capas-del-arbol")
     assert r.status_code == 200, r.text
     j = r.json()
-    assert j["enlaces"] == [] and j["partidas_del_arbol"] == 3
-    assert [c["clave"] for c in j["conceptos_del_arbol"]] == ["EST-02010", "EST-02011", "EST-10010"]
     assert {n["clave"] for n in j["niveles"]} == {"NIV-1", "NIV-3"} and {e["clave"] for e in j["etapas"]} == {"ECO-1", "ECO-2"}
-    assert j["ranuras_de_plantilla"][0]["ranura"] == "mamposteria:tabique_rojo"
-    assert {x["ranura"]: x["sugerido_clave"] for x in j["ranuras_de_plantilla"] if x["sugerido_clave"]} == {
-        "mamposteria:tabique_rojo": "EST-02010", "mamposteria:sillar_amarillo": "BAP-01010",  # block hueco y cantera rosa: sin concepto (por capturar)
-    }
+    assert (await residente.get(f"/api/v1/obras/{escenario.obra_id}/capas-del-arbol")).status_code == 200
 
 
-async def test_enlazar_con_la_partida_en_el_arbol_cuenta(costos: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
+async def test_el_enlace_de_ranuras_por_obra_ya_no_existe(costos: httpx.AsyncClient, escenario: Escenario) -> None:
     ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
-    r = await costos.put(
-        ruta,
-        json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "est-02010", "nivel_id": arbol["n_pb"], "etapa_id": arbol["e_alb"]},
-    )
-    assert r.status_code == 201, r.text
-    e = r.json()
-    assert (e["estado"], e["cuenta"], e["concepto_clave"], e["aviso"]) == ("enlazado", True, "EST-02010", None)
-    assert e["partida_id"] is not None and e["capa"]["nivel_id"] == arbol["n_pb"]
-    # El residente lo ve (de su obra) pero no lo cambia.
-    assert len((await residente.get(ruta)).json()["enlaces"]) == 1
-    assert (await residente.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010"})).status_code == 403
-    assert (await residente.delete(f"{ruta}/{e['id']}")).status_code == 403
-
-
-async def test_si_falta_la_partida_en_el_arbol_avisa_y_no_cuenta(costos: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
-    ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
-    # Un concepto del catálogo que el árbol no trae.
-    r = await costos.put(ruta, json={"ranura": "elemento:K-1:acero", "concepto_clave": "EST-10011"})
-    assert r.status_code == 201
-    e = r.json()
-    assert (e["estado"], e["cuenta"], e["partida_id"]) == ("falta_partida", False, None)
-    assert "EST-10011" in e["aviso"] and "no cuenta" in e["aviso"]
-    # El tabique existe en la planta baja, pero esta capa es la azotea: tampoco hay partida ahí.
-    r = await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010", "nivel_id": arbol["n_az"]})
-    assert r.json()["estado"] == "falta_partida"
-    res = await costos.get(f"{ruta}/resolver", params={"ranura": "elemento:K-1:acero", "nivel_id": arbol["n_pb"]})
-    assert res.status_code == 200 and res.json()["estado"] == "falta_partida" and res.json()["cuenta"] is False
-
-
-async def test_gana_la_capa_mas_especifica_y_resolver_dice_que_cuenta(costos: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
-    ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
-    await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010"})
-    await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02011", "nivel_id": arbol["n_az"]})
-    pb = (await costos.get(f"{ruta}/resolver", params={"ranura": "mamposteria:tabique_rojo", "nivel_id": arbol["n_pb"], "etapa_id": arbol["e_alb"]})).json()
-    assert (pb["estado"], pb["cuenta"], pb["concepto_clave"]) == ("enlazado", True, "EST-02010")
-    az = (await costos.get(f"{ruta}/resolver", params={"ranura": "mamposteria:tabique_rojo", "nivel_id": arbol["n_az"], "etapa_id": arbol["e_alb"]})).json()
-    assert (az["estado"], az["cuenta"], az["concepto_clave"]) == ("enlazado", True, "EST-02011")
-    # Una ranura sin enlace: la de un elemento conserva sus conceptos por defecto; la de plantilla no cuenta.
-    k = (await costos.get(f"{ruta}/resolver", params={"ranura": "elemento:K-2:acero"})).json()
-    assert (k["estado"], k["cuenta"], k["por_defecto"]) == ("sin_enlace", False, True)
-    a = (await costos.get(f"{ruta}/resolver", params={"ranura": "acabado:gris:exterior"})).json()
-    assert (a["estado"], a["por_defecto"]) == ("sin_enlace", False)
-
-
-async def test_enlazar_dos_veces_la_misma_capa_cambia_el_concepto(costos: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
-    ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
-    primero = await costos.put(ruta, json={"ranura": "elemento:K-1:acero", "concepto_clave": "EST-10011", "ubicacion": "barda"})
-    segundo = await costos.put(ruta, json={"ranura": "elemento:K-1:acero", "concepto_clave": "EST-10010", "ubicacion": "barda"})
-    assert primero.status_code == 201 and segundo.status_code == 200
-    assert segundo.json()["id"] == primero.json()["id"] and segundo.json()["concepto_clave"] == "EST-10010"
-    assert len((await costos.get(ruta)).json()["enlaces"]) == 1
-
-
-async def test_no_se_inventa_un_concepto_ni_una_ranura_ni_una_ubicacion(costos: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
-    ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
-    r = await costos.put(ruta, json={"ranura": "mamposteria:sillar_amarillo", "concepto_clave": "EJ-101"})
-    assert r.status_code == 422 and "EJ-101" in r.json()["detail"]
-    assert (await costos.put(ruta, json={"ranura": "algo raro", "concepto_clave": "EST-02010"})).status_code == 422
-    assert (await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010", "ubicacion": "azotea"})).status_code == 422
-    assert (await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010", "nivel_id": str(uuid.uuid4())})).status_code == 422
-    assert (await costos.get(ruta)).json()["enlaces"] == []
-
-
-async def test_quitar_un_enlace(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]) -> None:
-    ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
-    e = (await control.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010"})).json()
-    assert (await control.delete(f"{ruta}/{e['id']}")).status_code == 204
-    assert (await control.delete(f"{ruta}/{e['id']}")).status_code == 404
-    assert (await control.get(ruta)).json()["enlaces"] == []
-
-
-async def test_una_obra_ajena_da_404(costos: httpx.AsyncClient) -> None:
-    ruta = f"/api/v1/obras/{uuid.uuid4()}/enlaces-de-ranura"
     assert (await costos.get(ruta)).status_code == 404
-    assert (await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010"})).status_code == 404
+    assert (await costos.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "EST-02010"})).status_code in (404, 405)
 
 
 # --- F5: el nivel del contexto es un campo explícito (0141) -------------------------------------------------------------------
@@ -396,7 +318,7 @@ async def test_f5_el_nivel_del_contexto_es_un_campo_explicito_y_no_el_orden(
     costos: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]
 ) -> None:
     """El árbol de la prueba tiene niveles con orden 1 (planta baja) y 3 (azotea): un salto. Sin número explícito la azotea NO es el nivel 3."""
-    ruta = f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura"
+    ruta = f"/api/v1/obras/{escenario.obra_id}/capas-del-arbol"
 
     async def niveles() -> dict[str, tuple[int | None, int | None]]:
         return {n["clave"]: (n["numero_de_nivel"], n["numero_efectivo"]) for n in (await costos.get(ruta)).json()["niveles"]}

@@ -369,32 +369,6 @@ async def test_lo_que_paga_la_losa_de_cada_espacio_se_escribe_en_la_partida_de_e
     assert await _medido(control, escenario, de_b["actividad"]) == pytest.approx(2.5)
 
 
-# ── Enlace de ranura con capa de espacio ─────────────────────────────────────────────────────
-
-
-async def test_el_enlace_de_ranura_acepta_la_capa_de_espacio(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
-    recamara, bano = await _espacio(control, escenario.obra_id, "Recámara 1"), await _espacio(control, escenario.obra_id, "Baño")
-    ruta = f"{API}/obras/{escenario.obra_id}/enlaces-de-ranura"
-    r = await control.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "CAD-1"})
-    assert r.status_code == 201, r.text
-    assert r.json()["capa"]["espacio_id"] is None
-    r = await control.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "COL-1", "espacio_id": recamara["id"]})
-    assert r.status_code == 201 and r.json()["capa"]["espacio_id"] == recamara["id"], r.text
-    # La misma capa (ranura + espacio) cambia el concepto en vez de duplicar.
-    r = await control.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "ACE-1", "espacio_id": recamara["id"]})
-    assert r.status_code == 200 and r.json()["concepto_clave"] == "ACE-1"
-    listado = (await control.get(ruta)).json()
-    assert [e["id"] for e in listado["enlaces"]].__len__() == 2
-    assert [e["nombre"] for e in listado["espacios"]] == ["Recámara 1", "Baño"]
-    r = await control.put(ruta, json={"ranura": "mamposteria:tabique_rojo", "concepto_clave": "ACE-1", "espacio_id": str(uuid.uuid4())})
-    assert r.status_code == 422 and "espacio no existe" in r.text
-    # Lo que cuenta depende de dónde se mide: el enlace del espacio solo aplica ahí.
-    url = f"{ruta}/resolver"
-    en_recamara = (await control.get(url, params={"ranura": "mamposteria:tabique_rojo", "espacio_id": recamara["id"]})).json()
-    en_bano = (await control.get(url, params={"ranura": "mamposteria:tabique_rojo", "espacio_id": bano["id"]})).json()
-    assert (en_recamara["concepto_clave"], en_bano["concepto_clave"]) == ("ACE-1", "CAD-1")
-
-
 # ── El árbol propio de la obra ───────────────────────────────────────────────────────────────
 
 

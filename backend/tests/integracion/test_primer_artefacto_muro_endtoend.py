@@ -2,13 +2,13 @@
 correctos al presupuesto (F1 la semilla de K-1 y las cadenas, F2 la mampostería por material y nivel en medida Eje con los castillos restando, F3 rehacer
 las tomas y no contarlas dos veces entre niveles).
 
-El muro del ejemplo: 10 m × 3.00 m, puerta 0.90 × 2.10 y ventana 1.20 × 1.20, K-1 cada 3.00 m (⌈10 / 3⌉ + 1 = 5 piezas), y una cadena de cerramiento
-(CE-1) y una de desplante (CD-1) a todo el largo. Los números, a mano contra el catálogo:
+El muro del ejemplo: 10 m × 3.00 m, puerta 0.90 × 2.10 y ventana 1.20 × 1.20, K-1 cada 3.00 m (⌈10 / 3⌉ + 1 = 5 piezas), y una sola cadena, la intermedia
+(CE-1, a 2.30 m) a todo el largo: el muro de tabique no lleva desplante (CD-1, de la barda) ni cerramiento (D-659 §15). Los números, a mano contra el catálogo:
 
 - mampostería EST-02010: 10 × 3.00 − 0.90 × 2.10 − 1.20 × 1.20 = 30 − 1.89 − 1.44 = 26.67 m² (muro bruto de vanos) menos los castillos
   estimados que restan (5 × 0.15 × 3.00 = 2.25 m²) = **24.42 m²** (muro NETO);
 - K-1: 5 piezas → acero EST-10010 (escalón «hasta 4.00 m») × 5 y colado EST-02110 por metro: 5 × 3.00 = **15 ml**;
-- cadenas: **10 ml** de cada una (EST-02310 de cerramiento y BAP-01100 de desplante, valores propuestos por confirmar).
+- cadena intermedia: **10 ml** de EST-02310; sin BAP-01100 (el desplante es de la barda).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ SEMILLA = "/api/v1/semilla-de-confinado"
 PARTES = [{"nombre": "Cuerpo", "desde_m": "0", "hasta_m": "3", "rol": "cuerpo"}]
 CONCEPTOS = {
     "EST-02010": "m2", "EST-02011": "m2", "EST-10013": "pza", "EST-10012": "pza", "EST-10010": "pza", "EST-10011": "pza", "EST-02110": "ml",
-    "EST-02310": "ml", "BAP-01100": "ml",
+    "EST-02310": "ml", "EST-02320": "ml", "BAP-01100": "ml",
 }
 
 
@@ -181,7 +181,7 @@ async def test_el_muro_del_ejemplo_suma_sus_conceptos_correctos(control: httpx.A
     assert await _medido(control, escenario, a[(1, "EST-10010")]) == pytest.approx(5)
     assert await _medido(control, escenario, a[(1, "EST-02110")]) == pytest.approx(15)
     assert await _medido(control, escenario, a[(1, "EST-02310")]) == pytest.approx(10)
-    assert await _medido(control, escenario, a[(1, "BAP-01100")]) == pytest.approx(10)
+    assert not await _medido(control, escenario, a[(1, "BAP-01100")])  # el muro de tabique no lleva cadena de desplante
     # Lo del nivel 2 (mismo concepto, otra partida) no recibe nada: antes la toma general lo repetía en cada actividad con ese concepto.
     for clave in ("EST-10010", "EST-02110", "EST-02310", "BAP-01100"):
         assert not await _medido(control, escenario, a[(2, clave)]), clave
@@ -192,7 +192,73 @@ async def test_el_muro_del_ejemplo_suma_sus_conceptos_correctos(control: httpx.A
     assert Decimal(por_ref["K-1"]["piezas_contadas"]) == 5
     assert {(c["clave"], c["cuenta"]) for c in por_ref["K-1"]["conceptos"]} == {("EST-10010", True), ("EST-02110", True)}
     assert [(c["clave"], c["cuenta"], Decimal(c["cantidad"])) for c in por_ref["CE-1"]["conceptos"]] == [("EST-02310", True, Decimal(10))]
-    assert [(c["clave"], c["cuenta"], Decimal(c["cantidad"])) for c in por_ref["CD-1"]["conceptos"]] == [("BAP-01100", True, Decimal(10))]
+    assert "CD-1" not in por_ref
+
+
+async def test_el_tabique_no_admite_cadena_de_desplante(control: httpx.AsyncClient) -> None:
+    await control.post(SEMILLA)
+    r = await control.post(
+        PLANTILLAS,
+        json={"nombre": "Con desplante", "tipo": "confinado", "material": "tabique_rojo", "ubicacion": "interior", "partes": PARTES, "elementos": [{"ref": "CD-1"}]},
+    )
+    assert r.status_code == 422 and "desplante" in r.text
+
+
+async def _actividad_de_la_ce2(escenario: Escenario, presupuesto: dict[str, Any]) -> str:
+    """La CE2 (EST-02320) con su partida y su actividad en el nivel 1 (la fixture común no la trae, para no mover la prueba de referencia)."""
+    org, obra = str(escenario.org_id), str(escenario.obra_id)
+    nodo, actividad = str(uuid.uuid4()), str(uuid.uuid4())
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            concepto = (await c.execute(text("select id from concepto where org_id = :o and clave = 'EST-02320'"), {"o": org})).scalar_one()
+            padre = (await c.execute(text("select id from prototipo_nodo where prototipo_id = :p and nombre = 'Estructura-1'"), {"p": str(escenario.prototipo_id)})).scalar_one()
+            await c.execute(
+                text(
+                    "insert into prototipo_nodo (id, org_id, prototipo_id, parent_id, tipo, nombre, clave, concepto_id, orden) "
+                    "values (:i, :o, :p, :pa, 'concepto', 'EST-02320@1', 'EST-02320@1', :c, 0)"
+                ),
+                {"i": nodo, "o": org, "p": str(escenario.prototipo_id), "pa": padre, "c": concepto},
+            )
+            await c.execute(
+                text(
+                    "insert into actividad (id, org_id, obra_id, concepto_id, nivel_id, etapa_id, prototipo_nodo_id, cant_base, cant_programada, precio_unitario) "
+                    "values (:i, :o, :ob, :c, :n, :e, :nodo, 100, 100, 10)"
+                ),
+                {"i": actividad, "o": org, "ob": obra, "c": concepto, "n": presupuesto["nivel"][1], "e": presupuesto["etapa"], "nodo": nodo},
+            )
+    finally:
+        await motor.dispose()
+    return actividad
+
+
+async def test_un_vano_de_mas_de_2_m_pasa_la_cadena_a_ce2_hasta_los_castillos_y_entre_las_dos_suman_el_largo(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    a, n1 = presupuesto["a"], presupuesto["nivel"][1]
+    a = a | {(1, "EST-02320"): await _actividad_de_la_ce2(escenario, presupuesto)}
+    await control.post(SEMILLA)
+    plano = await _plano(control, escenario)
+    plantilla = await _plantilla_confinada(control, elementos=[{"ref": "K-1", "regla": "separacion", "sep_m": "3"}, {"ref": "CE-1"}, {"ref": "CE-2"}])
+    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1)
+    assert await _medido(control, escenario, a[(1, "EST-02310")]) == pytest.approx(10)  # sin vanos de más de 2.00 m, la CE1 lo cubre todo
+    assert not await _medido(control, escenario, a[(1, "EST-02320")])
+
+    # Una puerta de 2.00 m todavía la cubre la CE1 como dintel.
+    r = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "2.0", "alto_m": "2.1", "posicion_m": "5"})
+    assert r.status_code == 201, r.text
+    assert await _medido(control, escenario, a[(1, "EST-02310")]) == pytest.approx(10)
+    assert not await _medido(control, escenario, a[(1, "EST-02320")])
+
+    # Una ventana de 2.40 m (de 3.80 a 6.20) lleva CE2 hasta los castillos que la apoyan; la CE1 deja ese tramo.
+    r = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "V-01", "tipo": "ventana", "ancho_m": "2.4", "alto_m": "1.2", "antepecho_m": "0.9", "posicion_m": "5"})
+    assert r.status_code == 201, r.text
+    ce1, ce2 = await _medido(control, escenario, a[(1, "EST-02310")]), await _medido(control, escenario, a[(1, "EST-02320")])
+    assert ce1 is not None and ce2 is not None
+    assert ce2 >= 2.4 and ce1 + ce2 == pytest.approx(10)
+    informe = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/colocacion")).json()
+    por_ref = {e["ref"]: e for e in informe["elementos"]}
+    assert [(c["clave"], Decimal(c["cantidad"])) for c in por_ref["CE-2"]["conceptos"]] == [("EST-02320", Decimal(str(ce2)))]
 
 
 async def test_la_mampostería_la_decide_el_artefacto_por_material_y_nivel_y_no_pisa_lo_que_el_muro_ya_trae(
