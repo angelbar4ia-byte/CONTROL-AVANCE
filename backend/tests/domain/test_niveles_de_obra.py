@@ -105,6 +105,10 @@ def test_la_azotea_no_captura_numero_porque_es_siempre_la_ultima_planta_mas_uno(
     assert numero_de_azotea([1, 2]) == 3
 
 
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [("cota_piso_m", "101"), ("cota_piso_m", "-31"), ("altura_entrepiso_m", "0"), ("altura_entrepiso_m", "31"), ("espesor_losa_m", "0"), ("espesor_losa_m", "3.5"), ("cota_piso_m", "abc")],
+)
 def test_las_cotas_fuera_de_rango_no_valen(campo: str, valor: str) -> None:
     with pytest.raises(ErrorDeNivelDeObra):
         validar_nivel_de_obra(tipo="planta", numero_de_nivel=1, **{campo: valor})
