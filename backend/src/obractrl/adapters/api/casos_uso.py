@@ -106,6 +106,7 @@ from obractrl.adapters.repos.matriz_de_losa_sql import RepositorioElementosDeLos
 from obractrl.adapters.repos.muro_de_concreto_de_zona_sql import (
     RepositorioMurosDeConcretoDeZonaSQL,
 )
+from obractrl.adapters.repos.niveles_de_obra_sql import RepositorioNivelesDeObraSQL
 from obractrl.adapters.repos.niveles_etapas_sql import RepositorioNivelesEtapasSQL
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.organizacion_sql import RepositorioOrganizacionSQL
@@ -405,6 +406,7 @@ from obractrl.application.casos_uso.muro_de_concreto_de_zona import (
     GestionarMurosDeConcreto,
     GestionarPropuestasDeMuroDeConcreto,
 )
+from obractrl.application.casos_uso.niveles_de_obra import GestionarNivelesDeObra
 from obractrl.application.casos_uso.notificar_estimacion import (
     NotificarEstimacionValidada,
 )
@@ -597,6 +599,7 @@ __all__ = [
     "GestionarMatrizDeLosaDep",
     "GestionarMedicionesDep",
     "GestionarMurosDeConcretoDep",
+    "GestionarNivelesDeObraDep",
     "GestionarNumeroDeNivelDep",
     "GestionarPlantillasDeMuroDep",
     "GestionarPropuestasDeBastonDep",
@@ -1446,6 +1449,12 @@ def obtener_gestionar_matriz_de_losa(sesion: SesionRLS) -> GestionarMatrizDeLosa
     return _matriz_de_losa(sesion, _sincronizador_de_tomas(sesion))
 
 
+def obtener_gestionar_niveles_de_obra(sesion: SesionRLS) -> GestionarNivelesDeObra:
+    return GestionarNivelesDeObra(
+        niveles=RepositorioNivelesDeObraSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
+
+
 def obtener_gestionar_espacios(sesion: SesionRLS) -> GestionarEspacios:
     return GestionarEspacios(
         espacios=RepositorioEspaciosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
@@ -1890,6 +1899,7 @@ GestionarPropuestasDeMuroDeConcretoDep = Annotated[
 ]
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
+GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]
 HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]
 ConsultarFachadaPorBandasDep = Annotated[ConsultarFachadaPorBandas, Depends(obtener_consultar_fachada_por_bandas)]
