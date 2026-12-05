@@ -1,13 +1,13 @@
 -- ============================================================
--- ObraCtrl · Paramétrico: drivers y enlace de ranuras (migración 0134, Ola 4B)
+-- ObraCtrl · Paramétrico: drivers (migración 0134, Ola 4B; el enlace de ranuras se retiró en la 0158)
 --
 -- Lo que se prueba:
---   1. Control de obra escribe drivers (globales y de obra); Costos solo los PROPONE (0141: no escribe `driver_valor`) y enlaza ranuras; el
+--   1. Control de obra escribe drivers (globales y de obra); Costos solo los PROPONE (0141: no escribe `driver_valor`); el
 --      residente los ve (los de SU obra) y no escribe.
---   2. Un residente no ve los ajustes ni los enlaces de la obra de otro; otra organización no ve nada ni escribe a nombre de la primera.
+--   2. Un residente no ve los ajustes de la obra de otro; otra organización no ve nada ni escribe a nombre de la primera.
 --   3. Un solo global por driver, un solo ajuste por obra y driver, y la forma de cada nivel (global con modo, obra sin modo).
 --   4. `app.driver_numerico`: fijo ignora el ajuste de obra; ajustable lo usa; sin fila vale el valor de partida.
---   5. Una sola capa por ranura y obra; la ranura y la ubicación tienen forma válida.
+--   5. La tabla `enlace_ranura` ya no existe (0158).
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_parametrico.sql
 -- ============================================================
 
@@ -170,57 +170,7 @@ select pg_temp.esperar_valor('sin fila vale el valor de partida', app.driver_num
 delete from driver_valor where nivel = 'obra' and obra_id = 'a3000000-0000-0000-0000-000000000001' and clave = 'altura_estandar';
 select pg_temp.esperar_valor('quitado el ajuste, vale el global', app.driver_numerico('a3000000-0000-0000-0000-000000000001', 'altura_estandar', 3), 3.2);
 
--- 5 · Enlace de ranuras
-select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000003', 'costos');
-insert into enlace_ranura (org_id, obra_id, ranura, concepto_id) values
-  ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'mamposteria:tabique_rojo', 'c1000000-0000-0000-0000-000000000001'),
-  ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'elemento:K-1:acero', 'c1000000-0000-0000-0000-000000000001');
-insert into enlace_ranura (org_id, obra_id, ranura, ubicacion, concepto_id) values
-  ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'elemento:K-1:acero', 'barda', 'c1000000-0000-0000-0000-000000000001');
-select pg_temp.esperar('Costos enlaza ranuras', count(*), 3) from enlace_ranura;
-do $$
-begin
-  insert into enlace_ranura (org_id, obra_id, ranura, concepto_id) values
-    ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'elemento:K-1:acero', 'c1000000-0000-0000-0000-000000000001');
-  raise exception 'FALLA [dos enlaces de la misma capa]';
-exception when unique_violation then
-  raise notice 'OK  [una sola capa por ranura y obra]';
-end $$;
-do $$
-begin
-  insert into enlace_ranura (org_id, obra_id, ranura, concepto_id) values
-    ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'cualquier cosa', 'c1000000-0000-0000-0000-000000000001');
-  raise exception 'FALLA [una ranura sin forma]';
-exception when check_violation then
-  raise notice 'OK  [la ranura tiene forma válida]';
-end $$;
-do $$
-begin
-  insert into enlace_ranura (org_id, obra_id, ranura, ubicacion, concepto_id) values
-    ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'mamposteria:tabique_rojo', 'azotea', 'c1000000-0000-0000-0000-000000000001');
-  raise exception 'FALLA [una ubicación inventada]';
-exception when check_violation then
-  raise notice 'OK  [la ubicación es una de las conocidas]';
-end $$;
-select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000002', 'residente');
-select pg_temp.esperar('el residente de F2 no ve los enlaces de F1', count(*), 0) from enlace_ranura;
-do $$
-begin
-  insert into enlace_ranura (org_id, obra_id, ranura, concepto_id) values
-    ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000003', 'mamposteria:tabique_rojo', 'c1000000-0000-0000-0000-000000000001');
-  raise exception 'FALLA [el residente enlazó una ranura]';
-exception when insufficient_privilege then
-  raise notice 'OK  [el residente no enlaza ranuras]';
-end $$;
-select pg_temp.como('22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-000000000004', 'control_obra');
-select pg_temp.esperar('Beta no ve los enlaces de Alfa', count(*), 0) from enlace_ranura;
-do $$
-begin
-  insert into enlace_ranura (org_id, obra_id, ranura, concepto_id) values
-    ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'mamposteria:block_hueco', 'c1000000-0000-0000-0000-000000000001');
-  raise exception 'FALLA [Beta enlazó a nombre de Alfa]';
-exception when insufficient_privilege then
-  raise notice 'OK  [Beta no enlaza a nombre de Alfa]';
-end $$;
+-- 5 · El enlace de ranuras se retiró (0158): el concepto vive en el elemento, ya no hay un enlace por obra que mande sobre él
+select pg_temp.esperar('La tabla enlace_ranura ya no existe (el concepto vive en el elemento)', count(*), 0) from pg_tables where schemaname = 'public' and tablename = 'enlace_ranura';
 
 rollback;

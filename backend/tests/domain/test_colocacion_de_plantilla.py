@@ -20,7 +20,7 @@ from obractrl.domain.cuantificacion.conceptos_de_elemento import (
     ConceptoDeElemento,
     Contexto,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Capa, EnlaceDeRanura, Partida
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 
 D = Decimal
 
@@ -130,10 +130,10 @@ def _partidas(*, falta: tuple[object, ...] = ()) -> list[Partida]:
     return [Partida(id=uuid4(), concepto_id=c, nivel_id=n, etapa_id=ETAPA, nombre=str(c)) for c, n in todas if c not in falta]  # type: ignore[arg-type]
 
 
-def _resolver(nivel: int, alto: str, *, partidas: list[Partida], enlaces: list[EnlaceDeRanura] | None = None, nivel_id: object = N1):
+def _resolver(nivel: int, alto: str, *, partidas: list[Partida], nivel_id: object = N1):
     return conceptos_de_instancia(
-        CONCEPTOS, ref="K-1", nivel=nivel, ubicacion=None, alto_m=D(alto), piezas=3, enlaces=enlaces or [], partidas=partidas,
-        nivel_id=nivel_id, etapa_id=ETAPA, unidades={},  # type: ignore[arg-type]
+        CONCEPTOS, nivel=nivel, ubicacion=None, alto_m=D(alto), piezas=3, partidas=partidas,
+        nivel_id=nivel_id, etapa_id=ETAPA,  # type: ignore[arg-type]
     )
 
 
@@ -163,29 +163,16 @@ def test_si_falta_la_partida_en_el_arbol_avisa_y_no_cuenta() -> None:
 def test_un_concepto_propuesto_no_cuenta() -> None:
     nuevo = _c("EST-NUEVO", None, {"concreto": True, "cimbra": True}, unidad="ml")
     cs, _ = conceptos_de_instancia(
-        [nuevo], ref="K-1", nivel=1, ubicacion=None, alto_m=D(3), piezas=2, enlaces=[], partidas=_partidas(),
-        nivel_id=N1, etapa_id=ETAPA, unidades={},
+        [nuevo], nivel=1, ubicacion=None, alto_m=D(3), piezas=2, partidas=_partidas(),
+        nivel_id=N1, etapa_id=ETAPA,
     )
     assert [(c.estado, c.cuenta) for c in cs] == [("propuesto", False)]
 
 
-def test_un_enlace_de_ranura_manda_sobre_el_concepto_del_contexto() -> None:
-    otro = uuid4()
-    enlace = EnlaceDeRanura(id=uuid4(), ranura="elemento:K-1:colado", capa=Capa(nivel_id=N1), concepto_id=otro, concepto_clave="OTRO-1")
-    partidas = [*_partidas(), Partida(id=uuid4(), concepto_id=otro, nivel_id=N1, etapa_id=ETAPA, nombre="otro")]
-    cs, _ = conceptos_de_instancia(
-        CONCEPTOS, ref="K-1", nivel=1, ubicacion=None, alto_m=D(3), piezas=3, enlaces=[enlace], partidas=partidas,
-        nivel_id=N1, etapa_id=ETAPA, unidades={otro: "pza"},
-    )
-    colado = next(c for c in cs if c.ranura == "colado")
-    assert (colado.clave, colado.origen, colado.unidad, colado.cantidad, colado.cuenta) == ("OTRO-1", "ranura", "pza", D(3), True)
-    # Si el concepto del enlace no está en el árbol: avisa y no cuenta (4B).
-    cs2, avisos = conceptos_de_instancia(
-        CONCEPTOS, ref="K-1", nivel=1, ubicacion=None, alto_m=D(3), piezas=3, enlaces=[enlace], partidas=_partidas(),
-        nivel_id=N1, etapa_id=ETAPA, unidades={otro: "pza"},
-    )
-    assert next(c for c in cs2 if c.ranura == "colado").estado == "falta_partida"
-    assert any("OTRO-1" in a for a in avisos)
+def test_el_concepto_lo_trae_el_elemento_y_ya_no_hay_otro_origen() -> None:
+    """Fase 1.3: no hay enlace por obra que mande sobre el concepto del elemento; todo lo colocado nace del contexto del elemento."""
+    cs, _ = _resolver(1, "3.00", partidas=_partidas())
+    assert {c.origen for c in cs} == {"contexto"}
 
 
 def test_la_separacion_propia_manda_sobre_el_driver_y_sin_ella_el_castillo_estimado_usa_el_driver() -> None:
@@ -302,13 +289,13 @@ def test_una_cadena_alimenta_conceptos_en_ml_con_los_metros_del_muro_y_no_en_pza
     ]
     partidas = [Partida(id=uuid4(), concepto_id=cadena_c, nivel_id=nivel, etapa_id=etapa, nombre="CAD-1")]
     ok, _ = conceptos_de_instancia(
-        conceptos, ref="CE-1", nivel=1, ubicacion=None, alto_m=None, piezas=1, metros=D("10"), enlaces=[], partidas=partidas,
-        nivel_id=nivel, etapa_id=etapa, unidades={},
+        conceptos, nivel=1, ubicacion=None, alto_m=None, piezas=1, metros=D("10"), partidas=partidas,
+        nivel_id=nivel, etapa_id=etapa,
     )
     (c,) = ok
     assert (c.clave, c.unidad, c.cantidad, c.cuenta, c.estado) == ("CAD-1", "ml", D(10), True, "cuenta")
     en_pza = [ConceptoDeElemento(id=uuid4(), clave="CAD-P", descripcion="", unidad="pza", toma={"concreto": True}, contexto=Contexto(), alto_hasta_m=None, estado="autorizado", concepto_id=pieza_c)]
     malo, _ = conceptos_de_instancia(
-        en_pza, ref="CE-1", nivel=1, ubicacion=None, alto_m=None, piezas=1, metros=D("10"), enlaces=[], partidas=[], nivel_id=nivel, etapa_id=etapa, unidades={},
+        en_pza, nivel=1, ubicacion=None, alto_m=None, piezas=1, metros=D("10"), partidas=[], nivel_id=nivel, etapa_id=etapa,
     )
     assert (malo[0].cuenta, malo[0].estado) == (False, "unidad_no_admitida") and "cadena" in (malo[0].aviso or "")

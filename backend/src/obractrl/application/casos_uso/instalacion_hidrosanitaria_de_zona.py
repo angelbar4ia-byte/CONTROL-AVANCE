@@ -34,7 +34,6 @@ from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion import instalacion_hidrosanitaria
 from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_zona
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.escala import sin_cantidad_por_falta_de_escala
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
@@ -43,6 +42,7 @@ from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     EntradaDeSalida,
     ErrorDeInstalacion,
 )
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["GestionarInstalacionesHidrosanitarias", "GestionarPropuestasDeInstalacion", "InstalacionNoEncontrada", "TomasDeInstalaciones"]

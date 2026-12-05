@@ -8,16 +8,6 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
-    Capa,
-    Contexto,
-    EnlaceDeRanura,
-    Partida,
-    elegir_enlace,
-    partida_en_capa,
-    puntaje_de_la_capa,
-    resolver_ranura,
-)
 from obractrl.domain.cuantificacion.espacios import (
     TIPOS_DE_ESPACIO,
     ErrorDeEspacio,
@@ -33,6 +23,11 @@ from obractrl.domain.cuantificacion.matriz_de_losa import (
     EntradaMatrizDeLosa,
     LosaDeEntrada,
     calcular_matriz_de_losa,
+)
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    Contexto,
+    Partida,
+    partida_en_capa,
 )
 
 D = Decimal
@@ -118,24 +113,7 @@ def test_la_asignacion_de_un_muro_se_valida() -> None:
             validar_asignacion_de_muro(espacio_id=RECAMARA, comparte_id=BANO, reparto_pct=pct)
 
 
-# ── La capa «espacio» en el enlace de ranuras y en la partida ───────────────────────────────────────────
-
-
-def test_la_capa_de_espacio_pesa_entre_la_ubicacion_y_la_etapa() -> None:
-    ctx = Contexto(NIVEL, uuid4(), "interior", RECAMARA)
-    assert puntaje_de_la_capa(Capa(espacio_id=RECAMARA), ctx) == 5
-    assert puntaje_de_la_capa(Capa(espacio_id=BANO), ctx) is None
-    assert puntaje_de_la_capa(Capa(espacio_id=RECAMARA), Contexto(NIVEL)) is None
-    sumas = puntaje_de_la_capa(Capa(nivel_id=NIVEL, etapa_id=ctx.etapa_id), ctx)
-    assert sumas == 3 < 5 < 10 == puntaje_de_la_capa(Capa(ubicacion="interior"), ctx)
-
-
-def test_el_enlace_del_espacio_gana_al_general_y_el_de_otro_espacio_no_aplica() -> None:
-    general = EnlaceDeRanura(uuid4(), "mamposteria:tabique_rojo", Capa(), C_TABIQUE, "EST-02010")
-    de_recamara = EnlaceDeRanura(uuid4(), "mamposteria:tabique_rojo", Capa(espacio_id=RECAMARA), C_LOSA, "EST-XXXXX")
-    assert elegir_enlace([general, de_recamara], "mamposteria:tabique_rojo", Contexto(espacio_id=RECAMARA)) is de_recamara
-    assert elegir_enlace([general, de_recamara], "mamposteria:tabique_rojo", Contexto(espacio_id=BANO)) is general
-    assert elegir_enlace([general, de_recamara], "mamposteria:tabique_rojo", Contexto()) is general
+# ── La capa «espacio» en la partida ───────────────────────────────────────────────────────────────────
 
 
 def test_la_partida_del_espacio_gana_a_la_general_y_la_de_otro_espacio_nunca_cuenta() -> None:
@@ -148,18 +126,10 @@ def test_la_partida_del_espacio_gana_a_la_general_y_la_de_otro_espacio_nunca_cue
     assert partida_en_capa(todas, C_TABIQUE, Contexto()) is general
 
 
-def test_sin_partida_general_lo_que_no_tiene_espacio_no_cuenta_y_el_aviso_lo_dice() -> None:
+def test_sin_partida_general_lo_que_no_tiene_espacio_no_cuenta() -> None:
     solo_en_recamara = [_partida(C_TABIQUE, RECAMARA)]
     assert partida_en_capa(solo_en_recamara, C_TABIQUE, Contexto()) is None
     assert partida_en_capa(solo_en_recamara, C_TABIQUE, Contexto(espacio_id=BANO)) is None
-    enlace = EnlaceDeRanura(uuid4(), "mamposteria:tabique_rojo", Capa(), C_TABIQUE, "EST-02010")
-    r_sin = resolver_ranura([enlace], solo_en_recamara, "mamposteria:tabique_rojo", Contexto())
-    assert (r_sin.estado, r_sin.cuenta) == ("falta_partida", False)
-    assert r_sin.aviso is not None and "asigna lo que se mide a uno de ellos" in r_sin.aviso
-    r_otro = resolver_ranura([enlace], solo_en_recamara, "mamposteria:tabique_rojo", Contexto(espacio_id=BANO))
-    assert r_otro.aviso is not None and "otros espacios" in r_otro.aviso
-    r_ok = resolver_ranura([enlace], solo_en_recamara, "mamposteria:tabique_rojo", Contexto(espacio_id=RECAMARA))
-    assert (r_ok.estado, r_ok.cuenta, r_ok.partida) == ("enlazado", True, solo_en_recamara[0])
 
 
 def test_sin_espacios_en_el_arbol_todo_se_comporta_como_siempre() -> None:

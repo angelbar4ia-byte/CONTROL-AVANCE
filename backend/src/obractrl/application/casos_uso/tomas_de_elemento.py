@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
+    ancho_de_castillo,
     conceptos_de_lo_colocado,
 )
 from obractrl.application.casos_uso.cuantificar import (
@@ -24,6 +25,7 @@ from obractrl.application.casos_uso.cuantificar import (
 )
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
 from obractrl.domain.cuantificacion.aportes import Aporte, AvisoDeToma, FuenteDeAporte
+from obractrl.domain.cuantificacion.cadenas_del_muro import vanos_de_muro
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
     sembrados_por_tipo,
@@ -35,7 +37,7 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
     receta,
     toma_por_unidad,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Contexto, partida_en_capa
+from obractrl.domain.cuantificacion.partidas_de_obra import Contexto, partida_en_capa
 from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
     TipoNodoCuantificacion,
@@ -253,16 +255,19 @@ class SincronizarTomas:
                 largo = await self._trazos.largo_del_eje(f["trazo_id"])
                 altura = await altura_del_muro(self._trazos, f["trazo_id"])
                 neta = (await area_de_muro(self._trazos, f["trazo_id"], largo, altura))[2]
+                vanos_guardados = await self._trazos.vanos_de_trazo(f["trazo_id"])
+                aberturas, apoyos = vanos_de_muro(vanos_guardados)
                 colocacion = colocar_plantilla(
-                    elementos, largo_m=largo, altura_m=altura, anchos_m={}, separacion_m=separacion.valor if separacion is not None else None,
-                    area_m2=neta,
-                    sembrados=sembrados_por_tipo(await self._trazos.vanos_de_trazo(f["trazo_id"]), f["elementos"] or []),
+                    elementos, largo_m=largo, altura_m=altura,
+                    anchos_m={str(e["ref"]): ancho_de_castillo(catalogo[str(e["ref"])]) for e in f["elementos"] or [] if e.get("clase") == "castillo" and str(e.get("ref")) in catalogo},
+                    separacion_m=separacion.valor if separacion is not None else None, area_m2=neta,
+                    sembrados=sembrados_por_tipo(vanos_guardados, f["elementos"] or []), vanos=aberturas, apoyos_m=apoyos,
                 )
             except ErrorDeCuantificacion:
                 continue
             for i in colocacion.instancias:
                 el = catalogo.get(i.ref)
-                if el is None or (i.clase == "castillo" and i.piezas_exactas <= 0):
+                if el is None or (i.clase == "castillo" and i.piezas_exactas <= 0) or (i.clase == "cadena" and i.metros <= 0):
                     continue
                 grupos.append(
                     {
@@ -282,7 +287,7 @@ class SincronizarTomas:
 
     async def _tomas_de_castillos_colocados(self, obra_id: UUID) -> list[Aporte]:
         """Lo que toman los conceptos de los castillos colocados desde la plantilla de un muro (0135): por cada muro y alto, el concepto lo
-        eligen el nivel, la ubicación y el alto (2A) y la ranura enlazada en el Paramétrico (4B). Si la partida no está en el árbol de la
+        eligen el nivel, la ubicación y el alto (2A) entre los conceptos del elemento. Si la partida no está en el árbol de la
         obra, avisa (en el reporte de lo colocado) y no cuenta. Sin castillos colocados no hay nada."""
         if self._parametrico is None:
             return []

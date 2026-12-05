@@ -414,7 +414,6 @@ from obractrl.application.casos_uso.notificar_reprogramacion import (
 )
 from obractrl.application.casos_uso.parametrico import (
     GestionarDrivers,
-    GestionarEnlacesDeRanura,
     GestionarNumeroDeNivel,
 )
 from obractrl.application.casos_uso.plantillas_de_muro import GestionarPlantillasDeMuro
@@ -585,8 +584,7 @@ __all__ = [
     "GestionarElementosDep",
     "GestionarElementosParametricosDep",
     "GestionarEnlacesDeHojaDep",
-    "GestionarEnlacesDeRanuraDep",
-    "GestionarEscalerasDep",
+        "GestionarEscalerasDep",
     "GestionarEspaciosDePrototipoDep",
     "GestionarEspaciosDep",
     "GestionarInstalacionesDeGasDep",
@@ -1154,7 +1152,6 @@ def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElem
 def _mamposteria_del_muro(sesion: SesionRLS) -> MamposteriaDelMuro:
     return MamposteriaDelMuro(
         elementos=RepositorioElementosParametricosSQL(sesion),
-        parametrico=RepositorioParametricoSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         actividades=RepositorioActividadesSQL(sesion),
@@ -1575,10 +1572,6 @@ async def obtener_drivers_de_obra(request: Request) -> DriversDeObraPerezosos:
     return DriversDeObraPerezosos(request)
 
 
-def obtener_gestionar_enlaces_de_ranura(sesion: SesionRLS) -> GestionarEnlacesDeRanura:
-    return GestionarEnlacesDeRanura(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
-
-
 def obtener_gestionar_elementos(sesion: SesionRLS, ctx: ContextoActual) -> GestionarElementos:
     return GestionarElementos(
         elementos=RepositorioElementosSQL(sesion),
@@ -1856,7 +1849,6 @@ GestionarCorreccionesDeCatalogoDep = Annotated[
 GestionarNumeroDeNivelDep = Annotated[GestionarNumeroDeNivel, Depends(obtener_gestionar_numero_de_nivel)]
 GestionarDriversDep = Annotated[GestionarDrivers, Depends(obtener_gestionar_drivers)]
 DriversDeObraDep = Annotated[DriversDeObraPerezosos, Depends(obtener_drivers_de_obra)]
-GestionarEnlacesDeRanuraDep = Annotated[GestionarEnlacesDeRanura, Depends(obtener_gestionar_enlaces_de_ranura)]
 GestionarConceptosDeElementoDep = Annotated[
     GestionarConceptosDeElemento, Depends(obtener_gestionar_conceptos_de_elemento)
 ]

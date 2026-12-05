@@ -21,6 +21,7 @@ from typing import Any
 from uuid import UUID
 
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
+    ancho_de_castillo,
     conceptos_de_lo_colocado,
     nivel_para_conceptos,
 )
@@ -32,6 +33,7 @@ from obractrl.application.casos_uso.cuantificar import (
 )
 from obractrl.application.casos_uso.parametrico import vigentes_de_obra
 from obractrl.application.casos_uso.plantillas_de_muro import PlantillaNoEncontrada
+from obractrl.domain.cuantificacion.cadenas_del_muro import vanos_de_muro
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     Colocacion,
     ConceptoColocado,
@@ -39,7 +41,6 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     piezas_en_texto,
     sembrados_por_tipo,
 )
-from obractrl.domain.cuantificacion.elementos_parametricos import normalizar_parametros
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
@@ -78,6 +79,15 @@ class ColocarElementosDeMuro(GestionarVanos):
         """Las piezas de castillo ya sembradas en el muro, por tipo K: el confinado las descuenta de las que estima (no se cuentan dos veces)."""
         return sembrados_por_tipo(await self._trazos.vanos_de_trazo(trazo_id), (plantilla["elementos"] or []) if plantilla else [])
 
+    @staticmethod
+    def _anchos(elementos: list[dict[str, Any]], catalogo: dict[str, dict[str, Any]]) -> dict[str, Decimal]:
+        """Lo que ocupa cada castillo de la plantilla a lo largo del muro, por clave del elemento."""
+        return {
+            str(e["ref"]): ancho_de_castillo(catalogo[str(e["ref"])])
+            for e in elementos
+            if e.get("clase") == "castillo" and str(e.get("ref")) in catalogo
+        }
+
     async def _plan(self, trazo_id: UUID) -> tuple[dict[str, Any], dict[str, Any], Colocacion, dict[str, dict[str, Any]]]:
         """(plantilla, contexto del trazo, lo que coloca la plantilla en este muro, los elementos por clave). Levanta 404 o 422."""
         if await self._trazos.obtener(trazo_id) is None:
@@ -89,14 +99,10 @@ class ColocarElementosDeMuro(GestionarVanos):
             raise ErrorDeCuantificacion("Este muro no tiene plantilla: elige una en su detalle para colocar sus elementos.")
         contexto = await self._elementos.contexto_de_trazo(trazo_id) or {}
         catalogo = {e["clave"]: e for e in await self._elementos.listar()}
-        anchos: dict[str, Decimal] = {}
-        for e in plantilla["elementos"] or []:
-            el = catalogo.get(str(e.get("ref")))
-            if e.get("clase") == "castillo" and el is not None:
-                p = normalizar_parametros(el["tipo"], dict(el["parametros"] or {}))
-                anchos[str(e["ref"])] = Decimal(str(p["largo"]))
+        anchos = self._anchos(plantilla["elementos"] or [], catalogo)
         largo, altura = await self._trazos.largo_del_eje(trazo_id), await self._altura_del_muro(trazo_id)
         self._area = await area_de_muro(self._trazos, trazo_id, largo, altura)
+        vanos, apoyos = vanos_de_muro(await self._trazos.vanos_de_trazo(trazo_id))
         colocacion = colocar_plantilla(
             plantilla["elementos"] or [],
             largo_m=largo,
@@ -105,6 +111,8 @@ class ColocarElementosDeMuro(GestionarVanos):
             separacion_m=await self._separacion_de_castillos(contexto),
             area_m2=self._area[2],
             sembrados=await self._sembrados(trazo_id, plantilla),
+            vanos=vanos,
+            apoyos_m=apoyos,
         )
         return plantilla, contexto, colocacion, catalogo
 
@@ -128,7 +136,8 @@ class ColocarElementosDeMuro(GestionarVanos):
                 ),
             }
             for i in colocacion.instancias
-            if i.ref in catalogo and (i.clase == "cadena" or (i.clase == "castillo" and i.alto_m is not None and i.piezas_exactas > 0))
+            if i.ref in catalogo
+            and ((i.clase == "cadena" and i.metros > 0) or (i.clase == "castillo" and i.alto_m is not None and i.piezas_exactas > 0))
         ]
         conceptos: dict[str, tuple[list[ConceptoColocado], list[str]]] = {}
         if obra_id is not None and grupos:
@@ -273,13 +282,19 @@ class ColocarElementosDeMuro(GestionarVanos):
         separacion: Decimal | None,
         area_m2: Decimal,
         sembrados: dict[str, Decimal],
+        vanos: list[dict[str, Any]],
+        catalogo: dict[str, dict[str, Any]],
     ) -> Colocacion | None:
         """Lo que la plantilla cuenta en este muro sin colocarlo (castillos estimados y cadenas); `None` si la plantilla no cabe en el muro."""
         if plantilla is None:
             return None
         elementos = [e for e in plantilla["elementos"] or [] if e.get("clase") == "cadena" or (e.get("clase") == "castillo" and e.get("modo") == "estimado")]
+        aberturas, apoyos = vanos_de_muro(vanos)
         try:
-            return colocar_plantilla(elementos, largo_m=largo, altura_m=altura, anchos_m={}, separacion_m=separacion, area_m2=area_m2, sembrados=sembrados)
+            return colocar_plantilla(
+                elementos, largo_m=largo, altura_m=altura, anchos_m=self._anchos(elementos, catalogo), separacion_m=separacion, area_m2=area_m2,
+                sembrados=sembrados, vanos=aberturas, apoyos_m=apoyos,
+            )
         except ErrorDeCuantificacion:
             return None
 
@@ -340,12 +355,13 @@ class ColocarElementosDeMuro(GestionarVanos):
         separacion = await self._separacion_de_castillos(contexto)
         neta = (await area_de_muro(self._trazos, trazo_id, largo, altura))[2]
         vanos = await self._trazos.vanos_de_trazo(trazo_id)
+        catalogo = {e["clave"]: e for e in await self._elementos.listar()}
         # Los castillos ya sembrados se conservan y la plantilla de confinado no los cuenta otra vez (se descuentan, por tipo K, de los que estima).
         por_tipo = sembrados_por_tipo(vanos, (actual["elementos"] or []) if actual else [])
         por_tipo_hacia = sembrados_por_tipo(vanos, hacia["elementos"] or [])
         efectos = self._efectos(
-            await self._estimado_de(actual, largo=largo, altura=altura, separacion=separacion, area_m2=neta, sembrados=por_tipo),
-            await self._estimado_de(hacia, largo=largo, altura=altura, separacion=separacion, area_m2=neta, sembrados=por_tipo_hacia),
+            await self._estimado_de(actual, largo=largo, altura=altura, separacion=separacion, area_m2=neta, sembrados=por_tipo, vanos=vanos, catalogo=catalogo),
+            await self._estimado_de(hacia, largo=largo, altura=altura, separacion=separacion, area_m2=neta, sembrados=por_tipo_hacia, vanos=vanos, catalogo=catalogo),
         )
         sembrados = [v for v in vanos if v["tipo"] == "castillo" and v.get("elemento_uid")]
         otros = [v for v in vanos if not (v["tipo"] == "castillo" and v.get("elemento_uid"))]

@@ -30,7 +30,6 @@ from obractrl.application.puertos.muro_de_concreto_de_zona import (
 )
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.fachada_por_bandas import (
     se_descuenta_de_la_fachada,
@@ -45,6 +44,7 @@ from obractrl.domain.cuantificacion.muro_de_concreto import (
     elemento_de_muro_de_concreto,
     validar_parametros,
 )
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["GestionarMurosDeConcreto", "GestionarPropuestasDeMuroDeConcreto", "MuroDeConcretoNoEncontrado"]

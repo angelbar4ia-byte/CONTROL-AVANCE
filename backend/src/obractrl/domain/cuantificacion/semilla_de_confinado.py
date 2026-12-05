@@ -7,20 +7,17 @@ cargador, **idempotente**: dice, por elemento, su sección y armado (aproximados
 «Estructura») y los conceptos que lo pagan **por contexto y escalón de altura**, tomados de `estructura_de_catalogo` (K-1: acero por pieza con
 escalones EST-10013 / 10012 / 10010 / 10011 y colado EST-02110 por metro, etc.). No toca el catálogo ni pone precios ni destajos.
 
-Qué concepto paga cada cadena (decisión del usuario: lo dicen los drivers del Paramétrico)
------------------------------------------------------------------------------------------
-Los drivers de la aplicación (`drivers.CATALOGO_DE_DRIVERS`, migraciones 0134/0141) son números (alturas, separaciones, traslapes,
-desperdicios): **ninguno nombra un concepto**, y las ranuras que sí enlazan conceptos (`elemento:{clave}:{parte}`) nacen vacías en cada obra.
-El único lugar donde el Paramétrico dice qué concepto paga una cadena es el del cerebro (`mapa_aprendido.json`, driver → partida):
+Qué concepto paga cada cadena (modelo D-659 §15 y §2: el elemento ES su concepto)
+-------------------------------------------------------------------------------
+Cada cadena trae su concepto en su elemento (`elemento_concepto`); ya no hay un enlace por obra que lo cambie (se retiró `enlace_ranura`, fase 1.3). Con las
+claves del catálogo vigente:
 
-- **EST-02310** (cadena CE-1 de 15×20) está bajo el driver **MURO** (obra negra), en planta baja y en planta alta;
-- **EST-02320** (cadena CE-2 de 15×25) está bajo el driver **MURO** (obra negra), en planta alta;
-- **BAP-01100** (cadena de desplante CD-1 de 15×20) está bajo el driver **PRETIL** (azotea), no bajo MURO.
-
-De ahí: la cadena de **cerramiento** del muro es CE-1 → EST-02310. Para la de **desplante** del muro ningún driver de MURO trae concepto: se crea la
-ranura `elemento:CD-1:completo` con el valor **propuesto** BAP-01100 (es literalmente «Cadena de desplante CD-1» del catálogo) y queda **por confirmar**
-(`RANURAS_DE_CADENA`, con su fuente). Control de obra puede cambiar cualquiera con un enlace de ranura de la obra (que manda sobre el
-concepto del elemento). Lo que la semilla guarda en `elemento_concepto` es ese mismo valor propuesto, de la misma tabla: una prueba lo mantiene.
+- **CE-1** → `EST-02310` (cadena intermedia de 15×20, armex 10×15-4): la **única** cadena del muro de tabique, a 2.30 m del piso (altura editable), sin
+  cerramiento; sobre los vanos de hasta 2.00 m hace de dintel.
+- **CE-2** → `EST-02320` (cadena de 15×25, 4 var. no.4 y estribos no.2 @20): sustituye a la CE-1 sobre los vanos de más de 2.00 m, hasta los castillos que
+  los apoyan (`cadenas_del_muro`).
+- **CD-1** → `BAP-01100` (cadena de desplante de 15×20): es de la **barda**, no del muro de tabique (que desplanta de la losa de cimentación). La barda
+  aparente usa los aparentes CDA-1 (`BAP-03010`) y CEA-1 (`BAP-03030`, el cerramiento).
 
 Funciones puras, sin base de datos.
 """
@@ -37,12 +34,12 @@ from obractrl.domain.cuantificacion.estructura_de_catalogo import (
 )
 
 __all__ = [
-    "RANURAS_DE_CADENA",
+    "CADENAS_DE_LA_SEMILLA",
+    "CadenaDeSemilla",
     "ConceptoDeSemilla",
     "ElementoDeSemilla",
-    "RanuraDeCadena",
+    "cadena_de_semilla",
     "clave_de_semilla",
-    "ranura_de_cadena",
     "semilla_de_confinado",
 ]
 
@@ -52,42 +49,36 @@ _TOMA_COMPLETA = {"acero": True, "estribos": True, "alambre": True, "concreto": 
 
 
 @dataclass(frozen=True, slots=True)
-class RanuraDeCadena:
-    """Una ranura de cadena con el concepto que se **propone** para ella y de dónde sale; siempre por confirmar."""
+class CadenaDeSemilla:
+    """Una cadena de la biblioteca con su concepto y el uso que el modelo le da en el muro."""
 
-    ranura: str
     elemento: str
     posicion: str
     concepto: str
-    fuente: str
-    pregunta: str
+    uso: str
 
 
-RANURAS_DE_CADENA: tuple[RanuraDeCadena, ...] = (
-    RanuraDeCadena(
-        "elemento:CE-1:completo", "CE-1", "cerramiento", "EST-02310",
-        "Paramétrico del cerebro (mapa aprendido): EST-02310 está bajo el driver MURO, obra negra, en planta baja y alta.",
-        "¿EST-02310 (CE-1, 15×20, «cadena intermedia» en el catálogo) o EST-02320 (CE-2, 15×25) paga la cadena de cerramiento del muro confinado?",
+CADENAS_DE_LA_SEMILLA: tuple[CadenaDeSemilla, ...] = (
+    CadenaDeSemilla(
+        "CE-1", "intermedia", "EST-02310",
+        "Muro de tabique: la única cadena, intermedia a 2.30 m del piso (altura editable), sin cerramiento; sobre vanos de hasta 2.00 m hace de dintel.",
     ),
-    RanuraDeCadena(
-        "elemento:CE-2:completo", "CE-2", "cerramiento", "EST-02320",
-        "Paramétrico del cerebro (mapa aprendido): EST-02320 está bajo el driver MURO, obra negra, en planta alta.",
-        "¿La cadena CE-2 (15×25 con 4 var. no.4) se usa en el cerramiento de planta alta?",
+    CadenaDeSemilla(
+        "CE-2", "sobre_vano", "EST-02320",
+        "Sustituye a la CE-1 sobre los vanos de más de 2.00 m, hasta los castillos que los apoyan (o hasta el siguiente castillo detectado).",
     ),
-    RanuraDeCadena(
-        "elemento:CD-1:completo", "CD-1", "desplante", "BAP-01100",
-        "Ningún driver MURO trae una cadena de desplante: BAP-01100 («Cadena de desplante CD-1») está bajo el driver PRETIL (azotea). "
-        "Se propone por su nombre, por confirmar.",
-        "¿Qué concepto paga la cadena de desplante de un muro confinado de tabique (BAP-01100, o ninguno porque el desplante va en la cimentación)?",
+    CadenaDeSemilla(
+        "CD-1", "desplante", "BAP-01100",
+        "Barda: cadena de desplante (BAP-03010 si es aparente). El muro de tabique no lleva desplante: desplanta de la losa de cimentación.",
     ),
 )
-"""Las ranuras de cadena, con el concepto propuesto y la pregunta abierta. El concepto de cada cadena del elemento sale de aquí."""
+"""Las cadenas de la semilla con su concepto. El concepto de cada cadena del elemento sale de aquí."""
 
 
-def ranura_de_cadena(elemento: str) -> RanuraDeCadena | None:
-    for r in RANURAS_DE_CADENA:
-        if r.elemento == elemento:
-            return r
+def cadena_de_semilla(elemento: str) -> CadenaDeSemilla | None:
+    for c in CADENAS_DE_LA_SEMILLA:
+        if c.elemento == elemento:
+            return c
     return None
 
 
@@ -102,7 +93,7 @@ class ConceptoDeSemilla:
     nivel_max: int | None = None
     ubicacion: str | None = None
     por_confirmar: bool = False
-    """El concepto es un valor propuesto que el usuario aún no confirma (las cadenas)."""
+    """El concepto es un valor propuesto que el usuario aún no confirma (ninguno de la semilla lo es desde la fase 1.3)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,32 +172,29 @@ def _aparente_lineal(e: ElementoDeEstructura) -> ElementoDeSemilla:
 
 
 def _cadena(clave: str, nombre: str, subcategoria: str, ancho_cm: float, alto_cm: float, no_varilla: int, fuente: str) -> ElementoDeSemilla:
-    ranura = ranura_de_cadena(clave)
-    assert ranura is not None
+    cadena = cadena_de_semilla(clave)
+    assert cadena is not None
     return ElementoDeSemilla(
         clave=clave, nombre=nombre, tipo="lineal", categoria="cadenas", subcategoria=subcategoria,
         parametros={
             "ancho": ancho_cm / 100, "alto": alto_cm / 100, "n_sup": 2, "no_sup": no_varilla, "n_inf": 2, "no_inf": no_varilla, "sep": 0.2, "no_est": 2,
         },
         conceptos=(
-            ConceptoDeSemilla(
-                ranura.concepto, f"Cadena {clave} de {ancho_cm:g}x{alto_cm:g} cm, completa por metro ({subcategoria}); concepto propuesto por confirmar",
-                "ml", dict(_TOMA_COMPLETA), por_confirmar=True,
-            ),
+            ConceptoDeSemilla(cadena.concepto, f"Cadena {clave} de {ancho_cm:g}x{alto_cm:g} cm, completa por metro ({subcategoria})", "ml", dict(_TOMA_COMPLETA)),
         ),
         fuente=fuente,
     )
 
 
 def semilla_de_confinado() -> tuple[ElementoDeSemilla, ...]:
-    """K-1 a K-8, los aparentes (KA-1, CDA-1, CEA-1) y las cadenas del muro confinado (CE-1, CE-2, CD-1), en ese orden."""
+    """K-1 a K-8, los aparentes (KA-1, CDA-1, CEA-1) y las cadenas (CE-1 y CE-2 del muro de tabique, CD-1 de la barda), en ese orden."""
     ks = [e for e in ELEMENTOS_DE_ESTRUCTURA.values() if e.categoria == "castillos" and e.subcategoria == "muro"]
     ks.sort(key=lambda e: int(clave_de_semilla(e).split("-")[1]))
     aparentes = [e for e in ELEMENTOS_DE_ESTRUCTURA.values() if e.clave in _CLAVES_DE_APARENTES]
     return (
         *(_castillo(e) for e in ks),
         *(_castillo(e) if e.tipo == "castillo" else _aparente_lineal(e) for e in sorted(aparentes, key=clave_de_semilla)),
-        _cadena("CE-1", "Cadena de cerramiento CE-1 de 15 × 20 con armex 10×15", "cerramiento", 15, 20, 2, "EST-02310"),
-        _cadena("CE-2", "Cadena de cerramiento CE-2 de 15 × 25, 4 var. no.4 y estribos no.2 @20", "cerramiento", 15, 25, 4, "EST-02320"),
-        _cadena("CD-1", "Cadena de desplante CD-1 de 15 × 20 con armex 10×15", "desplante", 15, 20, 2, "BAP-01100"),
+        _cadena("CE-1", "Cadena intermedia CE-1 de 15 × 20 con armex 10×15", "intermedia", 15, 20, 2, "EST-02310"),
+        _cadena("CE-2", "Cadena CE-2 de 15 × 25 sobre vanos, 4 var. no.4 y estribos no.2 @20", "sobre_vano", 15, 25, 4, "EST-02320"),
+        _cadena("CD-1", "Cadena de desplante CD-1 de 15 × 20 con armex 10×15 (barda)", "desplante", 15, 20, 2, "BAP-01100"),
     )

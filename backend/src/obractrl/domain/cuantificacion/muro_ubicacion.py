@@ -47,7 +47,7 @@ UBICACIONES_DE_MURO: dict[str, dict[str, Any]] = {
     "fachada_a": {"nombre": "Fachada, cara A exterior", "caras": ("exterior", "interior"), "enrase_exterior": False, "elementos_sugeridos": ()},
     "fachada_b": {"nombre": "Fachada, cara B exterior", "caras": ("interior", "exterior"), "enrase_exterior": False, "elementos_sugeridos": ()},
     "pretil": {"nombre": "Pretil", "caras": ("exterior", "exterior"), "enrase_exterior": False, "elementos_sugeridos": ("K-1",)},
-    "barda": {"nombre": "Barda", "caras": ("exterior", "exterior"), "enrase_exterior": False, "elementos_sugeridos": ("K-1", "CE-1")},
+    "barda": {"nombre": "Barda", "caras": ("exterior", "exterior"), "enrase_exterior": False, "elementos_sugeridos": ("K-1", "CD-1", "CEA-1")},
     "personalizada": {"nombre": "Personalizada", "caras": None, "enrase_exterior": False, "elementos_sugeridos": ()},
 }
 """Las ubicaciones del mockup. Los elementos sugeridos son una pista de la interfaz: no se colocan solos."""
