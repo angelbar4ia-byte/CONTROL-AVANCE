@@ -12,7 +12,6 @@ from obractrl.domain.cuantificacion.cadenas_del_muro import (
 )
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import colocar_plantilla
 
-
 D = Decimal
 
 
