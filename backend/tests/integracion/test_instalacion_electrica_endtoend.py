@@ -364,3 +364,14 @@ async def test_avisa_si_la_cadena_de_cerramiento_esta_en_una_etapa_anterior_a_la
     [con] = (await control.get(_url(z["id"]))).json()
     assert (await control.put(_una(con["id"]), json={"elemento_clave": "SAL-ELE", "trazo_id": con["trazo_id"], "aparato": "contacto", "con_ranura": False, "espacio_id": sala["id"]})).status_code == 200
     assert (await _calculo(control, z["id"]))["precedencias"] == []
+
+
+async def test_proponer_a_la_vez_los_conceptos_del_ducto_no_duplica_las_propuestas(costos: httpx.AsyncClient) -> None:
+    """Causa raíz de un E2E intermitente (10 propuestas en vez de 5): «ver si ya hay una vigente y registrar» no era atómico y dos peticiones simultáneas la creaban dos veces."""
+    import asyncio
+
+    respuestas = await asyncio.gather(*[costos.post(f"{BASE}/REC-DUC/propuestas/concepto") for _ in range(6)])
+    assert all(r.status_code == 201 for r in respuestas), [r.text for r in respuestas]
+    assert sum(len(r.json()["creadas"]) for r in respuestas) == 5
+    props = (await costos.get(f"{BASE}/REC-DUC/propuestas")).json()
+    assert sorted(p["concepto_clave"] for p in props) == [f"EJ-89{n}" for n in range(5)]
