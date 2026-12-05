@@ -15,7 +15,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    nivel_de_la_hoja,
+    quitar_escala,
+)
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -50,6 +55,7 @@ async def _calibrar(c: httpx.AsyncClient, plano: str, distancia: str = "4") -> N
 
 
 async def _zona(c: httpx.AsyncClient, plano: str, nombre: str, **cuerpo: str) -> dict:
+    await nivel_de_la_hoja(plano)
     r = await c.post(f"{API}/planos/{plano}/zonas-de-losa", json={"nombre": nombre, "altura_libre_m": "3.00", "espesor_m": "0.12", **cuerpo})
     assert r.status_code == 201, r.text
     return r.json()

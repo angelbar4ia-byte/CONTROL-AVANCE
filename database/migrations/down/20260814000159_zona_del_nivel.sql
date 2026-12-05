@@ -82,12 +82,15 @@ begin
     'relleno_zona', 'escalera_zona', 'cimiento_zona', 'muro_concreto_zona', 'zapata_corrida_zona',
     'instalacion_hidrosanitaria_zona', 'instalacion_gas_zona', 'instalacion_electrica_zona'
   ] loop
+    execute format('drop trigger if exists trg_%s_hereda_nivel on %I', t, t);
     execute format('drop index if exists %I', 'ix_' || t || '_nivel');
     execute format('alter table %I drop constraint if exists %I', t, t || '_nivel_de_obra_fkey');
     execute format('alter table %I drop constraint if exists %I', t, t || '_obra_id_fkey');
     execute format('alter table %I drop column if exists nivel_de_obra_id, drop column if exists obra_id', t);
   end loop;
 end $$;
+
+drop function if exists app.elemento_de_zona_hereda();
 
 -- La zona: cotas obligatorias (lo que heredaba del nivel se escribe), texto de nivel, nombre único por plano.
 drop trigger if exists trg_losa_zona_en_su_nivel on losa_zona;

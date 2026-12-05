@@ -5,7 +5,7 @@ de la hoja (un nivel tiene varias: arquitectónica, estructural, instalaciones):
 heredan los trazos de la hoja y rehace las tomas de la obra (`SincronizarTomas`) en la misma transacción. Las reglas viven en ``domain.cuantificacion.niveles_de_obra``.
 
 La altura que da el nivel a un muro bajo losa se lee en ``adapters.repos.cuantificacion_sql._altura_base_con_origen`` con la regla de ese módulo de dominio;
-la zona de losa (fase 1.2 la vuelve subdivisión del nivel) conserva su prioridad sobre el nivel.
+la zona de losa (fase 1.2: subdivisión del nivel, ver `zonas_de_losa`) conserva su prioridad sobre el nivel.
 """
 
 from __future__ import annotations
@@ -91,6 +91,9 @@ class GestionarNivelesDeObra:
         catalogo = await self._niveles.nivel_del_catalogo(nivel_id)
         if catalogo is None:
             raise NivelNoEncontrado(f"El nivel {nivel_id} no existe o está fuera de tu alcance.")
+        actual = await self._niveles.nivel(obra_id, nivel_id)
+        if tipo == "azotea" and actual is not None and actual["tipo"] != "azotea":
+            raise ErrorDeNivelDeObra("Una planta o la cimentación de la obra no puede pasar a ser la azotea: la azotea es un nivel propio (la última planta + 1).")
         otras_plantas = [
             f["numero_de_nivel"] for f in await self._niveles.niveles(obra_id) if f["tipo"] == "planta" and str(f["nivel_id"]) != str(nivel_id)
         ]
@@ -102,18 +105,32 @@ class GestionarNivelesDeObra:
             altura_entrepiso_m=altura_entrepiso_m,
             espesor_losa_m=espesor_losa_m,
         )
+        # Las zonas heredan del nivel lo que no ajustan (fase 1.2): no se le puede quitar la cota de la que cuelgan.
+        faltan = [
+            z["nombre"] for z in await self._niveles.zonas_que_heredan(obra_id, nivel_id)
+            if (z["hereda_altura"] and (datos["altura_entrepiso_m"] is None or datos["espesor_losa_m"] is None))
+            or (z["hereda_espesor"] and datos["espesor_losa_m"] is None)
+        ]
+        if faltan:
+            raise ErrorDeNivelDeObra(
+                f"No se pueden dejar sin altura de entrepiso o sin espesor de losa: la zona {', '.join(faltan)} hereda esas cotas del nivel. Ajústalas en la zona primero."
+            )
         async with self._uow:
             await self._niveles.guardar(obra_id, nivel_id, datos, autor_id=autor_id)
+            # La azotea es siempre la última planta + 1 (no se captura): al agregar o cambiar una planta se recorre.
+            if await self._niveles.asignar_numero_de_azotea(obra_id) is not None:
+                await self._resincronizar(obra_id)
             await self._uow.commit()
         return await self.uno(obra_id, nivel_id)
 
     async def quitar(self, obra_id: UUID, nivel_id: UUID, *, rol: str) -> None:
-        """Quita el nivel de la obra: sus hojas quedan sin nivel (no se borran) y se rehacen las tomas."""
+        """Quita el nivel de la obra: sus hojas quedan sin nivel (no se borran), sus zonas se van con él, los elementos de esas zonas quedan sin nivel (no se borran) y se rehacen las tomas."""
         self._exigir_que_edita(rol)
         await self._obra(obra_id)
         async with self._uow:
             if not await self._niveles.quitar(obra_id, nivel_id):
                 raise NivelDeObraNoEncontrado(f"La obra {obra_id} no tiene el nivel {nivel_id}.")
+            await self._niveles.asignar_numero_de_azotea(obra_id)  # quitar una planta baja la azotea
             await self._resincronizar(obra_id)
             await self._uow.commit()
 
@@ -127,6 +144,8 @@ class GestionarNivelesDeObra:
             nivel = await self._niveles.nivel_de_obra(nivel_de_obra_id)
             if nivel is None or str(nivel["obra_id"]) != str(plano["obra_id"]):
                 raise NivelDeObraNoEncontrado(f"La obra de este plano no tiene el nivel de obra {nivel_de_obra_id}.")
+        if str(plano["nivel_de_obra_id"] or "") != str(nivel_de_obra_id or "") and await self._niveles.zonas_de_la_hoja(plano_id):
+            raise ErrorDeNivelDeObra("La hoja tiene zonas de losa, que son subdivisión de su nivel: bórralas antes de cambiar o quitar el nivel de la hoja.")
         async with self._uow:
             await self._niveles.fijar_nivel_del_plano(plano_id, nivel_de_obra_id)
             await self._resincronizar(UUID(str(plano["obra_id"])))

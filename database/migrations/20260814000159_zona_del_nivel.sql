@@ -106,6 +106,33 @@ begin
   end loop;
 end $$;
 
+-- Un elemento nuevo toma la obra y el nivel de su zona (la API solo dice la zona): así cuelga del nivel sin que cada alta lo repita.
+create or replace function app.elemento_de_zona_hereda() returns trigger language plpgsql as $$
+declare
+  v_obra uuid;
+  v_nivel uuid;
+begin
+  if new.zona_id is not null and (new.obra_id is null or new.nivel_de_obra_id is null) then
+    select n.obra_id, z.nivel_de_obra_id into v_obra, v_nivel
+      from losa_zona z join nivel_de_obra n on n.id = z.nivel_de_obra_id where z.id = new.zona_id;
+    new.obra_id := coalesce(new.obra_id, v_obra);
+    new.nivel_de_obra_id := coalesce(new.nivel_de_obra_id, v_nivel);
+  end if;
+  return new;
+end $$;
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'relleno_zona', 'escalera_zona', 'cimiento_zona', 'muro_concreto_zona', 'zapata_corrida_zona',
+    'instalacion_hidrosanitaria_zona', 'instalacion_gas_zona', 'instalacion_electrica_zona'
+  ] loop
+    execute format('drop trigger if exists trg_%s_hereda_nivel on %I', t, t);
+    execute format('create trigger trg_%s_hereda_nivel before insert on %I for each row execute function app.elemento_de_zona_hereda()', t, t);
+  end loop;
+end $$;
+
 -- ── 3. RLS de los elementos: por obra (ya no por la zona, que puede faltar) ────────────────────────────────
 do $$
 declare

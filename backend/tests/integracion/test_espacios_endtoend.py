@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.domain.cuantificacion.elementos_lineales import elemento_estructural
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, nivel_de_la_hoja
 from tests.integracion.test_plantillas_de_prototipo_endtoend import (  # noqa: F401  (fixtures y ayudas compartidas)
     PARTES,
     PLANTILLAS,
@@ -257,6 +257,7 @@ async def test_la_asignacion_de_un_trazo_se_valida(control: httpx.AsyncClient, e
 
 async def _zona_de_dos_cuartos(c: httpx.AsyncClient, escenario: Escenario) -> tuple[str, str, str, str]:
     plano = (await c.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "PB", "archivo_url": "e2e/pb.pdf"})).json()["id"]
+    await nivel_de_la_hoja(plano)
     zona = (await c.post(f"{API}/planos/{plano}/zonas-de-losa", json={"nombre": "Entrepiso", "altura_libre_m": "3.00", "espesor_m": "0.12"})).json()
     poligonos = []
     for wkt in ("POLYGON((0 -4, 3 -4, 3 0, 0 0, 0 -4))", "POLYGON((3 -4, 5 -4, 5 0, 3 0, 3 -4))"):  # 12 m² y 8 m²
