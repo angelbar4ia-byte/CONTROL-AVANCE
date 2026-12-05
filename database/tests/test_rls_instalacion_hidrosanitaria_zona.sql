@@ -7,7 +7,7 @@
 --   3. Otra organización no las ve, no las cambia y no escribe a nombre de la primera.
 --   4. Se validan el elemento, la forma (salida con aparato, recorrido con diámetro), el diámetro de cada servicio, el servicio fría/caliente, la variante y la subida; un trazo mide una sola cosa.
 --   5. Una conexión solo liga un recorrido con salidas de su mismo servicio y zona; una salida alimenta un solo recorrido.
---   6. Borrar el espacio no borra la instalación; borrar el trazo se lleva su instalación y sus conexiones; borrar la zona se lleva todo.
+--   6. Borrar el espacio no borra la instalación; borrar el trazo se lleva su instalación y sus conexiones; borrar la zona los deja sin zona (no los borra).
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_instalacion_hidrosanitaria_zona.sql
 -- ============================================================
 
@@ -43,8 +43,14 @@ insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geomet
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('POINT(3 1)', 0)),
   ('a8000000-0000-0000-0000-000000000008', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 4, 10 4)', 0));
-insert into losa_zona (id, org_id, plano_id, nombre, altura_libre_m, espesor_m, uso_de_losa) values
-  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Planta baja', 3.00, 0.14, 'entrepiso');
+-- Fase 1.2 (0159): la zona de losa cuelga del nivel de obra de su hoja; cada hoja de la prueba recibe su nivel.
+insert into nivel (id, org_id, clave, descripcion, orden)
+  select md5('nv:' || id::text)::uuid, org_id, 'NV-' || left(id::text, 8), 'Nivel de prueba', 0 from plano;
+insert into nivel_de_obra (id, org_id, obra_id, nivel_id, tipo)
+  select md5('n:' || id::text)::uuid, org_id, obra_id, md5('nv:' || id::text)::uuid, 'planta' from plano;
+update plano set nivel_de_obra_id = md5('n:' || id::text)::uuid;
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m, uso_de_losa) values
+  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Planta baja', 3.00, 0.14, 'entrepiso');
 
 insert into espacio (id, org_id, obra_id, nombre, tipo) values
   ('ac000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'Baño norte', 'otro');
@@ -256,7 +262,8 @@ select pg_temp.esperar('Borrar la línea del recorrido se lleva su recorrido', c
 select pg_temp.esperar('...y sus conexiones, pero no las salidas', count(*), 1) from instalacion_hidrosanitaria_conexion;
 select pg_temp.esperar('Las salidas siguen', count(*), 3) from instalacion_hidrosanitaria_zona where org_id = '11111111-1111-1111-1111-111111111111' and elemento_clave like 'SAL-%';
 delete from losa_zona where id = 'a9000000-0000-0000-0000-000000000001';
-select pg_temp.esperar('Borrar la zona se lleva todo', count(*), 0) from instalacion_hidrosanitaria_zona where org_id = '11111111-1111-1111-1111-111111111111';
-select pg_temp.esperar('Y sus conexiones', count(*), 0) from instalacion_hidrosanitaria_conexion;
+select pg_temp.esperar('Borrar la zona deja sus elementos de instalacion_hidrosanitaria_zona sin zona y con su nivel: no se borran (0159)', count(*) filter (where zona_id is null and nivel_de_obra_id is not null), count(*)) from instalacion_hidrosanitaria_zona where org_id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.esperar('Borrar la zona no borra los elementos de instalacion_hidrosanitaria_zona (0159)', (count(*) > 0)::int::bigint, 1) from instalacion_hidrosanitaria_zona where org_id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.esperar('Y sus conexiones se quedan con ellos', (count(*) > 0)::int::bigint, 1) from instalacion_hidrosanitaria_conexion;
 
 rollback;

@@ -7,6 +7,6 @@
  */
 
 /**
- * Del piso terminado al nivel BAJO de la losa: la altura que toma el muro.
+ * Ajuste de la altura libre (del piso terminado al nivel BAJO de la losa, la que toma el muro); `null` = la del nivel (entrepiso − espesor).
  */
-export type ZonaDeLosaPeticionAlturaLibreM = number | string;
+export type ZonaDeLosaPeticionAlturaLibreM = number | string | null;

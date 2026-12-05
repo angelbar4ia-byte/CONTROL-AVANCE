@@ -50,7 +50,8 @@ drop index if exists ux_losa_zona_nombre;
 create unique index ux_losa_zona_nombre on losa_zona (nivel_de_obra_id, lower(btrim(nombre)));
 
 -- La zona se dibuja en una hoja del MISMO nivel: se comprueba al escribirla (el nivel de una zona no cambia).
-create or replace function app.losa_zona_en_su_nivel() returns trigger language plpgsql as $$
+-- SECURITY DEFINER: la comprobación ve la hoja aunque quien escribe no (la RLS de la zona es la que decide si puede escribir).
+create or replace function app.losa_zona_en_su_nivel() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_nivel uuid;
 begin

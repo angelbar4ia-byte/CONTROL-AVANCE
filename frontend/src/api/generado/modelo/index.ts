@@ -3166,3 +3166,4 @@ export type * from "./zonaDelMuroDeConcretoNivel";
 export type * from "./zonaDelRelleno";
 export type * from "./zonaDelRellenoNivel";
 export type * from "./zonasDelPlano";
+export type * from "./zonasDelPlanoNivelDeObraId";

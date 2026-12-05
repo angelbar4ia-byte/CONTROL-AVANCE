@@ -6,7 +6,7 @@
 --   2. Costos lee las escaleras pero no escribe, ni cambia, ni borra ninguna.
 --   3. Otra organización no las ve, no las cambia y no escribe una a nombre de la primera.
 --   4. Se validan el elemento, las cotas, los peldaños y los parámetros; la llegada es una zona o una cota, no las dos, y no es la zona de arranque; una línea no sirve a dos escaleras.
---   5. Borrar la línea la deja sin línea; borrar el espacio la deja sin espacio; borrar la zona de llegada la deja sin llegada; borrar la zona se lleva sus escaleras.
+--   5. Borrar la línea la deja sin línea; borrar el espacio la deja sin espacio; borrar la zona de llegada la deja sin llegada; borrar la zona las deja sin zona (no las borra).
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_escalera_de_zona.sql
 -- ============================================================
 
@@ -34,10 +34,16 @@ insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geomet
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 0, 4.25 0)', 0)),
   ('a8000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 2, 4.25 2)', 0));
-insert into losa_zona (id, org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Zona 3.00', 3.00, 0.12);
-insert into losa_zona (id, org_id, plano_id, nombre, cota_piso_m, altura_libre_m, espesor_m) values
-  ('a9000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Zona 4.20', 3.12, 1.08, 0.12);
+-- Fase 1.2 (0159): la zona de losa cuelga del nivel de obra de su hoja; cada hoja de la prueba recibe su nivel.
+insert into nivel (id, org_id, clave, descripcion, orden)
+  select md5('nv:' || id::text)::uuid, org_id, 'NV-' || left(id::text, 8), 'Nivel de prueba', 0 from plano;
+insert into nivel_de_obra (id, org_id, obra_id, nivel_id, tipo)
+  select md5('n:' || id::text)::uuid, org_id, obra_id, md5('nv:' || id::text)::uuid, 'planta' from plano;
+update plano set nivel_de_obra_id = md5('n:' || id::text)::uuid;
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Zona 3.00', 3.00, 0.12);
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m) values
+  ('a9000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Zona 4.20', 3.12, 1.08, 0.12);
 
 insert into espacio (id, org_id, obra_id, nombre, tipo) values
   ('ac000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'Escalera', 'escalera');
@@ -216,6 +222,7 @@ delete from losa_zona where id = 'a9000000-0000-0000-0000-000000000002';
 select pg_temp.esperar('Borrar la zona de llegada deja la escalera sin llegada', count(*), 0) from escalera_zona where org_id = '11111111-1111-1111-1111-111111111111' and zona_llegada_id is not null;
 select pg_temp.esperar('Borrar la zona de arranque se lleva sus escaleras', count(*), 0) from escalera_zona where org_id = '11111111-1111-1111-1111-111111111111' and zona_id = 'a9000000-0000-0000-0000-000000000002';
 delete from losa_zona where id = 'a9000000-0000-0000-0000-000000000001';
-select pg_temp.esperar('Borrar la zona se lleva sus escaleras', count(*), 0) from escalera_zona where org_id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.esperar('Borrar la zona deja sus elementos de escalera_zona sin zona y con su nivel: no se borran (0159)', count(*) filter (where zona_id is null and nivel_de_obra_id is not null), count(*)) from escalera_zona where org_id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.esperar('Borrar la zona no borra los elementos de escalera_zona (0159)', (count(*) > 0)::int::bigint, 1) from escalera_zona where org_id = '11111111-1111-1111-1111-111111111111';
 
 rollback;

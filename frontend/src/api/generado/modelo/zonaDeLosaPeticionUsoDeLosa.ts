@@ -7,7 +7,7 @@
  */
 
 /**
- * Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, entrepiso).
+ * Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel).
  */
 export type ZonaDeLosaPeticionUsoDeLosa =
   | "entrepiso"

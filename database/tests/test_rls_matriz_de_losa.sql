@@ -32,8 +32,14 @@ insert into plano (id, org_id, obra_id, nombre, archivo_url) values
 insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geometria) values
   ('a8000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 0, 4 0)', 0));
-insert into losa_zona (id, org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Zona 3.00', 3.00, 0.12);
+-- Fase 1.2 (0159): la zona de losa cuelga del nivel de obra de su hoja; cada hoja de la prueba recibe su nivel.
+insert into nivel (id, org_id, clave, descripcion, orden)
+  select md5('nv:' || id::text)::uuid, org_id, 'NV-' || left(id::text, 8), 'Nivel de prueba', 0 from plano;
+insert into nivel_de_obra (id, org_id, obra_id, nivel_id, tipo)
+  select md5('n:' || id::text)::uuid, org_id, obra_id, md5('nv:' || id::text)::uuid, 'planta' from plano;
+update plano set nivel_de_obra_id = md5('n:' || id::text)::uuid;
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Zona 3.00', 3.00, 0.12);
 
 create or replace function pg_temp.como(p_org uuid, p_usuario uuid, p_rol text)
 returns void language plpgsql as $$

@@ -55,12 +55,18 @@ begin
 end;
 $$;
 
+-- Fase 1.2 (0159): la zona de losa cuelga del nivel de obra de su hoja; cada hoja de la prueba recibe su nivel.
+insert into nivel (id, org_id, clave, descripcion, orden)
+  select md5('nv:' || id::text)::uuid, org_id, 'NV-' || left(id::text, 8), 'Nivel de prueba', 0 from plano;
+insert into nivel_de_obra (id, org_id, obra_id, nivel_id, tipo)
+  select md5('n:' || id::text)::uuid, org_id, obra_id, md5('nv:' || id::text)::uuid, 'planta' from plano;
+update plano set nivel_de_obra_id = md5('n:' || id::text)::uuid;
 set local role obractrl_api;
 
 -- 1 · Control de obra crea una zona de 3.00, asigna el polígono (con espesor de subzona) y marca un punto de nivel
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'control_obra');
-insert into losa_zona (id, org_id, plano_id, nombre, nivel, cota_piso_m, altura_libre_m, espesor_m) values
-  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Zona 3.00', 'planta baja', 0, 3.00, 0.12);
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m) values
+  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Zona 3.00', 0, 3.00, 0.12);
 select pg_temp.esperar('Control de obra ve su zona', count(*), 1) from losa_zona;
 update trazo set losa_zona_id = 'a9000000-0000-0000-0000-000000000001', losa_espesor_m = 0.15 where id = 'a8000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('El polígono es losa de la zona con espesor propio', count(*), 1) from trazo where losa_zona_id is not null and losa_espesor_m = 0.15;
@@ -72,8 +78,8 @@ select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-
 select pg_temp.esperar('Costos ve las zonas', count(*), 1) from losa_zona;
 do $$
 begin
-  insert into losa_zona (org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'De Costos', 4.20, 0.12);
+  insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'De Costos', 4.20, 0.12);
   raise exception 'FALLA [Costos creó una zona]';
 exception when insufficient_privilege then
   raise notice 'OK  [Costos no crea zonas]';
@@ -93,8 +99,8 @@ select pg_temp.esperar('Beta no cambia ni borra zonas de Alfa', count(*), 1) fro
 select pg_temp.como('22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-000000000001', 'control_obra');
 do $$
 begin
-  insert into losa_zona (org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Ajena', 3, 0.12);
+  insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Ajena', 3, 0.12);
   raise exception 'FALLA [Beta escribió una zona a nombre de Alfa]';
 exception when insufficient_privilege then
   raise notice 'OK  [Beta no escribe a nombre de Alfa]';
@@ -104,24 +110,24 @@ end $$;
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'control_obra');
 do $$
 begin
-  insert into losa_zona (org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', ' ZONA 3.00 ', 3, 0.12);
+  insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, ' ZONA 3.00 ', 3, 0.12);
   raise exception 'FALLA [el nombre se repitió]';
 exception when unique_violation then
   raise notice 'OK  [un solo nombre por plano]';
 end $$;
 do $$
 begin
-  insert into losa_zona (org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Sin altura', 0, 0.12);
+  insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Sin altura', 0, 0.12);
   raise exception 'FALLA [altura libre cero]';
 exception when check_violation then
   raise notice 'OK  [la altura libre es positiva]';
 end $$;
 do $$
 begin
-  insert into losa_zona (org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Sin espesor', 3, 0);
+  insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+    ('11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Sin espesor', 3, 0);
   raise exception 'FALLA [espesor cero]';
 exception when check_violation then
   raise notice 'OK  [el espesor es positivo]';
@@ -151,8 +157,8 @@ end $$;
 -- 5 · Borrar la zona suelta el polígono; borrar el plano se lleva las zonas
 delete from losa_zona where id = 'a9000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('El polígono sobrevive a su zona', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000001' and losa_zona_id is null;
-insert into losa_zona (id, org_id, plano_id, nombre, altura_libre_m, espesor_m) values
-  ('a9000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Otra', 4.20, 0.12);
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+  ('a9000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Otra', 4.20, 0.12);
 reset role;
 delete from plano where id = 'a7000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('Borrar el plano se lleva sus zonas', count(*), 0) from losa_zona;

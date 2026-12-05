@@ -451,7 +451,7 @@ export function useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet<
 }
 
 /**
- * @summary Crear una zona de losa (solo Control de obra)
+ * @summary Crear una zona de losa en el nivel de la hoja (solo Control de obra)
  */
 export const crearZonaApiV1PlanosPlanoIdZonasDeLosaPost = (
   planoId: string,
@@ -522,7 +522,7 @@ export type CrearZonaApiV1PlanosPlanoIdZonasDeLosaPostMutationBody =
 export type CrearZonaApiV1PlanosPlanoIdZonasDeLosaPostMutationError = void;
 
 /**
- * @summary Crear una zona de losa (solo Control de obra)
+ * @summary Crear una zona de losa en el nivel de la hoja (solo Control de obra)
  */
 export const useCrearZonaApiV1PlanosPlanoIdZonasDeLosaPost = <
   TError = void,

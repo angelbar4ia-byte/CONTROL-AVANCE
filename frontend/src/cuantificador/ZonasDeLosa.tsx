@@ -84,22 +84,21 @@ interface PanelProps {
   readonly onError: (mensaje: string) => void;
 }
 
+/** Las tres cotas de una zona son AJUSTES sobre su nivel: vacío = la del nivel (la zona hereda; solo se teclea lo que cambia por un desnivel). */
 interface Borrador {
   nombre: string;
-  nivel: string;
   cota: string;
   altura: string;
   espesor: string;
 }
-const BORRADOR_VACIO: Borrador = { nombre: '', nivel: '', cota: '0', altura: '3.00', espesor: '0.12' };
+const BORRADOR_VACIO: Borrador = { nombre: '', cota: '', altura: '', espesor: '' };
 
 function datosDe(b: Borrador) {
   return {
     nombre: b.nombre,
-    nivel: b.nivel.trim() || null,
-    cota_piso_m: b.cota,
-    altura_libre_m: b.altura,
-    espesor_m: b.espesor,
+    cota_piso_m: b.cota.trim() || null,
+    altura_libre_m: b.altura.trim() || null,
+    espesor_m: b.espesor.trim() || null,
   };
 }
 
@@ -140,7 +139,12 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
   }
 
   function empezarAEditar(z: ZonaDeLosa) {
-    setBorrador({ nombre: z.nombre, nivel: z.nivel ?? '', cota: z.cota_piso_m, altura: z.altura_libre_m, espesor: z.espesor_m });
+    setBorrador({
+      nombre: z.nombre,
+      cota: z.ajusta_cota_piso ? z.cota_piso_m : '',
+      altura: z.ajusta_altura_libre ? z.altura_libre_m : '',
+      espesor: z.ajusta_espesor ? z.espesor_m : '',
+    });
     setEditando(z.id);
   }
 
@@ -149,16 +153,22 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
       await borrar.mutateAsync({ zonaId: z.id });
       if (colocando?.tipo === 'losa' && colocando.zonaId === z.id) onColocar(null);
       refrescar();
-      onCambio(`Zona «${z.nombre}» borrada: sus polígonos quedan como trazos comunes.`);
+      onCambio(`Zona «${z.nombre}» borrada: sus polígonos quedan como trazos comunes y sus elementos (escaleras, rellenos, cimientos…) quedan sin zona.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo borrar la zona.'));
     }
   }
 
-  const campo = (clave: keyof Borrador, etiqueta: string, ayuda?: string) => (
+  const campo = (clave: keyof Borrador, etiqueta: string, ayuda?: string, heredado?: string) => (
     <label className="mct__campo" title={ayuda}>
       {etiqueta}
-      <input className="input" aria-label={etiqueta} value={borrador[clave]} onChange={(e) => setBorrador({ ...borrador, [clave]: e.target.value })} />
+      <input
+        className="input"
+        aria-label={etiqueta}
+        placeholder={heredado}
+        value={borrador[clave]}
+        onChange={(e) => setBorrador({ ...borrador, [clave]: e.target.value })}
+      />
     </label>
   );
 
@@ -173,6 +183,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           <button
             type="button"
             className="btn btn--sm"
+            disabled={consulta.data?.nivel_de_obra_id == null}
             onClick={() => {
               setBorrador(BORRADOR_VACIO);
               setEditando('nueva');
@@ -183,10 +194,16 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
         )}
       </div>
       <p className="text-mute text-xs">
-        Cotas en metros, relativas al piso terminado de planta baja = 0. La altura libre va del piso terminado al nivel bajo de la losa
-        (es la altura que toma el muro); el espesor es la cota que sigue.
+        La zona es una subdivisión del nivel de la hoja: hereda sus cotas y solo se ajusta lo que cambia por un desnivel. Cotas en metros,
+        relativas al piso terminado de planta baja = 0. La altura libre va del piso terminado al nivel bajo de la losa (es la altura que
+        toma el muro); el espesor es la cota que sigue.
         {!puedeEditar && ' Solo Control de obra las edita.'}
       </p>
+      {consulta.data && consulta.data.nivel_de_obra_id == null && (
+        <p className="text-mute text-xs" data-testid="hoja-sin-nivel">
+          Esta hoja no tiene nivel: asígnale uno en Planos para crear zonas (la zona es una subdivisión del nivel).
+        </p>
+      )}
       {consulta.data && !consulta.data.escala_definida && (
         <p className="text-mute text-xs">El plano no tiene escala calibrada: se toma 1 unidad de plano = 1 m.</p>
       )}
@@ -198,8 +215,11 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
             {z.nivel && <span className="badge badge--outline">{z.nivel}</span>}
           </div>
           <div className="text-xs mono">
-            piso {textoDeCota(z.cota_piso_m)} · libre {textoDeMetros(z.altura_libre_m)} · losa {textoDeCota(z.cota_inferior_m)} a{' '}
-            {textoDeCota(z.cota_superior_m)} (e {textoDeMetros(z.espesor_m)})
+            piso {textoDeCota(z.cota_piso_m)}
+            {z.ajusta_cota_piso ? '' : ' (del nivel)'} · libre {textoDeMetros(z.altura_libre_m)}
+            {z.ajusta_altura_libre ? '' : ' (del nivel)'} · losa {textoDeCota(z.cota_inferior_m)} a {textoDeCota(z.cota_superior_m)} (e{' '}
+            {textoDeMetros(z.espesor_m)}
+            {z.ajusta_espesor ? '' : ', del nivel'})
           </div>
           <div className="text-mute text-xs">
             {z.losas.length} {z.losas.length === 1 ? 'losa' : 'losas'}
@@ -237,10 +257,9 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
       {puedeEditar && editando !== null && (
         <div className="zonas-losa__form" role="group" aria-label="Datos de la zona">
           {campo('nombre', 'Nombre de la zona')}
-          {campo('nivel', 'Nivel o planta', 'Texto libre: planta baja, entrepiso…')}
-          {campo('cota', 'Cota del piso terminado (m)', 'Piso terminado de PB = 0')}
-          {campo('altura', 'Altura libre (m)', 'Del piso terminado al nivel bajo de la losa')}
-          {campo('espesor', 'Espesor de la losa (m)')}
+          {campo('cota', 'Cota del piso terminado (m)', 'Piso terminado de PB = 0; vacío = la del nivel', 'la del nivel')}
+          {campo('altura', 'Altura libre (m)', 'Del piso terminado al nivel bajo de la losa; vacío = la del nivel', 'la del nivel')}
+          {campo('espesor', 'Espesor de la losa (m)', 'Vacío = el del nivel', 'el del nivel')}
           <div className="row">
             <button type="button" className="btn btn--sm btn--primary" disabled={crear.isPending || cambiar.isPending} onClick={() => void guardar()}>
               Guardar zona
