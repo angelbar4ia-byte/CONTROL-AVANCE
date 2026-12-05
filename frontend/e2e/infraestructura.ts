@@ -252,7 +252,9 @@ export async function calibrarUnoAUno(request: APIRequestContext, planoId: strin
 export async function crearPlanoSinEscala(request: APIRequestContext, obraId: string, cuerpo: { nombre: string; archivo_url: string; version?: number }): Promise<{ id: string }> {
   const respuesta = await solicitarApi(request, 'control', 'POST', `/obras/${obraId}/planos`, cuerpo);
   expect(respuesta.ok(), `POST plano sin escala: ${respuesta.status()} ${await respuesta.text()}`).toBeTruthy();
-  return (await respuesta.json()) as { id: string };
+  const plano = (await respuesta.json()) as { id: string };
+  obraDelPlano.set(plano.id, obraId);
+  return plano;
 }
 
 /** Id de la actividad de un concepto en una obra, por sus claves (las de la semilla). */
