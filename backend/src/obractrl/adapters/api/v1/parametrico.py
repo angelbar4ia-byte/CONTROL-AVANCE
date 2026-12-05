@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from obractrl.adapters.api.casos_uso import (
     GestionarDriversDep,
     GestionarNumeroDeNivelDep,
+    LeerCapasDeLaObraDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.domain.shared.diccionario import Rol
@@ -253,3 +254,18 @@ class NumeroDeNivelPeticion(BaseModel):
 )
 async def fijar_numero_de_nivel(nivel_id: UUID, peticion: NumeroDeNivelPeticion, caso_uso: GestionarNumeroDeNivelDep) -> NivelDelArbol:
     return NivelDelArbol(**await caso_uso.fijar(nivel_id, peticion.numero_de_nivel))
+
+
+class CapasDeLaObra(BaseModel):
+    niveles: list[NivelDelArbol] = Field(description="Los niveles que usa el árbol de la obra.")
+    etapas: list[CapaDelArbol] = Field(description="Las etapas que usa el árbol de la obra.")
+
+
+@router.get(
+    "/obras/{obra_id}/capas-del-arbol",
+    response_model=CapasDeLaObra,
+    summary="Los niveles y las etapas del árbol de la obra (para elegir el contexto de un muro o una línea)",
+    responses={404: {"description": "La obra no existe o está fuera de tu alcance."}},
+)
+async def capas_del_arbol(obra_id: UUID, caso_uso: LeerCapasDeLaObraDep) -> CapasDeLaObra:
+    return CapasDeLaObra(**await caso_uso.leer(obra_id))

@@ -141,7 +141,7 @@ async def _muro_con_plantilla(
 async def _plantilla_confinada(control: httpx.AsyncClient, **cambios: Any) -> str:
     cuerpo = {
         "nombre": "Confinado de tabique", "tipo": "confinado", "material": "tabique_rojo", "ubicacion": "interior", "partes": PARTES,
-        "elementos": [{"ref": "K-1", "regla": "separacion", "sep_m": "3"}, {"ref": "CE-1"}, {"ref": "CD-1"}],
+        "elementos": [{"ref": "K-1", "regla": "separacion", "sep_m": "3"}, {"ref": "CE-1"}],
     } | cambios
     r = await control.post(PLANTILLAS, json=cuerpo)
     assert r.status_code == 201, r.text

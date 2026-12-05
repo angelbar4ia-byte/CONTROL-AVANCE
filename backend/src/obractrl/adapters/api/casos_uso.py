@@ -415,6 +415,7 @@ from obractrl.application.casos_uso.notificar_reprogramacion import (
 from obractrl.application.casos_uso.parametrico import (
     GestionarDrivers,
     GestionarNumeroDeNivel,
+    LeerCapasDeLaObra,
 )
 from obractrl.application.casos_uso.plantillas_de_muro import GestionarPlantillasDeMuro
 from obractrl.application.casos_uso.preparar_obra_nueva import PrepararObraNueva
@@ -584,7 +585,7 @@ __all__ = [
     "GestionarElementosDep",
     "GestionarElementosParametricosDep",
     "GestionarEnlacesDeHojaDep",
-        "GestionarEscalerasDep",
+    "GestionarEscalerasDep",
     "GestionarEspaciosDePrototipoDep",
     "GestionarEspaciosDep",
     "GestionarInstalacionesDeGasDep",
@@ -616,6 +617,7 @@ __all__ = [
     "HerenciaDeEspaciosDep",
     "IniciarObraDep",
     "InstanciarProgramaObraDep",
+    "LeerCapasDeLaObraDep",
     "MarcarParteIndependienteDep",
     "MatrizQueCuentaDep",
     "ModificarActividadDep",
@@ -1526,6 +1528,10 @@ def obtener_gestionar_correcciones_de_catalogo(sesion: SesionRLS) -> GestionarCo
     )
 
 
+def obtener_leer_capas_de_la_obra(sesion: SesionRLS) -> LeerCapasDeLaObra:
+    return LeerCapasDeLaObra(parametrico=RepositorioParametricoSQL(sesion))
+
+
 def obtener_gestionar_numero_de_nivel(sesion: SesionRLS) -> GestionarNumeroDeNivel:
     return GestionarNumeroDeNivel(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
@@ -1847,6 +1853,7 @@ GestionarCorreccionesDeCatalogoDep = Annotated[
     GestionarCorreccionesDeCatalogo, Depends(obtener_gestionar_correcciones_de_catalogo)
 ]
 GestionarNumeroDeNivelDep = Annotated[GestionarNumeroDeNivel, Depends(obtener_gestionar_numero_de_nivel)]
+LeerCapasDeLaObraDep = Annotated[LeerCapasDeLaObra, Depends(obtener_leer_capas_de_la_obra)]
 GestionarDriversDep = Annotated[GestionarDrivers, Depends(obtener_gestionar_drivers)]
 DriversDeObraDep = Annotated[DriversDeObraPerezosos, Depends(obtener_drivers_de_obra)]
 GestionarConceptosDeElementoDep = Annotated[

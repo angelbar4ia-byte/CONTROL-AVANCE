@@ -250,7 +250,7 @@ async def test_vanos_que_restan(control: httpx.AsyncClient, escenario: Escenario
 
 
 async def test_muro_confinado_con_plantilla_y_vanos(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
-    """10 m × 3.00 m con puerta 0.90 × 2.10 y ventana 1.20 × 1.20: mampostería neta 24.42 m², 5 pza de K-1, 15 ml de colado y 10 ml por cadena."""
+    """10 m × 3.00 m con puerta 0.90 × 2.10 y ventana 1.20 × 1.20: mampostería neta 24.42 m², 5 pza de K-1, 15 ml de colado y 10 ml de la cadena intermedia (el muro de tabique no lleva desplante)."""
     n1, n2 = presupuesto["nivel"][1], presupuesto["nivel"][2]
     await control.post(SEMILLA)
     plano, plantilla = await _plano_del_presupuesto(control, escenario), await _plantilla_confinada(control)

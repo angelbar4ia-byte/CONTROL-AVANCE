@@ -12,7 +12,7 @@ export interface ConceptoDeLaSemilla {
   unidad: string;
   /** Escalón de altura del acero de un castillo; `null` si no es un escalón. */
   alto_hasta_m: ConceptoDeLaSemillaAltoHastaM;
-  /** El concepto es un valor propuesto (las cadenas) que el usuario aún no confirma. */
+  /** El concepto es un valor propuesto que el usuario aún no confirma. */
   por_confirmar: boolean;
   /** El elemento ya lo tiene en ese contexto y escalón. */
   esta: boolean;

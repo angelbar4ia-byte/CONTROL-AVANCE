@@ -73,12 +73,6 @@
     "colocacion_del_muro": {
       "descuento_castillos_m2": "2.25",
       "elementos": {
-        "CD-1": {
-          "conceptos": {
-            "BAP-01100": "10"
-          },
-          "piezas_contadas": "0"
-        },
         "CE-1": {
           "conceptos": {
             "EST-02310": "10"
@@ -98,13 +92,8 @@
     "con_puerta_y_ventana": {
       "actividades": {
         "BAP-01100 | NIV-1 | BAP-01100@1": {
-          "cantidad_medida": "10",
-          "matrices": {
-            "BAP-01100": {
-              "cantidad": "10",
-              "origen": "elemento"
-            }
-          }
+          "cantidad_medida": null,
+          "matrices": {}
         },
         "BAP-01100 | NIV-2 | BAP-01100@2": {
           "cantidad_medida": null,
@@ -174,22 +163,12 @@
     "con_un_segundo_muro_en_el_nivel_2": {
       "actividades": {
         "BAP-01100 | NIV-1 | BAP-01100@1": {
-          "cantidad_medida": "10",
-          "matrices": {
-            "BAP-01100": {
-              "cantidad": "10",
-              "origen": "elemento"
-            }
-          }
+          "cantidad_medida": null,
+          "matrices": {}
         },
         "BAP-01100 | NIV-2 | BAP-01100@2": {
-          "cantidad_medida": "10",
-          "matrices": {
-            "BAP-01100": {
-              "cantidad": "10",
-              "origen": "elemento"
-            }
-          }
+          "cantidad_medida": null,
+          "matrices": {}
         },
         "EST-02010 | NIV-1 | EST-02010@1": {
           "cantidad_medida": "24.42",
@@ -270,13 +249,8 @@
     "sin_vanos": {
       "actividades": {
         "BAP-01100 | NIV-1 | BAP-01100@1": {
-          "cantidad_medida": "10",
-          "matrices": {
-            "BAP-01100": {
-              "cantidad": "10",
-              "origen": "elemento"
-            }
-          }
+          "cantidad_medida": null,
+          "matrices": {}
         },
         "BAP-01100 | NIV-2 | BAP-01100@2": {
           "cantidad_medida": null,

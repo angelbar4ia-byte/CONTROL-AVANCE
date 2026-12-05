@@ -291,6 +291,17 @@ def _a_partida(f: dict[str, Any]) -> Partida:
     )
 
 
+class LeerCapasDeLaObra:
+    """Los niveles y las etapas que usa el árbol de la obra: de ahí eligen nivel y etapa el muro y la línea (solo lectura)."""
+
+    def __init__(self, *, parametrico: Any) -> None:
+        self._p = parametrico
+
+    async def leer(self, obra_id: UUID) -> dict[str, Any]:
+        capas = await self._p.capas(obra_id)
+        return {"niveles": capas["niveles"], "etapas": capas["etapas"]}
+
+
 class GestionarNumeroDeNivel:
     """F5 (2026-11-19): el nivel del contexto es un campo EXPLÍCITO (`nivel.numero_de_nivel`, PB = 1), no `nivel.orden`, cuando hay saltos de nivel
     (un entrepiso de 3.00 y otro de 4.20 en la misma planta, un sótano). Con él se eligen los conceptos de un elemento; sin él, `orden` solo

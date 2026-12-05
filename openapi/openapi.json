@@ -23348,10 +23348,10 @@
             "description": "Lo proponen Costos y Control de obra; solo Control de obra autoriza."
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
+            "description": "El valor no vale o el driver es fijo."
           }
         }
       }
@@ -23396,7 +23396,7 @@
             }
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
             "description": "Validation Error",
@@ -23472,10 +23472,10 @@
             "description": "Lo proponen Costos y Control de obra; solo Control de obra autoriza."
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
+            "description": "El valor no vale o el driver es fijo."
           }
         }
       },
@@ -23529,10 +23529,10 @@
             "description": "Lo proponen Costos y Control de obra; solo Control de obra autoriza."
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
+            "description": "El valor no vale o el driver es fijo."
           }
         }
       }
@@ -23627,7 +23627,7 @@
             }
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
             "description": "Validation Error",
@@ -23681,10 +23681,10 @@
             "description": "Solo Control de obra autoriza."
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
+            "description": "El valor no vale o el driver es fijo."
           }
         }
       }
@@ -23738,295 +23738,10 @@
             "description": "Solo Control de obra decide."
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
-          }
-        }
-      }
-    },
-    "/api/v1/obras/{obra_id}/enlaces-de-ranura": {
-      "get": {
-        "tags": [
-          "parametrico"
-        ],
-        "summary": "Los enlaces de ranura de la obra, con lo que cuenta cada uno según el árbol",
-        "operationId": "enlaces_de_ranura_api_v1_obras__obra_id__enlaces_de_ranura_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "obra_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Obra Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnlacesDeRanuraRespuesta"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "parametrico"
-        ],
-        "summary": "Enlazar una ranura con un concepto del catálogo en una capa (si la capa ya tenía enlace, lo cambia)",
-        "operationId": "enlazar_ranura_api_v1_obras__obra_id__enlaces_de_ranura_put",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "obra_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Obra Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnlaceDeRanuraPeticion"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnlaceDeRanuraRespuesta"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Costos propuso el cambio: queda pendiente y el driver no cambia hasta que Control de obra lo autorice."
-          },
-          "403": {
-            "description": "Lo proponen Costos y Control de obra; solo Control de obra autoriza."
-          },
-          "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
-          },
-          "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
-          }
-        }
-      }
-    },
-    "/api/v1/obras/{obra_id}/enlaces-de-ranura/resolver": {
-      "get": {
-        "tags": [
-          "parametrico"
-        ],
-        "summary": "Lo que cuenta una ranura donde se mide: el concepto, su partida o el aviso de lo que falta",
-        "operationId": "resolver_ranura_api_v1_obras__obra_id__enlaces_de_ranura_resolver_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "obra_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Obra Id"
-            }
-          },
-          {
-            "name": "ranura",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 120,
-              "title": "Ranura"
-            }
-          },
-          {
-            "name": "nivel_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Nivel Id"
-            }
-          },
-          {
-            "name": "etapa_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Etapa Id"
-            }
-          },
-          {
-            "name": "ubicacion",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "maxLength": 20
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Ubicacion"
-            }
-          },
-          {
-            "name": "espacio_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Espacio Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResolucionDeRanura"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
-          },
-          "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
-          }
-        }
-      }
-    },
-    "/api/v1/obras/{obra_id}/enlaces-de-ranura/{enlace_id}": {
-      "delete": {
-        "tags": [
-          "parametrico"
-        ],
-        "summary": "Quitar un enlace de ranura",
-        "operationId": "quitar_enlace_api_v1_obras__obra_id__enlaces_de_ranura__enlace_id__delete",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "obra_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Obra Id"
-            }
-          },
-          {
-            "name": "enlace_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Enlace Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "202": {
-            "description": "Costos propuso el cambio: queda pendiente y el driver no cambia hasta que Control de obra lo autorice."
-          },
-          "403": {
-            "description": "Lo proponen Costos y Control de obra; solo Control de obra autoriza."
-          },
-          "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
-          },
-          "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
+            "description": "El valor no vale o el driver es fijo."
           }
         }
       }
@@ -24083,10 +23798,61 @@
             "description": "Lo proponen Costos y Control de obra; solo Control de obra autoriza."
           },
           "404": {
-            "description": "El driver, la obra o el enlace no existen o están fuera de tu alcance."
+            "description": "El driver, la obra o el nivel no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El valor no vale, el driver es fijo, o el concepto no existe en el catálogo."
+            "description": "El valor no vale o el driver es fijo."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/capas-del-arbol": {
+      "get": {
+        "tags": [
+          "parametrico"
+        ],
+        "summary": "Los niveles y las etapas del árbol de la obra (para elegir el contexto de un muro o una línea)",
+        "operationId": "capas_del_arbol_api_v1_obras__obra_id__capas_del_arbol_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapasDeLaObra"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -33173,11 +32939,6 @@
       },
       "CadenaDeLaSemilla": {
         "properties": {
-          "ranura": {
-            "type": "string",
-            "title": "Ranura",
-            "description": "`elemento:{clave}:completo`: la ranura del Paramétrico que enlaza el concepto de la cadena en una obra."
-          },
           "elemento": {
             "type": "string",
             "title": "Elemento"
@@ -33185,32 +32946,25 @@
           "posicion": {
             "type": "string",
             "title": "Posicion",
-            "description": "`cerramiento` o `desplante`."
+            "description": "`intermedia`, `sobre_vano` o `desplante`."
           },
           "concepto": {
             "type": "string",
             "title": "Concepto",
-            "description": "El concepto propuesto, por confirmar."
+            "description": "El concepto que trae el elemento (el elemento ES su concepto)."
           },
-          "fuente": {
+          "uso": {
             "type": "string",
-            "title": "Fuente",
-            "description": "Qué driver del Paramétrico lo dice, o por qué no lo dice ninguno."
-          },
-          "pregunta": {
-            "type": "string",
-            "title": "Pregunta",
-            "description": "La pregunta abierta para el usuario."
+            "title": "Uso",
+            "description": "Dónde se usa la cadena en el muro (D-659 §15)."
           }
         },
         "type": "object",
         "required": [
-          "ranura",
           "elemento",
           "posicion",
           "concepto",
-          "fuente",
-          "pregunta"
+          "uso"
         ],
         "title": "CadenaDeLaSemilla"
       },
@@ -36964,59 +36718,31 @@
         ],
         "title": "CapaDelArbol"
       },
-      "CapaDelEnlace": {
+      "CapasDeLaObra": {
         "properties": {
-          "nivel_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nivel Id"
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/NivelDelArbol"
+            },
+            "type": "array",
+            "title": "Niveles",
+            "description": "Los niveles que usa el árbol de la obra."
           },
-          "etapa_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Etapa Id"
-          },
-          "ubicacion": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ubicacion"
-          },
-          "espacio_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Espacio Id",
-            "description": "La capa «espacio» (0143): el enlace solo aplica a lo que se mide en ese espacio."
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaDelArbol"
+            },
+            "type": "array",
+            "title": "Etapas",
+            "description": "Las etapas que usa el árbol de la obra."
           }
         },
         "type": "object",
-        "title": "CapaDelEnlace"
+        "required": [
+          "niveles",
+          "etapas"
+        ],
+        "title": "CapasDeLaObra"
       },
       "CapturaAvancePeticion": {
         "properties": {
@@ -40080,7 +39806,7 @@
           "por_confirmar": {
             "type": "boolean",
             "title": "Por Confirmar",
-            "description": "El concepto es un valor propuesto (las cadenas) que el usuario aún no confirma."
+            "description": "El concepto es un valor propuesto que el usuario aún no confirma."
           },
           "esta": {
             "type": "boolean",
@@ -40466,24 +40192,6 @@
           "cantidad"
         ],
         "title": "ConceptoDeLosTotalesElectricos"
-      },
-      "ConceptoDelArbol": {
-        "properties": {
-          "clave": {
-            "type": "string",
-            "title": "Clave"
-          },
-          "descripcion": {
-            "type": "string",
-            "title": "Descripcion"
-          }
-        },
-        "type": "object",
-        "required": [
-          "clave",
-          "descripcion"
-        ],
-        "title": "ConceptoDelArbol"
       },
       "ConceptoDelBaston": {
         "properties": {
@@ -50509,7 +50217,9 @@
                 "enum": [
                   "desplante",
                   "cerramiento",
-                  "remate"
+                  "remate",
+                  "intermedia",
+                  "sobre_vano"
                 ]
               },
               {
@@ -50706,7 +50416,9 @@
                 "enum": [
                   "desplante",
                   "cerramiento",
-                  "remate"
+                  "remate",
+                  "intermedia",
+                  "sobre_vano"
                 ]
               },
               {
@@ -51344,183 +51056,6 @@
         ],
         "title": "EnlaceDeHojaRespuesta"
       },
-      "EnlaceDeRanuraPeticion": {
-        "properties": {
-          "ranura": {
-            "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Ranura"
-          },
-          "concepto_clave": {
-            "type": "string",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Concepto Clave",
-            "description": "Un concepto que ya existe en el catálogo."
-          },
-          "nivel_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nivel Id"
-          },
-          "etapa_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Etapa Id"
-          },
-          "ubicacion": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 20
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ubicacion"
-          },
-          "espacio_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Espacio Id",
-            "description": "La capa «espacio» (0143); sin él el enlace aplica a cualquier espacio."
-          }
-        },
-        "type": "object",
-        "required": [
-          "ranura",
-          "concepto_clave"
-        ],
-        "title": "EnlaceDeRanuraPeticion"
-      },
-      "EnlaceDeRanuraRespuesta": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "ranura": {
-            "type": "string",
-            "title": "Ranura"
-          },
-          "capa": {
-            "$ref": "#/components/schemas/CapaDelEnlace"
-          },
-          "concepto_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Concepto Id"
-          },
-          "concepto_clave": {
-            "type": "string",
-            "title": "Concepto Clave"
-          },
-          "concepto_descripcion": {
-            "type": "string",
-            "title": "Concepto Descripcion"
-          },
-          "unidad": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unidad"
-          },
-          "estado": {
-            "type": "string",
-            "enum": [
-              "enlazado",
-              "falta_partida",
-              "sin_enlace"
-            ],
-            "title": "Estado",
-            "description": "`enlazado`: concepto y partida. `falta_partida`: el árbol no lo trae en esa capa."
-          },
-          "cuenta": {
-            "type": "boolean",
-            "title": "Cuenta",
-            "description": "Solo cuenta con el concepto enlazado y su partida en el árbol."
-          },
-          "aviso": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Aviso"
-          },
-          "partida_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partida Id"
-          },
-          "partida_nombre": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partida Nombre"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "ranura",
-          "capa",
-          "concepto_id",
-          "concepto_clave",
-          "concepto_descripcion",
-          "unidad",
-          "estado",
-          "cuenta",
-          "aviso",
-          "partida_id",
-          "partida_nombre"
-        ],
-        "title": "EnlaceDeRanuraRespuesta"
-      },
       "EnlaceDeTrazoRespuesta": {
         "properties": {
           "enlace_id": {
@@ -51589,79 +51124,6 @@
           "cantidad"
         ],
         "title": "EnlaceDeTrazoRespuesta"
-      },
-      "EnlacesDeRanuraRespuesta": {
-        "properties": {
-          "enlaces": {
-            "items": {
-              "$ref": "#/components/schemas/EnlaceDeRanuraRespuesta"
-            },
-            "type": "array",
-            "title": "Enlaces"
-          },
-          "ranuras_de_plantilla": {
-            "items": {
-              "$ref": "#/components/schemas/RanuraDePlantilla"
-            },
-            "type": "array",
-            "title": "Ranuras De Plantilla"
-          },
-          "ranuras_de_cadena": {
-            "items": {
-              "$ref": "#/components/schemas/RanuraDePlantilla"
-            },
-            "type": "array",
-            "title": "Ranuras De Cadena",
-            "description": "Las ranuras de las cadenas del muro confinado (`elemento:CE-1:completo`…) con el concepto propuesto, siempre por confirmar."
-          },
-          "niveles": {
-            "items": {
-              "$ref": "#/components/schemas/NivelDelArbol"
-            },
-            "type": "array",
-            "title": "Niveles",
-            "description": "Los niveles que usa el árbol de la obra."
-          },
-          "etapas": {
-            "items": {
-              "$ref": "#/components/schemas/CapaDelArbol"
-            },
-            "type": "array",
-            "title": "Etapas",
-            "description": "Las etapas que usa el árbol de la obra."
-          },
-          "espacios": {
-            "items": {
-              "$ref": "#/components/schemas/EspacioDelArbol"
-            },
-            "type": "array",
-            "title": "Espacios",
-            "description": "Los espacios de la obra (0143): una capa más donde enlazar."
-          },
-          "partidas_del_arbol": {
-            "type": "integer",
-            "title": "Partidas Del Arbol",
-            "description": "Cuántos conceptos tiene el árbol de la obra."
-          },
-          "conceptos_del_arbol": {
-            "items": {
-              "$ref": "#/components/schemas/ConceptoDelArbol"
-            },
-            "type": "array",
-            "title": "Conceptos Del Arbol",
-            "description": "Los conceptos distintos que el árbol de la obra ya trae: los que se enlazan sin avisos."
-          }
-        },
-        "type": "object",
-        "required": [
-          "enlaces",
-          "ranuras_de_plantilla",
-          "niveles",
-          "etapas",
-          "partidas_del_arbol",
-          "conceptos_del_arbol"
-        ],
-        "title": "EnlacesDeRanuraRespuesta"
       },
       "EnraseDelTramo": {
         "properties": {
@@ -53023,59 +52485,6 @@
           "nombre"
         ],
         "title": "EspacioBasePeticion"
-      },
-      "EspacioDelArbol": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "nombre": {
-            "type": "string",
-            "title": "Nombre"
-          },
-          "tipo": {
-            "type": "string",
-            "title": "Tipo"
-          },
-          "nivel_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nivel Id"
-          },
-          "area_m2": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Area M2"
-          },
-          "orden": {
-            "type": "integer",
-            "title": "Orden",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "nombre",
-          "tipo"
-        ],
-        "title": "EspacioDelArbol"
       },
       "EspacioNuevoPeticion": {
         "properties": {
@@ -72115,65 +71524,6 @@
         ],
         "title": "RampaDeLaEscalera"
       },
-      "RanuraDePlantilla": {
-        "properties": {
-          "ranura": {
-            "type": "string",
-            "title": "Ranura"
-          },
-          "nombre": {
-            "type": "string",
-            "title": "Nombre"
-          },
-          "grupo": {
-            "type": "string",
-            "enum": [
-              "mamposteria",
-              "acabado",
-              "cadena"
-            ],
-            "title": "Grupo"
-          },
-          "sugerido_clave": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sugerido Clave",
-            "description": "Un concepto del catálogo que la especificación propone; nunca se aplica solo."
-          },
-          "por_confirmar": {
-            "type": "boolean",
-            "title": "Por Confirmar",
-            "description": "El concepto sugerido es un valor propuesto que el usuario aún no confirma (las cadenas).",
-            "default": false
-          },
-          "fuente": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Fuente",
-            "description": "De dónde sale el valor propuesto y la pregunta abierta."
-          }
-        },
-        "type": "object",
-        "required": [
-          "ranura",
-          "nombre",
-          "grupo",
-          "sugerido_clave"
-        ],
-        "title": "RanuraDePlantilla"
-      },
       "RecetaDeAceroCalculada": {
         "properties": {
           "forma": {
@@ -74885,115 +74235,6 @@
           "contrasena_temporal"
         ],
         "title": "ResetearContrasenaPeticion"
-      },
-      "ResolucionDeRanura": {
-        "properties": {
-          "ranura": {
-            "type": "string",
-            "title": "Ranura"
-          },
-          "estado": {
-            "type": "string",
-            "enum": [
-              "enlazado",
-              "falta_partida",
-              "sin_enlace"
-            ],
-            "title": "Estado"
-          },
-          "cuenta": {
-            "type": "boolean",
-            "title": "Cuenta"
-          },
-          "por_defecto": {
-            "type": "boolean",
-            "title": "Por Defecto",
-            "description": "Una ranura de elemento sin enlace conserva los conceptos por defecto del elemento."
-          },
-          "aviso": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Aviso"
-          },
-          "enlace_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Enlace Id"
-          },
-          "concepto_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Concepto Id"
-          },
-          "concepto_clave": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Concepto Clave"
-          },
-          "partida_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partida Id"
-          },
-          "partida_nombre": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Partida Nombre"
-          }
-        },
-        "type": "object",
-        "required": [
-          "ranura",
-          "estado",
-          "cuenta",
-          "por_defecto",
-          "aviso",
-          "enlace_id",
-          "concepto_id",
-          "concepto_clave",
-          "partida_id",
-          "partida_nombre"
-        ],
-        "title": "ResolucionDeRanura"
       },
       "ResolucionDelConcepto": {
         "properties": {

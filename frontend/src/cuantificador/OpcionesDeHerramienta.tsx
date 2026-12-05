@@ -23,7 +23,7 @@ import type { Punto } from './geometria';
 import { PanelDeOpciones } from './PanelDeOpciones';
 import { numeroTecleado } from './volumen';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
-import { useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet } from '@/api/generado/parametrico/parametrico';
+import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 
 import { ClasificacionDeMuro, type Acabado, type TipoDeMuro } from './ClasificacionDeMuro';
 import { AlturaPorPartes } from './AlturaPorPartes';
@@ -144,7 +144,7 @@ export function OpcionesDeHerramienta({
   const [pendienteTecleada, setPendienteTecleada] = useState('');
   // Las plantillas con que puede nacer un muro nuevo (solo se leen cuando se dibuja una línea con grosor).
   const plantillas = useListarPlantillasApiV1MuroPlantillasGet({ query: { enabled: herramienta === 'linea' && clasificacion !== undefined } });
-  const capas = useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet(obraId ?? '', {
+  const capas = useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet(obraId ?? '', {
     query: { enabled: herramienta === 'linea' && clasificacion !== undefined && Boolean(obraId) },
   });
 
