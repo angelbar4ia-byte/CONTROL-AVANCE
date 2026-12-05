@@ -29149,6 +29149,26 @@
         ],
         "title": "AceroDelMuroDeConcreto"
       },
+      "ActividadCandidataRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta",
+            "description": "Su nivel o su descripción."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "etiqueta"
+        ],
+        "title": "ActividadCandidataRespuesta"
+      },
       "ActividadDetalleRespuesta": {
         "properties": {
           "id": {
@@ -40997,6 +41017,26 @@
             "type": "object",
             "title": "Materiales",
             "description": "Lo que toma en total, por material."
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso",
+            "description": "Si no cuenta porque el elemento no tiene nivel ni espacio y el concepto está en varias actividades: por qué y qué hacer (lo dice el dominio)."
+          },
+          "actividades_candidatas": {
+            "items": {
+              "$ref": "#/components/schemas/ActividadCandidataRespuesta"
+            },
+            "type": "array",
+            "title": "Actividades Candidatas",
+            "description": "Las actividades donde podría contar, si hay aviso."
           }
         },
         "type": "object",

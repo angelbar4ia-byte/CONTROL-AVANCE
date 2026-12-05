@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from decimal import ROUND_HALF_EVEN, Decimal
+from typing import Any
 
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
@@ -23,6 +24,7 @@ __all__ = [
     "ESCALA_MAXIMA",
     "ESCALA_MINIMA",
     "escala_desde_referencia",
+    "sin_cantidad_por_falta_de_escala",
 ]
 
 DECIMALES_DE_ESCALA = 9
@@ -74,3 +76,21 @@ def escala_desde_referencia(
             f"sean los de la cota."
         )
     return escala
+
+
+NOTA_SIN_ESCALA = "Sin escala calibrada en el plano: el largo de la línea no se puede medir, así que el recorrido no tiene cantidad."
+
+
+def sin_cantidad_por_falta_de_escala(recorrido: dict[str, Any]) -> None:
+    """Un recorrido de instalación en un plano SIN escala no produce cantidad (fase 0.4): ni en lo que se escribe ni en el cálculo que se muestra. Pone en cero lo que
+    sale del largo de la línea (lo medido, el exceso, los insumos y el concepto por ml) y lo dice en la nota, igual que el resto: sin escala no hay cantidad."""
+    recorrido["medido_m"] = 0.0
+    recorrido["exceso_m"] = 0.0
+    recorrido["suma"] = False
+    for insumo in recorrido.get("insumos", []):
+        insumo["cantidad"] = 0.0
+        insumo["nota"] = NOTA_SIN_ESCALA
+    conceptos = [*recorrido.get("conceptos", []), *(c for g in recorrido.get("por_espacio", []) for c in g.get("conceptos", []))]
+    for concepto in conceptos:
+        concepto["cantidad"] = 0.0
+        concepto["nota"] = NOTA_SIN_ESCALA

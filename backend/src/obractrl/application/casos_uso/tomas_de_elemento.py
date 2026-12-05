@@ -22,7 +22,8 @@ from obractrl.application.casos_uso.cuantificar import (
     altura_del_muro,
     area_de_muro,
 )
-from obractrl.application.casos_uso.parametrico import vigentes_de_obra
+from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
+from obractrl.domain.cuantificacion.aportes import Aporte, AvisoDeToma, FuenteDeAporte
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
     sembrados_por_tipo,
@@ -34,6 +35,7 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
     receta,
     toma_por_unidad,
 )
+from obractrl.domain.cuantificacion.enlaces_de_ranura import Contexto, partida_en_capa
 from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
     TipoNodoCuantificacion,
@@ -109,6 +111,15 @@ def filas_de_toma(
     return filas
 
 
+def _aporte_de_lo_colocado(instancia: dict[str, Any], c: Any) -> Aporte:
+    """El aporte de un concepto que paga lo colocado en un muro: de un espacio si el muro está en uno (o compartido), y si no, del elemento."""
+    return Aporte(
+        fuente=FuenteDeAporte.ESPACIO if c.espacio_id is not None else FuenteDeAporte.ELEMENTO,
+        concepto_id=c.concepto_id, cantidad=c.cantidad, unidad=c.unidad, partida_id=c.partida_id,
+        origen_id=UUID(str(instancia["elemento_id"])) if instancia.get("elemento_id") else None, espacio_id=c.espacio_id,
+    )
+
+
 class SincronizarTomas:
     def __init__(
         self,
@@ -160,9 +171,10 @@ class SincronizarTomas:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
 
-    async def tomas_de_la_obra(self, obra_id: UUID) -> dict[UUID, tuple[Decimal, str]]:
-        """Concepto → (cantidad, unidad) de lo que toma de los elementos colocados en toda la obra (sin lo que cae en partidas de un espacio)."""
-        return (await self.tomas_completas(obra_id))[0]
+    async def avisos_de_la_obra(self, obra_id: UUID) -> list[AvisoDeToma]:
+        """Lo que NO cuenta por ambiguo (un elemento sin nivel ni espacio cuyo concepto está en varias actividades), dicho por el dominio con las actividades candidatas:
+        es la misma decisión con que `de_la_obra` decide no escribirlo."""
+        return await self._matrices.avisos_de_aportes(obra_id, await self.aportes_de_la_obra(obra_id), await self._partidas_de_espacio(obra_id))
 
     async def _partidas_de_espacio(self, obra_id: UUID) -> set[UUID]:
         """Las partidas del árbol que están dentro de un espacio (0143): lo que cae en ellas se escribe en ESA partida y no en todas las que tienen el concepto."""
@@ -170,54 +182,47 @@ class SincronizarTomas:
             return set()
         return {UUID(str(f["id"])) for f in await self._parametrico.partidas(obra_id) if f.get("espacio_id")}
 
-    async def tomas_completas(
-        self, obra_id: UUID
-    ) -> tuple[
-        dict[UUID, tuple[Decimal, str]], dict[UUID, dict[UUID, tuple[Decimal, str]]], dict[UUID, dict[UUID, tuple[Decimal, str]]]
-    ]:
-        """Lo que se toma de lo colocado en la obra: `(general, por partida de espacio, enrutadas)`.
+    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+        """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
-        - `enrutadas` (F3, primer artefacto muro): lo que un muro con plantilla (sus castillos y cadenas) midió en UNA partida del árbol (su nivel y su etapa) que
-          no es de un espacio: se escribe solo en la actividad de ESA partida, no en cada actividad de la obra con el mismo concepto (antes: doble conteo entre
-          niveles). Si ninguna actividad cuelga de la partida, `aplicar_tomas` la pasa a lo general como siempre.
+        1. Los elementos colocados en el plano (sin partida: la toma es general).
+        2. Los castillos colocados desde la plantilla de un muro y lo que trae la plantilla sin colocarse (cadenas y castillos estimados): traen su partida
+           (la de su nivel y etapa, o la de su espacio).
+        3. Las nueve fuentes por zona: losa, relleno, escalera, cimiento, muro de concreto, zapata corrida e instalaciones (hidrosanitaria, gas y eléctrica).
 
-        - `general`: concepto → (cantidad, unidad), como siempre (se escribe en cada actividad que tiene el concepto).
-        - `por partida` (0143): partida del árbol (nodo del prototipo) → concepto → (cantidad, unidad), solo de lo que cae en una partida **de un
-          espacio** (muros con espacio y losas con espacio). Se SUMA a lo general en esa partida y a ninguna otra: así una recámara y un baño con el
-          mismo concepto reciben cada uno lo suyo y el total de la obra es la suma, sin doble conteo."""
+        A dónde va cada aporte (partida de espacio, enrutada o general) lo decide `repartir_aportes`, en el dominio."""
         elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
-        totales = totales_de_trazos(elementos, await self._elementos.trazos_de_la_obra(obra_id))
-        suma: dict[UUID, tuple[Decimal, str]] = {}
-        for f in filas_de_toma(elementos, totales, await self._elementos.de_todos_los_elementos()):
-            cid = UUID(str(f["concepto_id"]))
-            antes = suma.get(cid)
-            cantidad = Decimal(str(f["cantidad"])) + (antes[0] if antes and antes[1] == f["unidad"] else Decimal(0))
-            suma[cid] = (cantidad, f["unidad"])
-        de_espacio = await self._partidas_de_espacio(obra_id)
-        por_partida: dict[UUID, dict[UUID, tuple[Decimal, str]]] = {pid: {} for pid in de_espacio}
-        enrutadas: dict[UUID, dict[UUID, tuple[Decimal, str]]] = {}
-        for cid, cantidad, unidad, partida_id in [
-            *await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_plantillas(obra_id)
-        ]:
-            if partida_id is not None:
-                destino = por_partida if partida_id in de_espacio else enrutadas
-                cubo = destino.setdefault(partida_id, {})
-                antes = cubo.get(cid)
-                cubo[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
-                continue
-            antes = suma.get(cid)
-            suma[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
+        vinculos = await self._elementos.de_todos_los_elementos()
+        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)] if self._parametrico is not None else []
+        # Los elementos colocados se suman por contexto (nivel y espacio de su trazo): cada grupo se escribe solo donde cae (H1).
+        grupos: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
+        for trazo in await self._elementos.trazos_de_la_obra(obra_id):
+            grupos.setdefault((trazo.get("nivel_id"), trazo.get("espacio_id")), []).append(trazo)
+        aportes: list[Aporte] = []
+        for (nivel_id, espacio_id), trazos in grupos.items():
+            for f in filas_de_toma(elementos, totales_de_trazos(elementos, trazos), vinculos):
+                concepto_id = UUID(str(f["concepto_id"]))
+                # Con espacio, el concepto se mide en la partida de ese espacio o, si no la tiene, en la general de su nivel.
+                partida = (
+                    partida_en_capa(partidas, concepto_id, Contexto(espacio_id=UUID(str(espacio_id)), nivel_id=UUID(str(nivel_id)) if nivel_id else None))
+                    if espacio_id is not None else None
+                )
+                aportes.append(
+                    Aporte(
+                        fuente=FuenteDeAporte.ESPACIO if espacio_id is not None else FuenteDeAporte.ELEMENTO, concepto_id=concepto_id,
+                        cantidad=Decimal(str(f["cantidad"])), unidad=f["unidad"], origen_id=UUID(str(f["elemento_id"])),
+                        partida_id=partida.id if partida is not None else None, espacio_id=UUID(str(espacio_id)) if espacio_id is not None else None,
+                        nivel_id=UUID(str(nivel_id)) if nivel_id is not None else None,
+                        origen_nombre=str(elementos[f["elemento_id"]]["nombre"]) if f["elemento_id"] in elementos else None, concepto_clave=str(f["clave"]),
+                    )
+                )
+        aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_plantillas(obra_id)])
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
-            if fuente is None:
-                continue
-            for partida_id, cid, cantidad, unidad in await fuente.tomas_de_la_obra(obra_id):
-                # Lo de la losa, el relleno o la escalera que cae en una partida general (el concepto no tiene partida en ese espacio) sigue la regla general.
-                cubo = por_partida[partida_id] if partida_id in de_espacio else suma
-                antes = cubo.get(cid)
-                cubo[cid] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
-        return suma, por_partida, enrutadas
+            if fuente is not None:
+                aportes.extend(await fuente.aportes_de_la_obra(obra_id))
+        return aportes
 
-    async def _tomas_de_plantillas(self, obra_id: UUID) -> list[tuple[UUID, Decimal, str, UUID | None]]:
+    async def _tomas_de_plantillas(self, obra_id: UUID) -> list[Aporte]:
         """Lo que toman los conceptos de lo que trae la plantilla de cada muro de la obra **sin colocarse en el plano**: las cadenas (el largo
         del muro, en ml) y los castillos estimados del muro confinado (sus piezas por la regla de la plantilla). Los castillos ubicados salen
         de lo colocado (`_tomas_de_castillos_colocados`), así que no se cuentan dos veces. Si el concepto no cuenta (propuesto, sin partida
@@ -268,14 +273,14 @@ class SincronizarTomas:
                         **({"alto_m": i.alto_m, "piezas": i.piezas_exactas} if i.clase == "castillo" else {"alto_m": None, "piezas": 1, "metros": i.metros}),
                     }
                 )
-        salida: list[tuple[UUID, Decimal, str, UUID | None]] = []
-        for _, conceptos, _avisos in await conceptos_de_lo_colocado(
+        salida: list[Aporte] = []
+        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
             elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos
         ):
-            salida.extend((c.concepto_id, c.cantidad, c.unidad, c.partida_id) for c in conceptos if c.cuenta and c.concepto_id is not None)
+            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
         return salida
 
-    async def _tomas_de_castillos_colocados(self, obra_id: UUID) -> list[tuple[UUID, Decimal, str, UUID | None]]:
+    async def _tomas_de_castillos_colocados(self, obra_id: UUID) -> list[Aporte]:
         """Lo que toman los conceptos de los castillos colocados desde la plantilla de un muro (0135): por cada muro y alto, el concepto lo
         eligen el nivel, la ubicación y el alto (2A) y la ranura enlazada en el Paramétrico (4B). Si la partida no está en el árbol de la
         obra, avisa (en el reporte de lo colocado) y no cuenta. Sin castillos colocados no hay nada."""
@@ -289,12 +294,29 @@ class SincronizarTomas:
             clave = (f["trazo_id"], f["elemento_id"], Decimal(str(f["alto_m"])))
             g = grupos.setdefault(clave, {**f, "piezas": 0})
             g["piezas"] += int(f["piezas"])
-        salida: list[tuple[UUID, Decimal, str, UUID | None]] = []
-        for _, conceptos, _avisos in await conceptos_de_lo_colocado(
+        salida: list[Aporte] = []
+        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
             elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos.values()
         ):
-            salida.extend((c.concepto_id, c.cantidad, c.unidad, c.partida_id) for c in conceptos if c.cuenta and c.concepto_id is not None)
+            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
         return salida
+
+    async def recalcular_enlaces_del_trazo(self, trazo_id: UUID) -> None:
+        """Rehace los nodos que mide el enlace de un trazo (H3): al marcarlo como elemento su enlace directo deja de sumar (el elemento manda) y al quitarle la
+        marca vuelve a sumar."""
+        for n in await self._enlaces.nodos_vigentes_de_trazo(trazo_id):
+            await _recalcular_nodo(
+                tipo_nodo=TipoNodoCuantificacion(str(n["tipo_nodo"])),
+                actividad_id=n["actividad_id"],
+                prototipo_nodo_id=n["prototipo_nodo_id"],
+                matriz_concepto_id=n.get("matriz_concepto_id"),
+                enlaces=self._enlaces,
+                actividades=self._actividades,
+                prototipo_nodos=self._prototipo_nodos,
+                desviaciones=self._desviaciones,
+                detectada_en=datetime.now(UTC),
+                matrices=self._matrices,
+            )
 
     async def de_la_obra_del_trazo(self, trazo_id: UUID) -> None:
         """Rehace las tomas de la obra del trazo (dentro de la transacción de quien llama). Para cuando cambian los castillos de un muro."""
@@ -305,8 +327,7 @@ class SincronizarTomas:
     async def de_la_obra(self, obra_id: UUID) -> None:
         """Rehace las cantidades medidas de las matrices que toman de elementos. Se llama dentro de la transacción."""
         await self._actualizar_descuentos(obra_id)
-        general, por_partida, enrutadas = await self.tomas_completas(obra_id)
-        a_recalcular = await self._matrices.aplicar_tomas(obra_id, general, por_partida, enrutadas)
+        a_recalcular = await self._matrices.aplicar_aportes(obra_id, await self.aportes_de_la_obra(obra_id), await self._partidas_de_espacio(obra_id))
         for actividad_id in a_recalcular:
             await _recalcular_nodo(
                 tipo_nodo=TipoNodoCuantificacion.ACTIVIDAD,

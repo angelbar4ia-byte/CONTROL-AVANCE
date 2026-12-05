@@ -103,6 +103,8 @@ ESCENARIOS = (
     "13_instalacion_hidrosanitaria",
     "14_instalacion_de_gas",
     "15_instalacion_electrica",
+    "16_zona_en_partida_general_con_dos_niveles",
+    "17_trazo_con_enlace_directo_y_elemento",
 )
 
 
@@ -311,10 +313,11 @@ async def test_espacios_con_tomas_por_partida(control: httpx.AsyncClient, escena
 
 
 async def test_dos_niveles_con_la_misma_partida_general(control: httpx.AsyncClient, escenario: Escenario) -> None:
-    """Dos castillos K-9 colocados en el plano toman un concepto de matriz que existe en DOS niveles, sin partida de espacio: la toma es general.
+    """Dos castillos K-9 colocados en el plano toman un concepto de matriz que existe en DOS niveles, sin partida de espacio.
 
-    valor actual conocido, ver fase 0.4: la toma general se escribe en CADA actividad con ese concepto (2 piezas en el nivel 1 y 2 en el nivel 2: 4 en total
-    para 2 castillos). Es el doble conteo H1 del mapa B; esta prueba fija el número tal cual está hoy, aunque esté mal."""
+    Regla H1 (fase 0.4, paso B): una toma se escribe solo donde cae. Sin nivel, espacio ni partida el concepto es ambiguo (dos actividades lo cuentan) y no se
+    escribe en ninguna (antes: 2 piezas en el nivel 1 y 2 en el nivel 2, 4 en total para 2 castillos). Con cada castillo en su nivel, cada actividad recibe el suyo
+    (1 y 1 = 2 piezas), y el paso `con_cada_castillo_en_su_nivel` lo prueba."""
     org, obra = str(escenario.org_id), str(escenario.obra_id)
     unidad, madre, hab, n1, n2 = (str(uuid.uuid4()) for _ in range(5))
     motor = create_async_engine(DATABASE_URL_ADMIN)
@@ -347,9 +350,33 @@ async def test_dos_niveles_con_la_misma_partida_general(control: httpx.AsyncClie
     for t in (trazos["punto"], trazos["punto2"]):
         assert (await control.put(f"{API}/trazos/{t}/elemento-parametrico", json={"elemento_id": k9})).status_code == 204
     observado = await ref.observar(control, escenario)
+    # Lo que no cuenta por ambiguo SÍ avisa en el reporte de lo colocado del plano, con las actividades candidatas (el aviso lo dice el dominio).
+    reporte = (await control.get(f"{API}/planos/{_plano}/elementos-parametricos/conceptos")).json()
+    avisos = {
+        f"{f['clave']}": {"aviso": f["aviso"], "candidatas": sorted(c["etiqueta"] for c in f["actividades_candidatas"])} for f in reporte
+    }
+    # Cada castillo en su nivel (el nivel de un trazo es el que se le fija o el de la partida que ya mide): el castillo 1 en el nivel 1 y el 2 en el 2.
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            for t, n in ((trazos["punto"], n1), (trazos["punto2"], n2)):
+                await c.execute(text("update trazo set muro_nivel_id = :n where id = :t"), {"n": n, "t": t})
+    finally:
+        await motor.dispose()
+    assert (await control.post(f"{API}/obras/{escenario.obra_id}/tomas/sincronizar")).status_code in (200, 204)
     ref.verificar(
         "07_dos_niveles_misma_partida_general",
-        {"nota": "valor actual conocido, ver fase 0.4: la toma general se repite en cada actividad con el concepto (H1)", **observado},
+        {
+            "nota": "regla H1: la toma se escribe solo donde cae; sin nivel ni partida y con dos actividades es ambigua y no cuenta",
+            **observado,
+            "avisos_sin_nivel": avisos,
+            "con_cada_castillo_en_su_nivel": {
+                **await ref.observar(control, escenario),
+                "avisos": {
+                    f["clave"]: f["aviso"] for f in (await control.get(f"{API}/planos/{_plano}/elementos-parametricos/conceptos")).json()
+                },
+            },
+        },
     )
 
 
@@ -619,3 +646,62 @@ async def test_instalacion_electrica(control: httpx.AsyncClient, escenario: Esce
     assert (await control.put(t_electrica._una(r.json()["id"]), json=rec)).status_code == 200
     pasos["recorrido_con_escala_y_exceso"] = await instantanea()
     ref.verificar("15_instalacion_electrica", pasos)
+
+
+# ── 16. Una zona cuyo concepto cae en una partida GENERAL, con el mismo concepto en dos niveles (hueco H1 de las zonas) ──────────────────
+
+
+async def test_zona_en_partida_general_con_dos_niveles(control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, str]) -> None:
+    """Una escalera de 18 escalones en un espacio SIN partida propia: el concepto de los escalones se mide en la partida general del nivel 1 y el nivel 2 trae el mismo concepto.
+
+    Regla H1 (fase 0.4, paso B): lo que paga la escalera se escribe solo en la actividad de la partida donde se resolvió (la del nivel 1). Antes se escribía en CADA actividad
+    con el concepto: 18 escalones en el nivel 1 y otros 18 en el nivel 2."""
+    plano, z = await t_escalera._vacia(control, escenario)
+    await t_escalera._calibrar(control, plano)
+    est = await t_escalera._catalogo_de_la_escalera(escenario)
+    await _rama_de_espacio(escenario, arbol, "General nivel 1", est, "pza")
+    general_2 = await _rama_de_espacio(escenario, arbol, "General nivel 2", est, "pza")
+    nivel_2 = str(uuid.uuid4())
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            await c.execute(
+                text("insert into nivel (id, org_id, clave, descripcion, orden, numero_de_nivel) values (:i, :o, 'NIV-2', 'Nivel 2', 2, 2)"),
+                {"i": nivel_2, "o": str(escenario.org_id)},
+            )
+            await c.execute(text("update actividad set nivel_id = :n where id = :a"), {"n": nivel_2, "a": general_2["actividad"]})
+            await c.execute(text("update prototipo_nodo set orden = 1 where id = :p"), {"p": general_2["partida"]})
+    finally:
+        await motor.dispose()
+    espacio = await _espacio(control, escenario.obra_id, "Escalera sin partida propia")
+    a = (await control.post(t_escalera._escaleras(z["id"]), json={"espacio_id": espacio["id"]})).json()
+    assert a["id"]
+    calculo = ref.conceptos_por_espacio(await t_escalera._calculo(control, z["id"]))
+    ref.verificar("16_zona_en_partida_general_con_dos_niveles", await _con_cuadro(control, escenario, escaleras=calculo))
+
+
+# ── 17. Un trazo con enlace directo y a la vez elemento (hueco H3) ─────────────────────────────────
+
+
+async def test_trazo_con_enlace_directo_y_elemento(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """Un castillo (punto) enlazado por conteo a una actividad y marcado como elemento K-9 que paga otro concepto: una sola fuente por trazo.
+
+    Regla H3 (fase 0.4, paso B): el elemento manda. Antes la pieza se contaba dos veces (1 en la actividad del enlace y 1 en la del elemento); ahora solo en la del
+    elemento, y al quitarle la marca de elemento el enlace vuelve a sumar."""
+    a = await _actividades(escenario, {"H3-ENLACE": "pza", "H3-ELEMENTO": "pza"})
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            concepto = (await c.execute(text("select id from concepto where org_id = :o and clave = 'H3-ELEMENTO'"), {"o": str(escenario.org_id)})).scalar_one()
+    finally:
+        await motor.dispose()
+    k9 = (await control.post(f"{API}/elementos-parametricos", json={"clave": "K-9", "nombre": "Castillo K-9", "tipo": "castillo"})).json()["id"]
+    assert (await control.put(f"{API}/elementos-parametricos/{k9}/conceptos/{concepto}", json={"unidad": "pza", "toma": {"acero": True}})).status_code == 204
+    plano = await _plano(control, escenario)
+    trazo = await _trazar(control, plano, "POINT(1 1)", _enlace(a["H3-ENLACE"], "conteo"))
+    pasos = {"solo_con_enlace": await ref.observar(control, escenario)}
+    assert (await control.put(f"{API}/trazos/{trazo}/elemento-parametrico", json={"elemento_id": k9})).status_code == 204
+    pasos["con_enlace_y_elemento"] = await ref.observar(control, escenario)
+    assert (await control.put(f"{API}/trazos/{trazo}/elemento-parametrico", json={"elemento_id": None})).status_code == 204
+    pasos["sin_la_marca_de_elemento"] = await ref.observar(control, escenario)
+    ref.verificar("17_trazo_con_enlace_directo_y_elemento", pasos)

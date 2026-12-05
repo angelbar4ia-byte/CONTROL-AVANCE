@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ConceptoDelPlanoRespuestaMateriales } from "./conceptoDelPlanoRespuestaMateriales";
+import type { ConceptoDelPlanoRespuestaAviso } from "./conceptoDelPlanoRespuestaAviso";
+import type { ActividadCandidataRespuesta } from "./actividadCandidataRespuesta";
 
 export interface ConceptoDelPlanoRespuesta {
   elemento_id: string;
@@ -17,4 +19,8 @@ export interface ConceptoDelPlanoRespuesta {
   cantidad: number;
   /** Lo que toma en total, por material. */
   materiales: ConceptoDelPlanoRespuestaMateriales;
+  /** Si no cuenta porque el elemento no tiene nivel ni espacio y el concepto está en varias actividades: por qué y qué hacer (lo dice el dominio). */
+  aviso?: ConceptoDelPlanoRespuestaAviso;
+  /** Las actividades donde podría contar, si hay aviso. */
+  actividades_candidatas?: ActividadCandidataRespuesta[];
 }

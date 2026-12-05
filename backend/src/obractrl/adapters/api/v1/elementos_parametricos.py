@@ -405,6 +405,11 @@ class ConceptoTomaPeticion(BaseModel):
     toma: dict[str, bool] = Field(description="Qué materiales toma: concreto, acero, estribos, alambre, cimbra.")
 
 
+class ActividadCandidataRespuesta(BaseModel):
+    actividad_id: UUID
+    etiqueta: str = Field(description="Su nivel o su descripción.")
+
+
 class ConceptoDelPlanoRespuesta(BaseModel):
     elemento_id: UUID
     concepto_id: UUID
@@ -413,6 +418,11 @@ class ConceptoDelPlanoRespuesta(BaseModel):
     unidad: str
     cantidad: float = Field(description="Cuánto suma el concepto en el plano, en su unidad.")
     materiales: dict[str, MaterialTomadoRespuesta] = Field(description="Lo que toma en total, por material.")
+    aviso: str | None = Field(
+        default=None,
+        description="Si no cuenta porque el elemento no tiene nivel ni espacio y el concepto está en varias actividades: por qué y qué hacer (lo dice el dominio).",
+    )
+    actividades_candidatas: list[ActividadCandidataRespuesta] = Field(default_factory=list, description="Las actividades donde podría contar, si hay aviso.")
 
 
 @router.get(
