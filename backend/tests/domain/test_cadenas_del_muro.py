@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from decimal import Decimal as D
+from decimal import Decimal
 
 from obractrl.domain.cuantificacion.cadenas_del_muro import (
     ALTURA_DE_LA_CADENA_INTERMEDIA_M,
@@ -11,6 +11,9 @@ from obractrl.domain.cuantificacion.cadenas_del_muro import (
     vanos_de_muro,
 )
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import colocar_plantilla
+
+
+D = Decimal
 
 
 def _vano(ancho: str, posicion: str | None, clave: str = "P-1", piezas: int = 1) -> VanoDeMuro:
