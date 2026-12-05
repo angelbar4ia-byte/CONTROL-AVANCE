@@ -117,6 +117,8 @@ def _aporte_de_lo_colocado(instancia: dict[str, Any], c: Any) -> Aporte:
         fuente=FuenteDeAporte.ESPACIO if c.espacio_id is not None else FuenteDeAporte.ELEMENTO,
         concepto_id=c.concepto_id, cantidad=c.cantidad, unidad=c.unidad, partida_id=c.partida_id,
         origen_id=UUID(str(instancia["elemento_id"])) if instancia.get("elemento_id") else None, espacio_id=c.espacio_id,
+        # El nivel del muro (fase 1.2): si su partida no tiene actividades, el aporte se ubica por él y no en todas las actividades del concepto.
+        nivel_id=UUID(str(instancia["nivel_id"])) if instancia.get("nivel_id") else None,
     )
 
 

@@ -59,15 +59,29 @@ def test_la_partida_de_un_espacio_es_exclusiva_y_aunque_este_vacia_cierra_lo_gen
     assert toma_para_actividad(r, uuid4(), k) == (D(1), "pza")  # una partida cualquiera recibe lo que no trae contexto si es la única
 
 
-def test_un_muro_o_una_zona_en_una_partida_general_se_enrutan_a_ella_y_sin_actividad_pasan_a_lo_general() -> None:
+def test_un_muro_o_una_zona_en_una_partida_general_se_enrutan_a_ella() -> None:
     k, nivel1, nivel2 = uuid4(), uuid4(), uuid4()
     for fuente in (FuenteDeAporte.ELEMENTO, FuenteDeAporte.ZONA):
-        r = repartir_aportes([_ap(fuente, k, "6", nivel1)], set())
-        con = r.con_actividades({nivel1, nivel2})
-        assert toma_para_actividad(con, nivel1, k) == (D(6), "pza")
-        assert toma_para_actividad(con, nivel2, k) is None  # el mismo concepto en otro nivel no lo cuenta otra vez (R3, H1)
-        sin = r.con_actividades({nivel2})
-        assert toma_para_actividad(sin, nivel2, k) == (D(6), "pza")  # sin actividad en su partida cae a lo general
+        r = repartir_aportes([_ap(fuente, k, "6", nivel1)], set(), {nivel1, nivel2})
+        assert toma_para_actividad(r, nivel1, k) == (D(6), "pza")
+        assert toma_para_actividad(r, nivel2, k) is None  # el mismo concepto en otro nivel no lo cuenta otra vez (R3, H1)
+
+
+def test_un_aporte_en_una_partida_sin_actividades_se_ubica_por_nivel_y_no_se_repite_en_todas_las_actividades() -> None:
+    """Fase 1.2: antes caía en lo general y se escribía en cada actividad con el concepto; ahora va a las actividades de su nivel (o, sin nivel, es ambiguo)."""
+    k, huerfana, nivel1, nivel2, otra = uuid4(), uuid4(), uuid4(), uuid4(), uuid4()
+    con_nivel = Aporte(fuente=FuenteDeAporte.ZONA, concepto_id=k, cantidad=D(6), unidad="pza", partida_id=huerfana, nivel_id=nivel1, origen_id=uuid4())
+    r = repartir_aportes([con_nivel], set(), {otra})
+    assert toma_para_actividad(r, otra, k, nivel_id=nivel1, unica=False) == (D(6), "pza")  # la actividad de su nivel
+    assert toma_para_actividad(r, otra, k, nivel_id=nivel2, unica=False) is None  # la de otro nivel no
+    sin_nivel = Aporte(fuente=FuenteDeAporte.ZONA, concepto_id=k, cantidad=D(6), unidad="pza", partida_id=huerfana, origen_id=uuid4(), origen_nombre="Zona A")
+    r = repartir_aportes([sin_nivel], set(), {otra})
+    assert toma_para_actividad(r, otra, k, nivel_id=nivel1, unica=False) is None  # ambigua: no se escribe en ninguna
+    assert toma_para_actividad(r, otra, k, nivel_id=nivel1, unica=True) == (D(6), "pza")  # con una sola actividad posible sí cuenta
+    candidatas = {k: [Candidata(uuid4(), "Nivel 1"), Candidata(uuid4(), "Nivel 2")]}
+    (aviso,) = avisos_de_tomas_ambiguas([sin_nivel], set(), candidatas, {otra})
+    assert aviso.origen_id == sin_nivel.origen_id and "Zona A no cuenta" in aviso.mensaje
+    assert avisos_de_tomas_ambiguas([con_nivel], set(), candidatas, {otra}) == []
 
 
 def test_lo_medido_distingue_las_matrices_con_trazos_de_los_enlaces_directos() -> None:
