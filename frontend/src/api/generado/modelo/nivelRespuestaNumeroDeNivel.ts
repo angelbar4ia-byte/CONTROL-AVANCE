@@ -7,6 +7,6 @@
  */
 
 /**
- * Número de nivel explícito (PB = 1, 1 a 99; F5) con el que se eligen los conceptos del contexto. Vacío = se usa `orden` mientras no haya saltos.
+ * Número de nivel explícito (cimentación = 0, PB = 1, azotea = última planta + 1; 0 a 100; F5) con el que se eligen los conceptos del contexto. Vacío = se usa `orden` mientras no haya saltos.
  */
 export type NivelRespuestaNumeroDeNivel = number | null;

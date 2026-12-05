@@ -411,7 +411,12 @@ async def test_f5_el_nivel_del_contexto_es_un_campo_explicito_y_no_el_orden(
     r = await costos.put(f"/api/v1/niveles/{arbol['n_az']}/numero-de-nivel", json={"numero_de_nivel": None})
     assert r.status_code == 200 and r.json()["numero_efectivo"] is None
     # Lo que no vale, no existe o no es de quien lo pide.
-    assert (await costos.put(f"/api/v1/niveles/{arbol['n_az']}/numero-de-nivel", json={"numero_de_nivel": 0})).status_code == 422
+    assert (await costos.put(f"/api/v1/niveles/{arbol['n_az']}/numero-de-nivel", json={"numero_de_nivel": 101})).status_code == 422
+    assert (await costos.put(f"/api/v1/niveles/{arbol['n_az']}/numero-de-nivel", json={"numero_de_nivel": -1})).status_code == 422
+    # Fase 1.1: la cimentación es el nivel 0 y la azotea es la última planta + 1 (el rango se amplía a 0..100).
+    for numero in (0, 100):
+        r = await costos.put(f"/api/v1/niveles/{arbol['n_az']}/numero-de-nivel", json={"numero_de_nivel": numero})
+        assert r.status_code == 200 and r.json()["numero_efectivo"] == numero, r.text
     assert (await costos.put(f"/api/v1/niveles/{uuid.uuid4()}/numero-de-nivel", json={"numero_de_nivel": 2})).status_code == 404
     assert (await residente.put(f"/api/v1/niveles/{arbol['n_az']}/numero-de-nivel", json={"numero_de_nivel": 2})).status_code == 403
 

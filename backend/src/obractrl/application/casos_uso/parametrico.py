@@ -436,8 +436,8 @@ class GestionarNumeroDeNivel:
         self._uow = uow
 
     async def fijar(self, nivel_id: UUID, numero: int | None) -> dict[str, Any]:
-        if numero is not None and not 1 <= numero <= 99:
-            raise ErrorDeEnlaceDeRanura("El número de nivel va de 1 (PB) a 99.")
+        if numero is not None and not 0 <= numero <= 100:
+            raise ErrorDeEnlaceDeRanura("El número de nivel va de 0 (cimentación) a 100: PB es 1 y la azotea es la última planta + 1.")
         async with self._uow:
             fila = await self._p.fijar_numero_de_nivel(nivel_id, numero)
             if fila is None:

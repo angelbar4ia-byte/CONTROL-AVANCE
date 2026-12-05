@@ -42,6 +42,10 @@ from obractrl.domain.cuantificacion.aportes import (
     toma_para_actividad,
 )
 from obractrl.domain.cuantificacion.muro import ALTURA_POR_DEFECTO_M
+from obractrl.domain.cuantificacion.niveles_de_obra import (
+    NivelDeObra,
+    altura_de_nivel_para,
+)
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
@@ -259,7 +263,7 @@ class RepositorioPlanosSQL:
                     select id, obra_id, nombre, archivo_url, version, capas,
                            subido_por, created_at, escala_m_por_unidad,
                            escala_referencia, escala_calibrada_en,
-                           rotacion_grados, volteo_horizontal, volteo_vertical
+                           rotacion_grados, volteo_horizontal, volteo_vertical, nivel_de_obra_id
                       from plano
                      where id = :id
                     """
@@ -344,7 +348,7 @@ class RepositorioPlanosSQL:
                            p.capas, p.subido_por, p.created_at,
                            p.escala_m_por_unidad, p.escala_referencia,
                            p.escala_calibrada_en,
-                           p.rotacion_grados, p.volteo_horizontal, p.volteo_vertical,
+                           p.rotacion_grados, p.volteo_horizontal, p.volteo_vertical, p.nivel_de_obra_id,
                            count(t.id) as n_trazos,
                            -- Trazados sobre una versión anterior del plano:
                            -- quedan marcados para revisión, no se recalculan
@@ -366,24 +370,54 @@ class RepositorioPlanosSQL:
 
 
 async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple[Decimal, str]:
-    """La altura BASE de un trazo de muro que nace sin la suya, y de dónde sale: la del ARTEFACTO (la `altura_m` de la plantilla de muro
-    que eligió el trazo; ``artefacto``) o, sin plantilla o sin altura en ella, la de la HERRAMIENTA de trazo (3.00 m; ``herramienta``).
-    NO lee el driver `altura_estandar`: el plano no depende de él. Solo lo que nace sin altura la usa: lo guardado conserva la suya (Q1)."""
-    valor = (
+    """La altura BASE de un trazo de muro que nace sin la suya, y de dónde sale: la del NIVEL de la obra (``nivel``: entrepiso menos espesor de losa del nivel de
+    la hoja, o del nivel que se fijó al muro, para un muro BAJO LOSA; fase 1.1), la del ARTEFACTO (la `altura_m` de la plantilla de muro que eligió el trazo;
+    ``artefacto``: la que toma una barda o un pretil, sin losa arriba) o, sin plantilla o sin altura en ella, la de la HERRAMIENTA de trazo (3.00 m;
+    ``herramienta``). NO lee el driver `altura_estandar`: el plano no depende de él. Solo lo que nace sin altura la usa: lo guardado conserva la suya (Q1).
+
+    La zona de losa (que gana sobre el nivel) se resuelve aparte, en ``resolver_muro``: aquí solo se decide la base cuando no hay zona."""
+    fila = (
         await sesion.execute(
             text(
                 """
-                select mp.altura_m
-                  from trazo t join muro_plantilla mp on mp.id = t.muro_plantilla_id
+                select mp.altura_m, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
+                       nob.tipo, nob.cota_piso_m, nob.altura_entrepiso_m, nob.espesor_losa_m
+                  from trazo t
+                  join plano p on p.id = t.plano_id
+                  left join muro_plantilla mp on mp.id = t.muro_plantilla_id
+                  left join nivel_de_obra nob on nob.id = case
+                       when t.muro_nivel_id is not null
+                         then (select d.id from nivel_de_obra d where d.obra_id = p.obra_id and d.nivel_id = t.muro_nivel_id)
+                       else p.nivel_de_obra_id end
                  where t.id = :t
                 """
             ),
             {"t": str(trazo_id)},
         )
-    ).scalar_one_or_none()
+    ).mappings().one_or_none()
+    if fila is None:
+        return ALTURA_POR_DEFECTO_M, "herramienta"
+    nivel = (
+        NivelDeObra(
+            tipo=fila["tipo"],
+            cota_piso_m=_dec(fila["cota_piso_m"]),
+            altura_entrepiso_m=_dec(fila["altura_entrepiso_m"]),
+            espesor_losa_m=_dec(fila["espesor_losa_m"]),
+        )
+        if fila["tipo"] is not None
+        else None
+    )
+    del_nivel = altura_de_nivel_para(nivel, fila["ubicacion"])
+    if del_nivel is not None:
+        return del_nivel, "nivel"
+    valor = fila["altura_m"]
     if valor is not None and Decimal(str(valor)) > 0:
         return Decimal(str(valor)), "artefacto"
     return ALTURA_POR_DEFECTO_M, "herramienta"
+
+
+def _dec(valor: Any) -> Decimal | None:
+    return Decimal(str(valor)) if valor is not None else None
 
 
 class RepositorioTrazosSQL:

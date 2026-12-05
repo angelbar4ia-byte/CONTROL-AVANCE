@@ -7,6 +7,6 @@
  */
 
 /**
- * PB = 1. `null` quita el número explícito.
+ * Cimentación = 0, PB = 1, azotea = última planta + 1 (0 a 100). `null` quita el número explícito.
  */
 export type NumeroDeNivelPeticionNumeroDeNivel = number | null;

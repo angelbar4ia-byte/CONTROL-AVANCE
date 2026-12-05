@@ -266,7 +266,7 @@ class CapaDelArbol(BaseModel):
 class NivelDelArbol(CapaDelArbol):
     orden: int | None = Field(default=None, description="El orden del nivel en el árbol (puede tener saltos).")
     numero_de_nivel: int | None = Field(
-        default=None, description="F5: el número de nivel explícito del contexto (PB = 1) con el que se eligen los conceptos de un elemento."
+        default=None, description="F5: el número de nivel explícito del contexto (cimentación = 0, PB = 1, azotea = última planta + 1) con el que se eligen los conceptos de un elemento."
     )
     numero_efectivo: int | None = Field(
         default=None,
@@ -284,7 +284,7 @@ class EspacioDelArbol(BaseModel):
 
 
 class NumeroDeNivelPeticion(BaseModel):
-    numero_de_nivel: int | None = Field(ge=1, le=99, description="PB = 1. `null` quita el número explícito.")
+    numero_de_nivel: int | None = Field(ge=0, le=100, description="Cimentación = 0, PB = 1, azotea = última planta + 1 (0 a 100). `null` quita el número explícito.")
 
 
 class ConceptoDelArbol(BaseModel):

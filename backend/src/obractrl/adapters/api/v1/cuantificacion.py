@@ -945,6 +945,10 @@ class PlanoDetalleRespuesta(BaseModel):
     )
     volteo_horizontal: bool = False
     volteo_vertical: bool = False
+    nivel_de_obra_id: UUID | None = Field(
+        default=None,
+        description="El nivel de obra al que pertenece la hoja (0157; se asigna en `PUT /planos/{id}/nivel`); lo que se traza en ella hereda ese nivel. `null` = sin asignar.",
+    )
 
 
 class EnlaceDeTrazoRespuesta(BaseModel):
