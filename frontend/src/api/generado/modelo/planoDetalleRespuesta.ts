@@ -10,6 +10,7 @@ import type { PlanoDetalleRespuestaSubidoPor } from "./planoDetalleRespuestaSubi
 import type { PlanoDetalleRespuestaEscalaMPorUnidad } from "./planoDetalleRespuestaEscalaMPorUnidad";
 import type { PlanoDetalleRespuestaEscalaReferencia } from "./planoDetalleRespuestaEscalaReferencia";
 import type { PlanoDetalleRespuestaEscalaCalibradaEn } from "./planoDetalleRespuestaEscalaCalibradaEn";
+import type { PlanoDetalleRespuestaNivelDeObraId } from "./planoDetalleRespuestaNivelDeObraId";
 
 export interface PlanoDetalleRespuesta {
   id: string;
@@ -32,4 +33,6 @@ export interface PlanoDetalleRespuesta {
   rotacion_grados?: number;
   volteo_horizontal?: boolean;
   volteo_vertical?: boolean;
+  /** El nivel de obra al que pertenece la hoja (0157; se asigna en `PUT /planos/{id}/nivel`); lo que se traza en ella hereda ese nivel. `null` = sin asignar. */
+  nivel_de_obra_id?: PlanoDetalleRespuestaNivelDeObraId;
 }

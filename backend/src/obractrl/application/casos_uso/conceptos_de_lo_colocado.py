@@ -48,7 +48,7 @@ def por_espacio(grupo: dict[str, Any]) -> list[dict[str, Any]]:
 def nivel_para_conceptos(numero: Any) -> int | None:
     """El número de nivel con que se eligen los conceptos del elemento (PB = 1): el campo EXPLÍCITO `nivel.numero_de_nivel` (F5, 0141) y, sin él,
     el orden del nivel solo mientras los niveles de la organización sean consecutivos (lo resuelve `app.numero_de_nivel`). Con saltos de nivel y sin
-    número explícito llega `None`: no se descarta ningún concepto (no se adivina). Un número que no es de nivel (0 o menos) tampoco descarta."""
+    número explícito llega `None`: no se descarta ningún concepto (no se adivina). La cimentación (0) tampoco descarta: sus conceptos no se eligen por nivel de planta."""
     return int(numero) if numero is not None and int(numero) >= 1 else None
 
 

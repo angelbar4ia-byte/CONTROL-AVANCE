@@ -37,7 +37,7 @@ class FilaNivel:
     descripcion: str
 
     numero_de_nivel: int | None = None
-    """Número de nivel explícito (PB = 1, 1 a 99) o ``None`` si el archivo no lo trae (no se toca el guardado)."""
+    """Número de nivel explícito (cimentación = 0, PB = 1, azotea = última planta + 1; 0 a 100) o ``None`` si el archivo no lo trae (no se toca el guardado)."""
 
     fila: int = 0
     """Renglón del archivo. Viaja con el registro para que un pendiente
@@ -89,9 +89,9 @@ def validar_nivel(
             numero_de_nivel = a_entero(celda_numero, campo="numero_de_nivel")
         except ValorNoConvertible as exc:
             raise ErrorEnFila(str(exc), columna="numero_de_nivel", valor=celda_numero) from exc
-        if not 1 <= numero_de_nivel <= 99:
+        if not 0 <= numero_de_nivel <= 100:
             raise ErrorEnFila(
-                "numero_de_nivel: el número de nivel va de 1 (PB) a 99.",
+                "numero_de_nivel: el número de nivel va de 0 (cimentación) a 100: PB es 1 y la azotea es la última planta + 1.",
                 columna="numero_de_nivel",
                 valor=celda_numero,
             )

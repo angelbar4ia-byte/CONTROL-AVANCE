@@ -22263,6 +22263,243 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/niveles": {
+      "get": {
+        "tags": [
+          "niveles de obra"
+        ],
+        "summary": "Los niveles de la obra con sus cotas (cimentación, plantas y azotea)",
+        "operationId": "niveles_de_la_obra_api_v1_obras__obra_id__niveles_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelesDeLaObra"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/niveles/{nivel_id}": {
+      "put": {
+        "tags": [
+          "niveles de obra"
+        ],
+        "summary": "Dar de alta el nivel del catálogo en la obra o cambiar sus cotas y su tipo (solo Control de obra)",
+        "operationId": "guardar_nivel_de_obra_api_v1_obras__obra_id__niveles__nivel_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NivelDeObraPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelDeObra"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Una cota no vale, la cimentación no es el nivel 0 o la azotea no es la última planta + 1."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "niveles de obra"
+        ],
+        "summary": "Quitar el nivel de la obra: sus hojas quedan sin nivel (solo Control de obra)",
+        "operationId": "quitar_nivel_de_obra_api_v1_obras__obra_id__niveles__nivel_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/nivel": {
+      "put": {
+        "tags": [
+          "niveles de obra"
+        ],
+        "summary": "Asignar la hoja de plano a un nivel de su obra; lo que se traza en ella hereda ese nivel (solo Control de obra)",
+        "operationId": "asignar_nivel_al_plano_api_v1_planos__plano_id__nivel_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NivelDelPlanoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelDelPlano"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "El plano o el nivel no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prototipos/{prototipo_id}/espacios": {
       "get": {
         "tags": [
@@ -63594,6 +63831,213 @@
         "title": "NivelDeLaEtapaPeticion",
         "description": "A qué nivel pertenece la etapa (§7.4).\n\n`null` lo quita: corregir uno mal puesto es tan válido como ponerlo."
       },
+      "NivelDeObra": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "nivel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nivel Id",
+            "description": "El nivel del catálogo."
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden"
+          },
+          "numero_de_nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero De Nivel",
+            "description": "El número efectivo del nivel del catálogo: cimentación 0, PB 1, azotea última + 1; `null` si no se puede saber."
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo"
+          },
+          "cota_piso_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Piso M"
+          },
+          "altura_entrepiso_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Entrepiso M"
+          },
+          "espesor_losa_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor Losa M"
+          },
+          "altura_libre_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Libre M",
+            "description": "Entrepiso menos espesor: la altura que toma un muro bajo losa. `null` mientras falte alguno de los dos (no se inventa un espesor)."
+          },
+          "n_hojas": {
+            "type": "integer",
+            "title": "N Hojas",
+            "description": "Cuántas hojas de plano apuntan a este nivel."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "obra_id",
+          "nivel_id",
+          "clave",
+          "descripcion",
+          "orden",
+          "numero_de_nivel",
+          "tipo",
+          "cota_piso_m",
+          "altura_entrepiso_m",
+          "espesor_losa_m",
+          "altura_libre_m",
+          "n_hojas",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "NivelDeObra"
+      },
+      "NivelDeObraPeticion": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo",
+            "description": "`cimentacion` (número de nivel 0), `planta` (1, 2, 3…) o `azotea` (la última planta + 1). Solo la planta da altura a un muro bajo losa.",
+            "default": "planta"
+          },
+          "cota_piso_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": -30.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Piso M",
+            "description": "Cota del piso terminado del nivel; el piso terminado de PB = 0 (la cimentación queda por debajo). `null` = sin capturar."
+          },
+          "altura_entrepiso_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Entrepiso M",
+            "description": "De su piso al piso del nivel de arriba (piso a piso). `null` = sin capturar."
+          },
+          "espesor_losa_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor Losa M",
+            "description": "Espesor de la losa del nivel. `null` = sin capturar."
+          }
+        },
+        "type": "object",
+        "title": "NivelDeObraPeticion"
+      },
       "NivelDelArbol": {
         "properties": {
           "id": {
@@ -63631,7 +64075,7 @@
               }
             ],
             "title": "Numero De Nivel",
-            "description": "F5: el número de nivel explícito del contexto (PB = 1) con el que se eligen los conceptos de un elemento."
+            "description": "F5: el número de nivel explícito del contexto (cimentación = 0, PB = 1, azotea = última planta + 1) con el que se eligen los conceptos de un elemento."
           },
           "numero_efectivo": {
             "anyOf": [
@@ -63653,6 +64097,55 @@
           "descripcion"
         ],
         "title": "NivelDelArbol"
+      },
+      "NivelDelPlano": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "nivel_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel De Obra Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "nivel_de_obra_id"
+        ],
+        "title": "NivelDelPlano"
+      },
+      "NivelDelPlanoPeticion": {
+        "properties": {
+          "nivel_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel De Obra Id",
+            "description": "El nivel de obra (de la misma obra) al que pertenece la hoja; `null` la deja sin nivel."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel_de_obra_id"
+        ],
+        "title": "NivelDelPlanoPeticion"
       },
       "NivelEvaluacion": {
         "type": "string",
@@ -63805,7 +64298,7 @@
               }
             ],
             "title": "Numero De Nivel",
-            "description": "Número de nivel explícito (PB = 1, 1 a 99; F5) con el que se eligen los conceptos del contexto. Vacío = se usa `orden` mientras no haya saltos."
+            "description": "Número de nivel explícito (cimentación = 0, PB = 1, azotea = última planta + 1; 0 a 100; F5) con el que se eligen los conceptos del contexto. Vacío = se usa `orden` mientras no haya saltos."
           }
         },
         "type": "object",
@@ -63815,6 +64308,41 @@
           "descripcion"
         ],
         "title": "NivelRespuesta"
+      },
+      "NivelesDeLaObra": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/NivelDeObra"
+            },
+            "type": "array",
+            "title": "Niveles"
+          },
+          "numero_de_azotea_sugerido": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero De Azotea Sugerido",
+            "description": "La última planta con número + 1: el número que le toca a la azotea (`null` sin plantas numeradas)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "niveles",
+          "numero_de_azotea_sugerido"
+        ],
+        "title": "NivelesDeLaObra"
       },
       "NoHeredarPeticion": {
         "properties": {
@@ -64762,15 +65290,15 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 99.0,
-                "minimum": 1.0
+                "maximum": 100.0,
+                "minimum": 0.0
               },
               {
                 "type": "null"
               }
             ],
             "title": "Numero De Nivel",
-            "description": "PB = 1. `null` quita el número explícito."
+            "description": "Cimentación = 0, PB = 1, azotea = última planta + 1 (0 a 100). `null` quita el número explícito."
           }
         },
         "type": "object",
@@ -68389,6 +68917,19 @@
             "type": "boolean",
             "title": "Volteo Vertical",
             "default": false
+          },
+          "nivel_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel De Obra Id",
+            "description": "El nivel de obra al que pertenece la hoja (0157; se asigna en `PUT /planos/{id}/nivel`); lo que se traza en ella hereda ese nivel. `null` = sin asignar."
           }
         },
         "type": "object",

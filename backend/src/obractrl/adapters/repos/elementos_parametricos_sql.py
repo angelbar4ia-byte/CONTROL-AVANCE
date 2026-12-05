@@ -373,9 +373,10 @@ class RepositorioElementosParametricosSQL:
                                                 * power(coalesce(p.escala_m_por_unidad, 1), 2)
                              else 1
                            end as cantidad,
-                           coalesce(t.muro_nivel_id, x.nivel_id) as nivel_id, t.espacio_id
+                           coalesce(t.muro_nivel_id, nh.nivel_id, x.nivel_id) as nivel_id, t.espacio_id
                       from trazo t
                       join plano p on p.id = t.plano_id
+                      left join nivel_de_obra nh on nh.id = p.nivel_de_obra_id
                       join elemento_parametrico ep on ep.id = t.elemento_parametrico_id
                       left join lateral (
                         select coalesce(a.nivel_id, pn.nivel_id) as nivel_id
@@ -404,10 +405,12 @@ class RepositorioElementosParametricosSQL:
                     select p.obra_id, t.muro_ubicacion as ubicacion, t.muro_plantilla_id,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
                            n.id as nivel_id, app.numero_de_nivel(n.id) as numero_de_nivel, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
-                           (t.muro_nivel_id is null and x.nivel_id is not null) as nivel_inferido,
+                           (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
                            (t.muro_etapa_id is null and x.etapa_id is not null) as etapa_inferida,
-                           (t.muro_nivel_id is not null) as nivel_explicito
+                           (t.muro_nivel_id is not null or nh.id is not null) as nivel_explicito,
+                           (t.muro_nivel_id is null and nh.id is not null) as nivel_de_hoja
                       from trazo t join plano p on p.id = t.plano_id
+                      left join nivel_de_obra nh on nh.id = p.nivel_de_obra_id
                       left join lateral (
                         select coalesce(a.nivel_id, pn.nivel_id) as nivel_id, coalesce(a.etapa_id, pn.etapa_id) as etapa_id
                           from enlace_cuantificacion e
@@ -416,7 +419,7 @@ class RepositorioElementosParametricosSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id, a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                      left join nivel n on n.id = coalesce(t.muro_nivel_id, x.nivel_id)
+                      left join nivel n on n.id = coalesce(t.muro_nivel_id, nh.nivel_id, x.nivel_id)
                      where t.id = :t
                     """
                 ),
@@ -441,6 +444,7 @@ class RepositorioElementosParametricosSQL:
                       from vano v
                       join trazo t on t.id = v.trazo_id and t.hueco_de is null and not t.propuesta
                       join plano p on p.id = t.plano_id
+                      left join nivel_de_obra nh on nh.id = p.nivel_de_obra_id
                       join muro_plantilla mp on mp.id = t.muro_plantilla_id
                       left join lateral (
                         select el from jsonb_array_elements(mp.elementos) el where el->>'uid' = v.elemento_uid limit 1
@@ -454,7 +458,7 @@ class RepositorioElementosParametricosSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id, a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                      left join nivel n on n.id = coalesce(t.muro_nivel_id, x.nivel_id)
+                      left join nivel n on n.id = coalesce(t.muro_nivel_id, nh.nivel_id, x.nivel_id)
                      where p.obra_id = :o and v.elemento_uid is not null and v.tipo = 'castillo'
                      order by v.created_at, v.id
                     """
@@ -475,10 +479,11 @@ class RepositorioElementosParametricosSQL:
                     """
                     select t.id as trazo_id, mp.elementos, mp.tipo as tipo_de_plantilla, t.muro_castillos_m2, t.muro_ubicacion as ubicacion,
                            app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
-                           (t.muro_nivel_id is null and x.nivel_id is not null) as nivel_inferido,
+                           (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct
                       from trazo t
                       join plano p on p.id = t.plano_id
+                      left join nivel_de_obra nh on nh.id = p.nivel_de_obra_id
                       join muro_plantilla mp on mp.id = t.muro_plantilla_id
                       left join lateral (
                         select coalesce(a.nivel_id, pn.nivel_id) as nivel_id, coalesce(a.etapa_id, pn.etapa_id) as etapa_id
@@ -488,7 +493,7 @@ class RepositorioElementosParametricosSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.nivel_id, pn.nivel_id, a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                      left join nivel n on n.id = coalesce(t.muro_nivel_id, x.nivel_id)
+                      left join nivel n on n.id = coalesce(t.muro_nivel_id, nh.nivel_id, x.nivel_id)
                      where p.obra_id = :o and t.hueco_de is null and not t.propuesta
                        and ST_GeometryType(t.geometria) = 'ST_LineString'
                      order by t.id

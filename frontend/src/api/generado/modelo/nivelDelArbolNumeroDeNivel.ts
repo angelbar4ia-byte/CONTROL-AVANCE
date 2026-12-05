@@ -7,6 +7,6 @@
  */
 
 /**
- * F5: el número de nivel explícito del contexto (PB = 1) con el que se eligen los conceptos de un elemento.
+ * F5: el número de nivel explícito del contexto (cimentación = 0, PB = 1, azotea = última planta + 1) con el que se eligen los conceptos de un elemento.
  */
 export type NivelDelArbolNumeroDeNivel = number | null;

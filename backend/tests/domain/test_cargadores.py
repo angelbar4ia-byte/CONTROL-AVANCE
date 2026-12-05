@@ -391,8 +391,8 @@ def test_el_numero_de_nivel_se_lee_como_entero(celda: object, esperado: int) -> 
     assert nivel.numero_de_nivel == esperado and nivel.descripcion == "ENTREPISO"
 
 
-@pytest.mark.parametrize("celda", [0, 100, -1, "dos", 1.5])
-def test_un_numero_de_nivel_fuera_de_1_a_99_o_no_entero_es_error_de_fila(celda: object) -> None:
+@pytest.mark.parametrize("celda", [101, -1, "dos", 1.5])
+def test_un_numero_de_nivel_fuera_de_0_a_100_o_no_entero_es_error_de_fila(celda: object) -> None:
     with pytest.raises(ErrorEnFila, match="numero_de_nivel"):
         validar_nivel(["NIV-1", "PB", celda], _MAPA_NIVELES_CON_NUMERO, 4)
 
