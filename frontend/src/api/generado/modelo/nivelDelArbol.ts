@@ -15,7 +15,7 @@ export interface NivelDelArbol {
   descripcion: string;
   /** El orden del nivel en el árbol (puede tener saltos). */
   orden?: NivelDelArbolOrden;
-  /** F5: el número de nivel explícito del contexto (PB = 1) con el que se eligen los conceptos de un elemento. */
+  /** F5: el número de nivel explícito del contexto (cimentación = 0, PB = 1, azotea = última planta + 1) con el que se eligen los conceptos de un elemento. */
   numero_de_nivel?: NivelDelArbolNumeroDeNivel;
   /** El que se usa: el explícito; sin él, el orden si los niveles son consecutivos; con saltos y sin número, `null` (no descarta conceptos). */
   numero_efectivo?: NivelDelArbolNumeroEfectivo;

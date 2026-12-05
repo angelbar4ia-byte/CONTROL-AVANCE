@@ -8,6 +8,6 @@
 import type { NumeroDeNivelPeticionNumeroDeNivel } from "./numeroDeNivelPeticionNumeroDeNivel";
 
 export interface NumeroDeNivelPeticion {
-  /** PB = 1. `null` quita el número explícito. */
+  /** Cimentación = 0, PB = 1, azotea = última planta + 1 (0 a 100). `null` quita el número explícito. */
   numero_de_nivel: NumeroDeNivelPeticionNumeroDeNivel;
 }
