@@ -71,9 +71,9 @@ async def test_la_semilla_se_carga_sola_una_vez_y_dice_que_cadena_paga_que_conce
     antes = (await control.get(SEMILLA)).json()
     assert [e["clave"] for e in antes["elementos"]] == CLAVES and not any(e["existe"] for e in antes["elementos"])
     assert {c["elemento"]: (c["concepto"], c["posicion"]) for c in antes["cadenas"]} == {
-        "CE-1": ("EST-02310", "cerramiento"), "CE-2": ("EST-02320", "cerramiento"), "CD-1": ("BAP-01100", "desplante"),
+        "CE-1": ("EST-02310", "intermedia"), "CE-2": ("EST-02320", "sobre_vano"), "CD-1": ("BAP-01100", "desplante"),
     }
-    assert all(c["fuente"] and c["pregunta"] for c in antes["cadenas"])
+    assert all(c["uso"] for c in antes["cadenas"])
 
     r = await control.post(SEMILLA)
     assert r.status_code == 200, r.text
@@ -122,16 +122,12 @@ async def test_solo_costos_y_control_cargan_y_cualquiera_ve(residente: httpx.Asy
     assert (await residente.get(SEMILLA)).status_code == 200
 
 
-async def test_las_ranuras_de_cadena_salen_en_el_parametrico_por_confirmar(control: httpx.AsyncClient, escenario: Escenario) -> None:
-    r = await control.get(f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura")
-    assert r.status_code == 200, r.text
-    cadenas = {x["ranura"]: x for x in r.json()["ranuras_de_cadena"]}
-    assert {k: (v["sugerido_clave"], v["por_confirmar"], v["grupo"]) for k, v in cadenas.items()} == {
-        "elemento:CE-1:completo": ("EST-02310", True, "cadena"),
-        "elemento:CE-2:completo": ("EST-02320", True, "cadena"),
-        "elemento:CD-1:completo": ("BAP-01100", True, "cadena"),
-    }
-    assert all(v["fuente"] for v in cadenas.values())
+async def test_el_enlace_de_ranuras_por_obra_ya_no_existe_y_cada_cadena_trae_su_concepto(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """Fase 1.3: el concepto vive en el elemento; no hay un enlace por obra que mande sobre él."""
+    assert (await control.get(f"/api/v1/obras/{escenario.obra_id}/enlaces-de-ranura")).status_code == 404
+    await control.post(SEMILLA)
+    assert [c["clave"] for c in await _conceptos(control, "CE-2")] == ["EST-02320"]
+    assert [c["clave"] for c in await _conceptos(control, "CD-1")] == ["BAP-01100"]
 
 
 async def test_la_semilla_de_una_organizacion_no_la_ve_otra(control: httpx.AsyncClient, contexto_ajeno: ContextoSesion) -> None:

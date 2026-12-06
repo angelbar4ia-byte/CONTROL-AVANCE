@@ -1,7 +1,7 @@
 """A qué conceptos alimenta lo que un muro con plantilla coloca en el plano (Ola 4C).
 
 Junta lo que ya existe sin duplicarlo: los **conceptos del elemento por contexto** (2A: el nivel, la ubicación y el alto eligen el
-concepto y su escalón) y los **enlaces de ranura** del Paramétrico (4B: la partida del árbol donde se mide). Lo usan el reporte de
+concepto y su escalón; **el elemento ES su concepto**, D-659 §2) y la partida del árbol de la obra donde se mide. Lo usan el reporte de
 lo colocado y la toma de los conceptos (`SincronizarTomas`), así los dos cuentan igual. No escribe nada.
 """
 
@@ -12,14 +12,20 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from obractrl.application.casos_uso.parametrico import _a_enlace, _a_partida
+from obractrl.application.casos_uso.parametrico import _a_partida
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     ConceptoColocado,
     conceptos_de_instancia,
 )
+from obractrl.domain.cuantificacion.elementos_parametricos import normalizar_parametros
 from obractrl.domain.cuantificacion.espacios import repartir, reparto_de_muro
 
-__all__ = ["conceptos_de_lo_colocado", "nivel_para_conceptos", "por_espacio"]
+__all__ = ["ancho_de_castillo", "conceptos_de_lo_colocado", "nivel_para_conceptos", "por_espacio"]
+
+
+def ancho_de_castillo(elemento: dict[str, Any]) -> Decimal:
+    """Lo que ocupa a lo largo del muro un castillo de la biblioteca (el `largo` de su sección): con él se sabe dónde caen los castillos que apoyan la CE2."""
+    return Decimal(str(normalizar_parametros(elemento["tipo"], dict(elemento["parametros"] or {}))["largo"]))
 
 
 def por_espacio(grupo: dict[str, Any]) -> list[dict[str, Any]]:
@@ -56,10 +62,7 @@ async def conceptos_de_lo_colocado(
     # Import aquí: `conceptos_de_elemento` llega a `tomas_de_elemento` (que usa este módulo) y un import arriba cerraría el círculo.
     from obractrl.application.casos_uso.conceptos_de_elemento import _concepto
 
-    filas_enlaces = await parametrico.enlaces(obra_id)
-    enlaces = [_a_enlace(f) for f in filas_enlaces]
     partidas = [_a_partida(f) for f in await parametrico.partidas(obra_id)]
-    unidades = {UUID(str(f["concepto_id"])): str(f["unidad"]) for f in filas_enlaces if f.get("unidad")}
     cache: dict[Any, list[Any]] = {}
     salida: list[tuple[dict[str, Any], list[ConceptoColocado], list[str]]] = []
     for i in (parte for grupo in instancias for parte in por_espacio(grupo)):
@@ -68,17 +71,14 @@ async def conceptos_de_lo_colocado(
             cache[eid] = [_concepto(f) for f in await elementos.conceptos_por_contexto(eid)]
         conceptos, avisos = conceptos_de_instancia(
             cache[eid],
-            ref=str(i["ref"]),
             nivel=nivel_para_conceptos(i.get("numero_de_nivel")),
             ubicacion=i.get("ubicacion"),
             alto_m=Decimal(str(i["alto_m"])) if i.get("alto_m") is not None else None,
             piezas=Decimal(str(i["piezas"])),
             metros=Decimal(str(i["metros"])) if i.get("metros") is not None else None,
-            enlaces=enlaces,
             partidas=partidas,
             nivel_id=i.get("nivel_id"),
             etapa_id=i.get("etapa_id"),
-            unidades=unidades,
             espacio_id=UUID(str(i["espacio_id"])) if i.get("espacio_id") else None,
         )
         salida.append((i, conceptos, avisos))

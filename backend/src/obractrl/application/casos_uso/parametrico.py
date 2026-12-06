@@ -1,4 +1,4 @@
-"""El Paramétrico: drivers (global, por obra, mixto) y enlace de ranuras con el árbol de la obra (Ola 4B; migración 0134).
+"""El Paramétrico: drivers (global, por obra, mixto) y el número de nivel de la obra (Ola 4B; migración 0134).
 
 **Drivers.** Costos y Control de obra PROPONEN el valor y el modo (`fijo` / `ajustable`) del driver global y, en un driver
 `ajustable`, el valor propio de una obra (Q3); solo **Control de obra autoriza** (F3, 2026-11-19): lo que propone Control de obra
@@ -6,9 +6,8 @@ nace autorizado y se aplica; lo de Costos queda pendiente y no cambia nada hasta
 quién, cuándo y el valor anterior (`propuesta_de_driver`, 0141). Los drivers inmutables (`escarpio_minimo`, `corona_cimiento_cm`, F4) no
 se proponen. Cambiar un driver **no recalcula nada guardado** (Q1): el driver solo da la altura de lo que nace sin ella.
 
-**Enlace de ranuras.** Cada ranura (un concepto que un elemento o una plantilla necesita) se enlaza, en una obra y por capa, con
-un concepto del Presupuesto. Si el árbol de la obra no trae la partida, la ranura avisa y no cuenta. Aquí no se inventa ningún
-concepto, precio ni destajo: solo se enlaza lo que ya existe en el catálogo. Todo cambio queda en la bitácora de negocio.
+**El concepto no se cambia aquí** (D-659 §2 y §16, fase 1.3): el elemento ES su concepto. Se retiró el enlace de ranuras por obra (`enlace_ranura`): el
+Paramétrico ya no decide qué concepto paga un elemento ni una plantilla; los conceptos viven en la biblioteca de elementos. Todo cambio queda en la bitácora de negocio.
 """
 
 from __future__ import annotations
@@ -40,27 +39,12 @@ from obractrl.domain.cuantificacion.drivers import (
     resolver,
     validar_que_edita,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
-    Capa,
-    Contexto,
-    EnlaceDeRanura,
-    ErrorDeEnlaceDeRanura,
-    Partida,
-    RanuraConocida,
-    Resolucion,
-    ranuras_de_cadena,
-    ranuras_de_plantilla,
-    resolver_ranura,
-    validar_que_enlaza,
-    validar_ranura,
-    validar_ubicacion,
-)
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
+from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
     "DriverNoEncontrado",
-    "EnlaceNoEncontrado",
     "GestionarDrivers",
-    "GestionarEnlacesDeRanura",
     "GestionarNumeroDeNivel",
     "NivelNoEncontrado",
     "PropuestaDeDriverNoEncontrada",
@@ -79,10 +63,6 @@ class PropuestaDeDriverNoEncontrada(MedicionNoEncontrada):
 
 class NivelNoEncontrado(MedicionNoEncontrada):
     """El nivel no existe o está fuera del alcance."""
-
-
-class EnlaceNoEncontrado(MedicionNoEncontrada):
-    """El enlace no existe o está fuera del alcance."""
 
 
 def _definicion(clave: str) -> DefinicionDeDriver:
@@ -304,13 +284,6 @@ class GestionarDrivers:
         return {**await self._uno(prop["clave"], prop["obra_id"]), "propuesta": _propuesta(await self._p.obtener_propuesta_de_driver(propuesta_id))}
 
 
-def _a_enlace(f: dict[str, Any]) -> EnlaceDeRanura:
-    return EnlaceDeRanura(
-        id=f["id"], ranura=f["ranura"], capa=Capa(f["nivel_id"], f["etapa_id"], f["ubicacion"], f.get("espacio_id")),
-        concepto_id=f["concepto_id"], concepto_clave=f["concepto_clave"],
-    )
-
-
 def _a_partida(f: dict[str, Any]) -> Partida:
     return Partida(
         id=f["id"], concepto_id=f["concepto_id"], nivel_id=f["nivel_id"], etapa_id=f["etapa_id"], nombre=f["nombre"], orden=f["orden"],
@@ -318,112 +291,15 @@ def _a_partida(f: dict[str, Any]) -> Partida:
     )
 
 
-def _resumen(r: Resolucion) -> dict[str, Any]:
-    return {
-        "estado": r.estado, "cuenta": r.cuenta, "por_defecto": r.por_defecto, "aviso": r.aviso,
-        "enlace_id": r.enlace.id if r.enlace else None,
-        "concepto_id": r.enlace.concepto_id if r.enlace else None,
-        "concepto_clave": r.enlace.concepto_clave if r.enlace else None,
-        "partida_id": r.partida.id if r.partida else None,
-        "partida_nombre": r.partida.nombre if r.partida else None,
-    }
+class LeerCapasDeLaObra:
+    """Los niveles y las etapas que usa el árbol de la obra: de ahí eligen nivel y etapa el muro y la línea (solo lectura)."""
 
-
-class GestionarEnlacesDeRanura:
-    def __init__(self, *, parametrico: Any, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, parametrico: Any) -> None:
         self._p = parametrico
-        self._uow = uow
 
-    async def _obra(self, obra_id: UUID) -> None:
-        if not await self._p.obra_visible(obra_id):
-            raise ObraNoEncontrada(f"La obra {obra_id} no existe o está fuera de tu alcance.")
-
-    async def listar(self, obra_id: UUID) -> dict[str, Any]:
-        """Los enlaces de la obra, cada uno con lo que cuenta en su propia capa, y las capas y ranuras de plantilla para elegir."""
-        await self._obra(obra_id)
-        filas = await self._p.enlaces(obra_id)
-        enlaces = [_a_enlace(f) for f in filas]
-        filas_de_partidas = await self._p.partidas(obra_id)
-        partidas = [_a_partida(f) for f in filas_de_partidas]
-        en_el_arbol = {f["concepto_clave"]: f["concepto_descripcion"] for f in filas_de_partidas}
+    async def leer(self, obra_id: UUID) -> dict[str, Any]:
         capas = await self._p.capas(obra_id)
-        salida = []
-        for f, e in zip(filas, enlaces, strict=True):
-            r = resolver_ranura([e], partidas, e.ranura, Contexto(e.capa.nivel_id, e.capa.etapa_id, e.capa.ubicacion, e.capa.espacio_id))
-            salida.append({**f, "capa": e.capa, **{k: v for k, v in _resumen(r).items() if k != "enlace_id"}})
-        return {
-            "enlaces": salida,
-            "ranuras_de_plantilla": [self._plantilla(r) for r in ranuras_de_plantilla()],
-            "ranuras_de_cadena": [self._plantilla(r) for r in ranuras_de_cadena()],
-            "niveles": capas["niveles"],
-            "etapas": capas["etapas"],
-            "espacios": capas.get("espacios", []),
-            "partidas_del_arbol": len(partidas),
-            "conceptos_del_arbol": [{"clave": k, "descripcion": en_el_arbol[k]} for k in sorted(en_el_arbol)],
-        }
-
-    @staticmethod
-    def _plantilla(r: RanuraConocida) -> dict[str, Any]:
-        return {
-            "ranura": r.ranura, "nombre": r.nombre, "grupo": r.grupo, "sugerido_clave": r.sugerido_clave,
-            "por_confirmar": r.por_confirmar, "fuente": r.fuente,
-        }
-
-    async def resolver(
-        self, obra_id: UUID, ranura: str, *, nivel_id: UUID | None, etapa_id: UUID | None, ubicacion: str | None,
-        espacio_id: UUID | None = None,
-    ) -> dict[str, Any]:
-        """Lo que cuenta una ranura donde se mide (espacio, nivel, etapa y ubicación): el concepto, su partida o el aviso."""
-        await self._obra(obra_id)
-        ranura = validar_ranura(ranura)
-        enlaces = [_a_enlace(f) for f in await self._p.enlaces(obra_id)]
-        partidas = [_a_partida(f) for f in await self._p.partidas(obra_id)]
-        r = resolver_ranura(enlaces, partidas, ranura, Contexto(nivel_id, etapa_id, validar_ubicacion(ubicacion), espacio_id))
-        return {"ranura": ranura, **_resumen(r)}
-
-    async def guardar(
-        self,
-        obra_id: UUID,
-        *,
-        ranura: str,
-        concepto_clave: str,
-        nivel_id: UUID | None,
-        etapa_id: UUID | None,
-        ubicacion: str | None,
-        usuario_id: UUID,
-        rol: str,
-        espacio_id: UUID | None = None,
-    ) -> tuple[dict[str, Any], bool]:
-        """Enlaza la ranura, en esa capa, con un concepto que ya existe. Si la capa ya tenía enlace, le cambia el concepto."""
-        validar_que_enlaza(rol)
-        await self._obra(obra_id)
-        ranura = validar_ranura(ranura)
-        ubicacion = validar_ubicacion(ubicacion)
-        concepto = await self._p.concepto_por_clave(concepto_clave) if (concepto_clave or "").strip() else None
-        if concepto is None:
-            raise ErrorDeEnlaceDeRanura(f"El concepto «{concepto_clave}» no existe en el catálogo: no se inventa uno aquí.")
-        if nivel_id is not None and not await self._p.nivel_o_etapa_existe("nivel", nivel_id):
-            raise ErrorDeEnlaceDeRanura("El nivel no existe.")
-        if etapa_id is not None and not await self._p.nivel_o_etapa_existe("etapa_constructiva", etapa_id):
-            raise ErrorDeEnlaceDeRanura("La etapa no existe.")
-        if espacio_id is not None and not await self._p.espacio_existe(obra_id, espacio_id):
-            raise ErrorDeEnlaceDeRanura("El espacio no existe en esta obra.")
-        async with self._uow:
-            ident, creado = await self._p.guardar_enlace(
-                obra_id=obra_id, ranura=ranura, nivel_id=nivel_id, etapa_id=etapa_id, ubicacion=ubicacion,
-                concepto_id=concepto["id"], usuario_id=usuario_id, espacio_id=espacio_id,
-            )
-            await self._uow.commit()
-        listado = await self.listar(obra_id)
-        return next(e for e in listado["enlaces"] if e["id"] == ident), creado
-
-    async def quitar(self, obra_id: UUID, enlace_id: UUID, *, rol: str) -> None:
-        validar_que_enlaza(rol)
-        await self._obra(obra_id)
-        async with self._uow:
-            if not await self._p.quitar_enlace(obra_id, enlace_id):
-                raise EnlaceNoEncontrado(f"El enlace {enlace_id} no existe o está fuera de tu alcance.")
-            await self._uow.commit()
+        return {"niveles": capas["niveles"], "etapas": capas["etapas"]}
 
 
 class GestionarNumeroDeNivel:
@@ -437,7 +313,7 @@ class GestionarNumeroDeNivel:
 
     async def fijar(self, nivel_id: UUID, numero: int | None) -> dict[str, Any]:
         if numero is not None and not 0 <= numero <= 100:
-            raise ErrorDeEnlaceDeRanura("El número de nivel va de 0 (cimentación) a 100: PB es 1 y la azotea es la última planta + 1.")
+            raise ErrorDeCuantificacion("El número de nivel va de 0 (cimentación) a 100: PB es 1 y la azotea es la última planta + 1.")
         async with self._uow:
             fila = await self._p.fijar_numero_de_nivel(nivel_id, numero)
             if fila is None:

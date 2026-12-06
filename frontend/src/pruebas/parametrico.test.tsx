@@ -1,5 +1,5 @@
 /**
- * La pestaña Paramétrico (Ola 4B): los drivers (global, modo, ajuste de la obra, vigente) y el enlace de ranuras con el árbol.
+ * La pestaña Paramétrico (Ola 4B): los drivers (global, modo, ajuste de la obra, vigente).
  * Costos y Control de obra editan; los demás roles ven en solo lectura. Solo se pinta lo que responde el servidor.
  */
 
@@ -10,13 +10,10 @@ const m = vi.hoisted(() => ({
   fijarGlobal: vi.fn(),
   fijarDeObra: vi.fn(),
   quitarDeObra: vi.fn(),
-  enlazar: vi.fn(),
-  quitarEnlace: vi.fn(),
   autorizar: vi.fn(),
   rechazar: vi.fn(),
   bitacora: { current: [] as unknown[] },
   drivers: { current: [] as unknown[] },
-  enlaces: { current: undefined as unknown },
   semilla: { current: undefined as unknown },
   cargarSemilla: vi.fn(),
 }));
@@ -29,7 +26,6 @@ vi.mock('@/api/generado/elementos-parametricos/elementos-parametricos', () => ({
 
 vi.mock('@/api/generado/parametrico/parametrico', () => ({
   getDriversDeObraApiV1ObrasObraIdDriversGetQueryKey: (id: string) => ['drivers', id],
-  getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryKey: (id: string) => ['enlaces', id],
   useDriversDeObraApiV1ObrasObraIdDriversGet: () => ({ data: m.drivers.current, isLoading: false }),
   useFijarDriverGlobalApiV1DriversClavePut: () => ({ mutateAsync: m.fijarGlobal }),
   useFijarDriverDeObraApiV1ObrasObraIdDriversClavePut: () => ({ mutateAsync: m.fijarDeObra }),
@@ -38,9 +34,6 @@ vi.mock('@/api/generado/parametrico/parametrico', () => ({
   usePropuestasDeDriversApiV1DriversPropuestasGet: () => ({ data: m.bitacora.current }),
   useAutorizarPropuestaDeDriverApiV1DriversPropuestasPropuestaIdAutorizarPost: () => ({ mutateAsync: m.autorizar }),
   useRechazarPropuestaDeDriverApiV1DriversPropuestasPropuestaIdRechazarPost: () => ({ mutateAsync: m.rechazar }),
-  useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet: () => ({ data: m.enlaces.current, isLoading: false }),
-  useEnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut: () => ({ mutateAsync: m.enlazar, isPending: false }),
-  useQuitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete: () => ({ mutateAsync: m.quitarEnlace }),
 }));
 vi.mock('@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos', () => ({
   useBibliotecaDeElementosApiV1BibliotecaDeElementosGet: () => ({
@@ -63,31 +56,6 @@ const DRIVERS = [
   driver({ clave: 'desperdicio_concreto', nombre: 'Desperdicio de concreto', unidad: '%', valor_inicial: '5', valor_global: '5', valor_vigente: '2.5', valor_obra: '2.5', origen: 'obra' }),
 ];
 
-const NIVEL = { id: 'n1', clave: 'NIV-1', descripcion: 'Planta baja' };
-const ENLACES = {
-  enlaces: [
-    {
-      id: 'e1', ranura: 'mamposteria:tabique_rojo', capa: { nivel_id: 'n1', etapa_id: null, ubicacion: null }, concepto_id: 'c1',
-      concepto_clave: 'EST-02010', concepto_descripcion: 'Muro de tabique de 14 cm', unidad: 'm2', estado: 'enlazado', cuenta: true,
-      aviso: null, partida_id: 'p1', partida_nombre: 'EST-02010',
-    },
-    {
-      id: 'e2', ranura: 'elemento:K-1:acero', capa: { nivel_id: null, etapa_id: null, ubicacion: 'barda' }, concepto_id: 'c2',
-      concepto_clave: 'EST-10011', concepto_descripcion: 'Colocación de acero', unidad: 'pza', estado: 'falta_partida', cuenta: false,
-      aviso: 'El concepto EST-10011 no está en el árbol de la obra en esa capa: agrégalo al árbol; mientras tanto no cuenta.',
-      partida_id: null, partida_nombre: null,
-    },
-  ],
-  ranuras_de_plantilla: [
-    { ranura: 'mamposteria:tabique_rojo', nombre: 'Mampostería · Tabique rojo', grupo: 'mamposteria', sugerido_clave: 'EST-02010' },
-    { ranura: 'mamposteria:sillar_amarillo', nombre: 'Mampostería · Sillar amarillo', grupo: 'mamposteria', sugerido_clave: null },
-  ],
-  niveles: [NIVEL],
-  etapas: [],
-  partidas_del_arbol: 3,
-  conceptos_del_arbol: [{ clave: 'EST-02010', descripcion: 'Muro de tabique de 14 cm' }],
-};
-
 const SEMILLA = {
   elementos: [
     { clave: 'K-1', nombre: 'Castillo K-1', existe: true, conceptos: [{ clave: 'EST-10010', unidad: 'pza', alto_hasta_m: 4, por_confirmar: false, esta: true }] },
@@ -95,8 +63,7 @@ const SEMILLA = {
   ],
   cadenas: [
     {
-      ranura: 'elemento:CD-1:completo', elemento: 'CD-1', posicion: 'desplante', concepto: 'BAP-01100',
-      fuente: 'Ningún driver MURO trae una cadena de desplante.', pregunta: '¿Qué concepto paga la cadena de desplante?',
+      elemento: 'CD-1', posicion: 'desplante', concepto: 'BAP-01100', uso: 'Cadena de desplante de la barda (no del muro de tabique).',
     },
   ],
 };
@@ -111,7 +78,6 @@ beforeEach(() => {
   m.bitacora.current = [];
   m.autorizar.mockResolvedValue({});
   m.rechazar.mockResolvedValue({});
-  m.enlaces.current = ENLACES;
   m.semilla.current = SEMILLA;
   m.cargarSemilla.mockResolvedValue({
     creados: ['K-1'], ya_estaban: [], conceptos: { agregados: 2, propuestos: ['K-1:EST-10010'], autorizados: 0, existentes: 0 }, avisos: [], cadenas: [],
@@ -119,8 +85,6 @@ beforeEach(() => {
   m.fijarGlobal.mockResolvedValue({});
   m.fijarDeObra.mockResolvedValue({});
   m.quitarDeObra.mockResolvedValue({});
-  m.enlazar.mockResolvedValue({});
-  m.quitarEnlace.mockResolvedValue(undefined);
 });
 
 describe('Paramétrico · drivers', () => {
@@ -246,7 +210,6 @@ describe('Paramétrico · drivers', () => {
     expect(screen.getByLabelText('Modo de Altura estándar del muro')).toBeDisabled();
     expect(screen.getByLabelText('Valor de la obra para Altura estándar del muro')).toBeDisabled();
     expect(screen.getByText(/Solo Costos y Control de obra editan los drivers/)).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Enlazar una ranura' })).not.toBeInTheDocument();
   });
 
   it('avisa que un ajuste de obra de un driver fijo no vale', () => {
@@ -256,72 +219,11 @@ describe('Paramétrico · drivers', () => {
   });
 });
 
-describe('Paramétrico · enlace de ranuras', () => {
-  it('la ranura sin partida en el árbol avisa y no cuenta; la enlazada cuenta', () => {
-    pintar('costos');
-    const tabla = screen.getByRole('table', { name: 'Enlaces de ranura de la obra' });
-    const ok = tabla.querySelector('[data-enlace="mamposteria:tabique_rojo"]') as HTMLElement;
-    expect(ok.getAttribute('data-estado')).toBe('enlazado');
-    expect(within(ok).getByText('enlazado · EST-02010')).toBeInTheDocument();
-    expect(within(ok).getByText('Planta baja')).toBeInTheDocument();
-    const falta = tabla.querySelector('[data-enlace="elemento:K-1:acero"]') as HTMLElement;
-    expect(falta.getAttribute('data-estado')).toBe('falta_partida');
-    expect(within(falta).getByText('falta la partida · no cuenta')).toBeInTheDocument();
-    expect(within(falta).getByText(/no está en el árbol de la obra/)).toBeInTheDocument();
-    expect(within(falta).getByText('Barda')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('1 enlace no cuenta');
-  });
-
-  it('enlaza una ranura de plantilla con la capa elegida y puede usar el concepto propuesto', async () => {
-    pintar('costos');
-    const form = screen.getByRole('group', { name: 'Enlazar una ranura' });
-    fireEvent.change(within(form).getByLabelText('Ranura'), { target: { value: 'mamposteria:tabique_rojo' } });
-    expect(within(form).getByRole('button', { name: 'Enlazar' })).toBeDisabled(); // sin concepto no se enlaza
-    fireEvent.click(within(form).getByRole('button', { name: /Usar EST-02010/ }));
-    fireEvent.change(within(form).getByLabelText('Nivel'), { target: { value: 'n1' } });
-    fireEvent.change(within(form).getByLabelText('Ubicación'), { target: { value: 'pretil' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Enlazar' }));
-    await waitFor(() =>
-      expect(m.enlazar).toHaveBeenCalledWith({
-        obraId: 'o1',
-        data: { ranura: 'mamposteria:tabique_rojo', concepto_clave: 'EST-02010', nivel_id: 'n1', etapa_id: null, ubicacion: 'pretil' },
-      }),
-    );
-  });
-
-  it('enlaza la parte de un elemento de la biblioteca', async () => {
+describe('Paramétrico · sin enlace de ranuras', () => {
+  it('el concepto vive en el elemento: ya no hay tabla ni formulario de enlaces', () => {
     pintar('control_obra');
-    const form = screen.getByRole('group', { name: 'Enlazar una ranura' });
-    fireEvent.change(within(form).getByLabelText('Qué se enlaza'), { target: { value: 'elemento' } });
-    fireEvent.change(within(form).getByLabelText('Elemento'), { target: { value: 'K-1' } });
-    fireEvent.change(within(form).getByLabelText('Parte'), { target: { value: 'colado' } });
-    fireEvent.change(within(form).getByLabelText('Concepto (clave del catálogo)'), { target: { value: 'est-02110' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Enlazar' }));
-    await waitFor(() =>
-      expect(m.enlazar).toHaveBeenCalledWith({
-        obraId: 'o1',
-        data: { ranura: 'elemento:K-1:colado', concepto_clave: 'EST-02110', nivel_id: null, etapa_id: null, ubicacion: null },
-      }),
-    );
-  });
-
-  it('quita un enlace; un residente no ve el botón', async () => {
-    const { unmount } = pintar('costos');
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar el enlace de elemento:K-1:acero' }));
-    await waitFor(() => expect(m.quitarEnlace).toHaveBeenCalledWith({ obraId: 'o1', enlaceId: 'e2' }));
-    unmount();
-    pintar('residente');
-    expect(screen.queryByRole('button', { name: /Quitar el enlace/ })).not.toBeInTheDocument();
-  });
-
-  it('el concepto que no existe se dice tal cual lo responde el servidor', async () => {
-    m.enlazar.mockRejectedValue(new Error('El concepto «EJ-101» no existe en el catálogo: no se inventa uno aquí.'));
-    pintar('costos');
-    const form = screen.getByRole('group', { name: 'Enlazar una ranura' });
-    fireEvent.change(within(form).getByLabelText('Ranura'), { target: { value: 'mamposteria:sillar_amarillo' } });
-    fireEvent.change(within(form).getByLabelText('Concepto (clave del catálogo)'), { target: { value: 'ej-101' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Enlazar' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('no se inventa uno aquí');
+    expect(screen.queryByRole('table', { name: 'Enlaces de ranura de la obra' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Enlazar una ranura' })).not.toBeInTheDocument();
   });
 
   it('sin obra elegida no pinta tablas', () => {
@@ -330,15 +232,14 @@ describe('Paramétrico · enlace de ranuras', () => {
   });
 });
 
-
 describe('Paramétrico · muro confinado', () => {
-  it('muestra cuántos elementos de la semilla hay y el concepto propuesto de cada cadena como por confirmar', () => {
+  it('muestra cuántos elementos de la semilla hay y el concepto que trae cada cadena y dónde se usa', () => {
     pintar('control_obra');
     expect(screen.getByText('1 de 2 elementos cargados; faltan 1 conceptos por cargar.')).toBeInTheDocument();
-    const fila = screen.getByRole('table', { name: 'Concepto propuesto de cada cadena' }).querySelector('[data-cadena="CD-1"]') as HTMLElement;
+    const fila = screen.getByRole('table', { name: 'Concepto de cada cadena' }).querySelector('[data-cadena="CD-1"]') as HTMLElement;
     expect(within(fila).getByText('BAP-01100')).toBeInTheDocument();
-    expect(within(fila).getByText('por confirmar')).toBeInTheDocument();
-    expect(within(fila).getByText('¿Qué concepto paga la cadena de desplante?')).toBeInTheDocument();
+    expect(within(fila).queryByText('por confirmar')).toBeNull();
+    expect(within(fila).getByText('Cadena de desplante de la barda (no del muro de tabique).')).toBeInTheDocument();
   });
 
   it('Control de obra carga la semilla y ve el resumen; un residente solo mira', async () => {

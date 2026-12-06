@@ -1,6 +1,6 @@
 """La semilla del muro confinado (primer artefacto muro, F1): K-1 a K-8, los aparentes y las cadenas con sus conceptos por contexto y escalón.
 
-`GET` dice qué hay de la semilla en la base y la tabla ranura → concepto propuesto de las cadenas (con su fuente y su pregunta abierta);
+`GET` dice qué hay de la semilla en la base y qué concepto trae cada cadena (D-659 §15);
 `POST` la carga, **idempotente**. Costos y Control de obra la cargan (igual que dan de alta un elemento). Controladores delgados.
 """
 
@@ -24,7 +24,7 @@ class ConceptoDeLaSemilla(BaseModel):
     clave: str
     unidad: str
     alto_hasta_m: float | None = Field(description="Escalón de altura del acero de un castillo; `null` si no es un escalón.")
-    por_confirmar: bool = Field(description="El concepto es un valor propuesto (las cadenas) que el usuario aún no confirma.")
+    por_confirmar: bool = Field(description="El concepto es un valor propuesto que el usuario aún no confirma.")
     esta: bool = Field(description="El elemento ya lo tiene en ese contexto y escalón.")
 
 
@@ -36,12 +36,10 @@ class ElementoDeLaSemilla(BaseModel):
 
 
 class CadenaDeLaSemilla(BaseModel):
-    ranura: str = Field(description="`elemento:{clave}:completo`: la ranura del Paramétrico que enlaza el concepto de la cadena en una obra.")
     elemento: str
-    posicion: str = Field(description="`cerramiento` o `desplante`.")
-    concepto: str = Field(description="El concepto propuesto, por confirmar.")
-    fuente: str = Field(description="Qué driver del Paramétrico lo dice, o por qué no lo dice ninguno.")
-    pregunta: str = Field(description="La pregunta abierta para el usuario.")
+    posicion: str = Field(description="`intermedia`, `sobre_vano` o `desplante`.")
+    concepto: str = Field(description="El concepto que trae el elemento (el elemento ES su concepto).")
+    uso: str = Field(description="Dónde se usa la cadena en el muro (D-659 §15).")
 
 
 class VistaDeLaSemilla(BaseModel):

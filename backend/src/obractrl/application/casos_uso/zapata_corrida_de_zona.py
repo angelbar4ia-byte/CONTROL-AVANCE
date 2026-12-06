@@ -30,8 +30,8 @@ from obractrl.application.puertos.zapata_corrida_de_zona import (
     RepositorioZapatasCorridasDeZona,
 )
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.zapata_corrida import (
     DEFECTOS,
     EntradaZapataCorrida,

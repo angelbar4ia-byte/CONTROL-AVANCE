@@ -1,4 +1,4 @@
-"""Cargar a la base la semilla del muro confinado: K-1 a K-8, los aparentes y las cadenas con sus conceptos (primer artefacto muro, F1).
+"""Cargar a la base la semilla del muro confinado: K-1 a K-8, los aparentes y las cadenas (cada una con su concepto, D-659 §15) (primer artefacto muro, F1).
 
 Es **idempotente** y solo suma: un elemento que ya existe (por clave) no se toca; un concepto que el elemento ya tiene en ese contexto y
 escalón tampoco. Lo que falta se agrega con las mismas reglas del alta manual (`GestionarElementosParametricos.crear`,
@@ -23,10 +23,10 @@ from obractrl.domain.cuantificacion.conceptos_de_elemento import (
     normalizar_clave_propuesta,
 )
 from obractrl.domain.cuantificacion.semilla_de_confinado import (
-    RANURAS_DE_CADENA,
+    CADENAS_DE_LA_SEMILLA,
+    CadenaDeSemilla,
     ConceptoDeSemilla,
     ElementoDeSemilla,
-    ranura_de_cadena,
     semilla_de_confinado,
 )
 
@@ -77,11 +77,11 @@ class CargarSemillaDeConfinado:
                     ],
                 }
             )
-        return {"elementos": salida, "cadenas": [self._cadena(r) for r in RANURAS_DE_CADENA]}
+        return {"elementos": salida, "cadenas": [self._cadena(c) for c in CADENAS_DE_LA_SEMILLA]}
 
     @staticmethod
-    def _cadena(r: Any) -> dict[str, str]:
-        return {"ranura": r.ranura, "elemento": r.elemento, "posicion": r.posicion, "concepto": r.concepto, "fuente": r.fuente, "pregunta": r.pregunta}
+    def _cadena(c: CadenaDeSemilla) -> dict[str, str]:
+        return {"elemento": c.elemento, "posicion": c.posicion, "concepto": c.concepto, "uso": c.uso}
 
     async def _crear(self, s: ElementoDeSemilla, autor_id: UUID, rol: str, avisos: list[str]) -> UUID | None:
         try:
@@ -165,5 +165,5 @@ class CargarSemillaDeConfinado:
             )
         return {
             "creados": creados, "ya_estaban": ya_estaban, "conceptos": conceptos, "avisos": avisos,
-            "cadenas": [self._cadena(r) for r in RANURAS_DE_CADENA if ranura_de_cadena(r.elemento) is not None],
+            "cadenas": [self._cadena(c) for c in CADENAS_DE_LA_SEMILLA],
         }

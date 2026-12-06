@@ -92,7 +92,7 @@ class ElementoDePlantilla(BaseModel):
     total_m: Decimal | None = Field(default=None, gt=0, description="Regla `total`: metros de castillo del prototipo (y planta) en el Excel.")
     base_m2: Decimal | None = Field(default=None, gt=0, description="Regla `total`: m² de muro de tabique sobre los que se repartieron `total_m`.")
     origen: str | None = Field(default=None, max_length=300, description="De dónde sale el dato (fila y celda del Excel).")
-    posicion: Literal["desplante", "cerramiento", "remate"] | None = Field(default=None, description="Solo cadenas.")
+    posicion: Literal["desplante", "cerramiento", "remate", "intermedia", "sobre_vano"] | None = Field(default=None, description="Solo cadenas.")
     z_m: Decimal | None = Field(default=None, ge=0, description="Altura de arranque sobre el cuerpo del muro (m).")
     junta_cm: Decimal | None = Field(
         default=None, ge=0, le=10,

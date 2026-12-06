@@ -39,9 +39,9 @@ from obractrl.domain.cuantificacion.comparacion_con_catalogo import (
     comparar_con_concepto,
     expandir_composicion,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.matriz_de_losa import area_de_poligonos
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.cuantificacion.relleno import (
     CLAVES_DE_RELLENO,

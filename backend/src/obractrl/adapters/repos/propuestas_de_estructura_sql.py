@@ -67,6 +67,12 @@ class RepositorioPropuestasDeEstructuraSQL:
         ).scalars().all()
         return [int(v) for v in filas]
 
+    async def bloquear_concepto(self, concepto_clave: str) -> None:
+        """Serializa a quienes proponen el mismo concepto: «revisar si ya hay una vigente y registrar» no es atómico, y dos peticiones a la vez
+        (el botón y la API, o dos specs en paralelo) creaban la propuesta dos veces. El candado dura hasta el final de la transacción: la
+        segunda espera, y su consulta siguiente ya ve lo que la primera confirmó."""
+        await self._sesion.execute(text("select pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"propuesta_de_estructura:{concepto_clave}"})
+
     async def vigentes_del_concepto(self, concepto_clave: str) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(

@@ -22,7 +22,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, TypeVar
 from uuid import UUID
 
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
+from obractrl.domain.cuantificacion.partidas_de_obra import (
     Contexto,
     Partida,
     partida_en_capa,

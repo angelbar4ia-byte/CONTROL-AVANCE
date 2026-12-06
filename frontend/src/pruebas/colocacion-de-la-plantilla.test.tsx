@@ -21,7 +21,7 @@ vi.mock('@/api/generado/artefacto-de-muros/artefacto-de-muros', () => ({
   useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut: () => ({ mutateAsync: m.fijarContexto, isPending: false }),
 }));
 vi.mock('@/api/generado/parametrico/parametrico', () => ({
-  useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet: () => ({
+  useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet: () => ({
     data: { niveles: [{ id: 'n1', clave: 'NIV-1', descripcion: 'Planta baja' }, { id: 'n2', clave: 'NIV-2', descripcion: 'Planta alta' }], etapas: [{ id: 'e1', clave: 'E', descripcion: 'Estructura' }] },
   }),
 }));

@@ -30,8 +30,8 @@ from obractrl.domain.cuantificacion.cimiento import (
     corona_por_defecto,
     elemento_de_cimiento,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 
 __all__ = ["CimientoNoEncontrado", "GestionarCimientos"]
 

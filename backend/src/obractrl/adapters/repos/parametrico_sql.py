@@ -1,4 +1,4 @@
-"""SQL del Paramétrico: drivers por nivel y enlace de ranuras con el árbol de la obra (migración 0134). RLS por organización y obra."""
+"""SQL del Paramétrico: drivers por nivel y el árbol de partidas de la obra (migración 0134). RLS por organización y obra."""
 
 from __future__ import annotations
 
@@ -10,8 +10,6 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 __all__ = ["RepositorioParametricoSQL"]
-
-_SIN_UUID = "00000000-0000-0000-0000-000000000000"
 
 
 class RepositorioParametricoSQL:
@@ -168,27 +166,6 @@ class RepositorioParametricoSQL:
             {"e": estado, "d": str(decidio_id), "r": decidio_rol, "m": motivo, "i": str(propuesta_id)},
         )
 
-    # --- enlaces de ranura ----------------------------------------------------------------------------------------------
-
-    async def enlaces(self, obra_id: UUID) -> list[dict[str, Any]]:
-        filas = (
-            await self._sesion.execute(
-                text(
-                    """
-                    select e.id, e.ranura, e.nivel_id, e.etapa_id, e.ubicacion, e.espacio_id, e.concepto_id,
-                           c.clave as concepto_clave, c.descripcion as concepto_descripcion, u.clave as unidad
-                      from enlace_ranura e
-                      join concepto c on c.id = e.concepto_id
-                      left join unidad u on u.id = c.unidad_id
-                     where e.obra_id = :o
-                     order by e.ranura, e.created_at, e.id
-                    """
-                ),
-                {"o": str(obra_id)},
-            )
-        ).mappings().all()
-        return [dict(f) for f in filas]
-
     async def partidas(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Los nodos de concepto del árbol de la obra, con el nivel, la etapa y el espacio del ancestro más cercano que los fija (el espacio sale de
         `espacio_nodo`, la rama del árbol que la obra asignó a un espacio; sin él, la partida es general)."""
@@ -284,79 +261,3 @@ class RepositorioParametricoSQL:
             )
         ).mappings().first()
         return dict(fila) if fila else None
-
-    async def nivel_o_etapa_existe(self, tabla: str, ident: UUID) -> bool:
-        if tabla not in ("nivel", "etapa_constructiva"):  # pragma: no cover - defensa: la tabla la fija el caso de uso
-            raise ValueError(tabla)
-        fila = (await self._sesion.execute(text(f"select 1 from {tabla} where id = :i"), {"i": str(ident)})).first()  # noqa: S608
-        return fila is not None
-
-    async def espacio_existe(self, obra_id: UUID, espacio_id: UUID) -> bool:
-        """El espacio es de esa obra (y se ve con el alcance de quien pregunta)."""
-        fila = (
-            await self._sesion.execute(
-                text("select 1 from espacio where id = :e and obra_id = :o"), {"e": str(espacio_id), "o": str(obra_id)}
-            )
-        ).first()
-        return fila is not None
-
-    async def guardar_enlace(
-        self,
-        *,
-        obra_id: UUID,
-        ranura: str,
-        nivel_id: UUID | None,
-        etapa_id: UUID | None,
-        ubicacion: str | None,
-        concepto_id: UUID,
-        usuario_id: UUID,
-        espacio_id: UUID | None = None,
-    ) -> tuple[UUID, bool]:
-        """Crea el enlace de esa capa o cambia su concepto si ya existe. Devuelve (id, creado)."""
-        existente = (
-            await self._sesion.execute(
-                text(
-                    """
-                    select id from enlace_ranura
-                     where obra_id = :o and ranura = :r
-                       and coalesce(nivel_id, cast(:z as uuid)) = coalesce(cast(:n as uuid), cast(:z as uuid))
-                       and coalesce(etapa_id, cast(:z as uuid)) = coalesce(cast(:e as uuid), cast(:z as uuid))
-                       and coalesce(ubicacion, '') = coalesce(:u, '')
-                       and coalesce(espacio_id, cast(:z as uuid)) = coalesce(cast(:s as uuid), cast(:z as uuid))
-                    """
-                ),
-                {
-                    "o": str(obra_id), "r": ranura, "z": _SIN_UUID, "u": ubicacion,
-                    "n": str(nivel_id) if nivel_id else None, "e": str(etapa_id) if etapa_id else None,
-                    "s": str(espacio_id) if espacio_id else None,
-                },
-            )
-        ).scalar_one_or_none()
-        if existente is not None:
-            await self._sesion.execute(
-                text("update enlace_ranura set concepto_id = :c, actualizado_por = :u where id = :i"),
-                {"c": str(concepto_id), "u": str(usuario_id), "i": str(existente)},
-            )
-            return UUID(str(existente)), False
-        nuevo = (
-            await self._sesion.execute(
-                text(
-                    """
-                    insert into enlace_ranura (org_id, obra_id, ranura, nivel_id, etapa_id, ubicacion, espacio_id, concepto_id, actualizado_por)
-                    values (app.current_org_id(), :o, :r, cast(:n as uuid), cast(:e as uuid), :u, cast(:s as uuid), :c, :a) returning id
-                    """
-                ),
-                {
-                    "o": str(obra_id), "r": ranura, "u": ubicacion, "c": str(concepto_id), "a": str(usuario_id),
-                    "n": str(nivel_id) if nivel_id else None, "e": str(etapa_id) if etapa_id else None,
-                    "s": str(espacio_id) if espacio_id else None,
-                },
-            )
-        ).scalar_one()
-        return UUID(str(nuevo)), True
-
-    async def quitar_enlace(self, obra_id: UUID, enlace_id: UUID) -> bool:
-        r = await self._sesion.execute(
-            text("delete from enlace_ranura where id = :i and obra_id = :o"), {"i": str(enlace_id), "o": str(obra_id)}
-        )
-        return bool(getattr(r, "rowcount", 0))

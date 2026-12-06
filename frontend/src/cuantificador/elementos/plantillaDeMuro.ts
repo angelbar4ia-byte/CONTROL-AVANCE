@@ -11,7 +11,7 @@ import { numeroTecleado } from '../volumen';
 export type TipoDeMuro = 'confinado' | 'con_cadena' | 'tabique';
 export type Cara = 'exterior' | 'interior';
 export type RolDeParte = 'cuerpo' | 'enrase' | 'pretil' | 'cadena';
-export type Posicion = 'desplante' | 'cerramiento' | 'remate';
+export type Posicion = 'desplante' | 'cerramiento' | 'remate' | 'intermedia' | 'sobre_vano';
 /** Cómo cuenta un castillo sus piezas: cada separación y extremos, solo extremos, por ml de muro o total del prototipo. */
 export type ReglaDeCastillo = 'separacion' | 'extremos' | 'por_ml' | 'total';
 export type Planta = 'PB' | 'PA';
@@ -320,7 +320,7 @@ export function geometriaDeVista(
       const z = numeroTecleado(e.z);
       const cuerpo = partes.filter((p) => p.nombre.toLowerCase().includes('cuerpo') || p.hasta_m < altura).reduce((t, p) => Math.max(t, p.hasta_m), 0);
       const desde =
-        e.posicion === 'desplante' ? 0 : e.posicion === 'remate' ? altura - alto : z > 0 ? z : cuerpo > 0 ? cuerpo : altura - alto;
+        e.posicion === 'desplante' ? 0 : e.posicion === 'remate' ? altura - alto : z > 0 ? z : e.posicion === 'intermedia' || e.posicion === 'sobre_vano' ? 2.3 : cuerpo > 0 ? cuerpo : altura - alto;
       cadenas.push({ uid: e.uid, ref: e.ref, desde_m: Math.max(0, Math.min(desde, altura - alto)), alto_m: alto });
     }
   }

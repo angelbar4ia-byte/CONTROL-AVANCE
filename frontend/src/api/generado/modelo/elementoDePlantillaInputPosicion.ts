@@ -13,4 +13,6 @@ export type ElementoDePlantillaInputPosicion =
   | "desplante"
   | "cerramiento"
   | "remate"
+  | "intermedia"
+  | "sobre_vano"
   | null;

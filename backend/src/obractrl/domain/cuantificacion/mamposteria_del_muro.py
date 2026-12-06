@@ -4,13 +4,11 @@ Decisión del usuario: la mampostería la decide el **artefacto** (la plantilla 
 crea el enlace del muro con la actividad de ese concepto en medida **Eje** (largo del eje × altura, una sola cara: el muro, no sus dos caras, que
 duplicaba los m²) y los castillos del confinado restan.
 
-Orden de decisión del concepto (el primero que aplica):
+El concepto lo trae el artefacto (fase 1.3: se retiró el enlace de ranura por obra del Paramétrico):
 
-1. el **enlace de ranura de la obra** `mamposteria:{material}` si el Paramétrico lo trae para el nivel y la etapa del muro (lo que Costos y Control de obra
-   enlazaron a mano manda sobre el defecto);
-2. el **defecto del artefacto**: el concepto del material (`MATERIALES_DE_MURO`: tabique rojo EST-02010, sillar amarillo BAP-01010, cantera rosa EJ-840) y, en el
+1. el **defecto del artefacto**: el concepto del material (`MATERIALES_DE_MURO`: tabique rojo EST-02010, sillar amarillo BAP-01010, cantera rosa EJ-840) y, en el
    tabique rojo, **EST-02011 desde el 3.er nivel** (la regla del elemento, `muro_tabique.NIVEL_DEL_TERCER_NIVEL`: M-106/M-107);
-3. el block hueco **no tiene concepto** (por capturar): no se inventa uno, el muro avisa.
+2. el block hueco **no tiene concepto** (por capturar): no se inventa uno, el muro avisa.
 
 Funciones puras, sin base de datos.
 """
@@ -39,7 +37,7 @@ class DecisionDeMamposteria:
     clave: str | None
     """El concepto, o `None` si el material no tiene (block hueco)."""
     origen: str
-    """`defecto` (material y nivel del artefacto), `ranura` (el Paramétrico de la obra lo enlazó) o `sin_concepto`."""
+    """`defecto` (material y nivel del artefacto) o `sin_concepto`."""
     aviso: str | None = None
 
 

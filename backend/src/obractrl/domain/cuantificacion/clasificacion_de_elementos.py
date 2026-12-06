@@ -39,8 +39,9 @@ __all__ = [
     "validar_posicion",
 ]
 
-POSICIONES_DE_MURO = ("desplante", "cerramiento", "remate")
-"""Dónde se coloca una cadena o una dala en el muro: al pie, entre el cuerpo y el enrase, o al tope."""
+POSICIONES_DE_MURO = ("desplante", "cerramiento", "remate", "intermedia", "sobre_vano")
+"""Dónde se coloca una cadena o una dala en el muro: al pie, entre el cuerpo y el enrase, al tope, a media altura (la intermedia del muro de tabique, a 2.30 m
+por defecto) o sobre los vanos de más de 2.00 m (la CE2, que llega hasta los castillos que los apoyan; D-659 §15)."""
 
 
 def _sub(clave: str, nombre: str, prefijo: str, posiciones: tuple[str, ...] | None = None, *, en_muro: bool = True) -> dict[str, Any]:
@@ -73,7 +74,9 @@ CATEGORIAS: tuple[dict[str, Any], ...] = (
         "cadenas", "Cadenas", "lineal", "CE",
         (
             _sub("cerramiento", "Cadenas de cerramiento", "CE", _CIERRE),
-            _sub("desplante", "Cadenas de desplante", "CD", ("desplante",)),
+            _sub("intermedia", "Cadenas intermedias (muro de tabique)", "CE", ("intermedia",)),
+            _sub("sobre_vano", "Cadenas sobre vano (más de 2.00 m)", "CE", ("sobre_vano",)),
+            _sub("desplante", "Cadenas de desplante (barda)", "CD", ("desplante",)),
             _sub("desplante_aparente", "Cadenas de desplante aparentes", "CDA", ("desplante",)),
             _sub("cerramiento_aparente", "Cadenas de cerramiento aparentes", "CEA", _CIERRE),
         ),

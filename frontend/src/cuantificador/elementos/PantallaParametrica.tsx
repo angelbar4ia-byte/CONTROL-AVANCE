@@ -1,9 +1,8 @@
 /**
- * El área de trabajo de la pestaña «Paramétrico» (Ola 4B): los drivers de la obra (global, por obra o mixto) y el enlace de las
- * ranuras de elementos y plantillas con las partidas del árbol de la obra. Todo lo calcula y valida el servidor.
+ * El área de trabajo de la pestaña «Paramétrico» (Ola 4B): los drivers de la obra (global, por obra o mixto) y la semilla del muro
+ * confinado. El concepto vive en el elemento: ya no se cambia por obra desde aquí. Todo lo calcula y valida el servidor.
  */
 
-import { EnlacesDeRanuras } from './EnlacesDeRanuras';
 import { SemillaDeConfinado } from './SemillaDeConfinado';
 import { TablaDeDrivers } from './TablaDeDrivers';
 
@@ -13,7 +12,7 @@ interface Props {
   readonly rol?: string | null;
 }
 
-/** Q3: Costos y Control de obra editan (proponen) los drivers y los enlaces; el servidor lo vuelve a exigir. */
+/** Q3: Costos y Control de obra editan (proponen) los drivers; el servidor lo vuelve a exigir. */
 export const puedeEditarElParametrico = (rol: string | null | undefined) => rol === 'costos' || rol === 'control_obra';
 
 /** F3: solo Control de obra autoriza un cambio de driver. */
@@ -29,8 +28,8 @@ export function PantallaParametrica({ obraId, obraClave, rol }: Props) {
             <div>
               <h2 className="mct__titulo">Paramétrico</h2>
               <p className="text-mute text-sm">
-                Aquí viven los drivers y el enlace con el Presupuesto. No inventa conceptos: enlaza lo que los elementos y las plantillas necesitan
-                con los conceptos que ya existen en el catálogo y en el árbol de la obra.
+                Aquí viven los drivers de la obra. El concepto de cada elemento y de cada cadena vive en el propio elemento; el Paramétrico no lo cambia
+                por obra.
               </p>
             </div>
           </header>
@@ -42,7 +41,6 @@ export function PantallaParametrica({ obraId, obraClave, rol }: Props) {
             <>
               <TablaDeDrivers obraId={obraId} obraClave={obraClave} puedeEditar={puedeEditar} puedeAutorizar={puedeAutorizarDrivers(rol)} />
               <SemillaDeConfinado puedeEditar={puedeEditar} />
-              <EnlacesDeRanuras obraId={obraId} puedeEditar={puedeEditar} />
             </>
           )}
         </div>

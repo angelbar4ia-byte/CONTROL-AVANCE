@@ -25,6 +25,11 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
+from obractrl.domain.cuantificacion.cadenas_del_muro import (
+    ALTURA_DE_LA_CADENA_INTERMEDIA_M,
+    POSICION_INTERMEDIA,
+    POSICION_SOBRE_VANO,
+)
 from obractrl.domain.cuantificacion.clasificacion_de_elementos import (
     CATEGORIAS,
     POSICIONES_DE_MURO,
@@ -178,7 +183,13 @@ def _regla_del_castillo(uid: str, modo: str, e: Mapping[str, Any]) -> dict[str, 
     return salida
 
 
-def _instancias(tipo: str, entradas: Sequence[Mapping[str, Any]], info: Mapping[str, InfoDeElemento]) -> list[dict[str, Any]]:
+UBICACIONES_SOBRE_LOSA = ("interior", "fachada_a", "fachada_b")
+"""Los muros que desplantan de la losa de cimentación: su plantilla no lleva cadena de desplante (D-659 §15). La barda sí la lleva."""
+
+
+def _instancias(
+    tipo: str, entradas: Sequence[Mapping[str, Any]], info: Mapping[str, InfoDeElemento], *, material: str = "", ubicacion: str = ""
+) -> list[dict[str, Any]]:
     salida: list[dict[str, Any]] = []
     usados: set[str] = set()
     modo_del_tipo = CASTILLO_MODO_POR_TIPO[tipo]
@@ -229,7 +240,14 @@ def _instancias(tipo: str, entradas: Sequence[Mapping[str, Any]], info: Mapping[
                 validar_posicion(el.categoria, el.subcategoria, str(posicion))
             except ErrorDeElementoParametrico as err:
                 raise ErrorDePlantillaDeMuro(str(err)) from err
+            if posicion == "desplante" and material == "tabique_rojo" and ubicacion in UBICACIONES_SOBRE_LOSA:
+                raise ErrorDePlantillaDeMuro(
+                    f"El muro de tabique no lleva cadena de desplante ({ref}): desplanta de la losa de cimentación. La cadena de desplante es de la barda."
+                )
             item["posicion"] = str(posicion)
+            if posicion in (POSICION_INTERMEDIA, POSICION_SOBRE_VANO) and (z is None or z <= 0):
+                # La cadena intermedia va a 2.30 m del piso por defecto (editable): el arranque vacío toma esa altura.
+                item["z_m"] = str(ALTURA_DE_LA_CADENA_INTERMEDIA_M)
         else:  # el muro de la mampostería
             if any(x["clase"] == "muro" for x in salida):
                 raise ErrorDePlantillaDeMuro("Una plantilla lleva un solo elemento de muro (el de la mampostería).")
@@ -267,7 +285,7 @@ def normalizar_plantilla(entrada: Mapping[str, Any], elementos: Mapping[str, Inf
         for p in partes:
             if p["cara_a"] is None and p["cara_b"] is None:
                 p["cara_a"], p["cara_b"] = caras_de_ubicacion(ubicacion, p["rol"]) or (None, None)
-    instancias = _instancias(tipo, list(entrada.get("elementos") or []), elementos)
+    instancias = _instancias(tipo, list(entrada.get("elementos") or []), elementos, material=material, ubicacion=ubicacion)
     prototipo, planta = validar_prototipo_y_planta(entrada.get("prototipo"), entrada.get("planta"))
     if prototipo is not None and tipo != "confinado":
         raise ErrorDePlantillaDeMuro(
