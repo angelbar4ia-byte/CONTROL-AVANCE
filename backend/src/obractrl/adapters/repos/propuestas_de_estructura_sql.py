@@ -122,7 +122,23 @@ class RepositorioPropuestasDeEstructuraSQL:
         return [str(f) for f in filas]
 
     async def obras_de_la_organizacion(self) -> list[UUID]:
-        filas = (await self._sesion.execute(text("select id from obra"))).scalars().all()
+        """Las obras donde hay algo que medir con conceptos (trazos de elementos o zonas de losa, relleno, escalera, cimiento, muro de concreto, zapata e
+        instalaciones): solo ahí un concepto recién dado de alta puede cambiar una cantidad. Rehacer las tomas de TODAS las obras crecería con la
+        organización."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select o.id from obra o where exists (select 1 from plano p where p.obra_id = o.id and ("
+                    " exists (select 1 from trazo t where t.plano_id = p.id) or exists (select 1 from losa_zona z where z.plano_id = p.id)))"
+                    " or exists (select 1 from relleno_zona z where z.obra_id = o.id) or exists (select 1 from escalera_zona z where z.obra_id = o.id)"
+                    " or exists (select 1 from cimiento_zona z where z.obra_id = o.id) or exists (select 1 from muro_concreto_zona z where z.obra_id = o.id)"
+                    " or exists (select 1 from zapata_corrida_zona z where z.obra_id = o.id)"
+                    " or exists (select 1 from instalacion_electrica_zona z where z.obra_id = o.id)"
+                    " or exists (select 1 from instalacion_gas_zona z where z.obra_id = o.id)"
+                    " or exists (select 1 from instalacion_hidrosanitaria_zona z where z.obra_id = o.id)"
+                )
+            )
+        ).scalars().all()
         return [UUID(str(f)) for f in filas]
 
     async def registrar(

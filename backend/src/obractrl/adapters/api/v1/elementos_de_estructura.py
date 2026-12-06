@@ -11,13 +11,14 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
     DriversDeObraDep,
     FlujoDeConceptosNuevosDep,
     GestionarPropuestasDeEstructuraDep,
+    obtener_flujo_de_conceptos_nuevos_con_alta,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.adapters.api.v1.drivers_usados import (
@@ -41,6 +42,7 @@ from obractrl.domain.cuantificacion.estructura_de_catalogo import (
     definicion_de,
 )
 from obractrl.domain.shared.diccionario import Rol
+from obractrl.infrastructure.db.sesion import sesion_con_rls
 
 router = APIRouter(tags=["biblioteca de elementos"])
 
@@ -514,12 +516,24 @@ async def proponer_concepto_nuevo(peticion: ConceptoNuevoPeticion, ctx: Contexto
     responses=_RESPUESTAS_DE_DECIDIR,
 )
 async def autorizar_propuesta(
-    propuesta_id: UUID, ctx: ContextoActual, flujo: FlujoDeConceptosNuevosDep, peticion: AutorizacionDeLaPropuesta | None = None
+    propuesta_id: UUID,
+    ctx: ContextoActual,
+    flujo: FlujoDeConceptosNuevosDep,
+    segundo_plano: BackgroundTasks,
+    peticion: AutorizacionDeLaPropuesta | None = None,
 ) -> VersionDeLaPropuesta:
     r = await flujo.autorizar(
-        propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, prefijo=peticion.prefijo if peticion else None
+        propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, prefijo=peticion.prefijo if peticion else None, rehacer_tomas=False
     )
+    if r.get("concepto_id") is not None:
+        segundo_plano.add_task(_rehacer_las_tomas, ctx, r)
     return VersionDeLaPropuesta(**r)
+
+
+async def _rehacer_las_tomas(ctx: ContextoActual, resultado: dict[str, Any]) -> None:
+    """Un concepto recién dado de alta empieza a contar: se rehacen las tomas de las obras con algo que medir, ya con la respuesta enviada."""
+    async with sesion_con_rls(ctx) as sesion:
+        await obtener_flujo_de_conceptos_nuevos_con_alta(sesion).rehacer_las_tomas(resultado)
 
 
 @router.post(

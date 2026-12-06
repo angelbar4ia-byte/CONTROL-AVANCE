@@ -187,7 +187,9 @@ class FlujoDeConceptosNuevos:
             raise ErrorDeElementoParametrico("Esta propuesta ya fue decidida.")
         return p  # type: ignore[no-any-return]
 
-    async def autorizar(self, propuesta_id: UUID, *, usuario_id: UUID, rol: str, prefijo: str | None = None) -> dict[str, Any]:
+    async def autorizar(
+        self, propuesta_id: UUID, *, usuario_id: UUID, rol: str, prefijo: str | None = None, rehacer_tomas: bool = True
+    ) -> dict[str, Any]:
         """Control de obra autoriza. Una versión de concepto crea la versión siguiente; un concepto nuevo se da de alta en el catálogo con su clave
         definitiva (la siguiente libre del prefijo de su capítulo) y devuelve `{version, clave_definitiva, concepto_id}`."""
         validar_que_autoriza(rol)
@@ -205,7 +207,8 @@ class FlujoDeConceptosNuevos:
             else:
                 resultado = await self._dar_de_alta(p, usuario_id=usuario_id, rol=rol, prefijo=elegido)
             await self._uow.commit()
-        await self._rehacer_las_tomas(resultado)
+        if rehacer_tomas:
+            await self.rehacer_las_tomas(resultado)
         return resultado
 
     async def _dar_de_alta(self, p: dict[str, Any], *, usuario_id: UUID, rol: str, prefijo: str | None) -> dict[str, Any]:
@@ -232,9 +235,10 @@ class FlujoDeConceptosNuevos:
         )
         return {"version": numero, "clave_definitiva": definitiva, "concepto_id": concepto_id}
 
-    async def _rehacer_las_tomas(self, resultado: dict[str, Any]) -> None:
+    async def rehacer_las_tomas(self, resultado: dict[str, Any]) -> None:
         """Un concepto recién dado de alta empieza a contar donde antes «no contaba» (regla F7): se rehacen las tomas de las obras. Es idempotente; si
-        falla no deshace la autorización (que ya está confirmada): la siguiente escritura del Cuantificador las rehace."""
+        falla no deshace la autorización (que ya está confirmada): la siguiente escritura del Cuantificador las rehace. Recorre las obras con algo que medir, así que la API
+        lo pide en segundo plano (`rehacer_tomas=False` al autorizar) para no hacer esperar a quien autoriza."""
         if resultado.get("concepto_id") is None or self._sincronizador is None:
             return
         try:
