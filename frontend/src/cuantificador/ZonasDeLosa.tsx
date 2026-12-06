@@ -92,16 +92,67 @@ interface Borrador {
   espesor: string;
   /** Vacío del nivel (doble altura, cubo de escalera): sus polígonos no son losa y descuentan su área de la losa del nivel. */
   sinLosa: boolean;
+  /** Losa inclinada (0162): vacío = losa plana. */
+  inclinacion: BorradorDeInclinacion;
 }
-const BORRADOR_VACIO: Borrador = { nombre: '', cota: '', altura: '', espesor: '', sinLosa: false };
+
+/** Los tres modos de capturar una losa inclinada (bordes, pendiente, aguas); todo en texto hasta guardar. */
+interface BorradorDeInclinacion {
+  activa: boolean;
+  modo: 'bordes' | 'pendiente' | 'aguas';
+  /** Hacia dónde sube la losa en el plano: 0 = derecha, 90 = abajo, 180 = izquierda, 270 = arriba. */
+  direccion: string;
+  arranque: string;
+  opuesta: string;
+  pendiente: string;
+  /** Cumbreras: «altura» o «altura@posición», separadas por coma (la posición se mide desde el borde de arranque). */
+  cumbreras: string;
+}
+const INCLINACION_VACIA: BorradorDeInclinacion = { activa: false, modo: 'bordes', direccion: '0', arranque: '', opuesta: '', pendiente: '', cumbreras: '' };
+const BORRADOR_VACIO: Borrador = { nombre: '', cota: '', altura: '', espesor: '', sinLosa: false, inclinacion: INCLINACION_VACIA };
+
+function inclinacionDe(i: BorradorDeInclinacion) {
+  if (!i.activa) return null;
+  const base = { modo: i.modo, direccion_grados: i.direccion.trim() || '0', altura_arranque_m: i.arranque.trim() };
+  if (i.modo === 'bordes') return { ...base, altura_opuesta_m: i.opuesta.trim() || null };
+  if (i.modo === 'pendiente') return { ...base, pendiente_pct: i.pendiente.trim() };
+  const cumbreras = i.cumbreras
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t !== '')
+    .map((t) => {
+      const [altura, posicion] = t.split('@');
+      return { altura_m: (altura ?? '').trim(), posicion_m: posicion?.trim() || null };
+    });
+  return { ...base, altura_opuesta_m: i.opuesta.trim() || null, cumbreras };
+}
 
 function datosDe(b: Borrador) {
   return {
+    inclinacion: inclinacionDe(b.inclinacion),
     nombre: b.nombre,
     cota_piso_m: b.cota.trim() || null,
     altura_libre_m: b.altura.trim() || null,
     espesor_m: b.espesor.trim() || null,
     sin_losa: b.sinLosa,
+  };
+}
+
+function borradorDeInclinacion(c: unknown): BorradorDeInclinacion {
+  if (c == null || typeof c !== 'object') return INCLINACION_VACIA;
+  const d = c as Record<string, unknown>;
+  const texto = (v: unknown) => (v == null ? '' : String(v));
+  const cumbreras = Array.isArray(d.cumbreras)
+    ? (d.cumbreras as Record<string, unknown>[]).map((x) => (x.posicion_m == null ? texto(x.altura_m) : `${texto(x.altura_m)}@${texto(x.posicion_m)}`)).join(', ')
+    : '';
+  return {
+    activa: true,
+    modo: (d.modo as BorradorDeInclinacion['modo']) ?? 'bordes',
+    direccion: texto(d.direccion_grados),
+    arranque: texto(d.altura_arranque_m),
+    opuesta: texto(d.altura_opuesta_m),
+    pendiente: texto(d.pendiente_pct),
+    cumbreras,
   };
 }
 
@@ -148,6 +199,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
       altura: z.ajusta_altura_libre ? (z.altura_libre_m ?? '') : '',
       espesor: z.ajusta_espesor ? (z.espesor_m ?? '') : '',
       sinLosa: z.sin_losa,
+      inclinacion: borradorDeInclinacion(z.inclinacion),
     });
     setEditando(z.id);
   }
@@ -172,6 +224,18 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
         placeholder={heredado}
         value={borrador[clave]}
         onChange={(e) => setBorrador({ ...borrador, [clave]: e.target.value })}
+      />
+    </label>
+  );
+
+  const campoDeInclinacion = (clave: 'direccion' | 'arranque' | 'opuesta' | 'pendiente' | 'cumbreras', etiqueta: string, ayuda?: string) => (
+    <label className="mct__campo" title={ayuda}>
+      {etiqueta}
+      <input
+        className="input"
+        aria-label={etiqueta}
+        value={borrador.inclinacion[clave]}
+        onChange={(e) => setBorrador({ ...borrador, inclinacion: { ...borrador.inclinacion, [clave]: e.target.value } })}
       />
     </label>
   );
@@ -230,6 +294,14 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
             {textoDeMetros(z.espesor_m)}
             {z.ajusta_espesor ? '' : ', del nivel'})
           </div>
+          {z.inclinacion != null && (
+            <div className="text-xs mono" data-testid="losa-inclinada">
+              inclinada ({String((z.inclinacion as { modo?: string }).modo)}):{' '}
+              {(z.faldones ?? []).length === 0
+                ? (z.aviso_de_inclinacion ?? 'sin polígonos todavía')
+                : (z.faldones ?? []).map((f) => `${f.pendiente_pct.toFixed(1)} % (${f.altura_desde_m.toFixed(2)} a ${f.altura_hasta_m.toFixed(2)} m)`).join(' · ')}
+            </div>
+          )}
           <div className="text-mute text-xs">
             {z.losas.length} {z.losas.length === 1 ? 'losa' : 'losas'}
             {z.losas.some((l) => l.espesor_propio_m != null) && ` · subzonas: ${z.losas.filter((l) => l.espesor_propio_m != null).length}`}
@@ -278,6 +350,43 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
             />{' '}
             Sin losa (vacío del nivel: doble altura o cubo de escalera)
           </label>
+          {!borrador.sinLosa && (
+            <fieldset data-testid="inclinacion-de-la-losa">
+              <label className="mct__campo" title="La losa marca la altura de piso a techo; una inclinada la cambia de un borde al otro y los muros de abajo toman esa altura">
+                <input
+                  type="checkbox"
+                  aria-label="Losa inclinada"
+                  checked={borrador.inclinacion.activa}
+                  onChange={(e) => setBorrador({ ...borrador, inclinacion: { ...borrador.inclinacion, activa: e.target.checked } })}
+                />{' '}
+                Losa inclinada
+              </label>
+              {borrador.inclinacion.activa && (
+                <>
+                  <label className="mct__campo">
+                    Cómo se captura
+                    <select
+                      className="input"
+                      aria-label="Modo de la inclinación"
+                      value={borrador.inclinacion.modo}
+                      onChange={(e) => setBorrador({ ...borrador, inclinacion: { ...borrador.inclinacion, modo: e.target.value as BorradorDeInclinacion['modo'] } })}
+                    >
+                      <option value="bordes">Altura en el borde bajo y en el alto</option>
+                      <option value="pendiente">Altura en un borde, pendiente % y dirección</option>
+                      <option value="aguas">Dos aguas o varias caídas (cumbreras)</option>
+                    </select>
+                  </label>
+                  {campoDeInclinacion('direccion', 'Dirección hacia donde sube (grados)', '0 = derecha, 90 = abajo, 180 = izquierda, 270 = arriba; el borde de arranque es el de atrás')}
+                  {campoDeInclinacion('arranque', 'Altura en el borde de arranque (m)', 'Del piso terminado al nivel bajo de la losa, en el borde de arranque')}
+                  {borrador.inclinacion.modo !== 'pendiente' &&
+                    campoDeInclinacion('opuesta', 'Altura en el borde opuesto (m)', borrador.inclinacion.modo === 'aguas' ? 'Vacío = la del arranque (aleros iguales)' : undefined)}
+                  {borrador.inclinacion.modo === 'pendiente' && campoDeInclinacion('pendiente', 'Pendiente (%)', 'Hacia donde sube la losa')}
+                  {borrador.inclinacion.modo === 'aguas' &&
+                    campoDeInclinacion('cumbreras', 'Cumbreras (altura o altura@posición, separadas por coma)', 'Una sola sin posición queda a la mitad; varias llevan su posición en m desde el borde de arranque')}
+                </>
+              )}
+            </fieldset>
+          )}
           <div className="row">
             <button type="button" className="btn btn--sm btn--primary" disabled={crear.isPending || cambiar.isPending} onClick={() => void guardar()}>
               Guardar losa

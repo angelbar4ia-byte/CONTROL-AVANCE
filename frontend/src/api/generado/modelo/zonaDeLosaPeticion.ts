@@ -11,6 +11,7 @@ import type { ZonaDeLosaPeticionEspesorM } from "./zonaDeLosaPeticionEspesorM";
 import type { ZonaDeLosaPeticionTipoDeLosa } from "./zonaDeLosaPeticionTipoDeLosa";
 import type { ZonaDeLosaPeticionUsoDeLosa } from "./zonaDeLosaPeticionUsoDeLosa";
 import type { ZonaDeLosaPeticionSinLosa } from "./zonaDeLosaPeticionSinLosa";
+import type { ZonaDeLosaPeticionInclinacion } from "./zonaDeLosaPeticionInclinacion";
 
 /**
  * La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel).
@@ -34,4 +35,6 @@ export interface ZonaDeLosaPeticion {
   uso_de_losa?: ZonaDeLosaPeticionUsoDeLosa;
   /** Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa). */
   sin_losa?: ZonaDeLosaPeticionSinLosa;
+  /** Losa inclinada (0162): sus alturas y su dirección; `null` = losa PLANA. Al cambiar una zona, si no viaja se conserva la que tiene (un cliente que no la conoce no aplana la losa). Con inclinación, la altura libre de la zona es la más baja de las capturadas (se reemplaza). */
+  inclinacion?: ZonaDeLosaPeticionInclinacion;
 }

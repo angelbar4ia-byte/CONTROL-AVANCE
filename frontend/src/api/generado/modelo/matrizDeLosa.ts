@@ -9,6 +9,7 @@ import type { MatrizDeLosaTipo } from "./matrizDeLosaTipo";
 import type { MatrizDeLosaUso } from "./matrizDeLosaUso";
 import type { MatrizDeLosaCapaDeCompresionCm } from "./matrizDeLosaCapaDeCompresionCm";
 import type { LosaCalculada } from "./losaCalculada";
+import type { FaldonDeLaLosa } from "./faldonDeLaLosa";
 import type { ConcretoDeLaLosa } from "./concretoDeLaLosa";
 import type { CimbraDeLaLosa } from "./cimbraDeLaLosa";
 import type { MatrizDeLosaParrilla } from "./matrizDeLosaParrilla";
@@ -33,6 +34,8 @@ export interface MatrizDeLosa {
   capa_de_compresion_cm: MatrizDeLosaCapaDeCompresionCm;
   area_m2: number;
   losas: LosaCalculada[];
+  /** Losa inclinada (0162): sus faldones (planos); vacío en una losa plana. */
+  faldones?: FaldonDeLaLosa[];
   concreto: ConcretoDeLaLosa;
   cimbra: CimbraDeLaLosa;
   parrilla: MatrizDeLosaParrilla;

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LadoDelTramo } from "./ladoDelTramo";
+import type { TramoDelMuroAlturaFinM } from "./tramoDelMuroAlturaFinM";
 import type { TramoDelMuroOrigenDeAltura } from "./tramoDelMuroOrigenDeAltura";
 import type { TramoDelMuroEnrase } from "./tramoDelMuroEnrase";
 import type { ParteDelTramo } from "./parteDelTramo";
@@ -24,10 +25,22 @@ export interface TramoDelMuro {
   lado_a: LadoDelTramo;
   lado_b: LadoDelTramo;
   /**
-   * Lo alto del cuerpo del muro en este tramo.
+   * Lo alto del cuerpo del muro en este tramo (bajo una losa inclinada, al INICIO del tramo).
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   altura_m: string;
+  /** Bajo una losa inclinada (0162): la altura al FINAL del tramo (un trapecio); `null` = altura pareja. */
+  altura_fin_m?: TramoDelMuroAlturaFinM;
+  /**
+   * La altura media del tramo: la pareja o la mitad de la suma de las dos del trapecio.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  altura_media_m: string;
+  /**
+   * Área real del tramo, una cara y sin descontar vanos: largo × altura media (un trapecio bajo una losa inclinada).
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  area_m2: string;
   /** De dónde sale: la altura explícita del trazo, la zona de losa, la del nivel, la altura base del artefacto (plantilla) o la de la herramienta de trazo. */
   origen_de_altura: TramoDelMuroOrigenDeAltura;
   /** Entre la losa baja y la alta, si los dos lados cuelgan de losas a distinta cota. */
