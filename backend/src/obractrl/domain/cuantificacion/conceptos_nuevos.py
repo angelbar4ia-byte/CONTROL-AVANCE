@@ -22,6 +22,7 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
 __all__ = [
     "ANCHO_DE_LA_CLAVE",
     "CAPITULOS_CONOCIDOS",
+    "PREFIJOS_PROVISIONALES",
     "ErrorDeConceptoNuevo",
     "capitulos_disponibles",
     "es_provisional",
@@ -50,6 +51,8 @@ _CON_PREFIJO = re.compile(r"^([A-Z]{2,6})-")
 _CLAVE_DEL_CATALOGO = re.compile(r"^([A-Z]{2,6})-(\d+)$")
 _CLAVE_PROVISIONAL = re.compile(r"^[A-Z0-9][A-Z0-9._-]{1,19}$")
 _EJ = re.compile(r"^EJ-(\d+)$")
+PREFIJOS_PROVISIONALES = ("EJ", "NUEVO")
+"""Los prefijos de las claves provisionales: sirven para llamar a un concepto que aún no existe y nunca son un capítulo del catálogo."""
 
 # A qué capítulo del catálogo corresponde cada rango de claves provisionales EJ del código (sesión 2026-12: CLAVES-PROVISIONALES-EJ).
 _CAPITULO_DE_LAS_EJ: tuple[tuple[int, int, str], ...] = (
@@ -70,7 +73,8 @@ _CAPITULO_DE_LAS_EJ: tuple[tuple[int, int, str], ...] = (
 
 def es_provisional(clave: str) -> bool:
     """Las claves EJ del código: sirven para referirse a un concepto que aún no existe y nunca entran al catálogo."""
-    return _EJ.match(clave.strip().upper()) is not None
+    limpia = clave.strip().upper()
+    return _EJ.match(limpia) is not None or prefijo_de_clave(limpia) in PREFIJOS_PROVISIONALES
 
 
 def normalizar_clave_provisional(clave: str) -> str:
@@ -84,8 +88,8 @@ def normalizar_prefijo(prefijo: str) -> str:
     limpio = prefijo.strip().upper()
     if not _PREFIJO.match(limpio):
         raise ErrorDeConceptoNuevo("El capítulo del catálogo es un prefijo de 2 a 6 letras (EST, BAP, ALB…).")
-    if limpio == "EJ":
-        raise ErrorDeConceptoNuevo("EJ es el prefijo de las claves provisionales: un concepto del catálogo lleva el de su capítulo (EST, BAP, ALB…).")
+    if limpio in PREFIJOS_PROVISIONALES:
+        raise ErrorDeConceptoNuevo(f"{limpio} es el prefijo de las claves provisionales: un concepto del catálogo lleva el de su capítulo (EST, BAP, ALB…).")
     return limpio
 
 
@@ -101,7 +105,7 @@ def prefijo_sugerido(clave_provisional: str) -> str | None:
     m = _EJ.match(clave)
     if m is None:
         propio = prefijo_de_clave(clave)
-        return None if propio == "EJ" else propio
+        return None if propio in PREFIJOS_PROVISIONALES else propio
     n = int(m.group(1))
     for desde, hasta, capitulo in _CAPITULO_DE_LAS_EJ:
         if desde <= n <= hasta:
@@ -133,7 +137,7 @@ def capitulos_disponibles(claves_del_catalogo: Iterable[str]) -> list[dict[str, 
         p = prefijo_de_clave(c)
         if p is not None and numero_de_clave(c, p) is not None:
             cuantos[p] = cuantos.get(p, 0) + 1
-    prefijos = sorted({*CAPITULOS_CONOCIDOS, *cuantos} - {"EJ"})
+    prefijos = sorted({*CAPITULOS_CONOCIDOS, *cuantos} - set(PREFIJOS_PROVISIONALES))
     return [{"prefijo": p, "conceptos": cuantos.get(p, 0), "siguiente_clave": siguiente_clave(p, claves)} for p in prefijos]
 
 

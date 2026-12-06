@@ -14965,7 +14965,7 @@
         "tags": [
           "biblioteca de elementos"
         ],
-        "summary": "Las propuestas de estructura que esperan la autorización de Control de obra",
+        "summary": "Las propuestas que esperan la autorización de Control de obra",
         "operationId": "propuestas_pendientes_api_v1_propuestas_de_estructura_pendientes_get",
         "responses": {
           "200": {
@@ -14993,12 +14993,141 @@
         ]
       }
     },
+    "/api/v1/propuestas-de-estructura/bandeja": {
+      "get": {
+        "tags": [
+          "biblioteca de elementos"
+        ],
+        "summary": "La bandeja de autorización: lo pendiente y, si se pide, lo ya decidido",
+        "operationId": "bandeja_de_autorizacion_api_v1_propuestas_de_estructura_bandeja_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pendiente",
+                "autorizada",
+                "rechazada",
+                "todas"
+              ],
+              "type": "string",
+              "default": "pendiente",
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropuestaDeEstructura"
+                  },
+                  "title": "Response Bandeja De Autorizacion Api V1 Propuestas De Estructura Bandeja Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lo ven Control de obra y Costos."
+          },
+          "422": {
+            "description": "El estado no es de la bandeja."
+          }
+        }
+      }
+    },
+    "/api/v1/propuestas-de-estructura/capitulos": {
+      "get": {
+        "tags": [
+          "biblioteca de elementos"
+        ],
+        "summary": "Los capítulos del catálogo donde se da de alta un concepto nuevo, con la siguiente clave libre de cada uno",
+        "operationId": "capitulos_del_catalogo_api_v1_propuestas_de_estructura_capitulos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CapituloDelCatalogo"
+                  },
+                  "type": "array",
+                  "title": "Response Capitulos Del Catalogo Api V1 Propuestas De Estructura Capitulos Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lo ven Control de obra y Costos."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/propuestas-de-estructura/conceptos-nuevos": {
+      "post": {
+        "tags": [
+          "biblioteca de elementos"
+        ],
+        "summary": "Proponer a mano un concepto nuevo: queda pendiente en la bandeja de Control de obra",
+        "operationId": "proponer_concepto_nuevo_api_v1_propuestas_de_estructura_conceptos_nuevos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptoNuevoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDeProponer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Proponen Costos y Control de obra."
+          },
+          "422": {
+            "description": "Falta la descripción o la unidad, o la clave provisional no vale."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/propuestas-de-estructura/{propuesta_id}/autorizar": {
       "post": {
         "tags": [
           "biblioteca de elementos"
         ],
-        "summary": "Autorizar la propuesta: nace la versión siguiente del concepto",
+        "summary": "Autorizar la propuesta: un concepto nuevo se da de alta en el catálogo con su clave definitiva; una versión de concepto crea la versión siguiente",
         "operationId": "autorizar_propuesta_api_v1_propuestas_de_estructura__propuesta_id__autorizar_post",
         "security": [
           {
@@ -15017,6 +15146,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AutorizacionDeLaPropuesta"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Peticion"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -27880,82 +28026,6 @@
         }
       }
     },
-    "/api/v1/obras/{obra_id}/conceptos-nuevos": {
-      "post": {
-        "tags": [
-          "partes"
-        ],
-        "summary": "Un concepto que no estaba en el catálogo: se da de alta y entra a la obra sin cantidad",
-        "description": "Desde el cuantificador: nace adicional y sin cantidad, que llega midiendo.",
-        "operationId": "crear_concepto_en_la_obra_api_v1_obras__obra_id__conceptos_nuevos_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "obra_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Obra Id"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección.",
-              "title": "Idempotency-Key"
-            },
-            "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección."
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConceptoNuevoPeticion"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConceptoNuevoRespuesta"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No existe o está fuera de tu alcance (§12.4)."
-          },
-          "409": {
-            "description": "La parte ya está asignada: agregarle algo es control de cambio."
-          },
-          "422": {
-            "description": "Clave repetida, sin descripción o precio negativo."
-          }
-        }
-      }
-    },
     "/api/v1/obras/{obra_id}/modificaciones": {
       "get": {
         "tags": [
@@ -32374,6 +32444,26 @@
         "type": "object",
         "title": "AsignarFrentePeticion",
         "description": "El trato de un frente en una obra.\n\nLos tres campos se escriben aunque vengan nulos: vaciar el contratista\n—\"ya no sé quién lo lleva\"— es un cambio tan válido como ponerlo."
+      },
+      "AutorizacionDeLaPropuesta": {
+        "properties": {
+          "prefijo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 6,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefijo",
+            "description": "El capítulo del catálogo donde se da de alta un concepto nuevo (EST, BAP, ALB…); sin él, el que sugirió quien propuso."
+          }
+        },
+        "type": "object",
+        "title": "AutorizacionDeLaPropuesta"
       },
       "AutorizacionDelElemento": {
         "properties": {
@@ -36981,6 +37071,31 @@
         ],
         "title": "CapasDeLaObra"
       },
+      "CapituloDelCatalogo": {
+        "properties": {
+          "prefijo": {
+            "type": "string",
+            "title": "Prefijo"
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos",
+            "description": "Cuántos conceptos del catálogo lleva ya el capítulo."
+          },
+          "siguiente_clave": {
+            "type": "string",
+            "title": "Siguiente Clave",
+            "description": "La clave que recibiría el siguiente concepto dado de alta en el capítulo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prefijo",
+          "conceptos",
+          "siguiente_clave"
+        ],
+        "title": "CapituloDelCatalogo"
+      },
       "CapturaAvancePeticion": {
         "properties": {
           "cant_ejecutada": {
@@ -41497,80 +41612,64 @@
       },
       "ConceptoNuevoPeticion": {
         "properties": {
-          "clave": {
-            "type": "string",
-            "maxLength": 60,
-            "minLength": 1,
-            "title": "Clave"
-          },
           "descripcion": {
             "type": "string",
+            "maxLength": 600,
             "minLength": 1,
             "title": "Descripcion"
           },
-          "unidad_id": {
+          "unidad": {
             "type": "string",
-            "format": "uuid",
-            "title": "Unidad Id",
-            "description": "Su unidad decide el tipo de medición: m², m o pza."
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Unidad",
+            "description": "Una unidad del catálogo (m2, m3, ml, pza…)."
           },
-          "precio_unitario": {
-            "anyOf": [
-              {
-                "type": "number",
-                "minimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              }
-            ],
-            "title": "Precio Unitario",
-            "default": "0"
-          },
-          "etapa_id": {
+          "elemento_clave": {
             "anyOf": [
               {
                 "type": "string",
-                "format": "uuid"
+                "maxLength": 60
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Etapa Id",
-            "description": "La etapa donde nace; suelto si falta."
+            "title": "Elemento Clave",
+            "description": "El elemento para el que se propone, si es de uno."
           },
-          "nivel_id": {
+          "clave_provisional": {
             "anyOf": [
               {
                 "type": "string",
-                "format": "uuid"
+                "maxLength": 20
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Nivel Id"
+            "title": "Clave Provisional",
+            "description": "Con qué clave se le llama mientras no existe; sin ella, el sistema la da."
           },
-          "familia_id": {
+          "prefijo": {
             "anyOf": [
               {
                 "type": "string",
-                "format": "uuid"
+                "maxLength": 6,
+                "minLength": 2
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Familia Id"
+            "title": "Prefijo",
+            "description": "El capítulo del catálogo que se sugiere (EST, BAP, ALB…)."
           }
         },
         "type": "object",
         "required": [
-          "clave",
           "descripcion",
-          "unidad_id"
+          "unidad"
         ],
         "title": "ConceptoNuevoPeticion"
       },
@@ -41601,36 +41700,6 @@
           "alto_m"
         ],
         "title": "ConceptoNuevoPorAltura"
-      },
-      "ConceptoNuevoRespuesta": {
-        "properties": {
-          "concepto_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Concepto Id"
-          },
-          "actividad_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Actividad Id"
-          },
-          "clave": {
-            "type": "string",
-            "title": "Clave"
-          },
-          "parte": {
-            "type": "string",
-            "title": "Parte"
-          }
-        },
-        "type": "object",
-        "required": [
-          "concepto_id",
-          "actividad_id",
-          "clave",
-          "parte"
-        ],
-        "title": "ConceptoNuevoRespuesta"
       },
       "ConceptoPorAlturaPeticion": {
         "properties": {
@@ -71442,6 +71511,67 @@
             ],
             "title": "Motivo",
             "description": "Por qué se rechazó."
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion",
+            "description": "La descripción del concepto nuevo propuesto."
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad",
+            "description": "La unidad del concepto nuevo propuesto."
+          },
+          "prefijo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prefijo",
+            "description": "El capítulo del catálogo (EST, BAP…) sugerido o confirmado para darlo de alta."
+          },
+          "clave_definitiva": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Definitiva",
+            "description": "La clave del catálogo que Control de obra le dio al autorizarlo (nunca EJ); `concepto_clave` es la provisional."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El concepto dado de alta en el catálogo al autorizarlo."
           }
         },
         "type": "object",
@@ -81481,6 +81611,30 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "clave_definitiva": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Definitiva",
+            "description": "La clave que se le dio en el catálogo (solo un concepto nuevo)."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
           }
         },
         "type": "object",
