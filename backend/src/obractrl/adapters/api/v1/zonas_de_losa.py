@@ -36,6 +36,33 @@ Cara = Literal["exterior", "interior"]
 ZONA_SIN_LOSA = "Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa)."
 
 
+ModoDeInclinacion = Literal["bordes", "pendiente", "aguas"]
+
+
+class CumbreraDeLosa(BaseModel):
+    altura_m: Decimal = Field(gt=0, le=30, description="Altura libre (piso terminado al nivel bajo de la losa) en la cumbrera.")
+    posicion_m: Decimal | None = Field(
+        default=None, gt=0, description="Distancia desde el borde de arranque, en la dirección en que sube la losa. Sin ella (una sola cumbrera) queda a la mitad: dos aguas simétricas."
+    )
+
+
+class InclinacionDeLaLosa(BaseModel):
+    """Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa."""
+
+    modo: ModoDeInclinacion = Field(
+        description="`bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s)."
+    )
+    direccion_grados: Decimal = Field(
+        ge=0, lt=360, description="Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás."
+    )
+    altura_arranque_m: Decimal = Field(gt=0, le=30, description="Altura libre en el borde de arranque (el bajo, o el alero de arranque).")
+    altura_opuesta_m: Decimal | None = Field(
+        default=None, gt=0, le=30, description="Altura libre en el borde opuesto (`bordes`: obligatoria; `aguas`: si falta, la del arranque; `pendiente`: no aplica)."
+    )
+    pendiente_pct: Decimal | None = Field(default=None, gt=0, le=200, description="Solo `pendiente`: % hacia donde sube la losa.")
+    cumbreras: list[CumbreraDeLosa] = Field(default_factory=list, description="Solo `aguas`: una o varias cumbreras (líneas paralelas, perpendiculares a la dirección de caída).")
+
+
 class ZonaDeLosaPeticion(BaseModel):
     """La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel)."""
 
@@ -54,6 +81,10 @@ class ZonaDeLosaPeticion(BaseModel):
         default=None, description="Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel)."
     )
     sin_losa: bool | None = Field(default=None, description=ZONA_SIN_LOSA)
+    inclinacion: InclinacionDeLaLosa | None = Field(
+        default=None,
+        description="Losa inclinada (0162): sus alturas y su dirección; `null` = losa PLANA. Viaja completa (como las cotas). Con inclinación, la altura libre de la zona es la más baja de las capturadas (se reemplaza).",
+    )
 
 
 
@@ -62,6 +93,16 @@ class LosaDeZona(BaseModel):
     trazo_id: UUID
     espesor_propio_m: Decimal | None = Field(description="Subzona: espesor estructural propio; `null` = el de la zona.")
     espesor_m: Decimal | None = Field(description="El espesor que aplica (el propio, si hay); `null` solo en un vacío sin espesor.")
+
+
+class FaldonDeZona(BaseModel):
+    desde_m: float = Field(description="Distancia desde el borde de arranque, en la dirección en que sube la losa (m).")
+    hasta_m: float
+    altura_desde_m: float
+    altura_hasta_m: float
+    pendiente_pct: float
+    angulo_grados: float
+    factor_de_area: float = Field(description="Área real ÷ área en planta: 1 / cos(ángulo).")
 
 
 class ZonaDeLosa(BaseModel):
@@ -82,6 +123,9 @@ class ZonaDeLosa(BaseModel):
     cota_inferior_m: Decimal | None = Field(description="Cota del nivel bajo de la losa (cota del piso + altura libre); `null` en un vacío sin cotas.")
     cota_superior_m: Decimal | None = Field(description="Cota del nivel alto de la losa (nivel bajo + espesor); `null` en un vacío sin cotas.")
     losas: list[LosaDeZona]
+    inclinacion: dict[str, Any] | None = Field(default=None, description="Lo capturado de la inclinación (0162); `null` = losa plana.")
+    faldones: list[FaldonDeZona] = Field(default_factory=list, description="Losa inclinada: los planos de la losa resueltos contra sus polígonos; vacío si es plana o aún no tiene polígonos.")
+    aviso_de_inclinacion: str | None = Field(default=None, description="Por qué la inclinación no se pudo resolver (p. ej. una cumbrera que quedó fuera de la losa).")
     created_at: datetime
     updated_at: datetime
 
@@ -172,7 +216,10 @@ class TramoDelMuro(BaseModel):
     longitud_m: Decimal
     lado_a: LadoDelTramo
     lado_b: LadoDelTramo
-    altura_m: Decimal = Field(description="Lo alto del cuerpo del muro en este tramo.")
+    altura_m: Decimal = Field(description="Lo alto del cuerpo del muro en este tramo (bajo una losa inclinada, al INICIO del tramo).")
+    altura_fin_m: Decimal | None = Field(default=None, description="Bajo una losa inclinada (0162): la altura al FINAL del tramo (un trapecio); `null` = altura pareja.")
+    altura_media_m: Decimal = Field(description="La altura media del tramo: la pareja o la mitad de la suma de las dos del trapecio.")
+    area_m2: Decimal = Field(description="Área real del tramo, una cara y sin descontar vanos: largo × altura media (un trapecio bajo una losa inclinada).")
     origen_de_altura: Literal["trazo", "zona", "nivel", "artefacto", "herramienta"] = Field(
         description="De dónde sale: la altura explícita del trazo, la zona de losa, la del nivel, la altura base del artefacto (plantilla) o la de la herramienta de trazo."
     )
@@ -233,7 +280,8 @@ def _resolucion(datos: dict[str, Any]) -> ResolucionDelMuro:
         tramos=[
             TramoDelMuro(
                 desde_m=t.desde_m, hasta_m=t.hasta_m, longitud_m=t.longitud_m, lado_a=_lado(t.lado_a), lado_b=_lado(t.lado_b),
-                altura_m=t.altura_m, origen_de_altura=t.origen_de_altura,  # type: ignore[arg-type]
+                altura_m=t.altura_m, altura_fin_m=t.altura_fin_m, altura_media_m=t.altura_media_m, area_m2=t.area_m2,
+                origen_de_altura=t.origen_de_altura,  # type: ignore[arg-type]
                 enrase=EnraseDelTramo(**t.enrase) if t.enrase else None,
                 partes=[ParteDelTramo(**p) for p in t.partes],
                 sugerencias=[SugerenciaDeCaras(**s) for s in t.sugerencias],

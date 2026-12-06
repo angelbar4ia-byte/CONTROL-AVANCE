@@ -32,7 +32,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from typing import Any
 
-from obractrl.domain.cuantificacion.losa_inclinada import LosaInclinada
+from obractrl.domain.cuantificacion.losa_inclinada import (
+    LosaInclinada,
+    altura_minima_declarada_m,
+    validar_inclinacion,
+)
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
@@ -193,12 +197,14 @@ def validar_zona(
     tipo_de_losa: str | None = None,
     uso_de_losa: str | None = None,
     sin_losa: bool = False,
+    inclinacion: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Revisa y normaliza los datos de una zona (cotas en m, relativas al piso terminado de PB = 0). La zona es subdivisión de un nivel de obra y **hereda** sus cotas:
     cada una de las tres (``cota_piso_m``, ``altura_libre_m``, ``espesor_m``) es un **ajuste** y ``None`` quiere decir «la del nivel» (fase 1.2). ``tipo_de_losa``
     (maciza o nervada) y ``uso_de_losa`` (entrepiso, azotea o cimentación) son de la matriz de la losa (fase 2); sin ellos la zona conserva los suyos (al crearla, los del
     nivel: maciza y entrepiso, azotea o cimentación según su tipo). ``sin_losa`` marca la zona como un **vacío** del nivel (doble altura, cubo de escalera): no es losa
-    (ver ``descontar_vacios``)."""
+    (ver ``descontar_vacios``). ``inclinacion`` (fase 1.2c, ``losa_inclinada``): una losa inclinada trae sus alturas en la inclinación y la altura libre que guarda la zona es la más
+    baja de ellas (se reemplaza); ``None`` = losa plana, como siempre. Un vacío no se inclina."""
     limpio = (nombre or "").strip()
     if not 1 <= len(limpio) <= 60:
         raise ErrorDeZonaDeLosa("El nombre de la zona va de 1 a 60 caracteres.")
@@ -221,9 +227,15 @@ def validar_zona(
         raise ErrorDeZonaDeLosa("El tipo de losa es «maciza» o «nervada».")
     if uso_de_losa is not None and uso_de_losa not in ("entrepiso", "azotea", "cimentacion"):
         raise ErrorDeZonaDeLosa("El uso de la losa es «entrepiso», «azotea» o «cimentacion».")
+    inclinada = validar_inclinacion(inclinacion)
+    if inclinada is not None:
+        if sin_losa:
+            raise ErrorDeZonaDeLosa("Un vacío (zona sin losa) no se inclina: no es losa.")
+        altura = altura_minima_declarada_m(inclinada)
     return {
         "nombre": limpio,
         "sin_losa": bool(sin_losa),
+        "inclinacion": inclinada,
         "tipo_de_losa": tipo_de_losa,
         "uso_de_losa": uso_de_losa,
         "cota_piso_m": cota.quantize(_MILIMETRO, ROUND_HALF_UP) if cota is not None else None,

@@ -125,7 +125,7 @@ class ConsultarFachadaPorBandas:
                 )
                 origen = "zona_de_losa"
             else:
-                altura = t.altura_m
+                altura = t.altura_media_m  # bajo una losa inclinada, la altura media del trapecio (las bandas se miden con ella)
                 a, b = (t.lado_a.cara, t.lado_b.cara) if (t.lado_a.cara or t.lado_b.cara) else (ubic_a, ubic_b)
                 partes = (ParteConCaras(_CERO, altura, a, b),)
                 origen = "zona_de_losa" if (t.lado_a.cara or t.lado_b.cara) else "ubicacion"

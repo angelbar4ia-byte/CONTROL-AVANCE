@@ -183,7 +183,7 @@ def test_validar_zona_normaliza_y_rechaza() -> None:
     ok = validar_zona(nombre="  Zona 3.00 ", altura_libre_m="3", espesor_m="0.12", cota_piso_m="0")
     assert ok == {
         "nombre": "Zona 3.00", "cota_piso_m": D("0.000"), "altura_libre_m": D("3.000"), "espesor_m": D("0.120"),
-        "tipo_de_losa": None, "uso_de_losa": None, "sin_losa": False,
+        "tipo_de_losa": None, "uso_de_losa": None, "sin_losa": False, "inclinacion": None,
     }
     # Fase 1.2: las tres cotas son ajustes sobre el nivel; sin ellas la zona hereda todo del nivel.
     hereda = validar_zona(nombre="Zona A")

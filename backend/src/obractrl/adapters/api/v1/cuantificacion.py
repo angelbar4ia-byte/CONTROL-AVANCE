@@ -1730,7 +1730,10 @@ class TramoDeConversion(BaseModel):
 
     desde_m: float = Field(ge=0, description="Distancia al inicio del trazo, sobre el eje (m).")
     hasta_m: float = Field(gt=0)
-    alt: float | None = Field(default=None, gt=0, description="Altura del tramo (m); si hay partes, suman ellas.")
+    alt: float | None = Field(default=None, gt=0, description="Altura del tramo (m); si hay partes, suman ellas. Con `alt_fin`, la altura al INICIO del tramo.")
+    alt_fin: float | None = Field(
+        default=None, gt=0, description="Muro bajo una losa inclinada (0162): la altura al FINAL del tramo; el área del tramo es la de un trapecio (largo × altura media). Sin ella, altura pareja."
+    )
     partes: list[ParteDeAlturaEnConversion] = Field(default_factory=list)
 
 

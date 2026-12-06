@@ -79,8 +79,8 @@ from obractrl.domain.cuantificacion.aportes import aporte_de_enlace, total_de_en
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_castillo
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
-    altura_de_tramo,
     MODOS_POR_TIPO,
+    altura_de_tramo,
     coincide_la_unidad,
     conversion_por_defecto,
     formula_en_texto,

@@ -32,6 +32,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import pairwise
 from typing import Any
 
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -45,6 +46,7 @@ __all__ = [
     "Faldon",
     "LosaInclinada",
     "PedazoDeMuro",
+    "altura_minima_declarada_m",
     "alturas_en_tramo",
     "area_de_muro_m2",
     "area_real",
@@ -109,7 +111,7 @@ class LosaInclinada:
 
     @property
     def faldones(self) -> tuple[Faldon, ...]:
-        return tuple(Faldon(a[0], b[0], a[1], b[1]) for a, b in zip(self.perfil, self.perfil[1:], strict=False))
+        return tuple(Faldon(a[0], b[0], a[1], b[1]) for a, b in pairwise(self.perfil))
 
     @property
     def altura_minima_m(self) -> float:
@@ -126,7 +128,7 @@ class LosaInclinada:
     def _altura_en_s(self, s: float) -> float:
         if s <= self.perfil[0][0]:
             return self.perfil[0][1]
-        for (s0, h0), (s1, h1) in zip(self.perfil, self.perfil[1:], strict=False):
+        for (s0, h0), (s1, h1) in pairwise(self.perfil):
             if s <= s1:
                 return h0 + (h1 - h0) * (s - s0) / (s1 - s0)
         return self.perfil[-1][1]
@@ -230,6 +232,16 @@ def validar_inclinacion(datos: dict[str, Any] | None) -> dict[str, Any] | None:
     return limpio
 
 
+def altura_minima_declarada_m(inclinacion: dict[str, Any]) -> Decimal:
+    """La altura libre más baja de una inclinación ya validada: la del borde bajo (con pendiente, el arranque; con bordes y aguas, la menor de las capturadas). Es la
+    altura libre que se guarda en la zona, para lo que la mide plana (escaleras, rellenos, la cota del nivel bajo de la losa)."""
+    alturas = [inclinacion["altura_arranque_m"]]
+    if inclinacion.get("altura_opuesta_m") is not None:
+        alturas.append(inclinacion["altura_opuesta_m"])
+    alturas.extend(c["altura_m"] for c in inclinacion.get("cumbreras") or [])
+    return Decimal(str(min(alturas))).quantize(_MILIMETRO, ROUND_HALF_UP)
+
+
 # ── Resolución contra la geometría ─────────────────────────────────────────────────────────────────────
 
 
@@ -270,7 +282,7 @@ def resolver_inclinacion(datos: dict[str, Any], poligonos: Sequence[Poligono]) -
                 )
             puntos.append((s_min + pos, c["altura_m"]))
         puntos.sort()
-        if any(b[0] - a[0] < 1e-6 for a, b in zip(puntos, puntos[1:], strict=False)):
+        if any(b[0] - a[0] < 1e-6 for a, b in pairwise(puntos)):
             raise ErrorDeLosaInclinada("Dos cumbreras caen en el mismo lugar.")
         perfil = [(s_min, h0), *puntos, (s_max, d["altura_opuesta_m"])]
     if max(h for _, h in perfil) > float(ALTURA_MAXIMA_M):
@@ -293,7 +305,7 @@ def alturas_en_tramo(inc: LosaInclinada, a: Punto, b: Punto) -> list[PedazoDeMur
                 cortes.append(t)
     cortes = sorted(set(cortes))
     pedazos = []
-    for t0, t1 in zip(cortes, cortes[1:], strict=False):
+    for t0, t1 in pairwise(cortes):
         p0 = (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0)
         p1 = (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
         pedazos.append(PedazoDeMuro(t0, t1, inc.altura_en(*p0), inc.altura_en(*p1)))

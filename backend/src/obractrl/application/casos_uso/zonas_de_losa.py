@@ -21,6 +21,11 @@ from obractrl.application.casos_uso.cuantificar import (
 from obractrl.application.puertos.cuantificacion import RepositorioTrazos
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
+from obractrl.domain.cuantificacion.losa_inclinada import (
+    ErrorDeLosaInclinada,
+    LosaInclinada,
+    resolver_inclinacion,
+)
 from obractrl.domain.cuantificacion.zonas_de_losa import (
     ESPESOR_MAXIMO_M,
     ErrorDeZonaDeLosa,
@@ -67,6 +72,31 @@ def _poligonos(geojson: dict[str, Any], escala: float) -> tuple[Poligono, ...]:
     return ()
 
 
+def inclinacion_de_la_zona(zona: dict[str, Any], losas: list[dict[str, Any]], escala: float) -> LosaInclinada | None:
+    """La losa inclinada de una zona resuelta contra TODOS sus polígonos (un solo plano para la zona); ``None`` si la zona es plana, es un vacío o aún no tiene polígonos.
+    Levanta ``ErrorDeLosaInclinada`` si lo capturado ya no cabe en la geometría (una cumbrera que quedó fuera de la losa)."""
+    if not zona.get("inclinacion") or zona.get("sin_losa"):
+        return None
+    poligonos = [p for lo in losas if lo["zona_id"] == zona["id"] for p in _poligonos(lo["geojson"], escala)]
+    if not poligonos:
+        return None
+    return resolver_inclinacion(zona["inclinacion"], poligonos)
+
+
+def _faldones(inc: LosaInclinada | None, zona: dict[str, Any]) -> list[dict[str, Any]]:
+    """Los faldones para mostrar: de dónde a dónde (m desde el borde de arranque), su altura libre en cada extremo y su pendiente y ángulo."""
+    if inc is None:
+        return []
+    origen = inc.perfil[0][0]
+    return [
+        {
+            "desde_m": f.desde_s - origen, "hasta_m": f.hasta_s - origen, "altura_desde_m": f.altura_desde_m, "altura_hasta_m": f.altura_hasta_m,
+            "pendiente_pct": f.pendiente_pct, "angulo_grados": f.angulo_grados, "factor_de_area": f.factor_de_area,
+        }
+        for f in inc.faldones
+    ]
+
+
 class GestionarZonasDeLosa:
     def __init__(self, *, zonas: RepositorioZonasDeLosa, trazos: RepositorioTrazos, uow: UnidadDeTrabajo) -> None:
         self._zonas = zonas
@@ -81,15 +111,23 @@ class GestionarZonasDeLosa:
             raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
         zonas = await self._zonas.zonas(plano_id)
         losas = await self._zonas.losas(plano_id)
+        escala = float(plano["escala_m_por_unidad"]) if plano["escala_m_por_unidad"] is not None else 1.0
         por_zona: dict[Any, list[dict[str, Any]]] = {}
         for losa in losas:
             por_zona.setdefault(losa["zona_id"], []).append(losa)
         salida = []
         for z in zonas:
             inferior, superior = _cotas_de_la_losa(z)
+            aviso: str | None = None
+            try:
+                faldones = _faldones(inclinacion_de_la_zona(z, losas, escala), z)
+            except ErrorDeLosaInclinada as e:
+                faldones, aviso = [], str(e)
             salida.append(
                 {
                     **z,
+                    "faldones": faldones,
+                    "aviso_de_inclinacion": aviso,
                     "cota_inferior_m": inferior,
                     "cota_superior_m": superior,
                     "losas": [
@@ -142,7 +180,8 @@ class GestionarZonasDeLosa:
 
     async def crear(
         self, plano_id: UUID, *, nombre: str, altura_libre_m: Any = None, espesor_m: Any = None, cota_piso_m: Any = None,
-        tipo_de_losa: str | None = None, uso_de_losa: str | None = None, sin_losa: bool | None = None, autor_id: UUID,
+        tipo_de_losa: str | None = None, uso_de_losa: str | None = None, sin_losa: bool | None = None, inclinacion: dict[str, Any] | None = None,
+        autor_id: UUID,
     ) -> dict[str, Any]:
         """Crea una zona en el nivel de la hoja (la zona es subdivisión del nivel): lo que no ajusta lo hereda de él. Una hoja sin nivel no puede tener zonas."""
         plano = await self._zonas.plano(plano_id)
@@ -152,7 +191,7 @@ class GestionarZonasDeLosa:
             raise ErrorDeZonaDeLosa("La hoja no tiene nivel: asígnale uno en Planos antes de crear zonas (la zona es una subdivisión del nivel).")
         datos = validar_zona(
             nombre=nombre, altura_libre_m=altura_libre_m, espesor_m=espesor_m, cota_piso_m=cota_piso_m,
-            tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa, sin_losa=bool(sin_losa),
+            tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa, sin_losa=bool(sin_losa), inclinacion=inclinacion,
         )
         nivel = await self._exigir_cotas_resueltas(UUID(str(plano["nivel_de_obra_id"])), datos)
         if datos["uso_de_losa"] is None:
@@ -165,13 +204,20 @@ class GestionarZonasDeLosa:
     async def cambiar(
         self, zona_id: UUID, *, nombre: str, altura_libre_m: Any = None, espesor_m: Any = None, cota_piso_m: Any = None,
         tipo_de_losa: str | None = None, uso_de_losa: str | None = None, sin_losa: bool | None = None,
+        inclinacion: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Cambia el nombre y los ajustes de la zona (los tres campos viajan completos: `null` = la cota del nivel). La zona no cambia de nivel."""
         zona = await self._zona_existente(zona_id)
         datos = validar_zona(
             nombre=nombre, altura_libre_m=altura_libre_m, espesor_m=espesor_m, cota_piso_m=cota_piso_m,
             tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa, sin_losa=bool(zona["sin_losa"]) if sin_losa is None else sin_losa,
+            inclinacion=inclinacion,
         )
+        if datos["inclinacion"] is not None:
+            # Si la zona ya tiene polígonos, lo capturado tiene que caber en ellos (p. ej. una cumbrera dentro de la losa).
+            plano = await self._zonas.plano(zona["plano_id"])
+            escala = float(plano["escala_m_por_unidad"]) if plano and plano["escala_m_por_unidad"] is not None else 1.0
+            inclinacion_de_la_zona({**zona, "inclinacion": datos["inclinacion"], "sin_losa": False}, await self._zonas.losas(zona["plano_id"]), escala)
         if datos["sin_losa"] and not zona["sin_losa"] and await self._zonas.cuantos_elementos(zona_id):
             raise ErrorDeZonaDeLosa(
                 f"La zona «{zona['nombre']}» ya tiene elementos de losa (trabes, nervaduras): quítalos antes de marcarla sin losa."
@@ -246,12 +292,14 @@ class GestionarZonasDeLosa:
 
         zonas_filas = [z for z in await self._zonas.zonas(plano_id) if not z.get("sin_losa")]  # un vacío no es losa: no da altura ni cara al muro
         zonas = [_zona_de_dominio(z) for z in zonas_filas]
+        todas_las_losas = await self._zonas.losas(plano_id)
+        inclinaciones = {str(z["id"]): inc for z in zonas_filas if (inc := inclinacion_de_la_zona(z, todas_las_losas, escala)) is not None}
         losas = [
             LosaEnPlano(
                 id=str(lo["id"]), zona_id=str(lo["zona_id"]), poligonos=_poligonos(lo["geojson"], escala),
                 espesor_m=Decimal(str(lo["espesor_propio_m"])) if lo["espesor_propio_m"] is not None else None,
             )
-            for lo in await self._zonas.losas(plano_id)
+            for lo in todas_las_losas
             if not lo["sin_losa"]
         ]
         puntos = [
@@ -276,6 +324,7 @@ class GestionarZonasDeLosa:
             linea, zonas=zonas, losas=losas, puntos_de_nivel=puntos, altura_explicita_m=explicita, altura_base_m=base,
             origen_de_base=origen_de_base,
             grosor_m=float(trazo["grosor_m"]) if trazo["grosor_m"] is not None else None,
+            inclinaciones=inclinaciones,
         )
         # Cada vano cae en el tramo donde está su centro (`posicion_m`, sobre el eje); sin posición, en el primero.
         largo = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(linea))
