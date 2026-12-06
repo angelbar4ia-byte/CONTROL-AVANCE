@@ -26,12 +26,13 @@ Funciones puras, sin base de datos. Las coordenadas llegan ya en **metros** (qui
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from typing import Any
 
+from obractrl.domain.cuantificacion.losa_inclinada import LosaInclinada
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
@@ -142,6 +143,22 @@ class TramoDeMuro:
     enrase: dict[str, Decimal] | None
     partes: tuple[dict[str, Any], ...]
     sugerencias: tuple[dict[str, Any], ...]
+    altura_fin_m: Decimal | None = None
+    """Bajo una losa inclinada (fase 1.2c): la altura al final del tramo; ``altura_m`` es la del inicio y el muro es un trapecio. ``None`` = altura pareja (un rectángulo)."""
+
+    @property
+    def altura_media_m(self) -> Decimal:
+        """La altura media del tramo: la pareja, o la mitad de la suma de las dos del trapecio."""
+        if self.altura_fin_m is None:
+            return self.altura_m
+        return ((self.altura_m + self.altura_fin_m) / 2).quantize(_MILIMETRO, ROUND_HALF_UP)
+
+    @property
+    def area_m2(self) -> Decimal:
+        """El área real del tramo, una cara y sin descontar vanos: largo × altura media (un trapecio bajo una losa inclinada)."""
+        if self.altura_fin_m is None:
+            return self.longitud_m * self.altura_m
+        return self.longitud_m * (self.altura_m + self.altura_fin_m) / 2
 
 
 @dataclass(frozen=True)
@@ -427,12 +444,38 @@ def _tramo(
     altura_base_m: Decimal,
     origen_de_base: str,
     cotas_de_piso: dict[str, Decimal],
+    p0: Punto | None = None,
+    p1: Punto | None = None,
+    inclinaciones: Mapping[str, LosaInclinada] | None = None,
+    avisos: set[str] | None = None,
 ) -> TramoDeMuro:
     cubiertos = [x for x in (a, b) if x.origen == "losa"]
     enrase: dict[str, Decimal] | None = None
     partes: list[dict[str, Any]] = []
     sugerencias: list[dict[str, Any]] = []
-    if not cubiertos:
+    altura_fin: Decimal | None = None
+    inclinadas = [x for x in cubiertos if inclinaciones and (x.zona_id or "") in inclinaciones and p0 is not None and p1 is not None]
+    if inclinadas and p0 is not None and p1 is not None and inclinaciones is not None:
+        # Losa inclinada (fase 1.2c): la altura cambia a lo largo del tramo; el muro es un trapecio (de la altura al inicio a la del final). Con un trazo con su altura manda la
+        # del trazo (pareja), como siempre. El enrase entre zonas distintas no se calcula bajo una losa inclinada: se toma la más alta de cada extremo.
+        def cota_en(x: LadoDeMuro, p: Punto) -> Decimal:
+            zid = x.zona_id or ""
+            if zid in inclinaciones:
+                return cotas_de_piso[zid] + Decimal(str(round(inclinaciones[zid].altura_en(*p), 6)))
+            return x.cota_inferior_m or Decimal(0)
+
+        base = min(cotas_de_piso[x.zona_id or ""] for x in cubiertos)
+        al_inicio = max(cota_en(x, p0) for x in cubiertos) - base
+        al_final = max(cota_en(x, p1) for x in cubiertos) - base
+        altura, origen = elegir_altura(
+            explicita_m=altura_explicita_m, de_zona_m=al_inicio, base_m=altura_base_m, origen_de_base=origen_de_base
+        )
+        if origen == "zona":
+            fin = al_final.quantize(_MILIMETRO, ROUND_HALF_UP)
+            altura_fin = fin if fin != altura.quantize(_MILIMETRO, ROUND_HALF_UP) else None
+            if len(cubiertos) == 2 and avisos is not None and cubiertos[0].zona_id != cubiertos[1].zona_id:
+                avisos.add("Bajo una losa inclinada el enrase entre zonas distintas no se calcula: se toma la altura más alta de cada extremo del tramo.")
+    elif not cubiertos:
         altura, origen = elegir_altura(
             explicita_m=altura_explicita_m, de_zona_m=None, base_m=altura_base_m, origen_de_base=origen_de_base
         )
@@ -503,6 +546,7 @@ def _tramo(
         enrase=enrase,
         partes=tuple(partes),
         sugerencias=tuple(sugerencias),
+        altura_fin_m=altura_fin,
     )
 
 
@@ -510,7 +554,7 @@ def _firma(t: TramoDeMuro) -> tuple[Any, ...]:
     def lado(x: LadoDeMuro) -> tuple[Any, ...]:
         return (x.zona_id, x.cara, x.origen, x.punto_de_nivel_id)
 
-    return (lado(t.lado_a), lado(t.lado_b), t.altura_m, t.origen_de_altura)
+    return (lado(t.lado_a), lado(t.lado_b), t.altura_m, t.origen_de_altura, t.altura_fin_m)
 
 
 def resolver_muro(
@@ -523,9 +567,14 @@ def resolver_muro(
     altura_base_m: Decimal,
     origen_de_base: str = "herramienta",
     grosor_m: float | None = None,
+    inclinaciones: Mapping[str, LosaInclinada] | None = None,
 ) -> ResolucionDeMuro:
     """Parte el muro (una polilínea en metros) en tramos por los límites de las losas y resuelve cada uno: de qué zona cuelga cada
     lado, su cara interior o exterior, su altura (y de dónde salió), el enrase y las partes de altura.
+
+    ``inclinaciones`` (id de zona → losa inclinada resuelta, fase 1.2c): bajo una losa inclinada el muro se parte además donde cruza una cumbrera o un quiebre y cada
+    tramo trae su altura al inicio (``altura_m``) y al final (``altura_fin_m``): un trapecio, o un pentágono bajo dos aguas (dos trapecios). Sin inclinaciones todo
+    es como siempre.
 
     Sin ninguna zona alcanzada, devuelve un solo tramo ``origen_de_altura`` ``trazo``, ``artefacto`` o ``herramienta`` sin caras: el muro se comporta
     como hasta hoy. No cambia nada: ``aplicada`` es siempre falso.
@@ -545,7 +594,12 @@ def resolver_muro(
         largo = math.hypot(b[0] - a[0], b[1] - a[1])
         if largo < _EPS:
             continue
-        ts = sorted({0.0, 1.0, *_cruces(a, b, poligonos)})
+        extra: list[float] = []
+        for inc in (inclinaciones or {}).values():
+            sa, sb = inc.s_de(*a), inc.s_de(*b)
+            if abs(sb - sa) > _EPS:
+                extra.extend(t for t in ((s - sa) / (sb - sa) for s in inc.quiebres_s()) if _EPS < t < 1 - _EPS)
+        ts = sorted({0.0, 1.0, *_cruces(a, b, poligonos), *extra})
         ux, uy = (b[0] - a[0]) / largo, (b[1] - a[1]) / largo
         izq = (
             uy,
@@ -575,6 +629,10 @@ def resolver_muro(
                         altura_base_m=altura_base_m,
                         origen_de_base=origen_de_base,
                         cotas_de_piso=cotas_de_piso,
+                        p0=(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0),
+                        p1=(a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1),
+                        inclinaciones=inclinaciones,
+                        avisos=avisos,
                     ),
                 )
             )
@@ -585,7 +643,7 @@ def resolver_muro(
     # Los tramos contiguos que cuelgan de lo mismo son uno solo (un vértice no parte el muro).
     unidos: list[tuple[float, float, TramoDeMuro]] = []
     for desde, hasta, t in sin_firma:
-        if unidos and _firma(unidos[-1][2]) == _firma(t):
+        if unidos and t.altura_fin_m is None and _firma(unidos[-1][2]) == _firma(t):
             d0, _, previo = unidos[-1]
             unidos[-1] = (
                 d0,
@@ -606,7 +664,7 @@ def resolver_muro(
     parte = (
         len(
             {
-                (t.altura_m, tuple((p["desde_m"], p["hasta_m"]) for p in t.partes))
+                (t.altura_m, t.altura_fin_m, tuple((p["desde_m"], p["hasta_m"]) for p in t.partes))
                 for t in tramos
             }
         )
@@ -642,6 +700,8 @@ def tramos_para_conversion(resolucion: ResolucionDeMuro) -> list[dict[str, Any]]
             tramo["partes"] = partes
         else:
             tramo["alt"] = float(t.altura_m)
+            if t.altura_fin_m is not None:
+                tramo["alt_fin"] = float(t.altura_fin_m)
         if salida and {k: v for k, v in salida[-1].items() if k not in ("desde_m", "hasta_m")} == {
             k: v for k, v in tramo.items() if k not in ("desde_m", "hasta_m")
         }:

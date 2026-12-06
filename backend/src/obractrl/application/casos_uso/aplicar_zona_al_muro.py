@@ -20,6 +20,7 @@ from uuid import UUID
 from obractrl.application.casos_uso.cuantificar import ConversionDelEnlace, GestionarVanos
 from obractrl.application.casos_uso.zonas_de_losa import GestionarZonasDeLosa
 from obractrl.application.puertos.cuantificacion import RepositorioEnlacesCuantificacion
+from obractrl.domain.cuantificacion.conversion import altura_de_tramo
 from obractrl.domain.cuantificacion.muro import ParteDeAltura
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
@@ -61,7 +62,7 @@ class AplicarZonaAlMuro:
             if conv.get("modo") not in ("area", "vol"):
                 continue  # un largo o una pieza no dependen de la altura
             nueva = {k: x for k, x in conv.items() if k not in ("tramos", "partes", "alt")}
-            if len(tramos) == 1:
+            if len(tramos) == 1 and "alt_fin" not in tramos[0]:
                 unico = tramos[0]
                 if "partes" in unico:
                     nueva["partes"] = unico["partes"]
@@ -69,9 +70,7 @@ class AplicarZonaAlMuro:
                     nueva["alt"] = unico["alt"]
             else:
                 nueva["tramos"] = tramos
-                nueva["alt"] = max(
-                    (sum(p["hasta_m"] - p["desde_m"] for p in t["partes"] if p["suma"]) if "partes" in t else t["alt"]) for t in tramos
-                )
+                nueva["alt"] = max(altura_de_tramo(t) for t in tramos)
             await self._conversiones.aplicar(
                 v["id"], nueva, a_todos=False, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en
             )
@@ -79,7 +78,8 @@ class AplicarZonaAlMuro:
 
         # Con un solo tramo, además se fija cómo cuenta el muro (altura y partes con caras de la estructura 4A) para que el detalle y
         # la ubicación (regla 3: «personalizada» si una cara difiere) lo digan. Con varios tramos no hay una sola altura que guardar.
-        if len(r.tramos) == 1 or not r.parte_el_muro:
+        # Bajo una losa inclinada el muro es un trapecio: no hay una altura única que fijar al muro (si no, mandaría sobre la de la losa).
+        if (len(r.tramos) == 1 or not r.parte_el_muro) and all(t.altura_fin_m is None for t in r.tramos):
             t = r.tramos[0]
             muro = await self._vanos.muro(trazo_id)
             partes = (
