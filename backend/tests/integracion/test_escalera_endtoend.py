@@ -20,6 +20,7 @@ from tests.integracion.conftest import (
     Escenario,
     nivel_de_la_hoja,
     quitar_escala,
+    unidades_canonicas,
 )
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
@@ -340,7 +341,8 @@ async def test_el_concepto_del_descanso_se_propone_una_vez_y_solo_control_de_obr
     assert (p["clase"], p["concepto_clave"], p["estado"], p["propuso_rol"], p["elemento_clave"]) == ("concepto_nuevo", "EJ-820", "pendiente", "costos", "ESC-FORJADA")
     assert any("F7" in x for x in p["motivos"]) and p["destajo_por_definir"] is None
     assert (await costos.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).status_code == 403
-    assert (await control.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).json() == {"version": 1}
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).json()["version"] == 1
     c = await _calculo(costos, z["id"])
     descanso = next(k for e in c["escaleras"] if e["calculo"]["geometria"]["descansos"] == 1 for k in e["calculo"]["conceptos"] if k["parte"] == "descanso")
     assert descanso["propuesta"]["estado"] == "autorizada"

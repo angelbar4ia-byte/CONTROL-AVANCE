@@ -15,7 +15,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    quitar_escala,
+    unidades_canonicas,
+)
 from tests.integracion.test_espacios_endtoend import _espacio  # noqa: F401
 from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
     _trazo,
@@ -263,7 +268,8 @@ async def test_la_arenilla_se_propone_una_vez_y_solo_control_de_obra_la_autoriza
     [p] = (await costos.get(f"{API}/biblioteca-de-elementos/relleno/REL-AZOTEA/propuestas")).json()
     assert (p["clase"], p["concepto_clave"], p["estado"], p["elemento_clave"]) == ("concepto_nuevo", "EJ-830", "pendiente", "REL-AZOTEA")
     assert (await costos.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).status_code == 403
-    assert (await control.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).json() == {"version": 1}
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).json()["version"] == 1
     motor = create_async_engine(DATABASE_URL_ADMIN)
     try:
         async with motor.begin() as cn:

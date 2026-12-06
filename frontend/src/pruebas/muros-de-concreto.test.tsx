@@ -118,7 +118,7 @@ describe('TarjetaMuroConcreto', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Los vanos cubren todo el muro');
   });
 
-  it('Costos propone los dos conceptos sin poder autorizar; Control de obra autoriza el pendiente', async () => {
+  it('Costos propone los dos conceptos sin poder autorizar; Control de obra lo ve pendiente en su bandeja', async () => {
     m.propuestas.current = [PROPUESTA('EJ-850')];
     const { rerender } = render(<TarjetaMuroConcreto clave="MUR-CONCRETO" rol="costos" />);
     const concreto = document.querySelector('[data-concepto-propuesto="EJ-850"]');
@@ -128,7 +128,8 @@ describe('TarjetaMuroConcreto', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Proponer los conceptos del muro de concreto' })[0]!);
     await waitFor(() => expect(m.proponer).toHaveBeenCalledWith({ clave: 'MUR-CONCRETO' }));
     rerender(<TarjetaMuroConcreto clave="MUR-CONCRETO" rol="control_obra" />);
-    expect(screen.getAllByRole('button', { name: 'Autorizar' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Pendiente en la bandeja de autorización de Control de obra/).length).toBeGreaterThan(0);
   });
 
   it('la biblioteca abre la tarjeta del muro de concreto', () => {

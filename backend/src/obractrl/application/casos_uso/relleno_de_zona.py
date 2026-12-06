@@ -104,7 +104,7 @@ class GestionarPropuestasDeRelleno(GestionarPropuestasDeLosa):
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
         if elemento_de_relleno(elemento_clave) is None:
             raise ElementoParametricoNoEncontrado(f"No hay un elemento de relleno «{elemento_clave}» en la biblioteca.")
-        return list(await self._propuestas.del_elemento(elemento_clave))
+        return list(await self._flujo.del_elemento(elemento_clave))
 
     async def proponer_concepto_de_relleno(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """El concepto nuevo del relleno (regla F7), con clave provisional, sin insumos, destajo ni precio: el compactado por m³ (EJ-810) o la arenilla del relleno

@@ -308,13 +308,7 @@ export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = fa
                     onCambio={(aviso) => onCambio(aviso)}
                     onError={onError}
                   />
-                  <ConceptosPorContexto
-                    elementoId={e.id}
-                    clave={e.clave}
-                    puedeAutorizar={puedeAutorizar}
-                    onCambio={(aviso) => onCambio(aviso)}
-                    onError={onError}
-                  />
+                  <ConceptosPorContexto elementoId={e.id} clave={e.clave} />
                   <InsumosDelElemento
                     elementoId={e.id}
                     clave={e.clave}

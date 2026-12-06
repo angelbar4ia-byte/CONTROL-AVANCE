@@ -1,10 +1,9 @@
 """Las propuestas de concepto nuevo de la losa (fase 2): el concepto de la losa por m² (regla F7) y el colado y cimbra por ml de las trabes con su
 destajo por ml sin importe (D8).
 
-Usa la misma tabla de propuestas de la 3A (`propuesta_de_estructura`, migración 0131): ya guarda el elemento, el concepto, la clase
-(`concepto_nuevo`), quién propuso, quién autorizó y la versión que nace; el ciclo de autorización (`/propuestas-de-estructura/{id}/autorizar`)
-es el mismo. Costos o Control de obra proponen y solo Control de obra autoriza (lo que propone Control de obra se registra ya autorizado). Nada
-toca el catálogo ni pone precios ni destajos con importe. Un concepto que ya está propuesto o autorizado no se vuelve a proponer (idempotente).
+Desde la fase 1.4 no escribe propuestas por su cuenta: calcula qué concepto pide el elemento y lo entrega al flujo único (`flujo_de_conceptos_nuevos`),
+donde Control de obra lo revisa en la bandeja y, al autorizarlo, lo da de alta en el catálogo con su clave definitiva. Nada pone precios ni destajos con
+importe. Un concepto que ya está propuesto o autorizado no se vuelve a proponer (idempotente).
 """
 
 from __future__ import annotations
@@ -15,16 +14,10 @@ from uuid import UUID
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
-from obractrl.application.puertos.repositorios import UnidadDeTrabajo
-from obractrl.domain.cuantificacion.autorizacion_de_elementos import (
-    estado_de_alta,
-    validar_que_propone,
+from obractrl.application.casos_uso.flujo_de_conceptos_nuevos import (
+    FlujoDeConceptosNuevos,
 )
 from obractrl.domain.cuantificacion.colado_por_ml import concepto_nuevo_de_colado
-from obractrl.domain.cuantificacion.correcciones_de_catalogo import numero_de_version
-from obractrl.domain.cuantificacion.elementos_parametricos import (
-    ErrorDeElementoParametrico,
-)
 from obractrl.domain.cuantificacion.matriz_de_losa import (
     CLAVES_DE_LOSA,
     concepto_nuevo_de_losa,
@@ -35,55 +28,24 @@ __all__ = ["GestionarPropuestasDeLosa"]
 
 
 class GestionarPropuestasDeLosa:
-    def __init__(self, *, propuestas: Any, uow: UnidadDeTrabajo) -> None:
-        self._propuestas = propuestas
-        self._uow = uow
+    """La fachada de la losa (y de todas las familias de zona que la heredan) al flujo único: calcula QUÉ concepto nuevo pide el elemento y lo entrega a
+    `FlujoDeConceptosNuevos`, que es el único que escribe propuestas."""
+
+    def __init__(self, *, flujo: FlujoDeConceptosNuevos) -> None:
+        self._flujo = flujo
 
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
         if elemento_de_losa(elemento_clave) is None:
             raise ElementoParametricoNoEncontrado(f"No hay un elemento de losa «{elemento_clave}» en la biblioteca.")
-        return list(await self._propuestas.del_elemento(elemento_clave))
+        return await self._flujo.del_elemento(elemento_clave)
 
     async def estado_de(self, concepto_clave: str) -> dict[str, Any] | None:
-        """La propuesta vigente (pendiente o autorizada) de un concepto: `{id, estado, version, elemento_clave}`, o `None` si nadie lo ha propuesto."""
-        vigentes = [v for v in await self._propuestas.vigentes_del_concepto(concepto_clave) if v["clase"] == "concepto_nuevo"]
-        if not vigentes:
-            return None
-        v = sorted(vigentes, key=lambda x: (x["estado"] != "autorizada", x["propuesto_en"]))[0]
-        return {"id": v["id"], "estado": v["estado"], "version": v["version"], "elemento_clave": v["elemento_clave"]}
-
-    async def _registrar(self, p: dict[str, Any], *, usuario_id: UUID, rol: str) -> UUID:
-        """Costos deja la propuesta pendiente; la de Control de obra nace autorizada con su número de versión."""
-        autorizada = estado_de_alta(rol) == "autorizado"
-        numero = numero_de_version(p["clase"], await self._propuestas.autorizadas(p["concepto_clave"], p["clase"])) if autorizada else None
-        return await self._propuestas.registrar(  # type: ignore[no-any-return]
-            elemento_clave=p["elemento_clave"], concepto_clave=p["concepto_clave"], clase=p["clase"],
-            estado="autorizada" if autorizada else "pendiente", version=numero, resumen=p["resumen"], detalle=p["detalle"],
-            propuso_id=usuario_id, propuso_rol=rol,
-            decidio_id=usuario_id if autorizada else None, decidio_rol=rol if autorizada else None,
-        )
+        """La propuesta vigente (pendiente o autorizada) de un concepto: `{id, estado, version, elemento_clave, clave_definitiva}`, o `None` si nadie lo ha propuesto."""
+        return await self._flujo.estado_de(concepto_clave)
 
     async def proponer(self, propuestas: list[dict[str, Any]], *, usuario_id: UUID, rol: str) -> dict[str, Any]:
-        """Registra las propuestas que aún no están propuestas ni autorizadas. Idempotente. Una clave provisional que ya está propuesta para OTRO
-        elemento se rechaza: dos elementos no pueden compartir el concepto."""
-        validar_que_propone(rol)
-        creadas: list[UUID] = []
-        omitidas: list[str] = []
-        async with self._uow:
-            for p in propuestas:
-                await self._propuestas.bloquear_concepto(p["concepto_clave"])
-                vigentes = [v for v in await self._propuestas.vigentes_del_concepto(p["concepto_clave"]) if v["clase"] == p["clase"]]
-                ajenas = [v for v in vigentes if v["elemento_clave"] != p["elemento_clave"]]
-                if ajenas:
-                    raise ErrorDeElementoParametrico(
-                        f"La clave provisional {p['concepto_clave']} ya está propuesta para {ajenas[0]['elemento_clave']}: no puede ser también de {p['elemento_clave']}."
-                    )
-                if vigentes:
-                    omitidas.append(p["concepto_clave"])
-                    continue
-                creadas.append(await self._registrar(p, usuario_id=usuario_id, rol=rol))
-            await self._uow.commit()
-        return {"creadas": creadas, "omitidas": omitidas}
+        """Entrega las propuestas al flujo único (idempotente, atómico, siempre pendientes)."""
+        return await self._flujo.proponer(propuestas, usuario_id=usuario_id, rol=rol)
 
     async def proponer_concepto_de_losa(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """El concepto nuevo de la losa por m² (regla F7), con clave provisional, sin destajo ni precio."""

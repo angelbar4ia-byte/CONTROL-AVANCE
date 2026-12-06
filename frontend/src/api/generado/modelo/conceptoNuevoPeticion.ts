@@ -5,24 +5,26 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
-import type { ConceptoNuevoPeticionPrecioUnitario } from "./conceptoNuevoPeticionPrecioUnitario";
-import type { ConceptoNuevoPeticionEtapaId } from "./conceptoNuevoPeticionEtapaId";
-import type { ConceptoNuevoPeticionNivelId } from "./conceptoNuevoPeticionNivelId";
-import type { ConceptoNuevoPeticionFamiliaId } from "./conceptoNuevoPeticionFamiliaId";
+import type { ConceptoNuevoPeticionElementoClave } from "./conceptoNuevoPeticionElementoClave";
+import type { ConceptoNuevoPeticionClaveProvisional } from "./conceptoNuevoPeticionClaveProvisional";
+import type { ConceptoNuevoPeticionPrefijo } from "./conceptoNuevoPeticionPrefijo";
 
 export interface ConceptoNuevoPeticion {
   /**
    * @minLength 1
-   * @maxLength 60
+   * @maxLength 600
    */
-  clave: string;
-  /** @minLength 1 */
   descripcion: string;
-  /** Su unidad decide el tipo de medición: m², m o pza. */
-  unidad_id: string;
-  precio_unitario?: ConceptoNuevoPeticionPrecioUnitario;
-  /** La etapa donde nace; suelto si falta. */
-  etapa_id?: ConceptoNuevoPeticionEtapaId;
-  nivel_id?: ConceptoNuevoPeticionNivelId;
-  familia_id?: ConceptoNuevoPeticionFamiliaId;
+  /**
+   * Una unidad del catálogo (m2, m3, ml, pza…).
+   * @minLength 1
+   * @maxLength 20
+   */
+  unidad: string;
+  /** El elemento para el que se propone, si es de uno. */
+  elemento_clave?: ConceptoNuevoPeticionElementoClave;
+  /** Con qué clave se le llama mientras no existe; sin ella, el sistema la da. */
+  clave_provisional?: ConceptoNuevoPeticionClaveProvisional;
+  /** El capítulo del catálogo que se sugiere (EST, BAP, ALB…). */
+  prefijo?: ConceptoNuevoPeticionPrefijo;
 }

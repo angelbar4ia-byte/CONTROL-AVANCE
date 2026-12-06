@@ -1,8 +1,7 @@
 /**
- * Un concepto que nace desde el cuantificador (entrega 5): medir pide a veces algo que el catálogo
- * todavía no tiene. Se da de alta aquí y entra a la obra **sin cantidad** —llega midiendo, y lo
- * medido es el presupuesto—, como adicional. Sin botón de guardar: el concepto se crea en cuanto se
- * elige su unidad con la clave y la descripción puestas (o con Intro), y queda seleccionado.
+ * Un concepto nuevo se PROPONE (flujo único, fase 1.4): medir pide a veces algo que el catálogo todavía no tiene. El Cuantificador lo propone con su
+ * descripción y su unidad; queda pendiente en la bandeja de Control de obra, que lo revisa y, al autorizarlo, lo da de alta en el catálogo con su
+ * clave definitiva. Sin botón de guardar: se propone en cuanto se elige la unidad con la descripción puesta (o con Intro).
  *
  * La unidad no es un adorno: decide el tipo de medición del concepto (m² área, m lineal, pza conteo).
  */
@@ -11,50 +10,41 @@ import { Plus, X } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
-import { useListarEtapasApiV1EtapasGet, useListarUnidadesApiV1UnidadesGet } from '@/api/generado/catalogos/catalogos';
-import { useCrearConceptoEnLaObraApiV1ObrasObraIdConceptosNuevosPost } from '@/api/generado/partes/partes';
+import { useListarUnidadesApiV1UnidadesGet } from '@/api/generado/catalogos/catalogos';
+import { useProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost } from '@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos';
 
 interface Props {
-  readonly obraId: string;
-  /** Ya creado: el árbol se vuelve a leer y el concepto nuevo queda activo. */
-  readonly onCreado: (actividadId: string, clave: string) => void;
+  /** Ya propuesto: queda pendiente en la bandeja de Control de obra. */
+  readonly onPropuesto: (descripcion: string) => void;
   readonly onError: (mensaje: string) => void;
 }
 
-export function AltaDeConcepto({ obraId, onCreado, onError }: Props) {
+export function AltaDeConcepto({ onPropuesto, onError }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [clave, setClave] = useState('');
   const [descripcion, setDescripcion] = useState('');
-  const [etapaId, setEtapaId] = useState('');
   const [unidadId, setUnidadId] = useState('');
   const unidades = useListarUnidadesApiV1UnidadesGet(undefined, { query: { enabled: abierto, staleTime: 60_000 } });
-  const etapas = useListarEtapasApiV1EtapasGet({ query: { enabled: abierto, staleTime: 60_000 } });
-  const crear = useCrearConceptoEnLaObraApiV1ObrasObraIdConceptosNuevosPost<ErrorApi>();
+  const crear = useProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost<ErrorApi>();
 
   const reiniciar = () => {
     setClave('');
     setDescripcion('');
-    setEtapaId('');
     setUnidadId('');
   };
 
   async function crearYa(unidad: string) {
-    if (clave.trim() === '' || descripcion.trim() === '' || unidad === '' || crear.isPending) return;
+    if (descripcion.trim() === '' || unidad === '' || crear.isPending) return;
     try {
-      const r = await crear.mutateAsync({
-        obraId,
-        data: {
-          clave: clave.trim(),
-          descripcion: descripcion.trim(),
-          unidad_id: unidad,
-          etapa_id: etapaId === '' ? undefined : etapaId,
-        },
+      await crear.mutateAsync({
+        data: { descripcion: descripcion.trim(), unidad, clave_provisional: clave.trim() === '' ? undefined : clave.trim() },
       });
+      const propuesto = descripcion.trim();
       reiniciar();
       setAbierto(false);
-      onCreado(r.actividad_id, r.clave);
+      onPropuesto(propuesto);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'No se pudo crear el concepto.');
+      onError(err instanceof Error ? err.message : 'No se pudo proponer el concepto.');
       setUnidadId('');
     }
   }
@@ -71,10 +61,10 @@ export function AltaDeConcepto({ obraId, onCreado, onError }: Props) {
       <button
         type="button"
         className="btn btn--ghost btn--sm"
-        aria-label="Nuevo concepto"
+        aria-label="Proponer concepto nuevo"
         onClick={() => setAbierto(true)}
       >
-        <Plus size={13} aria-hidden /> Concepto
+        <Plus size={13} aria-hidden /> Proponer concepto
       </button>
     );
   }
@@ -82,15 +72,15 @@ export function AltaDeConcepto({ obraId, onCreado, onError }: Props) {
   return (
     <form
       className="alta-concepto"
-      aria-label="Nuevo concepto"
+      aria-label="Proponer concepto nuevo"
       onSubmit={(e) => e.preventDefault()}
     >
       <div className="alta-concepto__titulo">
-        <span>Nuevo concepto</span>
+        <span>Proponer concepto nuevo</span>
         <button
           type="button"
           className="btn btn--ghost btn--sm"
-          aria-label="Cerrar nuevo concepto"
+          aria-label="Cerrar propuesta de concepto"
           onClick={() => {
             reiniciar();
             setAbierto(false);
@@ -100,23 +90,12 @@ export function AltaDeConcepto({ obraId, onCreado, onError }: Props) {
         </button>
       </div>
       <label>
-        Clave
-        <input value={clave} maxLength={60} onChange={(e) => setClave(e.target.value)} onKeyDown={alIntro} />
+        Clave provisional (opcional)
+        <input value={clave} maxLength={20} onChange={(e) => setClave(e.target.value)} onKeyDown={alIntro} />
       </label>
       <label>
         Descripción
         <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} onKeyDown={alIntro} />
-      </label>
-      <label>
-        Etapa
-        <select value={etapaId} onChange={(e) => setEtapaId(e.target.value)}>
-          <option value="">Suelto (sin etapa)</option>
-          {(etapas.data ?? []).map((et) => (
-            <option key={et.id} value={et.id}>
-              {et.clave} · {et.descripcion}
-            </option>
-          ))}
-        </select>
       </label>
       <label>
         Unidad
@@ -128,16 +107,16 @@ export function AltaDeConcepto({ obraId, onCreado, onError }: Props) {
             void crearYa(e.target.value);
           }}
         >
-          <option value="">Elige para crear…</option>
+          <option value="">Elige para proponer…</option>
           {(unidades.data ?? []).map((u) => (
-            <option key={u.id} value={u.id}>
+            <option key={u.id} value={u.clave}>
               {u.clave} · {u.nombre}
             </option>
           ))}
         </select>
       </label>
       <p className="text-mute text-sm" style={{ margin: 0 }}>
-        Se crea al elegir la unidad; llega sin cantidad y se mide en el plano.
+        Se propone al elegir la unidad. Control de obra lo revisa y le da su clave definitiva; entonces entra al catálogo.
       </p>
     </form>
   );

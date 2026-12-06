@@ -86,18 +86,17 @@ test.describe('Cuantificador · árbol editable', () => {
     await expect(version).toContainText('Conteo');
     await expect.poll(async () => (await partidas()).find((p) => p.concepto_clave === `FIR-${sufijo}-PZA`)?.unidad).toBe('pza');
 
-    // --- 3. Un concepto nuevo como partida, y moverlo de etapa -------------------------------------------------
+    // --- 3. Un concepto nuevo se PROPONE desde el árbol: no entra como partida hasta que Control lo autorice -------
     await etapa.getByRole('button', { name: 'Agregar partida' }).click();
     await etapa.getByLabel('Concepto de la partida (clave)').fill(`NUE-${sufijo}`);
-    await etapa.getByLabel('Descripción del concepto nuevo').fill('Concepto creado aquí');
+    await etapa.getByLabel('Descripción del concepto nuevo').fill('Concepto propuesto aquí');
     const unidadNueva = etapa.getByLabel('Unidad del concepto nuevo');
     await unidadNueva.selectOption({ label: (await unidadNueva.locator('option').allTextContents()).find((t) => t.startsWith('ml ·'))! });
-    const nueva = arbol.locator(`[data-partida="NUE-${sufijo}"]`);
-    await expect(nueva).toBeVisible();
-    await expect(nueva).toContainText('Lineal');
-    await nueva.click(); // se elige la partida; el selector de etapa está en la barra de controles de arriba
-    await arbol.getByLabel(`Mover NUE-${sufijo} a`).selectOption('__sin_etapa__');
-    await expect(arbol.getByRole('list', { name: 'Partidas sin etapa' }).locator(`[data-partida="NUE-${sufijo}"]`)).toBeVisible();
+    await expect
+      .poll(async () => (await llamarApi<{ concepto_clave: string; estado: string }[]>(request, 'control', 'GET', '/propuestas-de-estructura/bandeja')).find((b) => b.concepto_clave === `NUE-${sufijo}`)?.estado)
+      .toBe('pendiente');
+    await expect(arbol.locator(`[data-partida="NUE-${sufijo}"]`)).toHaveCount(0);
+    await expect.poll(async () => (await partidas()).some((p) => p.concepto_clave === `NUE-${sufijo}`)).toBe(false);
 
     // --- 4. El residente no ve la pestaña --------------------------------------------------------------------------
     const res = await page.context().browser()!.newContext();

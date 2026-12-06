@@ -22,6 +22,7 @@ from tests.integracion.conftest import (
     Escenario,
     nivel_de_la_hoja,
     quitar_escala,
+    unidades_canonicas,
 )
 
 API = "/api/v1"
@@ -279,7 +280,8 @@ async def test_costos_propone_los_conceptos_de_la_zona_y_control_de_obra_los_aut
 
     # Costos no autoriza; Control de obra sí, y el estado llega a la matriz.
     assert (await costos.post(f"{API}/propuestas-de-estructura/{pc['id']}/autorizar")).status_code == 403
-    assert (await control.post(f"{API}/propuestas-de-estructura/{pc['id']}/autorizar")).json() == {"version": 1}
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{API}/propuestas-de-estructura/{pc['id']}/autorizar")).json()["version"] == 1
     m = await _matriz(costos, z["id"])
     estado = {c["concepto"]["clave"]: c["propuesta"]["estado"] for c in m["conceptos"] if c["propuesta"]}
     assert estado == {"EJ-800": "pendiente", "EJ-701": "autorizada"}
@@ -317,11 +319,11 @@ async def test_el_colado_por_ml_de_una_trabe_se_propone_una_vez_y_dos_elementos_
         await motor.dispose()
     r = await costos.post(f"{API}/biblioteca-de-elementos/estructura/T-1-15x25/propuestas/colado-por-ml")
     assert r.status_code == 422 and "OTRO-1" in r.text
-    # Lo que propone Control de obra nace autorizado.
+    # Lo que propone Control de obra también queda pendiente: se autoriza por el mismo camino.
     c1 = await control.post(f"{API}/biblioteca-de-elementos/estructura/T-2-20x30/propuestas/colado-por-ml")
     assert c1.status_code == 201
     [p] = (await control.get(f"{API}/biblioteca-de-elementos/estructura/T-2-20x30/propuestas")).json()
-    assert (p["estado"], p["version"], p["concepto_clave"]) == ("autorizada", 1, "EJ-707")
+    assert (p["estado"], p["version"], p["concepto_clave"]) == ("pendiente", None, "EJ-707")
 
 
 async def test_el_concepto_de_la_losa_se_propone_desde_la_biblioteca_y_una_clave_que_no_es_de_losa_es_404(

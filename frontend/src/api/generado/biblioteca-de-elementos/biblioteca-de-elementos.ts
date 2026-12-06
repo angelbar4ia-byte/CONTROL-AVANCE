@@ -26,6 +26,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody,
+  BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
   CalculoDeEstructura,
   CalculoDeEstructuraPeticion,
   CalculoDelBaston,
@@ -41,7 +43,9 @@ import type {
   CalculoDelTabique,
   CalculoDelTabiquePeticion,
   CalculoDelTrazo,
+  CapituloDelCatalogo,
   CategoriaDeBiblioteca,
+  ConceptoNuevoPeticion,
   ConceptoPorAlturaPeticion,
   ConciliacionDeEstructura,
   CorreccionDelCatalogo,
@@ -2100,7 +2104,7 @@ export const useProponerConceptoPorAlturaApiV1BibliotecaDeElementosEstructuraCla
     return useMutation(mutationOptions, queryClient);
   };
 /**
- * @summary Las propuestas de estructura que esperan la autorización de Control de obra
+ * @summary Las propuestas que esperan la autorización de Control de obra
  */
 export const propuestasPendientesApiV1PropuestasDeEstructuraPendientesGet = (
   options?: SecondParameter<typeof peticion>,
@@ -2307,7 +2311,7 @@ export function usePropuestasPendientesApiV1PropuestasDeEstructuraPendientesGetI
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Las propuestas de estructura que esperan la autorización de Control de obra
+ * @summary Las propuestas que esperan la autorización de Control de obra
  */
 
 export function usePropuestasPendientesApiV1PropuestasDeEstructuraPendientesGetInfinite<
@@ -2528,7 +2532,7 @@ export function usePropuestasPendientesApiV1PropuestasDeEstructuraPendientesGet<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Las propuestas de estructura que esperan la autorización de Control de obra
+ * @summary Las propuestas que esperan la autorización de Control de obra
  */
 
 export function usePropuestasPendientesApiV1PropuestasDeEstructuraPendientesGet<
@@ -2573,11 +2577,1120 @@ export function usePropuestasPendientesApiV1PropuestasDeEstructuraPendientesGet<
 }
 
 /**
- * @summary Autorizar la propuesta: nace la versión siguiente del concepto
+ * @summary La bandeja de autorización: lo pendiente y, si se pide, lo ya decidido
+ */
+export const bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet = (
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<PropuestaDeEstructura[]>(
+    {
+      url: `/api/v1/propuestas-de-estructura/bandeja`,
+      method: "GET",
+      params,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfiniteQueryKey =
+  (
+    params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/propuestas-de-estructura/bandeja`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetQueryKey =
+  (
+    params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  ) => {
+    return [
+      `/api/v1/propuestas-de-estructura/bandeja`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+        >
+      >
+    >,
+    TError = void,
+  >(
+    params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfiniteQueryKey(
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+        >
+      >
+    > = ({ signal }) =>
+      bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet(
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >
+  >;
+export type BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfiniteQueryError =
+  void;
+
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  params:
+    | undefined
+    | BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary La bandeja de autorización: lo pendiente y, si se pide, lo ya decidido
+ */
+
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetInfiniteQueryOptions(
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >,
+    TError = void,
+  >(
+    params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetQueryKey(
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+        >
+      >
+    > = ({ signal }) =>
+      bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet(
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+      >
+    >
+  >;
+export type BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetQueryError =
+  void;
+
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+    >
+  >,
+  TError = void,
+>(
+  params:
+    | undefined
+    | BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+    >
+  >,
+  TError = void,
+>(
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+    >
+  >,
+  TError = void,
+>(
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary La bandeja de autorización: lo pendiente y, si se pide, lo ya decidido
+ */
+
+export function useBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+    >
+  >,
+  TError = void,
+>(
+  params?: BandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof bandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getBandejaDeAutorizacionApiV1PropuestasDeEstructuraBandejaGetQueryOptions(
+      params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Los capítulos del catálogo donde se da de alta un concepto nuevo, con la siguiente clave libre de cada uno
+ */
+export const capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CapituloDelCatalogo[]>(
+    {
+      url: `/api/v1/propuestas-de-estructura/capitulos`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfiniteQueryKey =
+  () => {
+    return ["infinite", `/api/v1/propuestas-de-estructura/capitulos`] as const;
+  };
+
+export const getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetQueryKey =
+  () => {
+    return [`/api/v1/propuestas-de-estructura/capitulos`] as const;
+  };
+
+export const getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+        >
+      >
+    >,
+    TError = void,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+        >
+      >
+    > = ({ signal }) =>
+      capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >
+  >;
+export type CapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfiniteQueryError =
+  void;
+
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los capítulos del catálogo donde se da de alta un concepto nuevo, con la siguiente clave libre de cada uno
+ */
+
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >,
+    TError = void,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+        >
+      >
+    > = ({ signal }) =>
+      capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+      >
+    >
+  >;
+export type CapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetQueryError =
+  void;
+
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet<
+  TData = Awaited<
+    ReturnType<
+      typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+    >
+  >,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet<
+  TData = Awaited<
+    ReturnType<
+      typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+    >
+  >,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet<
+  TData = Awaited<
+    ReturnType<
+      typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+    >
+  >,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los capítulos del catálogo donde se da de alta un concepto nuevo, con la siguiente clave libre de cada uno
+ */
+
+export function useCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet<
+  TData = Awaited<
+    ReturnType<
+      typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+    >
+  >,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof capitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCapitulosDelCatalogoApiV1PropuestasDeEstructuraCapitulosGetQueryOptions(
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Proponer a mano un concepto nuevo: queda pendiente en la bandeja de Control de obra
+ */
+export const proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost =
+  (
+    conceptoNuevoPeticion: ConceptoNuevoPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ResultadoDeProponer>(
+      {
+        url: `/api/v1/propuestas-de-estructura/conceptos-nuevos`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: conceptoNuevoPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost
+        >
+      >,
+      TError,
+      { data: ConceptoNuevoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost
+      >
+    >,
+    TError,
+    { data: ConceptoNuevoPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost
+        >
+      >,
+      { data: ConceptoNuevoPeticion }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost
+      >
+    >
+  >;
+export type ProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPostMutationBody =
+  ConceptoNuevoPeticion;
+export type ProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPostMutationError =
+  void;
+
+/**
+ * @summary Proponer a mano un concepto nuevo: queda pendiente en la bandeja de Control de obra
+ */
+export const useProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost
+          >
+        >,
+        TError,
+        { data: ConceptoNuevoPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost
+      >
+    >,
+    TError,
+    { data: ConceptoNuevoPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * @summary Autorizar la propuesta: un concepto nuevo se da de alta en el catálogo con su clave definitiva; una versión de concepto crea la versión siguiente
  */
 export const autorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost =
   (
     propuestaId: string,
+    autorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody: AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody,
     options?: SecondParameter<typeof peticion>,
     signal?: AbortSignal,
   ) => {
@@ -2585,6 +3698,8 @@ export const autorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPo
       {
         url: `/api/v1/propuestas-de-estructura/${propuestaId}/autorizar`,
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: autorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody,
         signal,
       },
       options,
@@ -2600,7 +3715,10 @@ export const getAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutoriza
         >
       >,
       TError,
-      { propuestaId: string },
+      {
+        propuestaId: string;
+        data: AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody;
+      },
       TContext
     >;
     request?: SecondParameter<typeof peticion>;
@@ -2611,7 +3729,10 @@ export const getAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutoriza
       >
     >,
     TError,
-    { propuestaId: string },
+    {
+      propuestaId: string;
+      data: AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody;
+    },
     TContext
   > => {
     const mutationKey = [
@@ -2631,12 +3752,16 @@ export const getAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutoriza
           typeof autorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost
         >
       >,
-      { propuestaId: string }
+      {
+        propuestaId: string;
+        data: AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody;
+      }
     > = (props) => {
-      const { propuestaId } = props ?? {};
+      const { propuestaId, data } = props ?? {};
 
       return autorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost(
         propuestaId,
+        data,
         requestOptions,
       );
     };
@@ -2652,12 +3777,13 @@ export type AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPos
       >
     >
   >;
-
+export type AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostMutationBody =
+  AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody;
 export type AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostMutationError =
   void;
 
 /**
- * @summary Autorizar la propuesta: nace la versión siguiente del concepto
+ * @summary Autorizar la propuesta: un concepto nuevo se da de alta en el catálogo con su clave definitiva; una versión de concepto crea la versión siguiente
  */
 export const useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost =
   <TError = void, TContext = unknown>(
@@ -2669,7 +3795,10 @@ export const useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutoriza
           >
         >,
         TError,
-        { propuestaId: string },
+        {
+          propuestaId: string;
+          data: AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody;
+        },
         TContext
       >;
       request?: SecondParameter<typeof peticion>;
@@ -2682,7 +3811,10 @@ export const useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutoriza
       >
     >,
     TError,
-    { propuestaId: string },
+    {
+      propuestaId: string;
+      data: AutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPostBody;
+    },
     TContext
   > => {
     const mutationOptions =

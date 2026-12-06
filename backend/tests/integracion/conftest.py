@@ -389,3 +389,23 @@ def contexto_ajeno() -> ContextoSesion:
     return ContextoSesion(
         org_id=uuid.uuid4(), usuario_id=uuid.uuid4(), rol="super_intendente"
     )
+
+
+async def unidades_canonicas(org_id: uuid.UUID) -> None:
+    """Las unidades del catálogo de la organización con sus sinónimos (`m²` → `m2`), como las deja la semilla canónica: dar de alta un concepto
+    nuevo (flujo único, fase 1.4) resuelve la unidad que se propuso por clave o sinónimo."""
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            for clave, sinonimos in (
+                ("m2", ["M2", "m²"]), ("m3", ["M3", "m³"]), ("ml", ["ML", "m.l."]), ("pza", ["PZ", "pz"]), ("kg", ["KG"]), ("lote", ["LOTE"]),
+            ):
+                await c.execute(
+                    text(
+                        "insert into unidad (org_id, clave, nombre, sinonimos) values (:o, :u, :u, :s) "
+                        "on conflict (org_id, clave) do update set sinonimos = excluded.sinonimos"
+                    ),
+                    {"o": str(org_id), "u": clave, "s": sinonimos},
+                )
+    finally:
+        await motor.dispose()

@@ -121,7 +121,7 @@ describe('TarjetaZapataCorrida', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('El terreno debe estar por encima del desplante');
   });
 
-  it('Costos propone el concepto sin poder autorizar; Control de obra autoriza el pendiente', async () => {
+  it('Costos propone el concepto sin poder autorizar; Control de obra lo ve pendiente en su bandeja', async () => {
     const { rerender } = render(<TarjetaZapataCorrida clave="ZAP-CORRIDA" rol="costos" />);
     expect(document.querySelector('[data-concepto-propuesto="EJ-860"]')).toHaveAttribute('data-estado-propuesta', 'sin_proponer');
     fireEvent.click(screen.getByRole('button', { name: 'Proponer el concepto de la zapata corrida' }));
@@ -131,7 +131,9 @@ describe('TarjetaZapataCorrida', () => {
     expect(document.querySelector('[data-concepto-propuesto="EJ-860"]')).toHaveAttribute('data-estado-propuesta', 'pendiente');
     expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
     rerender(<TarjetaZapataCorrida clave="ZAP-CORRIDA" rol="control_obra" />);
-    expect(screen.getByRole('button', { name: 'Autorizar' })).toBeInTheDocument();
+    // Autorizar es de la bandeja de Control de obra (flujo único): la tarjeta solo dice que está pendiente.
+    expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeInTheDocument();
   });
 
   it('la biblioteca abre la tarjeta de la zapata corrida', () => {
