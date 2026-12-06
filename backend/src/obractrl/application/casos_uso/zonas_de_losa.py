@@ -97,6 +97,10 @@ def _faldones(inc: LosaInclinada | None, zona: dict[str, Any]) -> list[dict[str,
     ]
 
 
+CONSERVAR_INCLINACION: Any = object()
+"""Al cambiar una zona, si la petición no trae ``inclinacion`` la zona conserva la suya (un cliente que no conoce las losas inclinadas no la aplana); ``None`` la deja plana."""
+
+
 class GestionarZonasDeLosa:
     def __init__(self, *, zonas: RepositorioZonasDeLosa, trazos: RepositorioTrazos, uow: UnidadDeTrabajo) -> None:
         self._zonas = zonas
@@ -204,14 +208,14 @@ class GestionarZonasDeLosa:
     async def cambiar(
         self, zona_id: UUID, *, nombre: str, altura_libre_m: Any = None, espesor_m: Any = None, cota_piso_m: Any = None,
         tipo_de_losa: str | None = None, uso_de_losa: str | None = None, sin_losa: bool | None = None,
-        inclinacion: dict[str, Any] | None = None,
+        inclinacion: Any = CONSERVAR_INCLINACION,
     ) -> dict[str, Any]:
         """Cambia el nombre y los ajustes de la zona (los tres campos viajan completos: `null` = la cota del nivel). La zona no cambia de nivel."""
         zona = await self._zona_existente(zona_id)
         datos = validar_zona(
             nombre=nombre, altura_libre_m=altura_libre_m, espesor_m=espesor_m, cota_piso_m=cota_piso_m,
             tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa, sin_losa=bool(zona["sin_losa"]) if sin_losa is None else sin_losa,
-            inclinacion=inclinacion,
+            inclinacion=zona["inclinacion"] if inclinacion is CONSERVAR_INCLINACION else inclinacion,
         )
         if datos["inclinacion"] is not None:
             # Si la zona ya tiene polígonos, lo capturado tiene que caber en ellos (p. ej. una cumbrera dentro de la losa).

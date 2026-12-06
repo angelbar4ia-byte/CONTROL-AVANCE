@@ -83,7 +83,7 @@ class ZonaDeLosaPeticion(BaseModel):
     sin_losa: bool | None = Field(default=None, description=ZONA_SIN_LOSA)
     inclinacion: InclinacionDeLaLosa | None = Field(
         default=None,
-        description="Losa inclinada (0162): sus alturas y su dirección; `null` = losa PLANA. Viaja completa (como las cotas). Con inclinación, la altura libre de la zona es la más baja de las capturadas (se reemplaza).",
+        description="Losa inclinada (0162): sus alturas y su dirección; `null` = losa PLANA. Al cambiar una zona, si no viaja se conserva la que tiene (un cliente que no la conoce no aplana la losa). Con inclinación, la altura libre de la zona es la más baja de las capturadas (se reemplaza).",
     )
 
 
@@ -321,7 +321,10 @@ async def crear_zona(plano_id: UUID, peticion: ZonaDeLosaPeticion, caso_uso: Ges
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
 )
 async def cambiar_zona(zona_id: UUID, peticion: ZonaDeLosaPeticion, caso_uso: GestionarZonasDeLosaDep) -> ZonaDeLosa:
-    z = await caso_uso.cambiar(zona_id, **peticion.model_dump())
+    datos = peticion.model_dump()
+    if "inclinacion" not in peticion.model_fields_set:
+        datos.pop("inclinacion")  # sin ella la zona conserva su inclinación; `null` la deja plana
+    z = await caso_uso.cambiar(zona_id, **datos)
     return await _con_losas(caso_uso, z)
 
 

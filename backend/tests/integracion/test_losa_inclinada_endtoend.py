@@ -136,6 +136,10 @@ async def test_la_losa_plana_no_cambia_nada_y_se_puede_inclinar_y_volver_a_plana
     assert await _cant(control, plano, muro["trazo_id"]) == D("60.0000")
     nuevo = await _muro(control, escenario, plano, "LINESTRING(0 -1, 10 -1)")
     assert await _cant(control, plano, nuevo["trazo_id"]) == D("65.0000")
+    # Un PUT que no trae la inclinación la conserva (un cliente viejo no aplana la losa).
+    r = await control.put(f"{API}/zonas-de-losa/{z['id']}", json={**cuerpo, "nombre": "Renombrada"})
+    assert r.status_code == 200 and r.json()["inclinacion"]["modo"] == "bordes" and D(r.json()["altura_libre_m"]) == D("2.500")
+    cuerpo["nombre"] = "Renombrada"
     # Vuelve a plana (null): la altura libre queda en la que se guardó (la más baja) y se puede ajustar.
     r = await control.put(f"{API}/zonas-de-losa/{z['id']}", json={**cuerpo, "altura_libre_m": "3.00", "inclinacion": None})
     assert r.status_code == 200 and r.json()["inclinacion"] is None and D(r.json()["altura_libre_m"]) == D("3.000")
