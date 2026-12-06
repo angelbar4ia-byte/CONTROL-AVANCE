@@ -61368,6 +61368,12 @@
             "title": "Espacio Id",
             "description": "El espacio donde cae el polígono (0143)."
           },
+          "area_descontada_m2": {
+            "type": "number",
+            "title": "Area Descontada M2",
+            "description": "Lo que ya se descontó de `area_m2` por caer en un vacío del nivel (zona sin losa, 0161).",
+            "default": 0.0
+          },
           "concreto_m3": {
             "type": "number",
             "title": "Concreto M3",
@@ -61405,10 +61411,17 @@
             "description": "Subzona: espesor estructural propio; `null` = el de la zona."
           },
           "espesor_m": {
-            "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Espesor M",
-            "description": "El espesor que aplica (el propio, si hay)."
+            "description": "El espesor que aplica (el propio, si hay); `null` solo en un vacío sin espesor."
           }
         },
         "type": "object",
@@ -78129,11 +78142,12 @@
             "enum": [
               "trazo",
               "zona",
+              "nivel",
               "artefacto",
               "herramienta"
             ],
             "title": "Origen De Altura",
-            "description": "De dónde sale: la altura explícita del trazo, la zona de losa, la altura base del artefacto (plantilla) o la de la herramienta de trazo."
+            "description": "De dónde sale: la altura explícita del trazo, la zona de losa, la del nivel, la altura base del artefacto (plantilla) o la de la herramienta de trazo."
           },
           "enrase": {
             "anyOf": [
@@ -82759,12 +82773,25 @@
             "title": "Nivel"
           },
           "altura_libre_m": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Altura Libre M"
           },
           "cota_piso_m": {
             "type": "number",
             "title": "Cota Piso M"
+          },
+          "sin_losa": {
+            "type": "boolean",
+            "title": "Sin Losa",
+            "description": "Vacío del nivel: no genera cantidades de losa.",
+            "default": false
           }
         },
         "type": "object",
@@ -82861,16 +82888,30 @@
             "description": "La cota efectiva: el ajuste de la zona o, si no lo tiene, la del nivel (PB = 0)."
           },
           "altura_libre_m": {
-            "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Altura Libre M",
-            "description": "La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor)."
+            "description": "La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor); `null` solo en un vacío (zona sin losa) que no la exige."
           },
           "espesor_m": {
-            "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Espesor M",
-            "description": "El espesor efectivo: el ajuste de la zona o el del nivel."
+            "description": "El espesor efectivo: el ajuste de la zona o el del nivel; `null` solo en un vacío que no lo exige."
           },
           "ajusta_cota_piso": {
             "type": "boolean",
@@ -82904,17 +82945,36 @@
             ],
             "title": "Uso De Losa"
           },
+          "sin_losa": {
+            "type": "boolean",
+            "title": "Sin Losa",
+            "description": "Vacío del nivel (doble altura, cubo de escalera): sus polígonos no son losa y descuentan su área de la losa del nivel que los contiene."
+          },
           "cota_inferior_m": {
-            "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cota Inferior M",
-            "description": "Cota del nivel bajo de la losa (cota del piso + altura libre)."
+            "description": "Cota del nivel bajo de la losa (cota del piso + altura libre); `null` en un vacío sin cotas."
           },
           "cota_superior_m": {
-            "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Cota Superior M",
-            "description": "Cota del nivel alto de la losa (nivel bajo + espesor)."
+            "description": "Cota del nivel alto de la losa (nivel bajo + espesor); `null` en un vacío sin cotas."
           },
           "losas": {
             "items": {
@@ -82949,6 +83009,7 @@
           "ajusta_espesor",
           "tipo_de_losa",
           "uso_de_losa",
+          "sin_losa",
           "cota_inferior_m",
           "cota_superior_m",
           "losas",
@@ -83052,6 +83113,18 @@
             ],
             "title": "Uso De Losa",
             "description": "Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel)."
+          },
+          "sin_losa": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sin Losa",
+            "description": "Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa)."
           }
         },
         "type": "object",

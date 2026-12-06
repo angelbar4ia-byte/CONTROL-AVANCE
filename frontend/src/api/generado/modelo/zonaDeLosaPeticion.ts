@@ -10,6 +10,7 @@ import type { ZonaDeLosaPeticionAlturaLibreM } from "./zonaDeLosaPeticionAlturaL
 import type { ZonaDeLosaPeticionEspesorM } from "./zonaDeLosaPeticionEspesorM";
 import type { ZonaDeLosaPeticionTipoDeLosa } from "./zonaDeLosaPeticionTipoDeLosa";
 import type { ZonaDeLosaPeticionUsoDeLosa } from "./zonaDeLosaPeticionUsoDeLosa";
+import type { ZonaDeLosaPeticionSinLosa } from "./zonaDeLosaPeticionSinLosa";
 
 /**
  * La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel).
@@ -31,4 +32,6 @@ export interface ZonaDeLosaPeticion {
   tipo_de_losa?: ZonaDeLosaPeticionTipoDeLosa;
   /** Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel). */
   uso_de_losa?: ZonaDeLosaPeticionUsoDeLosa;
+  /** Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa). */
+  sin_losa?: ZonaDeLosaPeticionSinLosa;
 }

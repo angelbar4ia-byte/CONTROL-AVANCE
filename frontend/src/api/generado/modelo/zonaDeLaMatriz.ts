@@ -6,12 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ZonaDeLaMatrizNivel } from "./zonaDeLaMatrizNivel";
+import type { ZonaDeLaMatrizAlturaLibreM } from "./zonaDeLaMatrizAlturaLibreM";
 
 export interface ZonaDeLaMatriz {
   id: string;
   plano_id: string;
   nombre: string;
   nivel: ZonaDeLaMatrizNivel;
-  altura_libre_m: number;
+  altura_libre_m: ZonaDeLaMatrizAlturaLibreM;
   cota_piso_m: number;
+  /** Vacío del nivel: no genera cantidades de losa. */
+  sin_losa?: boolean;
 }

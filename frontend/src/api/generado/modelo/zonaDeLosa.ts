@@ -6,8 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ZonaDeLosaNivel } from "./zonaDeLosaNivel";
+import type { ZonaDeLosaAlturaLibreM } from "./zonaDeLosaAlturaLibreM";
+import type { ZonaDeLosaEspesorM } from "./zonaDeLosaEspesorM";
 import type { ZonaDeLosaTipoDeLosa } from "./zonaDeLosaTipoDeLosa";
 import type { ZonaDeLosaUsoDeLosa } from "./zonaDeLosaUsoDeLosa";
+import type { ZonaDeLosaCotaInferiorM } from "./zonaDeLosaCotaInferiorM";
+import type { ZonaDeLosaCotaSuperiorM } from "./zonaDeLosaCotaSuperiorM";
 import type { LosaDeZona } from "./losaDeZona";
 
 export interface ZonaDeLosa {
@@ -23,16 +27,10 @@ export interface ZonaDeLosa {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   cota_piso_m: string;
-  /**
-   * La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor).
-   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
-   */
-  altura_libre_m: string;
-  /**
-   * El espesor efectivo: el ajuste de la zona o el del nivel.
-   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
-   */
-  espesor_m: string;
+  /** La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor); `null` solo en un vacío (zona sin losa) que no la exige. */
+  altura_libre_m: ZonaDeLosaAlturaLibreM;
+  /** El espesor efectivo: el ajuste de la zona o el del nivel; `null` solo en un vacío que no lo exige. */
+  espesor_m: ZonaDeLosaEspesorM;
   /** La cota del piso es ajuste propio de la zona (desnivel); `false` = hereda la del nivel. */
   ajusta_cota_piso: boolean;
   /** La altura libre es ajuste propio de la zona; `false` = hereda la del nivel. */
@@ -41,16 +39,12 @@ export interface ZonaDeLosa {
   ajusta_espesor: boolean;
   tipo_de_losa: ZonaDeLosaTipoDeLosa;
   uso_de_losa: ZonaDeLosaUsoDeLosa;
-  /**
-   * Cota del nivel bajo de la losa (cota del piso + altura libre).
-   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
-   */
-  cota_inferior_m: string;
-  /**
-   * Cota del nivel alto de la losa (nivel bajo + espesor).
-   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
-   */
-  cota_superior_m: string;
+  /** Vacío del nivel (doble altura, cubo de escalera): sus polígonos no son losa y descuentan su área de la losa del nivel que los contiene. */
+  sin_losa: boolean;
+  /** Cota del nivel bajo de la losa (cota del piso + altura libre); `null` en un vacío sin cotas. */
+  cota_inferior_m: ZonaDeLosaCotaInferiorM;
+  /** Cota del nivel alto de la losa (nivel bajo + espesor); `null` en un vacío sin cotas. */
+  cota_superior_m: ZonaDeLosaCotaSuperiorM;
   losas: LosaDeZona[];
   created_at: string;
   updated_at: string;

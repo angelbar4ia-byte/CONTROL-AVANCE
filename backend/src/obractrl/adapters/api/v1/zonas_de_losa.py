@@ -33,6 +33,9 @@ ROLES_QUE_LEEN = (Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA, Rol.SUPER_INT
 Cara = Literal["exterior", "interior"]
 
 
+ZONA_SIN_LOSA = "Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa)."
+
+
 class ZonaDeLosaPeticion(BaseModel):
     """La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel)."""
 
@@ -50,12 +53,15 @@ class ZonaDeLosaPeticion(BaseModel):
     uso_de_losa: Literal["entrepiso", "azotea", "cimentacion"] | None = Field(
         default=None, description="Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel)."
     )
+    sin_losa: bool | None = Field(default=None, description=ZONA_SIN_LOSA)
+
+
 
 
 class LosaDeZona(BaseModel):
     trazo_id: UUID
     espesor_propio_m: Decimal | None = Field(description="Subzona: espesor estructural propio; `null` = el de la zona.")
-    espesor_m: Decimal = Field(description="El espesor que aplica (el propio, si hay).")
+    espesor_m: Decimal | None = Field(description="El espesor que aplica (el propio, si hay); `null` solo en un vacío sin espesor.")
 
 
 class ZonaDeLosa(BaseModel):
@@ -65,15 +71,16 @@ class ZonaDeLosa(BaseModel):
     nombre: str
     nivel: str | None = Field(description="El nombre del nivel (del catálogo) del que cuelga la zona.")
     cota_piso_m: Decimal = Field(description="La cota efectiva: el ajuste de la zona o, si no lo tiene, la del nivel (PB = 0).")
-    altura_libre_m: Decimal = Field(description="La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor).")
-    espesor_m: Decimal = Field(description="El espesor efectivo: el ajuste de la zona o el del nivel.")
+    altura_libre_m: Decimal | None = Field(description="La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor); `null` solo en un vacío (zona sin losa) que no la exige.")
+    espesor_m: Decimal | None = Field(description="El espesor efectivo: el ajuste de la zona o el del nivel; `null` solo en un vacío que no lo exige.")
     ajusta_cota_piso: bool = Field(description="La cota del piso es ajuste propio de la zona (desnivel); `false` = hereda la del nivel.")
     ajusta_altura_libre: bool = Field(description="La altura libre es ajuste propio de la zona; `false` = hereda la del nivel.")
     ajusta_espesor: bool = Field(description="El espesor es ajuste propio de la zona; `false` = hereda el del nivel.")
     tipo_de_losa: Literal["maciza", "nervada"]
     uso_de_losa: Literal["entrepiso", "azotea", "cimentacion"]
-    cota_inferior_m: Decimal = Field(description="Cota del nivel bajo de la losa (cota del piso + altura libre).")
-    cota_superior_m: Decimal = Field(description="Cota del nivel alto de la losa (nivel bajo + espesor).")
+    sin_losa: bool = Field(description="Vacío del nivel (doble altura, cubo de escalera): sus polígonos no son losa y descuentan su área de la losa del nivel que los contiene.")
+    cota_inferior_m: Decimal | None = Field(description="Cota del nivel bajo de la losa (cota del piso + altura libre); `null` en un vacío sin cotas.")
+    cota_superior_m: Decimal | None = Field(description="Cota del nivel alto de la losa (nivel bajo + espesor); `null` en un vacío sin cotas.")
     losas: list[LosaDeZona]
     created_at: datetime
     updated_at: datetime
@@ -166,8 +173,8 @@ class TramoDelMuro(BaseModel):
     lado_a: LadoDelTramo
     lado_b: LadoDelTramo
     altura_m: Decimal = Field(description="Lo alto del cuerpo del muro en este tramo.")
-    origen_de_altura: Literal["trazo", "zona", "artefacto", "herramienta"] = Field(
-        description="De dónde sale: la altura explícita del trazo, la zona de losa, la altura base del artefacto (plantilla) o la de la herramienta de trazo."
+    origen_de_altura: Literal["trazo", "zona", "nivel", "artefacto", "herramienta"] = Field(
+        description="De dónde sale: la altura explícita del trazo, la zona de losa, la del nivel, la altura base del artefacto (plantilla) o la de la herramienta de trazo."
     )
     enrase: EnraseDelTramo | None = Field(description="Entre la losa baja y la alta, si los dos lados cuelgan de losas a distinta cota.")
     partes: list[ParteDelTramo] = Field(description="Partes de altura (la estructura de la 4A) que aplicarían a este tramo.")
