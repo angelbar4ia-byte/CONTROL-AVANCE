@@ -43,11 +43,11 @@ test.describe('Cuantificador · zonas de losa', () => {
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const nuevaZona = async (nombre: string, altura: string, espesor: string) => {
-      await panel.getByRole('button', { name: 'Nueva zona' }).click();
-      await panel.getByLabel('Nombre de la zona').fill(nombre);
+      await panel.getByRole('button', { name: 'Nueva losa' }).click();
+      await panel.getByLabel('Nombre de la losa').fill(nombre);
       await panel.getByLabel('Altura libre (m)').fill(altura);
       await panel.getByLabel('Espesor de la losa (m)').fill(espesor);
-      await panel.getByRole('button', { name: 'Guardar zona' }).click();
+      await panel.getByRole('button', { name: 'Guardar losa' }).click();
       await expect(panel.getByTestId('zona-de-losa').filter({ hasText: nombre })).toBeVisible();
     };
     await nuevaZona('Entrepiso 3.00', '3.00', '0.12');
@@ -148,7 +148,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     await expect(detalle.getByTestId('tramo-de-zona')).toContainText('interior');
     await expect(detalle.getByTestId('tramo-de-zona')).toContainText('exterior');
     await detalle.getByRole('button', { name: 'Aplicar al muro' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Altura de la zona aplicada' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Altura de la losa aplicada' })).toBeVisible();
     const m = await llamarApi<{ altura_m: string | null }>(request, 'control', 'GET', `/trazos/${muro.trazo_id}/muro`);
     expect(Number(m.altura_m)).toBe(3);
   });
@@ -271,7 +271,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     await expect(panel.getByTestId('zona-de-losa')).toContainText('Solo lectura');
-    await expect(panel.getByRole('button', { name: 'Nueva zona' })).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: 'Nueva losa' })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: 'Dibujar losa' })).toHaveCount(0);
   });
 });

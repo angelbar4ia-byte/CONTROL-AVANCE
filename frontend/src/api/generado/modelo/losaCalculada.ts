@@ -14,6 +14,8 @@ export interface LosaCalculada {
   subzona: boolean;
   /** El espacio donde cae el polígono (0143). */
   espacio_id?: LosaCalculadaEspacioId;
+  /** Lo que ya se descontó de `area_m2` por caer en un vacío del nivel (zona sin losa, 0161). */
+  area_descontada_m2?: number;
   /** Geométrico, sin desperdicio: área × espesor (maciza) o área × capa de compresión (nervada). */
   concreto_m3: number;
 }

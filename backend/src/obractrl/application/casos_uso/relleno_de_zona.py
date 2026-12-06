@@ -56,6 +56,7 @@ from obractrl.domain.cuantificacion.relleno import (
     solapes_de_rellenos,
     validar_parametros,
 )
+from obractrl.domain.cuantificacion.zonas_de_losa import exigir_cotas_de_la_zona
 
 __all__ = ["BajadaNoEncontrada", "GestionarPropuestasDeRelleno", "GestionarRellenos", "RellenoNoEncontrado"]
 
@@ -144,6 +145,7 @@ class GestionarRellenos:
         z = await self._zonas.zona(zona_id)
         if z is None:
             raise ZonaDeLosaNoEncontrada(f"La zona de losa {zona_id} no existe o no está en tu alcance.")
+        exigir_cotas_de_la_zona(z, "rellenos")
         return z
 
     async def _escala(self, plano_id: UUID) -> tuple[float, bool, UUID]:

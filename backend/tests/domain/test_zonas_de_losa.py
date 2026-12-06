@@ -11,7 +11,10 @@ from obractrl.domain.cuantificacion.zonas_de_losa import (
     LosaEnPlano,
     PuntoDeNivelExterior,
     ZonaDeLosa,
+    descontar_vacios,
     elegir_altura,
+    exigir_cotas_de_la_zona,
+    exigir_zona_con_losa,
     resolver_muro,
     uso_de_losa_del_nivel,
     validar_zona,
@@ -180,7 +183,7 @@ def test_validar_zona_normaliza_y_rechaza() -> None:
     ok = validar_zona(nombre="  Zona 3.00 ", altura_libre_m="3", espesor_m="0.12", cota_piso_m="0")
     assert ok == {
         "nombre": "Zona 3.00", "cota_piso_m": D("0.000"), "altura_libre_m": D("3.000"), "espesor_m": D("0.120"),
-        "tipo_de_losa": None, "uso_de_losa": None,
+        "tipo_de_losa": None, "uso_de_losa": None, "sin_losa": False,
     }
     # Fase 1.2: las tres cotas son ajustes sobre el nivel; sin ellas la zona hereda todo del nivel.
     hereda = validar_zona(nombre="Zona A")
@@ -221,3 +224,52 @@ def test_los_tramos_para_la_conversion_son_contiguos_y_unen_lo_que_mide_igual() 
     limite = tramos_para_conversion(_r([(6, 0), (6, -4)]))
     assert len(limite) == 1 and [p["rol"] for p in limite[0]["partes"]] == ["cuerpo", "enrase"]
     assert (limite[0]["partes"][1]["cara_a"], limite[0]["partes"][1]["cara_b"]) == ("exterior", "interior")
+
+
+# ── Zona sin losa (vacío) y altura del espacio (fase 1.2b) ─────────────────────────────────────────────────────────────
+
+
+def test_la_losa_mas_alta_da_la_altura_de_doble_altura_a_sus_muros() -> None:
+    # Doble altura = una zona del nivel de abajo con su propia altura libre (5.88 m) en lugar de la del nivel (2.88 m): el muro bajo ella la toma.
+    alta = ZonaDeLosa(id="za", nombre="Doble altura", altura_libre_m=D("5.88"), espesor_m=D("0.12"))
+    r = _r(((0.0, -2.0), (6.0, -2.0)), zonas=[alta], losas=[_losa("la", "za", 0, -4, 6, 0)], altura_base_m=D("2.88"), origen_de_base="nivel")
+    (tramo,) = r.tramos
+    assert (tramo.altura_m, tramo.origen_de_altura) == (D("5.880"), "zona")
+    assert elegir_altura(explicita_m=D("4"), de_zona_m=D("5.88"), base_m=D("2.88"), origen_de_base="nivel") == (D("4"), "trazo")
+
+
+def test_descontar_vacios_resta_el_area_que_cae_en_el_vacio_y_nunca_pasa_de_la_bruta() -> None:
+    # Losa de 6 × 4 = 24 m²; el cubo de escalera de 1 × 4 = 4 m² cae dentro.
+    assert descontar_vacios(24.0, 4.0) == (20.0, 4.0)
+    # Sin vacío que la toque cuenta lo de siempre.
+    assert descontar_vacios(24.0, 0.0) == (24.0, 0.0)
+    # Un vacío que cubre todo deja la losa en cero, no en negativo; un valor negativo no suma área.
+    assert descontar_vacios(24.0, 30.0) == (0.0, 24.0)
+    assert descontar_vacios(24.0, -3.0) == (24.0, 0.0)
+    assert descontar_vacios(0.0, 2.0) == (0.0, 0.0)
+
+
+def test_el_descuento_es_lineal_asi_que_descuenta_tambien_el_volumen() -> None:
+    espesor = 0.12
+    bruta, en_vacio = 24.0, 4.0
+    neta, descontada = descontar_vacios(bruta, en_vacio)
+    assert neta * espesor == pytest.approx(bruta * espesor - descontada * espesor)
+
+
+def test_un_vacio_sin_cotas_no_lleva_escaleras_ni_rellenos_pero_con_cotas_si() -> None:
+    sin_cotas = {"nombre": "Cubo", "altura_libre_m": None, "espesor_m": None}
+    with pytest.raises(ErrorDeZonaDeLosa, match="sin cotas"):
+        exigir_cotas_de_la_zona(sin_cotas, "escaleras")
+    exigir_cotas_de_la_zona({"nombre": "Cubo", "altura_libre_m": D("2.88"), "espesor_m": D("0.12")}, "escaleras")
+
+
+def test_una_zona_sin_losa_no_lleva_elementos_de_losa() -> None:
+    exigir_zona_con_losa({"nombre": "Sala", "sin_losa": False}, "elementos")
+    exigir_zona_con_losa({"nombre": "Sala"}, "elementos")
+    with pytest.raises(ErrorDeZonaDeLosa, match="sin losa"):
+        exigir_zona_con_losa({"nombre": "Cubo", "sin_losa": True}, "elementos")
+
+
+def test_validar_zona_lleva_la_marca_sin_losa() -> None:
+    assert validar_zona(nombre="Cubo")["sin_losa"] is False
+    assert validar_zona(nombre="Cubo", sin_losa=True)["sin_losa"] is True

@@ -65,6 +65,7 @@ from obractrl.domain.cuantificacion.escalera import (
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.matriz_de_losa import area_de_poligonos
 from obractrl.domain.cuantificacion.partidas_de_obra import Partida
+from obractrl.domain.cuantificacion.zonas_de_losa import exigir_cotas_de_la_zona
 
 __all__ = ["EscaleraNoEncontrada", "GestionarEscaleras", "GestionarPropuestasDeEscalera"]
 
@@ -137,6 +138,7 @@ class GestionarEscaleras:
         z = await self._zonas.zona(zona_id)
         if z is None:
             raise ZonaDeLosaNoEncontrada(f"La zona de losa {zona_id} no existe o no está en tu alcance.")
+        exigir_cotas_de_la_zona(z, "escaleras")
         return z
 
     async def _escala(self, plano_id: UUID) -> tuple[float, bool, UUID]:

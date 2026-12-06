@@ -33,6 +33,8 @@ class TomasDeLosas:
         """Los aportes (`Aporte` de la fuente zona) de lo que paga la losa de cada espacio de la obra y cuenta."""
         salida: list[Aporte] = []
         for zona in await self._zonas.zonas_de_la_obra(obra_id):
+            if zona.get("sin_losa"):
+                continue  # un vacío del nivel no es losa: no paga nada
             try:
                 r = await self._matriz.matriz(UUID(str(zona["id"])))
             except ErrorDeCuantificacion:

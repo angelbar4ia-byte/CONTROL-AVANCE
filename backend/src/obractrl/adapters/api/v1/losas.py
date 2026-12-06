@@ -188,6 +188,7 @@ class LosaCalculada(BaseModel):
     espesor_m: float
     subzona: bool
     espacio_id: str | None = Field(default=None, description="El espacio donde cae el polígono (0143).")
+    area_descontada_m2: float = Field(default=0.0, description="Lo que ya se descontó de `area_m2` por caer en un vacío del nivel (zona sin losa, 0161).")
     concreto_m3: float = Field(description="Geométrico, sin desperdicio: área × espesor (maciza) o área × capa de compresión (nervada).")
 
 
@@ -316,8 +317,9 @@ class ZonaDeLaMatriz(BaseModel):
     plano_id: UUID
     nombre: str
     nivel: str | None
-    altura_libre_m: float
+    altura_libre_m: float | None
     cota_piso_m: float
+    sin_losa: bool = Field(default=False, description="Vacío del nivel: no genera cantidades de losa.")
 
 
 class FilaDeConciliacionDeLaLosa(BaseModel):

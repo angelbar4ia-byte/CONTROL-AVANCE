@@ -273,6 +273,8 @@ class LosaDeEntrada:
     id: str | None = None
     espacio_id: str | None = None
     """El espacio donde cae el polígono (0143); `None` = sin espacio."""
+    area_descontada_m2: float = 0.0
+    """Lo que ya se le descontó a ``area_m2`` por caer en un vacío del nivel (zona sin losa, 0161); solo se informa."""
 
 
 @dataclass(frozen=True)
@@ -618,6 +620,7 @@ def _calcular(i: EntradaMatrizDeLosa) -> dict[str, Any]:  # noqa: PLR0912, PLR09
             {
                 "id": lo.id or str(n + 1),
                 "area_m2": lo.area_m2,
+                "area_descontada_m2": lo.area_descontada_m2,
                 "espesor_m": espesor,
                 "subzona": lo.espesor_m is not None,
                 "espacio_id": lo.espacio_id,
