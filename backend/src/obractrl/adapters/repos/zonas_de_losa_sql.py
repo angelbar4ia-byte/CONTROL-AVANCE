@@ -24,7 +24,7 @@ _COLUMNAS_ZONA = (
     "coalesce(z.altura_libre_m, n.altura_entrepiso_m - n.espesor_losa_m) as altura_libre_m, "
     "coalesce(z.espesor_m, n.espesor_losa_m) as espesor_m, "
     "z.cota_piso_m is not null as ajusta_cota_piso, z.altura_libre_m is not null as ajusta_altura_libre, z.espesor_m is not null as ajusta_espesor, "
-    "z.tipo_de_losa, z.uso_de_losa, z.sin_losa, z.created_at, z.updated_at"
+    "z.tipo_de_losa, z.uso_de_losa, z.sin_losa, z.inclinacion, z.created_at, z.updated_at"
 )
 
 
@@ -98,7 +98,9 @@ class RepositorioZonasDeLosaSQL:
                     select t.id, t.losa_zona_id as zona_id, t.losa_espesor_m as espesor_propio_m, t.espacio_id, z.sin_losa,
                            ST_AsGeoJSON(g.geom, 9, 0) as geojson,
                            case when z.sin_losa or v.vacios is null then 0
-                                else ST_Area(ST_Intersection(ST_MakeValid(g.geom), ST_MakeValid(v.vacios))) end as area_en_vacios
+                                else ST_Area(ST_Intersection(ST_MakeValid(g.geom), ST_MakeValid(v.vacios))) end as area_en_vacios,
+                           case when z.inclinacion is null or z.sin_losa or v.vacios is null then null
+                                else ST_AsGeoJSON(ST_CollectionExtract(ST_Intersection(ST_MakeValid(g.geom), ST_MakeValid(v.vacios)), 3), 9, 0) end as geojson_en_vacios
                       from trazo t
                       join losa_zona z on z.id = t.losa_zona_id
                      cross join lateral (select app.geometria_efectiva(t.id, t.geometria) as geom) g
@@ -114,7 +116,14 @@ class RepositorioZonasDeLosaSQL:
                 {"p": str(plano_id)},
             )
         ).mappings().all()
-        return [{**{k: v for k, v in f.items() if k != "geojson"}, "geojson": json.loads(f["geojson"])} for f in filas]
+        return [
+            {
+                **{k: v for k, v in f.items() if k not in ("geojson", "geojson_en_vacios")},
+                "geojson": json.loads(f["geojson"]),
+                "geojson_en_vacios": json.loads(f["geojson_en_vacios"]) if f["geojson_en_vacios"] else None,
+            }
+            for f in filas
+        ]
 
     async def puntos_de_nivel(self, plano_id: UUID) -> list[dict[str, Any]]:
         filas = (
@@ -150,9 +159,9 @@ class RepositorioZonasDeLosaSQL:
                     await self._sesion.execute(
                         text(
                             """
-                            insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, sin_losa, autor_id)
+                            insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, sin_losa, inclinacion, autor_id)
                             select app.current_org_id(), :p, :n, :nombre, :cota, :altura, :espesor,
-                                   coalesce(:tipo, 'maciza'), coalesce(:uso, 'entrepiso'), :sin_losa, :autor
+                                   coalesce(:tipo, 'maciza'), coalesce(:uso, 'entrepiso'), :sin_losa, cast(:inclinacion as jsonb), :autor
                             returning id
                             """
                         ),
@@ -169,7 +178,7 @@ class RepositorioZonasDeLosaSQL:
                 await self._sesion.execute(
                     text(
                         "update losa_zona set nombre = :nombre, cota_piso_m = :cota, altura_libre_m = :altura, "
-                        "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa), sin_losa = :sin_losa where id = :z"
+                        "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa), sin_losa = :sin_losa, inclinacion = cast(:inclinacion as jsonb) where id = :z"
                     ),
                     self._valores(datos) | {"z": str(zona_id)},
                 )
@@ -182,6 +191,7 @@ class RepositorioZonasDeLosaSQL:
             "nombre": datos["nombre"], "cota": datos["cota_piso_m"],
             "altura": datos["altura_libre_m"], "espesor": datos["espesor_m"],
             "tipo": datos.get("tipo_de_losa"), "uso": datos.get("uso_de_losa"), "sin_losa": bool(datos.get("sin_losa", False)),
+            "inclinacion": json.dumps(datos["inclinacion"]) if datos.get("inclinacion") else None,
         }
 
     @staticmethod

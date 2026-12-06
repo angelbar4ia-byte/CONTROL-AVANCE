@@ -80,6 +80,7 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_casti
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
     MODOS_POR_TIPO,
+    altura_de_tramo,
     coincide_la_unidad,
     conversion_por_defecto,
     formula_en_texto,
@@ -657,12 +658,10 @@ async def conversion_con_altura_base(
         return conversion
     tramos = await tramos_de_zona(trazo_id) if tramos_de_zona is not None else None
     if tramos:
-        if len(tramos) == 1:
+        if len(tramos) == 1 and "alt_fin" not in tramos[0]:
             t = tramos[0]
             return {**conversion, "partes": t["partes"]} if "partes" in t else {**conversion, "alt": t["alt"]}
-        altura = max(
-            (sum(p["hasta_m"] - p["desde_m"] for p in t["partes"] if p["suma"]) if "partes" in t else t["alt"]) for t in tramos
-        )
+        altura = max(altura_de_tramo(t) for t in tramos)
         return {**conversion, "alt": altura, "tramos": tramos}
     return {**conversion, "alt": float(await enlaces.altura_base_de_trazo(trazo_id))}
 

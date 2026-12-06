@@ -27,7 +27,9 @@ from obractrl.application.casos_uso.propuestas_de_losa import (
 )
 from obractrl.application.casos_uso.zonas_de_losa import (
     ZonaDeLosaNoEncontrada,
+    _faldones,
     _poligonos,
+    inclinacion_de_la_zona,
 )
 from obractrl.application.puertos.matriz_de_losa import RepositorioElementosDeLosa
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
@@ -42,6 +44,12 @@ from obractrl.domain.cuantificacion.drivers_de_elementos import (
     receta_de_obra,
 )
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
+from obractrl.domain.cuantificacion.losa_inclinada import (
+    AreaDeLosa,
+    ErrorDeLosaInclinada,
+    LosaInclinada,
+    area_real,
+)
 from obractrl.domain.cuantificacion.matriz_de_losa import (
     CAPA_DE_COMPRESION_CM,
     ElementoDeLosa,
@@ -76,6 +84,12 @@ def _largo_de_linea_m(geojson: dict[str, Any], escala: float) -> float:
 
 ESPESOR_DE_UN_VACIO_M = 0.1
 """Un vacío sin espesor (no lo exige) no tiene losas que medir: este valor solo satisface la validación de la entrada y no entra en ninguna cantidad."""
+
+
+def _area_de_losa_inclinada(inc: LosaInclinada, losa: dict[str, Any], escala: float) -> AreaDeLosa:
+    """El área de un polígono de una losa inclinada: real por faldón, con los vacíos del nivel que lo cruzan descontados sobre el área real."""
+    vacios = _poligonos(losa["geojson_en_vacios"], escala) if losa.get("geojson_en_vacios") else ()
+    return area_real(inc, _poligonos(losa["geojson"], escala), vacios)
 
 
 def _area_neta(losa: dict[str, Any], escala: float) -> tuple[float, float]:
@@ -254,15 +268,23 @@ class GestionarMatrizDeLosa:
         desperdicio, u_concreto = desperdicio_concreto_de_obra(vigentes)
         usados = [*usados, u_concreto]
 
-        losas_de_la_zona = [lo for lo in await self._zonas.losas(plano_id) if lo["zona_id"] == zona_id]
+        todas_las_losas = await self._zonas.losas(plano_id)
+        losas_de_la_zona = [lo for lo in todas_las_losas if lo["zona_id"] == zona_id]
         if zona["sin_losa"]:
             losas_de_la_zona = []  # un vacío del nivel (doble altura, cubo de escalera) no es losa: no genera cantidades de losa
+        try:
+            inclinada = inclinacion_de_la_zona(zona, todas_las_losas, escala)
+        except ErrorDeLosaInclinada as e:
+            raise ErrorDeMatrizDeLosa(f"La inclinación de la zona «{zona['nombre']}» ya no cabe en su losa: {e}") from e
+        areas_inclinadas = {str(lo["id"]): _area_de_losa_inclinada(inclinada, lo, escala) for lo in losas_de_la_zona} if inclinada is not None else {}
         losas = [
             LosaDeEntrada(
                 id=str(lo["id"]),
                 # El área neta: lo del polígono que cae en un vacío del nivel (zona sin losa) se descuenta (también su concreto y su cimbra, que son lineales en el área).
-                area_m2=_area_neta(lo, escala)[0],
-                area_descontada_m2=_area_neta(lo, escala)[1],
+                # Una losa inclinada se mide con su área REAL (en planta ÷ cos del ángulo, por faldón; 0162): el concreto es esa área × el espesor y la cimbra es esa área.
+                area_m2=areas_inclinadas[str(lo["id"])].area_real_m2 if str(lo["id"]) in areas_inclinadas else _area_neta(lo, escala)[0],
+                area_descontada_m2=areas_inclinadas[str(lo["id"])].area_descontada_m2 if str(lo["id"]) in areas_inclinadas else _area_neta(lo, escala)[1],
+                area_en_planta_m2=areas_inclinadas[str(lo["id"])].area_en_planta_m2 if str(lo["id"]) in areas_inclinadas else None,
                 espesor_m=float(lo["espesor_propio_m"]) if lo["espesor_propio_m"] is not None else None,
                 espacio_id=str(lo["espacio_id"]) if lo.get("espacio_id") else None,
             )
@@ -293,6 +315,11 @@ class GestionarMatrizDeLosa:
             "altura_libre_m": zona["altura_libre_m"], "cota_piso_m": zona["cota_piso_m"],
         }
         r["escala_definida"] = escala_definida
+        r["faldones"] = _faldones(inclinada, zona)
+        if inclinada is not None:
+            r["advertencias"].append(
+                "Losa inclinada: el área, el concreto y la cimbra se miden con el área REAL (área en planta ÷ cos del ángulo, por faldón); los vacíos se descuentan sobre el área real."
+            )
         r["drivers_usados"] = usados
         for e, m in zip(r["elementos"], medidas, strict=True):
             e["longitud_del_trazo_m"] = m["longitud_del_trazo_m"]

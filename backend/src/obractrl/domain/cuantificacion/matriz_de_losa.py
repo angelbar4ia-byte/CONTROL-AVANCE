@@ -275,6 +275,8 @@ class LosaDeEntrada:
     """El espacio donde cae el polígono (0143); `None` = sin espacio."""
     area_descontada_m2: float = 0.0
     """Lo que ya se le descontó a ``area_m2`` por caer en un vacío del nivel (zona sin losa, 0161); solo se informa."""
+    area_en_planta_m2: float | None = None
+    """Losa inclinada (0162): el área neta en planta; ``area_m2`` es entonces el área REAL (en planta ÷ cos del ángulo, por faldón). ``None`` = losa plana (``area_m2``)."""
 
 
 @dataclass(frozen=True)
@@ -621,6 +623,7 @@ def _calcular(i: EntradaMatrizDeLosa) -> dict[str, Any]:  # noqa: PLR0912, PLR09
                 "id": lo.id or str(n + 1),
                 "area_m2": lo.area_m2,
                 "area_descontada_m2": lo.area_descontada_m2,
+                "area_en_planta_m2": lo.area_en_planta_m2 if lo.area_en_planta_m2 is not None else lo.area_m2,
                 "espesor_m": espesor,
                 "subzona": lo.espesor_m is not None,
                 "espacio_id": lo.espacio_id,

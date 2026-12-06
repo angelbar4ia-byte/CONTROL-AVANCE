@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TramoDeConversionAlt } from "./tramoDeConversionAlt";
+import type { TramoDeConversionAltFin } from "./tramoDeConversionAltFin";
 import type { ParteDeAlturaEnConversion } from "./parteDeAlturaEnConversion";
 
 /**
@@ -19,7 +20,9 @@ export interface TramoDeConversion {
   desde_m: number;
   /** */
   hasta_m: number;
-  /** Altura del tramo (m); si hay partes, suman ellas. */
+  /** Altura del tramo (m); si hay partes, suman ellas. Con `alt_fin`, la altura al INICIO del tramo. */
   alt?: TramoDeConversionAlt;
+  /** Muro bajo una losa inclinada (0162): la altura al FINAL del tramo; el área del tramo es la de un trapecio (largo × altura media). Sin ella, altura pareja. */
+  alt_fin?: TramoDeConversionAltFin;
   partes?: ParteDeAlturaEnConversion[];
 }
