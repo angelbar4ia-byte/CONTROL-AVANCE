@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
 
 /**
  * Zonas de losa, Fase 1: Control de obra define dos zonas (3.00 y 4.20) y dibuja sus losas sobre el plano; un muro que las cruza se
@@ -29,6 +29,7 @@ test.describe('Cuantificador · zonas de losa', () => {
       archivo_url: 'planos/zonas.dwg',
     });
     const trazos = async () => (await llamarApi<{ features: Trazo[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`)).features;
+    await darNivelAlPlano(request, plano.id); // la zona es subdivisión del nivel (fase 1.2): la hoja necesita el suyo antes de abrir el panel
 
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');

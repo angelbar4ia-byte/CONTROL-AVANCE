@@ -7,6 +7,6 @@
  */
 
 /**
- * Cota del piso terminado de la zona; el piso terminado de PB = 0.
+ * Ajuste de la cota del piso terminado de la zona (PB = 0); `null` = la del nivel.
  */
-export type ZonaDeLosaPeticionCotaPisoM = number | string;
+export type ZonaDeLosaPeticionCotaPisoM = number | string | null;

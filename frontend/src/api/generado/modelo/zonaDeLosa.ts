@@ -13,14 +13,32 @@ import type { LosaDeZona } from "./losaDeZona";
 export interface ZonaDeLosa {
   id: string;
   plano_id: string;
+  /** El nivel de obra del que la zona es subdivisión. */
+  nivel_de_obra_id: string;
   nombre: string;
+  /** El nombre del nivel (del catálogo) del que cuelga la zona. */
   nivel: ZonaDeLosaNivel;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
+  /**
+   * La cota efectiva: el ajuste de la zona o, si no lo tiene, la del nivel (PB = 0).
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
   cota_piso_m: string;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
+  /**
+   * La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor).
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
   altura_libre_m: string;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
+  /**
+   * El espesor efectivo: el ajuste de la zona o el del nivel.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
   espesor_m: string;
+  /** La cota del piso es ajuste propio de la zona (desnivel); `false` = hereda la del nivel. */
+  ajusta_cota_piso: boolean;
+  /** La altura libre es ajuste propio de la zona; `false` = hereda la del nivel. */
+  ajusta_altura_libre: boolean;
+  /** El espesor es ajuste propio de la zona; `false` = hereda el del nivel. */
+  ajusta_espesor: boolean;
   tipo_de_losa: ZonaDeLosaTipoDeLosa;
   uso_de_losa: ZonaDeLosaUsoDeLosa;
   /**

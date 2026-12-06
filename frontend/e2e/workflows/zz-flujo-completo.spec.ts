@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, solicitarApi, test } from '../infraestructura';
+import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, solicitarApi, test } from '../infraestructura';
 
 /**
  * El flujo completo de punta a punta (Ola 5, cierre): lo que se pasó del mockup a la app, recorrido como lo haría Control de obra y Costos.
@@ -83,6 +83,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
   test('zonas de losa, muro por tramos y por cara, y fachada por bandas', async ({ page, browser, request }) => {
     const { obra, actividad, nuevoPlano, cantidad } = await nuevaObra(request, 'FZ');
     const { plano, trazo, trazos } = await nuevoPlano('PB con desniveles');
+    await darNivelAlPlano(request, plano.id); // la zona es subdivisión del nivel (fase 1.2): la hoja necesita el suyo antes de abrir el panel
 
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
@@ -165,7 +166,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
       ['Entrepiso 3.00', '3.00', '0.12', 'POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))'],
       ['Entrepiso 4.20', '4.20', '0.20', 'POLYGON((6 -4, 12 -4, 12 0, 6 0, 6 -4))'],
     ] as const) {
-      const z = await llamarApi<{ id: string }>(request, 'control', 'POST', `/planos/${dos.plano.id}/zonas-de-losa`, { nombre, altura_libre_m: altura, espesor_m: espesor });
+      const z = await llamarApi<{ id: string }>(request, 'control', 'POST', `/planos/${dos.plano.id}/zonas-de-losa`, { nombre: `${nombre} (dos cuartos)`, altura_libre_m: altura, espesor_m: espesor });
       const losa = await dos.trazo(wkt);
       await llamarApi(request, 'control', 'PUT', `/trazos/${losa.trazo_id}/losa`, { zona_id: z.id });
     }

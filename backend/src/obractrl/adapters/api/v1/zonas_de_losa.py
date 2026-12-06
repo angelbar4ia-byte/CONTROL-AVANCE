@@ -34,16 +34,21 @@ Cara = Literal["exterior", "interior"]
 
 
 class ZonaDeLosaPeticion(BaseModel):
-    nombre: str = Field(min_length=1, max_length=60, description="Nombre de la zona (único en el plano), p. ej. «Entrepiso 3.00».")
-    nivel: str | None = Field(default=None, max_length=40, description="La planta o nivel al que pertenece (texto libre).")
-    cota_piso_m: Decimal = Field(default=Decimal(0), description="Cota del piso terminado de la zona; el piso terminado de PB = 0.")
-    altura_libre_m: Decimal = Field(gt=0, le=30, description="Del piso terminado al nivel BAJO de la losa: la altura que toma el muro.")
-    espesor_m: Decimal = Field(gt=0, le=3, description="Espesor de la losa (la cota que sigue a la altura libre).")
+    """La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel)."""
+
+    nombre: str = Field(min_length=1, max_length=60, description="Nombre de la zona (único en el nivel), p. ej. «Entrepiso 3.00».")
+    cota_piso_m: Decimal | None = Field(
+        default=None, ge=-30, le=100, description="Ajuste de la cota del piso terminado de la zona (PB = 0); `null` = la del nivel."
+    )
+    altura_libre_m: Decimal | None = Field(
+        default=None, gt=0, le=30, description="Ajuste de la altura libre (del piso terminado al nivel BAJO de la losa, la que toma el muro); `null` = la del nivel (entrepiso − espesor)."
+    )
+    espesor_m: Decimal | None = Field(default=None, gt=0, le=3, description="Ajuste del espesor de la losa; `null` = el del nivel.")
     tipo_de_losa: Literal["maciza", "nervada"] | None = Field(
         default=None, description="Matriz de la losa (fase 2): maciza o nervada. Sin él, la zona conserva el suyo (al crearla, maciza)."
     )
     uso_de_losa: Literal["entrepiso", "azotea", "cimentacion"] | None = Field(
-        default=None, description="Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, entrepiso)."
+        default=None, description="Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel)."
     )
 
 
@@ -56,11 +61,15 @@ class LosaDeZona(BaseModel):
 class ZonaDeLosa(BaseModel):
     id: UUID
     plano_id: UUID
+    nivel_de_obra_id: UUID = Field(description="El nivel de obra del que la zona es subdivisión.")
     nombre: str
-    nivel: str | None
-    cota_piso_m: Decimal
-    altura_libre_m: Decimal
-    espesor_m: Decimal
+    nivel: str | None = Field(description="El nombre del nivel (del catálogo) del que cuelga la zona.")
+    cota_piso_m: Decimal = Field(description="La cota efectiva: el ajuste de la zona o, si no lo tiene, la del nivel (PB = 0).")
+    altura_libre_m: Decimal = Field(description="La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor).")
+    espesor_m: Decimal = Field(description="El espesor efectivo: el ajuste de la zona o el del nivel.")
+    ajusta_cota_piso: bool = Field(description="La cota del piso es ajuste propio de la zona (desnivel); `false` = hereda la del nivel.")
+    ajusta_altura_libre: bool = Field(description="La altura libre es ajuste propio de la zona; `false` = hereda la del nivel.")
+    ajusta_espesor: bool = Field(description="El espesor es ajuste propio de la zona; `false` = hereda el del nivel.")
     tipo_de_losa: Literal["maciza", "nervada"]
     uso_de_losa: Literal["entrepiso", "azotea", "cimentacion"]
     cota_inferior_m: Decimal = Field(description="Cota del nivel bajo de la losa (cota del piso + altura libre).")
@@ -78,6 +87,7 @@ class PuntoDeNivelDelPlano(BaseModel):
 
 class ZonasDelPlano(BaseModel):
     plano_id: UUID
+    nivel_de_obra_id: UUID | None = Field(description="El nivel de la hoja; sin él no se pueden crear zonas (la zona es subdivisión del nivel).")
     escala_definida: bool = Field(description="Sin escala calibrada se toma 1 unidad de plano = 1 m (como las uniones de muro).")
     zonas: list[ZonaDeLosa]
     puntos_de_nivel: list[PuntoDeNivelDelPlano]
@@ -240,9 +250,9 @@ async def zonas_del_plano(plano_id: UUID, caso_uso: GestionarZonasDeLosaDep) -> 
     "/planos/{plano_id}/zonas-de-losa",
     response_model=ZonaDeLosa,
     status_code=status.HTTP_201_CREATED,
-    summary="Crear una zona de losa (solo Control de obra)",
+    summary="Crear una zona de losa en el nivel de la hoja (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
-    responses={422: {"description": "Cotas o espesor fuera de rango, o nombre repetido en el plano."}},
+    responses={422: {"description": "Cotas o espesor fuera de rango, nombre repetido en el nivel, hoja sin nivel o nivel sin cotas para lo que la zona no ajusta."}},
 )
 async def crear_zona(plano_id: UUID, peticion: ZonaDeLosaPeticion, caso_uso: GestionarZonasDeLosaDep, ctx: ContextoActual) -> ZonaDeLosa:
     z = await caso_uso.crear(plano_id, autor_id=ctx.usuario_id, **peticion.model_dump())

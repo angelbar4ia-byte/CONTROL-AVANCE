@@ -21,7 +21,7 @@ import pytest
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import Escenario, nivel_de_la_hoja
 
 D = Decimal
 
@@ -52,6 +52,7 @@ async def _plano(c: httpx.AsyncClient, esc: Escenario, con_zonas: bool = True) -
         ("Entrepiso 3.00", "3.00", "0.12", "POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))"),
         ("Entrepiso 4.20", "4.20", "0.20", "POLYGON((6 -4, 12 -4, 12 0, 6 0, 6 -4))"),
     ):
+        await nivel_de_la_hoja(plano)
         z = await c.post(f"/api/v1/planos/{plano}/zonas-de-losa", json={"nombre": nombre, "altura_libre_m": altura, "espesor_m": espesor})
         losa = await c.post(f"/api/v1/planos/{plano}/trazos", json={"version_plano": 1, "fuente": "pdf", "geometria_wkt": wkt, "enlaces": []})
         assert (await c.put(f"/api/v1/trazos/{losa.json()['trazo_id']}/losa", json={"zona_id": z.json()["id"]})).status_code == 200

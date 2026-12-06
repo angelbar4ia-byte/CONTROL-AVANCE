@@ -15,7 +15,17 @@ from obractrl.domain.cuantificacion.zonas_de_losa import ErrorDeZonaDeLosa
 
 __all__ = ["RepositorioZonasDeLosaSQL"]
 
-_COLUMNAS_ZONA = "z.id, z.plano_id, z.nombre, z.nivel, z.cota_piso_m, z.altura_libre_m, z.espesor_m, z.tipo_de_losa, z.uso_de_losa, z.created_at, z.updated_at"
+# La zona hereda las cotas de su nivel de obra y puede ajustarlas (fase 1.2): lo que sale aquí son las cotas EFECTIVAS (el ajuste de la zona o, si no, el del nivel); las
+# `ajusta_*` dicen cuáles son ajuste propio. `nivel` es el nombre del nivel del catálogo; `nivel_id` es su id (el de las actividades del árbol).
+_DESDE_ZONA = "losa_zona z join nivel_de_obra n on n.id = z.nivel_de_obra_id join nivel nv on nv.id = n.nivel_id"
+_COLUMNAS_ZONA = (
+    "z.id, z.plano_id, z.nivel_de_obra_id, n.nivel_id, n.tipo as tipo_de_nivel, nv.descripcion as nivel, z.nombre, "
+    "coalesce(z.cota_piso_m, n.cota_piso_m, 0) as cota_piso_m, "
+    "coalesce(z.altura_libre_m, n.altura_entrepiso_m - n.espesor_losa_m) as altura_libre_m, "
+    "coalesce(z.espesor_m, n.espesor_losa_m) as espesor_m, "
+    "z.cota_piso_m is not null as ajusta_cota_piso, z.altura_libre_m is not null as ajusta_altura_libre, z.espesor_m is not null as ajusta_espesor, "
+    "z.tipo_de_losa, z.uso_de_losa, z.created_at, z.updated_at"
+)
 
 
 class RepositorioZonasDeLosaSQL:
@@ -25,7 +35,7 @@ class RepositorioZonasDeLosaSQL:
     async def plano(self, plano_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
-                text("select id, obra_id, escala_m_por_unidad from plano where id = :p"), {"p": str(plano_id)}
+                text("select id, obra_id, escala_m_por_unidad, nivel_de_obra_id from plano where id = :p"), {"p": str(plano_id)}
             )
         ).mappings().one_or_none()
         return dict(fila) if fila else None
@@ -52,7 +62,7 @@ class RepositorioZonasDeLosaSQL:
         filas = (
             await self._sesion.execute(
                 text(
-                    f"select {_COLUMNAS_ZONA} from losa_zona z where z.plano_id = :p "
+                    f"select {_COLUMNAS_ZONA} from {_DESDE_ZONA} where z.plano_id = :p "
                     "order by z.cota_piso_m, z.altura_libre_m, lower(z.nombre), z.id"
                 ),
                 {"p": str(plano_id)},
@@ -64,7 +74,7 @@ class RepositorioZonasDeLosaSQL:
         filas = (
             await self._sesion.execute(
                 text(
-                    f"select {_COLUMNAS_ZONA} from losa_zona z join plano p on p.id = z.plano_id where p.obra_id = :o "
+                    f"select {_COLUMNAS_ZONA} from {_DESDE_ZONA} join plano p on p.id = z.plano_id where p.obra_id = :o "
                     "order by p.created_at, p.id, z.cota_piso_m, z.altura_libre_m, lower(z.nombre), z.id"
                 ),
                 {"o": str(obra_id)},
@@ -74,7 +84,7 @@ class RepositorioZonasDeLosaSQL:
 
     async def zona(self, zona_id: UUID) -> dict[str, Any] | None:
         fila = (
-            await self._sesion.execute(text(f"select {_COLUMNAS_ZONA} from losa_zona z where z.id = :z"), {"z": str(zona_id)})
+            await self._sesion.execute(text(f"select {_COLUMNAS_ZONA} from {_DESDE_ZONA} where z.id = :z"), {"z": str(zona_id)})
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
@@ -111,20 +121,31 @@ class RepositorioZonasDeLosaSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
-    async def crear(self, *, plano_id: UUID, datos: dict[str, Any], autor_id: UUID) -> UUID:
+    async def nivel_de_obra(self, nivel_de_obra_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text(
+                    "select id, obra_id, nivel_id, tipo, cota_piso_m, altura_entrepiso_m, espesor_losa_m from nivel_de_obra where id = :n"
+                ),
+                {"n": str(nivel_de_obra_id)},
+            )
+        ).mappings().one_or_none()
+        return dict(fila) if fila else None
+
+    async def crear(self, *, plano_id: UUID, nivel_de_obra_id: UUID, datos: dict[str, Any], autor_id: UUID) -> UUID:
         try:
             async with self._sesion.begin_nested():
                 nuevo = (
                     await self._sesion.execute(
                         text(
                             """
-                            insert into losa_zona (org_id, plano_id, nombre, nivel, cota_piso_m, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, autor_id)
-                            select app.current_org_id(), :p, :nombre, :nivel, :cota, :altura, :espesor,
+                            insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, autor_id)
+                            select app.current_org_id(), :p, :n, :nombre, :cota, :altura, :espesor,
                                    coalesce(:tipo, 'maciza'), coalesce(:uso, 'entrepiso'), :autor
                             returning id
                             """
                         ),
-                        self._valores(datos) | {"p": str(plano_id), "autor": str(autor_id)},
+                        self._valores(datos) | {"p": str(plano_id), "n": str(nivel_de_obra_id), "autor": str(autor_id)},
                     )
                 ).scalar_one()
         except IntegrityError as e:
@@ -136,7 +157,7 @@ class RepositorioZonasDeLosaSQL:
             async with self._sesion.begin_nested():
                 await self._sesion.execute(
                     text(
-                        "update losa_zona set nombre = :nombre, nivel = :nivel, cota_piso_m = :cota, altura_libre_m = :altura, "
+                        "update losa_zona set nombre = :nombre, cota_piso_m = :cota, altura_libre_m = :altura, "
                         "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa) where id = :z"
                     ),
                     self._valores(datos) | {"z": str(zona_id)},
@@ -147,7 +168,7 @@ class RepositorioZonasDeLosaSQL:
     @staticmethod
     def _valores(datos: dict[str, Any]) -> dict[str, Any]:
         return {
-            "nombre": datos["nombre"], "nivel": datos["nivel"], "cota": datos["cota_piso_m"],
+            "nombre": datos["nombre"], "cota": datos["cota_piso_m"],
             "altura": datos["altura_libre_m"], "espesor": datos["espesor_m"],
             "tipo": datos.get("tipo_de_losa"), "uso": datos.get("uso_de_losa"),
         }
@@ -155,7 +176,7 @@ class RepositorioZonasDeLosaSQL:
     @staticmethod
     def _conflicto(error: IntegrityError, nombre: str) -> ErrorDeZonaDeLosa:
         if "ux_losa_zona_nombre" in str(error.orig):
-            return ErrorDeZonaDeLosa(f"Ya hay una zona de losa llamada «{nombre}» en este plano.")
+            return ErrorDeZonaDeLosa(f"Ya hay una zona de losa llamada «{nombre}» en este nivel.")
         return ErrorDeZonaDeLosa("Los datos de la zona de losa no valen.")
 
     async def eliminar(self, zona_id: UUID) -> None:

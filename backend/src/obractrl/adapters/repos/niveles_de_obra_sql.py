@@ -65,7 +65,53 @@ class RepositorioNivelesDeObraSQL:
             )
         ).scalar_one()
 
+    async def zonas_que_heredan(self, obra_id: UUID, nivel_id: UUID) -> list[dict[str, Any]]:
+        """Las zonas del nivel que NO ajustan su altura libre o su espesor y por eso dependen de las cotas del nivel: `{nombre, hereda_altura, hereda_espesor}` (0159)."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select z.nombre, z.altura_libre_m is null as hereda_altura, z.espesor_m is null as hereda_espesor "
+                    "from losa_zona z join nivel_de_obra n on n.id = z.nivel_de_obra_id "
+                    "where n.obra_id = :o and n.nivel_id = :n and (z.altura_libre_m is null or z.espesor_m is null) order by lower(z.nombre)"
+                ),
+                {"o": str(obra_id), "n": str(nivel_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def asignar_numero_de_azotea(self, obra_id: UUID) -> int | None:
+        """Pone en la azotea de la obra el número última planta + 1 (el del catálogo, que es el que eligen los conceptos por nivel); `None` si no hay azotea o plantas con número."""
+        return (
+            await self._sesion.execute(
+                text(
+                    """
+                    update nivel set numero_de_nivel = sub.numero
+                      from (
+                        select a.nivel_id, (select max(app.numero_de_nivel(p.nivel_id)) + 1 from nivel_de_obra p where p.obra_id = :o and p.tipo = 'planta') as numero
+                          from nivel_de_obra a where a.obra_id = :o and a.tipo = 'azotea'
+                      ) sub
+                     where nivel.id = sub.nivel_id and sub.numero is not null and sub.numero <= 100
+                       and nivel.numero_de_nivel is distinct from sub.numero
+                    returning nivel.numero_de_nivel
+                    """
+                ),
+                {"o": str(obra_id)},
+            )
+        ).scalar_one_or_none()
+
+    async def zonas_de_la_hoja(self, plano_id: UUID) -> int:
+        """Cuántas zonas de losa se dibujan en la hoja (0159)."""
+        return int((await self._sesion.execute(text("select count(*) from losa_zona where plano_id = :p"), {"p": str(plano_id)})).scalar_one())
+
     async def quitar(self, obra_id: UUID, nivel_id: UUID) -> bool:
+        # Las zonas del nivel se van con él (son su subdivisión): el espesor propio de sus polígonos no significa nada sin ellas; los polígonos y los elementos quedan.
+        await self._sesion.execute(
+            text(
+                "update trazo set losa_espesor_m = null where losa_espesor_m is not null and losa_zona_id in "
+                "(select z.id from losa_zona z join nivel_de_obra n on n.id = z.nivel_de_obra_id where n.obra_id = :o and n.nivel_id = :n)"
+            ),
+            {"o": str(obra_id), "n": str(nivel_id)},
+        )
         r = await self._sesion.execute(
             text("delete from nivel_de_obra where obra_id = :o and nivel_id = :n"), {"o": str(obra_id), "n": str(nivel_id)}
         )

@@ -96,15 +96,13 @@ def test_una_planta_va_de_1_en_adelante(numero: int) -> None:
         validar_nivel_de_obra(tipo="planta", numero_de_nivel=numero)
 
 
-def test_la_azotea_es_la_ultima_planta_mas_uno_y_exige_numero() -> None:
-    validar_nivel_de_obra(tipo="azotea", numero_de_nivel=4, numeros_de_plantas=[1, 2, 3])
-    validar_nivel_de_obra(tipo="azotea", numero_de_nivel=9, numeros_de_plantas=[1, 2, 3])  # más alta que la última: vale (el hueco no se adivina)
-    with pytest.raises(ErrorDeNivelDeObra, match="mayor que 3"):
-        validar_nivel_de_obra(tipo="azotea", numero_de_nivel=3, numeros_de_plantas=[1, 2, 3])
-    with pytest.raises(ErrorDeNivelDeObra, match="fija su número"):
-        validar_nivel_de_obra(tipo="azotea", numero_de_nivel=None)
-    with pytest.raises(ErrorDeNivelDeObra, match="2 o más"):
-        validar_nivel_de_obra(tipo="azotea", numero_de_nivel=1)
+def test_la_azotea_no_captura_numero_porque_es_siempre_la_ultima_planta_mas_uno() -> None:
+    # Sea cual sea el número del catálogo, la azotea vale: el sistema le asigna último + 1 (`numero_de_azotea`).
+    for numero in (None, 1, 3, 4, 9):
+        assert validar_nivel_de_obra(tipo="azotea", numero_de_nivel=numero, numeros_de_plantas=[1, 2, 3])["tipo"] == "azotea"
+    assert numero_de_azotea([1, 2, 3]) == 4  # agregar la planta 4 la recorre a 5; quitar la 3 la baja a 3
+    assert numero_de_azotea([1, 2, 3, 4]) == 5
+    assert numero_de_azotea([1, 2]) == 3
 
 
 @pytest.mark.parametrize(

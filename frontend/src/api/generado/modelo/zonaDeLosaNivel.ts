@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * El nombre del nivel (del catálogo) del que cuelga la zona.
+ */
 export type ZonaDeLosaNivel = string | null;

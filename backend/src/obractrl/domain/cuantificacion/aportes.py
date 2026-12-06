@@ -7,8 +7,8 @@ conteo estaban repartidas entre el orquestador y el SQL. Ahora toda fuente devue
 - **`Aporte`**: qué cantidad (`cantidad`, `unidad`), de qué fuente (`FuenteDeAporte`: trazo simple, medición, elemento, zona o espacio), hacia qué concepto y en qué
   partida o actividad (`partida_id` es el nodo del árbol de prototipo; `actividad_id` y `matriz_concepto_id` solo los trae un enlace).
 - **`total_de_enlaces`**: la suma de los aportes de enlace de un nodo (`medida × factor` de los vigentes). Es el contrato con presupuesto y avance; no cambia.
-- **`repartir_aportes`**: las reglas de a dónde va cada aporte (R2: partida de espacio exclusiva; R3: enrutada a su partida) y **`Reparto.con_actividades`**
-  (R3: si ninguna actividad cuelga de la partida, pasa a lo general).
+- **`repartir_aportes`**: las reglas de a dónde va cada aporte (R2: partida de espacio exclusiva; R3: enrutada a su partida; fase 1.2: si ninguna actividad cuelga de
+  esa partida, el aporte se ubica por su nivel y, si no tiene, queda sin contexto —no se repite en todas las actividades del concepto—).
 - **`toma_para_actividad`**: lo que le toca a una actividad de un concepto dado, a partir del reparto.
 - **`LoMedido`** (y `lo_medido`): R1, «lo medido manda» (D-584 regla 2).
 
@@ -103,7 +103,7 @@ def aporte_de_enlace(
 
 
 def aporte_de_zona(
-    *, zona_id: UUID, espacio_id: object, resolucion: Mapping[str, object], cantidad: object, unidad: object
+    *, zona_id: UUID, espacio_id: object, resolucion: Mapping[str, object], cantidad: object, unidad: object, nivel_id: object = None
 ) -> Aporte:
     """El aporte de un concepto de una zona que **cuenta** (la resolución trae su partida y su concepto): lo que paga la losa, el relleno, la escalera, el cimiento… de un espacio."""
     return Aporte(
@@ -114,6 +114,7 @@ def aporte_de_zona(
         partida_id=UUID(str(resolucion["partida_id"])),
         origen_id=zona_id,
         espacio_id=UUID(str(espacio_id)) if espacio_id else None,
+        nivel_id=UUID(str(nivel_id)) if nivel_id else None,
     )
 
 
@@ -131,51 +132,49 @@ def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unid
 
 @dataclass
 class Reparto:
-    """A dónde va lo que se toma de lo colocado en la obra (regla H1, fase 0.4 paso B: **un aporte se escribe solo donde cae**).
+    """A dónde va lo que se toma de lo colocado en la obra (regla H1, fase 0.4 paso B, y fase 1.2: **un aporte se escribe solo donde cae**).
 
     - `por_partida` (0143): partida de espacio → concepto → toma. La actividad de ESA partida recibe solo lo suyo; una partida de espacio sin nada trae su dict
       vacío y por eso nada general le llega.
-    - `enrutadas`: partida → concepto → toma, de lo que se midió en UNA partida que no es de un espacio (su nivel y etapa): un muro con plantilla o lo que paga
-      una zona cuyo concepto se resolvió a una partida general. Solo la actividad que cuelga de ese nodo la recibe.
-    - `por_nivel`: nivel → concepto → toma, de un elemento colocado cuyo trazo está en un nivel y no resolvió partida. Solo las actividades de ese nivel.
-    - `sin_contexto`: concepto → toma, de un elemento colocado sin nivel, espacio ni partida. Solo se escribe si el concepto tiene UNA sola actividad en la obra;
-      con varias es ambiguo (cada una la contaría) y no se escribe en ninguna.
-    - `general`: lo que ya no tenía a dónde ir (las enrutadas a una partida sin actividad: obras armadas sin árbol) se escribe en cada actividad con el concepto."""
+    - `enrutadas`: partida → concepto → toma, de lo que se midió en UNA partida que no es de un espacio (su nivel y etapa) y que tiene alguna actividad: un muro con
+      plantilla o lo que paga una zona cuyo concepto se resolvió a una partida general. Solo la actividad que cuelga de ese nodo la recibe.
+    - `por_nivel`: nivel → concepto → toma, de un aporte cuyo nivel se conoce y no cayó en una partida con actividad (sin partida, o en una partida sin actividades,
+      que era el respaldo de la fase 0.4). Solo las actividades de ese nivel.
+    - `sin_contexto`: concepto → toma, de un aporte sin nivel, espacio ni partida ubicable. Solo se escribe si el concepto tiene UNA sola actividad en la obra;
+      con varias es ambiguo (cada una la contaría) y no se escribe en ninguna: se avisa (`avisos_de_tomas_ambiguas`)."""
 
-    general: dict[UUID, Toma] = field(default_factory=dict)
     por_partida: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     enrutadas: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     por_nivel: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     sin_contexto: dict[UUID, Toma] = field(default_factory=dict)
 
-    def con_actividades(self, con_actividad: set[UUID]) -> Reparto:
-        """Las enrutadas a una partida sin ninguna actividad (obras armadas sin árbol de prototipo) pasan a lo general, como siempre."""
-        general = dict(self.general)
-        enrutadas: dict[UUID, dict[UUID, Toma]] = {}
-        for nodo, cubo in self.enrutadas.items():
-            if nodo in con_actividad:
-                enrutadas[nodo] = cubo
-                continue
-            for cid, (cantidad, unidad) in cubo.items():
-                _acumular(general, cid, cantidad, unidad)
-        return Reparto(general=general, por_partida=self.por_partida, enrutadas=enrutadas, por_nivel=self.por_nivel, sin_contexto=self.sin_contexto)
+
+def _ubicable_en_partida(a: Aporte, partidas_de_espacio: set[UUID], partidas_con_actividad: set[UUID] | None) -> bool:
+    """La partida del aporte sirve para escribirlo: es la de un espacio, o es otra partida que tiene al menos una actividad. Una partida SIN actividades no recibe
+    nada (fase 1.2, cierra el respaldo de la 0.4); con `partidas_con_actividad=None` no se sabe cuáles tienen actividad y toda partida sirve."""
+    if a.partida_id is None:
+        return False
+    return a.partida_id in partidas_de_espacio or partidas_con_actividad is None or a.partida_id in partidas_con_actividad
 
 
-def repartir_aportes(aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> Reparto:
+def repartir_aportes(
+    aportes: Sequence[Aporte], partidas_de_espacio: set[UUID], partidas_con_actividad: set[UUID] | None = None
+) -> Reparto:
     """Las reglas de a dónde va cada aporte de elemento, zona o espacio (el orden de `aportes` importa solo entre aportes del mismo concepto y unidad distinta).
 
     1. Con **partida en un espacio**: se escribe solo en ESA partida (R2): dos espacios con el mismo concepto no se cuentan el uno en el otro.
-    2. Con **otra partida** (su nivel y etapa): se enruta a ella (R3), sea de un muro con plantilla o de una zona. Ya no se repite en cada actividad con el concepto (H1).
-    3. Sin partida pero con **nivel**: solo las actividades de ese nivel.
-    4. Sin nada de eso: solo si el concepto tiene una única actividad (ver `toma_para_actividad`)."""
+    2. Con **otra partida** (su nivel y etapa) que tiene actividades: se enruta a ella (R3), sea de un muro con plantilla o de una zona.
+    3. Sin partida, o con una partida **sin actividades**, pero con **nivel**: solo las actividades de ese nivel.
+    4. Sin nada de eso: solo si el concepto tiene una única actividad (ver `toma_para_actividad`); con varias es ambiguo y no cuenta.
+
+    `partidas_con_actividad` son los nodos del árbol de los que cuelga alguna actividad de la obra (el respaldo de la fase 0.4 escribía lo que caía en una partida sin
+    ellas en todas las actividades con el concepto; ya no)."""
     reparto = Reparto(por_partida={pid: {} for pid in partidas_de_espacio})
     for a in aportes:
         if a.concepto_id is None or a.unidad is None:
             continue
-        if a.partida_id is not None and a.partida_id in partidas_de_espacio:
-            destino = reparto.por_partida[a.partida_id]
-        elif a.partida_id is not None:
-            destino = reparto.enrutadas.setdefault(a.partida_id, {})
+        if a.partida_id is not None and _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
+            destino = reparto.por_partida[a.partida_id] if a.partida_id in partidas_de_espacio else reparto.enrutadas.setdefault(a.partida_id, {})
         elif a.nivel_id is not None:
             destino = reparto.por_nivel.setdefault(a.nivel_id, {})
         else:
@@ -214,15 +213,19 @@ def _lista(nombres: Sequence[str]) -> str:
 
 
 def avisos_de_tomas_ambiguas(
-    aportes: Sequence[Aporte], partidas_de_espacio: set[UUID], candidatas: Mapping[UUID, Sequence[Candidata]]
+    aportes: Sequence[Aporte], partidas_de_espacio: set[UUID], candidatas: Mapping[UUID, Sequence[Candidata]],
+    partidas_con_actividad: set[UUID] | None = None,
 ) -> list[AvisoDeToma]:
     """Un aviso por cada (origen, concepto) de los aportes sin contexto cuyo concepto es ambiguo (`conceptos_ambiguos`), en el orden en que se suman."""
-    reparto = repartir_aportes(aportes, partidas_de_espacio)
+    reparto = repartir_aportes(aportes, partidas_de_espacio, partidas_con_actividad)
     ambiguos = conceptos_ambiguos(reparto, candidatas)
     vistos: set[tuple[UUID | None, UUID]] = set()
     avisos: list[AvisoDeToma] = []
     for a in aportes:
-        if a.concepto_id is None or a.unidad is None or a.concepto_id not in ambiguos or a.partida_id is not None or a.nivel_id is not None:
+        if (
+            a.concepto_id is None or a.unidad is None or a.concepto_id not in ambiguos
+            or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad) or a.nivel_id is not None
+        ):
             continue
         if (a.origen_id, a.concepto_id) in vistos:
             continue
@@ -252,9 +255,8 @@ def toma_para_actividad(
     de_espacio = propias is not None
     general: Toma | None = None
     if not de_espacio:
-        general = reparto.general.get(concepto_id)
         if nivel_id is not None:
-            general = _sumar(general, reparto.por_nivel.get(nivel_id, {}).get(concepto_id))
+            general = reparto.por_nivel.get(nivel_id, {}).get(concepto_id)
         if unica:
             general = _sumar(general, reparto.sin_contexto.get(concepto_id))
     de_la_partida = (propias or {}).get(concepto_id)

@@ -47,6 +47,7 @@ __all__ = [
     "elegir_altura",
     "resolver_muro",
     "tramos_para_conversion",
+    "uso_de_losa_del_nivel",
     "validar_zona",
 ]
 
@@ -166,49 +167,51 @@ def _decimal(valor: Any, que: str) -> Decimal:
 def validar_zona(
     *,
     nombre: str,
-    altura_libre_m: Any,
-    espesor_m: Any,
-    cota_piso_m: Any = 0,
-    nivel: str | None = None,
+    altura_libre_m: Any = None,
+    espesor_m: Any = None,
+    cota_piso_m: Any = None,
     tipo_de_losa: str | None = None,
     uso_de_losa: str | None = None,
 ) -> dict[str, Any]:
-    """Revisa y normaliza los datos de una zona de losa (cotas en m, relativas al piso terminado de PB = 0). ``tipo_de_losa`` (maciza o nervada) y
-    ``uso_de_losa`` (entrepiso, azotea o cimentación) son de la matriz de la losa (fase 2); sin ellos la zona conserva los suyos (al crearla, maciza y entrepiso)."""
+    """Revisa y normaliza los datos de una zona (cotas en m, relativas al piso terminado de PB = 0). La zona es subdivisión de un nivel de obra y **hereda** sus cotas:
+    cada una de las tres (``cota_piso_m``, ``altura_libre_m``, ``espesor_m``) es un **ajuste** y ``None`` quiere decir «la del nivel» (fase 1.2). ``tipo_de_losa``
+    (maciza o nervada) y ``uso_de_losa`` (entrepiso, azotea o cimentación) son de la matriz de la losa (fase 2); sin ellos la zona conserva los suyos (al crearla, los del
+    nivel: maciza y entrepiso, azotea o cimentación según su tipo)."""
     limpio = (nombre or "").strip()
     if not 1 <= len(limpio) <= 60:
         raise ErrorDeZonaDeLosa("El nombre de la zona va de 1 a 60 caracteres.")
-    altura = _decimal(altura_libre_m, "La altura libre")
-    if not 0 < altura <= ALTURA_LIBRE_MAXIMA_M:
+    altura = _decimal(altura_libre_m, "La altura libre") if altura_libre_m is not None else None
+    if altura is not None and not 0 < altura <= ALTURA_LIBRE_MAXIMA_M:
         raise ErrorDeZonaDeLosa(
             f"La altura libre (del piso terminado al nivel bajo de la losa) va de más de 0 a {ALTURA_LIBRE_MAXIMA_M} m."
         )
-    espesor = _decimal(espesor_m, "El espesor de la losa")
-    if not 0 < espesor <= ESPESOR_MAXIMO_M:
+    espesor = _decimal(espesor_m, "El espesor de la losa") if espesor_m is not None else None
+    if espesor is not None and not 0 < espesor <= ESPESOR_MAXIMO_M:
         raise ErrorDeZonaDeLosa(
             f"El espesor de la losa va de más de 0 a {ESPESOR_MAXIMO_M} m."
         )
-    cota = _decimal(cota_piso_m, "La cota del piso")
-    if not -30 <= cota <= 100:
+    cota = _decimal(cota_piso_m, "La cota del piso") if cota_piso_m is not None else None
+    if cota is not None and not -30 <= cota <= 100:
         raise ErrorDeZonaDeLosa(
             "La cota del piso terminado va de -30 a 100 m (relativa al piso terminado de PB = 0)."
         )
-    nivel_limpio = (nivel or "").strip() or None
-    if nivel_limpio is not None and len(nivel_limpio) > 40:
-        raise ErrorDeZonaDeLosa("El nivel va de 1 a 40 caracteres.")
     if tipo_de_losa is not None and tipo_de_losa not in ("maciza", "nervada"):
         raise ErrorDeZonaDeLosa("El tipo de losa es «maciza» o «nervada».")
     if uso_de_losa is not None and uso_de_losa not in ("entrepiso", "azotea", "cimentacion"):
         raise ErrorDeZonaDeLosa("El uso de la losa es «entrepiso», «azotea» o «cimentacion».")
     return {
         "nombre": limpio,
-        "nivel": nivel_limpio,
         "tipo_de_losa": tipo_de_losa,
         "uso_de_losa": uso_de_losa,
-        "cota_piso_m": cota.quantize(_MILIMETRO, ROUND_HALF_UP),
-        "altura_libre_m": altura.quantize(_MILIMETRO, ROUND_HALF_UP),
-        "espesor_m": espesor.quantize(_MILIMETRO, ROUND_HALF_UP),
+        "cota_piso_m": cota.quantize(_MILIMETRO, ROUND_HALF_UP) if cota is not None else None,
+        "altura_libre_m": altura.quantize(_MILIMETRO, ROUND_HALF_UP) if altura is not None else None,
+        "espesor_m": espesor.quantize(_MILIMETRO, ROUND_HALF_UP) if espesor is not None else None,
     }
+
+
+def uso_de_losa_del_nivel(tipo_de_nivel: str | None) -> str:
+    """El uso de losa con que nace una zona de un nivel: la cimentación y la azotea tienen el suyo; una planta es entrepiso."""
+    return tipo_de_nivel if tipo_de_nivel in ("cimentacion", "azotea") else "entrepiso"
 
 
 def elegir_altura(

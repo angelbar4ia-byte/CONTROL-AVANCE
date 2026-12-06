@@ -36,7 +36,7 @@ vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn(),
 import { MatrizDeLaZona } from '@/cuantificador/MatrizDeLaZona';
 
 const ZONA = {
-  id: 'z1', plano_id: 'p1', nombre: 'Entrepiso 3.00', nivel: 'PB', cota_piso_m: '0.000', altura_libre_m: '3.000', espesor_m: '0.120', tipo_de_losa: 'maciza',
+  id: 'z1', plano_id: 'p1', nombre: 'Entrepiso 3.00', nivel: 'PB', cota_piso_m: '0.000', altura_libre_m: '3.000', espesor_m: '0.120', ajusta_cota_piso: true, ajusta_altura_libre: true, ajusta_espesor: true, tipo_de_losa: 'maciza',
   uso_de_losa: 'entrepiso', cota_inferior_m: '3.000', cota_superior_m: '3.120', losas: [], created_at: '2026-11-20T00:00:00Z', updated_at: '2026-11-20T00:00:00Z',
 } as never;
 
@@ -113,7 +113,7 @@ describe('MatrizDeLaZona', () => {
       expect(m.cambiarZona).toHaveBeenCalledWith({
         zonaId: 'z1',
         data: {
-          nombre: 'Entrepiso 3.00', nivel: 'PB', cota_piso_m: '0.000', altura_libre_m: '3.000', espesor_m: '0.120', tipo_de_losa: 'nervada', uso_de_losa: 'entrepiso',
+          nombre: 'Entrepiso 3.00', cota_piso_m: '0.000', altura_libre_m: '3.000', espesor_m: '0.120', tipo_de_losa: 'nervada', uso_de_losa: 'entrepiso',
         },
       }),
     );

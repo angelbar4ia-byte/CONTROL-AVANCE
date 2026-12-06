@@ -13,6 +13,7 @@ from obractrl.domain.cuantificacion.zonas_de_losa import (
     ZonaDeLosa,
     elegir_altura,
     resolver_muro,
+    uso_de_losa_del_nivel,
     validar_zona,
 )
 
@@ -176,11 +177,16 @@ def test_un_muro_degenerado_o_sin_puntos_se_rechaza() -> None:
 
 
 def test_validar_zona_normaliza_y_rechaza() -> None:
-    ok = validar_zona(nombre="  Zona 3.00 ", altura_libre_m="3", espesor_m="0.12", nivel=" PB ")
+    ok = validar_zona(nombre="  Zona 3.00 ", altura_libre_m="3", espesor_m="0.12", cota_piso_m="0")
     assert ok == {
-        "nombre": "Zona 3.00", "nivel": "PB", "cota_piso_m": D("0.000"), "altura_libre_m": D("3.000"), "espesor_m": D("0.120"),
+        "nombre": "Zona 3.00", "cota_piso_m": D("0.000"), "altura_libre_m": D("3.000"), "espesor_m": D("0.120"),
         "tipo_de_losa": None, "uso_de_losa": None,
     }
+    # Fase 1.2: las tres cotas son ajustes sobre el nivel; sin ellas la zona hereda todo del nivel.
+    hereda = validar_zona(nombre="Zona A")
+    assert (hereda["cota_piso_m"], hereda["altura_libre_m"], hereda["espesor_m"]) == (None, None, None)
+    assert validar_zona(nombre="Zona A", altura_libre_m="4.2")["altura_libre_m"] == D("4.200")
+    assert [uso_de_losa_del_nivel(t) for t in ("planta", "azotea", "cimentacion", None)] == ["entrepiso", "azotea", "cimentacion", "entrepiso"]
     # Fase 2: el tipo y el uso de la losa solo toman sus valores; sin ellos la zona conserva los suyos.
     nervada = validar_zona(nombre="x", altura_libre_m=3, espesor_m=0.2, tipo_de_losa="nervada", uso_de_losa="azotea")
     assert (nervada["tipo_de_losa"], nervada["uso_de_losa"]) == ("nervada", "azotea")

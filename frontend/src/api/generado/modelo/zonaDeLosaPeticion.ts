@@ -5,30 +5,30 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
-import type { ZonaDeLosaPeticionNivel } from "./zonaDeLosaPeticionNivel";
 import type { ZonaDeLosaPeticionCotaPisoM } from "./zonaDeLosaPeticionCotaPisoM";
 import type { ZonaDeLosaPeticionAlturaLibreM } from "./zonaDeLosaPeticionAlturaLibreM";
 import type { ZonaDeLosaPeticionEspesorM } from "./zonaDeLosaPeticionEspesorM";
 import type { ZonaDeLosaPeticionTipoDeLosa } from "./zonaDeLosaPeticionTipoDeLosa";
 import type { ZonaDeLosaPeticionUsoDeLosa } from "./zonaDeLosaPeticionUsoDeLosa";
 
+/**
+ * La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel).
+ */
 export interface ZonaDeLosaPeticion {
   /**
-   * Nombre de la zona (único en el plano), p. ej. «Entrepiso 3.00».
+   * Nombre de la zona (único en el nivel), p. ej. «Entrepiso 3.00».
    * @minLength 1
    * @maxLength 60
    */
   nombre: string;
-  /** La planta o nivel al que pertenece (texto libre). */
-  nivel?: ZonaDeLosaPeticionNivel;
-  /** Cota del piso terminado de la zona; el piso terminado de PB = 0. */
+  /** Ajuste de la cota del piso terminado de la zona (PB = 0); `null` = la del nivel. */
   cota_piso_m?: ZonaDeLosaPeticionCotaPisoM;
-  /** Del piso terminado al nivel BAJO de la losa: la altura que toma el muro. */
-  altura_libre_m: ZonaDeLosaPeticionAlturaLibreM;
-  /** Espesor de la losa (la cota que sigue a la altura libre). */
-  espesor_m: ZonaDeLosaPeticionEspesorM;
+  /** Ajuste de la altura libre (del piso terminado al nivel BAJO de la losa, la que toma el muro); `null` = la del nivel (entrepiso − espesor). */
+  altura_libre_m?: ZonaDeLosaPeticionAlturaLibreM;
+  /** Ajuste del espesor de la losa; `null` = el del nivel. */
+  espesor_m?: ZonaDeLosaPeticionEspesorM;
   /** Matriz de la losa (fase 2): maciza o nervada. Sin él, la zona conserva el suyo (al crearla, maciza). */
   tipo_de_losa?: ZonaDeLosaPeticionTipoDeLosa;
-  /** Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, entrepiso). */
+  /** Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel). */
   uso_de_losa?: ZonaDeLosaPeticionUsoDeLosa;
 }
