@@ -7,6 +7,6 @@
  */
 
 /**
- * Espesor de la losa (la cota que sigue a la altura libre).
+ * Ajuste del espesor de la losa; `null` = el del nivel.
  */
-export type ZonaDeLosaPeticionEspesorM = number | string;
+export type ZonaDeLosaPeticionEspesorM = number | string | null;

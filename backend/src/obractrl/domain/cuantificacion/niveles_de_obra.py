@@ -102,10 +102,10 @@ def validar_nivel_de_obra(
 ) -> dict[str, Any]:
     """Valida el alta o el cambio de un nivel de obra y devuelve los datos limpios (cotas a milímetro).
 
-    ``numero_de_nivel`` es el efectivo del nivel del catálogo; ``numeros_de_plantas`` los de las demás plantas de la obra (para la azotea):
+    ``numero_de_nivel`` es el efectivo del nivel del catálogo; ``numeros_de_plantas`` se conserva por compatibilidad (la azotea ya no lo valida):
     * cimentación: el número tiene que ser 0;
     * planta: de 1 en adelante (o sin número explícito, que no se adivina);
-    * azotea: el número es obligatorio y mayor que el de toda planta de la obra (último + 1).
+    * azotea: NO se captura: es siempre la última planta + 1 (``numero_de_azotea``) y el sistema lo asigna y lo recorre al agregar o quitar una planta (fase 1.2).
     """
     if tipo not in TIPOS_DE_NIVEL:
         raise ErrorDeNivelDeObra("El tipo de nivel es «cimentacion», «planta» o «azotea».")
@@ -113,14 +113,6 @@ def validar_nivel_de_obra(
         raise ErrorDeNivelDeObra("La cimentación es el nivel 0: fija el número de nivel del catálogo en 0 antes.")
     if tipo == "planta" and numero_de_nivel is not None and not 1 <= numero_de_nivel < NUMERO_MAXIMO_DE_NIVEL:
         raise ErrorDeNivelDeObra("Una planta lleva un número de nivel de 1 (PB) en adelante; la cimentación es 0 y la azotea es la última planta + 1.")
-    if tipo == "azotea":
-        if numero_de_nivel is None:
-            raise ErrorDeNivelDeObra("La azotea es la última planta + 1: fija su número de nivel del catálogo.")
-        ultima = max((n for n in numeros_de_plantas if n is not None), default=None)
-        if ultima is not None and numero_de_nivel <= ultima:
-            raise ErrorDeNivelDeObra(f"La azotea es la última planta + 1: su número de nivel tiene que ser mayor que {ultima}.")
-        if numero_de_nivel <= 1:
-            raise ErrorDeNivelDeObra("La azotea va después de la planta baja: su número de nivel es 2 o más.")
     cota = _cota(cota_piso_m, "La cota del piso", Decimal(-30), Decimal(100), abierto=False)
     entrepiso = _cota(altura_entrepiso_m, "La altura de entrepiso", Decimal(0), Decimal(30), abierto=True)
     espesor = _cota(espesor_losa_m, "El espesor de la losa", Decimal(0), Decimal(3), abierto=True)

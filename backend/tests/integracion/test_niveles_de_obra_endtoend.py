@@ -419,3 +419,33 @@ async def test_lo_trazado_en_una_hoja_con_nivel_hereda_ese_nivel_y_deja_de_ser_a
     assert (await control.delete(f"{API}/obras/{escenario.obra_id}/niveles/{n1}")).status_code == 204
     assert piezas(await ref.observar(control, escenario)) == {"NIV-1": None, "NIV-2": 1}
     assert (await avisos())["HAB-K9"] is not None
+
+
+async def test_la_azotea_se_recorre_sola_al_agregar_o_quitar_una_planta(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    """La azotea es EXACTAMENTE la última planta + 1 y no se captura: el sistema la asigna y la recorre (fase 1.2)."""
+    catalogo = await _catalogo(escenario)  # cim 0, pb 1, pa 2, az 3
+    await _niveles_de_la_obra(control, escenario, catalogo)
+
+    async def numeros() -> dict[str, int]:
+        r = (await control.get(f"{API}/obras/{escenario.obra_id}/niveles")).json()
+        return {n["clave"]: n["numero_de_nivel"] for n in r["niveles"]}
+
+    assert (await numeros())["NIV-AZ"] == 3
+    # Agregar una planta (3) recorre la azotea a 4.
+    ids = {}
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            ids["p3"] = str(uuid.uuid4())
+            await c.execute(
+                text("insert into nivel (id, org_id, clave, descripcion, orden, numero_de_nivel) values (:i, :o, 'NIV-P3', 'P3', 4, 3)"),
+                {"i": ids["p3"], "o": str(escenario.org_id)},
+            )
+    finally:
+        await motor.dispose()
+    assert (await _poner(control, escenario, ids["p3"], tipo="planta")).status_code == 200
+    n = await numeros()
+    assert n["NIV-P3"] == 3 and n["NIV-AZ"] == 4
+    # Quitar esa planta baja la azotea otra vez a 3.
+    assert (await control.delete(f"{API}/obras/{escenario.obra_id}/niveles/{ids['p3']}")).status_code in (200, 204)
+    assert (await numeros())["NIV-AZ"] == 3

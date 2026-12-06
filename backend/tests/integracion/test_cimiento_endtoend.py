@@ -14,7 +14,12 @@ from obractrl.domain.cuantificacion.muro_cimentacion import (
     EntradaMuroDeCimentacion,
     calcular_muro_de_cimentacion,
 )
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    nivel_de_la_hoja,
+    quitar_escala,
+)
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -49,6 +54,7 @@ async def _calibrar(c: httpx.AsyncClient, plano: str, distancia: str = "4") -> N
 
 async def _zona_de_cimentacion(c: httpx.AsyncClient, escenario: Escenario, **cuerpo: str) -> tuple[str, dict]:
     plano = (await c.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "Cimentación", "archivo_url": "e2e/cim.pdf"})).json()["id"]
+    await nivel_de_la_hoja(plano)
     r = await c.post(
         f"{API}/planos/{plano}/zonas-de-losa",
         json={"nombre": "Cimentación", "altura_libre_m": "0.50", "espesor_m": "0.14", "uso_de_losa": "cimentacion", **cuerpo},

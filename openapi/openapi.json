@@ -21560,7 +21560,7 @@
         "tags": [
           "zonas de losa"
         ],
-        "summary": "Crear una zona de losa (solo Control de obra)",
+        "summary": "Crear una zona de losa en el nivel de la hoja (solo Control de obra)",
         "operationId": "crear_zona_api_v1_planos__plano_id__zonas_de_losa_post",
         "security": [
           {
@@ -21601,7 +21601,7 @@
             }
           },
           "422": {
-            "description": "Cotas o espesor fuera de rango, o nombre repetido en el plano."
+            "description": "Cotas o espesor fuera de rango, nombre repetido en el nivel, hoja sin nivel o nivel sin cotas para lo que la zona no ajusta."
           }
         }
       }
@@ -83591,6 +83591,12 @@
             "format": "uuid",
             "title": "Plano Id"
           },
+          "nivel_de_obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nivel De Obra Id",
+            "description": "El nivel de obra del que la zona es subdivisión."
+          },
           "nombre": {
             "type": "string",
             "title": "Nombre"
@@ -83604,22 +83610,41 @@
                 "type": "null"
               }
             ],
-            "title": "Nivel"
+            "title": "Nivel",
+            "description": "El nombre del nivel (del catálogo) del que cuelga la zona."
           },
           "cota_piso_m": {
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Cota Piso M"
+            "title": "Cota Piso M",
+            "description": "La cota efectiva: el ajuste de la zona o, si no lo tiene, la del nivel (PB = 0)."
           },
           "altura_libre_m": {
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Altura Libre M"
+            "title": "Altura Libre M",
+            "description": "La altura libre efectiva: el ajuste de la zona o la del nivel (entrepiso − espesor)."
           },
           "espesor_m": {
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Espesor M"
+            "title": "Espesor M",
+            "description": "El espesor efectivo: el ajuste de la zona o el del nivel."
+          },
+          "ajusta_cota_piso": {
+            "type": "boolean",
+            "title": "Ajusta Cota Piso",
+            "description": "La cota del piso es ajuste propio de la zona (desnivel); `false` = hereda la del nivel."
+          },
+          "ajusta_altura_libre": {
+            "type": "boolean",
+            "title": "Ajusta Altura Libre",
+            "description": "La altura libre es ajuste propio de la zona; `false` = hereda la del nivel."
+          },
+          "ajusta_espesor": {
+            "type": "boolean",
+            "title": "Ajusta Espesor",
+            "description": "El espesor es ajuste propio de la zona; `false` = hereda el del nivel."
           },
           "tipo_de_losa": {
             "type": "string",
@@ -83672,11 +83697,15 @@
         "required": [
           "id",
           "plano_id",
+          "nivel_de_obra_id",
           "nombre",
           "nivel",
           "cota_piso_m",
           "altura_libre_m",
           "espesor_m",
+          "ajusta_cota_piso",
+          "ajusta_altura_libre",
+          "ajusta_espesor",
           "tipo_de_losa",
           "uso_de_losa",
           "cota_inferior_m",
@@ -83694,34 +83723,25 @@
             "maxLength": 60,
             "minLength": 1,
             "title": "Nombre",
-            "description": "Nombre de la zona (único en el plano), p. ej. «Entrepiso 3.00»."
+            "description": "Nombre de la zona (único en el nivel), p. ej. «Entrepiso 3.00»."
           },
-          "nivel": {
+          "cota_piso_m": {
             "anyOf": [
               {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": -30.0
+              },
+              {
                 "type": "string",
-                "maxLength": 40
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Nivel",
-            "description": "La planta o nivel al que pertenece (texto libre)."
-          },
-          "cota_piso_m": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              }
-            ],
             "title": "Cota Piso M",
-            "description": "Cota del piso terminado de la zona; el piso terminado de PB = 0.",
-            "default": "0"
+            "description": "Ajuste de la cota del piso terminado de la zona (PB = 0); `null` = la del nivel."
           },
           "altura_libre_m": {
             "anyOf": [
@@ -83733,10 +83753,13 @@
               {
                 "type": "string",
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Altura Libre M",
-            "description": "Del piso terminado al nivel BAJO de la losa: la altura que toma el muro."
+            "description": "Ajuste de la altura libre (del piso terminado al nivel BAJO de la losa, la que toma el muro); `null` = la del nivel (entrepiso − espesor)."
           },
           "espesor_m": {
             "anyOf": [
@@ -83748,10 +83771,13 @@
               {
                 "type": "string",
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Espesor M",
-            "description": "Espesor de la losa (la cota que sigue a la altura libre)."
+            "description": "Ajuste del espesor de la losa; `null` = el del nivel."
           },
           "tipo_de_losa": {
             "anyOf": [
@@ -83784,16 +83810,15 @@
               }
             ],
             "title": "Uso De Losa",
-            "description": "Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, entrepiso)."
+            "description": "Matriz de la losa (fase 2): entrepiso, azotea o cimentación, elige el concreto. Sin él, la zona conserva el suyo (al crearla, el que corresponde al tipo de su nivel)."
           }
         },
         "type": "object",
         "required": [
-          "nombre",
-          "altura_libre_m",
-          "espesor_m"
+          "nombre"
         ],
-        "title": "ZonaDeLosaPeticion"
+        "title": "ZonaDeLosaPeticion",
+        "description": "La zona es una subdivisión del nivel de su hoja (fase 1.2): hereda sus cotas y las tres de aquí son **ajustes** (`null` = la del nivel)."
       },
       "ZonaDelCimiento": {
         "properties": {
@@ -83933,6 +83958,19 @@
             "format": "uuid",
             "title": "Plano Id"
           },
+          "nivel_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel De Obra Id",
+            "description": "El nivel de la hoja; sin él no se pueden crear zonas (la zona es subdivisión del nivel)."
+          },
           "escala_definida": {
             "type": "boolean",
             "title": "Escala Definida",
@@ -83956,6 +83994,7 @@
         "type": "object",
         "required": [
           "plano_id",
+          "nivel_de_obra_id",
           "escala_definida",
           "zonas",
           "puntos_de_nivel"

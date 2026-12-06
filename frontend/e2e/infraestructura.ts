@@ -199,6 +199,8 @@ export async function llamarApi<T = unknown>(
   ruta: string,
   cuerpo?: unknown,
 ): Promise<T> {
+  const zonaDe = /^\/planos\/([^/]+)\/zonas-de-losa$/.exec(ruta);
+  if (metodo === 'POST' && zonaDe) await darNivelAlPlano(request, zonaDe[1]!);
   const respuesta = await solicitarApi(request, rol, metodo, ruta, cuerpo);
   expect(
     respuesta.ok(),
@@ -211,8 +213,33 @@ export async function llamarApi<T = unknown>(
   // (1 unidad de plano = 1 m), así sus cantidades siguen siendo las de siempre. Para probar el gate, `crearPlanoSinEscala`.
   if (metodo === 'POST' && /^\/obras\/[^/]+\/planos$/.test(ruta) && (resultado as { id?: string } | undefined)?.id) {
     await calibrarUnoAUno(request, (resultado as { id: string }).id);
+    obraDelPlano.set((resultado as { id: string }).id, ruta.split('/')[2]!);
   }
   return resultado;
+}
+
+/** La obra de cada plano que armó este proceso: la hoja se entera de su nivel al crear su primera zona. */
+const obraDelPlano = new Map<string, string>();
+
+/**
+ * Fase 1.2: la zona de losa es una subdivisión del nivel y no se crea en una hoja sin nivel. Los planos que arman los specs nacen en la planta baja de su obra
+ * (cota 0, sin entrepiso ni espesor: el nivel no aporta altura y cada zona trae la suya), así sus cantidades siguen siendo las de siempre. Si la obra ya tiene
+ * su planta baja no se toca. Para probar «hoja sin nivel», `crearPlanoSinEscala` o quitar el nivel de la hoja.
+ */
+export async function darNivelAlPlano(request: APIRequestContext, planoId: string): Promise<void> {
+  const obraId = obraDelPlano.get(planoId);
+  if (!obraId) return; // un plano que no armó este proceso (p. ej. por la interfaz) ya trae su nivel o el spec lo asigna
+  const ya = await llamarApi<{ nivel_de_obra_id: string | null }>(request, 'control', 'GET', `/planos/${planoId}/zonas-de-losa`);
+  if (ya.nivel_de_obra_id) return;
+  const catalogo = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/niveles');
+  const pb = catalogo.find((n) => n.clave === 'PB');
+  if (!pb) return;
+  const de_la_obra = await llamarApi<{ niveles: { nivel_id: string; id: string }[] }>(request, 'control', 'GET', `/obras/${obraId}/niveles`);
+  let nivel = de_la_obra.niveles.find((n) => n.nivel_id === pb.id);
+  if (!nivel) {
+    nivel = await llamarApi<{ nivel_id: string; id: string }>(request, 'control', 'PUT', `/obras/${obraId}/niveles/${pb.id}`, { tipo: 'planta', cota_piso_m: '0' });
+  }
+  await llamarApi(request, 'control', 'PUT', `/planos/${planoId}/nivel`, { nivel_de_obra_id: nivel.id });
 }
 
 /** Calibra un plano 1:1: dos puntos a una unidad de plano de distancia valen un metro. */
@@ -225,7 +252,9 @@ export async function calibrarUnoAUno(request: APIRequestContext, planoId: strin
 export async function crearPlanoSinEscala(request: APIRequestContext, obraId: string, cuerpo: { nombre: string; archivo_url: string; version?: number }): Promise<{ id: string }> {
   const respuesta = await solicitarApi(request, 'control', 'POST', `/obras/${obraId}/planos`, cuerpo);
   expect(respuesta.ok(), `POST plano sin escala: ${respuesta.status()} ${await respuesta.text()}`).toBeTruthy();
-  return (await respuesta.json()) as { id: string };
+  const plano = (await respuesta.json()) as { id: string };
+  obraDelPlano.set(plano.id, obraId);
+  return plano;
 }
 
 /** Id de la actividad de un concepto en una obra, por sus claves (las de la semilla). */

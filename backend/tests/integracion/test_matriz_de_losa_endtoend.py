@@ -17,7 +17,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    nivel_de_la_hoja,
+    quitar_escala,
+)
 
 API = "/api/v1"
 CUARTO = "POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))"  # 24 m²
@@ -71,6 +76,7 @@ async def _trazo(c: httpx.AsyncClient, plano: str, wkt: str) -> str:
 async def _zona_con_losas(c: httpx.AsyncClient, esc: Escenario, **zona: str) -> tuple[str, dict]:
     """Un plano con una zona de 3.00 m de altura libre y 12 cm, con su cuarto de 24 m² y una subzona de 8 m² de 20 cm."""
     plano = (await c.post(f"{API}/obras/{esc.obra_id}/planos", json={"nombre": "PB", "archivo_url": "e2e/pb.pdf"})).json()["id"]
+    await nivel_de_la_hoja(plano)
     r = await c.post(f"{API}/planos/{plano}/zonas-de-losa", json={"nombre": "Entrepiso 3.00", "altura_libre_m": "3.00", "espesor_m": "0.12", **zona})
     assert r.status_code == 201, r.text
     z = r.json()

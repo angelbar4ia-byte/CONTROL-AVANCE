@@ -6,7 +6,7 @@
 --   2. Costos lee los cimientos pero no escribe, ni cambia, ni borra ninguno.
 --   3. Otra organización no los ve, no los cambia y no escribe uno a nombre de la primera.
 --   4. Se validan el elemento, las cotas y las caras; una línea mide un solo cimiento.
---   5. Borrar la línea se lleva su cimiento; borrar el punto de nivel o el espacio no; borrar la zona se lleva sus cimientos.
+--   5. Borrar la línea se lleva su cimiento; borrar el punto de nivel o el espacio no; borrar la zona los deja sin zona (no los borra).
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_cimiento_de_zona.sql
 -- ============================================================
 
@@ -36,8 +36,14 @@ insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geomet
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 2, 10 2)', 0)),
   ('a8000000-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('POINT(1 1)', 0));
-insert into losa_zona (id, org_id, plano_id, nombre, altura_libre_m, espesor_m, uso_de_losa) values
-  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 'Cimentación', 0.50, 0.14, 'cimentacion');
+-- Fase 1.2 (0159): la zona de losa cuelga del nivel de obra de su hoja; cada hoja de la prueba recibe su nivel.
+insert into nivel (id, org_id, clave, descripcion, orden)
+  select md5('nv:' || id::text)::uuid, org_id, 'NV-' || left(id::text, 8), 'Nivel de prueba', 0 from plano;
+insert into nivel_de_obra (id, org_id, obra_id, nivel_id, tipo)
+  select md5('n:' || id::text)::uuid, org_id, obra_id, md5('nv:' || id::text)::uuid, 'planta' from plano;
+update plano set nivel_de_obra_id = md5('n:' || id::text)::uuid;
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m, uso_de_losa) values
+  ('a9000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', md5('n:' || 'a7000000-0000-0000-0000-000000000001')::uuid, 'Cimentación', 0.50, 0.14, 'cimentacion');
 
 insert into espacio (id, org_id, obra_id, nombre, tipo) values
   ('ac000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'Cimiento norte', 'otro');
@@ -162,6 +168,7 @@ select pg_temp.esperar('Borrar el espacio deja el cimiento sin espacio', count(*
 delete from trazo where id = 'a8000000-0000-0000-0000-000000000004';
 select pg_temp.esperar('Borrar la línea se lleva su cimiento', count(*), 1) from cimiento_zona where org_id = '11111111-1111-1111-1111-111111111111';
 delete from losa_zona where id = 'a9000000-0000-0000-0000-000000000001';
-select pg_temp.esperar('Borrar la zona se lleva sus cimientos', count(*), 0) from cimiento_zona where org_id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.esperar('Borrar la zona deja sus elementos de cimiento_zona sin zona y con su nivel: no se borran (0159)', count(*) filter (where zona_id is null and nivel_de_obra_id is not null), count(*)) from cimiento_zona where org_id = '11111111-1111-1111-1111-111111111111';
+select pg_temp.esperar('Borrar la zona no borra los elementos de cimiento_zona (0159)', (count(*) > 0)::int::bigint, 1) from cimiento_zona where org_id = '11111111-1111-1111-1111-111111111111';
 
 rollback;

@@ -1875,7 +1875,7 @@ class RepositorioMatricesSQL:
                 text("select id, prototipo_nodo_id, nivel_id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)}
             )
         ).all()
-        reparto = repartir_aportes(aportes, partidas_de_espacio).con_actividades({UUID(str(n)) for _, n, _ in actividades if n is not None})
+        reparto = repartir_aportes(aportes, partidas_de_espacio, {UUID(str(n)) for _, n, _ in actividades if n is not None})
         medido = await self._lo_medido(obra_id)
         arboles = await self._arboles_de(actividades)
         # Lo que no trae nivel, espacio ni partida solo se escribe si el concepto tiene UNA actividad que pueda recibirlo (H1: no se repite en cada una).
@@ -1957,13 +1957,14 @@ class RepositorioMatricesSQL:
         return candidatas
 
     async def avisos_de_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> list[AvisoDeToma]:
-        """Los aportes que `aplicar_aportes` NO escribe por ambiguos (sin nivel, espacio ni partida y con varias actividades candidatas), como avisos."""
+        """Los aportes que `aplicar_aportes` NO escribe por ambiguos (sin nivel, espacio ni partida ubicable —una partida sin actividades no lo es— y con varias actividades candidatas), como avisos."""
         actividades = (
-            await self._sesion.execute(text("select id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)})
+            await self._sesion.execute(text("select id, prototipo_nodo_id from actividad where obra_id = :o and concepto_id is not null"), {"o": str(obra_id)})
         ).all()
-        reparto = repartir_aportes(aportes, partidas_de_espacio)
+        con_actividad = {UUID(str(n)) for _, n in actividades if n is not None}
+        reparto = repartir_aportes(aportes, partidas_de_espacio, con_actividad)
         candidatas = await self._candidatas(obra_id, reparto, await self._arboles_de(actividades))
-        return avisos_de_tomas_ambiguas(aportes, partidas_de_espacio, candidatas)
+        return avisos_de_tomas_ambiguas(aportes, partidas_de_espacio, candidatas, con_actividad)
 
     async def _lo_medido(self, obra_id: UUID) -> LoMedido:
         """R1: las actividades y matrices de la obra que ya miden con enlaces vigentes (una consulta para toda la obra)."""

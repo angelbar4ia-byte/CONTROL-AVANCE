@@ -142,6 +142,39 @@ async def quitar_escala(plano_id: uuid.UUID | str) -> None:
         await engine.dispose()
 
 
+async def nivel_de_la_hoja(
+    plano_id: uuid.UUID | str, *, tipo: str = "planta", cota_piso_m: str | None = "0", altura_entrepiso_m: str | None = None, espesor_losa_m: str | None = None,
+) -> str:
+    """Le da a la hoja su nivel de obra (la zona de losa es subdivisión del nivel, fase 1.2) y devuelve el id del `nivel_de_obra`. Si la hoja ya tiene uno, lo devuelve.
+
+    Arma el nivel del catálogo y el nivel de obra con el rol admin, como `quitar_escala`: las pruebas de zonas, elementos y cantidades necesitan un nivel y no son
+    las que prueban cómo se da de alta (eso lo hace `test_niveles_de_obra_endtoend`). Sin cotas de entrepiso ni espesor el nivel no aporta altura: la zona trae la suya."""
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with engine.begin() as conn:
+            fila = (await conn.execute(text("select org_id, obra_id, nivel_de_obra_id from plano where id = :p"), {"p": str(plano_id)})).one()
+            if fila.nivel_de_obra_id is not None:
+                return str(fila.nivel_de_obra_id)
+            nivel = uuid.uuid4()
+            await conn.execute(
+                text("insert into nivel (id, org_id, clave, descripcion, orden) values (:i, :o, :k, :k, 0)"),
+                {"i": str(nivel), "o": str(fila.org_id), "k": f"NIV-{nivel.hex[:10]}"},
+            )
+            nuevo = (
+                await conn.execute(
+                    text(
+                        "insert into nivel_de_obra (org_id, obra_id, nivel_id, tipo, cota_piso_m, altura_entrepiso_m, espesor_losa_m) "
+                        "values (:o, :b, :n, :t, :c, :a, :e) returning id"
+                    ),
+                    {"o": str(fila.org_id), "b": str(fila.obra_id), "n": str(nivel), "t": tipo, "c": cota_piso_m, "a": altura_entrepiso_m, "e": espesor_losa_m},
+                )
+            ).scalar_one()
+            await conn.execute(text("update plano set nivel_de_obra_id = :n where id = :p"), {"n": str(nuevo), "p": str(plano_id)})
+            return str(nuevo)
+    finally:
+        await engine.dispose()
+
+
 @dataclass(frozen=True, slots=True)
 class Escenario:
     """Datos mínimos de una obra con una actividad, listos para probar."""

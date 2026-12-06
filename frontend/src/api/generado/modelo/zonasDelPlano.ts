@@ -5,11 +5,14 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { ZonasDelPlanoNivelDeObraId } from "./zonasDelPlanoNivelDeObraId";
 import type { ZonaDeLosa } from "./zonaDeLosa";
 import type { PuntoDeNivelDelPlano } from "./puntoDeNivelDelPlano";
 
 export interface ZonasDelPlano {
   plano_id: string;
+  /** El nivel de la hoja; sin él no se pueden crear zonas (la zona es subdivisión del nivel). */
+  nivel_de_obra_id: ZonasDelPlanoNivelDeObraId;
   /** Sin escala calibrada se toma 1 unidad de plano = 1 m (como las uniones de muro). */
   escala_definida: boolean;
   zonas: ZonaDeLosa[];

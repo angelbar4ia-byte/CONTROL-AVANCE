@@ -122,7 +122,10 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
       await cambiarZona.mutateAsync({
         zonaId: zona.id,
         data: {
-          nombre: zona.nombre, nivel: zona.nivel, cota_piso_m: zona.cota_piso_m, altura_libre_m: zona.altura_libre_m, espesor_m: zona.espesor_m,
+          nombre: zona.nombre,
+          cota_piso_m: zona.ajusta_cota_piso ? zona.cota_piso_m : null,
+          altura_libre_m: zona.ajusta_altura_libre ? zona.altura_libre_m : null,
+          espesor_m: zona.ajusta_espesor ? zona.espesor_m : null,
           tipo_de_losa: cambio.tipo_de_losa ?? zona.tipo_de_losa, uso_de_losa: cambio.uso_de_losa ?? zona.uso_de_losa,
         },
       });

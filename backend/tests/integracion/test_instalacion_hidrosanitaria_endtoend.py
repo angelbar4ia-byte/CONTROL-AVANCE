@@ -14,7 +14,7 @@ from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     calcular_recorrido,
     tubo_de_salida,
 )
-from tests.integracion.conftest import Escenario, quitar_escala
+from tests.integracion.conftest import Escenario, nivel_de_la_hoja, quitar_escala
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -183,6 +183,7 @@ async def test_una_salida_alimenta_a_un_solo_recorrido_y_una_zona_no_conecta_sal
     plano, z = await _zona(control, escenario)
     _, z2 = await _zona(control, escenario)
     ajena_plano = (await control.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "Otro", "archivo_url": "e2e/o2.pdf"})).json()["id"]
+    await nivel_de_la_hoja(ajena_plano)
     z3 = (await control.post(f"{API}/planos/{ajena_plano}/zonas-de-losa", json={"nombre": "PA", "altura_libre_m": "0.50", "espesor_m": "0.14", "uso_de_losa": "entrepiso"})).json()
     s = await _salida(control, z["id"], plano, "SAL-HID", "tarja")
     otra = await _salida(control, z3["id"], ajena_plano, "SAL-HID", "tarja")

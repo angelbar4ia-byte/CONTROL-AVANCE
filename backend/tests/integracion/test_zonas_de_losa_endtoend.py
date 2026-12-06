@@ -17,7 +17,7 @@ import pytest
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import Escenario, quitar_escala
+from tests.integracion.conftest import Escenario, nivel_de_la_hoja, quitar_escala
 
 CUARTO_3 = "POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))"
 CUARTO_4 = "POLYGON((6 -4, 12 -4, 12 0, 6 0, 6 -4))"
@@ -55,6 +55,7 @@ async def _trazo(c: httpx.AsyncClient, plano: str, wkt: str) -> str:
 
 
 async def _zona(c: httpx.AsyncClient, plano: str, nombre: str, altura: str, espesor: str = "0.12", **extra: str) -> dict:
+    await nivel_de_la_hoja(plano)
     r = await c.post(f"/api/v1/planos/{plano}/zonas-de-losa", json={"nombre": nombre, "altura_libre_m": altura, "espesor_m": espesor, **extra})
     assert r.status_code == 201, r.text
     return r.json()
@@ -62,8 +63,8 @@ async def _zona(c: httpx.AsyncClient, plano: str, nombre: str, altura: str, espe
 
 async def _dos_cuartos(c: httpx.AsyncClient, esc: Escenario) -> tuple[str, dict, dict, str, str]:
     plano = await _plano(c, esc)
-    z3 = await _zona(c, plano, "Entrepiso 3.00", "3.00", nivel="planta baja")
-    z4 = await _zona(c, plano, "Entrepiso 4.20", "4.20", "0.20", nivel="planta baja")
+    z3 = await _zona(c, plano, "Entrepiso 3.00", "3.00")
+    z4 = await _zona(c, plano, "Entrepiso 4.20", "4.20", "0.20")
     l3, l4 = await _trazo(c, plano, CUARTO_3), await _trazo(c, plano, CUARTO_4)
     assert (await c.put(f"/api/v1/trazos/{l3}/losa", json={"zona_id": z3["id"]})).status_code == 200
     assert (await c.put(f"/api/v1/trazos/{l4}/losa", json={"zona_id": z4["id"]})).status_code == 200
@@ -100,6 +101,7 @@ async def test_control_crea_zonas_con_sus_cotas_y_las_lista_con_sus_losas(escena
 async def test_solo_control_de_obra_escribe_los_demas_leen(escenario: Escenario, control: httpx.AsyncClient, residente: httpx.AsyncClient) -> None:
     plano, z3, _, l3, _ = await _dos_cuartos(control, escenario)
     peticion = {"nombre": "Otra", "altura_libre_m": "3", "espesor_m": "0.1"}
+    await nivel_de_la_hoja(plano)
     assert (await residente.post(f"/api/v1/planos/{plano}/zonas-de-losa", json=peticion)).status_code == 403
     assert (await residente.put(f"/api/v1/zonas-de-losa/{z3['id']}", json=peticion)).status_code == 403
     assert (await residente.delete(f"/api/v1/zonas-de-losa/{z3['id']}")).status_code == 403
@@ -113,8 +115,10 @@ async def test_validaciones_de_zonas_losas_y_puntos(escenario: Escenario, contro
     plano, z3, _, l3, _ = await _dos_cuartos(control, escenario)
     base = {"nombre": "X", "altura_libre_m": "3", "espesor_m": "0.1"}
     for mal in ({"altura_libre_m": "0"}, {"espesor_m": "0"}, {"altura_libre_m": "31"}, {"nombre": " "}, {"cota_piso_m": "500"}):
+        await nivel_de_la_hoja(plano)
         assert (await control.post(f"/api/v1/planos/{plano}/zonas-de-losa", json={**base, **mal})).status_code == 422
     # Nombre repetido en el plano (sin importar mayúsculas ni espacios).
+    await nivel_de_la_hoja(plano)
     r = await control.post(f"/api/v1/planos/{plano}/zonas-de-losa", json={**base, "nombre": " ENTREPISO 3.00 "})
     assert r.status_code == 422 and "Ya hay una zona" in r.text
     # Un muro (línea) no es losa; un polígono no es un punto de nivel; un punto sí.
