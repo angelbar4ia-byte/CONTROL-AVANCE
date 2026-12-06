@@ -236,3 +236,16 @@ async def test_dos_autorizaciones_de_capitulos_distintos_no_se_estorban(
     finally:
         await asyncio.gather(c1.aclose(), c2.aclose())
     assert (r1.json()["clave_definitiva"], r2.json()["clave_definitiva"]) == ("BAP-00001", "EST-00001")
+
+
+async def test_una_clave_tecleada_no_sugiere_capitulo_y_hay_que_elegirlo(
+    control: httpx.AsyncClient, costos: httpx.AsyncClient, escenario: Escenario
+) -> None:
+    await _unidades(escenario)
+    [pid] = (await _proponer(costos, clave_provisional="FIR-ESPECIAL")).json()["creadas"]
+    [p] = [x for x in (await control.get(f"{PROP}/bandeja")).json() if x["id"] == pid]
+    assert p["prefijo"] is None  # «FIR» lo tecleó quien propone: no es un capítulo del catálogo
+    sin = await control.post(f"{PROP}/{pid}/autorizar")
+    assert sin.status_code == 422 and "capítulo" in sin.text
+    ok = await control.post(f"{PROP}/{pid}/autorizar", json={"prefijo": "ALB"})
+    assert ok.json()["clave_definitiva"] == "ALB-00001"

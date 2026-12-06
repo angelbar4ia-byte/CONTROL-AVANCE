@@ -32,6 +32,7 @@ from obractrl.domain.cuantificacion.autorizacion_de_elementos import (
 from obractrl.domain.cuantificacion.conceptos_nuevos import (
     ErrorDeConceptoNuevo,
     capitulos_disponibles,
+    es_provisional,
     normalizar_clave_provisional,
     normalizar_prefijo,
     prefijo_sugerido,
@@ -102,7 +103,8 @@ class FlujoDeConceptosNuevos:
                 if vigentes:
                     omitidas.append(clave)
                     continue
-                prefijo = p.get("prefijo") or (prefijo_sugerido(clave) if p["clase"] == "concepto_nuevo" else None)
+                sugerido = prefijo_sugerido(clave) if p["clase"] == "concepto_nuevo" and not p.get("sin_sugerencia") else None
+                prefijo = p.get("prefijo") or sugerido
                 creadas.append(
                     await self._propuestas.registrar(
                         elemento_clave=p["elemento_clave"], concepto_clave=clave, clase=p["clase"], resumen=p["resumen"], detalle=p["detalle"],
@@ -137,6 +139,8 @@ class FlujoDeConceptosNuevos:
                     "resumen": f"Concepto nuevo {clave} (clave provisional): {limpia}, por {unidad}, sin precio ni destajo",
                     "detalle": {"descripcion": limpia, "unidad": unidad.strip(), "clave_provisional": True},
                     "prefijo": prefijo,
+                    # La clave la tecleó quien propone: su prefijo no dice a qué capítulo del catálogo va; solo vale el que se elija.
+                    "sin_sugerencia": clave_provisional is not None and not es_provisional(clave),
                 }
             ],
             usuario_id=usuario_id, rol=rol,
@@ -207,7 +211,7 @@ class FlujoDeConceptosNuevos:
     async def _dar_de_alta(self, p: dict[str, Any], *, usuario_id: UUID, rol: str, prefijo: str | None) -> dict[str, Any]:
         if self._conceptos is None or self._unidades is None:
             raise ErrorDeConceptoNuevo("Este caso de uso no puede dar de alta conceptos en el catálogo.")
-        capitulo = prefijo or (normalizar_prefijo(p["prefijo"]) if p.get("prefijo") else None) or _sugerido(p)
+        capitulo = prefijo or (normalizar_prefijo(p["prefijo"]) if p.get("prefijo") else None)
         if capitulo is None:
             raise ErrorDeConceptoNuevo(f"Elige el capítulo del catálogo donde se da de alta {p['concepto_clave']} (EST, BAP, ALB…).")
         detalle = dict(p.get("detalle") or {})
@@ -255,6 +259,3 @@ class FlujoDeConceptosNuevos:
                 await self._elementos.quitar_filas_propuestas(p["concepto_clave"])
             await self._uow.commit()
 
-
-def _sugerido(p: dict[str, Any]) -> str | None:
-    return prefijo_sugerido(p["concepto_clave"])

@@ -40,7 +40,11 @@ export function BandejaDeAutorizacion({ rol }: Props) {
   const recargar = () => queryClient.invalidateQueries();
   const fallo = (e: unknown, texto: string) => setAviso(e instanceof Error ? e.message : texto);
 
-  const prefijoDe = (p: PropuestaDeEstructura) => capituloElegido[p.id] ?? p.prefijo ?? '';
+  const hayCapitulo = (prefijo: string) => (capitulos.data ?? []).some((c) => c.prefijo === prefijo);
+  const prefijoDe = (p: PropuestaDeEstructura) => {
+    const propio = capituloElegido[p.id] ?? p.prefijo ?? '';
+    return hayCapitulo(propio) ? propio : '';
+  };
   const claveQueRecibiria = (p: PropuestaDeEstructura) => (capitulos.data ?? []).find((c) => c.prefijo === prefijoDe(p))?.siguiente_clave;
 
   return (
