@@ -112,7 +112,7 @@ class ColocarElementosDeMuro(GestionarVanos):
             area_m2=self._area[2],
             sembrados=await self._sembrados(trazo_id, plantilla),
             vanos=vanos,
-            apoyos_m=apoyos,
+            apoyos=apoyos,
         )
         return plantilla, contexto, colocacion, catalogo
 
@@ -293,7 +293,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         try:
             return colocar_plantilla(
                 elementos, largo_m=largo, altura_m=altura, anchos_m=self._anchos(elementos, catalogo), separacion_m=separacion, area_m2=area_m2,
-                sembrados=sembrados, vanos=aberturas, apoyos_m=apoyos,
+                sembrados=sembrados, vanos=aberturas, apoyos=apoyos,
             )
         except ErrorDeCuantificacion:
             return None

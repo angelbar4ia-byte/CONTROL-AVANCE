@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · Paramétrico: drivers (migración 0134, Ola 4B; el enlace de ranuras se retiró en la 0158)
+-- ObraCtrl · Paramétrico: drivers (migración 0134, Ola 4B; el enlace de ranuras se retiró en la 0160)
 --
 -- Lo que se prueba:
 --   1. Control de obra escribe drivers (globales y de obra); Costos solo los PROPONE (0141: no escribe `driver_valor`); el
@@ -7,7 +7,7 @@
 --   2. Un residente no ve los ajustes de la obra de otro; otra organización no ve nada ni escribe a nombre de la primera.
 --   3. Un solo global por driver, un solo ajuste por obra y driver, y la forma de cada nivel (global con modo, obra sin modo).
 --   4. `app.driver_numerico`: fijo ignora el ajuste de obra; ajustable lo usa; sin fila vale el valor de partida.
---   5. La tabla `enlace_ranura` ya no existe (0158).
+--   5. La tabla `enlace_ranura` ya no existe (0160).
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_parametrico.sql
 -- ============================================================
 
@@ -170,7 +170,7 @@ select pg_temp.esperar_valor('sin fila vale el valor de partida', app.driver_num
 delete from driver_valor where nivel = 'obra' and obra_id = 'a3000000-0000-0000-0000-000000000001' and clave = 'altura_estandar';
 select pg_temp.esperar_valor('quitado el ajuste, vale el global', app.driver_numerico('a3000000-0000-0000-0000-000000000001', 'altura_estandar', 3), 3.2);
 
--- 5 · El enlace de ranuras se retiró (0158): el concepto vive en el elemento, ya no hay un enlace por obra que mande sobre él
+-- 5 · El enlace de ranuras se retiró (0160): el concepto vive en el elemento, ya no hay un enlace por obra que mande sobre él
 select pg_temp.esperar('La tabla enlace_ranura ya no existe (el concepto vive en el elemento)', count(*), 0) from pg_tables where schemaname = 'public' and tablename = 'enlace_ranura';
 
 rollback;

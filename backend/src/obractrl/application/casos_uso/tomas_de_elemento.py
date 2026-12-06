@@ -263,7 +263,7 @@ class SincronizarTomas:
                     elementos, largo_m=largo, altura_m=altura,
                     anchos_m={str(e["ref"]): ancho_de_castillo(catalogo[str(e["ref"])]) for e in f["elementos"] or [] if e.get("clase") == "castillo" and str(e.get("ref")) in catalogo},
                     separacion_m=separacion.valor if separacion is not None else None, area_m2=neta,
-                    sembrados=sembrados_por_tipo(vanos_guardados, f["elementos"] or []), vanos=aberturas, apoyos_m=apoyos,
+                    sembrados=sembrados_por_tipo(vanos_guardados, f["elementos"] or []), vanos=aberturas, apoyos=apoyos,
                 )
             except ErrorDeCuantificacion:
                 continue

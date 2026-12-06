@@ -1,4 +1,4 @@
--- Revierte la 0158 en forma: vuelve `enlace_ranura` (vacía: los enlaces de ejemplo borrados no regresan) y las cadenas CE-1 y CE-2 a «cerramiento».
+-- Revierte la 0160 en forma: vuelve `enlace_ranura` (vacía: los enlaces de ejemplo borrados no regresan) y las cadenas CE-1 y CE-2 a «cerramiento».
 -- Las plantillas de muro reescritas no se restauran (no hay forma de distinguir lo que traían de lo que se capturó después).
 create table if not exists enlace_ranura (
   id          uuid primary key default gen_random_uuid(),

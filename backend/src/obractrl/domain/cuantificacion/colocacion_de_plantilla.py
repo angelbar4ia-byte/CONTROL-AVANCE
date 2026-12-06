@@ -31,6 +31,7 @@ from obractrl.domain.cuantificacion.cadenas_del_muro import (
     ALTURA_DE_LA_CADENA_INTERMEDIA_M,
     POSICION_INTERMEDIA,
     POSICION_SOBRE_VANO,
+    ApoyoDeMuro,
     VanoDeMuro,
     tramos_sobre_vano,
 )
@@ -236,7 +237,7 @@ def colocar_plantilla(
     area_m2: Decimal | None = None,
     sembrados: Mapping[str, Decimal] | None = None,
     vanos: Sequence[VanoDeMuro] | None = None,
-    apoyos_m: Sequence[Decimal] | None = None,
+    apoyos: Sequence[ApoyoDeMuro] | None = None,
 ) -> Colocacion:
     """Lo que la plantilla coloca en un muro de este largo y esta altura.
 
@@ -252,7 +253,7 @@ def colocar_plantilla(
     `sembrados` son las piezas de castillo ya sembradas a mano en el muro, por tipo K (`ref`). Un castillo **estimado** las descuenta de lo
     que estima (mínimo 0) para que no se cuenten dos veces; si dos líneas estiman el mismo K, el descuento se reparte en orden. Nada se borra.
 
-    `vanos` son las aberturas del muro y `apoyos_m` los centros de los castillos que ya están colocados en él (`cadenas_del_muro.vanos_de_muro`): con ellos la
+    `vanos` son las aberturas del muro y `apoyos` los castillos (centro y ancho) que ya están colocados en él (`cadenas_del_muro.vanos_de_muro`): con ellos la
     cadena **intermedia** cuenta solo lo que no cubre la cadena **sobre vano** (CE2), que llega hasta los castillos que apoyan cada vano de más de 2.00 m
     (D-659 §15). Sin `vanos` (`None`) las cadenas cuentan el largo del muro, como siempre. Los castillos de la plantilla, estimados o ubicados, también son apoyos.
     """
@@ -262,7 +263,7 @@ def colocar_plantilla(
     if altura_m <= 0:
         raise ErrorDeColocacion("La altura del muro debe ser mayor que cero.")
     salida = Colocacion(largo_m=largo_m, altura_m=altura_m)
-    apoyos: list[Decimal] = list(apoyos_m or [])
+    apoyos_todos: list[ApoyoDeMuro] = list(apoyos or [])
     for e in elementos:
         clase = str(e.get("clase") or "")
         uid, ref = str(e.get("uid") or e.get("ref") or ""), str(e.get("ref") or "")
@@ -285,7 +286,7 @@ def colocar_plantilla(
                 exactas = estimadas - sembradas
             n = math.ceil(exactas)
             posiciones = tuple(posiciones_de_castillos(largo_m, n, ancho)) if ubicado and ancho is not None else ()
-            apoyos.extend(_apoyos_de_castillo(largo_m, n if ubicado else math.ceil(estimadas), ancho, posiciones))
+            apoyos_todos.extend(_apoyos_de_castillo(largo_m, n if ubicado else math.ceil(estimadas), ancho, posiciones))
             salida.instancias.append(
                 Instancia(
                     uid=uid, ref=ref, clase="castillo", modo=str(e.get("modo") or "") or None, piezas=n, alto_m=alto, ancho_m=ancho,
@@ -309,30 +310,32 @@ def colocar_plantilla(
                 Instancia(uid=uid, ref=ref, clase="cadena", modo=None, piezas=1, alto_m=None, ancho_m=None, metros=largo_m, z_m=z, posicion=posicion or None)
             )
     if vanos is not None:
-        _repartir_cadenas(salida, vanos, apoyos)
+        _repartir_cadenas(salida, vanos, apoyos_todos)
     return salida
 
 
-def _apoyos_de_castillo(largo_m: Decimal, piezas: int, ancho: Decimal | None, colocadas: tuple[Decimal, ...]) -> list[Decimal]:
+def _apoyos_de_castillo(largo_m: Decimal, piezas: int, ancho: Decimal | None, colocadas: tuple[Decimal, ...]) -> list[ApoyoDeMuro]:
     """Los centros de un castillo de la plantilla como apoyo de la CE2: donde se coloca; si solo se estima, donde lo pondría la plantilla. Sin ancho o si no
     caben, no se sabe dónde están y no se usan (la CE2 busca el siguiente castillo)."""
+    if ancho is None or ancho <= 0:
+        return []
     if colocadas:
-        return list(colocadas)
-    if ancho is None or ancho <= 0 or piezas < 1:
+        return [ApoyoDeMuro(c, ancho) for c in colocadas]
+    if piezas < 1:
         return []
     try:
-        return posiciones_de_castillos(largo_m, piezas, ancho)
+        return [ApoyoDeMuro(c, ancho) for c in posiciones_de_castillos(largo_m, piezas, ancho)]
     except ErrorDeColocacion:
         return []
 
 
-def _repartir_cadenas(salida: Colocacion, vanos: Sequence[VanoDeMuro], apoyos: Sequence[Decimal]) -> None:
+def _repartir_cadenas(salida: Colocacion, vanos: Sequence[VanoDeMuro], apoyos: Sequence[ApoyoDeMuro]) -> None:
     """Reparte el largo del muro entre la cadena intermedia (CE1) y la que va sobre los vanos de más de 2.00 m (CE2): entre las dos suman el largo."""
     intermedias = [i for i in salida.instancias if i.clase == "cadena" and i.posicion == POSICION_INTERMEDIA]
     sobre_vano = [i for i in salida.instancias if i.clase == "cadena" and i.posicion == POSICION_SOBRE_VANO]
     if not intermedias and not sobre_vano:
         return
-    cubierto = tramos_sobre_vano(largo_m=salida.largo_m, vanos=vanos, apoyos_m=apoyos)
+    cubierto = tramos_sobre_vano(largo_m=salida.largo_m, vanos=vanos, apoyos=apoyos)
     hay_vano_ancho = bool(cubierto.tramos) or cubierto.metros_sin_posicion > 0
     if hay_vano_ancho and not sobre_vano:
         salida.avisos.append(

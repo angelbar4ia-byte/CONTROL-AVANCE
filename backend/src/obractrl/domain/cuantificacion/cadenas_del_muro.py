@@ -28,6 +28,7 @@ __all__ = [
     "ANCHO_DE_VANO_CON_CADENA_PROPIA_M",
     "POSICION_INTERMEDIA",
     "POSICION_SOBRE_VANO",
+    "ApoyoDeMuro",
     "CadenaSobreVano",
     "TramoSobreVano",
     "VanoDeMuro",
@@ -59,6 +60,14 @@ class VanoDeMuro:
 
 
 @dataclass(frozen=True, slots=True)
+class ApoyoDeMuro:
+    """Un castillo que apoya la CE2: su centro y su ancho, en metros desde el inicio del muro (la cadena llega a su cara exterior)."""
+
+    centro_m: Decimal
+    ancho_m: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class TramoSobreVano:
     """Un tramo de CE2: de un castillo (o del extremo del muro) a otro, cubriendo uno o más vanos de más de 2.00 m."""
 
@@ -83,17 +92,17 @@ class CadenaSobreVano:
     avisos: list[str] = field(default_factory=list)
 
 
-def vanos_de_muro(vanos: Iterable[dict[str, object]]) -> tuple[list[VanoDeMuro], list[Decimal]]:
-    """De los vanos guardados de un muro (`vano` de la base): las aberturas y los centros de sus castillos (los apoyos de la CE2).
+def vanos_de_muro(vanos: Iterable[dict[str, object]]) -> tuple[list[VanoDeMuro], list[ApoyoDeMuro]]:
+    """De los vanos guardados de un muro (`vano` de la base): las aberturas y sus castillos con su ancho (los apoyos de la CE2).
 
     Un vano `castillo` no abre el muro: es un apoyo. Una pieza múltiple (`piezas` > 1) comparte un solo `posicion_m`, así que no se sabe dónde cae cada una."""
     aberturas: list[VanoDeMuro] = []
-    apoyos: list[Decimal] = []
+    apoyos: list[ApoyoDeMuro] = []
     for v in vanos:
         posicion = None if v.get("posicion_m") is None else Decimal(str(v["posicion_m"]))
         if v.get("tipo") in _TIPOS_QUE_NO_ABREN_EL_MURO:
             if posicion is not None:
-                apoyos.append(posicion)
+                apoyos.append(ApoyoDeMuro(posicion, Decimal(str(v.get("ancho_m") or 0))))
             continue
         aberturas.append(
             VanoDeMuro(Decimal(str(v["ancho_m"])), posicion, int(v.get("piezas") or 1), str(v.get("clave") or ""))  # type: ignore[call-overload]
@@ -113,15 +122,15 @@ def _juntar(intervalos: list[tuple[Decimal, Decimal, tuple[str, ...]]]) -> list[
     return salida
 
 
-def tramos_sobre_vano(*, largo_m: Decimal, vanos: Sequence[VanoDeMuro], apoyos_m: Iterable[Decimal]) -> CadenaSobreVano:
+def tramos_sobre_vano(*, largo_m: Decimal, vanos: Sequence[VanoDeMuro], apoyos: Iterable[ApoyoDeMuro]) -> CadenaSobreVano:
     """Los tramos de CE2 de un muro de `largo_m`: uno por cada grupo de vanos de más de 2.00 m, de castillo a castillo.
 
-    `apoyos_m` son los centros de los castillos detectados (los colocados en el plano y los que la plantilla estima o ubica), en metros desde el inicio. Para
-    cada vano el apoyo de un lado es el castillo más cercano que no lo pisa; sin castillo de ese lado, el extremo del muro (y se avisa)."""
+    `apoyos` son los castillos detectados (los colocados en el plano y los que la plantilla estima o ubica). Para cada vano el apoyo de un lado es el castillo
+    más cercano que no lo pisa, y la CE2 llega a su **cara exterior** (abraza el castillo completo); sin castillo de ese lado, el extremo del muro (y se avisa)."""
     anchos = [v for v in vanos if v.ancho_m > ANCHO_DE_VANO_CON_CADENA_PROPIA_M]
     if not anchos or largo_m <= 0:
         return CadenaSobreVano()
-    centros = sorted({a for a in apoyos_m if Decimal(0) <= a <= largo_m})
+    centros = sorted({a for a in apoyos if Decimal(0) <= a.centro_m <= largo_m}, key=lambda a: (a.centro_m, a.ancho_m))
     avisos: list[str] = []
     intervalos: list[tuple[Decimal, Decimal, tuple[str, ...]]] = []
     sin_posicion = Decimal(0)
@@ -134,8 +143,10 @@ def tramos_sobre_vano(*, largo_m: Decimal, vanos: Sequence[VanoDeMuro], apoyos_m
             )
             continue
         inicio, fin = max(Decimal(0), v.posicion_m - v.ancho_m / 2), min(largo_m, v.posicion_m + v.ancho_m / 2)
-        izquierda = max((c for c in centros if c <= inicio + _TOLERANCIA_M), default=None)
-        derecha = min((c for c in centros if c >= fin - _TOLERANCIA_M), default=None)
+        apoyo_izq = max((c for c in centros if c.centro_m <= inicio + _TOLERANCIA_M), key=lambda a: a.centro_m, default=None)
+        apoyo_der = min((c for c in centros if c.centro_m >= fin - _TOLERANCIA_M), key=lambda a: a.centro_m, default=None)
+        izquierda = None if apoyo_izq is None else max(Decimal(0), apoyo_izq.centro_m - apoyo_izq.ancho_m / 2)
+        derecha = None if apoyo_der is None else min(largo_m, apoyo_der.centro_m + apoyo_der.ancho_m / 2)
         if izquierda is None:
             izquierda = Decimal(0)
             avisos.append(f"No hay un castillo a la izquierda del {nombre}: la cadena CE2 llega hasta el inicio del muro.")

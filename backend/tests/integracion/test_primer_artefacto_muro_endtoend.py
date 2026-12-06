@@ -255,7 +255,9 @@ async def test_un_vano_de_mas_de_2_m_pasa_la_cadena_a_ce2_hasta_los_castillos_y_
     assert r.status_code == 201, r.text
     ce1, ce2 = await _medido(control, escenario, a[(1, "EST-02310")]), await _medido(control, escenario, a[(1, "EST-02320")])
     assert ce1 is not None and ce2 is not None
-    assert ce2 >= 2.4 and ce1 + ce2 == pytest.approx(10)
+    # Los castillos K-1 (cada 3 m) quedan en 0.075, 2.538, 5.000, 7.463 y 9.925; el vano de 3.80 a 6.20 se apoya en el de 2.538 y el de 7.463. La CE2 los abraza
+    # completos, de cara exterior a cara exterior (2.463 a 7.538 = 5.075 m); la CE1 toma el resto del muro (4.925 m).
+    assert ce2 == pytest.approx(5.075) and ce1 == pytest.approx(4.925)
     informe = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/colocacion")).json()
     por_ref = {e["ref"]: e for e in informe["elementos"]}
     assert [(c["clave"], Decimal(c["cantidad"])) for c in por_ref["CE-2"]["conceptos"]] == [("EST-02320", Decimal(str(ce2)))]
