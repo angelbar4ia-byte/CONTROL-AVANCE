@@ -33,10 +33,12 @@ from obractrl.domain.cuantificacion.muro_ubicacion import (
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 K1 = InfoDeElemento("K-1", "Castillo K-1", "castillo", "castillos", "muro")
-CE1 = InfoDeElemento("CE-1", "Cadena CE-1", "cadena", "cadenas", "cerramiento")
+CE1 = InfoDeElemento("CE-1", "Cadena CE-1", "cadena", "cadenas", "intermedia")
+CE2 = InfoDeElemento("CE-2", "Cadena CE-2", "cadena", "cadenas", "sobre_vano")
 CD1 = InfoDeElemento("CD-1", "Cadena CD-1", "cadena", "cadenas", "desplante")
+CEA1 = InfoDeElemento("CEA-1", "Cadena CEA-1", "cadena", "cadenas", "cerramiento_aparente")
 MURO = InfoDeElemento("EST-02010", "Muro de tabique de 14 cm", "muro")
-INFO = {e.ref: e for e in (K1, CE1, CD1, MURO)}
+INFO = {e.ref: e for e in (K1, CE1, CE2, CD1, CEA1, MURO)}
 
 PARTES = [
     {"nombre": "Media altura", "desde_m": "0", "hasta_m": "1.2", "rol": "cuerpo"},
@@ -105,7 +107,7 @@ def test_una_plantilla_con_cadena_coloca_los_castillos_y_la_confinada_los_estima
     p = normalizar_plantilla(_base(partes=PARTES), INFO)
     assert p["ubicacion"] == "fachada_a"
     assert [(e["ref"], e["clase"], e["modo"], e["posicion"]) for e in p["elementos"]] == [
-        ("K-1", "castillo", "ubicado", None), ("CE-1", "cadena", None, "cerramiento"),
+        ("K-1", "castillo", "ubicado", None), ("CE-1", "cadena", None, "intermedia"),
     ]
     assert admite_castillos_ubicados(p["elementos"]) is True
     assert all(x["cara_a"] == "exterior" and x["cara_b"] == "interior" for x in p["partes"])
@@ -123,15 +125,35 @@ def test_el_tabique_no_lleva_castillos_ni_cadenas_y_el_modo_sale_del_tipo() -> N
 
 
 def test_la_posicion_de_una_cadena_respeta_su_subcategoria() -> None:
-    ok = normalizar_plantilla(_base(elementos=[{"ref": "CD-1"}]), INFO)
+    ok = normalizar_plantilla(_base(ubicacion="barda", elementos=[{"ref": "CD-1"}]), INFO)
     assert ok["elementos"][0]["posicion"] == "desplante"
     with pytest.raises(ErrorDePlantillaDeMuro, match="desplante"):
-        normalizar_plantilla(_base(elementos=[{"ref": "CD-1", "posicion": "remate"}]), INFO)
+        normalizar_plantilla(_base(ubicacion="barda", elementos=[{"ref": "CD-1", "posicion": "remate"}]), INFO)
+
+
+def test_el_muro_de_tabique_no_lleva_cadena_de_desplante_y_la_barda_si() -> None:
+    """D-659 §15: el muro de tabique sobre la losa desplanta de la losa de cimentación; el desplante es de la barda."""
+    for ubicacion in ("interior", "fachada_a", "fachada_b"):
+        with pytest.raises(ErrorDePlantillaDeMuro, match="no lleva cadena de desplante"):
+            normalizar_plantilla(_base(ubicacion=ubicacion, elementos=[{"ref": "K-1"}, {"ref": "CD-1"}]), INFO)
+    ok = normalizar_plantilla(_base(ubicacion="barda", elementos=[{"ref": "K-1"}, {"ref": "CD-1"}, {"ref": "CEA-1"}]), INFO)
+    assert [(e["ref"], e["posicion"]) for e in ok["elementos"] if e["clase"] == "cadena"] == [("CD-1", "desplante"), ("CEA-1", "cerramiento")]
+
+
+def test_la_cadena_intermedia_va_a_230_por_defecto_y_la_altura_es_editable() -> None:
+    p = normalizar_plantilla(_base(elementos=[{"ref": "K-1"}, {"ref": "CE-1"}, {"ref": "CE-2"}]), INFO)
+    cadenas = {e["ref"]: e for e in p["elementos"] if e["clase"] == "cadena"}
+    assert (cadenas["CE-1"]["posicion"], cadenas["CE-1"]["z_m"]) == ("intermedia", "2.30")
+    assert (cadenas["CE-2"]["posicion"], cadenas["CE-2"]["z_m"]) == ("sobre_vano", "2.30")
+    editada = normalizar_plantilla(_base(elementos=[{"ref": "CE-1", "z_m": "2.1"}]), INFO)
+    assert editada["elementos"][0]["z_m"] == "2.1"
+    with pytest.raises(ErrorDePlantillaDeMuro, match="intermedia"):
+        normalizar_plantilla(_base(elementos=[{"ref": "CE-1", "posicion": "remate"}]), INFO)
 
 
 def test_la_misma_cadena_se_coloca_varias_veces_con_su_propio_uid() -> None:
-    p = normalizar_plantilla(_base(elementos=[{"ref": "CE-1"}, {"ref": "CE-1", "posicion": "remate"}]), INFO)
-    assert [e["uid"] for e in p["elementos"]] == ["CE-1", "CE-1#2"]
+    p = normalizar_plantilla(_base(elementos=[{"ref": "CEA-1"}, {"ref": "CEA-1", "posicion": "remate"}]), INFO)
+    assert [e["uid"] for e in p["elementos"]] == ["CEA-1", "CEA-1#2"]
     with pytest.raises(ErrorDePlantillaDeMuro, match="se repite"):
         normalizar_plantilla(_base(elementos=[{"uid": "a", "ref": "K-1"}, {"uid": "a", "ref": "CE-1"}]), INFO)
 

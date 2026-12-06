@@ -42,7 +42,6 @@ from obractrl.application.puertos.instalacion_electrica_de_zona import (
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion import instalacion_electrica as ele
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.escala import sin_cantidad_por_falta_de_escala
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.instalacion_electrica import (
@@ -51,6 +50,7 @@ from obractrl.domain.cuantificacion.instalacion_electrica import (
     EntradaDeSalida,
     ErrorDeInstalacionElectrica,
 )
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 
 __all__ = ["GestionarInstalacionesElectricas", "GestionarPropuestasDeInstalacionElectrica"]
 

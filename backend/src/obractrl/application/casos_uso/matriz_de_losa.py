@@ -41,7 +41,6 @@ from obractrl.domain.cuantificacion.drivers_de_elementos import (
     desperdicio_concreto_de_obra,
     receta_de_obra,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Partida
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.matriz_de_losa import (
     CAPA_DE_COMPRESION_CM,
@@ -54,6 +53,7 @@ from obractrl.domain.cuantificacion.matriz_de_losa import (
     concepto_nuevo_de_losa,
     validar_elemento_de_losa,
 )
+from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.zonas_de_losa import (
     descontar_vacios,
     exigir_zona_con_losa,

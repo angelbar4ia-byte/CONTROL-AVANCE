@@ -7,8 +7,7 @@
 --   3. Otra organización no los ve, no los cambia y no escribe a nombre de la primera.
 --   4. Validaciones: nombre y tipo y m² del espacio, nombre único por obra, reparto del muro compartido, un muro no se comparte consigo mismo,
 --      un nodo ajeno al árbol de la obra no se asigna, un nodo pertenece a un solo espacio por obra.
---   5. Borrar un espacio suelta lo asignado (muro, elemento) y se lleva sus ramas; borrar el trazo deja el espacio; la capa «espacio» del
---      enlace de ranura distingue enlaces de la misma ranura y se va con su espacio.
+--   5. Borrar un espacio suelta lo asignado (muro, elemento) y se lleva sus ramas; borrar el trazo deja el espacio.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_espacios.sql
 -- ============================================================
 
@@ -93,18 +92,6 @@ update trazo set espacio_id = 'e1000000-0000-0000-0000-000000000001', espacio_co
 select pg_temp.esperar('Un muro se comparte entre dos espacios con su reparto', count(*), 1) from trazo where espacio_reparto_pct = 40;
 update losa_elemento set espacio_id = 'e1000000-0000-0000-0000-000000000002' where id = 'ab000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('Un elemento de la losa cae en un espacio', count(*), 1) from losa_elemento where espacio_id is not null;
-insert into enlace_ranura (org_id, obra_id, ranura, concepto_id, espacio_id) values
-  ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'mamposteria:tabique_rojo', 'c1000000-0000-0000-0000-000000000001', null),
-  ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'mamposteria:tabique_rojo', 'c1000000-0000-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001');
-select pg_temp.esperar('Un enlace por capa: el general y el del espacio conviven', count(*), 2) from enlace_ranura;
-do $$
-begin
-  insert into enlace_ranura (org_id, obra_id, ranura, concepto_id, espacio_id) values
-    ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'mamposteria:tabique_rojo', 'c1000000-0000-0000-0000-000000000001', 'e1000000-0000-0000-0000-000000000001');
-  raise exception 'FALLA [dos enlaces de la misma capa y espacio]';
-exception when unique_violation then
-  raise notice 'OK  [una sola capa por ranura, obra y espacio]';
-end $$;
 
 -- 2 · Costos y el residente leen pero no escriben
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000002', 'costos');
@@ -225,7 +212,6 @@ select pg_temp.esperar('Borrar el baño suelta al elemento de la losa', count(*)
 select pg_temp.esperar('Borrar el baño deja al muro con su espacio principal', count(*), 1) from trazo where espacio_id = 'e1000000-0000-0000-0000-000000000001' and espacio_comparte_id is null;
 delete from espacio where id = 'e1000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('Borrar un espacio se lleva sus ramas', count(*), 0) from espacio_nodo;
-select pg_temp.esperar('Borrar un espacio se lleva su enlace de ranura', count(*), 1) from enlace_ranura;
 select pg_temp.esperar('Borrar un espacio deja al muro sin espacio', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000003' and espacio_id is null;
 insert into espacio (id, org_id, obra_id, nombre) values
   ('e1000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'Cochera');

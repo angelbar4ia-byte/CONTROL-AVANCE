@@ -22,11 +22,19 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.domain.cuantificacion.cadenas_del_muro import (
+    ALTURA_DE_LA_CADENA_INTERMEDIA_M,
+    POSICION_INTERMEDIA,
+    POSICION_SOBRE_VANO,
+    ApoyoDeMuro,
+    VanoDeMuro,
+    tramos_sobre_vano,
+)
 from obractrl.domain.cuantificacion.conceptos_de_elemento import (
     UBICACIONES as UBICACIONES_DE_CONCEPTO,
 )
@@ -34,17 +42,12 @@ from obractrl.domain.cuantificacion.conceptos_de_elemento import (
     ConceptoDeElemento,
     resolver,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
-    UBICACIONES as UBICACIONES_DE_RANURA,
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    Contexto as ContextoDeMedida,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
-    Contexto as ContextoDeRanura,
-)
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
-    EnlaceDeRanura,
+from obractrl.domain.cuantificacion.partidas_de_obra import (
     Partida,
     partida_en_capa,
-    resolver_ranura,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
@@ -210,6 +213,10 @@ class Instancia:
     """Castillo estimado: lo que la regla de la plantilla estima antes de descontar los castillos ya sembrados en el muro."""
     piezas_sembradas: Decimal = Decimal(0)
     """Castillo estimado: las piezas de este tipo K ya sembradas en el muro que se descontaron de las estimadas (nunca más que ellas)."""
+    posicion: str | None = None
+    """Cadena: dónde va en el muro (desplante, cerramiento, remate, intermedia o sobre_vano)."""
+    tramos_m: tuple[tuple[Decimal, Decimal], ...] = ()
+    """Cadena sobre vano: los tramos (desde, hasta, en metros desde el inicio del muro) que cubre, de castillo a castillo."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -229,6 +236,8 @@ def colocar_plantilla(
     separacion_m: Decimal | None = None,
     area_m2: Decimal | None = None,
     sembrados: Mapping[str, Decimal] | None = None,
+    vanos: Sequence[VanoDeMuro] | None = None,
+    apoyos: Sequence[ApoyoDeMuro] | None = None,
 ) -> Colocacion:
     """Lo que la plantilla coloca en un muro de este largo y esta altura.
 
@@ -243,6 +252,10 @@ def colocar_plantilla(
 
     `sembrados` son las piezas de castillo ya sembradas a mano en el muro, por tipo K (`ref`). Un castillo **estimado** las descuenta de lo
     que estima (mínimo 0) para que no se cuenten dos veces; si dos líneas estiman el mismo K, el descuento se reparte en orden. Nada se borra.
+
+    `vanos` son las aberturas del muro y `apoyos` los castillos (centro y ancho) que ya están colocados en él (`cadenas_del_muro.vanos_de_muro`): con ellos la
+    cadena **intermedia** cuenta solo lo que no cubre la cadena **sobre vano** (CE2), que llega hasta los castillos que apoyan cada vano de más de 2.00 m
+    (D-659 §15). Sin `vanos` (`None`) las cadenas cuentan el largo del muro, como siempre. Los castillos de la plantilla, estimados o ubicados, también son apoyos.
     """
     por_descontar = {k.upper(): max(_d(v), Decimal(0)) for k, v in (sembrados or {}).items()}
     if largo_m <= 0:
@@ -250,6 +263,7 @@ def colocar_plantilla(
     if altura_m <= 0:
         raise ErrorDeColocacion("La altura del muro debe ser mayor que cero.")
     salida = Colocacion(largo_m=largo_m, altura_m=altura_m)
+    apoyos_todos: list[ApoyoDeMuro] = list(apoyos or [])
     for e in elementos:
         clase = str(e.get("clase") or "")
         uid, ref = str(e.get("uid") or e.get("ref") or ""), str(e.get("ref") or "")
@@ -272,6 +286,7 @@ def colocar_plantilla(
                 exactas = estimadas - sembradas
             n = math.ceil(exactas)
             posiciones = tuple(posiciones_de_castillos(largo_m, n, ancho)) if ubicado and ancho is not None else ()
+            apoyos_todos.extend(_apoyos_de_castillo(largo_m, n if ubicado else math.ceil(estimadas), ancho, posiciones))
             salida.instancias.append(
                 Instancia(
                     uid=uid, ref=ref, clase="castillo", modo=str(e.get("modo") or "") or None, piezas=n, alto_m=alto, ancho_m=ancho,
@@ -288,9 +303,56 @@ def colocar_plantilla(
                     "los sembrados no se cuentan dos veces."
                 )
         elif clase == "cadena":
+            posicion = str(e.get("posicion") or "")
+            if posicion in (POSICION_INTERMEDIA, POSICION_SOBRE_VANO) and z <= 0:
+                z = ALTURA_DE_LA_CADENA_INTERMEDIA_M
             salida.instancias.append(
-                Instancia(uid=uid, ref=ref, clase="cadena", modo=None, piezas=1, alto_m=None, ancho_m=None, metros=largo_m, z_m=z)
+                Instancia(uid=uid, ref=ref, clase="cadena", modo=None, piezas=1, alto_m=None, ancho_m=None, metros=largo_m, z_m=z, posicion=posicion or None)
             )
+    if vanos is not None:
+        _repartir_cadenas(salida, vanos, apoyos_todos)
+    return salida
+
+
+def _apoyos_de_castillo(largo_m: Decimal, piezas: int, ancho: Decimal | None, colocadas: tuple[Decimal, ...]) -> list[ApoyoDeMuro]:
+    """Los centros de un castillo de la plantilla como apoyo de la CE2: donde se coloca; si solo se estima, donde lo pondría la plantilla. Sin ancho o si no
+    caben, no se sabe dónde están y no se usan (la CE2 busca el siguiente castillo)."""
+    if ancho is None or ancho <= 0:
+        return []
+    if colocadas:
+        return [ApoyoDeMuro(c, ancho) for c in colocadas]
+    if piezas < 1:
+        return []
+    try:
+        return [ApoyoDeMuro(c, ancho) for c in posiciones_de_castillos(largo_m, piezas, ancho)]
+    except ErrorDeColocacion:
+        return []
+
+
+def _repartir_cadenas(salida: Colocacion, vanos: Sequence[VanoDeMuro], apoyos: Sequence[ApoyoDeMuro]) -> None:
+    """Reparte el largo del muro entre la cadena intermedia (CE1) y la que va sobre los vanos de más de 2.00 m (CE2): entre las dos suman el largo."""
+    intermedias = [i for i in salida.instancias if i.clase == "cadena" and i.posicion == POSICION_INTERMEDIA]
+    sobre_vano = [i for i in salida.instancias if i.clase == "cadena" and i.posicion == POSICION_SOBRE_VANO]
+    if not intermedias and not sobre_vano:
+        return
+    cubierto = tramos_sobre_vano(largo_m=salida.largo_m, vanos=vanos, apoyos=apoyos)
+    hay_vano_ancho = bool(cubierto.tramos) or cubierto.metros_sin_posicion > 0
+    if hay_vano_ancho and not sobre_vano:
+        salida.avisos.append(
+            "El muro tiene vanos de más de 2.00 m y su plantilla no trae la cadena sobre vano (CE2): la cadena intermedia los cruza sin cambiar de sección."
+        )
+        return
+    salida.avisos.extend(cubierto.avisos)
+    reemplazos: dict[str, Instancia] = {}
+    for i in intermedias:
+        reemplazos[i.uid] = replace(i, metros=salida.largo_m - cubierto.metros if sobre_vano else salida.largo_m)
+    for i in sobre_vano:
+        z = intermedias[0].z_m if intermedias else i.z_m
+        reemplazos[i.uid] = replace(i, metros=cubierto.metros, z_m=z, tramos_m=tuple((t.desde_m, t.hasta_m) for t in cubierto.tramos))
+    salida.instancias[:] = [reemplazos.get(i.uid, i) for i in salida.instancias]
+    for i in intermedias:
+        if salida.altura_m < i.z_m:
+            salida.avisos.append(f"La cadena intermedia {i.ref} va a {i.z_m:g} m y el muro mide {salida.altura_m:g} m: queda por encima del muro.")
     return salida
 
 
@@ -306,7 +368,7 @@ class ConceptoColocado:
     """Un concepto que paga una parte de lo colocado en este contexto y lo que le toca, o por qué no cuenta."""
 
     ranura: str | None
-    """acero, colado o completo: qué parte del elemento paga."""
+    """acero, colado o completo: qué parte del elemento paga (la «parte» del concepto del elemento, no un enlace de la obra)."""
     concepto_id: UUID | None
     clave: str
     unidad: str
@@ -314,7 +376,7 @@ class ConceptoColocado:
     cuenta: bool
     """Solo con el concepto autorizado, su unidad admitida y su partida en el árbol: lo demás avisa y no cuenta."""
     origen: str
-    """`contexto`: lo eligió el nivel y el alto (2A). `ranura`: lo enlazó el Paramétrico a esa ranura (4B)."""
+    """Siempre `contexto`: lo eligieron el nivel, la ubicación y el alto entre los conceptos del elemento (2A). Ya no hay otro origen (fase 1.3)."""
     estado: str
     """cuenta, falta_partida, propuesto, unidad_no_admitida."""
     aviso: str | None = None
@@ -337,33 +399,26 @@ def _cantidad(unidad: str, piezas: Decimal | int, alto_m: Decimal | None, metros
 def conceptos_de_instancia(
     conceptos: Sequence[ConceptoDeElemento],
     *,
-    ref: str,
     nivel: int | None,
     ubicacion: str | None,
     alto_m: Decimal | None,
     piezas: Decimal | int,
-    enlaces: Sequence[EnlaceDeRanura],
     partidas: Sequence[Partida],
     nivel_id: UUID | None,
     etapa_id: UUID | None,
-    unidades: Mapping[UUID, str],
     metros: Decimal | None = None,
     espacio_id: UUID | None = None,
 ) -> tuple[list[ConceptoColocado], list[str]]:
     """Los conceptos que paga un castillo colocado (`piezas` de `alto_m`) o una cadena (`metros`, sin alto) en este nivel y esta ubicación.
 
-    1. El concepto lo eligen el nivel, la ubicación y el alto (2A): `resolver` da uno por parte (acero, concreto, cimbra), con el
-       escalón de altura que alcanza.
-    2. Si el Paramétrico enlazó esa ranura (`elemento:{ref}:{acero|colado|completo}`, 4B) en la capa donde se mide, manda el enlace.
-    3. El concepto solo **cuenta** si está en el árbol de la obra en ese nivel y etapa; si falta la partida, **avisa y no cuenta**. Un
-       concepto propuesto (sin autorizar) tampoco cuenta.
+    **El concepto lo trae el elemento** (D-659 §2, fase 1.3): el nivel, la ubicación y el alto lo eligen entre los conceptos del elemento (2A): `resolver` da
+    uno por parte (acero, concreto, cimbra), con el escalón de altura que alcanza. Ya no hay un enlace por obra que lo cambie. El concepto solo **cuenta** si
+    está en el árbol de la obra en ese nivel y etapa; si falta la partida, **avisa y no cuenta**. Un concepto propuesto (sin autorizar) tampoco cuenta.
 
-    `unidades` da la unidad de los conceptos enlazados (un concepto ligado a una ranura puede medirse distinto del que trae el elemento).
-    Una **cadena** (`metros` = el largo del muro, sin alto) se cuenta solo en ml: un concepto suyo en pza o m² avisa y no cuenta.
+    Una **cadena** (`metros` = lo que mide en el muro, sin alto) se cuenta solo en ml: un concepto suyo en pza o m² avisa y no cuenta.
     """
     ubic_concepto = ubicacion if ubicacion in UBICACIONES_DE_CONCEPTO else None
-    ubic_ranura = ubicacion if ubicacion in UBICACIONES_DE_RANURA else None
-    ctx = ContextoDeRanura(nivel_id, etapa_id, ubic_ranura, espacio_id)
+    ctx = ContextoDeMedida(nivel_id, etapa_id, espacio_id)
     r = resolver(conceptos, nivel=nivel, ubicacion=ubic_concepto, alto_m=alto_m)
     avisos = list(r.avisos)
     salida: list[ConceptoColocado] = []
@@ -377,27 +432,12 @@ def conceptos_de_instancia(
                 )
             )
             continue
-        concepto_id, clave, unidad, origen = UUID(str(c.concepto_id)), c.clave, c.unidad, "contexto"
-        if ranura is not None:
-            res = resolver_ranura(enlaces, partidas, f"elemento:{ref}:{ranura}", ctx)
-            if res.estado == "falta_partida":
-                assert res.enlace is not None
-                salida.append(
-                    ConceptoColocado(
-                        ranura, res.enlace.concepto_id, res.enlace.concepto_clave, unidades.get(res.enlace.concepto_id, c.unidad),
-                        Decimal(0), False, "ranura", "falta_partida", res.aviso, None, espacio_id,
-                    )
-                )
-                continue
-            if res.estado == "enlazado":
-                assert res.enlace is not None and res.partida is not None
-                concepto_id, clave, origen = res.enlace.concepto_id, res.enlace.concepto_clave, "ranura"
-                unidad = unidades.get(concepto_id, c.unidad)
+        concepto_id, clave, unidad = UUID(str(c.concepto_id)), c.clave, c.unidad
         cantidad = _cantidad(unidad, piezas, alto_m, metros)
         if cantidad is None:
             salida.append(
                 ConceptoColocado(
-                    ranura, concepto_id, clave, unidad, Decimal(0), False, origen, "unidad_no_admitida",
+                    ranura, concepto_id, clave, unidad, Decimal(0), False, "contexto", "unidad_no_admitida",
                     f"El concepto {clave} se mide en {unidad}: {'una cadena se cuenta en ml' if metros is not None else 'un castillo se cuenta en pza o ml'}, así que no cuenta.",
                     None, espacio_id,
                 )
@@ -407,13 +447,13 @@ def conceptos_de_instancia(
         if partida is None:
             salida.append(
                 ConceptoColocado(
-                    ranura, concepto_id, clave, unidad, cantidad, False, origen, "falta_partida",
+                    ranura, concepto_id, clave, unidad, cantidad, False, "contexto", "falta_partida",
                     f"El concepto {clave} no está en el árbol de la obra en este nivel: agrégalo; mientras tanto no cuenta.",
                     None, espacio_id,
                 )
             )
             continue
         salida.append(
-            ConceptoColocado(ranura, concepto_id, clave, unidad, cantidad, True, origen, "cuenta", None, partida.id, espacio_id)
+            ConceptoColocado(ranura, concepto_id, clave, unidad, cantidad, True, "contexto", "cuenta", None, partida.id, espacio_id)
         )
     return salida, list(dict.fromkeys(avisos + [x.aviso for x in salida if x.aviso]))

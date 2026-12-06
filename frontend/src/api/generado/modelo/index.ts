@@ -440,6 +440,7 @@ export type * from "./capaDelEnlaceEspacioId";
 export type * from "./capaDelEnlaceEtapaId";
 export type * from "./capaDelEnlaceNivelId";
 export type * from "./capaDelEnlaceUbicacion";
+export type * from "./capasDeLaObra";
 export type * from "./capturaAvancePeticion";
 export type * from "./capturaAvancePeticionCantEjecutada";
 export type * from "./capturaAvancePeticionCantProgramada";

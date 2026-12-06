@@ -1,8 +1,7 @@
 /**
  * El muro confinado (primer artefacto muro): los castillos K-1 a K-8, los aparentes y las cadenas con sus conceptos por contexto y escalón de
- * altura. Aquí se carga la semilla (idempotente: solo suma lo que falta) y se ve qué concepto se PROPONE para cada cadena, siempre por confirmar:
- * ningún driver numérico del Paramétrico nombra un concepto, así que el valor propuesto sale de la ranura de la cadena (con su fuente y su pregunta).
- * Se cambia con un enlace de ranura de la obra. Costos y Control de obra cargan; el servidor lo vuelve a exigir.
+ * altura. Aquí se carga la semilla (idempotente: solo suma lo que falta) y se ve el concepto que TRAE cada cadena: el elemento ES su concepto, no se
+ * cambia por obra. El muro de tabique no lleva desplante; la intermedia va a 2.30 m y la sobre vano cubre los vanos de más de 2.00 m. Costos y Control de obra cargan; el servidor lo vuelve a exigir.
  */
 
 import { useState } from 'react';
@@ -45,7 +44,7 @@ export function SemillaDeConfinado({ puedeEditar }: Props) {
     <section className="mct__bloque" aria-label="Muro confinado: elementos y cadenas" data-semilla-de-confinado>
       <h3>Muro confinado · castillos y cadenas</h3>
       <p className="text-mute text-xs">
-        Carga K-1 a K-8, los aparentes y las cadenas CE-1, CE-2 y CD-1 con sus conceptos por nivel y escalón de altura. Los conceptos que el catálogo
+        Carga K-1 a K-8, los aparentes y las cadenas CE-1, CE-2 y CD-1 (esta, de la barda) con sus conceptos por nivel y escalón de altura. Los conceptos que el catálogo
         de la organización ya trae se enlazan; los que no, quedan propuestos (sin precio) y se enlazan solos cuando el catálogo los traiga.
       </p>
       <p className="text-sm" aria-live="polite" data-estado-de-la-semilla>
@@ -71,29 +70,24 @@ export function SemillaDeConfinado({ puedeEditar }: Props) {
       )}
       {cadenas.length > 0 && (
         <div className="mct__tabla-caja">
-          <table className="mct__tabla" aria-label="Concepto propuesto de cada cadena">
+          <table className="mct__tabla" aria-label="Concepto de cada cadena">
             <thead>
               <tr>
                 <th>Cadena</th>
-                <th>Ranura</th>
-                <th>Concepto propuesto</th>
-                <th>De dónde sale y qué falta confirmar</th>
+                <th>Concepto del elemento</th>
+                <th>Dónde se usa</th>
               </tr>
             </thead>
             <tbody>
               {cadenas.map((c) => (
-                <tr key={c.ranura} data-cadena={c.elemento}>
+                <tr key={c.elemento} data-cadena={c.elemento}>
                   <td>
                     {c.elemento} · {c.posicion}
                   </td>
-                  <td className="mono text-xs">{c.ranura}</td>
                   <td>
-                    <b className="mono">{c.concepto}</b> <span className="badge badge--warn">por confirmar</span>
+                    <b className="mono">{c.concepto}</b>
                   </td>
-                  <td className="text-xs">
-                    {c.fuente}
-                    <div className="mct__aviso">{c.pregunta}</div>
-                  </td>
+                  <td className="text-xs">{c.uso}</td>
                 </tr>
               ))}
             </tbody>

@@ -691,6 +691,8 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
                       <option value="desplante">Desplante</option>
                       <option value="cerramiento">Cerramiento</option>
                       <option value="remate">Remate</option>
+                      <option value="intermedia">Intermedia (2.30 m)</option>
+                      <option value="sobre_vano">Sobre vano</option>
                     </select>
                   </label>
                 )}

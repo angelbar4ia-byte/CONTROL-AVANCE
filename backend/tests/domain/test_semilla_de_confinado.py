@@ -1,5 +1,5 @@
 """La semilla del muro confinado (primer artefacto muro, F1): cada elemento y concepto es válido, coincide con la calculadora de estructura y
-las cadenas salen de la tabla ranura → concepto propuesto (por confirmar)."""
+cada cadena trae su concepto (D-659 §15: el elemento ES su concepto; ya no hay enlace de ranura por obra)."""
 
 from __future__ import annotations
 
@@ -20,17 +20,13 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
     normalizar_parametros,
     toma_por_unidad,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import (
-    ranuras_de_cadena,
-    ranuras_de_plantilla,
-)
 from obractrl.domain.cuantificacion.estructura_de_catalogo import (
     ELEMENTOS_DE_ESTRUCTURA,
     claves_de_concepto,
 )
 from obractrl.domain.cuantificacion.semilla_de_confinado import (
-    RANURAS_DE_CADENA,
-    ranura_de_cadena,
+    CADENAS_DE_LA_SEMILLA,
+    cadena_de_semilla,
     semilla_de_confinado,
 )
 
@@ -87,27 +83,29 @@ def test_el_escalon_del_acero_de_k1_sale_del_alto() -> None:
     assert resolver(conceptos, nivel=1, alto_m=Decimal("5.00")).por_parte["acero"].clave == "EST-10011"
 
 
-def test_el_concepto_de_cada_cadena_sale_de_su_ranura_propuesta() -> None:
+def test_cada_cadena_trae_su_concepto_en_su_elemento() -> None:
     for e in semilla_de_confinado():
-        r = ranura_de_cadena(e.clave)
-        if r is None:
+        c = cadena_de_semilla(e.clave)
+        if c is None:
             continue
-        assert [(c.clave, c.unidad, c.por_confirmar) for c in e.conceptos] == [(r.concepto, "ml", True)]
-        assert e.subcategoria == r.posicion
-        assert r.ranura == f"elemento:{e.clave}:completo"
-    assert {r.elemento: r.concepto for r in RANURAS_DE_CADENA} == {"CE-1": "EST-02310", "CE-2": "EST-02320", "CD-1": "BAP-01100"}
+        assert [(x.clave, x.unidad, x.por_confirmar) for x in e.conceptos] == [(c.concepto, "ml", False)]
+        assert e.subcategoria == c.posicion
+    assert {c.elemento: c.concepto for c in CADENAS_DE_LA_SEMILLA} == {"CE-1": "EST-02310", "CE-2": "EST-02320", "CD-1": "BAP-01100"}
 
 
-def test_las_ranuras_de_cadena_aparecen_en_el_parametrico_como_por_confirmar() -> None:
-    cadenas = ranuras_de_cadena()
-    assert {r.ranura: r.sugerido_clave for r in cadenas} == {r.ranura: r.concepto for r in RANURAS_DE_CADENA}
-    assert all(r.por_confirmar and r.fuente for r in cadenas)
-    # Las ranuras de mampostería y acabado siguen como estaban.
-    assert all(not r.por_confirmar for r in ranuras_de_plantilla())
+def test_el_muro_de_tabique_lleva_la_intermedia_y_la_ce2_y_la_barda_su_desplante_y_cerramiento() -> None:
+    """D-659 §15: CE-1 intermedia (EST-02310), CE-2 sobre vano (EST-02320); el desplante CD-1 (BAP-01100) y los aparentes CDA-1 (BAP-03010) y
+    CEA-1 (BAP-03030) son de la barda."""
+    por = {e.clave: e for e in semilla_de_confinado()}
+    assert (por["CE-1"].subcategoria, [c.clave for c in por["CE-1"].conceptos]) == ("intermedia", ["EST-02310"])
+    assert (por["CE-2"].subcategoria, [c.clave for c in por["CE-2"].conceptos]) == ("sobre_vano", ["EST-02320"])
+    assert (por["CD-1"].subcategoria, [c.clave for c in por["CD-1"].conceptos]) == ("desplante", ["BAP-01100"])
+    assert [c.clave for c in por["CDA-1"].conceptos] == ["BAP-03010"]
+    assert [c.clave for c in por["CEA-1"].conceptos] == ["BAP-03030"]
 
 
 def test_ningun_driver_numerico_nombra_un_concepto_de_cadena() -> None:
     """Hallazgo: los drivers de la aplicación son números (alturas, separaciones, traslapes, desperdicios); por eso el concepto de las cadenas
-    se propone en una ranura por confirmar y no sale de un driver."""
+    viene del elemento y no sale de un driver."""
     for d in CATALOGO_DE_DRIVERS:
         assert not any(clave in d.nota for clave in ("EST-02310", "EST-02320", "BAP-01100")), d.clave

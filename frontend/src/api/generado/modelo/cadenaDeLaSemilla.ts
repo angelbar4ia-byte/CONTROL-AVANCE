@@ -7,15 +7,11 @@
  */
 
 export interface CadenaDeLaSemilla {
-  /** `elemento:{clave}:completo`: la ranura del Paramétrico que enlaza el concepto de la cadena en una obra. */
-  ranura: string;
   elemento: string;
-  /** `cerramiento` o `desplante`. */
+  /** `intermedia`, `sobre_vano` o `desplante`. */
   posicion: string;
-  /** El concepto propuesto, por confirmar. */
+  /** El concepto que trae el elemento (el elemento ES su concepto). */
   concepto: string;
-  /** Qué driver del Paramétrico lo dice, o por qué no lo dice ninguno. */
-  fuente: string;
-  /** La pregunta abierta para el usuario. */
-  pregunta: string;
+  /** Dónde se usa la cadena en el muro (D-659 §15). */
+  uso: string;
 }

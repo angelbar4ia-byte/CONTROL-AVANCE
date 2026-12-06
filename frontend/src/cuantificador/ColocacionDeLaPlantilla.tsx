@@ -2,8 +2,8 @@
  * Lo que la plantilla del muro coloca en el plano y a qué conceptos alimenta (Ola 4C; M-4).
  *
  * Los castillos ubicados de la plantilla se colocan como instancias del elemento: suben la altura del muro (la del driver de la obra) menos su
- * arranque y restan de sus m². El concepto que paga cada parte lo eligen el nivel y el alto del castillo (2A) y la ranura enlazada en el
- * Paramétrico (4B). Si la partida no está en el árbol de la obra, avisa y no cuenta. Todo lo calcula y valida el servidor: aquí solo se pinta.
+ * arranque y restan de sus m². El concepto que paga cada parte lo eligen el nivel y el alto del castillo (2A) y el concepto que trae el
+ * elemento. Si la partida no está en el árbol de la obra, avisa y no cuenta. Todo lo calcula y valida el servidor: aquí solo se pinta.
  */
 
 import type { ErrorApi } from '@/api/cliente';
@@ -14,7 +14,7 @@ import {
   useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut,
   useRetirarPlantillaDelMuroApiV1TrazosTrazoIdMuroPlantillaColocarDelete,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
-import { useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet } from '@/api/generado/parametrico/parametrico';
+import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 import { queryClient } from '@/app/queryClient';
 import { fmtNum } from '@/lib/formato';
 
@@ -47,7 +47,7 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
   const colocar = useColocarPlantillaEnElMuroApiV1TrazosTrazoIdMuroPlantillaColocarPost<ErrorApi>();
   const retirar = useRetirarPlantillaDelMuroApiV1TrazosTrazoIdMuroPlantillaColocarDelete<ErrorApi>();
   const fijarContexto = useFijarContextoDelMuroApiV1TrazosTrazoIdMuroContextoPut<ErrorApi>();
-  const capas = useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet(obraId ?? '', { query: { enabled: Boolean(obraId) } });
+  const capas = useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet(obraId ?? '', { query: { enabled: Boolean(obraId) } });
   const d = consulta.data as import('@/api/generado/modelo').ColocacionDelMuroRespuesta | undefined;
   if (consulta.isLoading) return <p className="text-mute text-xs">Leyendo lo que coloca la plantilla…</p>;
   if (!d) return null;

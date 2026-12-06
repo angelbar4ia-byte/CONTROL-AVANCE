@@ -416,8 +416,8 @@ from obractrl.application.casos_uso.notificar_reprogramacion import (
 )
 from obractrl.application.casos_uso.parametrico import (
     GestionarDrivers,
-    GestionarEnlacesDeRanura,
     GestionarNumeroDeNivel,
+    LeerCapasDeLaObra,
 )
 from obractrl.application.casos_uso.plantillas_de_muro import GestionarPlantillasDeMuro
 from obractrl.application.casos_uso.preparar_obra_nueva import PrepararObraNueva
@@ -587,7 +587,6 @@ __all__ = [
     "GestionarElementosDep",
     "GestionarElementosParametricosDep",
     "GestionarEnlacesDeHojaDep",
-    "GestionarEnlacesDeRanuraDep",
     "GestionarEscalerasDep",
     "GestionarEspaciosDePrototipoDep",
     "GestionarEspaciosDep",
@@ -621,6 +620,7 @@ __all__ = [
     "HerenciaDeEspaciosDep",
     "IniciarObraDep",
     "InstanciarProgramaObraDep",
+    "LeerCapasDeLaObraDep",
     "MarcarParteIndependienteDep",
     "MatrizQueCuentaDep",
     "ModificarActividadDep",
@@ -1157,7 +1157,6 @@ def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElem
 def _mamposteria_del_muro(sesion: SesionRLS) -> MamposteriaDelMuro:
     return MamposteriaDelMuro(
         elementos=RepositorioElementosParametricosSQL(sesion),
-        parametrico=RepositorioParametricoSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         actividades=RepositorioActividadesSQL(sesion),
@@ -1538,6 +1537,10 @@ def obtener_gestionar_correcciones_de_catalogo(sesion: SesionRLS) -> GestionarCo
     )
 
 
+def obtener_leer_capas_de_la_obra(sesion: SesionRLS) -> LeerCapasDeLaObra:
+    return LeerCapasDeLaObra(parametrico=RepositorioParametricoSQL(sesion))
+
+
 def obtener_gestionar_numero_de_nivel(sesion: SesionRLS) -> GestionarNumeroDeNivel:
     return GestionarNumeroDeNivel(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
@@ -1582,10 +1585,6 @@ class DriversDeObraPerezosos:
 
 async def obtener_drivers_de_obra(request: Request) -> DriversDeObraPerezosos:
     return DriversDeObraPerezosos(request)
-
-
-def obtener_gestionar_enlaces_de_ranura(sesion: SesionRLS) -> GestionarEnlacesDeRanura:
-    return GestionarEnlacesDeRanura(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
 def obtener_gestionar_elementos(sesion: SesionRLS, ctx: ContextoActual) -> GestionarElementos:
@@ -1863,9 +1862,9 @@ GestionarCorreccionesDeCatalogoDep = Annotated[
     GestionarCorreccionesDeCatalogo, Depends(obtener_gestionar_correcciones_de_catalogo)
 ]
 GestionarNumeroDeNivelDep = Annotated[GestionarNumeroDeNivel, Depends(obtener_gestionar_numero_de_nivel)]
+LeerCapasDeLaObraDep = Annotated[LeerCapasDeLaObra, Depends(obtener_leer_capas_de_la_obra)]
 GestionarDriversDep = Annotated[GestionarDrivers, Depends(obtener_gestionar_drivers)]
 DriversDeObraDep = Annotated[DriversDeObraPerezosos, Depends(obtener_drivers_de_obra)]
-GestionarEnlacesDeRanuraDep = Annotated[GestionarEnlacesDeRanura, Depends(obtener_gestionar_enlaces_de_ranura)]
 GestionarConceptosDeElementoDep = Annotated[
     GestionarConceptosDeElemento, Depends(obtener_gestionar_conceptos_de_elemento)
 ]

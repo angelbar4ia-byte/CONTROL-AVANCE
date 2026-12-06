@@ -26,20 +26,16 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  CapasDeLaObra,
   DriverDeObraPeticion,
   DriverGlobalPeticion,
   DriverRespuesta,
-  EnlaceDeRanuraPeticion,
-  EnlaceDeRanuraRespuesta,
-  EnlacesDeRanuraRespuesta,
   HTTPValidationError,
   NivelDelArbol,
   NumeroDeNivelPeticion,
   PropuestaDeDriver,
   PropuestasDeDriversApiV1DriversPropuestasGetParams,
   RechazoDePropuesta,
-  ResolucionDeRanura,
-  ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -1662,1188 +1658,6 @@ export const useRechazarPropuestaDeDriverApiV1DriversPropuestasPropuestaIdRechaz
     return useMutation(mutationOptions, queryClient);
   };
 /**
- * @summary Los enlaces de ranura de la obra, con lo que cuenta cada uno según el árbol
- */
-export const enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet = (
-  obraId: string,
-  options?: SecondParameter<typeof peticion>,
-  signal?: AbortSignal,
-) => {
-  return peticion<EnlacesDeRanuraRespuesta>(
-    { url: `/api/v1/obras/${obraId}/enlaces-de-ranura`, method: "GET", signal },
-    options,
-  );
-};
-
-export const getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfiniteQueryKey =
-  (obraId?: string) => {
-    return ["infinite", `/api/v1/obras/${obraId}/enlaces-de-ranura`] as const;
-  };
-
-export const getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryKey = (
-  obraId?: string,
-) => {
-  return [`/api/v1/obras/${obraId}/enlaces-de-ranura`] as const;
-};
-
-export const getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfiniteQueryOptions =
-  <
-    TData = InfiniteData<
-      Awaited<
-        ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-      >
-    >,
-    TError = void | HTTPValidationError,
-  >(
-    obraId: string,
-    options?: {
-      query?: Partial<
-        UseInfiniteQueryOptions<
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >,
-          TError,
-          TData
-        >
-      >;
-      request?: SecondParameter<typeof peticion>;
-    },
-  ) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-      queryOptions?.queryKey ??
-      getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfiniteQueryKey(
-        obraId,
-      );
-
-    const queryFn: QueryFunction<
-      Awaited<
-        ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-      >
-    > = ({ signal }) =>
-      enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet(
-        obraId,
-        requestOptions,
-        signal,
-      );
-
-    return {
-      queryKey,
-      queryFn,
-      enabled: !!obraId,
-      ...queryOptions,
-    } as UseInfiniteQueryOptions<
-      Awaited<
-        ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-      >,
-      TError,
-      TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-  };
-
-export type EnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfiniteQueryResult =
-  NonNullable<
-    Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >
-  >;
-export type EnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfiniteQueryError =
-  void | HTTPValidationError;
-
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options: {
-    query: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >,
-          TError,
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options?: {
-    query?: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >,
-          TError,
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options?: {
-    query?: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-/**
- * @summary Los enlaces de ranura de la obra, con lo que cuenta cada uno según el árbol
- */
-
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options?: {
-    query?: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-} {
-  const queryOptions =
-    getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetInfiniteQueryOptions(
-      obraId,
-      options,
-    );
-
-  const query = useInfiniteQuery(
-    queryOptions,
-    queryClient,
-  ) as UseInfiniteQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  query.queryKey = queryOptions.queryKey;
-
-  return query;
-}
-
-export const getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryOptions =
-  <
-    TData = Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >,
-    TError = void | HTTPValidationError,
-  >(
-    obraId: string,
-    options?: {
-      query?: Partial<
-        UseQueryOptions<
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >,
-          TError,
-          TData
-        >
-      >;
-      request?: SecondParameter<typeof peticion>;
-    },
-  ) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-      queryOptions?.queryKey ??
-      getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryKey(obraId);
-
-    const queryFn: QueryFunction<
-      Awaited<
-        ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-      >
-    > = ({ signal }) =>
-      enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet(
-        obraId,
-        requestOptions,
-        signal,
-      );
-
-    return {
-      queryKey,
-      queryFn,
-      enabled: !!obraId,
-      ...queryOptions,
-    } as UseQueryOptions<
-      Awaited<
-        ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-      >,
-      TError,
-      TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-  };
-
-export type EnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryResult =
-  NonNullable<
-    Awaited<
-      ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-    >
-  >;
-export type EnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryError =
-  void | HTTPValidationError;
-
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet<
-  TData = Awaited<
-    ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options: {
-    query: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >,
-          TError,
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet<
-  TData = Awaited<
-    ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >,
-          TError,
-          Awaited<
-            ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet<
-  TData = Awaited<
-    ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-/**
- * @summary Los enlaces de ranura de la obra, con lo que cuenta cada uno según el árbol
- */
-
-export function useEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet<
-  TData = Awaited<
-    ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-  >,
-  TError = void | HTTPValidationError,
->(
-  obraId: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<typeof enlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGet>
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-} {
-  const queryOptions =
-    getEnlacesDeRanuraApiV1ObrasObraIdEnlacesDeRanuraGetQueryOptions(
-      obraId,
-      options,
-    );
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-    TData,
-    TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey;
-
-  return query;
-}
-
-/**
- * @summary Enlazar una ranura con un concepto del catálogo en una capa (si la capa ya tenía enlace, lo cambia)
- */
-export const enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut = (
-  obraId: string,
-  enlaceDeRanuraPeticion: EnlaceDeRanuraPeticion,
-  options?: SecondParameter<typeof peticion>,
-) => {
-  return peticion<EnlaceDeRanuraRespuesta | void>(
-    {
-      url: `/api/v1/obras/${obraId}/enlaces-de-ranura`,
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      data: enlaceDeRanuraPeticion,
-    },
-    options,
-  );
-};
-
-export const getEnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPutMutationOptions =
-  <TError = void, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<
-      Awaited<
-        ReturnType<typeof enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut>
-      >,
-      TError,
-      { obraId: string; data: EnlaceDeRanuraPeticion },
-      TContext
-    >;
-    request?: SecondParameter<typeof peticion>;
-  }): UseMutationOptions<
-    Awaited<ReturnType<typeof enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut>>,
-    TError,
-    { obraId: string; data: EnlaceDeRanuraPeticion },
-    TContext
-  > => {
-    const mutationKey = ["enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut"];
-    const { mutation: mutationOptions, request: requestOptions } = options
-      ? options.mutation &&
-        "mutationKey" in options.mutation &&
-        options.mutation.mutationKey
-        ? options
-        : { ...options, mutation: { ...options.mutation, mutationKey } }
-      : { mutation: { mutationKey }, request: undefined };
-
-    const mutationFn: MutationFunction<
-      Awaited<
-        ReturnType<typeof enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut>
-      >,
-      { obraId: string; data: EnlaceDeRanuraPeticion }
-    > = (props) => {
-      const { obraId, data } = props ?? {};
-
-      return enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut(
-        obraId,
-        data,
-        requestOptions,
-      );
-    };
-
-    return { mutationFn, ...mutationOptions };
-  };
-
-export type EnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPutMutationResult =
-  NonNullable<
-    Awaited<ReturnType<typeof enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut>>
-  >;
-export type EnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPutMutationBody =
-  EnlaceDeRanuraPeticion;
-export type EnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPutMutationError = void;
-
-/**
- * @summary Enlazar una ranura con un concepto del catálogo en una capa (si la capa ya tenía enlace, lo cambia)
- */
-export const useEnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut = <
-  TError = void,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<
-        ReturnType<typeof enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut>
-      >,
-      TError,
-      { obraId: string; data: EnlaceDeRanuraPeticion },
-      TContext
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<ReturnType<typeof enlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPut>>,
-  TError,
-  { obraId: string; data: EnlaceDeRanuraPeticion },
-  TContext
-> => {
-  const mutationOptions =
-    getEnlazarRanuraApiV1ObrasObraIdEnlacesDeRanuraPutMutationOptions(options);
-
-  return useMutation(mutationOptions, queryClient);
-};
-/**
- * @summary Lo que cuenta una ranura donde se mide: el concepto, su partida o el aviso de lo que falta
- */
-export const resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet = (
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: SecondParameter<typeof peticion>,
-  signal?: AbortSignal,
-) => {
-  return peticion<ResolucionDeRanura>(
-    {
-      url: `/api/v1/obras/${obraId}/enlaces-de-ranura/resolver`,
-      method: "GET",
-      params,
-      signal,
-    },
-    options,
-  );
-};
-
-export const getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfiniteQueryKey =
-  (
-    obraId?: string,
-    params?: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  ) => {
-    return [
-      "infinite",
-      `/api/v1/obras/${obraId}/enlaces-de-ranura/resolver`,
-      ...(params ? [params] : []),
-    ] as const;
-  };
-
-export const getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetQueryKey =
-  (
-    obraId?: string,
-    params?: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  ) => {
-    return [
-      `/api/v1/obras/${obraId}/enlaces-de-ranura/resolver`,
-      ...(params ? [params] : []),
-    ] as const;
-  };
-
-export const getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfiniteQueryOptions =
-  <
-    TData = InfiniteData<
-      Awaited<
-        ReturnType<
-          typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-        >
-      >
-    >,
-    TError = void,
-  >(
-    obraId: string,
-    params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-    options?: {
-      query?: Partial<
-        UseInfiniteQueryOptions<
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >,
-          TError,
-          TData
-        >
-      >;
-      request?: SecondParameter<typeof peticion>;
-    },
-  ) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-      queryOptions?.queryKey ??
-      getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfiniteQueryKey(
-        obraId,
-        params,
-      );
-
-    const queryFn: QueryFunction<
-      Awaited<
-        ReturnType<
-          typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-        >
-      >
-    > = ({ signal }) =>
-      resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet(
-        obraId,
-        params,
-        requestOptions,
-        signal,
-      );
-
-    return {
-      queryKey,
-      queryFn,
-      enabled: !!obraId,
-      ...queryOptions,
-    } as UseInfiniteQueryOptions<
-      Awaited<
-        ReturnType<
-          typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-        >
-      >,
-      TError,
-      TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-  };
-
-export type ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfiniteQueryResult =
-  NonNullable<
-    Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >
-  >;
-export type ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfiniteQueryError =
-  void;
-
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options: {
-    query: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >,
-          TError,
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: {
-    query?: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >,
-          TError,
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: {
-    query?: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-/**
- * @summary Lo que cuenta una ranura donde se mide: el concepto, su partida o el aviso de lo que falta
- */
-
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfinite<
-  TData = InfiniteData<
-    Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: {
-    query?: Partial<
-      UseInfiniteQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-} {
-  const queryOptions =
-    getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetInfiniteQueryOptions(
-      obraId,
-      params,
-      options,
-    );
-
-  const query = useInfiniteQuery(
-    queryOptions,
-    queryClient,
-  ) as UseInfiniteQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
-  };
-
-  query.queryKey = queryOptions.queryKey;
-
-  return query;
-}
-
-export const getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetQueryOptions =
-  <
-    TData = Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >,
-    TError = void,
-  >(
-    obraId: string,
-    params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-    options?: {
-      query?: Partial<
-        UseQueryOptions<
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >,
-          TError,
-          TData
-        >
-      >;
-      request?: SecondParameter<typeof peticion>;
-    },
-  ) => {
-    const { query: queryOptions, request: requestOptions } = options ?? {};
-
-    const queryKey =
-      queryOptions?.queryKey ??
-      getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetQueryKey(
-        obraId,
-        params,
-      );
-
-    const queryFn: QueryFunction<
-      Awaited<
-        ReturnType<
-          typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-        >
-      >
-    > = ({ signal }) =>
-      resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet(
-        obraId,
-        params,
-        requestOptions,
-        signal,
-      );
-
-    return {
-      queryKey,
-      queryFn,
-      enabled: !!obraId,
-      ...queryOptions,
-    } as UseQueryOptions<
-      Awaited<
-        ReturnType<
-          typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-        >
-      >,
-      TError,
-      TData
-    > & { queryKey: DataTag<QueryKey, TData, TError> };
-  };
-
-export type ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetQueryResult =
-  NonNullable<
-    Awaited<
-      ReturnType<
-        typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-      >
-    >
-  >;
-export type ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetQueryError =
-  void;
-
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet<
-  TData = Awaited<
-    ReturnType<typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet>
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options: {
-    query: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        DefinedInitialDataOptions<
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >,
-          TError,
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet<
-  TData = Awaited<
-    ReturnType<typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet>
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    > &
-      Pick<
-        UndefinedInitialDataOptions<
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >,
-          TError,
-          Awaited<
-            ReturnType<
-              typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-            >
-          >
-        >,
-        "initialData"
-      >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet<
-  TData = Awaited<
-    ReturnType<typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet>
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-};
-/**
- * @summary Lo que cuenta una ranura donde se mide: el concepto, su partida o el aviso de lo que falta
- */
-
-export function useResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet<
-  TData = Awaited<
-    ReturnType<typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet>
-  >,
-  TError = void,
->(
-  obraId: string,
-  params: ResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetParams,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<
-          ReturnType<
-            typeof resolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGet
-          >
-        >,
-        TError,
-        TData
-      >
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>;
-} {
-  const queryOptions =
-    getResolverRanuraApiV1ObrasObraIdEnlacesDeRanuraResolverGetQueryOptions(
-      obraId,
-      params,
-      options,
-    );
-
-  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
-    TData,
-    TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  query.queryKey = queryOptions.queryKey;
-
-  return query;
-}
-
-/**
- * @summary Quitar un enlace de ranura
- */
-export const quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete = (
-  obraId: string,
-  enlaceId: string,
-  options?: SecondParameter<typeof peticion>,
-) => {
-  return peticion<void | void>(
-    {
-      url: `/api/v1/obras/${obraId}/enlaces-de-ranura/${enlaceId}`,
-      method: "DELETE",
-    },
-    options,
-  );
-};
-
-export const getQuitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDeleteMutationOptions =
-  <TError = void, TContext = unknown>(options?: {
-    mutation?: UseMutationOptions<
-      Awaited<
-        ReturnType<
-          typeof quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete
-        >
-      >,
-      TError,
-      { obraId: string; enlaceId: string },
-      TContext
-    >;
-    request?: SecondParameter<typeof peticion>;
-  }): UseMutationOptions<
-    Awaited<
-      ReturnType<
-        typeof quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete
-      >
-    >,
-    TError,
-    { obraId: string; enlaceId: string },
-    TContext
-  > => {
-    const mutationKey = [
-      "quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete",
-    ];
-    const { mutation: mutationOptions, request: requestOptions } = options
-      ? options.mutation &&
-        "mutationKey" in options.mutation &&
-        options.mutation.mutationKey
-        ? options
-        : { ...options, mutation: { ...options.mutation, mutationKey } }
-      : { mutation: { mutationKey }, request: undefined };
-
-    const mutationFn: MutationFunction<
-      Awaited<
-        ReturnType<
-          typeof quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete
-        >
-      >,
-      { obraId: string; enlaceId: string }
-    > = (props) => {
-      const { obraId, enlaceId } = props ?? {};
-
-      return quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete(
-        obraId,
-        enlaceId,
-        requestOptions,
-      );
-    };
-
-    return { mutationFn, ...mutationOptions };
-  };
-
-export type QuitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDeleteMutationResult =
-  NonNullable<
-    Awaited<
-      ReturnType<
-        typeof quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete
-      >
-    >
-  >;
-
-export type QuitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDeleteMutationError =
-  void;
-
-/**
- * @summary Quitar un enlace de ranura
- */
-export const useQuitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete = <
-  TError = void,
-  TContext = unknown,
->(
-  options?: {
-    mutation?: UseMutationOptions<
-      Awaited<
-        ReturnType<
-          typeof quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete
-        >
-      >,
-      TError,
-      { obraId: string; enlaceId: string },
-      TContext
-    >;
-    request?: SecondParameter<typeof peticion>;
-  },
-  queryClient?: QueryClient,
-): UseMutationResult<
-  Awaited<
-    ReturnType<typeof quitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDelete>
-  >,
-  TError,
-  { obraId: string; enlaceId: string },
-  TContext
-> => {
-  const mutationOptions =
-    getQuitarEnlaceApiV1ObrasObraIdEnlacesDeRanuraEnlaceIdDeleteMutationOptions(
-      options,
-    );
-
-  return useMutation(mutationOptions, queryClient);
-};
-/**
  * @summary Fijar el número de nivel explícito del contexto (PB = 1); con saltos de nivel ya no se usa el orden
  */
 export const fijarNumeroDeNivelApiV1NivelesNivelIdNumeroDeNivelPut = (
@@ -2955,3 +1769,410 @@ export const useFijarNumeroDeNivelApiV1NivelesNivelIdNumeroDeNivelPut = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * @summary Los niveles y las etapas del árbol de la obra (para elegir el contexto de un muro o una línea)
+ */
+export const capasDelArbolApiV1ObrasObraIdCapasDelArbolGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CapasDeLaObra>(
+    { url: `/api/v1/obras/${obraId}/capas-del-arbol`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return ["infinite", `/api/v1/obras/${obraId}/capas-del-arbol`] as const;
+  };
+
+export const getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetQueryKey = (
+  obraId?: string,
+) => {
+  return [`/api/v1/obras/${obraId}/capas-del-arbol`] as const;
+};
+
+export const getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfiniteQueryKey(obraId);
+
+    const queryFn: QueryFunction<
+      Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+    > = ({ signal }) =>
+      capasDelArbolApiV1ObrasObraIdCapasDelArbolGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  >;
+export type CapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los niveles y las etapas del árbol de la obra (para elegir el contexto de un muro o una línea)
+ */
+
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetQueryOptions = <
+  TData = Awaited<
+    ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetQueryKey(obraId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  > = ({ signal }) =>
+    capasDelArbolApiV1ObrasObraIdCapasDelArbolGet(
+      obraId,
+      requestOptions,
+      signal,
+    );
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!obraId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type CapasDelArbolApiV1ObrasObraIdCapasDelArbolGetQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>>
+  >;
+export type CapasDelArbolApiV1ObrasObraIdCapasDelArbolGetQueryError =
+  void | HTTPValidationError;
+
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet<
+  TData = Awaited<
+    ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet<
+  TData = Awaited<
+    ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet<
+  TData = Awaited<
+    ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los niveles y las etapas del árbol de la obra (para elegir el contexto de un muro o una línea)
+ */
+
+export function useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet<
+  TData = Awaited<
+    ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof capasDelArbolApiV1ObrasObraIdCapasDelArbolGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCapasDelArbolApiV1ObrasObraIdCapasDelArbolGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}

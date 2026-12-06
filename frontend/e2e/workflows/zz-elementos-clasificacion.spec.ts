@@ -53,13 +53,13 @@ test.describe('Cuantificador · clasificación de los elementos', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     await page.getByRole('tab', { name: /^Trazos/ }).click();
     await expect(page.locator(`[data-uso-del-elemento="${ce}"]`)).toHaveText('Cadenas › Cadenas de cerramiento');
-    await expect(page.locator(`[data-uso-del-elemento="${cd}"]`)).toHaveText('Cadenas › Cadenas de desplante');
+    await expect(page.locator(`[data-uso-del-elemento="${cd}"]`)).toHaveText('Cadenas › Cadenas de desplante (barda)');
     await expect(page.locator(`[data-parametrico="${otra}"]`)).toHaveCount(0); // el rechazado no se guardó
 
     // Pasar el desplante a cerramiento lo dejaría idéntico al de cerramiento: se rechaza y el aviso dice con cuál choca.
     await page.getByRole('button', { name: `Ver ${cd}` }).click();
     await page.getByLabel(`Subcategoría de ${cd}`).selectOption('cerramiento');
     await expect(page.getByRole('status')).toContainText(ce);
-    await expect(page.locator(`[data-uso-del-elemento="${cd}"]`)).toHaveText('Cadenas › Cadenas de desplante');
+    await expect(page.locator(`[data-uso-del-elemento="${cd}"]`)).toHaveText('Cadenas › Cadenas de desplante (barda)');
   });
 });

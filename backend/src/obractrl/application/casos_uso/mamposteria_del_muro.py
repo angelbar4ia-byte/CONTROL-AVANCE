@@ -21,12 +21,10 @@ from obractrl.application.casos_uso.cuantificar import (
     _recalcular_nodo,
     conversion_con_altura_base,
 )
-from obractrl.application.casos_uso.parametrico import _a_enlace, _a_partida
 from obractrl.domain.cuantificacion.conversion import (
     medida_natural,
     normalizar_conversion,
 )
-from obractrl.domain.cuantificacion.enlaces_de_ranura import Contexto, resolver_ranura
 from obractrl.domain.cuantificacion.mamposteria_del_muro import (
     CONVERSION_DE_LA_MAMPOSTERIA,
     concepto_por_defecto,
@@ -56,7 +54,6 @@ class MamposteriaDelMuro:
         self,
         *,
         elementos: Any,
-        parametrico: Any,
         trazos: Any,
         enlaces: Any,
         actividades: Any,
@@ -66,7 +63,6 @@ class MamposteriaDelMuro:
         tramos_de_zona: Any | None = None,
     ) -> None:
         self._elementos = elementos
-        self._parametrico = parametrico
         self._trazos = trazos
         self._enlaces = enlaces
         self._actividades = actividades
@@ -75,21 +71,10 @@ class MamposteriaDelMuro:
         self._matrices = matrices
         self._tramos_de_zona = tramos_de_zona
 
-    async def _concepto_decidido(self, contexto: dict[str, Any], material: str | None, ubicacion: str | None) -> tuple[str | None, str, list[str]]:
-        """(clave, origen, avisos): el enlace de ranura de la obra manda; sin él, el defecto del artefacto por material y nivel."""
+    @staticmethod
+    def _concepto_decidido(contexto: dict[str, Any], material: str | None) -> tuple[str | None, str, list[str]]:
+        """(clave, origen, avisos): la mampostería la decide el artefacto por material y nivel (ya no hay enlace de ranura por obra, fase 1.3)."""
         avisos: list[str] = []
-        if material is not None and contexto.get("obra_id"):
-            obra_id = UUID(str(contexto["obra_id"]))
-            enlaces = [_a_enlace(f) for f in await self._parametrico.enlaces(obra_id)]
-            partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)]
-            ubic = ubicacion if ubicacion in ("interior", "fachada_a", "fachada_b", "pretil", "barda") else None
-            r = resolver_ranura(
-                enlaces, partidas, f"mamposteria:{material}", Contexto(contexto.get("nivel_id"), contexto.get("etapa_id"), ubic, contexto.get("espacio_id"))
-            )
-            if r.estado == "enlazado" and r.enlace is not None:
-                return r.enlace.concepto_clave, "ranura", avisos
-            if r.estado == "falta_partida" and r.aviso:
-                avisos.append(f"{r.aviso} Se usa el concepto por defecto del artefacto.")
         d = concepto_por_defecto(material, contexto.get("numero_de_nivel"))
         if d.aviso:
             avisos.append(d.aviso)
@@ -112,8 +97,7 @@ class MamposteriaDelMuro:
         contexto = await self._elementos.contexto_de_trazo(trazo_id) or {}
         clasificacion = await self._trazos.clasificacion_de_muro(trazo_id)
         material = clasificacion.get("material") or plantilla.get("material")
-        ubicacion = clasificacion.get("ubicacion") or plantilla.get("ubicacion")
-        decidido, origen, avisos = await self._concepto_decidido(contexto, material, ubicacion)
+        decidido, origen, avisos = self._concepto_decidido(contexto, material)
         ya = await self._enlaces_de_mamposteria(trazo_id)
         if ya:
             if decidido is not None and decidido.upper() not in {c.upper() for c in ya}:

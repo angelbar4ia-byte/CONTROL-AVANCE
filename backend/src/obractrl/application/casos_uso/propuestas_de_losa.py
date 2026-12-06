@@ -71,6 +71,7 @@ class GestionarPropuestasDeLosa:
         omitidas: list[str] = []
         async with self._uow:
             for p in propuestas:
+                await self._propuestas.bloquear_concepto(p["concepto_clave"])
                 vigentes = [v for v in await self._propuestas.vigentes_del_concepto(p["concepto_clave"]) if v["clase"] == p["clase"]]
                 ajenas = [v for v in vigentes if v["elemento_clave"] != p["elemento_clave"]]
                 if ajenas:
