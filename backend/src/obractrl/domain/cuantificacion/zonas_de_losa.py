@@ -46,6 +46,7 @@ __all__ = [
     "ZonaDeLosa",
     "descontar_vacios",
     "elegir_altura",
+    "exigir_cotas_de_la_zona",
     "exigir_zona_con_losa",
     "resolver_muro",
     "tramos_para_conversion",
@@ -225,15 +226,11 @@ def elegir_altura(
     de_zona_m: Decimal | None,
     base_m: Decimal,
     origen_de_base: str = "herramienta",
-    de_espacio_m: Decimal | None = None,
 ) -> tuple[Decimal, str]:
-    """Regla 1: la altura explícita del trazo, si no la **propia del espacio** (doble altura, plafón bajo: el espacio solo la cambia cuando es distinta), si no la de la
-    zona de losa, si no la altura base del artefacto (la plantilla de muro elegida) y, sin plantilla, la de la herramienta de trazo (3.00 m). NO se lee el driver
-    ``altura_estandar``. Devuelve la altura y de dónde salió: ``trazo``, ``espacio``, ``zona``, ``artefacto`` o ``herramienta`` (y ``nivel``, que llega como base)."""
+    """Regla 1: la altura explícita del trazo, si no la de la zona de losa (la losa marca la altura de piso a techo: la doble altura es una zona más alta), si no la altura base del artefacto (la plantilla de muro elegida) y, sin plantilla, la de la herramienta de trazo (3.00 m). NO se lee el driver
+    ``altura_estandar``. Devuelve la altura y de dónde salió: ``trazo``, ``zona``, ``artefacto`` o ``herramienta`` (y ``nivel``, que llega como base)."""
     if explicita_m is not None:
         return explicita_m, "trazo"
-    if de_espacio_m is not None:
-        return de_espacio_m, "espacio"
     if de_zona_m is not None:
         return de_zona_m, "zona"
     return base_m, origen_de_base
@@ -249,6 +246,15 @@ def descontar_vacios(area_bruta_m2: float, area_en_vacios_m2: float) -> tuple[fl
     if descontada < _EPS:
         return bruta, 0.0
     return bruta - descontada, descontada
+
+
+def exigir_cotas_de_la_zona(zona: dict[str, Any], que: str) -> None:
+    """Un vacío (zona sin losa) puede no traer altura libre ni espesor (no los exige: no es losa). Lo que se mide contra la losa de la zona (``que``: escaleras, rellenos)
+    sí los necesita: se dice con el nombre de la zona en lugar de fallar al calcular."""
+    if zona.get("altura_libre_m") is None or zona.get("espesor_m") is None:
+        raise ErrorDeZonaDeLosa(
+            f"La zona «{zona.get('nombre')}» no tiene altura libre ni espesor (es un vacío sin cotas): no lleva {que}. Ponle sus cotas o usa una zona con losa."
+        )
 
 
 def exigir_zona_con_losa(zona: dict[str, Any], que: str) -> None:
@@ -441,7 +447,6 @@ def _tramo(
             de_zona_m=de_zona,
             base_m=altura_base_m,
             origen_de_base=origen_de_base,
-            de_espacio_m=altura_base_m if origen_de_base == "espacio" else None,
         )
         if origen == "zona":
             if inferiores[0] != inferiores[-1]:

@@ -48,6 +48,14 @@ def _zona_de_dominio(z: dict[str, Any]) -> ZonaDeLosa:
     )
 
 
+def _cotas_de_la_losa(z: dict[str, Any]) -> tuple[Decimal | None, Decimal | None]:
+    """Las cotas bajo y alta de la losa de la zona; un vacío sin altura libre ni espesor (no los exige) no tiene losa que cotar."""
+    if z["altura_libre_m"] is None or z["espesor_m"] is None:
+        return None, None
+    dom = _zona_de_dominio(z)
+    return dom.cota_inferior_m, dom.cota_superior_m
+
+
 def _poligonos(geojson: dict[str, Any], escala: float) -> tuple[Poligono, ...]:
     def anillo(puntos: list[list[float]]) -> tuple[tuple[float, float], ...]:
         return tuple((float(p[0]) * escala, float(p[1]) * escala) for p in puntos)
@@ -78,12 +86,12 @@ class GestionarZonasDeLosa:
             por_zona.setdefault(losa["zona_id"], []).append(losa)
         salida = []
         for z in zonas:
-            dom = _zona_de_dominio(z)
+            inferior, superior = _cotas_de_la_losa(z)
             salida.append(
                 {
                     **z,
-                    "cota_inferior_m": dom.cota_inferior_m,
-                    "cota_superior_m": dom.cota_superior_m,
+                    "cota_inferior_m": inferior,
+                    "cota_superior_m": superior,
                     "losas": [
                         {
                             "trazo_id": lo["id"],
@@ -114,10 +122,13 @@ class GestionarZonasDeLosa:
     # ── Escritura (Control de obra) ─────────────────────────────────────────────────────────────────────
 
     async def _exigir_cotas_resueltas(self, nivel_de_obra_id: UUID, datos: dict[str, Any]) -> dict[str, Any]:
-        """La zona hereda del nivel lo que no ajusta: si ni ella ni el nivel traen la altura libre o el espesor, no se puede calcular y se dice cuál falta."""
+        """La zona hereda del nivel lo que no ajusta: si ni ella ni el nivel traen la altura libre o el espesor, no se puede calcular y se dice cuál falta.
+        Un vacío (zona sin losa) no es losa y no exige cotas."""
         nivel = await self._zonas.nivel_de_obra(nivel_de_obra_id)
         if nivel is None:
             raise ErrorDeZonaDeLosa("El nivel de la hoja no existe o no está en tu alcance.")
+        if datos.get("sin_losa"):
+            return nivel
         libre = datos["altura_libre_m"]
         if libre is None and nivel["altura_entrepiso_m"] is not None and nivel["espesor_losa_m"] is not None:
             libre = Decimal(str(nivel["altura_entrepiso_m"])) - Decimal(str(nivel["espesor_losa_m"]))

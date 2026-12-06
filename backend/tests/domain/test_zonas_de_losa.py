@@ -13,6 +13,7 @@ from obractrl.domain.cuantificacion.zonas_de_losa import (
     ZonaDeLosa,
     descontar_vacios,
     elegir_altura,
+    exigir_cotas_de_la_zona,
     exigir_zona_con_losa,
     resolver_muro,
     uso_de_losa_del_nivel,
@@ -228,21 +229,13 @@ def test_los_tramos_para_la_conversion_son_contiguos_y_unen_lo_que_mide_igual() 
 # ── Zona sin losa (vacío) y altura del espacio (fase 1.2b) ─────────────────────────────────────────────────────────────
 
 
-def test_el_espacio_con_altura_propia_gana_sobre_la_zona_y_el_nivel_pero_no_sobre_el_trazo() -> None:
-    chain = {"base_m": D("5.88"), "origen_de_base": "espacio", "de_espacio_m": D("5.88")}
-    assert elegir_altura(explicita_m=None, de_zona_m=D("2.88"), **chain) == (D("5.88"), "espacio")
-    assert elegir_altura(explicita_m=D("4"), de_zona_m=D("2.88"), **chain) == (D("4"), "trazo")
-    # Sin espacio con altura propia la cadena es la de siempre.
-    assert elegir_altura(explicita_m=None, de_zona_m=D("2.88"), base_m=D("2.88"), origen_de_base="nivel") == (D("2.88"), "zona")
-
-
-def test_un_muro_bajo_losa_de_la_zona_toma_la_altura_del_espacio_y_no_parte_el_muro() -> None:
-    # Muro de 6 m dentro de una zona de 2.88 m de altura libre; el espacio de doble altura lo hace de 5.88 m.
-    losas = [_losa("l3", "z3", 0, -4, 6, 0)]
-    r = _r(((0.0, -2.0), (6.0, -2.0)), zonas=[Z300], losas=losas, altura_base_m=D("5.88"), origen_de_base="espacio")
+def test_la_losa_mas_alta_da_la_altura_de_doble_altura_a_sus_muros() -> None:
+    # Doble altura = una zona del nivel de abajo con su propia altura libre (5.88 m) en lugar de la del nivel (2.88 m): el muro bajo ella la toma.
+    alta = ZonaDeLosa(id="za", nombre="Doble altura", altura_libre_m=D("5.88"), espesor_m=D("0.12"))
+    r = _r(((0.0, -2.0), (6.0, -2.0)), zonas=[alta], losas=[_losa("la", "za", 0, -4, 6, 0)], altura_base_m=D("2.88"), origen_de_base="nivel")
     (tramo,) = r.tramos
-    assert (tramo.altura_m, tramo.origen_de_altura) == (D("5.880"), "espacio")
-    assert tramo.enrase is None and r.parte_el_muro is False
+    assert (tramo.altura_m, tramo.origen_de_altura) == (D("5.880"), "zona")
+    assert elegir_altura(explicita_m=D("4"), de_zona_m=D("5.88"), base_m=D("2.88"), origen_de_base="nivel") == (D("4"), "trazo")
 
 
 def test_descontar_vacios_resta_el_area_que_cae_en_el_vacio_y_nunca_pasa_de_la_bruta() -> None:
@@ -261,6 +254,13 @@ def test_el_descuento_es_lineal_asi_que_descuenta_tambien_el_volumen() -> None:
     bruta, en_vacio = 24.0, 4.0
     neta, descontada = descontar_vacios(bruta, en_vacio)
     assert neta * espesor == pytest.approx(bruta * espesor - descontada * espesor)
+
+
+def test_un_vacio_sin_cotas_no_lleva_escaleras_ni_rellenos_pero_con_cotas_si() -> None:
+    sin_cotas = {"nombre": "Cubo", "altura_libre_m": None, "espesor_m": None}
+    with pytest.raises(ErrorDeZonaDeLosa, match="sin cotas"):
+        exigir_cotas_de_la_zona(sin_cotas, "escaleras")
+    exigir_cotas_de_la_zona({"nombre": "Cubo", "altura_libre_m": D("2.88"), "espesor_m": D("0.12")}, "escaleras")
 
 
 def test_una_zona_sin_losa_no_lleva_elementos_de_losa() -> None:

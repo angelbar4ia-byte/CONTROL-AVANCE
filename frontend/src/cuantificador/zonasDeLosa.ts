@@ -9,19 +9,20 @@ import { centroide, type EtiquetaDeMedida } from './etiquetas';
 const M = new Intl.NumberFormat('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 /** Una cota en metros con su signo: «+3.00 m», «−0.30 m». */
-export function textoDeCota(valor: string | number): string {
+export function textoDeCota(valor: string | number | null | undefined): string {
+  if (valor === null || valor === undefined || valor === '') return '—'; // un vacío (sin losa) puede no traer cotas
   const n = Number(valor);
   return `${n < 0 ? '−' : '+'}${M.format(Math.abs(n))} m`;
 }
 
-export function textoDeMetros(valor: string | number): string {
+export function textoDeMetros(valor: string | number | null | undefined): string {
+  if (valor === null || valor === undefined || valor === '') return '—';
   return `${M.format(Number(valor))} m`;
 }
 
 export const NOMBRE_DE_ORIGEN_DE_ALTURA: Record<string, string> = {
   trazo: 'altura del trazo',
-  espacio: 'altura propia del espacio (doble altura)',
-  zona: 'zona de losa',
+  zona: 'losa',
   nivel: 'altura libre del nivel',
   artefacto: 'altura base de la plantilla',
   herramienta: 'altura de la herramienta (3.00 m)',
@@ -49,8 +50,10 @@ interface TrazoConRol {
 interface ZonaParaEtiqueta {
   readonly id: string;
   readonly nombre: string;
-  readonly altura_libre_m: string;
-  readonly espesor_m: string;
+  readonly altura_libre_m: string | null;
+  readonly espesor_m: string | null;
+  /** Un vacío del nivel (zona sin losa): se rotula «Sin losa» y no trae cotas obligatorias. */
+  readonly sin_losa?: boolean;
 }
 
 /** Lo que se escribe sobre el plano: el nombre, la altura libre y el espesor de cada losa; la cota y el rótulo de cada punto de nivel. */
@@ -65,8 +68,8 @@ export function etiquetasDeZonas(trazos: readonly TrazoConRol[], zonas: readonly
       salida.push({
         tipo: 'area',
         punto: centroide(anillo),
-        titulo: `Losa · ${z.nombre}`,
-        texto: `libre ${M.format(Number(z.altura_libre_m))} · e ${M.format(Number(p.losa_espesor_m ?? z.espesor_m))}${p.losa_espesor_m ? ' (subzona)' : ''}`,
+        titulo: z.sin_losa ? `Sin losa · ${z.nombre}` : `Losa · ${z.nombre}`,
+        texto: z.sin_losa ? 'vacío del nivel' : `libre ${M.format(Number(z.altura_libre_m))} · e ${M.format(Number(p.losa_espesor_m ?? z.espesor_m))}${p.losa_espesor_m ? ' (subzona)' : ''}`,
       });
     } else if (p.nivel_exterior_m != null && t.geometry.type === 'Point') {
       const c = t.geometry.coordinates as number[];

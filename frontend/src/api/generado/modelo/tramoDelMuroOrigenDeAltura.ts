@@ -7,7 +7,7 @@
  */
 
 /**
- * De dónde sale: la altura explícita del trazo, la propia del espacio (doble altura), la zona de losa, la del nivel, la altura base del artefacto (plantilla) o la de la herramienta de trazo.
+ * De dónde sale: la altura explícita del trazo, la zona de losa, la del nivel, la altura base del artefacto (plantilla) o la de la herramienta de trazo.
  */
 export type TramoDelMuroOrigenDeAltura =
   (typeof TramoDelMuroOrigenDeAltura)[keyof typeof TramoDelMuroOrigenDeAltura];
@@ -15,7 +15,6 @@ export type TramoDelMuroOrigenDeAltura =
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const TramoDelMuroOrigenDeAltura = {
   trazo: "trazo",
-  espacio: "espacio",
   zona: "zona",
   nivel: "nivel",
   artefacto: "artefacto",

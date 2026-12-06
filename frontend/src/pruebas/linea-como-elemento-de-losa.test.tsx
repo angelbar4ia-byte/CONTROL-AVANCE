@@ -110,7 +110,7 @@ describe('Una línea como elemento de la losa', () => {
     const { onCambio } = pintar(true);
     const bloque = screen.getByTestId('elemento-de-losa-de-la-linea');
     expect(bloque).toHaveTextContent('la matriz cambia');
-    fireEvent.change(screen.getByLabelText('Zona del elemento de losa'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa del elemento de losa'), { target: { value: 'z2' } });
     fireEvent.change(screen.getByLabelText('Elemento de losa de la línea'), { target: { value: 'CT1-15x25' } });
     fireEvent.change(screen.getByLabelText('Pago del elemento de la línea'), { target: { value: 'propio' } });
     fireEvent.click(screen.getByRole('button', { name: 'Medir con esta línea' }));
@@ -139,7 +139,7 @@ describe('Una línea como elemento de la losa', () => {
   it('la misma línea puede ser el recorrido de una escalera que arranca en una zona: manda la línea', async () => {
     const { onCambio } = pintar(true);
     expect(screen.getByTestId('escalera-de-la-linea')).toHaveTextContent('de ella sale la huella');
-    fireEvent.change(screen.getByLabelText('Zona de arranque de la escalera de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa de arranque de la escalera de la línea'), { target: { value: 'z2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Medir una escalera con esta línea' }));
     await waitFor(() => expect(m.agregarEscalera).toHaveBeenCalledWith({ zonaId: 'z2', data: { trazo_id: 't1' } }));
     await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Escalera agregada a «Entrepiso 4.20»')));
@@ -151,7 +151,7 @@ describe('Una línea como elemento de la losa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Medir un cimiento con esta línea' }));
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('Teclea la cota de desplante')));
     expect(m.agregarCimiento).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Zona del cimiento de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa del cimiento de la línea'), { target: { value: 'z2' } });
     fireEvent.change(screen.getByLabelText('Cota de desplante del cimiento de la línea'), { target: { value: '-0.8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Medir un cimiento con esta línea' }));
     await waitFor(() => expect(m.agregarCimiento).toHaveBeenCalledWith({ zonaId: 'z2', data: { trazo_id: 't1', cota_desplante_m: -0.8 } }));
@@ -171,7 +171,7 @@ describe('Una línea como elemento de la losa', () => {
   it('la misma línea puede ser un muro de concreto: manda la línea y el espesor es opcional (vacío = 12 cm)', async () => {
     const { onCambio, onError } = pintar(true);
     expect(screen.getByTestId('muro-de-concreto-de-la-linea')).toHaveTextContent('Una línea mide un solo muro de concreto');
-    fireEvent.change(screen.getByLabelText('Zona del muro de concreto de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa del muro de concreto de la línea'), { target: { value: 'z2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Medir un muro de concreto con esta línea' }));
     await waitFor(() => expect(m.agregarMuroDeConcreto).toHaveBeenCalledWith({ zonaId: 'z2', data: { trazo_id: 't1' } }));
     await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('Muro de concreto agregado a «Entrepiso 4.20»')));
@@ -192,7 +192,7 @@ describe('Una línea como elemento de la losa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining('Teclea la cota de desplante')));
     expect(m.agregarZapataCorrida).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Zona de la zapata corrida de la línea'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa de la zapata corrida de la línea'), { target: { value: 'z2' } });
     fireEvent.change(screen.getByLabelText('Cota de desplante de la zapata corrida de la línea'), { target: { value: '-0.8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Medir una zapata corrida con esta línea' }));
     await waitFor(() => expect(m.agregarZapataCorrida).toHaveBeenCalledWith({ zonaId: 'z2', data: { trazo_id: 't1', cota_desplante_m: -0.8 } }));

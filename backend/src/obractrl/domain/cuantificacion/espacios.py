@@ -36,7 +36,6 @@ __all__ = [
     "repartir",
     "reparto_de_muro",
     "resolver_matriz_por_espacio",
-    "validar_altura_libre",
     "validar_asignacion_de_muro",
     "validar_espacio",
     "validar_que_edita",
@@ -64,22 +63,6 @@ class ErrorDeEspacio(ErrorDeCuantificacion):
 def validar_que_edita(rol: str) -> None:
     if rol not in ROLES_QUE_EDITAN:
         raise ErrorDeEspacio("Solo Control de obra edita los espacios.")
-
-
-ALTURA_LIBRE_MAXIMA_M = Decimal(30)
-
-
-def validar_altura_libre(altura_libre_m: Any) -> Decimal | None:
-    """La altura propia de un espacio (doble altura: dos entrepisos menos la losa): positiva y de hasta 30 m, al milímetro; ``None`` = el espacio no cambia la altura."""
-    if altura_libre_m is None:
-        return None
-    try:
-        altura = Decimal(str(altura_libre_m))
-    except Exception as e:  # noqa: BLE001 - cualquier valor no numérico es el mismo error para quien captura
-        raise ErrorDeEspacio(f"La altura del espacio: «{altura_libre_m}» no es un número.") from e
-    if not altura.is_finite() or not Decimal(0) < altura <= ALTURA_LIBRE_MAXIMA_M:
-        raise ErrorDeEspacio(f"La altura propia del espacio va de más de 0 a {ALTURA_LIBRE_MAXIMA_M} m.")
-    return altura.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
 
 
 def validar_espacio(*, nombre: str, tipo: str | None, area_m2: Any) -> dict[str, Any]:

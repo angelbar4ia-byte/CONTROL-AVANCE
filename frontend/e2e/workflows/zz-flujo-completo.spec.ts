@@ -97,11 +97,11 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const nuevaZona = async (nombre: string, altura: string, espesor: string) => {
-      await panel.getByRole('button', { name: 'Nueva zona' }).click();
-      await panel.getByLabel('Nombre de la zona').fill(nombre);
+      await panel.getByRole('button', { name: 'Nueva losa' }).click();
+      await panel.getByLabel('Nombre de la losa').fill(nombre);
       await panel.getByLabel('Altura libre (m)').fill(altura);
       await panel.getByLabel('Espesor de la losa (m)').fill(espesor);
-      await panel.getByRole('button', { name: 'Guardar zona' }).click();
+      await panel.getByRole('button', { name: 'Guardar losa' }).click();
       await expect(panel.getByTestId('zona-de-losa').filter({ hasText: nombre })).toBeVisible();
     };
     await nuevaZona('Entrepiso 3.00', '3.00', '0.12');
@@ -197,7 +197,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await costos.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     await costos.getByRole('tab', { name: /Trazos/ }).click();
     await expect(costos.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').first()).toBeVisible();
-    await expect(costos.getByTestId('zonas-de-losa').getByRole('button', { name: 'Nueva zona' })).toHaveCount(0);
+    await expect(costos.getByTestId('zonas-de-losa').getByRole('button', { name: 'Nueva losa' })).toHaveCount(0);
     await costos.close();
   });
 

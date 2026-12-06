@@ -1,8 +1,9 @@
-"""La zona sin losa (vacío) y la altura propia del espacio (fase 1.2b, migración 0161) por HTTP de punta a punta contra Postgres real.
+"""La zona sin losa (vacío) y la doble altura como losa más alta (fase 1.2b, migración 0161) por HTTP de punta a punta contra Postgres real.
 
 Dos excepciones que cruzan niveles (D-659 §10):
-  · DOBLE ALTURA: en el nivel de abajo el ESPACIO lleva altura propia (dos entrepisos menos la losa) y sus muros la toman en lugar de la del nivel; en el de arriba una ZONA
-    SIN LOSA (un vacío) descuenta su área, su concreto y su cimbra de la losa del nivel.
+  · DOBLE ALTURA: las alturas viven en la losa (la zona), no en el espacio. En el nivel de abajo una losa más alta sobre la sala (una zona con su propia altura de piso a
+    techo: dos entrepisos menos la losa) y sus muros la toman en lugar de la del nivel; en el de arriba una ZONA SIN LOSA (un vacío) descuenta su área, su concreto y su cimbra
+    de la losa del nivel.
   · CUBO DE ESCALERA: la escalera se traza y se cuenta UNA sola vez en el nivel de abajo; en el de arriba el cubo es un vacío que descuenta de la losa y no vuelve a contar la escalera."""
 
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
@@ -13,7 +14,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import Escenario, nivel_de_la_hoja
 from tests.integracion.test_escalera_endtoend import (  # noqa: F401
     _calculo,
     _catalogo_de_la_escalera,
@@ -91,28 +92,29 @@ async def _muro(control: httpx.AsyncClient, plano: str) -> str:
 # ── Doble altura ────────────────────────────────────────────────────────────────────────────────────
 
 
-async def test_doble_altura_el_espacio_da_la_altura_a_sus_muros_y_el_vacio_del_nivel_2_descuenta_la_losa(control: httpx.AsyncClient, escenario: Escenario) -> None:
+async def test_doble_altura_la_losa_mas_alta_da_la_altura_a_sus_muros_y_el_vacio_del_nivel_2_descuenta_la_losa(control: httpx.AsyncClient, escenario: Escenario) -> None:
     n1, n2 = await _dos_niveles(control, escenario)
 
-    # Nivel 1: el espacio de doble altura (dos entrepisos menos la losa = 5.88 m). Un muro suyo toma esa altura; uno que no es del espacio, la del nivel (2.88 m).
-    sala = await _espacio(control, escenario.obra_id, "Sala doble altura", altura_libre_m="5.88")
-    assert D(str(sala["altura_libre_m"])) == D("5.88")
-    del_espacio, normal = await _muro(control, n1), await _muro(control, n1)
-    assert (await control.put(f"{API}/trazos/{del_espacio}/espacio", json={"espacio_id": sala["id"]})).status_code == 200
-    assert await _altura_del_muro(control, del_espacio) == D("5.88")
-    assert await _altura_del_muro(control, normal) == D("2.88")
-    # Con una zona de losa en el nivel 1 (2.88 m libres) la altura del espacio sigue mandando sobre la de la zona; la explícita del trazo, sobre las dos.
-    zona1 = await _zona(control, n1, "Nivel 1")
-    await _poligono_de(control, n1, zona1["id"], "POLYGON((-1 -4, 6 -4, 6 1, -1 1, -1 -4))")
-    r = (await control.get(f"{API}/trazos/{del_espacio}/zonas-de-losa")).json()
-    assert [(D(str(t["altura_m"])), t["origen_de_altura"]) for t in r["tramos"]] == [(D("5.88"), "espacio")]
-    r = (await control.get(f"{API}/trazos/{normal}/zonas-de-losa")).json()
-    assert {t["origen_de_altura"] for t in r["tramos"]} == {"zona"}
-
-    # Una petición que no trae la altura no se la quita al espacio; `null` sí.
-    cambiado = await control.put(f"{API}/espacios/{sala['id']}", json={"nombre": "Sala doble altura"})
-    assert D(str(cambiado.json()["altura_libre_m"])) == D("5.88")
-    assert (await control.put(f"{API}/espacios/{sala['id']}", json={"nombre": "Sala doble altura", "altura_libre_m": 0})).status_code == 422
+    # Nivel 1: la doble altura es una LOSA MÁS ALTA sobre la sala (una zona del nivel con su propia altura de piso a techo, 5.88 m = dos entrepisos menos la losa);
+    # el espacio no lleva alturas. Los muros de la sala toman la de su zona (5.88 m) y los del resto del nivel, la del nivel (2.88 m).
+    alta = await _zona(control, n1, "Sala doble altura", altura_libre_m="5.88")
+    assert D(str(alta["altura_libre_m"])) == D("5.88") and alta["ajusta_altura_libre"] is True
+    await _poligono_de(control, n1, alta["id"], "POLYGON((-1 -4, 6 -4, 6 1, -1 1, -1 -4))")
+    de_la_sala = await _muro(control, n1)  # LINESTRING(0 0, 5 0): dentro de la zona alta
+    fuera = (
+        await control.post(
+            f"{API}/planos/{n1}/trazos",
+            json={"version_plano": 1, "fuente": "pdf", "geometria_wkt": "LINESTRING(20 0, 25 0)", "grosor_m": "0.15", "alineacion": "centro", "enlaces": []},
+        )
+    ).json()["trazo_id"]
+    r = (await control.get(f"{API}/trazos/{de_la_sala}/zonas-de-losa")).json()
+    assert [(D(str(t["altura_m"])), t["origen_de_altura"]) for t in r["tramos"]] == [(D("5.88"), "zona")]
+    r = (await control.get(f"{API}/trazos/{fuera}/zonas-de-losa")).json()
+    assert [(D(str(t["altura_m"])), t["origen_de_altura"]) for t in r["tramos"]] == [(D("2.88"), "nivel")]
+    assert await _altura_del_muro(control, fuera) == D("2.88")
+    # Aplicar la zona al muro de la sala le fija los 5.88 m (la altura que ve la cantidad).
+    assert (await control.post(f"{API}/trazos/{de_la_sala}/zonas-de-losa/aplicar")).status_code == 200
+    assert await _altura_del_muro(control, de_la_sala) == D("5.88")
 
     # Nivel 2: la losa de 24 m² y, encima de la sala, el vacío de 4 m² (sin losa).
     losa = await _zona(control, n2, "Losa del nivel 2")
@@ -120,7 +122,7 @@ async def test_doble_altura_el_espacio_da_la_altura_a_sus_muros_y_el_vacio_del_n
     antes = await _matriz(control, losa["id"])
     assert antes["area_m2"] == pytest.approx(24.0) and antes["losas"][0]["area_descontada_m2"] == 0
     vacio = await _zona(control, n2, "Doble altura", sin_losa=True)
-    assert vacio["sin_losa"] is True and zona1["sin_losa"] is False
+    assert vacio["sin_losa"] is True and alta["sin_losa"] is False
     await _poligono_de(control, n2, vacio["id"], CUBO)
 
     despues = await _matriz(control, losa["id"])
@@ -185,6 +187,25 @@ async def test_un_vacio_no_da_altura_ni_cara_a_un_muro_y_no_se_marca_con_element
     resolucion = (await control.get(f"{API}/trazos/{muro}/zonas-de-losa")).json()
     assert resolucion["con_zona"] is False
     assert {t["origen_de_altura"] for t in resolucion["tramos"]} == {"nivel"}
+
+
+async def test_un_vacio_no_exige_cotas_pero_no_lleva_escaleras_si_no_las_tiene(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    # La hoja nace en un nivel sin entrepiso ni espesor: una zona con losa los exige (422), un vacío no (su altura y su espesor salen nulos).
+    plano = (await control.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "SC", "archivo_url": "e2e/sc.pdf"})).json()["id"]
+    await nivel_de_la_hoja(plano)
+    assert (await control.post(f"{API}/planos/{plano}/zonas-de-losa", json={"nombre": "Con losa"})).status_code == 422
+    r = await control.post(f"{API}/planos/{plano}/zonas-de-losa", json={"nombre": "Cubo", "sin_losa": True})
+    assert r.status_code == 201, r.text
+    cubo = r.json()
+    assert cubo["sin_losa"] is True and cubo["altura_libre_m"] is None and cubo["espesor_m"] is None and cubo["cota_inferior_m"] is None
+    zonas = (await control.get(f"{API}/planos/{plano}/zonas-de-losa")).json()["zonas"]
+    assert [z["nombre"] for z in zonas] == ["Cubo"]
+    await _poligono_de(control, plano, cubo["id"], CUBO)
+    m = await _matriz(control, cubo["id"])
+    assert m["area_m2"] == 0 and m["zona"]["altura_libre_m"] is None
+    assert (await control.post(_escaleras(cubo["id"]), json={})).status_code == 422
+    # Con sus cotas ajustadas el vacío pasa a poder llevar escaleras; y marcarlo de nuevo como losa sin cotas se rechaza.
+    assert (await control.put(f"{API}/zonas-de-losa/{cubo['id']}", json={"nombre": "Cubo", "sin_losa": False})).status_code == 422
 
 
 # ── Cubo de escalera ────────────────────────────────────────────────────────────────────────────────

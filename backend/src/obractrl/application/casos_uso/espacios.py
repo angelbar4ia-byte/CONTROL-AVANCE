@@ -18,7 +18,6 @@ from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.cuantificacion.espacios import (
     ErrorDeEspacio,
     reparto_de_muro,
-    validar_altura_libre,
     validar_asignacion_de_muro,
     validar_espacio,
     validar_que_edita,
@@ -30,10 +29,6 @@ __all__ = ["EspacioNoEncontrado", "GestionarEspacios"]
 
 class EspacioNoEncontrado(LookupError):
     """El espacio no existe o salió del alcance (RLS): indistinguibles a propósito (§12.4)."""
-
-
-CONSERVAR_ALTURA: Any = object()
-"""Al cambiar un espacio, si la petición no trae `altura_libre_m` el espacio conserva la suya (un cliente que no la conoce no se la quita)."""
 
 
 class GestionarEspacios:
@@ -64,26 +59,19 @@ class GestionarEspacios:
         await self._obra(obra_id)
         return await self._espacios.listar(obra_id)
 
-    async def crear(
-        self, obra_id: UUID, *, rol: str, autor_id: UUID, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any, altura_libre_m: Any = None
-    ) -> dict[str, Any]:
+    async def crear(self, obra_id: UUID, *, rol: str, autor_id: UUID, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any) -> dict[str, Any]:
         validar_que_edita(rol)
         await self._obra(obra_id)
-        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id, "altura_libre_m": validar_altura_libre(altura_libre_m)}
+        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
         async with self._uow:
             nuevo = await self._espacios.crear(obra_id=obra_id, datos=datos, autor_id=autor_id)
             await self._uow.commit()
         return await self._espacio(nuevo)
 
-    async def cambiar(
-        self, espacio_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any, altura_libre_m: Any = CONSERVAR_ALTURA
-    ) -> dict[str, Any]:
+    async def cambiar(self, espacio_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any) -> dict[str, Any]:
         validar_que_edita(rol)
-        actual = await self._espacio(espacio_id)
-        exigir_que_no_herede(actual)
-        if altura_libre_m is CONSERVAR_ALTURA:
-            altura_libre_m = actual.get("altura_libre_m")
-        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id, "altura_libre_m": validar_altura_libre(altura_libre_m)}
+        exigir_que_no_herede(await self._espacio(espacio_id))
+        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
         async with self._uow:
             await self._espacios.actualizar(espacio_id, datos)
             await self._uow.commit()

@@ -6,14 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LosaDeZonaEspesorPropioM } from "./losaDeZonaEspesorPropioM";
+import type { LosaDeZonaEspesorM } from "./losaDeZonaEspesorM";
 
 export interface LosaDeZona {
   trazo_id: string;
   /** Subzona: espesor estructural propio; `null` = el de la zona. */
   espesor_propio_m: LosaDeZonaEspesorPropioM;
-  /**
-   * El espesor que aplica (el propio, si hay).
-   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
-   */
-  espesor_m: string;
+  /** El espesor que aplica (el propio, si hay); `null` solo en un vacío sin espesor. */
+  espesor_m: LosaDeZonaEspesorM;
 }

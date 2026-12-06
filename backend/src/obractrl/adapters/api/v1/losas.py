@@ -317,7 +317,7 @@ class ZonaDeLaMatriz(BaseModel):
     plano_id: UUID
     nombre: str
     nivel: str | None
-    altura_libre_m: float
+    altura_libre_m: float | None
     cota_piso_m: float
     sin_losa: bool = Field(default=False, description="Vacío del nivel: no genera cantidades de losa.")
 

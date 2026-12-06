@@ -36,10 +36,6 @@ class EspacioPeticion(BaseModel):
     tipo: TipoDeEspacio | None = Field(default=None, description="Clasifica el espacio; sin él, «otro». No cambia ningún cálculo.")
     nivel_id: UUID | None = Field(default=None, description="El nivel donde está (informativo).")
     area_m2: Decimal | None = Field(default=None, gt=0, le=100000, description="m² del espacio, si se conocen.")
-    altura_libre_m: Decimal | None = Field(
-        default=None, gt=0, le=30,
-        description="Altura propia del espacio (doble altura: dos entrepisos menos la losa); `null` = no cambia la altura (la da el nivel o su zona). Al cambiar un espacio, si no viaja se conserva.",
-    )
 
 
 class Espacio(BaseModel):
@@ -49,7 +45,6 @@ class Espacio(BaseModel):
     tipo: TipoDeEspacio
     nivel_id: UUID | None
     area_m2: Decimal | None
-    altura_libre_m: Decimal | None = Field(description="Altura propia del espacio (doble altura); `null` = la del nivel o su zona. Los muros del espacio la toman (0161).")
     orden: int
     muros: int = Field(description="Muros (líneas) asignados al espacio, solos o compartidos.")
     losas: int = Field(description="Polígonos de losa asignados al espacio.")
@@ -124,10 +119,7 @@ async def crear_espacio(obra_id: UUID, peticion: EspacioPeticion, ctx: ContextoA
     responses={**_ESCRIBE, 422: {"description": "El nombre se repite o un dato no vale."}},
 )
 async def cambiar_espacio(espacio_id: UUID, peticion: EspacioPeticion, ctx: ContextoActual, caso_uso: GestionarEspaciosDep) -> dict:
-    datos = peticion.model_dump()
-    if "altura_libre_m" not in peticion.model_fields_set:
-        datos.pop("altura_libre_m")  # un cliente que no conoce la altura propia no se la quita al espacio
-    return await caso_uso.cambiar(espacio_id, rol=ctx.rol, **datos)
+    return await caso_uso.cambiar(espacio_id, rol=ctx.rol, **peticion.model_dump())
 
 
 @router.delete(

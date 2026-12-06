@@ -74,6 +74,10 @@ def _largo_de_linea_m(geojson: dict[str, Any], escala: float) -> float:
     return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(puntos))
 
 
+ESPESOR_DE_UN_VACIO_M = 0.1
+"""Un vacío sin espesor (no lo exige) no tiene losas que medir: este valor solo satisface la validación de la entrada y no entra en ninguna cantidad."""
+
+
 def _area_neta(losa: dict[str, Any], escala: float) -> tuple[float, float]:
     """(área neta, área descontada) en m² de un polígono de losa: la bruta menos lo que cae en los vacíos del nivel (`descontar_vacios`)."""
     return descontar_vacios(area_de_poligonos(_poligonos(losa["geojson"], escala)), float(losa["area_en_vacios"]) * escala * escala)
@@ -274,7 +278,7 @@ class GestionarMatrizDeLosa:
             for m in medidas
         ]
         entrada = EntradaMatrizDeLosa(
-            tipo=zona["tipo_de_losa"], uso=zona["uso_de_losa"], espesor_m=float(zona["espesor_m"]), losas=losas, elementos=elementos,
+            tipo=zona["tipo_de_losa"], uso=zona["uso_de_losa"], espesor_m=float(zona["espesor_m"]) if zona["espesor_m"] is not None else ESPESOR_DE_UN_VACIO_M, losas=losas, elementos=elementos,
             capa_de_compresion_cm=CAPA_DE_COMPRESION_CM, desperdicio_concreto_pct=desperdicio, drivers=drivers,
         )
         r = calcular_matriz_de_losa(entrada)

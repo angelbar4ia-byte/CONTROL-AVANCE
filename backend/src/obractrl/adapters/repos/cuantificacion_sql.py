@@ -375,17 +375,15 @@ async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple
     ``artefacto``: la que toma una barda o un pretil, sin losa arriba) o, sin plantilla o sin altura en ella, la de la HERRAMIENTA de trazo (3.00 m;
     ``herramienta``). NO lee el driver `altura_estandar`: el plano no depende de él. Solo lo que nace sin altura la usa: lo guardado conserva la suya (Q1).
 
-    El ESPACIO con altura propia (``espacio.altura_libre_m``, 0161) gana sobre el nivel y sobre la zona de losa (origen ``espacio``): la doble altura.
     La zona de losa (que gana sobre el nivel) se resuelve aparte, en ``resolver_muro``: aquí solo se decide la base cuando no hay zona."""
     fila = (
         await sesion.execute(
             text(
                 """
                 select mp.altura_m, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
-                       nob.tipo, nob.cota_piso_m, nob.altura_entrepiso_m, nob.espesor_losa_m, esp.altura_libre_m as altura_del_espacio
+                       nob.tipo, nob.cota_piso_m, nob.altura_entrepiso_m, nob.espesor_losa_m
                   from trazo t
                   join plano p on p.id = t.plano_id
-                  left join espacio esp on esp.id = t.espacio_id
                   left join muro_plantilla mp on mp.id = t.muro_plantilla_id
                   left join nivel_de_obra nob on nob.id = case
                        when t.muro_nivel_id is not null
@@ -399,9 +397,6 @@ async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple
     ).mappings().one_or_none()
     if fila is None:
         return ALTURA_POR_DEFECTO_M, "herramienta"
-    # El espacio con altura propia (doble altura, plafón bajo) manda sobre el nivel: el nivel da la base y el espacio la cambia solo cuando es distinta (D-659 §6).
-    if fila["altura_del_espacio"] is not None and Decimal(str(fila["altura_del_espacio"])) > 0:
-        return Decimal(str(fila["altura_del_espacio"])), "espacio"
     nivel = (
         NivelDeObra(
             tipo=fila["tipo"],

@@ -1,7 +1,7 @@
 import { darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
 
 /**
- * Zona sin losa (fase 1.2b): Control de obra marca una zona como VACÍO del nivel (la doble altura, el cubo de una escalera) desde el panel de zonas. El vacío no es losa:
+ * Zona sin losa (fase 1.2b): Control de obra marca una losa como VACÍO del nivel (la doble altura, el cubo de una escalera) desde el panel de zonas. El vacío no es losa:
  * sus polígonos no generan cantidades de losa y su área se descuenta de la losa del nivel que los contiene. Quitar la marca los devuelve a la losa.
  */
 
@@ -39,13 +39,11 @@ test.describe('Cuantificador · zona sin losa', () => {
     const panel = page.getByTestId('zonas-de-losa');
 
     // El vacío se crea con la marca «sin losa» y se ve como tal.
-    await panel.getByRole('button', { name: 'Nueva zona' }).click();
-    await panel.getByLabel('Nombre de la zona').fill('Cubo de escalera');
-    // El nivel de este plano no trae entrepiso ni losa (la zona de siempre trae la suya); con ellos el vacío los heredaría sin teclear nada.
-    await panel.getByLabel('Altura libre (m)').fill('3');
-    await panel.getByLabel('Espesor de la losa (m)').fill('0.12');
-    await panel.getByLabel('Zona sin losa (vacío)').check();
-    await panel.getByRole('button', { name: 'Guardar zona' }).click();
+    await panel.getByRole('button', { name: 'Nueva losa' }).click();
+    await panel.getByLabel('Nombre de la losa').fill('Cubo de escalera');
+    // El vacío no es losa: no exige altura libre ni espesor (el nivel de este plano tampoco los trae).
+    await panel.getByLabel('Sin losa (vacío)').check();
+    await panel.getByRole('button', { name: 'Guardar losa' }).click();
     const cubo = panel.getByTestId('zona-de-losa').filter({ hasText: 'Cubo de escalera' });
     await expect(cubo.getByTestId('zona-sin-losa')).toBeVisible();
     await expect(panel.getByTestId('zona-de-losa').filter({ hasText: 'Losa del nivel 2' }).getByTestId('zona-sin-losa')).toHaveCount(0);
@@ -62,8 +60,11 @@ test.describe('Cuantificador · zona sin losa', () => {
     await page.reload();
     await page.getByRole('tab', { name: /Trazos/ }).click();
     await panel.getByTestId('zona-de-losa').filter({ hasText: 'Cubo de escalera' }).getByRole('button', { name: 'Editar' }).click();
-    await panel.getByLabel('Zona sin losa (vacío)').uncheck();
-    await panel.getByRole('button', { name: 'Guardar zona' }).click();
+    // Una losa con losa sí necesita sus cotas (aquí el nivel no las trae): se las ajusta antes de quitar la marca.
+    await panel.getByLabel('Altura libre (m)').fill('3');
+    await panel.getByLabel('Espesor de la losa (m)').fill('0.12');
+    await panel.getByLabel('Sin losa (vacío)').uncheck();
+    await panel.getByRole('button', { name: 'Guardar losa' }).click();
     await expect(panel.getByTestId('zona-sin-losa')).toHaveCount(0);
     expect(await area(losa.id)).toBeCloseTo(24, 6);
     expect(await area(vacio.id)).toBeCloseTo(4, 6);
