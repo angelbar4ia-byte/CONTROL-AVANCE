@@ -14,7 +14,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
-from tests.integracion.test_matriz_de_losa_endtoend import control, residente  # noqa: F401
+from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
+    control,
+    residente,
+)
 from tests.integracion.test_niveles_de_obra_endtoend import _catalogo, _poner
 
 API = "/api/v1"

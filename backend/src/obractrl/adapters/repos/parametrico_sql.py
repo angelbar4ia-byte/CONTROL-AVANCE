@@ -255,6 +255,11 @@ class RepositorioParametricoSQL:
                     select c.id, c.clave, c.descripcion, u.clave as unidad
                       from concepto c left join unidad u on u.id = c.unidad_id
                      where upper(c.clave) = upper(:k)
+                        -- Una clave provisional (EJ-…) ya autorizada resuelve al concepto dado de alta con su clave definitiva (fase 1.4).
+                        or c.clave = (select p.clave_definitiva from propuesta_de_estructura p
+                                       where upper(p.concepto_clave) = upper(:k) and p.clase = 'concepto_nuevo' and p.estado = 'autorizada' limit 1)
+                     order by (upper(c.clave) = upper(:k)) desc
+                     limit 1
                     """
                 ),
                 {"k": clave.strip()},

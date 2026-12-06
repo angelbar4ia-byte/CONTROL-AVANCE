@@ -185,7 +185,6 @@ from obractrl.application.casos_uso.comprobar_excedente import (
 from obractrl.application.casos_uso.conceptos_de_elemento import (
     GestionarConceptosDeElemento,
 )
-from obractrl.application.casos_uso.conceptos_en_obra import CrearConceptoEnObra
 from obractrl.application.casos_uso.confirmar_avance import (
     ConfirmarAvance,
     ConsultarConfirmaciones,
@@ -248,6 +247,9 @@ from obractrl.application.casos_uso.exportar_estimacion import (
     ArmarReporteDeEstimacion,
 )
 from obractrl.application.casos_uso.fachada_por_bandas import ConsultarFachadaPorBandas
+from obractrl.application.casos_uso.flujo_de_conceptos_nuevos import (
+    FlujoDeConceptosNuevos,
+)
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import (
     GenerarObraDesdePrototipo,
     RevertirGeneracionDeObra,
@@ -543,7 +545,6 @@ __all__ = [
     "CotizarLoModificadoDep",
     "CrearClusterDep",
     "CrearConceptoDep",
-    "CrearConceptoEnObraDep",
     "CrearContratistaDep",
     "CrearCuadrillaDep",
     "CrearEvaluacionDep",
@@ -577,6 +578,7 @@ __all__ = [
     "FijarPlantasDeObraDep",
     "FijarPlantasDePrototipoDep",
     "FijarVistaDePlanoDep",
+    "FlujoDeConceptosNuevosDep",
     "GenerarDesdeEnsambleDep",
     "GenerarEstimacionDep",
     "GenerarObraDesdePrototipoDep",
@@ -1215,33 +1217,47 @@ def obtener_gestionar_insumos_de_elemento(sesion: SesionRLS) -> GestionarInsumos
     )
 
 
+def obtener_flujo_de_conceptos_nuevos(sesion: SesionRLS, *, con_alta: bool = False) -> FlujoDeConceptosNuevos:
+    """El flujo único de conceptos nuevos. Las familias de elementos solo PROPONEN con él (y no pueden armar el sincronizador de tomas: ese construye a las
+    mismas familias); la bandeja de Control de obra lo pide `con_alta`: da de alta el concepto en el catálogo y rehace las tomas de las obras."""
+    elementos = RepositorioElementosParametricosSQL(sesion)
+    return FlujoDeConceptosNuevos(
+        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        conceptos=RepositorioConceptosSQL(sesion),
+        unidades=RepositorioInsumosDeElementoSQL(sesion),
+        elementos=elementos,
+        sincronizador=_sincronizador_de_tomas(sesion, elementos) if con_alta else None,
+    )
+
+
+def obtener_flujo_de_conceptos_nuevos_con_alta(sesion: SesionRLS) -> FlujoDeConceptosNuevos:
+    return obtener_flujo_de_conceptos_nuevos(sesion, con_alta=True)
+
+
 def obtener_gestionar_propuestas_de_estructura(sesion: SesionRLS) -> GestionarPropuestasDeEstructura:
     return GestionarPropuestasDeEstructura(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
         conceptos=RepositorioConceptosSQL(sesion),
         insumos=RepositorioInsumosDeElementoSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
 def obtener_gestionar_propuestas_de_baston(sesion: SesionRLS) -> GestionarPropuestasDeBaston:
     return GestionarPropuestasDeBaston(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
 def obtener_gestionar_propuestas_de_sillar(sesion: SesionRLS) -> GestionarPropuestasDeSillar:
     return GestionarPropuestasDeSillar(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
 def obtener_gestionar_propuestas_de_losa(sesion: SesionRLS) -> GestionarPropuestasDeLosa:
     return GestionarPropuestasDeLosa(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1261,8 +1277,7 @@ def _matriz_de_losa(sesion: SesionRLS, sincronizador: SincronizarTomas | None = 
 
 def obtener_gestionar_propuestas_de_relleno(sesion: SesionRLS) -> GestionarPropuestasDeRelleno:
     return GestionarPropuestasDeRelleno(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1286,8 +1301,7 @@ def obtener_gestionar_rellenos(sesion: SesionRLS) -> GestionarRellenos:
 
 def obtener_gestionar_propuestas_de_escalera(sesion: SesionRLS) -> GestionarPropuestasDeEscalera:
     return GestionarPropuestasDeEscalera(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1322,8 +1336,7 @@ def obtener_gestionar_cimientos(sesion: SesionRLS) -> GestionarCimientos:
 
 def obtener_gestionar_propuestas_de_muro_de_concreto(sesion: SesionRLS) -> GestionarPropuestasDeMuroDeConcreto:
     return GestionarPropuestasDeMuroDeConcreto(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1347,8 +1360,7 @@ def obtener_gestionar_muros_de_concreto(sesion: SesionRLS) -> GestionarMurosDeCo
 
 def obtener_gestionar_propuestas_de_zapata_corrida(sesion: SesionRLS) -> GestionarPropuestasDeZapataCorrida:
     return GestionarPropuestasDeZapataCorrida(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1366,8 +1378,7 @@ def _zapata_corrida_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas |
 
 def obtener_gestionar_propuestas_de_instalacion(sesion: SesionRLS) -> GestionarPropuestasDeInstalacion:
     return GestionarPropuestasDeInstalacion(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1384,8 +1395,7 @@ def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: Sincro
 
 def obtener_gestionar_propuestas_de_instalacion_electrica(sesion: SesionRLS) -> GestionarPropuestasDeInstalacionElectrica:
     return GestionarPropuestasDeInstalacionElectrica(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1412,8 +1422,7 @@ def obtener_gestionar_instalaciones_hidrosanitarias(sesion: SesionRLS) -> Gestio
 
 def obtener_gestionar_propuestas_de_instalacion_de_gas(sesion: SesionRLS) -> GestionarPropuestasDeInstalacionDeGas:
     return GestionarPropuestasDeInstalacionDeGas(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1477,8 +1486,7 @@ def obtener_herencia_de_espacios(sesion: SesionRLS) -> HerenciaDeEspacios:
 
 def obtener_gestionar_propuestas_de_tabique(sesion: SesionRLS) -> GestionarPropuestasDeTabique:
     return GestionarPropuestasDeTabique(
-        propuestas=RepositorioPropuestasDeEstructuraSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1489,6 +1497,7 @@ def obtener_gestionar_conceptos_de_elemento(sesion: SesionRLS) -> GestionarConce
         versiones=RepositorioVersionesDeElementoSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         sincronizador=_sincronizador_de_tomas(sesion, elementos),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
     )
 
 
@@ -1528,6 +1537,7 @@ def obtener_autorizar_elementos(sesion: SesionRLS) -> AutorizarElementos:
         ),
         apu_uc=obtener_actualizar_apu_desde_elemento(sesion),
         sincronizador=sincronizador,
+        flujo=obtener_flujo_de_conceptos_nuevos_con_alta(sesion),
     )
 
 
@@ -2494,15 +2504,6 @@ def obtener_gestionar_matrices_de_concepto(sesion: SesionRLS) -> GestionarMatric
     )
 
 
-def obtener_crear_concepto_en_obra(sesion: SesionRLS) -> CrearConceptoEnObra:
-    return CrearConceptoEnObra(
-        conceptos=RepositorioConceptosSQL(sesion),
-        partes=RepositorioPartesSQL(sesion),
-        obras=RepositorioObrasSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
-    )
-
-
 def obtener_consultar_modificaciones(sesion: SesionRLS) -> ConsultarModificaciones:
     return ConsultarModificaciones(
         partes=RepositorioPartesSQL(sesion), obras=RepositorioObrasSQL(sesion)
@@ -2625,7 +2626,7 @@ ModificarActividadDep = Annotated[ModificarActividad, Depends(obtener_modificar_
 GestionarMatricesDeConceptoDep = Annotated[
     GestionarMatricesDeConcepto, Depends(obtener_gestionar_matrices_de_concepto)
 ]
-CrearConceptoEnObraDep = Annotated[CrearConceptoEnObra, Depends(obtener_crear_concepto_en_obra)]
+FlujoDeConceptosNuevosDep = Annotated[FlujoDeConceptosNuevos, Depends(obtener_flujo_de_conceptos_nuevos_con_alta)]
 AgregarActividadNuevaDep = Annotated[
     AgregarActividadNueva, Depends(obtener_agregar_actividad_nueva)
 ]

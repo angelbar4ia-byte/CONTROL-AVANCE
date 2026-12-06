@@ -69,7 +69,7 @@ class GestionarPropuestasDeInstalacion(GestionarPropuestasDeLosa):
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
         if not self._d.elemento_de_instalacion(elemento_clave):
             raise ElementoParametricoNoEncontrado(f"No hay un elemento de {self._NOMBRE} «{elemento_clave}» en la biblioteca.")
-        return list(await self._propuestas.del_elemento(elemento_clave))
+        return list(await self._flujo.del_elemento(elemento_clave))
 
     async def proponer_conceptos_de_recorrido(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Los conceptos nuevos por ml del recorrido (uno por diámetro; regla F7), con clave provisional, sin destajo ni precio. Idempotente."""

@@ -62,7 +62,7 @@ class GestionarPropuestasDeZapataCorrida(GestionarPropuestasDeLosa):
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
         if not elemento_de_zapata_corrida(elemento_clave):
             raise ElementoParametricoNoEncontrado(f"No hay un elemento de zapata corrida «{elemento_clave}» en la biblioteca.")
-        return list(await self._propuestas.del_elemento(elemento_clave))
+        return list(await self._flujo.del_elemento(elemento_clave))
 
     async def proponer_concepto_de_zapata_corrida(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """El concepto nuevo por metro (regla F7), con clave provisional, sin destajo ni precio, con la excavación y el relleno de la zanja incluidos. Idempotente."""
