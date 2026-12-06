@@ -10,7 +10,6 @@ const m = vi.hoisted(() => ({
   autorizarElemento: vi.fn(),
   autorizarRevision: vi.fn(),
   rechazarRevision: vi.fn(),
-  autorizarConcepto: vi.fn(),
   confirmar: vi.fn(),
   autorizacion: { current: undefined as unknown },
   plan: { current: undefined as unknown },
@@ -28,10 +27,6 @@ vi.mock('@/api/generado/elementos-parametricos/elementos-parametricos', () => ({
   useAutorizarElementoApiV1ElementosParametricosElementoIdAutorizarPost: () => ({ mutateAsync: m.autorizarElemento, isPending: false }),
   useAutorizarRevisionApiV1RevisionesDeElementosRevisionIdAutorizarPost: () => ({ mutateAsync: m.autorizarRevision, isPending: false }),
   useRechazarRevisionApiV1RevisionesDeElementosRevisionIdRechazarPost: () => ({ mutateAsync: m.rechazarRevision, isPending: false }),
-  useAutorizarConceptoDelElementoApiV1ElementosParametricosElementoIdConceptosPorContextoFilaIdAutorizarPost: () => ({
-    mutateAsync: m.autorizarConcepto,
-    isPending: false,
-  }),
   useConfirmarCalculoApiV1ElementosParametricosElementoIdConceptosPorContextoFilaIdApuConfirmarPost: () => ({ mutateAsync: m.confirmar, isPending: false }),
   usePlanDeApuApiV1ElementosParametricosElementoIdConceptosPorContextoFilaIdApuGet: () => ({ data: m.plan.current }),
   useConciliacionDelConceptoApiV1ElementosParametricosElementoIdConceptosPorContextoFilaIdConciliacionGet: () => ({ data: m.conciliacion.current }),
@@ -52,7 +47,7 @@ const version = (o: Record<string, unknown>) => ({
 });
 
 beforeEach(() => {
-  for (const f of [m.autorizarElemento, m.autorizarRevision, m.rechazarRevision, m.autorizarConcepto, m.confirmar]) f.mockReset();
+  for (const f of [m.autorizarElemento, m.autorizarRevision, m.rechazarRevision, m.confirmar]) f.mockReset();
 });
 
 describe('AutorizacionDelElemento', () => {
@@ -117,22 +112,16 @@ describe('ConceptosPorContexto', () => {
     elegido: null, version: null, con_propuesta: false, ...o,
   });
 
-  it('un concepto nuevo no cuenta hasta autorizarse y solo Control de obra lo autoriza', async () => {
+  it('un concepto nuevo no cuenta hasta autorizarse y se autoriza solo en la bandeja', () => {
     m.conceptos.current = { conceptos: [concepto({})], avisos: [] };
-    m.autorizarConcepto.mockResolvedValue({ version: 1 });
-    const onCambio = vi.fn();
-    const { rerender } = render(<ConceptosPorContexto elementoId="e1" clave="K-1" onCambio={onCambio} />);
-    expect(screen.getByText(/No cuenta en el presupuesto hasta autorizarse/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Autorizar concepto' })).toBeNull();
-    rerender(<ConceptosPorContexto elementoId="e1" clave="K-1" puedeAutorizar onCambio={onCambio} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Autorizar concepto' }));
-    await waitFor(() => expect(m.autorizarConcepto).toHaveBeenCalledWith({ elementoId: 'e1', filaId: 'f1' }));
-    await waitFor(() => expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('autorizado sin precio: versión 1')));
+    render(<ConceptosPorContexto elementoId="e1" clave="K-1" />);
+    expect(screen.getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Autorizar/ })).toBeNull();
   });
 
   it('un concepto autorizado muestra su versión y la propuesta de APU pendiente', () => {
     m.conceptos.current = { conceptos: [concepto({ estado: 'autorizado', nuevo: false, concepto_id: 'c1', clave: 'EST-02110', version: 2, con_propuesta: true })], avisos: [] };
-    render(<ConceptosPorContexto elementoId="e1" clave="K-1" puedeAutorizar />);
+    render(<ConceptosPorContexto elementoId="e1" clave="K-1" />);
     expect(screen.getByText('v2')).toBeTruthy();
     expect(screen.getByText('APU: propuesta pendiente')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Autorizar concepto' })).toBeNull();

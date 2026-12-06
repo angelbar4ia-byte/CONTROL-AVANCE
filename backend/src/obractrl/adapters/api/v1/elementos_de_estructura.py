@@ -344,12 +344,13 @@ class RechazoDeLaPropuesta(BaseModel):
 def _a_propuesta(f: dict[str, Any]) -> PropuestaDeEstructura:
     detalle = dict(f.get("detalle") or {})
     destajo = detalle.get("destajo")
+    nuevo = f.get("clase") == "concepto_nuevo"  # solo el concepto nuevo trae su descripción y su unidad; una versión trae «antes» y «después»
     return PropuestaDeEstructura(
         **{k: v for k, v in f.items() if k in PropuestaDeEstructura.model_fields and k not in ("cambios", "motivos")},
         cambios=[CambioDeLaPropuesta(**c) for c in detalle.get("cambios", [])],
         motivos=list(detalle.get("motivos", [])),
-        descripcion=detalle.get("descripcion"),
-        unidad=detalle.get("unidad"),
+        descripcion=detalle.get("descripcion") if nuevo else None,
+        unidad=detalle.get("unidad") if nuevo else None,
         destajo_por_definir=(
             f"{destajo['destajo']} dice {destajo['dice']}; corresponde {destajo['corresponde']}" if destajo else None
         ),

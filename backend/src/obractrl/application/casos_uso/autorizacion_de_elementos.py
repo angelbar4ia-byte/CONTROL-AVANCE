@@ -2,8 +2,8 @@
 
 Lo que Costos propone queda pendiente y Control de obra lo autoriza o lo rechaza; cada autorización crea la versión siguiente del
 elemento o de su concepto, con quién propuso, quién autorizó y cuándo. Esta clase junta lo que decide: autorizar un elemento
-nuevo, un cambio propuesto, un concepto nuevo (que entra al catálogo **sin precio**: Costos lo asigna) o la actualización de un
-APU. Los cambios de Control de obra no pasan por aquí: se aplican al momento y quedan como versión.
+nuevo, un cambio propuesto, o la actualización de un
+APU. Un concepto nuevo NO se autoriza aquí: tiene un solo camino, la bandeja de autorización (flujo único de conceptos nuevos, fase 1.4). Los cambios de Control de obra no pasan por aquí: se aplican al momento y quedan como versión.
 """
 
 from __future__ import annotations
@@ -39,9 +39,7 @@ class AutorizarElementos:
         elementos_uc: GestionarElementosParametricos,
         apu_uc: ActualizarApuDesdeElemento,
         sincronizador: Any | None = None,
-        flujo: Any | None = None,
     ) -> None:
-        self._flujo = flujo
         self._elementos = elementos
         self._versiones = versiones
         self._conceptos = conceptos
@@ -135,24 +133,3 @@ class AutorizarElementos:
         async with self._uow:
             await self._versiones.decidir(revision_id, estado="rechazada", version=None, decidio_id=usuario_id, decidio_rol=rol, motivo=limpio)
             await self._uow.commit()
-
-    async def autorizar_concepto(self, elemento_id: UUID, fila_id: UUID, *, usuario_id: UUID, rol: str, prefijo: str | None = None) -> int:
-        """Un concepto nuevo propuesto desde el elemento no se autoriza aquí: es el MISMO flujo único de la bandeja de Control de obra. Esta puerta solo
-        encuentra su propuesta y la autoriza por ese flujo, que da el concepto de alta en el catálogo con su clave definitiva (sin precio: Costos lo
-        asigna) y enlaza la fila."""
-        validar_que_autoriza(rol)
-        await self._elemento(elemento_id)
-        fila = await self._elementos.concepto_por_contexto(elemento_id, fila_id)
-        if fila is None:
-            raise ElementoParametricoNoEncontrado(f"El concepto {fila_id} no es de este elemento.")
-        if fila["estado"] != "propuesto" or fila["concepto_id"] is not None:
-            raise ErrorDeElementoParametrico(f"{fila['clave']} ya está autorizado.")
-        if self._flujo is None:
-            raise ErrorDeElementoParametrico("Falta el flujo de conceptos nuevos.")
-        pendientes = [
-            v for v in await self._flujo.vigentes_del_concepto(fila["clave"]) if v["clase"] == "concepto_nuevo" and v["estado"] == "pendiente"
-        ]
-        if not pendientes:
-            raise ErrorDeElementoParametrico(f"{fila['clave']} no tiene una propuesta pendiente en la bandeja de autorización.")
-        r = await self._flujo.autorizar(pendientes[0]["id"], usuario_id=usuario_id, rol=rol, prefijo=prefijo)
-        return int(r["version"])

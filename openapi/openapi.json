@@ -13706,63 +13706,6 @@
         }
       }
     },
-    "/api/v1/elementos-parametricos/{elemento_id}/conceptos-por-contexto/{fila_id}/autorizar": {
-      "post": {
-        "tags": [
-          "elementos parametricos"
-        ],
-        "summary": "Autorizar un concepto nuevo del elemento: entra al catálogo sin precio y desde aquí cuenta en el presupuesto",
-        "operationId": "autorizar_concepto_del_elemento_api_v1_elementos_parametricos__elemento_id__conceptos_por_contexto__fila_id__autorizar_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "elemento_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Elemento Id"
-            }
-          },
-          {
-            "name": "fila_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Fila Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VersionAutorizada"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Solo Control de obra autoriza."
-          },
-          "404": {
-            "description": "No existe o está fuera de tu alcance."
-          },
-          "422": {
-            "description": "Ya fue decidido, o el cambio ya no es válido."
-          }
-        }
-      }
-    },
     "/api/v1/revisiones-de-elementos/{revision_id}/autorizar": {
       "post": {
         "tags": [

@@ -1537,7 +1537,6 @@ def obtener_autorizar_elementos(sesion: SesionRLS) -> AutorizarElementos:
         ),
         apu_uc=obtener_actualizar_apu_desde_elemento(sesion),
         sincronizador=sincronizador,
-        flujo=obtener_flujo_de_conceptos_nuevos_con_alta(sesion),
     )
 
 

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
 
 RUTA = "/api/v1/biblioteca-de-elementos/estructura"
 PROPUESTAS = "/api/v1/propuestas-de-estructura"
@@ -170,7 +170,7 @@ async def test_costos_propone_las_correcciones_y_control_las_autoriza_con_su_num
     assert sorted(x["concepto_clave"] for x in pendientes) == ["EST-10070", "EST-10071", "EST-10072"]
     assert (await costos.post(f"{PROPUESTAS}/{p['id']}/autorizar")).status_code == 403
     ok = await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")
-    assert ok.status_code == 200 and ok.json() == {"version": 2}
+    assert ok.status_code == 200 and ok.json()["version"] == 2
     v = next(x for x in (await control.get(f"{RUTA}/EST-02170/propuestas")).json() if x["id"] == p["id"])
     assert (v["estado"], v["version"], v["decidio_rol"]) == ("autorizada", 2, "control_obra")
     assert (await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")).status_code == 422
@@ -190,11 +190,14 @@ async def test_costos_propone_las_correcciones_y_control_las_autoriza_con_su_num
     assert float(q) == pytest.approx(0.833333)
 
 
-async def test_lo_que_propone_control_de_obra_nace_autorizado(control, escenario) -> None:
+async def test_lo_que_propone_control_de_obra_tambien_queda_pendiente_hasta_que_lo_autoriza(control, escenario) -> None:
     r = await control.post(f"{RUTA}/BAP-03010/propuestas/correcciones")
     assert r.status_code == 201
     (p,) = (await control.get(f"{RUTA}/BAP-03010/propuestas")).json()
-    assert (p["estado"], p["version"], p["propuso_rol"], p["decidio_rol"]) == ("autorizada", 2, "control_obra", "control_obra")
+    assert (p["estado"], p["version"], p["propuso_rol"], p["decidio_rol"]) == ("pendiente", None, "control_obra", None)
+    assert (await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")).json()["version"] == 2
+    (p,) = (await control.get(f"{RUTA}/BAP-03010/propuestas")).json()
+    assert (p["estado"], p["version"], p["decidio_rol"]) == ("autorizada", 2, "control_obra")
     assert p["destajo_por_definir"].startswith("MOE-02202")
     assert [(c["insumo"], c["antes"], c["despues"]) for c in p["cambios"]] == [("MEZ-01020", 0.0525, 0.0315)]
     # Con una versión autorizada el concepto ya no se vuelve a proponer, y la siguiente sería la 3.
@@ -220,13 +223,14 @@ async def test_el_concepto_nuevo_de_una_forjada_con_otra_altura_nace_pendiente_y
     assert (await costos.post(f"{RUTA}/EST-07010/propuestas/concepto-por-altura", json={"alto_m": 3.8})).status_code == 422
     (p,) = (await costos.get(f"{RUTA}/EST-07010/propuestas")).json()
     assert (p["concepto_clave"], p["clase"], p["estado"]) == ("EST-07010-H380", "concepto_nuevo", "pendiente")
-    assert (await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")).json() == {"version": 1}
-    # No crea ningún concepto en el catálogo ni precio alguno: autorizar registra la versión de la propuesta.
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")).json()["version"] == 1
+    # Autorizar da de alta el concepto con su clave definitiva (la siguiente de su capítulo) y sin precio alguno.
     motor = create_async_engine(DATABASE_URL_ADMIN)
     async with motor.begin() as conn:
-        n = (await conn.execute(text("select count(*) from concepto where org_id = :o"), {"o": str(escenario.org_id)})).scalar_one()
+        claves = [c for (c,) in (await conn.execute(text("select clave from concepto where org_id = :o"), {"o": str(escenario.org_id)})).all()]
     await motor.dispose()
-    assert n == 0
+    assert claves == ["EST-00001"]
 
 
 async def test_las_propuestas_son_de_la_organizacion(control, escenario) -> None:
@@ -270,10 +274,11 @@ async def test_las_correcciones_de_las_trabes_se_proponen_igual_que_las_de_un_ca
     # Solo Control de obra autoriza: nace la versión 2 del concepto.
     assert (await costos.post(f"{PROPUESTAS}/{p['id']}/autorizar")).status_code == 403
     ok = await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")
-    assert ok.status_code == 200 and ok.json() == {"version": 2}
+    assert ok.status_code == 200 and ok.json()["version"] == 2
     t5 = await control.post(f"{RUTA}/T-5-12x30/propuestas/correcciones")
     assert t5.status_code == 201
     (q,) = (await control.get(f"{RUTA}/T-5-12x30/propuestas")).json()
-    assert (q["estado"], q["version"], q["concepto_clave"]) == ("autorizada", 2, "AUX-00060")
+    assert (q["estado"], q["version"], q["concepto_clave"]) == ("pendiente", None, "AUX-00060")  # lo de Control de obra también espera su autorización
+    assert (await control.post(f"{PROPUESTAS}/{q['id']}/autorizar")).json()["version"] == 2
     assert {(c["insumo"], c["antes"], c["despues"]) for c in q["cambios"]} == {("ACE-00006", 1.940125, 0), ("ACE-00002", 0, 1.803175)}
     assert any("Pendiente de confirmar con Costos" in m for m in p["motivos"])

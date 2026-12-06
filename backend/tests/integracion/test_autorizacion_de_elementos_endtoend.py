@@ -17,6 +17,7 @@ from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
 
 RUTA = "/api/v1/elementos-parametricos"
+PROPUESTAS = "/api/v1/propuestas-de-estructura"
 
 # (clave, descripción, unidad, familia, subfamilia, costo): datos reales de los catálogos de julio 2026.
 INSUMOS = [
@@ -231,28 +232,30 @@ async def test_el_concepto_nuevo_no_cuenta_hasta_que_control_lo_autoriza_y_entra
     pend = (await control.get("/api/v1/autorizaciones-pendientes")).json()
     assert [(p["tipo"], p["concepto_clave"]) for p in pend if p["tipo"] == "concepto_nuevo"] == [("concepto_nuevo", "EJ-420")]
 
-    assert (await costos.post(f"{RUTA}/{k1}/conceptos-por-contexto/{fila}/autorizar")).status_code == 403
+    # El concepto nuevo tiene UN solo camino: la bandeja de autorización (el endpoint viejo del elemento ya no existe).
+    assert (await costos.post(f"{RUTA}/{k1}/conceptos-por-contexto/{fila}/autorizar")).status_code in (404, 405)
     # Sin APU no hay qué actualizar: primero se autoriza.
     sin = await control.post(f"{RUTA}/{k1}/conceptos-por-contexto/{fila}/apu/confirmar")
     assert sin.status_code == 422 and "concepto nuevo" in sin.json()["detail"]
-    r = await control.post(f"{RUTA}/{k1}/conceptos-por-contexto/{fila}/autorizar")
-    assert r.status_code == 200 and r.json() == {"version": 1}
+    [propuesta] = [p for p in (await control.get(f"{PROPUESTAS}/bandeja")).json() if p["concepto_clave"] == "EJ-420"]
+    assert propuesta["estado"] == "pendiente" and propuesta["elemento_clave"] == "K-1"
+    assert (await costos.post(f"{PROPUESTAS}/{propuesta['id']}/autorizar", json={"prefijo": "EST"})).status_code == 403
+    r = await control.post(f"{PROPUESTAS}/{propuesta['id']}/autorizar", json={"prefijo": "EST"})
+    assert r.status_code == 200, r.text
+    assert (r.json()["version"], r.json()["clave_definitiva"]) == (1, "EST-00001")
     (c,) = (await control.get(f"{RUTA}/{k1}/conceptos-por-contexto")).json()["conceptos"]
-    assert (c["estado"], c["version"], c["nuevo"]) == ("autorizado", 1, False)
-    # Ahora sí está en el catálogo, sin precio ni versión de CPU: no se inventa ningún precio.
+    assert (c["estado"], c["nuevo"], c["clave"]) == ("autorizado", False, "EST-00001")
+    # Ahora sí está en el catálogo con su clave definitiva (nunca EJ), sin precio ni versión de CPU: no se inventa ningún precio.
     motor = create_async_engine(DATABASE_URL_ADMIN)
     async with motor.begin() as conn:
-        n = (await conn.execute(text("select count(*) from concepto where org_id = :o and clave = 'EJ-420'"), {"o": str(escenario.org_id)})).scalar_one()
+        n = (await conn.execute(text("select count(*) from concepto where org_id = :o and clave = 'EST-00001'"), {"o": str(escenario.org_id)})).scalar_one()
+        ej = (await conn.execute(text("select count(*) from concepto where org_id = :o and clave like 'EJ-%'"), {"o": str(escenario.org_id)})).scalar_one()
         cpus = (await conn.execute(text("select count(*) from cpu where org_id = :o"), {"o": str(escenario.org_id)})).scalar_one()
     await motor.dispose()
-    assert (n, cpus) == (1, 0)
+    assert (n, ej, cpus) == (1, 0, 0)
     assert len((await control.get(f"{RUTA}/{k1}/conceptos")).json()) == 1
-    h = await _autorizacion(control, k1)
-    v = next(x for x in h["versiones"] if x["clase"] == "concepto")
-    assert (v["concepto_clave"], v["version"], v["decidio_rol"], v["propuso_nombre"] is not None) == ("EJ-420", 1, "control_obra", True)
-    assert "sin precio" in v["resumen"]
-    again = await control.post(f"{RUTA}/{k1}/conceptos-por-contexto/{fila}/autorizar")
-    assert again.status_code == 422 and "ya está autorizado" in again.json()["detail"]
+    again = await control.post(f"{PROPUESTAS}/{propuesta['id']}/autorizar", json={"prefijo": "EST"})
+    assert again.status_code in (409, 422) and "ya fue decidida" in again.json()["detail"]
 
 
 # --- 4. «Confirmar cálculo → actualizar APU» y la conciliación --------------------------------------------------
