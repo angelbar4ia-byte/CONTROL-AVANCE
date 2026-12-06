@@ -90,8 +90,10 @@ interface Borrador {
   cota: string;
   altura: string;
   espesor: string;
+  /** Vacío del nivel (doble altura, cubo de escalera): sus polígonos no son losa y descuentan su área de la losa del nivel. */
+  sinLosa: boolean;
 }
-const BORRADOR_VACIO: Borrador = { nombre: '', cota: '', altura: '', espesor: '' };
+const BORRADOR_VACIO: Borrador = { nombre: '', cota: '', altura: '', espesor: '', sinLosa: false };
 
 function datosDe(b: Borrador) {
   return {
@@ -99,6 +101,7 @@ function datosDe(b: Borrador) {
     cota_piso_m: b.cota.trim() || null,
     altura_libre_m: b.altura.trim() || null,
     espesor_m: b.espesor.trim() || null,
+    sin_losa: b.sinLosa,
   };
 }
 
@@ -144,6 +147,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
       cota: z.ajusta_cota_piso ? z.cota_piso_m : '',
       altura: z.ajusta_altura_libre ? z.altura_libre_m : '',
       espesor: z.ajusta_espesor ? z.espesor_m : '',
+      sinLosa: z.sin_losa,
     });
     setEditando(z.id);
   }
@@ -159,7 +163,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
     }
   }
 
-  const campo = (clave: keyof Borrador, etiqueta: string, ayuda?: string, heredado?: string) => (
+  const campo = (clave: 'nombre' | 'cota' | 'altura' | 'espesor', etiqueta: string, ayuda?: string, heredado?: string) => (
     <label className="mct__campo" title={ayuda}>
       {etiqueta}
       <input
@@ -213,6 +217,11 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           <div className="row">
             <strong>{z.nombre}</strong>
             {z.nivel && <span className="badge badge--outline">{z.nivel}</span>}
+            {z.sin_losa && (
+              <span className="badge badge--warn" data-testid="zona-sin-losa" title="Un vacío del nivel: no es losa y su área se descuenta de la losa que lo contiene">
+                sin losa (vacío)
+              </span>
+            )}
           </div>
           <div className="text-xs mono">
             piso {textoDeCota(z.cota_piso_m)}
@@ -225,7 +234,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
             {z.losas.length} {z.losas.length === 1 ? 'losa' : 'losas'}
             {z.losas.some((l) => l.espesor_propio_m != null) && ` · subzonas: ${z.losas.filter((l) => l.espesor_propio_m != null).length}`}
           </div>
-          <MatrizDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />
+          {!z.sin_losa && <MatrizDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />}
           <RellenosDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} colocando={colocando} onColocar={onColocar} onCambio={onCambio} onError={onError} />
           <CimientosDeLaZona zona={z} puntos={puntos} puedeEditar={puedeEditar} espacios={espacios} onCambio={onCambio} onError={onError} />
           <ZapatasCorridasDeLaZona zona={z} puntos={puntos} puedeEditar={puedeEditar} puedeProponer={puedeEditar || rol === 'costos'} espacios={espacios} onCambio={onCambio} onError={onError} />
@@ -260,6 +269,15 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           {campo('cota', 'Cota del piso terminado (m)', 'Piso terminado de PB = 0; vacío = la del nivel', 'la del nivel')}
           {campo('altura', 'Altura libre (m)', 'Del piso terminado al nivel bajo de la losa; vacío = la del nivel', 'la del nivel')}
           {campo('espesor', 'Espesor de la losa (m)', 'Vacío = el del nivel', 'el del nivel')}
+          <label className="mct__campo" title="Un vacío del nivel (el hueco sobre una doble altura, el cubo de una escalera): sus polígonos no son losa y descuentan su área de la losa del nivel que los contiene">
+            <input
+              type="checkbox"
+              aria-label="Zona sin losa (vacío)"
+              checked={borrador.sinLosa}
+              onChange={(e) => setBorrador({ ...borrador, sinLosa: e.target.checked })}
+            />{' '}
+            Sin losa (vacío del nivel: doble altura o cubo de escalera)
+          </label>
           <div className="row">
             <button type="button" className="btn btn--sm btn--primary" disabled={crear.isPending || cambiar.isPending} onClick={() => void guardar()}>
               Guardar zona

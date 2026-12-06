@@ -20,7 +20,9 @@ export function textoDeMetros(valor: string | number): string {
 
 export const NOMBRE_DE_ORIGEN_DE_ALTURA: Record<string, string> = {
   trazo: 'altura del trazo',
+  espacio: 'altura propia del espacio (doble altura)',
   zona: 'zona de losa',
+  nivel: 'altura libre del nivel',
   artefacto: 'altura base de la plantilla',
   herramienta: 'altura de la herramienta (3.00 m)',
 };

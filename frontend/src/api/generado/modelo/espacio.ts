@@ -8,6 +8,7 @@
 import type { EspacioTipo } from "./espacioTipo";
 import type { EspacioNivelId } from "./espacioNivelId";
 import type { EspacioAreaM2 } from "./espacioAreaM2";
+import type { EspacioAlturaLibreM } from "./espacioAlturaLibreM";
 import type { EspacioHerencia } from "./espacioHerencia";
 import type { EspacioOrigenId } from "./espacioOrigenId";
 import type { EspacioOrigenNombre } from "./espacioOrigenNombre";
@@ -21,6 +22,8 @@ export interface Espacio {
   tipo: EspacioTipo;
   nivel_id: EspacioNivelId;
   area_m2: EspacioAreaM2;
+  /** Altura propia del espacio (doble altura); `null` = la del nivel o su zona. Los muros del espacio la toman (0161). */
+  altura_libre_m: EspacioAlturaLibreM;
   orden: number;
   /** Muros (líneas) asignados al espacio, solos o compartidos. */
   muros: number;

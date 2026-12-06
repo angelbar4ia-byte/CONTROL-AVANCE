@@ -62,6 +62,7 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
   const borrar = useBorrarEspacioApiV1EspaciosEspacioIdDelete<ErrorApi>();
   const [nombre, setNombre] = useState('');
   const [tipo, setTipo] = useState<TipoDeEspacio>('recamara');
+  const [altura, setAltura] = useState('');
 
   async function agregar() {
     const limpio = nombre.trim();
@@ -70,8 +71,9 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
       return;
     }
     try {
-      await crear.mutateAsync({ obraId, data: { nombre: limpio, tipo } });
+      await crear.mutateAsync({ obraId, data: { nombre: limpio, tipo, ...(altura.trim() ? { altura_libre_m: altura.trim() } : {}) } });
       setNombre('');
+      setAltura('');
       refrescarTodo();
       onCambio(`Espacio «${limpio}» creado.`);
     } catch (err) {
@@ -102,6 +104,11 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
       {espacios.map((e) => (
         <div key={e.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }} data-testid="espacio" data-espacio={e.nombre}>
           <strong>{e.nombre}</strong>
+          {e.altura_libre_m != null && (
+            <span className="badge badge--outline" data-testid="altura-del-espacio" title="Sus muros toman esta altura en lugar de la del nivel">
+              altura propia {e.altura_libre_m} m
+            </span>
+          )}
           <span className="badge badge--outline">{NOMBRE_DE_TIPO_DE_ESPACIO[e.tipo as TipoDeEspacio] ?? e.tipo}</span>
           <span className="text-mute text-xs">
             {e.muros} {e.muros === 1 ? 'muro' : 'muros'} · {e.losas} {e.losas === 1 ? 'losa' : 'losas'} · {e.elementos}{' '}
@@ -132,6 +139,10 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
                 </option>
               ))}
             </select>
+          </label>
+          <label className="mct__campo" title="Doble altura: dos entrepisos menos la losa. Vacío = la altura del nivel; sus muros toman la del espacio">
+            Altura propia (m)
+            <input className="input" inputMode="decimal" aria-label="Altura propia del espacio" placeholder="la del nivel" value={altura} onChange={(ev) => setAltura(ev.target.value)} />
           </label>
           <button type="button" className="btn btn--sm btn--primary" disabled={crear.isPending} onClick={() => void agregar()}>
             Agregar espacio

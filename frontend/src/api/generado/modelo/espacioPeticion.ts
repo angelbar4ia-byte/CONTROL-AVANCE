@@ -8,6 +8,7 @@
 import type { EspacioPeticionTipo } from "./espacioPeticionTipo";
 import type { EspacioPeticionNivelId } from "./espacioPeticionNivelId";
 import type { EspacioPeticionAreaM2 } from "./espacioPeticionAreaM2";
+import type { EspacioPeticionAlturaLibreM } from "./espacioPeticionAlturaLibreM";
 
 export interface EspacioPeticion {
   /**
@@ -22,4 +23,6 @@ export interface EspacioPeticion {
   nivel_id?: EspacioPeticionNivelId;
   /** m² del espacio, si se conocen. */
   area_m2?: EspacioPeticionAreaM2;
+  /** Altura propia del espacio (doble altura: dos entrepisos menos la losa); `null` = no cambia la altura (la da el nivel o su zona). Al cambiar un espacio, si no viaja se conserva. */
+  altura_libre_m?: EspacioPeticionAlturaLibreM;
 }

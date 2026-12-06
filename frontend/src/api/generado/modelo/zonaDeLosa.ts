@@ -41,6 +41,8 @@ export interface ZonaDeLosa {
   ajusta_espesor: boolean;
   tipo_de_losa: ZonaDeLosaTipoDeLosa;
   uso_de_losa: ZonaDeLosaUsoDeLosa;
+  /** Vacío del nivel (doble altura, cubo de escalera): sus polígonos no son losa y descuentan su área de la losa del nivel que los contiene. */
+  sin_losa: boolean;
   /**
    * Cota del nivel bajo de la losa (cota del piso + altura libre).
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$

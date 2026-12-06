@@ -14,4 +14,6 @@ export interface ZonaDeLaMatriz {
   nivel: ZonaDeLaMatrizNivel;
   altura_libre_m: number;
   cota_piso_m: number;
+  /** Vacío del nivel: no genera cantidades de losa. */
+  sin_losa?: boolean;
 }
