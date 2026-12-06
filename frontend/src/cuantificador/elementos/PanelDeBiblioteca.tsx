@@ -5,14 +5,16 @@
 
 import { useBibliotecaDeElementosApiV1BibliotecaDeElementosGet } from '@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos';
 
+import { BandejaDeAutorizacion } from './BandejaDeAutorizacion';
 import { BibliotecaDeElementos } from './BibliotecaDeElementos';
 
 interface Props {
   readonly elegida: string | null;
   readonly onElegir: (clave: string) => void;
+  readonly rol?: string | null;
 }
 
-export function PanelDeBiblioteca({ elegida, onElegir }: Props) {
+export function PanelDeBiblioteca({ elegida, onElegir, rol }: Props) {
   const consulta = useBibliotecaDeElementosApiV1BibliotecaDeElementosGet();
   if (consulta.isLoading)
     return (
@@ -26,5 +28,10 @@ export function PanelDeBiblioteca({ elegida, onElegir }: Props) {
         No se pudo cargar la biblioteca de elementos.
       </p>
     );
-  return <BibliotecaDeElementos categorias={consulta.data ?? []} elegida={elegida} onElegir={onElegir} />;
+  return (
+    <>
+      <BandejaDeAutorizacion rol={rol} />
+      <BibliotecaDeElementos categorias={consulta.data ?? []} elegida={elegida} onElegir={onElegir} />
+    </>
+  );
 }

@@ -207,7 +207,7 @@ describe('TarjetaMuroSillar', () => {
     render(<TarjetaMuroSillar clave="BAP-01010" />);
     const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
     fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1', data: null }));
   });
 
   it('los supuestos y pendientes se listan y un cálculo rechazado por el servidor se muestra como error', async () => {
@@ -286,7 +286,7 @@ describe('TarjetaMuroSillar · cantera rosa EJ-840', () => {
     const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
     expect(region).toHaveTextContent('Concepto nuevo · propuso Ana');
     fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p2' }));
+    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p2', data: null }));
   });
 });
 

@@ -525,7 +525,7 @@ export function TarjetaBaston({ clave, obraId = '' }: Props) {
                   className="btn btn--sm"
                   onClick={() =>
                     void correr(async () => {
-                      const r = await autorizar.mutateAsync({ propuestaId: p.id });
+                      const r = await autorizar.mutateAsync({ propuestaId: p.id, data: null });
                       return `${p.concepto_clave}: propuesta autorizada, versión ${r.version}.`;
                     })
                   }

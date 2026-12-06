@@ -1,16 +1,10 @@
 /**
- * El estado de un concepto NUEVO propuesto (clave provisional) y lo que cada rol puede hacer con él: Costos o Control de obra lo proponen, solo
- * Control de obra lo autoriza o lo rechaza. Lo usan la tarjeta de la losa (su concepto por m², regla F7) y la de una trabe (su colado y cimbra por
+ * El estado de un concepto NUEVO propuesto (clave provisional) y lo que cada rol puede hacer con él: Costos o Control de obra lo proponen; solo
+ * Control de obra lo autoriza o lo rechaza, y lo hace en la bandeja de autorización (flujo único, fase 1.4). Lo usan la tarjeta de la losa (su concepto por m², regla F7) y la de una trabe (su colado y cimbra por
  * ml con el destajo por ml sin importe, D8). Sin precios ni destajos con importe: la propuesta solo nombra el concepto. El catálogo no se edita.
  */
 
-import type { ErrorApi } from '@/api/cliente';
-import {
-  useAutorizarPropuestaApiV1PropuestasDeEstructuraPropuestaIdAutorizarPost as useAutorizarPropuesta,
-  useRechazarPropuestaApiV1PropuestasDeEstructuraPropuestaIdRechazarPost as useRechazarPropuesta,
-} from '@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos';
 import type { PropuestaDeEstructura } from '@/api/generado/modelo';
-import { queryClient } from '@/app/queryClient';
 
 import { ESTADO_DE_LA_PROPUESTA } from './VersionesPropuestasDelElemento';
 
@@ -34,11 +28,6 @@ export function propuestaVigenteDe(lista: readonly PropuestaDeEstructura[], conc
 
 export function PropuestaDeConceptoNuevo({ conceptoClave, lista, rol, textoDelBoton, proponiendo, onProponer }: Props) {
   const puedeProponer = rol === 'control_obra' || rol === 'costos';
-  const puedeAutorizar = rol === 'control_obra';
-  const autorizar = useAutorizarPropuesta<ErrorApi>();
-  const rechazar = useRechazarPropuesta<ErrorApi>();
-  const recargar = () => queryClient.invalidateQueries();
-  const fallo = (e: unknown, texto: string) => window.alert(e instanceof Error ? e.message : texto);
   const vigente = propuestaVigenteDe(lista, conceptoClave);
   const rechazada = lista.find((p) => p.clase === 'concepto_nuevo' && p.concepto_clave === conceptoClave && p.estado === 'rechazada');
 
@@ -57,6 +46,11 @@ export function PropuestaDeConceptoNuevo({ conceptoClave, lista, rol, textoDelBo
         ) : (
           <span className="badge badge--warn">Sin proponer</span>
         )}
+        {vigente?.clave_definitiva && (
+          <span className="badge badge--ok" data-clave-definitiva={vigente.clave_definitiva}>
+            clave definitiva {vigente.clave_definitiva}
+          </span>
+        )}
         {vigente && (
           <span className="text-mute text-xs">
             propuso {vigente.propuso_nombre ?? '—'} ({ROL[vigente.propuso_rol ?? ''] ?? '—'})
@@ -64,28 +58,8 @@ export function PropuestaDeConceptoNuevo({ conceptoClave, lista, rol, textoDelBo
         )}
       </div>
       {!vigente && rechazada?.motivo && <div className="text-xs">Se rechazó la anterior: {rechazada.motivo}</div>}
-      {vigente?.estado === 'pendiente' && puedeAutorizar && (
-        <div className="row" style={{ gap: 6 }}>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => void autorizar.mutateAsync({ propuestaId: vigente.id }).then(recargar, (e: unknown) => fallo(e, 'No se pudo autorizar la propuesta.'))}
-          >
-            Autorizar
-          </button>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={() => {
-              const motivo = window.prompt('¿Por qué se rechaza? (opcional)') ?? undefined;
-              void rechazar
-                .mutateAsync({ propuestaId: vigente.id, data: { motivo: motivo === '' ? null : motivo } })
-                .then(recargar, (e: unknown) => fallo(e, 'No se pudo rechazar la propuesta.'));
-            }}
-          >
-            Rechazar
-          </button>
-        </div>
+      {vigente?.estado === 'pendiente' && (
+        <div className="text-mute text-xs">Pendiente en la bandeja de autorización de Control de obra: ahí se revisa y se le da su clave definitiva.</div>
       )}
       {!vigente && puedeProponer && (
         <button type="button" className="btn btn--sm" disabled={proponiendo} onClick={onProponer}>

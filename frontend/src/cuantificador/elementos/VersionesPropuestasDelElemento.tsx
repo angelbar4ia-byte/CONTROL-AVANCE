@@ -76,7 +76,7 @@ export function VersionesPropuestasDelElemento({ clave, rol, deFabrica, lista }:
                 type="button"
                 className="btn btn--sm"
                 onClick={() =>
-                  void autorizar.mutateAsync({ propuestaId: p.id }).then(recargar, (e: unknown) => fallo(e, 'No se pudo autorizar la propuesta.'))
+                  void autorizar.mutateAsync({ propuestaId: p.id, data: null }).then(recargar, (e: unknown) => fallo(e, 'No se pudo autorizar la propuesta.'))
                 }
               >
                 Autorizar

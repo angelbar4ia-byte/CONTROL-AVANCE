@@ -2831,8 +2831,6 @@ export function EspacioDeTrazo({
                 actividades={actividades}
                 medidaPorActividad={medidaPorActividad}
                 setAviso={setAviso}
-                setMatrizActiva={setMatrizActiva}
-                setConceptoActivo={setConceptoActivo}
               />
             );
           case 'trazos':
@@ -2905,7 +2903,7 @@ export function EspacioDeTrazo({
               />
             );
           case 'elementos':
-            return <PestanaElementos elegido={elementoDeBiblioteca} onElegir={setElementoDeBiblioteca} />;
+            return <PestanaElementos elegido={elementoDeBiblioteca} onElegir={setElementoDeBiblioteca} rol={sesion?.rol ?? null} />;
           case 'mediciones':
             return (
               <PestanaMediciones

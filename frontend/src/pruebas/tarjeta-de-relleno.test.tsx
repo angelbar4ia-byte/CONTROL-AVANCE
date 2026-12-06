@@ -173,7 +173,7 @@ describe('TarjetaRelleno', () => {
     expect(screen.queryByRole('region', { name: 'Insumos del relleno' })).not.toBeInTheDocument();
   });
 
-  it('Costos propone el concepto del compactado y no autoriza; Control de obra autoriza la pendiente', async () => {
+  it('Costos propone el concepto del compactado y no autoriza; Control de obra la ve pendiente en su bandeja', async () => {
     m.definicion.current = COMPACTADO;
     const { unmount } = render(<TarjetaRelleno clave="REL-COMPACTADO" rol="costos" />);
     const bloque = await screen.findByRole('region', { name: 'Concepto nuevo del relleno' });
@@ -189,8 +189,9 @@ describe('TarjetaRelleno', () => {
     costos.unmount();
     render(<TarjetaRelleno clave="REL-COMPACTADO" rol="control_obra" />);
     const b2 = await screen.findByRole('region', { name: 'Concepto nuevo del relleno' });
-    fireEvent.click(within(b2).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    expect(within(b2).queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(within(b2).getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeInTheDocument();
+    expect(m.autorizar).not.toHaveBeenCalled();
   });
 
   it('la pantalla de elementos muestra la tarjeta del relleno para una clave de relleno', async () => {
