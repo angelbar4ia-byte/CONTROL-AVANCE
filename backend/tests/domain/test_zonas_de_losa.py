@@ -229,7 +229,7 @@ def test_los_tramos_para_la_conversion_son_contiguos_y_unen_lo_que_mide_igual() 
 
 
 def test_el_espacio_con_altura_propia_gana_sobre_la_zona_y_el_nivel_pero_no_sobre_el_trazo() -> None:
-    chain = dict(base_m=D("5.88"), origen_de_base="espacio", de_espacio_m=D("5.88"))
+    chain = {"base_m": D("5.88"), "origen_de_base": "espacio", "de_espacio_m": D("5.88")}
     assert elegir_altura(explicita_m=None, de_zona_m=D("2.88"), **chain) == (D("5.88"), "espacio")
     assert elegir_altura(explicita_m=D("4"), de_zona_m=D("2.88"), **chain) == (D("4"), "trazo")
     # Sin espacio con altura propia la cadena es la de siempre.
