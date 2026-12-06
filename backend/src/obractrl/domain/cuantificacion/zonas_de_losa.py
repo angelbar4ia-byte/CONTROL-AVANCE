@@ -44,7 +44,9 @@ __all__ = [
     "ResolucionDeMuro",
     "TramoDeMuro",
     "ZonaDeLosa",
+    "descontar_vacios",
     "elegir_altura",
+    "exigir_zona_con_losa",
     "resolver_muro",
     "tramos_para_conversion",
     "uso_de_losa_del_nivel",
@@ -172,11 +174,13 @@ def validar_zona(
     cota_piso_m: Any = None,
     tipo_de_losa: str | None = None,
     uso_de_losa: str | None = None,
+    sin_losa: bool = False,
 ) -> dict[str, Any]:
     """Revisa y normaliza los datos de una zona (cotas en m, relativas al piso terminado de PB = 0). La zona es subdivisión de un nivel de obra y **hereda** sus cotas:
     cada una de las tres (``cota_piso_m``, ``altura_libre_m``, ``espesor_m``) es un **ajuste** y ``None`` quiere decir «la del nivel» (fase 1.2). ``tipo_de_losa``
     (maciza o nervada) y ``uso_de_losa`` (entrepiso, azotea o cimentación) son de la matriz de la losa (fase 2); sin ellos la zona conserva los suyos (al crearla, los del
-    nivel: maciza y entrepiso, azotea o cimentación según su tipo)."""
+    nivel: maciza y entrepiso, azotea o cimentación según su tipo). ``sin_losa`` marca la zona como un **vacío** del nivel (doble altura, cubo de escalera): no es losa
+    (ver ``descontar_vacios``)."""
     limpio = (nombre or "").strip()
     if not 1 <= len(limpio) <= 60:
         raise ErrorDeZonaDeLosa("El nombre de la zona va de 1 a 60 caracteres.")
@@ -201,6 +205,7 @@ def validar_zona(
         raise ErrorDeZonaDeLosa("El uso de la losa es «entrepiso», «azotea» o «cimentacion».")
     return {
         "nombre": limpio,
+        "sin_losa": bool(sin_losa),
         "tipo_de_losa": tipo_de_losa,
         "uso_de_losa": uso_de_losa,
         "cota_piso_m": cota.quantize(_MILIMETRO, ROUND_HALF_UP) if cota is not None else None,
@@ -215,16 +220,41 @@ def uso_de_losa_del_nivel(tipo_de_nivel: str | None) -> str:
 
 
 def elegir_altura(
-    *, explicita_m: Decimal | None, de_zona_m: Decimal | None, base_m: Decimal, origen_de_base: str = "herramienta"
+    *,
+    explicita_m: Decimal | None,
+    de_zona_m: Decimal | None,
+    base_m: Decimal,
+    origen_de_base: str = "herramienta",
+    de_espacio_m: Decimal | None = None,
 ) -> tuple[Decimal, str]:
-    """Regla 1: la altura explícita del trazo, si no la de la zona de losa, si no la altura base del artefacto (la plantilla de muro
-    elegida) y, sin plantilla, la de la herramienta de trazo (3.00 m). NO se lee el driver ``altura_estandar``. Devuelve la altura y de
-    dónde salió: ``trazo``, ``zona``, ``artefacto`` o ``herramienta``."""
+    """Regla 1: la altura explícita del trazo, si no la **propia del espacio** (doble altura, plafón bajo: el espacio solo la cambia cuando es distinta), si no la de la
+    zona de losa, si no la altura base del artefacto (la plantilla de muro elegida) y, sin plantilla, la de la herramienta de trazo (3.00 m). NO se lee el driver
+    ``altura_estandar``. Devuelve la altura y de dónde salió: ``trazo``, ``espacio``, ``zona``, ``artefacto`` o ``herramienta`` (y ``nivel``, que llega como base)."""
     if explicita_m is not None:
         return explicita_m, "trazo"
+    if de_espacio_m is not None:
+        return de_espacio_m, "espacio"
     if de_zona_m is not None:
         return de_zona_m, "zona"
     return base_m, origen_de_base
+
+
+def descontar_vacios(area_bruta_m2: float, area_en_vacios_m2: float) -> tuple[float, float]:
+    """El área NETA de un polígono de losa y lo que se le descontó: ``area_en_vacios_m2`` es lo que de ese polígono cae dentro de las zonas **sin losa** (vacíos) del mismo
+    nivel y de la misma hoja (la unión de ellos: dos vacíos que se traslapan no descuentan dos veces). Un vacío nunca descuenta más que el polígono (no hay área negativa) ni
+    un valor negativo. Sin vacíos que lo toquen, la losa cuenta exactamente lo de siempre. Como el concreto y la cimbra son lineales en el área, el descuento de área descuenta
+    también su volumen. Devuelve ``(area_neta_m2, area_descontada_m2)``."""
+    bruta = max(float(area_bruta_m2), 0.0)
+    descontada = min(max(float(area_en_vacios_m2), 0.0), bruta)
+    if descontada < _EPS:
+        return bruta, 0.0
+    return bruta - descontada, descontada
+
+
+def exigir_zona_con_losa(zona: dict[str, Any], que: str) -> None:
+    """Una zona marcada «sin losa» es un vacío: no lleva ``que`` (elementos de losa, matriz de conceptos de losa). Se dice con el nombre de la zona."""
+    if zona.get("sin_losa"):
+        raise ErrorDeZonaDeLosa(f"La zona «{zona.get('nombre')}» está marcada sin losa (un vacío del nivel): no lleva {que}.")
 
 
 # ── Geometría plana ────────────────────────────────────────────────────────────────────────────────────
@@ -411,6 +441,7 @@ def _tramo(
             de_zona_m=de_zona,
             base_m=altura_base_m,
             origen_de_base=origen_de_base,
+            de_espacio_m=altura_base_m if origen_de_base == "espacio" else None,
         )
         if origen == "zona":
             if inferiores[0] != inferiores[-1]:

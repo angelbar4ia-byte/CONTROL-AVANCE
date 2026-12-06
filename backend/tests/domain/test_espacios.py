@@ -24,6 +24,7 @@ from obractrl.domain.cuantificacion.espacios import (
     repartir,
     reparto_de_muro,
     resolver_matriz_por_espacio,
+    validar_altura_libre,
     validar_asignacion_de_muro,
     validar_espacio,
     validar_que_edita,
@@ -274,3 +275,11 @@ def test_un_concepto_sin_partida_en_su_espacio_cae_en_la_general() -> None:
     general = _partida(C_ACERO, None, "Acero general")
     r = resolver_matriz_por_espacio(_grupos()[:2], partidas=[general], concepto_id_de={"AUX-1": C_ACERO})
     assert [c["resolucion"]["partida_id"] for g in r for c in g["conceptos"] if c["concepto"]["clave"] == "AUX-1"] == [general.id, general.id]
+
+
+def test_la_altura_propia_del_espacio_va_de_mas_de_cero_a_treinta_metros() -> None:
+    assert validar_altura_libre(None) is None
+    assert validar_altura_libre("5.88") == Decimal("5.880")
+    for malo in ("0", "-1", "30.001", "abc", "NaN"):
+        with pytest.raises(ErrorDeEspacio):
+            validar_altura_libre(malo)

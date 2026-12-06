@@ -31,7 +31,8 @@ class RepositorioZonasDeLosa(Protocol):
         ...
 
     async def losas(self, plano_id: UUID) -> list[dict[str, Any]]:
-        """Los polígonos con rol de losa: `{id, zona_id, espesor_propio_m, espacio_id, geojson}` (con sus huecos ya restados)."""
+        """Los polígonos con rol de losa: `{id, zona_id, espesor_propio_m, espacio_id, sin_losa, area_en_vacios, geojson}` (con sus huecos ya restados). `sin_losa` es de la zona
+        (un vacío); `area_en_vacios` es lo que del polígono cae en los vacíos de su nivel y hoja, en unidades de plano² (0161)."""
         ...
 
     async def puntos_de_nivel(self, plano_id: UUID) -> list[dict[str, Any]]:
@@ -47,6 +48,10 @@ class RepositorioZonasDeLosa(Protocol):
     async def actualizar(self, zona_id: UUID, datos: dict[str, Any]) -> None: ...
 
     async def eliminar(self, zona_id: UUID) -> None: ...
+
+    async def cuantos_elementos(self, zona_id: UUID) -> int:
+        """Cuántos elementos de losa (trabes, contratrabes, nervaduras) tiene la zona."""
+        ...
 
     async def trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
         """`{id, plano_id, tipo, hueco_de, grosor_m, geojson}`; `None` si no existe o no es visible."""

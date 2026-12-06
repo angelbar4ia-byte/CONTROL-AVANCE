@@ -14,7 +14,7 @@ from obractrl.domain.cuantificacion.espacios import ErrorDeEspacio
 __all__ = ["RepositorioEspaciosSQL"]
 
 _SELECCION = """
-    select e.id, e.obra_id, e.nombre, e.tipo, e.nivel_id, e.area_m2, e.orden,
+    select e.id, e.obra_id, e.nombre, e.tipo, e.nivel_id, e.area_m2, e.altura_libre_m, e.orden,
            e.herencia, e.origen_id, e.version_origen,
            (select o.nombre from espacio_prototipo o where o.id = e.origen_id) as origen_nombre,
            (select o.version from espacio_prototipo o where o.id = e.origen_id) as version_prototipo,
@@ -53,8 +53,8 @@ class RepositorioEspaciosSQL:
                     await self._sesion.execute(
                         text(
                             """
-                            insert into espacio (org_id, obra_id, nombre, tipo, nivel_id, area_m2, orden, autor_id)
-                            select app.current_org_id(), :o, :nombre, :tipo, cast(:nivel as uuid), :area,
+                            insert into espacio (org_id, obra_id, nombre, tipo, nivel_id, area_m2, altura_libre_m, orden, autor_id)
+                            select app.current_org_id(), :o, :nombre, :tipo, cast(:nivel as uuid), :area, :altura,
                                    coalesce((select max(orden) + 1 from espacio where obra_id = :o), 0), :autor
                             returning id
                             """
@@ -70,7 +70,7 @@ class RepositorioEspaciosSQL:
         try:
             async with self._sesion.begin_nested():
                 await self._sesion.execute(
-                    text("update espacio set nombre = :nombre, tipo = :tipo, nivel_id = cast(:nivel as uuid), area_m2 = :area where id = :e"),
+                    text("update espacio set nombre = :nombre, tipo = :tipo, nivel_id = cast(:nivel as uuid), area_m2 = :area, altura_libre_m = :altura where id = :e"),
                     self._valores(datos) | {"e": str(espacio_id)},
                 )
         except IntegrityError as e:
@@ -78,7 +78,7 @@ class RepositorioEspaciosSQL:
 
     @staticmethod
     def _valores(d: dict[str, Any]) -> dict[str, Any]:
-        return {"nombre": d["nombre"], "tipo": d["tipo"], "nivel": str(d["nivel_id"]) if d.get("nivel_id") else None, "area": d["area_m2"]}
+        return {"nombre": d["nombre"], "tipo": d["tipo"], "nivel": str(d["nivel_id"]) if d.get("nivel_id") else None, "area": d["area_m2"], "altura": d.get("altura_libre_m")}
 
     @staticmethod
     def _conflicto(error: IntegrityError, nombre: str) -> ErrorDeEspacio:

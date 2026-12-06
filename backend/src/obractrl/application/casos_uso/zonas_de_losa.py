@@ -131,7 +131,7 @@ class GestionarZonasDeLosa:
 
     async def crear(
         self, plano_id: UUID, *, nombre: str, altura_libre_m: Any = None, espesor_m: Any = None, cota_piso_m: Any = None,
-        tipo_de_losa: str | None = None, uso_de_losa: str | None = None, autor_id: UUID,
+        tipo_de_losa: str | None = None, uso_de_losa: str | None = None, sin_losa: bool | None = None, autor_id: UUID,
     ) -> dict[str, Any]:
         """Crea una zona en el nivel de la hoja (la zona es subdivisión del nivel): lo que no ajusta lo hereda de él. Una hoja sin nivel no puede tener zonas."""
         plano = await self._zonas.plano(plano_id)
@@ -141,7 +141,7 @@ class GestionarZonasDeLosa:
             raise ErrorDeZonaDeLosa("La hoja no tiene nivel: asígnale uno en Planos antes de crear zonas (la zona es una subdivisión del nivel).")
         datos = validar_zona(
             nombre=nombre, altura_libre_m=altura_libre_m, espesor_m=espesor_m, cota_piso_m=cota_piso_m,
-            tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa,
+            tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa, sin_losa=bool(sin_losa),
         )
         nivel = await self._exigir_cotas_resueltas(UUID(str(plano["nivel_de_obra_id"])), datos)
         if datos["uso_de_losa"] is None:
@@ -153,14 +153,18 @@ class GestionarZonasDeLosa:
 
     async def cambiar(
         self, zona_id: UUID, *, nombre: str, altura_libre_m: Any = None, espesor_m: Any = None, cota_piso_m: Any = None,
-        tipo_de_losa: str | None = None, uso_de_losa: str | None = None,
+        tipo_de_losa: str | None = None, uso_de_losa: str | None = None, sin_losa: bool | None = None,
     ) -> dict[str, Any]:
         """Cambia el nombre y los ajustes de la zona (los tres campos viajan completos: `null` = la cota del nivel). La zona no cambia de nivel."""
         zona = await self._zona_existente(zona_id)
         datos = validar_zona(
             nombre=nombre, altura_libre_m=altura_libre_m, espesor_m=espesor_m, cota_piso_m=cota_piso_m,
-            tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa,
+            tipo_de_losa=tipo_de_losa, uso_de_losa=uso_de_losa, sin_losa=bool(zona["sin_losa"]) if sin_losa is None else sin_losa,
         )
+        if datos["sin_losa"] and not zona["sin_losa"] and await self._zonas.cuantos_elementos(zona_id):
+            raise ErrorDeZonaDeLosa(
+                f"La zona «{zona['nombre']}» ya tiene elementos de losa (trabes, nervaduras): quítalos antes de marcarla sin losa."
+            )
         await self._exigir_cotas_resueltas(UUID(str(zona["nivel_de_obra_id"])), datos)
         async with self._uow:
             await self._zonas.actualizar(zona_id, datos)
@@ -229,7 +233,7 @@ class GestionarZonasDeLosa:
         escala = float(plano["escala_m_por_unidad"]) if escala_definida and plano else 1.0
         linea = tuple((float(p[0]) * escala, float(p[1]) * escala) for p in trazo["geojson"]["coordinates"])
 
-        zonas_filas = await self._zonas.zonas(plano_id)
+        zonas_filas = [z for z in await self._zonas.zonas(plano_id) if not z.get("sin_losa")]  # un vacío no es losa: no da altura ni cara al muro
         zonas = [_zona_de_dominio(z) for z in zonas_filas]
         losas = [
             LosaEnPlano(
@@ -237,6 +241,7 @@ class GestionarZonasDeLosa:
                 espesor_m=Decimal(str(lo["espesor_propio_m"])) if lo["espesor_propio_m"] is not None else None,
             )
             for lo in await self._zonas.losas(plano_id)
+            if not lo["sin_losa"]
         ]
         puntos = [
             PuntoDeNivelExterior(

@@ -54,6 +54,10 @@ from obractrl.domain.cuantificacion.matriz_de_losa import (
     concepto_nuevo_de_losa,
     validar_elemento_de_losa,
 )
+from obractrl.domain.cuantificacion.zonas_de_losa import (
+    descontar_vacios,
+    exigir_zona_con_losa,
+)
 
 __all__ = ["CONSERVAR_ESPACIO", "ElementoDeLosaNoEncontrado", "GestionarMatrizDeLosa"]
 
@@ -68,6 +72,11 @@ class ElementoDeLosaNoEncontrado(ElementoParametricoNoEncontrado):
 def _largo_de_linea_m(geojson: dict[str, Any], escala: float) -> float:
     puntos = [(float(p[0]) * escala, float(p[1]) * escala) for p in geojson["coordinates"]]
     return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(puntos))
+
+
+def _area_neta(losa: dict[str, Any], escala: float) -> tuple[float, float]:
+    """(área neta, área descontada) en m² de un polígono de losa: la bruta menos lo que cae en los vacíos del nivel (`descontar_vacios`)."""
+    return descontar_vacios(area_de_poligonos(_poligonos(losa["geojson"], escala)), float(losa["area_en_vacios"]) * escala * escala)
 
 
 class GestionarMatrizDeLosa:
@@ -179,6 +188,7 @@ class GestionarMatrizDeLosa:
         trazo_id: UUID | None, autor_id: UUID, espacio_id: UUID | None = None,
     ) -> dict[str, Any]:
         zona = await self._zona(zona_id)
+        exigir_zona_con_losa(zona, "elementos de losa (trabes, contratrabes ni nervaduras)")
         datos = await self._datos_de_elemento(
             zona, elemento_clave=elemento_clave, modo=modo, cantidad=cantidad, largo_m=largo_m, pago=pago, trazo_id=trazo_id,
             espacio_id=espacio_id,
@@ -241,10 +251,14 @@ class GestionarMatrizDeLosa:
         usados = [*usados, u_concreto]
 
         losas_de_la_zona = [lo for lo in await self._zonas.losas(plano_id) if lo["zona_id"] == zona_id]
+        if zona["sin_losa"]:
+            losas_de_la_zona = []  # un vacío del nivel (doble altura, cubo de escalera) no es losa: no genera cantidades de losa
         losas = [
             LosaDeEntrada(
                 id=str(lo["id"]),
-                area_m2=area_de_poligonos(_poligonos(lo["geojson"], escala)),
+                # El área neta: lo del polígono que cae en un vacío del nivel (zona sin losa) se descuenta (también su concreto y su cimbra, que son lineales en el área).
+                area_m2=_area_neta(lo, escala)[0],
+                area_descontada_m2=_area_neta(lo, escala)[1],
                 espesor_m=float(lo["espesor_propio_m"]) if lo["espesor_propio_m"] is not None else None,
                 espacio_id=str(lo["espacio_id"]) if lo.get("espacio_id") else None,
             )
@@ -264,10 +278,14 @@ class GestionarMatrizDeLosa:
             capa_de_compresion_cm=CAPA_DE_COMPRESION_CM, desperdicio_concreto_pct=desperdicio, drivers=drivers,
         )
         r = calcular_matriz_de_losa(entrada)
+        if zona["sin_losa"]:
+            r["advertencias"].insert(0, f"La zona «{zona['nombre']}» está marcada sin losa (un vacío del nivel): no genera cantidades de losa; su área se descuenta de la losa del nivel.")
+        elif any(x["area_descontada_m2"] > 0 for x in r["losas"]):
+            r["advertencias"].append("A la losa de la zona se le descontó el área de los vacíos del nivel (zonas sin losa) que la cruzan.")
         if not escala_definida and (losas or any(m["origen"] == "trazo" for m in medidas)):
             r["advertencias"].insert(0, "El plano no tiene escala calibrada: se toma 1 unidad de plano = 1 m para las áreas y las longitudes.")
         r["zona"] = {
-            "id": zona["id"], "plano_id": plano_id, "nombre": zona["nombre"], "nivel": zona["nivel"],
+            "id": zona["id"], "plano_id": plano_id, "nombre": zona["nombre"], "nivel": zona["nivel"], "sin_losa": zona["sin_losa"],
             "altura_libre_m": zona["altura_libre_m"], "cota_piso_m": zona["cota_piso_m"],
         }
         r["escala_definida"] = escala_definida

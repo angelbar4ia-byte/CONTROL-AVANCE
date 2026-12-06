@@ -24,7 +24,7 @@ _COLUMNAS_ZONA = (
     "coalesce(z.altura_libre_m, n.altura_entrepiso_m - n.espesor_losa_m) as altura_libre_m, "
     "coalesce(z.espesor_m, n.espesor_losa_m) as espesor_m, "
     "z.cota_piso_m is not null as ajusta_cota_piso, z.altura_libre_m is not null as ajusta_altura_libre, z.espesor_m is not null as ajusta_espesor, "
-    "z.tipo_de_losa, z.uso_de_losa, z.created_at, z.updated_at"
+    "z.tipo_de_losa, z.uso_de_losa, z.sin_losa, z.created_at, z.updated_at"
 )
 
 
@@ -89,14 +89,25 @@ class RepositorioZonasDeLosaSQL:
         return dict(fila) if fila else None
 
     async def losas(self, plano_id: UUID) -> list[dict[str, Any]]:
+        # `area_en_vacios`: lo que del polígono cae dentro de las zonas SIN LOSA (vacíos) del MISMO nivel y de la MISMA hoja (la unión, así que dos vacíos que se traslapan no
+        # descuentan dos veces), en unidades de plano al cuadrado; un vacío no se descuenta a sí mismo. El descuento (tope y escala) lo decide el dominio (`descontar_vacios`).
         filas = (
             await self._sesion.execute(
                 text(
                     """
-                    select t.id, t.losa_zona_id as zona_id, t.losa_espesor_m as espesor_propio_m, t.espacio_id,
-                           ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson
+                    select t.id, t.losa_zona_id as zona_id, t.losa_espesor_m as espesor_propio_m, t.espacio_id, z.sin_losa,
+                           ST_AsGeoJSON(g.geom, 9, 0) as geojson,
+                           case when z.sin_losa or v.vacios is null then 0
+                                else ST_Area(ST_Intersection(ST_MakeValid(g.geom), ST_MakeValid(v.vacios))) end as area_en_vacios
                       from trazo t
-                     where t.plano_id = :p and t.losa_zona_id is not null and t.hueco_de is null
+                      join losa_zona z on z.id = t.losa_zona_id
+                     cross join lateral (select app.geometria_efectiva(t.id, t.geometria) as geom) g
+                      left join lateral (
+                            select ST_Union(ST_MakeValid(app.geometria_efectiva(tv.id, tv.geometria))) as vacios
+                              from trazo tv join losa_zona zv on zv.id = tv.losa_zona_id
+                             where tv.plano_id = t.plano_id and zv.sin_losa and zv.nivel_de_obra_id = z.nivel_de_obra_id and tv.hueco_de is null
+                      ) v on true
+                     where t.plano_id = :p and t.hueco_de is null
                      order by t.created_at, t.id
                     """
                 ),
@@ -139,9 +150,9 @@ class RepositorioZonasDeLosaSQL:
                     await self._sesion.execute(
                         text(
                             """
-                            insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, autor_id)
+                            insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, cota_piso_m, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, sin_losa, autor_id)
                             select app.current_org_id(), :p, :n, :nombre, :cota, :altura, :espesor,
-                                   coalesce(:tipo, 'maciza'), coalesce(:uso, 'entrepiso'), :autor
+                                   coalesce(:tipo, 'maciza'), coalesce(:uso, 'entrepiso'), :sin_losa, :autor
                             returning id
                             """
                         ),
@@ -170,7 +181,7 @@ class RepositorioZonasDeLosaSQL:
         return {
             "nombre": datos["nombre"], "cota": datos["cota_piso_m"],
             "altura": datos["altura_libre_m"], "espesor": datos["espesor_m"],
-            "tipo": datos.get("tipo_de_losa"), "uso": datos.get("uso_de_losa"),
+            "tipo": datos.get("tipo_de_losa"), "uso": datos.get("uso_de_losa"), "sin_losa": bool(datos.get("sin_losa", False)),
         }
 
     @staticmethod
@@ -183,6 +194,9 @@ class RepositorioZonasDeLosaSQL:
         # El espesor propio de una subzona no significa nada sin su zona: se suelta con ella.
         await self._sesion.execute(text("update trazo set losa_espesor_m = null where losa_zona_id = :z"), {"z": str(zona_id)})
         await self._sesion.execute(text("delete from losa_zona where id = :z"), {"z": str(zona_id)})
+
+    async def cuantos_elementos(self, zona_id: UUID) -> int:
+        return int((await self._sesion.execute(text("select count(*) from losa_elemento where zona_id = :z"), {"z": str(zona_id)})).scalar_one())
 
     async def trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
         fila = (
