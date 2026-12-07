@@ -118,26 +118,26 @@ class RedDeMurosRespuesta(BaseModel):
     tramos: list[TramoDeLaRed]
 
 
-class NodoPeticion(BaseModel):
+class MoverNodoDeRedPeticion(BaseModel):
     x: float
     y: float
 
     @model_validator(mode="after")
-    def _finito(self) -> NodoPeticion:
+    def _finito(self) -> MoverNodoDeRedPeticion:
         if not (math.isfinite(self.x) and math.isfinite(self.y)):
             raise ValueError("El punto debe ser finito.")
         return self
 
 
-class UnirNodosPeticion(BaseModel):
+class UnirNodosDeRedPeticion(BaseModel):
     con_nodo_id: UUID = Field(description="El nodo que se absorbe: sus tramos pasan al nodo de la URL, que se queda donde está.")
 
 
-class AdoptarPeticion(BaseModel):
+class AdoptarMurosPeticion(BaseModel):
     version_plano: int = Field(default=1, gt=0)
 
 
-class OmitidoRespuesta(BaseModel):
+class MuroOmitidoRespuesta(BaseModel):
     trazo_id: UUID
     motivo: str
 
@@ -147,7 +147,7 @@ class CambioDeRedRespuesta(BaseModel):
     tramos: list[UUID] = Field(description="Los tramos cuya geometría, recorte o cantidad cambiaron.")
     recalculos: list[ResultadoRecalculoRespuesta]
     alturas_reevaluadas: int = Field(default=0, description="Cuántos tramos cambiaron de altura al reevaluarla contra las losas (la cadena de alturas).")
-    omitidos: list[OmitidoRespuesta] = Field(default_factory=list, description="Los muros que no pasaron a la red (de varios vértices o que no caben) y por qué.")
+    omitidos: list[MuroOmitidoRespuesta] = Field(default_factory=list, description="Los muros que no pasaron a la red (de varios vértices o que no caben) y por qué.")
 
 
 @router.get(
@@ -228,7 +228,7 @@ def _cambio(r) -> CambioDeRedRespuesta:  # type: ignore[no-untyped-def]
         tramos=r.tramos,
         recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos],
         alturas_reevaluadas=r.alturas_reevaluadas,
-        omitidos=[OmitidoRespuesta(trazo_id=o["trazo_id"], motivo=o["motivo"]) for o in r.omitidos],
+        omitidos=[MuroOmitidoRespuesta(trazo_id=o["trazo_id"], motivo=o["motivo"]) for o in r.omitidos],
     )
 
 
@@ -243,7 +243,7 @@ def _cambio(r) -> CambioDeRedRespuesta:  # type: ignore[no-untyped-def]
         403: {"description": "Algún tramo del nodo no es tuyo o ya está aprobado, o alimenta un prototipo_nodo y el rol no puede tocarlo."},
     },
 )
-async def mover_nodo(nodo_id: UUID, peticion: NodoPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
+async def mover_nodo(nodo_id: UUID, peticion: MoverNodoDeRedPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
     """Los tramos del nodo cambian de largo (y de ángulo: las uniones se rehacen), así que sus cantidades se recalculan con la función única de aportes en la misma transacción; después
     se reevalúa la altura de cada tramo movido contra las losas."""
     return _cambio(
@@ -258,7 +258,7 @@ async def mover_nodo(nodo_id: UUID, peticion: NodoPeticion, ctx: ContextoActual,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
     responses={**_NO_ENCONTRADO, **_RED_INVALIDA, 403: {"description": "Algún tramo no es tuyo o ya está aprobado."}},
 )
-async def unir_nodos(nodo_id: UUID, peticion: UnirNodosPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
+async def unir_nodos(nodo_id: UUID, peticion: UnirNodosDeRedPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
     return _cambio(
         await caso_uso.unir_nodos(nodo_id, peticion.con_nodo_id, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id, detectada_en=datetime.now(UTC))
     )
@@ -271,7 +271,7 @@ async def unir_nodos(nodo_id: UUID, peticion: UnirNodosPeticion, ctx: ContextoAc
     dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE))],
     responses={**_NO_ENCONTRADO, 403: {"description": "Solo Control de obra y Super intendente: cambia las cantidades de los muros de la hoja."}},
 )
-async def adoptar(plano_id: UUID, peticion: AdoptarPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
+async def adoptar(plano_id: UUID, peticion: AdoptarMurosPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
     """Los muros de dos vértices pasan a la red con el mismo trazo y el mismo id (nada de lo que cuelga de ellos se pierde); los de varios vértices se quedan como muro legado y
     vienen en `omitidos`. Las uniones capturadas a mano de los adoptados se quitan: en la red las da el nodo."""
     return _cambio(
