@@ -242,6 +242,8 @@ interface Props {
   readonly orientacion?: 'vertical' | 'horizontal';
   /** El tipo del concepto elegido: su bloque se resalta y los otros se atenúan (siguen usables). */
   readonly bloqueActivo?: 'area' | 'lineal' | 'conteo' | null;
+  /** Nombres que cambian según el nivel de la hoja (en la cimentación, «Trazar muro» es «Trazar cimentación»). */
+  readonly etiquetas?: Readonly<Partial<Record<Herramienta, string>>>;
 }
 
 function Boton({
@@ -285,7 +287,9 @@ export function BarraDeTrazo({
   deshabilitadas = {},
   orientacion = 'vertical',
   bloqueActivo = null,
+  etiquetas = {},
 }: Props) {
+  const nombre = (h: Herramienta) => etiquetas[h] ?? ETIQUETAS[h];
   const grupos = BLOQUES.map((b) => ({ ...b, herramientas: b.herramientas.filter((h) => herramientas.includes(h)) })).filter(
     (b) => b.herramientas.length > 0,
   );
@@ -316,11 +320,11 @@ export function BarraDeTrazo({
             {grupo.herramientas.map((h) => (
               <Boton
                 key={h}
-                etiqueta={ETIQUETAS[h]}
+                etiqueta={nombre(h)}
                 Icono={ICONOS[h]}
                 activo={activa === h}
                 deshabilitado={deshabilitadas[h] !== undefined}
-                titulo={deshabilitadas[h] ?? (ATAJOS[h] ? `${ETIQUETAS[h]} (${ATAJOS[h]})` : ETIQUETAS[h])}
+                titulo={deshabilitadas[h] ?? (ATAJOS[h] ? `${nombre(h)} (${ATAJOS[h]})` : nombre(h))}
                 recorrido={h.endsWith('_l')}
                 onClick={() => onElegir(h)}
               />
