@@ -2532,5 +2532,55 @@
         }
       }
     }
+  },
+  "18_red_de_muros_por_nodos": {
+    "con_una_puerta_en_el_segundo_tramo": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "200.347268",
+          "matrices": {}
+        }
+      }
+    },
+    "esquina_en_l": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "107.1",
+          "matrices": {}
+        }
+      }
+    },
+    "nodo_de_la_esquina_movido_a_12_0": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "204.127268",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_la_rama_de_la_te": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "176.797268",
+          "matrices": {}
+        }
+      }
+    },
+    "te_con_un_muro_partido_en_dos_tramos": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "190.65",
+          "matrices": {}
+        }
+      }
+    },
+    "un_tramo_suelto": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "60",
+          "matrices": {}
+        }
+      }
+    }
   }
 }
