@@ -32,6 +32,7 @@ test.describe('Cuantificador · cimentación en red', () => {
     const catalogo = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/niveles');
     const nivelPb = await llamarApi<{ id: string }>(request, 'control', 'PUT', `/obras/${obra.id}/niveles/${catalogo.find((n) => n.clave === 'PB')!.id}`, { tipo: 'planta', cota_piso_m: '0' });
     const nuevoNivel = await llamarApi<{ id: string }>(request, 'control', 'POST', '/niveles', { clave: `C${sufijo}`.slice(0, 20), descripcion: `Cimentación ${sufijo}` });
+    await llamarApi(request, 'control', 'PUT', `/niveles/${nuevoNivel.id}/numero-de-nivel`, { numero_de_nivel: 0 }); // la cimentación es el nivel 0
     const nivelCim = await llamarApi<{ id: string }>(request, 'control', 'PUT', `/obras/${obra.id}/niveles/${nuevoNivel.id}`, { tipo: 'cimentacion', cota_piso_m: '-0.60' });
     await llamarApi(request, 'control', 'PUT', `/planos/${pb.id}/nivel`, { nivel_de_obra_id: nivelPb.id });
     await llamarApi(request, 'control', 'PUT', `/planos/${cim.id}/nivel`, { nivel_de_obra_id: nivelCim.id });
