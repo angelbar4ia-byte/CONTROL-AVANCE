@@ -213,6 +213,7 @@ import { alternarEnSeleccion, trazosElegidos } from './seleccion';
 import { PanelVolumen } from './PanelVolumen';
 import { PantallaDeArtefacto } from './elementos/PantallaDeArtefacto';
 import { ZonaDeLosaDelTrazo } from './ZonasDeLosa';
+import { useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost } from '@/api/generado/recintos/recintos';
 import { etiquetasDeZonas } from './zonasDeLosa';
 import { useFijarLosaApiV1TrazosTrazoIdLosaPut, useFijarNivelExteriorApiV1TrazosTrazoIdNivelExteriorPut, useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet } from '@/api/generado/zonas-de-losa/zonas-de-losa';
 import {
@@ -989,6 +990,7 @@ export function EspacioDeTrazo({
   const registrarTrazo = useRegistrarTrazoApiV1PlanosPlanoIdTrazosPost<ErrorApi>();
   const trazarTramo = useTrazarTramoApiV1PlanosPlanoIdRedDeMurosTramosPost<ErrorApi>();
   const moverNodoDeRed = useMoverNodoApiV1RedDeMurosNodosNodoIdPatch<ErrorApi>();
+  const trazarDivisoria = useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost<ErrorApi>();
   // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Solo se pide con la herramienta «Trazar muro».
   const redDeMuros = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
     query: { enabled: planoElegido !== '' && plano !== undefined && herramienta === 'muro' },
@@ -997,8 +999,9 @@ export function EspacioDeTrazo({
   /** Trazar muro: el último nodo (o el punto) desde donde sigue el siguiente tramo; `null` = aún no hay primer clic. */
   const [muroEnCurso, setMuroEnCurso] = useState<{ readonly nodoId: string | null; readonly punto: Punto } | null>(null);
   /** Trazar muro tiene dos modos: trazar tramos o mover un nodo (dos clics: el nodo y su destino). */
-  const [modoDeMuro, setModoDeMuro] = useState<'trazar' | 'mover'>('trazar');
+  const [modoDeMuro, setModoDeMuro] = useState<'trazar' | 'mover' | 'divisoria'>('trazar');
   const [nodoPorMover, setNodoPorMover] = useState<string | null>(null);
+  const [divisoriaDesde, setDivisoriaDesde] = useState<{ nodo_id: string } | { x: number; y: number } | null>(null);
   const quitarHueco = useQuitarHuecoApiV1TrazosTrazoIdHuecosHuecoIdDelete<ErrorApi>();
   const transformar = useTransformarTrazosApiV1TrazosTransformarPost<ErrorApi>();
   const colocarVano = useColocarVanoApiV1TrazosTrazoIdVanosPost<ErrorApi>();
@@ -1331,6 +1334,7 @@ export function EspacioDeTrazo({
   function limpiarDibujo() {
     setMuroEnCurso(null);
     setNodoPorMover(null);
+    setDivisoriaDesde(null);
     setBorrador([]);
     setTramosContorno([]);
     setHuecoEnCurso([]);
@@ -1369,6 +1373,30 @@ export function EspacioDeTrazo({
       return;
     }
     const cerca = nodoDeRedCerca(p, tolerancia);
+    if (modoDeMuro === 'divisoria') {
+      // Línea divisoria (2.4): dos clics. Cierra o parte un recinto sin ser un muro: no genera trazo ni cantidad.
+      const punto: Punto = cerca ? [cerca.x, cerca.y] : p;
+      if (divisoriaDesde === null) {
+        setDivisoriaDesde(cerca ? { nodo_id: cerca.id } : { x: p[0], y: p[1] });
+        setBorrador([punto]);
+        return;
+      }
+      const desde = divisoriaDesde;
+      setDivisoriaDesde(null);
+      setBorrador([]);
+      try {
+        await trazarDivisoria.mutateAsync({
+          planoId: plano.id,
+          data: { version_plano: plano.version, desde, hasta: cerca ? { nodo_id: cerca.id } : { x: p[0], y: p[1] } },
+        });
+        void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/recintos') });
+        void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/lineas-divisorias') });
+        setAviso('Línea divisoria trazada: cierra recintos, no genera muro ni cantidad.');
+      } catch (err) {
+        setAviso(`No se pudo trazar la línea divisoria: ${err instanceof Error ? err.message : 'error'}`);
+      }
+      return;
+    }
     if (modoDeMuro === 'mover') {
       if (nodoPorMover === null) {
         if (cerca === null) {
@@ -3655,7 +3683,11 @@ export function EspacioDeTrazo({
               {herramienta === 'muro' && (
                 <>
                   <span className="text-mute text-xs" data-testid="trazar-muro-ayuda">
-                    {modoDeMuro === 'mover'
+                    {modoDeMuro === 'divisoria'
+                      ? divisoriaDesde === null
+                        ? 'Línea divisoria: clic en el primer punto (cierra un recinto sin ser muro)'
+                        : 'Clic en el segundo punto · Esc cancela'
+                      : modoDeMuro === 'mover'
                       ? nodoPorMover === null
                         ? 'Mover nodo: clic en un nodo'
                         : 'Clic en el destino del nodo · Esc cancela'
@@ -3669,10 +3701,23 @@ export function EspacioDeTrazo({
                     data-testid="trazar-muro-modo"
                     onClick={() => {
                       limpiarDibujo();
-                      setModoDeMuro((m) => (m === 'trazar' ? 'mover' : 'trazar'));
+                      setModoDeMuro((m) => (m === 'mover' ? 'trazar' : 'mover'));
                     }}
                   >
-                    {modoDeMuro === 'trazar' ? 'Mover un nodo' : 'Volver a trazar'}
+                    {modoDeMuro === 'mover' ? 'Volver a trazar' : 'Mover un nodo'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    data-testid="trazar-muro-divisoria"
+                    aria-pressed={modoDeMuro === 'divisoria'}
+                    onClick={() => {
+                      limpiarDibujo();
+                      setDivisoriaDesde(null);
+                      setModoDeMuro((m) => (m === 'divisoria' ? 'trazar' : 'divisoria'));
+                    }}
+                  >
+                    {modoDeMuro === 'divisoria' ? 'Volver a trazar' : 'Línea divisoria'}
                   </button>
                 </>
               )}
