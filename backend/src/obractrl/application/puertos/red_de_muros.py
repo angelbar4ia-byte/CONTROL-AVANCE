@@ -53,3 +53,30 @@ class RepositorioRedDeMuros(Protocol):
         """Los muros de la hoja que aún no son tramos: `{'adoptables': [{trazo_id, x1, y1, x2, y2, grosor_m}], 'legados': [{trazo_id, vertices}]}` (de dos vértices y con grosor
         los primeros, en el orden en que se trazaron; de varios vértices los segundos, que no se adoptan)."""
         ...
+
+    async def vanos_del_tramo(self, trazo_id: UUID) -> list[dict[str, Any]]:
+        """`{id, posicion_m, ancho_m, tipo}` de los vanos del trazo."""
+        ...
+
+    async def castillos_sembrados(self, trazo_id: UUID) -> int:
+        """Cuántos vanos `castillo` (sembrados a mano, anteriores a la fase 2.2) tiene el trazo."""
+        ...
+
+    async def revestimientos_de(self, trazo_id: UUID) -> int:
+        """Cuántos revestimientos cuelgan del muro."""
+        ...
+
+    async def partir_tramo(self, trazo_id: UUID, *, nuevo_trazo_id: UUID, nodo_id: UUID, nodo_fin_id: UUID, plano_id: UUID) -> None:
+        """Parte el tramo en el nodo `nodo_id` (ya creado): el trazo conserva su id y llega hasta el nodo nuevo; `nuevo_trazo_id` es una copia suya (mismas columnas) que va del nodo
+        nuevo a `nodo_fin_id`. Ajusta las geometrías de los dos desde sus nodos."""
+        ...
+
+    async def copiar_enlaces(self, de: UUID, a: UUID) -> list[dict[str, Any]]:
+        """Copia los enlaces vigentes del trazo `de` al trazo `a`; devuelve `[{id_de, id_a, conversion}]`."""
+        ...
+
+    async def fijar_conversion(self, enlace_id: UUID, conversion: dict[str, Any]) -> None: ...
+
+    async def pasar_vanos(self, vanos: list[tuple[UUID, Decimal]], a: UUID) -> None:
+        """Pasa vanos al trazo `a` con su nueva posición (desde el inicio de `a`)."""
+        ...

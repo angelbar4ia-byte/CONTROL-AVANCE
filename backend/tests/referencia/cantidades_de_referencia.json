@@ -2582,5 +2582,39 @@
         }
       }
     }
+  },
+  "19_castillos_en_la_red": {
+    "castillo_a_mano_que_parte_el_tramo": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "103.5",
+          "matrices": {}
+        }
+      }
+    },
+    "l_con_castillos_de_regla": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "104.4",
+          "matrices": {}
+        }
+      }
+    },
+    "reglas_apagadas_solo_el_manual": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "106.2",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_el_castillo_de_la_esquina": {
+      "actividades": {
+        "RED-MURO | - | -": {
+          "cantidad_medida": "104.4",
+          "matrices": {}
+        }
+      }
+    }
   }
 }

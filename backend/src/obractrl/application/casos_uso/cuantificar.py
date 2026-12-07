@@ -1554,6 +1554,10 @@ class GestionarVanos(AgregarHuecoATrazo):
             # Un castillo se coloca según los elementos de la plantilla del muro (0133, M-4) y sube hasta lo alto del muro.
             if not await self._trazos.es_linea(cmd.trazo_id):
                 raise ErrorDeCuantificacion("Un castillo se coloca sobre una línea (un muro).")
+            if self._red is not None and await self._red.es_tramo(cmd.trazo_id):
+                raise ErrorDeCuantificacion(
+                    "Un tramo de la red de muros no lleva castillos sembrados como vano: sus castillos son de la red (reglas de la hoja, o agrégalos con la herramienta de castillos)."
+                )
             plantilla = await self._trazos.plantilla_de_muro(cmd.trazo_id)
             if plantilla is not None:
                 if not admite_castillos_a_mano(str(plantilla["tipo"])):

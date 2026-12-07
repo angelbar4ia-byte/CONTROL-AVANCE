@@ -13,6 +13,7 @@ aunque esté mal: los valores que hoy son un hueco conocido llevan la nota «val
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
+import json
 import sys
 import uuid
 from collections.abc import Iterator
@@ -106,6 +107,7 @@ ESCENARIOS = (
     "16_zona_en_partida_general_con_dos_niveles",
     "17_trazo_con_enlace_directo_y_elemento",
     "18_red_de_muros_por_nodos",
+    "19_castillos_en_la_red",
 )
 
 
@@ -747,3 +749,57 @@ async def test_red_de_muros_por_nodos(control: httpx.AsyncClient, escenario: Esc
     assert (await control.delete(f"{API}/trazos/{t5['trazo_id']}")).status_code == 200
     pasos["sin_la_rama_de_la_te"] = await ref.observar(control, escenario)
     ref.verificar("18_red_de_muros_por_nodos", pasos)
+
+
+# ── 19. Castillos de la red de muros (fase 2.2) ───────────────────────────────────────────────────────
+
+
+async def test_castillos_en_la_red(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """La misma L del 18 (10 m de 0.15 y 8 m de 0.30, dos caras, 3.00 m) con el castillo K-1 (0.15 m de ancho): las reglas lo ponen en los dos extremos libres y en la esquina, y
+    cada uno resta su ancho del largo del tramo al que se carga (el de la esquina, al que pasa: no se descuenta además del recorte). Después un castillo a mano que parte el
+    tramo (nace un nodo de paso), quitar el de la esquina, partir sin castillo (no cambia nada) y apagar las reglas (solo queda el manual). Es medición NUEVA de la fase 2.2:
+    los 18 escenarios anteriores no cambian (sin K-1 en la biblioteca las reglas no colocan nada)."""
+    a = await _actividades(escenario, {"RED-MURO": "m2"})
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            await c.execute(
+                text(
+                    "insert into elemento_parametrico (org_id, clave, nombre, tipo, parametros, categoria, subcategoria) "
+                    "values (:o, 'K-1', 'Castillo K-1', 'castillo', cast(:p as jsonb), 'castillos', 'muro')"
+                ),
+                {"o": str(escenario.org_id), "p": json.dumps({"largo": 0.15, "ancho": 0.15, "alto": 2.6})},
+            )
+    finally:
+        await motor.dispose()
+    plano = await _plano(control, escenario)
+    conversion = {"modo": "area", "mide": "cara2", "alt": 3}
+
+    async def tramo(desde: Any, hasta: Any, grosor: str) -> dict[str, Any]:
+        def punto(p: Any) -> dict[str, Any]:
+            return {"nodo_id": p} if isinstance(p, str) else {"x": p[0], "y": p[1]}
+
+        r = await control.post(
+            f"{API}/planos/{plano}/red-de-muros/tramos",
+            json={"version_plano": 1, "desde": punto(desde), "hasta": punto(hasta), "grosor_m": grosor, "enlaces": [_enlace(a["RED-MURO"], "longitud", conversion)]},
+        )
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    pasos: dict[str, Any] = {}
+    t1 = await tramo((0, 0), (10, 0), "0.15")
+    await tramo(t1["nodo_fin_id"], (10, 8), "0.30")
+    pasos["l_con_castillos_de_regla"] = await ref.observar(control, escenario)  # 2 × 3 × (9.70 + 7.70) = 104.4 m²
+    r = await control.post(f"{API}/planos/{plano}/castillos", json={"version_plano": 1, "tramo_id": t1["trazo_id"], "distancia_m": "5", "partir": True})
+    assert r.status_code == 201, r.text
+    pasos["castillo_a_mano_que_parte_el_tramo"] = await ref.observar(control, escenario)  # un castillo más: −0.15 × 2 × 3 = −0.9 m²
+    d = (await control.get(f"{API}/planos/{plano}/castillos", params={"version_plano": 1})).json()
+    esquina = next(c for c in d["castillos"] if c["regla"] == "esquina")
+    assert (await control.delete(f"{API}/castillos/{esquina['id']}")).status_code == 200
+    pasos["sin_el_castillo_de_la_esquina"] = await ref.observar(control, escenario)
+    r = await control.put(
+        f"{API}/planos/{plano}/castillos/reglas", params={"version_plano": 1}, json={"extremos": False, "esquinas": False, "tes": False, "cruces": False}
+    )
+    assert r.status_code == 200, r.text
+    pasos["reglas_apagadas_solo_el_manual"] = await ref.observar(control, escenario)
+    ref.verificar("19_castillos_en_la_red", pasos)

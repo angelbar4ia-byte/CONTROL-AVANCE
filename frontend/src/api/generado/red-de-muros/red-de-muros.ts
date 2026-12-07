@@ -30,6 +30,7 @@ import type {
   CambioDeRedRespuesta,
   HTTPValidationError,
   MoverNodoDeRedPeticion,
+  PartirTramoPeticion,
   RedDeMurosRespuesta,
   TramoPeticion,
   TramoRegistradoRespuesta,
@@ -844,6 +845,118 @@ export const useAdoptarApiV1PlanosPlanoIdRedDeMurosAdoptarPost = <
 > => {
   const mutationOptions =
     getAdoptarApiV1PlanosPlanoIdRedDeMurosAdoptarPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * El tramo se parte a `distancia_m` del nodo inicial: el trazo conserva su id y llega al nodo nuevo; el tramo nuevo (copia: grosor, altura, plantilla y enlaces con sus tramos
+lógicos cortados) va del nodo nuevo al final. Los vanos pasan al tramo donde caen; el corte no puede caer dentro de uno ni en un muro con revestimientos ligados.
+ * @summary Partir un tramo en un punto: nace un nodo (para formar una T)
+ */
+export const partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost = (
+  trazoId: string,
+  partirTramoPeticion: PartirTramoPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CambioDeRedRespuesta>(
+    {
+      url: `/api/v1/red-de-muros/tramos/${trazoId}/partir`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: partirTramoPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPartirTramoApiV1RedDeMurosTramosTrazoIdPartirPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost>
+      >,
+      TError,
+      { trazoId: string; data: PartirTramoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost>
+    >,
+    TError,
+    { trazoId: string; data: PartirTramoPeticion },
+    TContext
+  > => {
+    const mutationKey = ["partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost>
+      >,
+      { trazoId: string; data: PartirTramoPeticion }
+    > = (props) => {
+      const { trazoId, data } = props ?? {};
+
+      return partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost(
+        trazoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PartirTramoApiV1RedDeMurosTramosTrazoIdPartirPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost>
+    >
+  >;
+export type PartirTramoApiV1RedDeMurosTramosTrazoIdPartirPostMutationBody =
+  PartirTramoPeticion;
+export type PartirTramoApiV1RedDeMurosTramosTrazoIdPartirPostMutationError =
+  void;
+
+/**
+ * @summary Partir un tramo en un punto: nace un nodo (para formar una T)
+ */
+export const usePartirTramoApiV1RedDeMurosTramosTrazoIdPartirPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost>
+      >,
+      TError,
+      { trazoId: string; data: PartirTramoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof partirTramoApiV1RedDeMurosTramosTrazoIdPartirPost>>,
+  TError,
+  { trazoId: string; data: PartirTramoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getPartirTramoApiV1RedDeMurosTramosTrazoIdPartirPostMutationOptions(
+      options,
+    );
 
   return useMutation(mutationOptions, queryClient);
 };

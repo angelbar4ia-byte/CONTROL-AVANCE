@@ -24,6 +24,9 @@ from obractrl.adapters.api.v1.biblioteca_de_elementos import (
 from obractrl.adapters.api.v1.bitacora import router as router_bitacora
 from obractrl.adapters.api.v1.cambios_de_unidad import router as router_cambios_de_unidad
 from obractrl.adapters.api.v1.cargas import router as router_cargas
+from obractrl.adapters.api.v1.castillos_de_la_red import (
+    router as router_castillos_de_la_red,
+)
 from obractrl.adapters.api.v1.catalogos import router as router_catalogos
 from obractrl.adapters.api.v1.cierres import router as router_cierres
 from obractrl.adapters.api.v1.cierres_frente import router as router_cierres_frente
@@ -180,6 +183,7 @@ api_v1.include_router(router_zonas_de_losa)
 api_v1.include_router(router_espacios)
 api_v1.include_router(router_niveles_de_obra)
 api_v1.include_router(router_red_de_muros)
+api_v1.include_router(router_castillos_de_la_red)
 api_v1.include_router(router_recintos)
 api_v1.include_router(router_espacios_prototipo)
 api_v1.include_router(router_fachada_por_bandas)

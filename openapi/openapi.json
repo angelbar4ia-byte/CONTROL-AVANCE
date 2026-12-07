@@ -22890,6 +22890,408 @@
         }
       }
     },
+    "/api/v1/red-de-muros/tramos/{trazo_id}/partir": {
+      "post": {
+        "tags": [
+          "red de muros"
+        ],
+        "summary": "Partir un tramo en un punto: nace un nodo (para formar una T)",
+        "description": "El tramo se parte a `distancia_m` del nodo inicial: el trazo conserva su id y llega al nodo nuevo; el tramo nuevo (copia: grosor, altura, plantilla y enlaces con sus tramos\nlógicos cortados) va del nodo nuevo al final. Los vanos pasan al tramo donde caen; el corte no puede caer dentro de uno ni en un muro con revestimientos ligados.",
+        "operationId": "partir_tramo_api_v1_red_de_muros_tramos__trazo_id__partir_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartirTramoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeRedRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano, el nodo o el trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El movimiento o el tramo no cabe en la red: largo mínimo de 5 cm, nodos distintos, sin tramos repetidos entre los mismos nodos."
+          },
+          "403": {
+            "description": "El tramo no es tuyo o ya está aprobado, o alimenta un prototipo_nodo y el rol no puede tocarlo."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/castillos": {
+      "get": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Los castillos de una hoja y las reglas con que se colocan",
+        "operationId": "ver_castillos_api_v1_planos__plano_id__castillos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CastillosDeLaHojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Agregar un castillo a mano (en un nodo o sobre un tramo), partiendo el tramo si se pide",
+        "operationId": "colocar_castillo_api_v1_planos__plano_id__castillos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CastilloColocarPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El castillo o las reglas no caben en la red (distancia fuera del tramo, elemento que no es un castillo, separación menor a 30 cm)."
+          },
+          "403": {
+            "description": "Algún tramo no es tuyo o ya está aprobado."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/castillos/reglas": {
+      "put": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Ajustar las reglas de colocación de la hoja y rehacer sus castillos",
+        "description": "Los castillos de regla que nadie tocó aparecen, se mueven o desaparecen; los movidos, los quitados a mano y los manuales se quedan.",
+        "operationId": "guardar_reglas_api_v1_planos__plano_id__castillos_reglas_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReglasDeCastillosPeticion-Input"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El castillo o las reglas no caben en la red (distancia fuera del tramo, elemento que no es un castillo, separación menor a 30 cm)."
+          },
+          "403": {
+            "description": "Solo Control de obra y Super intendente: cambia las cantidades de todos los muros de la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/castillos/{castillo_id}": {
+      "patch": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Mover un castillo",
+        "description": "Uno de regla queda `movido`: las reglas ya no lo tocan. Uno manual simplemente se mueve.",
+        "operationId": "mover_castillo_api_v1_castillos__castillo_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "castillo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Castillo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CastilloMoverPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El castillo o las reglas no caben en la red (distancia fuera del tramo, elemento que no es un castillo, separación menor a 30 cm)."
+          },
+          "403": {
+            "description": "Algún tramo no es tuyo o ya está aprobado."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Quitar un castillo",
+        "description": "Uno de regla se anota como quitado (la regla no lo vuelve a poner; se restaura); uno manual se borra.",
+        "operationId": "quitar_castillo_api_v1_castillos__castillo_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "castillo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Castillo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "Algún tramo no es tuyo o ya está aprobado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/castillos/{castillo_id}/restaurar": {
+      "post": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Devolver un castillo de regla a lo que dice la regla",
+        "operationId": "restaurar_castillo_api_v1_castillos__castillo_id__restaurar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "castillo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Castillo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El castillo o las reglas no caben en la red (distancia fuera del tramo, elemento que no es un castillo, separación menor a 30 cm)."
+          },
+          "403": {
+            "description": "Algún tramo no es tuyo o ya está aprobado."
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/recintos": {
       "get": {
         "tags": [
@@ -37451,6 +37853,51 @@
         ],
         "title": "CambioAplicadoRespuesta"
       },
+      "CambioDeCastillosRespuesta": {
+        "properties": {
+          "castillo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Castillo Id"
+          },
+          "tramos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tramos",
+            "description": "Los tramos cuyo largo medido cambió."
+          },
+          "recalculos": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoRecalculoRespuesta"
+            },
+            "type": "array",
+            "title": "Recalculos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramos",
+          "recalculos"
+        ],
+        "title": "CambioDeCastillosRespuesta"
+      },
       "CambioDeFabrica": {
         "properties": {
           "insumo": {
@@ -37630,6 +38077,38 @@
             "type": "array",
             "title": "Omitidos",
             "description": "Los muros que no pasaron a la red (de varios vértices o que no caben) y por qué."
+          },
+          "nuevo_trazo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nuevo Trazo Id",
+            "description": "Al partir un tramo: el tramo nuevo (de la mitad que va del nodo nuevo al nodo final)."
+          },
+          "castillo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Castillo Id"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
           }
         },
         "type": "object",
@@ -38390,6 +38869,295 @@
           "volumen_m3_ml"
         ],
         "title": "CarpetaDelDren"
+      },
+      "CastilloColocarPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          },
+          "tramo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tramo Id"
+          },
+          "distancia_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancia M",
+            "description": "Distancia desde el nodo inicial del tramo."
+          },
+          "elemento_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Ref",
+            "description": "Sin valor, el de las reglas de la hoja."
+          },
+          "partir": {
+            "type": "boolean",
+            "title": "Partir",
+            "description": "Sobre un tramo: lo parte en ese punto (nace un nodo) y el castillo queda en él; así se forma una T.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "CastilloColocarPeticion"
+      },
+      "CastilloMoverPeticion": {
+        "properties": {
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          },
+          "tramo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tramo Id"
+          },
+          "distancia_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancia M"
+          }
+        },
+        "type": "object",
+        "title": "CastilloMoverPeticion"
+      },
+      "CastilloRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          },
+          "tramo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tramo Id"
+          },
+          "distancia_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancia M"
+          },
+          "cargo_tramo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cargo Tramo Id",
+            "description": "El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces)."
+          },
+          "elemento_ref": {
+            "type": "string",
+            "title": "Elemento Ref"
+          },
+          "ancho_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ancho M"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen",
+            "description": "`regla` o `manual`."
+          },
+          "regla": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regla"
+          },
+          "suprimido": {
+            "type": "boolean",
+            "title": "Suprimido",
+            "description": "Un castillo de regla quitado a mano: no cuenta y la regla no lo vuelve a poner; se restaura."
+          },
+          "movido": {
+            "type": "boolean",
+            "title": "Movido"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "elemento_ref",
+          "ancho_m",
+          "origen",
+          "suprimido",
+          "movido"
+        ],
+        "title": "CastilloRespuesta"
+      },
+      "CastillosDeLaHojaRespuesta": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "reglas": {
+            "$ref": "#/components/schemas/ReglasDeCastillosPeticion-Output"
+          },
+          "elemento": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ElementoDeCastilloRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "castillos": {
+            "items": {
+              "$ref": "#/components/schemas/CastilloRespuesta"
+            },
+            "type": "array",
+            "title": "Castillos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "version_plano",
+          "reglas",
+          "castillos"
+        ],
+        "title": "CastillosDeLaHojaRespuesta"
       },
       "CatalogoBaseRespuesta": {
         "properties": {
@@ -51288,6 +52056,30 @@
           "concepto"
         ],
         "title": "ElementoDeBiblioteca"
+      },
+      "ElementoDeCastilloRespuesta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "ancho_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ancho M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "ancho_m"
+        ],
+        "title": "ElementoDeCastilloRespuesta"
       },
       "ElementoDeLaMatrizPeticion": {
         "properties": {
@@ -70056,6 +70848,29 @@
         ],
         "title": "PartidaPeticion"
       },
+      "PartirTramoPeticion": {
+        "properties": {
+          "distancia_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Distancia M",
+            "description": "Distancia desde el nodo inicial del tramo, en metros (de nodo a nodo)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "distancia_m"
+        ],
+        "title": "PartirTramoPeticion"
+      },
       "PasoDeParteRespuesta": {
         "properties": {
           "clave": {
@@ -75376,6 +76191,116 @@
           "solo_estimado"
         ],
         "title": "ReglaDeCastilloFicha"
+      },
+      "ReglasDeCastillosPeticion-Input": {
+        "properties": {
+          "extremos": {
+            "type": "boolean",
+            "title": "Extremos",
+            "default": true
+          },
+          "esquinas": {
+            "type": "boolean",
+            "title": "Esquinas",
+            "default": true
+          },
+          "tes": {
+            "type": "boolean",
+            "title": "Tes",
+            "default": true
+          },
+          "cruces": {
+            "type": "boolean",
+            "title": "Cruces",
+            "default": true
+          },
+          "jambas": {
+            "type": "boolean",
+            "title": "Jambas",
+            "description": "Castillos en las jambas de los vanos (se cablea en la fase 2.3; hoy solo guarda la preferencia).",
+            "default": false
+          },
+          "separacion_max_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.3
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Separacion Max M",
+            "description": "Separación máxima entre castillos a lo largo del tramo; sin valor, no se reparten."
+          },
+          "elemento_ref": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Elemento Ref",
+            "description": "La clave del castillo de la biblioteca de elementos con que se colocan.",
+            "default": "K-1"
+          }
+        },
+        "type": "object",
+        "title": "ReglasDeCastillosPeticion"
+      },
+      "ReglasDeCastillosPeticion-Output": {
+        "properties": {
+          "extremos": {
+            "type": "boolean",
+            "title": "Extremos",
+            "default": true
+          },
+          "esquinas": {
+            "type": "boolean",
+            "title": "Esquinas",
+            "default": true
+          },
+          "tes": {
+            "type": "boolean",
+            "title": "Tes",
+            "default": true
+          },
+          "cruces": {
+            "type": "boolean",
+            "title": "Cruces",
+            "default": true
+          },
+          "jambas": {
+            "type": "boolean",
+            "title": "Jambas",
+            "description": "Castillos en las jambas de los vanos (se cablea en la fase 2.3; hoy solo guarda la preferencia).",
+            "default": false
+          },
+          "separacion_max_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Separacion Max M",
+            "description": "Separación máxima entre castillos a lo largo del tramo; sin valor, no se reparten."
+          },
+          "elemento_ref": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Elemento Ref",
+            "description": "La clave del castillo de la biblioteca de elementos con que se colocan.",
+            "default": "K-1"
+          }
+        },
+        "type": "object",
+        "title": "ReglasDeCastillosPeticion"
       },
       "RellenoCalculado": {
         "properties": {

@@ -37,6 +37,7 @@ from obractrl.adapters.repos.asignaciones_sql import RepositorioAsignacionesSQL
 from obractrl.adapters.repos.calendario_sql import RepositorioCalendarioSQL
 from obractrl.adapters.repos.cambio_de_unidad_sql import RepositorioCambioDeUnidadSQL
 from obractrl.adapters.repos.cargas_sql import RepositorioCargasSQL
+from obractrl.adapters.repos.castillos_de_la_red_sql import RepositorioCastillosDeRedSQL
 from obractrl.adapters.repos.cierres_frente_sql import RepositorioCierresDeFrenteSQL
 from obractrl.adapters.repos.cierres_obra_sql import RepositorioCierresDeObraSQL
 from obractrl.adapters.repos.cierres_sql import RepositorioCierresSQL
@@ -178,6 +179,7 @@ from obractrl.application.casos_uso.calcular_cpu import (
 )
 from obractrl.application.casos_uso.cambio_de_unidad import CambioDeUnidad
 from obractrl.application.casos_uso.capturar_avance import CapturarAvance
+from obractrl.application.casos_uso.castillos_de_la_red import GestionarCastillosDeLaRed
 from obractrl.application.casos_uso.cimiento_de_zona import GestionarCimientos
 from obractrl.application.casos_uso.colocacion_de_muro import ColocarElementosDeMuro
 from obractrl.application.casos_uso.comprobar_excedente import (
@@ -588,6 +590,7 @@ __all__ = [
     "GenerarDesdeEnsambleDep",
     "GenerarEstimacionDep",
     "GenerarObraDesdePrototipoDep",
+    "GestionarCastillosDeLaRedDep",
     "GestionarCimientosDep",
     "GestionarConceptosDeElementoDep",
     "GestionarCorreccionesDeCatalogoDep",
@@ -1058,6 +1061,8 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         instalaciones=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_hidrosanitaria_de_zona(sesion)),
         instalaciones_electricas=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_electrica_de_zona(sesion)),
         instalaciones_de_gas=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_de_gas_de_zona(sesion)),
+        castillos_de_la_red=RepositorioCastillosDeRedSQL(sesion),
+        red=RepositorioRedDeMurosSQL(sesion),
     )
 
 
@@ -1239,7 +1244,17 @@ def _red_de_muros(sesion: SesionRLS, ctx: ContextoActual, *, con_alturas: bool =
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         reevaluar_altura=reevaluar,
+        castillos=RepositorioCastillosDeRedSQL(sesion),
         recintos=SincronizarRecintos(recintos=RepositorioRecintosSQL(sesion)),
+    )
+
+
+def obtener_gestionar_castillos_de_la_red(sesion: SesionRLS, ctx: ContextoActual) -> GestionarCastillosDeLaRed:
+    return GestionarCastillosDeLaRed(
+        red=_red_de_muros(sesion, ctx, con_alturas=True),
+        castillos=RepositorioCastillosDeRedSQL(sesion),
+        red_repo=RepositorioRedDeMurosSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
@@ -1965,6 +1980,7 @@ GestionarPropuestasDeMuroDeConcretoDep = Annotated[
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
 GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
+GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]
 GestionarSubzonasDeEspacioDep = Annotated[GestionarSubzonasDeEspacio, Depends(obtener_gestionar_subzonas_de_espacio)]
 GestionarRedDeMurosDep = Annotated[GestionarRedDeMuros, Depends(obtener_gestionar_red_de_muros)]

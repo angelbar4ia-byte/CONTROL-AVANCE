@@ -32,6 +32,7 @@ __all__ = [
     "CadenaSobreVano",
     "TramoSobreVano",
     "VanoDeMuro",
+    "apoyos_de_castillos",
     "tramos_sobre_vano",
     "vanos_de_muro",
 ]
@@ -108,6 +109,12 @@ def vanos_de_muro(vanos: Iterable[dict[str, object]]) -> tuple[list[VanoDeMuro],
             VanoDeMuro(Decimal(str(v["ancho_m"])), posicion, int(v.get("piezas") or 1), str(v.get("clave") or ""))  # type: ignore[call-overload]
         )
     return aberturas, apoyos
+
+
+def apoyos_de_castillos(castillos: Iterable[tuple[Decimal, Decimal]]) -> list[ApoyoDeMuro]:
+    """Los apoyos de la CE2 de un tramo de la red a partir de SUS castillos reales (`castillos_de_la_red.apoyos_de_tramo`: `(centro_m, ancho_m)` desde el nodo inicial): los de
+    la tabla de castillos, colocados por reglas o a mano, ya no se deducen de la plantilla."""
+    return [ApoyoDeMuro(centro, ancho) for centro, ancho in castillos]
 
 
 def _juntar(intervalos: list[tuple[Decimal, Decimal, tuple[str, ...]]]) -> list[TramoSobreVano]:

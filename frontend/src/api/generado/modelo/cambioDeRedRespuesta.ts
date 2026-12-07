@@ -8,6 +8,8 @@
 import type { CambioDeRedRespuestaNodoId } from "./cambioDeRedRespuestaNodoId";
 import type { ResultadoRecalculoRespuesta } from "./resultadoRecalculoRespuesta";
 import type { MuroOmitidoRespuesta } from "./muroOmitidoRespuesta";
+import type { CambioDeRedRespuestaNuevoTrazoId } from "./cambioDeRedRespuestaNuevoTrazoId";
+import type { CambioDeRedRespuestaCastilloId } from "./cambioDeRedRespuestaCastilloId";
 
 export interface CambioDeRedRespuesta {
   nodo_id?: CambioDeRedRespuestaNodoId;
@@ -18,4 +20,8 @@ export interface CambioDeRedRespuesta {
   alturas_reevaluadas?: number;
   /** Los muros que no pasaron a la red (de varios vértices o que no caben) y por qué. */
   omitidos?: MuroOmitidoRespuesta[];
+  /** Al partir un tramo: el tramo nuevo (de la mitad que va del nodo nuevo al nodo final). */
+  nuevo_trazo_id?: CambioDeRedRespuestaNuevoTrazoId;
+  castillo_id?: CambioDeRedRespuestaCastilloId;
+  avisos?: string[];
 }
