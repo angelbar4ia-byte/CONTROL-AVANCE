@@ -1,4 +1,4 @@
-import { cajaEstable, darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Zonas de losa, Fase 1: Control de obra define dos zonas (3.00 y 4.20) y dibuja sus losas sobre el plano; un muro que las cruza se
@@ -6,12 +6,9 @@ import { cajaEstable, darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, 
  * cara exterior. Costos solo lee. Lo que ya estaba trazado no se mueve.
  */
 
-const ROLES_Z = ['control', 'costos'] as const;
-
 type Trazo = { id: string; geometry: { type: string; coordinates: unknown }; properties: { losa_zona_id?: string | null; nivel_exterior_m?: string | null; rotulo?: string | null } };
 
 test.describe('Cuantificador · zonas de losa', () => {
-  test.skip(!hayRoles(...ROLES_Z), motivoSinRoles(...ROLES_Z));
   test.setTimeout(180_000);
 
   test('dos zonas, sus losas, un muro que cruza el límite, el enrase y el punto de nivel exterior', async ({ page, request }) => {

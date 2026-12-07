@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * La zapata corrida (ZAP-CORRIDA): una línea del plano con ancho, peralte y desplante (cotas); concreto, acero y cimbra por geometría, con la excavación y el relleno de la zanja
@@ -14,8 +14,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * Las zapatas se crean por la API (la línea del plano se elige en el visor, que otros specs ya cubren); el spec no crea castillos: el rango 23.1 de `altoPropio` queda
  * reservado para él por si lo hiciera (infraestructura.ts).
  */
-
-const ROLES_Z = ['control', 'costos'] as const;
 
 async function prepararZapata(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -42,7 +40,6 @@ async function prepararZapata(request: Parameters<typeof llamarApi>[0], prefijo:
 type Zapata = { id: string; cota_desplante_m: number | null; punto_nivel_id: string | null; ancho_cm: number; peralte_cm: number; holgura_zanja_cm: number; espacio_id: string | null };
 
 test.describe('Cuantificador · zapata corrida', () => {
-  test.skip(!hayRoles(...ROLES_Z), motivoSinRoles(...ROLES_Z));
   test.setTimeout(240_000);
 
   test('la biblioteca trae la zapata corrida, su tarjeta calcula con la sección y la holgura tecleadas y Costos propone su concepto', async ({ page, request }) => {

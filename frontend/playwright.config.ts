@@ -13,15 +13,15 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * `e2e/workflows/` recorre los seis workflows del §11.3 y necesita
  * infraestructura: API, Postgres con migraciones y semilla, y un usuario real
- * en el proveedor de auth. Se saltan solos si falta `E2E_API_URL`, en vez de
- * fallar en falso — mismo criterio que `backend/tests/integracion/conftest.py`
- * con Postgres.
+ * en el proveedor de auth. **Fallan** (nunca se saltan) si falta
+ * `E2E_API_URL`, `E2E_USUARIO`, `E2E_PASSWORD` o una cuenta por rol, con el
+ * listado de lo que falta.
  *
  * ## Cómo correrlos
  *
- *     npm run e2e                    # solo humo, sin infraestructura
+ *     npm run e2e                    # solo humo (e2e/humo), sin infraestructura
  *     E2E_API_URL=http://localhost:8000 \
- *     E2E_USUARIO=... E2E_PASSWORD=... npm run e2e     # todo
+ *     E2E_USUARIO=... E2E_PASSWORD=... E2E_USUARIO_<ROL>=... npm run e2e:workflows
  */
 export default defineConfig({
   testDir: './e2e',

@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Conteo automático por plantilla (Fase 2): se marca un símbolo y se buscan los iguales.
@@ -9,7 +9,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. Se descarta una con un clic y se aceptan tres: la cantidad medida es 3.
  */
 
-const ROLES_ZE = ['control', 'residente'] as const;
 const ANCHO = 600;
 const ALTO = 400;
 const T = [
@@ -20,7 +19,6 @@ const T = [
 ] as const;
 
 test.describe('Cuantificador · conteo automático', () => {
-  test.skip(!hayRoles(...ROLES_ZE), motivoSinRoles(...ROLES_ZE));
   test.setTimeout(150_000);
 
   test('encuentra los símbolos iguales y los propone sin sumarlos', async ({ page, request }) => {

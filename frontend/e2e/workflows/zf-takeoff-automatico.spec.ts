@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Takeoff automático (Fase 3): áreas y muros que se encuentran en la imagen del plano.
@@ -10,12 +10,10 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. «Muros macizos» encuentra los muros gruesos.
  */
 
-const ROLES_ZF = ['control', 'residente'] as const;
 const ANCHO = 600;
 const ALTO = 400;
 
 test.describe('Cuantificador · takeoff automático', () => {
-  test.skip(!hayRoles(...ROLES_ZF), motivoSinRoles(...ROLES_ZF));
   test.setTimeout(150_000);
 
   test('propone los cuartos y los muros sin sumarlos', async ({ page, request }) => {

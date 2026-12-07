@@ -5,11 +5,9 @@ import { test as base, expect, type APIRequestContext, type Locator, type Page }
 /**
  * Arnés de los E2E que sí necesitan backend (§11.3).
  *
- * Mismo criterio que `backend/tests/integracion/conftest.py`: si la
- * infraestructura no está, las pruebas se **saltan con un motivo explícito**
- * en vez de fallar en falso. Un rojo que solo significa "no levantaste
- * Postgres" enseña a ignorar los rojos, que es la peor cosa que le puede pasar
- * a una suite.
+ * Las pruebas nunca se saltan: si falta la infraestructura o una cuenta por
+ * rol, importar este módulo lanza un error que lista las variables que faltan
+ * (ver `variablesFaltantes`). Un verde que no probó nada es peor que un rojo.
  *
  * Hace falta:
  *
@@ -37,8 +35,6 @@ export const API_URL = process.env.E2E_API_URL ?? '';
 export const USUARIO = process.env.E2E_USUARIO ?? '';
 export const PASSWORD = process.env.E2E_PASSWORD ?? '';
 
-export const hayInfraestructura = Boolean(API_URL && USUARIO && PASSWORD);
-
 /**
  * `E2E_AUTH_FALSA=1`: el proveedor de auth es `e2e/soporte/auth-falsa.mjs`, no un
  * Supabase real. La auth falsa inicia sesión, pero **no crea cuentas**: lo que
@@ -57,17 +53,32 @@ export const ROLES = {
 
 export type Rol = keyof typeof ROLES;
 
-export const hayRoles = (...roles: Rol[]): boolean =>
-  hayInfraestructura && roles.every((rol) => Boolean(ROLES[rol]));
+/**
+ * Comprobación única, al importar el arnés: si falta algo, TODO spec de
+ * `e2e/workflows/` falla con el listado de variables. Nunca se salta: una corrida
+ * local o una CI mal configurada no puede salir en verde sin probar nada.
+ */
+const variablesFaltantes = [
+  ['E2E_API_URL', API_URL],
+  ['E2E_USUARIO', USUARIO],
+  ['E2E_PASSWORD', PASSWORD],
+  ['E2E_USUARIO_RESIDENTE', ROLES.residente],
+  ['E2E_USUARIO_SUPERVISOR', ROLES.supervisor],
+  ['E2E_USUARIO_CONTROL', ROLES.control],
+  ['E2E_USUARIO_SUPER_INTENDENTE', ROLES.superIntendente],
+  ['E2E_USUARIO_COSTOS', ROLES.costos],
+]
+  .filter(([, valor]) => !valor)
+  .map(([nombre]) => nombre);
 
-export const motivoSinRoles = (...roles: Rol[]): string =>
-  `Requiere un usuario por rol (${roles
-    .map((rol) => `E2E_USUARIO_${rol.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`)
-    .join(', ')}) además de la infraestructura base (ver e2e/soporte/README.md).`;
-
-export const MOTIVO_SALTO =
-  'Requiere E2E_API_URL, E2E_USUARIO y E2E_PASSWORD apuntando a una API con ' +
-  'Postgres migrado y sembrado (ver frontend/e2e/infraestructura.ts).';
+if (variablesFaltantes.length > 0) {
+  throw new Error(
+    `Los E2E de workflows no pueden correr: faltan variables de entorno: ${variablesFaltantes.join(', ')}. ` +
+      'Necesitan la API con Postgres migrado y sembrado y una cuenta por rol ' +
+      '(ver frontend/e2e/soporte/README.md y el job e2e-workflows de .github/workflows/ci.yml). ' +
+      'Para correr solo el humo: npm run e2e.',
+  );
+}
 
 /**
  * Entra por la pantalla real de login, no inyectando un token.
@@ -332,7 +343,6 @@ export const test = base.extend<{ rastro: void }>({
     { auto: true },
   ],
 });
-test.skip(!hayInfraestructura, MOTIVO_SALTO);
 
 export { expect };
 

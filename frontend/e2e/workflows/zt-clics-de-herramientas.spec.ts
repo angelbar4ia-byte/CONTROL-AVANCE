@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Los clics de cada herramienta. Con el botón izquierdo cada herramienta hace lo suyo; con el derecho (sin arrastrar):
@@ -7,10 +7,7 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  * derecho mueve el plano.
  */
 
-const ROLES_ZT = ['control'] as const;
-
 test.describe('Cuantificador · clics de las herramientas', () => {
-  test.skip(!hayRoles(...ROLES_ZT), motivoSinRoles(...ROLES_ZT));
   test.setTimeout(120_000);
 
   test('el clic derecho termina una polilínea, cancela un rectángulo y con Zoom aleja', async ({ page, request }) => {

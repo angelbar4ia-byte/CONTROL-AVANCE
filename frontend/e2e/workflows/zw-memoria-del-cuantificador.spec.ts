@@ -1,14 +1,11 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Al cambiar de menú y volver, el Cuantificador queda como se dejó: la misma obra, el último plano elegido y el
  * desglose del presupuesto (lo que se contrajo sigue contraído).
  */
 
-const ROLES_ZW = ['control'] as const;
-
 test.describe('Cuantificador · memoria al cambiar de menú', () => {
-  test.skip(!hayRoles(...ROLES_ZW), motivoSinRoles(...ROLES_ZW));
   test.setTimeout(120_000);
 
   test('vuelve a la obra, al plano y al desglose que se dejaron', async ({ page, request }) => {

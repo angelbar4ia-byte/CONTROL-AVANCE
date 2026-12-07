@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La pestaña «Árbol» (entrega 7): se arma la estructura desde el cuantificador.
@@ -9,10 +9,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. El residente no ve la pestaña.
  */
 
-const ROLES_ZG = ['control', 'residente'] as const;
-
 test.describe('Cuantificador · árbol editable', () => {
-  test.skip(!hayRoles(...ROLES_ZG), motivoSinRoles(...ROLES_ZG));
   test.setTimeout(150_000);
 
   test('se crean niveles, etapas y partidas y se cambia la unidad', async ({ page, request }) => {

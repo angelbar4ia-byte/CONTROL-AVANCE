@@ -1,14 +1,11 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * El vano se coloca con un clic sobre cualquier muro, línea o área, sin elegirlo antes (D-635): el panel «Cómo se coloca»
  * trae las versiones del catálogo y, al colocarlo, la barra dice cuánto descontó.
  */
 
-const ROLES_Z = ['control'] as const;
-
 test.describe('Cuantificador · vanos con un clic', () => {
-  test.skip(!hayRoles(...ROLES_Z), motivoSinRoles(...ROLES_Z));
   test.setTimeout(120_000);
 
   test('la herramienta Vano trae sus versiones y descuenta del muro bajo el clic', async ({ page, request }) => {

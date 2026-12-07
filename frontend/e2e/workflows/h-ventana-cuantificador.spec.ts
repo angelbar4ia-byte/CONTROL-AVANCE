@@ -1,4 +1,4 @@
-import { actividadDe, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { actividadDe, cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Cuantificador · la herramienta puntual: una ventana flotante sobre la
@@ -15,10 +15,7 @@ import { actividadDe, cajaEstable, entrarComo, expect, hayRoles, llamarApi, moti
  * Usa `OBRA-H` de `e2e/soporte/semilla.sql`; es de un solo uso.
  */
 
-const ROLES_H = ['residente'] as const;
-
 test.describe('Cuantificador · ventana flotante', () => {
-  test.skip(!hayRoles(...ROLES_H), motivoSinRoles(...ROLES_H));
   test.setTimeout(90_000);
 
   test('medir una actividad sin salir de Avances y abrirla luego en el módulo', async ({

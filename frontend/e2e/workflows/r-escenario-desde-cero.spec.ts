@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Escenario «Desde cero» y el rediseño a paramétrico (cerebro WORKFLOWS.md §8.1 y §8.9; D-571,
@@ -14,8 +14,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_R = ['control'] as const;
-
 async function ensamble(request: Parameters<typeof llamarApi>[0], sufijo: string): Promise<{ id: string; clave: string }> {
   const creado = await llamarApi<{ id: string }>(request, 'control', 'POST', '/ensambles', {
     clave: `ESP-${sufijo}`,
@@ -26,7 +24,6 @@ async function ensamble(request: Parameters<typeof llamarApi>[0], sufijo: string
 }
 
 test.describe('Desde cero y rediseño · el paramétrico primero', () => {
-  test.skip(!hayRoles(...ROLES_R), motivoSinRoles(...ROLES_R));
   test.setTimeout(120_000);
 
   test('el ensamble compone lo estimado, se programa avisando y medir lo sustituye', async ({ browser, request }) => {

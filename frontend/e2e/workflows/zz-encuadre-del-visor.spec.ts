@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { altoPropio, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * El visor encuadra el plano sobre su contenido cuando llega (y avisa con `data-encuadre="listo"`), pero no salta bajo las
@@ -6,10 +6,7 @@ import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, te
  * punto —1.16 unidades de ancho— y el castillo siguiente caía en otra escala, con el primero fuera de la vista).
  */
 
-const ROLES_EV = ['control'] as const;
-
 test.describe('Cuantificador · encuadre del visor', () => {
-  test.skip(!hayRoles(...ROLES_EV), motivoSinRoles(...ROLES_EV));
   test.setTimeout(120_000);
 
   test('un plano con trazos se encuadra y uno vacío no salta al colocar el primero', async ({ page, request }) => {

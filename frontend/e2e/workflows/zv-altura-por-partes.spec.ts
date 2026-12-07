@@ -1,14 +1,11 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Altura por partes del muro en el panel de la herramienta Línea: nombre, desde, hasta, «suma», quitar y «+ Parte».
  * Además deja capturas del panel y de la pantalla en claro y en oscuro (E2E_CAPTURAS=carpeta) para revisarlas a ojo.
  */
 
-const ROLES_ZV = ['control'] as const;
-
 test.describe('Cuantificador · altura por partes', () => {
-  test.skip(!hayRoles(...ROLES_ZV), motivoSinRoles(...ROLES_ZV));
   test.setTimeout(120_000);
 
   test('se agregan, editan y quitan partes, y el panel se ve bien en claro y en oscuro', async ({ page, request }) => {

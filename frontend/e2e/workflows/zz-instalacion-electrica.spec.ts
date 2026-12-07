@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * La instalación eléctrica (SAL-ELE, REC-DUC, REC-CAB): la salida (un punto del plano: contacto, apagador, luminaria…) toma del catálogo vigente su salida con ducto, su ranura en muro,
@@ -28,8 +28,6 @@ async function abrirPanel(zonaEl: Locator, nombre: string) {
     await expect(cuerpo).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
 }
-
-const ROLES_E = ['control', 'costos'] as const;
 
 async function prepararInstalacion(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -67,7 +65,6 @@ type Instalacion = {
 };
 
 test.describe('Cuantificador · instalación eléctrica', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(240_000);
 
   test('la biblioteca trae la salida y los recorridos; el recorrido resta lo que traen las salidas y Costos propone los conceptos', async ({ page, request }) => {

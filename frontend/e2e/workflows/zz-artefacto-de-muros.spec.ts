@@ -1,12 +1,10 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Artefacto (Ola 4A): la plantilla de muro (tipo, material, ubicación con caras A y B, partes de altura y elementos) se crea en la
  * pestaña Artefacto con su vista previa, nace «por validar», solo Control de obra la valida contra la matriz, el Cuantificador la
  * elige para un trazo y, al cambiarla ya validada, nace una versión nueva y el trazo conserva la anterior (Q9).
  */
-
-const ROLES_ZZ = ['control', 'costos'] as const;
 
 interface Plantilla {
   id: string;
@@ -16,7 +14,6 @@ interface Plantilla {
 }
 
 test.describe('Cuantificador · Artefacto de muros', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(150_000);
 
   test('una plantilla nace por validar, Control la valida, un trazo la elige y al cambiarla nace la versión 2', async ({ page, request }) => {

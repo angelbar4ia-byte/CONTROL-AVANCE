@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, solicitarApi, test } from '../infraestructura';
+import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, pulsarMarca, solicitarApi, test } from '../infraestructura';
 
 /**
  * El flujo completo de punta a punta (Ola 5, cierre): lo que se pasó del mockup a la app, recorrido como lo haría Control de obra y Costos.
@@ -14,8 +14,6 @@ import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, hayRoles,
  * Una base ya usada no lo estorba: cada prueba crea su obra y su plano, y los castillos nuevos llevan un alto propio (rango 8.0 y 8.1 en
  * `infraestructura.ts`, que la firma anti-duplicados M-29 pide único).
  */
-
-const ROLES_FLUJO = ['control', 'costos'] as const;
 
 type Api = Parameters<typeof llamarApi>[0];
 interface Trazo {
@@ -77,7 +75,6 @@ async function asegurar(request: Api, existentes: Set<string>, clave: string, cu
 const netos = (f: Fachada) => Object.fromEntries(f.bandas.map((b) => [b.banda, Number(b.neto_m2)]));
 
 test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
-  test.skip(!hayRoles(...ROLES_FLUJO), motivoSinRoles(...ROLES_FLUJO));
   test.setTimeout(240_000);
 
   test('zonas de losa, muro por tramos y por cara, y fachada por bandas', async ({ page, browser, request }) => {

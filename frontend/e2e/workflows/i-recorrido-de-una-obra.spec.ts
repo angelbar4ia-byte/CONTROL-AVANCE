@@ -1,9 +1,7 @@
 import {
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   solicitarApi,
   test,
 } from '../infraestructura';
@@ -32,8 +30,6 @@ import {
  * de la semilla ni depende de que nadie las haya tocado.
  */
 
-const ROLES_I = ['residente', 'supervisor', 'control', 'superIntendente'] as const;
-
 interface ActividadApi {
   id: string;
   concepto_clave: string;
@@ -41,7 +37,6 @@ interface ActividadApi {
 }
 
 test.describe('§8.3 · El recorrido de una obra', () => {
-  test.skip(!hayRoles(...ROLES_I), motivoSinRoles(...ROLES_I));
   test.setTimeout(120_000);
 
   test('de dar de alta la obra a entregarla', async ({ page, request }) => {

@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { altoPropio, entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * Los conceptos que paga un elemento por contexto (plan de elementos de muro, fase C):
@@ -11,10 +11,7 @@ import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, so
  * Es una obra nueva por corrida; el elemento lleva un alto único por corrida para no chocar con los de otros specs.
  */
 
-const ROLES_ZC = ['control'] as const;
-
 test.describe('Cuantificador · conceptos del elemento por contexto', () => {
-  test.skip(!hayRoles(...ROLES_ZC), motivoSinRoles(...ROLES_ZC));
   test.setTimeout(120_000);
 
   test('la tarjeta del elemento muestra los conceptos por nivel, el escalón y el estado', async ({ page, request }) => {

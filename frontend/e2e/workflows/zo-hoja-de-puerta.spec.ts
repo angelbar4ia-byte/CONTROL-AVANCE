@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La hoja de una puerta (D-632, D-637): al elegir la puerta en el plano su detalle trae «Hoja» —de qué lado abre, en qué
@@ -6,12 +6,9 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * descuenta. Cambiar la hoja se deshace con Ctrl+Z.
  */
 
-const ROLES_ZO = ['control'] as const;
-
 type VanoEnPlano = { id: string; lado_hoja: number; bisagra: number; apertura_grados: number };
 
 test.describe('Cuantificador · hoja de la puerta', () => {
-  test.skip(!hayRoles(...ROLES_ZO), motivoSinRoles(...ROLES_ZO));
   test.setTimeout(120_000);
 
   test('la hoja se cambia desde el detalle de la puerta y se deshace', async ({ page, request }) => {

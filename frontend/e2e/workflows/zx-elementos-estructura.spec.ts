@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Castillos K-1 a K-8, aparentes y columnas forjadas en la pestaña Elementos (Ola 3, lane 3A).
@@ -9,10 +9,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. Costos propone las correcciones del catálogo como nueva versión; Control de obra la ve pendiente y la autoriza.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · castillos, aparentes y forjadas', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(120_000);
 
   test('la tarjeta calcula, concilia y propone versiones que solo Control de obra autoriza', async ({ page, browser, request }) => {

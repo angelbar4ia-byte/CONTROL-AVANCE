@@ -1,12 +1,10 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Plantilla 2 «muros y cadena» (con plano estructural): el muro y las cadenas, y los castillos reales se siembran uno por uno, cada uno
  * de su tipo K del catálogo. Un trazo pasa de la plantilla 1 (muro confinado, que propone los castillos) a la 2 y viceversa sin perder lo
  * medido, y antes de cambiar se dice qué cambia.
  */
-
-const ROLES_ZZ = ['control'] as const;
 
 interface Elemento {
   clave: string;
@@ -19,7 +17,6 @@ interface Vano {
 }
 
 test.describe('Cuantificador · muros y cadena', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(180_000);
 
   test('un castillo a mano elige su K y el muro cambia de la plantilla 1 a la 2 y de vuelta sin perder lo medido', async ({ page, request }) => {

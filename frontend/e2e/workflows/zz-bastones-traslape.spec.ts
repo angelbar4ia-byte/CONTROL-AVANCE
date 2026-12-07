@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Bastones E2, E3 y E4 (traslape, escalones nuevos y alambre de amarre) en la pestaña Elementos. Rango E2E reservado: 20.0 (el spec no crea castillos).
@@ -8,10 +8,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  3. E3: Costos propone en lote los escalones nuevos (largos que el catálogo no trae) y se omiten los que ya trae; solo Control de obra autoriza.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · bastones: traslape, escalones nuevos y alambre', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(150_000);
 
   test('traslape de más de 6 m, alambre por fórmula editable y escalones nuevos propuestos en lote', async ({ page, browser, request }) => {

@@ -2,9 +2,7 @@ import {
   actividadDe,
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   solicitarApi,
   test,
 } from '../infraestructura';
@@ -29,10 +27,7 @@ import {
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_M = ['residente', 'supervisor', 'control'] as const;
-
 test.describe('Reprogramar lo asignado · la cadena con salto', () => {
-  test.skip(!hayRoles(...ROLES_M), motivoSinRoles(...ROLES_M));
   test.setTimeout(120_000);
 
   test('el residente propone, el supervisor revisa, control valida y realiza, y la fecha se mueve', async ({

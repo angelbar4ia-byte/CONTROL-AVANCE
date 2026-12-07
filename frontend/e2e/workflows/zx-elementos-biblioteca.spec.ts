@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Las pestañas Elementos, Artefacto y Paramétrico del cuantificador reemplazan el área de trabajo por su pantalla.
@@ -11,10 +11,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. Artefacto y Paramétrico son pantallas propias; el sidebar de la app no se modifica.
  */
 
-const ROLES = ['control'] as const;
-
 test.describe('Cuantificador · biblioteca de elementos y muro MCT-01010', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(120_000);
 
   test('la biblioteca, la tarjeta del muro y las pantallas de Artefacto y Paramétrico', async ({ page, request }) => {

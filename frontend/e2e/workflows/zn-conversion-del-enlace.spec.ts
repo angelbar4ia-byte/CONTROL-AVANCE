@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * «Cómo cuenta para el concepto» (D-633): un muro de 10 m de eje y 0.15 m de grosor sobre un concepto en m². Con el detalle
@@ -6,10 +6,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, t
  * (el anterior queda como evidencia y deja de sumar).
  */
 
-const ROLES_ZN = ['control'] as const;
-
 test.describe('Cuantificador · cómo cuenta para el concepto', () => {
-  test.skip(!hayRoles(...ROLES_ZN), motivoSinRoles(...ROLES_ZN));
   test.setTimeout(120_000);
 
   test('un muro se mide por el eje y al aplicar el concepto suma largo × altura', async ({ page, request }) => {

@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { altoPropio, entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * La clasificación de los elementos paramétricos en la biblioteca (plan de elementos de muro, fase A):
@@ -10,10 +10,7 @@ import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, so
  * Es una obra nueva por corrida; los elementos llevan un alto único por corrida para no chocar con los de otros specs.
  */
 
-const ROLES_ZZ = ['control'] as const;
-
 test.describe('Cuantificador · clasificación de los elementos', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(120_000);
 
   test('cerramiento y desplante conviven, un idéntico se rechaza y la pantalla muestra el uso', async ({ page, request }) => {

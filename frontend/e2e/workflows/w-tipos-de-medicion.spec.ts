@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Tipos de medición del cuantificador: Área, Lineal y Conteo.
@@ -11,12 +11,9 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_W = ['control'] as const;
-
 type Feature = { geometry: { type: string; coordinates: unknown }; properties: { enlaces: { cantidad: string }[] } };
 
 test.describe('Cuantificador · tipos de medición', () => {
-  test.skip(!hayRoles(...ROLES_W), motivoSinRoles(...ROLES_W));
   test.setTimeout(150_000);
 
   async function preparar(request: Parameters<typeof llamarApi>[0]) {

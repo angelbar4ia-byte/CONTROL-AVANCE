@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * El relleno como elemento (Fase 3 de las zonas de losa): un elemento SEPARADO de la losa, con su tarjeta en la biblioteca y su sección en el panel de
@@ -16,7 +16,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * el rango 12.0 de `altoPropio` queda reservado para él por si lo hiciera (infraestructura.ts).
  */
 
-const ROLES_R = ['control', 'costos'] as const;
 const CUARTO = 'POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))'; // 24 m² con la escala sin calibrar (1 unidad = 1 m)
 const SUBZONA = 'POLYGON((6 -4, 8 -4, 8 0, 6 0, 6 -4))'; // 8 m²
 
@@ -55,7 +54,6 @@ async function prepararZona(request: Parameters<typeof llamarApi>[0], prefijo: s
 type Relleno = { id: string; elemento_clave: string; trazo_id: string | null; espacio_id: string | null; espesor_m: number };
 
 test.describe('Cuantificador · relleno de la zona de losa', () => {
-  test.skip(!hayRoles(...ROLES_R), motivoSinRoles(...ROLES_R));
   test.setTimeout(240_000);
 
   test('Control de obra: rellena la zona adaptándose a la subzona, cambia el espesor, cubre un polígono, no cubre dos veces lo mismo y lo asigna a un espacio', async ({ page, request }) => {

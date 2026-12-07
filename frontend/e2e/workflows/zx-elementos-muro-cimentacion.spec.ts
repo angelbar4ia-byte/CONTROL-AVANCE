@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * El muro de cimentación de piedra CIM-01010 en la pestaña Elementos.
@@ -10,10 +10,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  5. Trazo con pendiente: altura inicial en el primer punto, corona a nivel.
  */
 
-const ROLES = ['control'] as const;
-
 test.describe('Cuantificador · muro de cimentación CIM-01010', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(120_000);
 
   test('la tarjeta del muro de cimentación calcula el escarpio, el contraste y el trazo', async ({ page, request }) => {

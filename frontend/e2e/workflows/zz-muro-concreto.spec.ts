@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { altoPropio, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * El muro de concreto armado (MUR-CONCRETO): una línea del plano con su altura, su espesor y su parrilla; se paga con DOS conceptos nuevos propuestos, como los castillos
@@ -13,8 +13,6 @@ import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, te
  * Los muros se crean por la API (la línea del plano se elige en el visor, que otros specs ya cubren); el único castillo (un vano que no resta) toma su alto del rango 23.0 de
  * `altoPropio`, reservado para este spec (infraestructura.ts).
  */
-
-const ROLES_C = ['control', 'costos'] as const;
 
 async function prepararMuro(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -38,7 +36,6 @@ async function prepararMuro(request: Parameters<typeof llamarApi>[0], prefijo: s
 type Muro = { id: string; espesor_cm: number; parrillas: number; varilla_vertical: number; separacion_vertical_cm: number; espacio_id: string | null };
 
 test.describe('Cuantificador · muro de concreto', () => {
-  test.skip(!hayRoles(...ROLES_C), motivoSinRoles(...ROLES_C));
   test.setTimeout(240_000);
 
   test('la biblioteca trae el muro de concreto, su tarjeta calcula con la parrilla tecleada y Costos propone sus dos conceptos', async ({ page, request }) => {
