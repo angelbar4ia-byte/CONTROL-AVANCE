@@ -140,7 +140,7 @@ export const ATAJOS: Record<Herramienta, string> = {
   poligono: 'P',
   linea: 'L',
   polilinea: 'Y',
-  muro: 'T',
+  muro: 'Q',
   arco: 'A',
   rectangulo: 'R',
   circulo: 'I',
