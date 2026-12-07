@@ -2,9 +2,7 @@ import {
   actividadDe,
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   test,
 } from '../infraestructura';
 
@@ -31,10 +29,7 @@ import {
  * repetirlo hay que volver a sembrar.
  */
 
-const ROLES_C = ['residente', 'supervisor', 'control'] as const;
-
 test.describe('§11.3 C · Cierre de actividad', () => {
-  test.skip(!hayRoles(...ROLES_C), motivoSinRoles(...ROLES_C));
   test.setTimeout(60_000);
 
   test('el residente solicita, el supervisor autoriza y control valida', async ({

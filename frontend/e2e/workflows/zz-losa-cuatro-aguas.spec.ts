@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Losa a cuatro aguas (fase 1.2d): faldones en esquina con limatesas y cumbrera.
@@ -11,11 +11,9 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Todo con datos propios del spec (obra y plano nuevos): no toca el rango de alturas de castillos de otros specs.
  */
 
-const ROLES_M = ['control'] as const;
 const LOSA = 'POLYGON((0 -4, 10 -4, 10 0, 0 0, 0 -4))';
 
 test.describe('Cuantificador · losa a cuatro aguas', () => {
-  test.skip(!hayRoles(...ROLES_M), motivoSinRoles(...ROLES_M));
   test.setTimeout(240_000);
 
   test('Control de obra: la cubierta a cuatro aguas se mide con su área real y los muros de abajo toman su altura', async ({ page, request }) => {

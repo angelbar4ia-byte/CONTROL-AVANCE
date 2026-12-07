@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { altoPropio, entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * Costos propone, Control de obra autoriza (plan de elementos de muro, fase I):
@@ -7,10 +7,7 @@ import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, so
  *  3. El concepto nuevo propuesto no cuenta (no existe en el catálogo) hasta que Control de obra lo autoriza, sin precio.
  */
 
-const ROLES_ZZ = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · autorización de elementos', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(120_000);
 
   test('Costos propone y Control de obra autoriza: elemento, cambio y concepto nuevo', async ({ page, request }) => {

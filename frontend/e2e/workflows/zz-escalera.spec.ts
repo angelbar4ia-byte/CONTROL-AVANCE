@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La escalera como elemento (Fase 4a: escaleras con cotas), con su tarjeta en la biblioteca y su sección en el panel de zonas del plano.
@@ -14,8 +14,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * El concepto EJ-820 tiene clave fija y la base se comparte entre corridas y procesos: el spec no supone que esté sin proponer. El spec no crea castillos: el rango
  * 13.0 de `altoPropio` queda reservado para él por si lo hiciera (infraestructura.ts).
  */
-
-const ROLES_E = ['control', 'costos'] as const;
 
 async function prepararZonas(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -50,7 +48,6 @@ async function prepararZonas(request: Parameters<typeof llamarApi>[0], prefijo: 
 type Escalera = { id: string; zona_llegada_id: string | null; cota_llegada_m: number | null; espacio_id: string | null; ancho_m: number; rampas: number };
 
 test.describe('Cuantificador · escalera de la zona de losa', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(240_000);
 
   test('Control de obra: agrega una escalera que sale de las cotas, la ensancha, le pone rampas con descanso, teclea la cota, la asigna a un espacio y la quita', async ({ page, request }) => {

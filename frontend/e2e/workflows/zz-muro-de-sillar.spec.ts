@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Muro de sillar amarillo de 19 cm, BAP-01010 (decisión del usuario 2026-11-20: realizar el elemento).
@@ -13,10 +13,7 @@ import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motiv
  *     valida con casilla y un trazo la elige.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · muro de sillar amarillo BAP-01010', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(180_000);
 
   test('la tarjeta calcula, concilia, lee el driver de desperdicio y Costos propone lo que Control autoriza', async ({ page, browser, request }) => {

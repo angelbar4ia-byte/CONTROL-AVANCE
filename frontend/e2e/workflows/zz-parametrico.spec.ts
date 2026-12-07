@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * La pestaña Paramétrico: drivers (global, por obra, mixto). El enlace de ranuras por obra se retiró (fase 1.3): el concepto vive en el elemento.
@@ -10,8 +10,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  *  5. Costos también edita los drivers; el residente no (la API responde 403).
  */
 
-const ROLES = ['control', 'costos', 'residente'] as const;
-
 interface Driver {
   clave: string;
   valor_global: string;
@@ -21,7 +19,6 @@ interface Driver {
   modo: string;
 }
 test.describe('Cuantificador · pestaña Paramétrico', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(150_000);
 
   test('drivers por obra, sin enlace de ranuras, con sus permisos', async ({ page, browser, request }) => {

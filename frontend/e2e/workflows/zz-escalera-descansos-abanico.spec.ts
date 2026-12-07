@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * La escalera con descansos propios y escalones de abanico (Fase 4d, migración 0148), en el panel de zonas del plano.
@@ -12,8 +12,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * Cada prueba arma su propia obra (base limpia: nada depende de lo que dejó otra corrida) y es de un solo uso. El spec no crea castillos: el rango 16.0 de `altoPropio`
  * queda reservado para él por si lo hiciera (infraestructura.ts). Se repite ×10 en paralelo sin choques: nada compite por el mismo concepto ni por el mismo plano.
  */
-
-const ROLES_E = ['control', 'costos'] as const;
 
 async function prepararZona(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -44,7 +42,6 @@ async function abrirPanel(page: Parameters<typeof entrarComo>[0], ids: { obra: {
 type Fila = { descansos: { posicion: number; giro_grados: number; largo_m: number | null; ancho_m: number | null; espesor_m: number | null }[]; abanicos: { posicion: number; escalones: number; radio_huella_m: number }[] };
 
 test.describe('Cuantificador · escalera con descansos y escalones de abanico', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(240_000);
 
   test('Control de obra pone un descanso propio y un abanico: los peldaños no se duplican, las piezas suman y el radio se edita', async ({ page, request }) => {

@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, test } from '../infraestructura';
 
 /**
  * Un modal más alto que la pantalla no puede esconder su botón de enviar.
@@ -10,10 +10,7 @@ import { entrarComo, expect, hayRoles, motivoSinRoles, test } from '../infraestr
  * desplazar la página**: el cuerpo del modal es lo que se desplaza, el pie no.
  */
 
-const ROLES = ['control'] as const;
-
 test.describe('Modales en una pantalla baja', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
 
   test('el alta de obra deja su botón a la vista y su cuerpo se desplaza', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 420 });

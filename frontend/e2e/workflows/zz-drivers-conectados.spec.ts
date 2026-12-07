@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Drivers conectados (Ola 4): cambiar un driver de la obra en Paramétrico cambia el cálculo de un elemento y la vista previa de una
@@ -11,10 +11,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. Artefacto: la vista previa de un muro confinado reparte los castillos con la separación del driver de la obra.
  */
 
-const ROLES = ['control'] as const;
-
 test.describe('Cuantificador · drivers conectados', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(180_000);
 
   test('un driver de la obra cambia el cálculo del elemento y la vista previa de la plantilla', async ({ page, request }) => {

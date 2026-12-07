@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Elementos con peso y medición derivada (migración 0089).
@@ -13,10 +13,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, t
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_Y = ['control', 'residente'] as const;
-
 test.describe('Cuantificador · elementos con peso', () => {
-  test.skip(!hayRoles(...ROLES_Y), motivoSinRoles(...ROLES_Y));
   test.setTimeout(150_000);
 
   test('K1 pesa 38 kg por pieza: conteo × peso, sin botones de guardar', async ({ page, request }) => {
@@ -158,7 +155,7 @@ test.describe('Cuantificador · elementos con peso', () => {
       nombre: 'Solo lectura',
       archivo_url: 'planos/solo-lectura.dwg',
     }).catch(() => null);
-    test.skip(plano === null, 'El residente de la semilla no ve esta obra.');
+    expect(plano, 'El residente de la semilla no ve esta obra.').not.toBeNull();
 
     await entrarComo(page, 'residente');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano!.id}`);

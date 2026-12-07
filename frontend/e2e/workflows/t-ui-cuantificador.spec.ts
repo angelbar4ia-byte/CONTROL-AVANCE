@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 
 /** La barra de funciones (deshacer, escala, lo que se muestra, la vista del plano): va aparte de la de trazo. */
@@ -24,10 +24,7 @@ const funciones = (page: import('@playwright/test').Page) => page.getByRole('too
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_T = ['control'] as const;
-
 test.describe('Cuantificador · pantalla de trabajo', () => {
-  test.skip(!hayRoles(...ROLES_T), motivoSinRoles(...ROLES_T));
   test.setTimeout(120_000);
 
   test('árbol de carpetas, solo los trazos elegidos y cálculo de volumen', async ({ page, request }) => {

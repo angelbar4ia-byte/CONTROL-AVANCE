@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Lo que un concepto toma de un elemento (D-630, D-639): un concepto con una matriz «Habilitado» (en piezas) que toma el
@@ -6,10 +6,7 @@ import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motiv
  * elemento». Desde el detalle de un castillo, «Ver el elemento» abre el elemento en la pestaña Trazos.
  */
 
-const ROLES_ZS = ['control'] as const;
-
 test.describe('Cuantificador · lo que toma un concepto de un elemento', () => {
-  test.skip(!hayRoles(...ROLES_ZS), motivoSinRoles(...ROLES_ZS));
   test.setTimeout(150_000);
 
   test('los castillos colocados miden la matriz y el detalle lleva al elemento', async ({ page, request }) => {

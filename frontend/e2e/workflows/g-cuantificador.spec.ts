@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { actividadDe, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { actividadDe, cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /** El selector de obra del Cuantificador dice «CLAVE · Proyecto · Cluster»: se elige por la clave. */
 async function elegirObra(pagina: Page, clave: string) {
@@ -33,8 +33,6 @@ async function elegirObra(pagina: Page, clave: string) {
  * registra su propio plano y lo elige por nombre, así no dependen del orden).
  */
 
-const ROLES_G = ['residente'] as const;
-
 async function obraG(request: APIRequestContext) {
   const obras = await llamarApi<{ id: string; clave: string }[]>(
     request,
@@ -67,7 +65,6 @@ async function obraPropia(request: APIRequestContext, prefijo: string) {
 }
 
 test.describe('Cuantificador · trazar un polígono', () => {
-  test.skip(!hayRoles(...ROLES_G), motivoSinRoles(...ROLES_G));
   test.setTimeout(90_000);
 
   test('un polígono enlazado a una actividad suma su área a la obra', async ({
@@ -241,7 +238,6 @@ test.describe('Cuantificador · trazar un polígono', () => {
   });
 
   test('Control de obra no anota: la herramienta Nota no se le ofrece', async ({ page }) => {
-    test.skip(!hayRoles('control'), motivoSinRoles('control'));
     await entrarComo(page, 'control');
     await page.goto('/cuantificador');
     await elegirObra(page, 'OBRA-G');
@@ -361,7 +357,6 @@ test.describe('Cuantificador · trazar un polígono', () => {
     browser,
     request,
   }) => {
-    test.skip(!hayRoles('control'), motivoSinRoles('control'));
     const obra = await obraG(request);
     await llamarApi(request, 'residente', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Plano de gobierno',
@@ -406,7 +401,6 @@ test.describe('Cuantificador · trazar un polígono', () => {
     browser,
     request,
   }) => {
-    test.skip(!hayRoles('control'), motivoSinRoles('control'));
     const obra = await obraG(request);
     const plano = await llamarApi<{ id: string }>(
       request,
@@ -511,7 +505,6 @@ test.describe('Cuantificador · trazar un polígono', () => {
     page,
     request,
   }) => {
-    test.skip(!hayRoles('control'), motivoSinRoles('control'));
     const obra = await obraPropia(request, 'CAL');
     const clave = obra.clave;
     const plano = await llamarApi<{ id: string }>(
@@ -576,7 +569,6 @@ test.describe('Cuantificador · trazar un polígono', () => {
     page,
     request,
   }) => {
-    test.skip(!hayRoles('control'), motivoSinRoles('control'));
     const obra = await obraPropia(request, 'HUE');
     const plano = await llamarApi<{ id: string }>(request, 'residente', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Fachada con ventana',

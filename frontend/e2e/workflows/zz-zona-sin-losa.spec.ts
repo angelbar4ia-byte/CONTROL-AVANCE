@@ -1,14 +1,11 @@
-import { darNivelAlPlano, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { darNivelAlPlano, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Zona sin losa (fase 1.2b): Control de obra marca una losa como VACÍO del nivel (la doble altura, el cubo de una escalera) desde el panel de zonas. El vacío no es losa:
  * sus polígonos no generan cantidades de losa y su área se descuenta de la losa del nivel que los contiene. Quitar la marca los devuelve a la losa.
  */
 
-const ROLES_V = ['control'] as const;
-
 test.describe('Cuantificador · zona sin losa', () => {
-  test.skip(!hayRoles(...ROLES_V), motivoSinRoles(...ROLES_V));
   test.setTimeout(120_000);
 
   test('un vacío del nivel se marca en el panel y descuenta su área de la losa que lo contiene', async ({ page, request }) => {

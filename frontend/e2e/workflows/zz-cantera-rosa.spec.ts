@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Muro de cantera rosa de 20 cm, EJ-840 (decisión del usuario 2026-11-22: sillar y cantera rosa primero como ELEMENTO; el artefacto después).
@@ -12,10 +12,7 @@ import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motiv
  *     con casilla y un trazo la elige. Rango de castillos reservado: 18.0.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · muro de cantera rosa EJ-840', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(180_000);
 
   test('la tarjeta calcula, no concilia, lee el driver y Costos propone el concepto nuevo que Control autoriza', async ({ page, browser, request }) => {

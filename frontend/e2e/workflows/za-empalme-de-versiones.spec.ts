@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Empalme de versiones del plano (Fase 2).
@@ -12,8 +12,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Es una obra nueva por corrida.
  */
 
-const ROLES_ZA = ['control'] as const;
-
 interface Feature {
   id: string;
   geometry: { type: string; coordinates: number[][][] };
@@ -21,7 +19,6 @@ interface Feature {
 }
 
 test.describe('Cuantificador · empalme de versiones', () => {
-  test.skip(!hayRoles(...ROLES_ZA), motivoSinRoles(...ROLES_ZA));
   test.setTimeout(150_000);
 
   test('la versión anterior se ve de fantasma y sus trazos se traen sin duplicar lo medido', async ({ page, request }) => {

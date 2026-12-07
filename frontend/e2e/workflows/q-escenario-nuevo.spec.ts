@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Escenario «Nuevo» (cerebro WORKFLOWS.md §8.9; D-571, D-574): una obra cuyo proyecto es
@@ -15,10 +15,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_Q = ['control'] as const;
-
 test.describe('Escenario nuevo · entrar por el cuantificador', () => {
-  test.skip(!hayRoles(...ROLES_Q), motivoSinRoles(...ROLES_Q));
   test.setTimeout(120_000);
 
   test('se crea la obra con su catálogo base y lo que se mide es el presupuesto', async ({ browser, request }) => {

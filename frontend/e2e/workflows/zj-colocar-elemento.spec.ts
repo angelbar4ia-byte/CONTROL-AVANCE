@@ -1,14 +1,11 @@
-import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * «Colocar este elemento» (D-604): se elige el elemento en la pestaña Trazos, se traza con la herramienta que le toca
  * (un castillo con Punto) y cada trazo nace marcado como ese elemento, sin pedir concepto; el plano suma su receta.
  */
 
-const ROLES_ZJ = ['control'] as const;
-
 test.describe('Cuantificador · colocar un elemento', () => {
-  test.skip(!hayRoles(...ROLES_ZJ), motivoSinRoles(...ROLES_ZJ));
   test.setTimeout(120_000);
 
   test('un castillo se coloca con un clic por pieza y el plano suma sus piezas', async ({ page, request }) => {

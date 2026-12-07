@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test",
+    "e2e": "playwright test e2e/humo",
+    "e2e:workflows": "playwright test e2e/workflows",
     "api:generar": "orval --config orval.config.ts && node scripts/aligerar-barril.mjs"
   },
   "dependencies": {

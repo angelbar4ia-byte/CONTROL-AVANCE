@@ -1,4 +1,4 @@
-import { crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { crearPlanoSinEscala, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Escala automática (Fase 2): la hoja de un PDF dice «ESC. 1:50».
@@ -8,8 +8,6 @@ import { crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarApi, motivoSin
  *  3. Al confirmar, el plano queda calibrado con la escala de un PDF a su tamaño de impresión.
  *  4. Un plano que no es PDF no ofrece la propuesta.
  */
-
-const ROLES_ZB = ['control'] as const;
 
 // Hoja de 300×200 puntos con el rótulo «ESC. 1:50» (Helvetica, sin fuente incrustada).
 const PDF = [
@@ -26,7 +24,6 @@ const PDF = [
 ].join('\n');
 
 test.describe('Cuantificador · escala automática', () => {
-  test.skip(!hayRoles(...ROLES_ZB), motivoSinRoles(...ROLES_ZB));
   test.setTimeout(120_000);
 
   test('la escala que dice la hoja se propone y solo se aplica al confirmar', async ({ page, request }) => {

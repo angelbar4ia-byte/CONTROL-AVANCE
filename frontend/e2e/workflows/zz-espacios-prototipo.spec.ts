@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * Espacios por prototipo (0149): un espacio dibujado en el prototipo (la casa tipo) se replica a sus obras; cada casa decide si lo hereda, lo desvincula (copia propia),
@@ -14,7 +14,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * llevan un nombre único y el spec las borra al terminar. El spec no crea castillos: el rango 19.0 de `altoPropio` queda reservado para él por si lo hiciera (infraestructura.ts).
  */
 
-const ROLES_P = ['control', 'costos'] as const;
 type Llamada = Parameters<typeof llamarApi>[0];
 type Espacio = { id: string; nombre: string; herencia: string; area_m2: string | null; desfasado: boolean; muros: number };
 type Aviso = { tipo: string; mensaje: string; leido: boolean };
@@ -40,7 +39,6 @@ const avisosDe = async (request: Llamada, obraId: string, sufijo: string) =>
   (await llamarApi<Aviso[]>(request, 'control', 'GET', `/obras/${obraId}/espacios/avisos`)).filter((a) => a.mensaje.includes(sufijo));
 
 test.describe('Cuantificador · espacios por prototipo', () => {
-  test.skip(!hayRoles(...ROLES_P), motivoSinRoles(...ROLES_P));
   test.describe.configure({ mode: 'serial' }); // las plantillas se propagan a todas las obras del prototipo: un test a la vez
   test.setTimeout(240_000);
 

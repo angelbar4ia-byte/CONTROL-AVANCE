@@ -1,9 +1,7 @@
 import {
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   solicitarApi,
   test,
 } from '../infraestructura';
@@ -23,15 +21,12 @@ import {
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_L = ['residente', 'supervisor', 'control'] as const;
-
 interface ActividadApi {
   id: string;
   cant_base: string;
 }
 
 test.describe('Cierre de frente · el segundo candado del cierre', () => {
-  test.skip(!hayRoles(...ROLES_L), motivoSinRoles(...ROLES_L));
   test.setTimeout(120_000);
 
   test('se avisa al 90 %, se solicita, se aprueba, se valida y el residente ya no registra ahí', async ({

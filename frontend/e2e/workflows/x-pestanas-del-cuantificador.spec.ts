@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Las pestañas del panel izquierdo del cuantificador, como en el artefacto de diseño:
@@ -12,10 +12,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_X = ['control'] as const;
-
 test.describe('Cuantificador · pestañas Trazos y Elementos', () => {
-  test.skip(!hayRoles(...ROLES_X), motivoSinRoles(...ROLES_X));
   test.setTimeout(120_000);
 
   test('la lista de trazos elige en el plano y Elementos tiene su pestaña', async ({ page, request }) => {

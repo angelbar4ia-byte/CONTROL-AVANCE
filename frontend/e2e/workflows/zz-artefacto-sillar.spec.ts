@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Artefacto del muro de sillar y de cantera rosa (decisión del usuario 2026-11-22: «primero como elemento y después realizamos el artefacto; los
@@ -12,10 +12,7 @@ import { altoPropio, cajaEstable, entrarComo, expect, hayRoles, llamarApi, motiv
  *  5. Una plantilla confinada de cantera con castillo y junta propia se valida con casilla y un trazo la elige. Rango de castillos reservado: 21.0.
  */
 
-const ROLES = ['control'] as const;
-
 test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(180_000);
 
   test('la mampostería del artefacto, su junta propia y el driver del desperdicio', async ({ page, request }) => {

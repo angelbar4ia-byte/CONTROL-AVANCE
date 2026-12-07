@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La cimentación de la Fase 4b: el uso «cimentación» de la losa y el muro de cimentación con cotas de desplante, en el panel de zonas del plano.
@@ -12,8 +12,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Los cimientos se crean por la API (la línea del plano se elige en el visor, que otros specs ya cubren); el spec no crea castillos: el rango 14.0 de `altoPropio` queda
  * reservado para él por si lo hiciera (infraestructura.ts).
  */
-
-const ROLES_C = ['control', 'costos'] as const;
 
 async function prepararCimentacion(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -45,7 +43,6 @@ async function prepararCimentacion(request: Parameters<typeof llamarApi>[0], pre
 type Cimiento = { id: string; cota_desplante_m: number | null; cota_corona_m: number | null; punto_nivel_id: string | null; caras: number; dentellon: boolean; espacio_id: string | null };
 
 test.describe('Cuantificador · cimentación con cotas de desplante', () => {
-  test.skip(!hayRoles(...ROLES_C), motivoSinRoles(...ROLES_C));
   test.setTimeout(240_000);
 
   test('Control de obra: la zona en uso cimentación usa CON-00001 con su concepto propuesto y su sección de cimientos', async ({ page, request }) => {

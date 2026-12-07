@@ -1,14 +1,11 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * «+ Destajo» y «+ Cuadrilla» desde la pestaña Trabajos (D-631): un destajo nuevo cuelga de un concepto de la receta y una
  * cuadrilla nueva nace con solo su nombre (su costo se define en Presupuesto, no aquí).
  */
 
-const ROLES_ZP = ['control'] as const;
-
 test.describe('Cuantificador · destajos y cuadrillas', () => {
-  test.skip(!hayRoles(...ROLES_ZP), motivoSinRoles(...ROLES_ZP));
   test.setTimeout(120_000);
 
   test('se agrega un destajo a un concepto y se crea una cuadrilla sin pedir costos', async ({ page, request }) => {

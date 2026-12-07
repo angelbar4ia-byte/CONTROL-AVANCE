@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Escenario «Ingeniería» (cerebro WORKFLOWS.md §8.9; D-571): la ingeniería ya existe y se
@@ -15,10 +15,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * porcentajes exactos están cubiertos con Postgres real en las pruebas de integración.)
  */
 
-const ROLES_O = ['control'] as const;
-
 test.describe('Escenario ingeniería · entrar por Presupuesto', () => {
-  test.skip(!hayRoles(...ROLES_O), motivoSinRoles(...ROLES_O));
   test.setTimeout(120_000);
 
   test('se crea la obra, se elige cómo cargar y la carga incompleta solo avisa', async ({ browser, request }) => {

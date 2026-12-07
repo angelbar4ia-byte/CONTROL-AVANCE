@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Mediciones, la capa sombra del cuantificador (migración 0088).
@@ -13,12 +13,9 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_X = ['control'] as const;
-
 type Feature = { id: string; geometry: { type: string; coordinates: unknown }; properties: { medicion_id: string | null; enlaces: { vigente: boolean }[] } };
 
 test.describe('Cuantificador · mediciones', () => {
-  test.skip(!hayRoles(...ROLES_X), motivoSinRoles(...ROLES_X));
   test.setTimeout(150_000);
 
   test('se dibuja una vez en una medición y se asigna a un concepto', async ({ page, request }) => {

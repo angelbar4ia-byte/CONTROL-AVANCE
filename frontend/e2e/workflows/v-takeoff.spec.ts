@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 
 /** La barra de funciones (deshacer, escala, lo que se muestra, la vista del plano): va aparte de la de trazo. */
@@ -16,8 +16,6 @@ const funciones = (page: import('@playwright/test').Page) => page.getByRole('too
  *
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
-
-const ROLES_V = ['control'] as const;
 
 type Geo = { type: string; coordinates: unknown };
 interface Feature {
@@ -42,7 +40,6 @@ async function obraNueva(request: Parameters<typeof llamarApi>[0], prefijo: stri
 }
 
 test.describe('Cuantificador · herramientas de takeoff', () => {
-  test.skip(!hayRoles(...ROLES_V), motivoSinRoles(...ROLES_V));
   test.setTimeout(150_000);
 
   test('una línea con pendiente mide más que su planta', async ({ page, request }) => {
@@ -162,7 +159,7 @@ test.describe('Cuantificador · herramientas de takeoff', () => {
       nombre: 'Anotado',
       archivo_url: 'planos/anotado.dwg',
     }).catch(() => null);
-    test.skip(plano === null, 'El residente de la semilla no ve esta obra.');
+    expect(plano, 'El residente de la semilla no ve esta obra.').not.toBeNull();
 
     await entrarComo(page, 'residente');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano!.id}`);
