@@ -66,8 +66,9 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
         ancho = _ANCHO_DE_RESPALDO_M
     else:
         ancho = ancho_del_elemento(elemento)
+    # Sin el castillo de las reglas en la biblioteca no se coloca nada, tampoco las jambas de los vanos que las piden.
     vanos = [
-        VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])))
+        VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")) and elemento is not None)
         for v in await repo.vanos_de_los_tramos(plano_id, version_plano)
     ]
     r = reconciliar(dominio, reglas, [guardado_de(f) for f in filas], escala=escala, ancho_m=ancho, vanos=vanos)

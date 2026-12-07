@@ -8,7 +8,8 @@ que se ajustan según el estructural:
   cinco tramos o más siguen la regla de los cruces).
 - `separacion_max_m`: a lo largo de cada tramo, entre dos castillos consecutivos (o entre un castillo y el extremo del tramo) no hay más de esta distancia; si la hay, se agregan
   los que hagan falta, a partes iguales. Sin valor, la regla está apagada.
-- `jambas` (apagada por defecto): un castillo a cada lado de cada vano del tramo. El vano es el de la fase 2.3 (vanos sobre tramo): aquí solo está el punto de enganche.
+- `jambas` (apagada por defecto): un castillo a cada lado de cada vano del tramo (con la regla de la hoja) o solo de los vanos que las piden (su tipo de vano o ellos mismos, fase 2.3).
+  La separación máxima no pone castillos dentro de un vano: lo trata como un hueco.
 
 **El resultado es determinista**: la misma red, las mismas reglas y los mismos castillos guardados dan siempre lo mismo. Cada castillo que pone una regla trae una **clave**
 (`nodo:<id>`, `jamba:<vano>:<lado>`, `sep:<tramo>:<n>`) que lo identifica entre un cálculo y el siguiente: así **lo manual sobrevive al recalcular**:
@@ -150,12 +151,14 @@ class CastilloDeRegla:
 
 @dataclass(frozen=True, slots=True)
 class VanoParaJamba:
-    """Un vano de un tramo (su centro a `posicion_m` desde el nodo inicial): el punto de enganche de las jambas (fase 2.3)."""
+    """Un vano de un tramo (su centro a `posicion_m` desde el nodo inicial): el punto de enganche de las jambas (fase 2.3). `con_jambas` es si ESE vano las lleva (por su tipo o por
+    él mismo); además, la regla `jambas` de la hoja las pone en todos. Todo vano es, también, un hueco donde la regla de separación no pone castillos."""
 
     id: str
     tramo_id: str
     posicion_m: Decimal
     ancho_m: Decimal
+    con_jambas: bool = False
 
 
 @dataclass
@@ -243,25 +246,30 @@ def reconciliar(
         if regla is not None:
             clave = f"nodo:{nodo_id}"
             deseados[clave] = CastilloDeRegla(clave, regla, nodo_id=nodo_id)
-    # 2 · Jambas (punto de enganche de la fase 2.3): a cada lado del vano, sin salirse del tramo ni encimarse con el castillo de un extremo.
-    if reglas.jambas:
-        for v in sorted(vanos, key=lambda v: v.id):
-            tramo = red.tramos.get(v.tramo_id)
-            if tramo is None:
+    # 2 · Jambas (fase 2.3): a cada lado del vano que las pide (o de todos, con la regla de la hoja), sin salirse del tramo, sin encimarse con el castillo de un extremo ni con otro vano.
+    huecos: dict[str, list[tuple[Decimal, Decimal]]] = {}
+    for v in vanos:
+        huecos.setdefault(v.tramo_id, []).append((v.posicion_m - v.ancho_m / 2, v.posicion_m + v.ancho_m / 2))
+    for v in sorted(vanos, key=lambda v: v.id):
+        if not (reglas.jambas or v.con_jambas):
+            continue
+        tramo = red.tramos.get(v.tramo_id)
+        if tramo is None:
+            continue
+        largo = _largo(red, tramo, escala)
+        for lado in (-1, 1):
+            d = _q(v.posicion_m + lado * (v.ancho_m / 2 + ancho_m / 2))
+            if d - ancho_m / 2 < -_EPS or d + ancho_m / 2 > largo + _EPS:
                 continue
-            largo = _largo(red, tramo, escala)
-            for lado in (-1, 1):
-                d = _q(v.posicion_m + lado * (v.ancho_m / 2 + ancho_m / 2))
-                if d - ancho_m / 2 < -_EPS or d + ancho_m / 2 > largo + _EPS:
-                    continue
-                encima = any(
-                    f"nodo:{n}" in deseados and abs(d - donde) < ancho_m - _EPS
-                    for n, donde in ((tramo.nodo_ini, Decimal(0)), (tramo.nodo_fin, largo))
-                )
-                if encima:
-                    continue
-                clave = f"jamba:{v.id}:{lado}"
-                deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.JAMBA, tramo_id=tramo.id, distancia_m=d, vano_id=v.id, lado=lado)
+            encima = any(
+                f"nodo:{n}" in deseados and abs(d - donde) < ancho_m - _EPS
+                for n, donde in ((tramo.nodo_ini, Decimal(0)), (tramo.nodo_fin, largo))
+            )
+            en_otro_vano = any(a + _EPS < d + ancho_m / 2 and d - ancho_m / 2 < b - _EPS for a, b in huecos.get(v.tramo_id, ()))
+            if encima or en_otro_vano:
+                continue
+            clave = f"jamba:{v.id}:{lado}"
+            deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.JAMBA, tramo_id=tramo.id, distancia_m=d, vano_id=v.id, lado=lado)
 
     def efectivo(clave: str, regla: CastilloDeRegla) -> tuple[bool, tuple[str | None, str | None, Decimal | None]]:
         """(cuenta, dónde): lo guardado manda si se movió; si se quitó, no cuenta; si no hay nada guardado o está sin tocar, manda la regla."""
@@ -286,11 +294,13 @@ def reconciliar(
     if reglas.separacion_max_m is not None:
         sep = reglas.separacion_max_m
         for tramo in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
-            puntos = sorted(anclajes[tramo.id])
+            vacios = huecos.get(tramo.id, [])
+            # Los bordes de cada vano cortan el tramo en pedazos; el pedazo que ocupa el vano mismo no lleva castillos.
+            puntos = sorted(anclajes[tramo.id] | {_q(x) for a, b in vacios for x in (a, b)})
             n = 0
             for a, b in pairwise(puntos):
                 hueco = b - a
-                if hueco <= sep:
+                if hueco <= sep or any(va - _EPS <= a and b <= vb + _EPS for va, vb in vacios):
                     continue
                 faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
                 for j in range(1, faltan + 1):

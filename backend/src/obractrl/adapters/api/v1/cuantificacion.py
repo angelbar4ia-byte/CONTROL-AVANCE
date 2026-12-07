@@ -1398,8 +1398,31 @@ async def poner_matriz_que_cuenta(
     )
 
 
+def _con_concepto(v: Any) -> Any:
+    """Arma `concepto` (el efectivo del vano) con las columnas planas que trae la consulta."""
+    if isinstance(v, dict) and v.get("concepto") is None and v.get("concepto_id") is not None and v.get("concepto_origen"):
+        v = {
+            **v,
+            "concepto": {
+                "id": v["concepto_id"], "clave": v["concepto_clave"], "descripcion": v["concepto_descripcion"], "unidad": v.get("concepto_unidad"),
+                "origen": v["concepto_origen"],
+            },
+        }
+    return v
+
+
+class ConceptoDelVanoRespuesta(BaseModel):
+    """El concepto por pieza con que cuenta un vano: el suyo o, si no tiene, el de su tipo (fase 2.3)."""
+
+    id: UUID
+    clave: str
+    descripcion: str
+    unidad: str | None = None
+    origen: Literal["vano", "tipo"] = Field(description="De dónde sale: de este vano o de su tipo (P-1, V-2…).")
+
+
 class VanoPeticion(BaseModel):
-    """Una puerta, ventana o paso colocado sobre una línea."""
+    """Una puerta, ventana o paso colocado sobre un tramo de la red de muros."""
 
     clave: str = Field(min_length=1, max_length=20)
     tipo: Literal["puerta", "ventana", "cancel", "arco", "paso", "castillo"]
@@ -1415,6 +1438,9 @@ class VanoPeticion(BaseModel):
         description="Solo castillos, en un muro con plantilla de «muros y cadena»: la clave del castillo del catálogo (K-1…) que se siembra. Sin ella, "
         "el primer castillo ubicado de la plantilla.",
     )
+    version_id: UUID | None = Field(default=None, description="El tipo de vano del catálogo (P-1, V-2…); sin él se busca por la clave. De él salen el concepto por pieza y las jambas.")
+    concepto_id: UUID | None = Field(default=None, description="El concepto por pieza propio de este vano (manda sobre el de su tipo).")
+    jambas: bool | None = Field(default=None, description="Castillos de jamba propios de este vano; sin valor sigue al tipo.")
 
 
 class VanoRespuesta(BaseModel):
@@ -1434,6 +1460,18 @@ class VanoRespuesta(BaseModel):
     bisagra: Literal[-1, 1] = Field(default=1, description="Extremo donde van las bisagras: 1 el inicial, -1 el otro.")
     lado_hoja: Literal[-1, 1] = Field(default=1, description="Hacia qué lado del muro abre la hoja.")
     apertura_grados: int = Field(default=90, ge=0, le=180, description="Cuánto está abierta la hoja al dibujarla.")
+    version_id: UUID | None = Field(default=None, description="El tipo de vano del catálogo del que viene.")
+    concepto: ConceptoDelVanoRespuesta | None = Field(default=None, description="El concepto por pieza con que cuenta (el del vano o el de su tipo); sin él no suma ninguna pieza.")
+    concepto_propio_id: UUID | None = Field(default=None, description="El concepto propio de este vano, si lo cambió.")
+    concepto_propuesto: bool = Field(default=False, description="El tipo propuso un concepto nuevo por la bandeja y aún no se autoriza: no cuenta todavía.")
+    con_jambas: bool = Field(default=False, description="Si lleva castillos de jamba (por su tipo o por él mismo).")
+    jambas_propias: bool | None = Field(default=None, description="Lo que dijo este vano sobre sus jambas; nulo sigue al tipo.")
+
+
+    @model_validator(mode="before")
+    @classmethod
+    def _concepto(cls, v: Any) -> Any:
+        return _con_concepto(v)
 
 
 class VanoCambiadoRespuesta(BaseModel):
@@ -1455,7 +1493,7 @@ async def listar_vanos(trazo_id: UUID, caso_uso: GestionarVanosDep) -> list[Vano
     "/trazos/{trazo_id}/vanos",
     response_model=VanoCambiadoRespuesta,
     status_code=status.HTTP_201_CREATED,
-    summary="Colocar un vano (puerta, ventana, paso) sobre una línea",
+    summary="Colocar un vano (puerta, ventana, paso) sobre un tramo de la red de muros",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
     responses={
         403: {"description": "La línea alimenta un prototipo_nodo y el rol no es Control de obra ni Super intendente."},
@@ -1481,6 +1519,9 @@ async def colocar_vano(
             rol=Rol(ctx.rol),
             lado_muro=peticion.lado_muro,
             elemento_ref=peticion.elemento_ref,
+            version_id=peticion.version_id,
+            concepto_id=peticion.concepto_id,
+            jambas=peticion.jambas,
         ),
         detectada_en=datetime.now(UTC),
     )
@@ -1961,6 +2002,12 @@ async def fusionar_muros(
 
 
 class VanoEnPlanoRespuesta(BaseModel):
+    version_id: UUID | None = None
+    concepto: ConceptoDelVanoRespuesta | None = None
+    concepto_propio_id: UUID | None = None
+    concepto_propuesto: bool = False
+    con_jambas: bool = False
+    jambas_propias: bool | None = None
     id: UUID
     trazo_id: UUID
     clave: str
@@ -1983,9 +2030,16 @@ class VanoEnPlanoRespuesta(BaseModel):
     angulo: float = Field(description="Hacia dónde corre el muro en ese punto, en grados (eje y hacia abajo).")
     ancho_plano: float = Field(description="Ancho del vano en unidades de plano.")
 
+    @model_validator(mode="before")
+    @classmethod
+    def _concepto(cls, v: Any) -> Any:
+        return _con_concepto(v)
+
 
 class VanoPosicionPeticion(BaseModel):
-    posicion_m: Decimal = Field(ge=0, description="Metros desde el inicio de la línea.")
+    posicion_m: Decimal | None = Field(default=None, ge=0, description="El centro del vano, en metros desde el nodo inicial del tramo.")
+    distancia_m: Decimal | None = Field(default=None, ge=0, description="Alternativa: la distancia de su borde más cercano a un nodo (como se teclea en obra).")
+    desde: Literal["ini", "fin"] = Field(default="ini", description="Con `distancia_m`: de qué nodo del tramo se mide, el inicial o el final.")
 
 
 @router.get(
@@ -2054,10 +2108,64 @@ async def cambiar_ancho_del_vano(
 @router.patch(
     "/vanos/{vano_id}/posicion",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Correr un vano por su muro",
+    summary="Correr un vano por su tramo (el centro, o la distancia a un nodo)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={
+        404: {"description": "El vano no existe o está fuera de tu alcance."},
+        422: {"description": "El vano no cabe ahí: se sale del tramo o cae sobre un nodo, un castillo u otro vano."},
+    },
+)
+async def mover_vano(vano_id: UUID, peticion: VanoPosicionPeticion, ctx: ContextoActual, caso_uso: GestionarVanosDep) -> None:
+    """Sin salirse del tramo y sin caer sobre un nodo, un castillo u otro vano. Las jambas lo siguen y se recalcula lo que mide el tramo."""
+    await caso_uso.mover(
+        vano_id, peticion.posicion_m, autor_id=ctx.usuario_id, rol=Rol(ctx.rol), detectada_en=datetime.now(UTC), distancia_m=peticion.distancia_m, desde=peticion.desde
+    )
+
+
+class VanoConceptoPeticion(BaseModel):
+    concepto_id: UUID | None = Field(default=None, description="El concepto por pieza de este vano; `null` lo devuelve al de su tipo.")
+
+
+@router.patch(
+    "/vanos/{vano_id}/concepto",
+    response_model=VanoCambiadoRespuesta,
+    summary="Cambiar el concepto por pieza de un vano concreto (distinto del de su tipo)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={404: {"description": "El vano no existe o está fuera de tu alcance."}, 422: {"description": "El concepto no existe."}},
+)
+async def cambiar_concepto_del_vano(vano_id: UUID, peticion: VanoConceptoPeticion, ctx: ContextoActual, caso_uso: GestionarVanosDep) -> VanoCambiadoRespuesta:
+    r = await caso_uso.cambiar_concepto(vano_id, peticion.concepto_id, autor_id=ctx.usuario_id, rol=Rol(ctx.rol), detectada_en=datetime.now(UTC))
+    return VanoCambiadoRespuesta(vano_id=r.vano_id, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos])
+
+
+class VanoJambasPeticion(BaseModel):
+    jambas: bool | None = Field(default=None, description="Que este vano lleve (true) o no (false) castillos a los lados; `null` sigue a su tipo.")
+
+
+@router.patch(
+    "/vanos/{vano_id}/jambas",
+    response_model=VanoCambiadoRespuesta,
+    summary="Castillos de jamba de un vano concreto: sí, no o los de su tipo",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
     responses={404: {"description": "El vano no existe o está fuera de tu alcance."}},
 )
-async def mover_vano(vano_id: UUID, peticion: VanoPosicionPeticion, caso_uso: GestionarVanosDep) -> None:
-    """Dónde está el vano no cambia lo que mide la línea: no recalcula cantidades."""
-    await caso_uso.mover(vano_id, peticion.posicion_m)
+async def cambiar_jambas_del_vano(vano_id: UUID, peticion: VanoJambasPeticion, ctx: ContextoActual, caso_uso: GestionarVanosDep) -> VanoCambiadoRespuesta:
+    """Coloca (o quita) los castillos a los lados del vano por la regla de colocación de la hoja (fase 2.2)."""
+    r = await caso_uso.cambiar_jambas(vano_id, peticion.jambas, autor_id=ctx.usuario_id, rol=Rol(ctx.rol), detectada_en=datetime.now(UTC))
+    return VanoCambiadoRespuesta(vano_id=r.vano_id, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos])
+
+
+class VanoTipoPeticion(BaseModel):
+    version_id: UUID = Field(description="El tipo de vano del catálogo (P-1, V-2…) al que pasa.")
+
+
+@router.patch(
+    "/vanos/{vano_id}/tipo",
+    response_model=VanoCambiadoRespuesta,
+    summary="Cambiar el tipo de un vano (toma su clave, sus medidas, su concepto y sus jambas)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={404: {"description": "El vano no existe o está fuera de tu alcance."}, 422: {"description": "El tipo no existe o el vano no cabe con sus medidas."}},
+)
+async def cambiar_tipo_del_vano(vano_id: UUID, peticion: VanoTipoPeticion, ctx: ContextoActual, caso_uso: GestionarVanosDep) -> VanoCambiadoRespuesta:
+    r = await caso_uso.cambiar_tipo(vano_id, peticion.version_id, autor_id=ctx.usuario_id, rol=Rol(ctx.rol), detectada_en=datetime.now(UTC))
+    return VanoCambiadoRespuesta(vano_id=r.vano_id, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos])

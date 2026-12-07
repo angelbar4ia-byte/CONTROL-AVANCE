@@ -64,6 +64,10 @@ from obractrl.domain.cuantificacion.red_de_muros import (
     RedDeMuros,
     Tramo,
 )
+from obractrl.domain.cuantificacion.vanos_en_tramo import (
+    ObstaculoCastillo,
+    ObstaculoVano,
+)
 from obractrl.domain.shared.diccionario import Rol, TipoNodoCuantificacion
 
 __all__ = [
@@ -194,6 +198,8 @@ class GestionarRedDeMuros:
     async def _rehacer(self, plano_id: UUID, version_plano: int, nodos: set[str]) -> list[UUID]:
         """Rehace los recortes de los `nodos`, deja los castillos de la hoja como dicen sus reglas y rehace los recintos. Devuelve los tramos cuyo recorte o cuyo ancho cargado cambió."""
         cambiados = await _escribir_recortes(self._red, plano_id, version_plano, nodos)
+        # Un tramo que se acortó deja fuera a los vanos que ya no caben donde estaban: se corren al lugar más cercano (antes de colocar las jambas, que cuelgan de ellos).
+        cambiados = list(dict.fromkeys([*cambiados, *await self._red.ajustar_vanos_al_largo(plano_id, version_plano)]))
         if self._castillos is not None:
             plano = await self._plano(plano_id)
             dominio = red_de_dominio(await self._red.red(plano_id, version_plano))
@@ -242,6 +248,52 @@ class GestionarRedDeMuros:
 
     async def es_tramo(self, trazo_id: UUID) -> bool:
         return await self._red.tramo(trazo_id) is not None
+
+    async def contexto_de_vanos(self, trazo_id: UUID, *, sin_vano: UUID | None = None) -> dict[str, Any] | None:
+        """Lo que hace falta para saber dónde cabe un vano en el tramo (fase 2.3): su largo de nodo a nodo, lo que recorta en cada extremo, los castillos que lo ocupan (los de sus dos
+        nodos y los suyos, menos los quitados y menos las jambas de `sin_vano`) y los demás vanos. `None` si el trazo no es un tramo de la red."""
+        tramo = await self._red.tramo(trazo_id)
+        if tramo is None:
+            return None
+        plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
+        escala = _escala(await self._plano(plano_id))
+        datos = await self._red.red(plano_id, version)
+        dominio = red_de_dominio(datos)
+        propio = dominio.tramos[str(trazo_id)]
+        largo = Decimal(str(dominio.largo_m(propio, escala))).quantize(Decimal("0.001"))
+        fila = next(t for t in datos["tramos"] if str(t["trazo_id"]) == str(trazo_id))
+        castillos: list[ObstaculoCastillo] = []
+        if self._castillos is not None:
+            for f in await self._castillos.del_tramo_y_sus_nodos(trazo_id):
+                if sin_vano is not None and f.get("vano_id") is not None and str(f["vano_id"]) == str(sin_vano):
+                    continue
+                ancho = Decimal(str(f["ancho_m"]))
+                if f["tramo_id"] is not None and str(f["tramo_id"]) == str(trazo_id) and f["distancia_m"] is not None:
+                    movible = f["origen"] == "regla" and f["regla"] == "separacion" and not f["movido"]
+                    castillos.append(ObstaculoCastillo(Decimal(str(f["distancia_m"])), ancho, False, movible))
+                elif f["nodo_id"] is not None:
+                    en_ini = str(f["nodo_id"]) == str(tramo["nodo_ini_id"])
+                    castillos.append(ObstaculoCastillo(Decimal(0) if en_ini else largo, ancho, True))
+        vanos = [
+            ObstaculoVano(str(v["id"]), str(v["clave"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])))
+            for v in await self._red.vanos_del_tramo(trazo_id)
+            if v["tipo"] != "castillo" and v["posicion_m"] is not None and (sin_vano is None or str(v["id"]) != str(sin_vano))
+        ]
+        return {
+            "largo_m": largo, "recorte_ini_m": Decimal(str(fila["recorte_ini_m"])), "recorte_fin_m": Decimal(str(fila["recorte_fin_m"])),
+            "castillos": castillos, "vanos": vanos, "plano_id": plano_id, "version_plano": version,
+        }
+
+    async def rehacer_castillos_del_tramo(self, trazo_id: UUID) -> list[UUID]:
+        """Tras poner, mover o quitar un vano: deja los castillos de la hoja como dicen sus reglas (las jambas cuelgan de los vanos y la separación los rodea). Devuelve los tramos
+        cuyo ancho cargado cambió. Dentro de la transacción de quien llama."""
+        tramo = await self._red.tramo(trazo_id)
+        if tramo is None or self._castillos is None:
+            return []
+        plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
+        plano = await self._plano(plano_id)
+        dominio = red_de_dominio(await self._red.red(plano_id, version))
+        return await rehacer_castillos(self._castillos, plano_id, version, dominio, _escala(plano))
 
     async def tramo(self, trazo_id: UUID) -> dict[str, Any] | None:
         """`{trazo_id, plano_id, version_plano, nodo_ini_id, nodo_fin_id}` si el trazo es un tramo de la red."""
