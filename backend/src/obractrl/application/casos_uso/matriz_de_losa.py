@@ -47,6 +47,7 @@ from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.losa_inclinada import (
     AreaDeLosa,
     ErrorDeLosaInclinada,
+    LosaCuatroAguas,
     LosaInclinada,
     area_real,
 )
@@ -86,7 +87,7 @@ ESPESOR_DE_UN_VACIO_M = 0.1
 """Un vacío sin espesor (no lo exige) no tiene losas que medir: este valor solo satisface la validación de la entrada y no entra en ninguna cantidad."""
 
 
-def _area_de_losa_inclinada(inc: LosaInclinada, losa: dict[str, Any], escala: float) -> AreaDeLosa:
+def _area_de_losa_inclinada(inc: LosaInclinada | LosaCuatroAguas, losa: dict[str, Any], escala: float) -> AreaDeLosa:
     """El área de un polígono de una losa inclinada: real por faldón, con los vacíos del nivel que lo cruzan descontados sobre el área real."""
     vacios = _poligonos(losa["geojson_en_vacios"], escala) if losa.get("geojson_en_vacios") else ()
     return area_real(inc, _poligonos(losa["geojson"], escala), vacios)

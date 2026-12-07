@@ -7,6 +7,6 @@
  */
 
 /**
- * Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás.
+ * Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás. Obligatoria salvo en `cuatro_aguas`.
  */
-export type InclinacionDeLaLosaDireccionGrados = number | string;
+export type InclinacionDeLaLosaDireccionGrados = number | string | null;

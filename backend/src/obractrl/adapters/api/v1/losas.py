@@ -333,6 +333,9 @@ class FaldonDeLaLosa(BaseModel):
     pendiente_pct: float = Field(description="Metros que sube por cada 100 m horizontales (negativa si baja en la dirección de la losa).")
     angulo_grados: float
     factor_de_area: float = Field(description="Área real ÷ área en planta de este faldón: 1 / cos(ángulo).")
+    lado: int | None = Field(default=None, description="Solo cuatro aguas: el lado del contorno del que sube el faldón (`desde_m` = 0 en el alero, `hasta_m` lo que corre hasta lo más alto).")
+    forma: Literal["triangular", "trapezoidal"] | None = Field(default=None, description="Solo cuatro aguas: un testero termina en punta (triangular); un faldón largo, en la cumbrera (trapezoidal).")
+    area_en_planta_m2: float | None = Field(default=None, description="Solo cuatro aguas: el área en planta del faldón (sin descontar vacíos).")
 
 
 class FilaDeConciliacionDeLaLosa(BaseModel):

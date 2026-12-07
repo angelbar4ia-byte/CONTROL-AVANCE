@@ -33,6 +33,7 @@ from itertools import pairwise
 from typing import Any
 
 from obractrl.domain.cuantificacion.losa_inclinada import (
+    LosaCuatroAguas,
     LosaInclinada,
     altura_minima_declarada_m,
     validar_inclinacion,
@@ -458,7 +459,7 @@ def _tramo(
     cotas_de_piso: dict[str, Decimal],
     p0: Punto | None = None,
     p1: Punto | None = None,
-    inclinaciones: Mapping[str, LosaInclinada] | None = None,
+    inclinaciones: Mapping[str, LosaInclinada | LosaCuatroAguas] | None = None,
     avisos: set[str] | None = None,
 ) -> TramoDeMuro:
     cubiertos = [x for x in (a, b) if x.origen == "losa"]
@@ -579,7 +580,7 @@ def resolver_muro(
     altura_base_m: Decimal,
     origen_de_base: str = "herramienta",
     grosor_m: float | None = None,
-    inclinaciones: Mapping[str, LosaInclinada] | None = None,
+    inclinaciones: Mapping[str, LosaInclinada | LosaCuatroAguas] | None = None,
 ) -> ResolucionDeMuro:
     """Parte el muro (una polilínea en metros) en tramos por los límites de las losas y resuelve cada uno: de qué zona cuelga cada
     lado, su cara interior o exterior, su altura (y de dónde salió), el enrase y las partes de altura.
@@ -608,9 +609,7 @@ def resolver_muro(
             continue
         extra: list[float] = []
         for inc in (inclinaciones or {}).values():
-            sa, sb = inc.s_de(*a), inc.s_de(*b)
-            if abs(sb - sa) > _EPS:
-                extra.extend(t for t in ((s - sa) / (sb - sa) for s in inc.quiebres_s()) if _EPS < t < 1 - _EPS)
+            extra.extend(inc.cortes_en_tramo(a, b))
         ts = sorted({0.0, 1.0, *_cruces(a, b, poligonos), *extra})
         ux, uy = (b[0] - a[0]) / largo, (b[1] - a[1]) / largo
         izq = (

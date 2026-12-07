@@ -7,6 +7,6 @@
  */
 
 /**
- * Solo `pendiente`: % hacia donde sube la losa.
+ * `pendiente`: % hacia donde sube la losa. `cuatro_aguas`: % de todos los faldones.
  */
 export type InclinacionDeLaLosaPendientePct = number | string | null;

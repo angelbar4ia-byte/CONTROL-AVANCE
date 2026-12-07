@@ -23,6 +23,7 @@ from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion.losa_inclinada import (
     ErrorDeLosaInclinada,
+    LosaCuatroAguas,
     LosaInclinada,
     resolver_inclinacion,
 )
@@ -72,7 +73,7 @@ def _poligonos(geojson: dict[str, Any], escala: float) -> tuple[Poligono, ...]:
     return ()
 
 
-def inclinacion_de_la_zona(zona: dict[str, Any], losas: list[dict[str, Any]], escala: float) -> LosaInclinada | None:
+def inclinacion_de_la_zona(zona: dict[str, Any], losas: list[dict[str, Any]], escala: float) -> LosaInclinada | LosaCuatroAguas | None:
     """La losa inclinada de una zona resuelta contra TODOS sus polígonos (un solo plano para la zona); ``None`` si la zona es plana, es un vacío o aún no tiene polígonos.
     Levanta ``ErrorDeLosaInclinada`` si lo capturado ya no cabe en la geometría (una cumbrera que quedó fuera de la losa)."""
     if not zona.get("inclinacion") or zona.get("sin_losa"):
@@ -83,18 +84,9 @@ def inclinacion_de_la_zona(zona: dict[str, Any], losas: list[dict[str, Any]], es
     return resolver_inclinacion(zona["inclinacion"], poligonos)
 
 
-def _faldones(inc: LosaInclinada | None, zona: dict[str, Any]) -> list[dict[str, Any]]:
-    """Los faldones para mostrar: de dónde a dónde (m desde el borde de arranque), su altura libre en cada extremo y su pendiente y ángulo."""
-    if inc is None:
-        return []
-    origen = inc.perfil[0][0]
-    return [
-        {
-            "desde_m": f.desde_s - origen, "hasta_m": f.hasta_s - origen, "altura_desde_m": f.altura_desde_m, "altura_hasta_m": f.altura_hasta_m,
-            "pendiente_pct": f.pendiente_pct, "angulo_grados": f.angulo_grados, "factor_de_area": f.factor_de_area,
-        }
-        for f in inc.faldones
-    ]
+def _faldones(inc: LosaInclinada | LosaCuatroAguas | None, zona: dict[str, Any]) -> list[dict[str, Any]]:
+    """Los faldones para mostrar: de dónde a dónde (m desde el borde de arranque, o del alero a lo más alto del faldón a cuatro aguas), su altura libre en cada extremo y su pendiente y ángulo."""
+    return [] if inc is None else inc.resumen_de_faldones()
 
 
 CONSERVAR_INCLINACION: Any = object()

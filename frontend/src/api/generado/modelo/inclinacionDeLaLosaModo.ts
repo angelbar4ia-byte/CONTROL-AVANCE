@@ -7,7 +7,7 @@
  */
 
 /**
- * `bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s).
+ * `bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s). `cuatro_aguas` (1.2d): cubierta con faldones en esquina (limatesas y cumbrera), con la altura del alero en todo el perímetro y la pendiente o la altura de la cumbrera; el contorno tiene que ser convexo.
  */
 export type InclinacionDeLaLosaModo =
   (typeof InclinacionDeLaLosaModo)[keyof typeof InclinacionDeLaLosaModo];
@@ -17,4 +17,5 @@ export const InclinacionDeLaLosaModo = {
   bordes: "bordes",
   pendiente: "pendiente",
   aguas: "aguas",
+  cuatro_aguas: "cuatro_aguas",
 } as const;

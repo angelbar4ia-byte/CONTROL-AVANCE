@@ -54279,6 +54279,46 @@
             "type": "number",
             "title": "Factor De Area",
             "description": "Área real ÷ área en planta de este faldón: 1 / cos(ángulo)."
+          },
+          "lado": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lado",
+            "description": "Solo cuatro aguas: el lado del contorno del que sube el faldón (`desde_m` = 0 en el alero, `hasta_m` lo que corre hasta lo más alto)."
+          },
+          "forma": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "triangular",
+                  "trapezoidal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forma",
+            "description": "Solo cuatro aguas: un testero termina en punta (triangular); un faldón largo, en la cumbrera (trapezoidal)."
+          },
+          "area_en_planta_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area En Planta M2",
+            "description": "Solo cuatro aguas: el área en planta del faldón (sin descontar vacíos)."
           }
         },
         "type": "object",
@@ -54324,6 +54364,46 @@
             "type": "number",
             "title": "Factor De Area",
             "description": "Área real ÷ área en planta: 1 / cos(ángulo)."
+          },
+          "lado": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lado",
+            "description": "Solo cuatro aguas: el lado del contorno (en el orden del polígono) del que sube el faldón; `desde_m` es 0 en el alero y `hasta_m` lo que corre hasta lo más alto del faldón."
+          },
+          "forma": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "triangular",
+                  "trapezoidal"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forma",
+            "description": "Solo cuatro aguas: un testero termina en punta (triangular); un faldón largo, en la cumbrera (trapezoidal)."
+          },
+          "area_en_planta_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area En Planta M2",
+            "description": "Solo cuatro aguas: el área en planta del faldón (sin descontar vacíos)."
           }
         },
         "type": "object",
@@ -57420,10 +57500,11 @@
             "enum": [
               "bordes",
               "pendiente",
-              "aguas"
+              "aguas",
+              "cuatro_aguas"
             ],
             "title": "Modo",
-            "description": "`bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s)."
+            "description": "`bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s). `cuatro_aguas` (1.2d): cubierta con faldones en esquina (limatesas y cumbrera), con la altura del alero en todo el perímetro y la pendiente o la altura de la cumbrera; el contorno tiene que ser convexo."
           },
           "direccion_grados": {
             "anyOf": [
@@ -57435,10 +57516,13 @@
               {
                 "type": "string",
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Direccion Grados",
-            "description": "Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás."
+            "description": "Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás. Obligatoria salvo en `cuatro_aguas`."
           },
           "altura_arranque_m": {
             "anyOf": [
@@ -57450,10 +57534,72 @@
               {
                 "type": "string",
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Altura Arranque M",
-            "description": "Altura libre en el borde de arranque (el bajo, o el alero de arranque)."
+            "description": "Altura libre en el borde de arranque (el bajo, o el alero de arranque). Obligatoria salvo en `cuatro_aguas`."
+          },
+          "altura_alero_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Alero M",
+            "description": "Solo `cuatro_aguas`: altura libre en todo el perímetro (el alero es uniforme; bajo un testero el muro es de esta altura)."
+          },
+          "altura_cumbrera_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Cumbrera M",
+            "description": "Solo `cuatro_aguas`: altura libre en la cumbrera; de ella sale la pendiente de los faldones (alternativa a `pendiente_pct`)."
+          },
+          "pendientes_pct": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pendientes Pct",
+            "description": "Solo `cuatro_aguas`: una pendiente (%) por lado del contorno, en el orden del polígono (los vértices que siguen la misma recta cuentan como un lado). Alternativa a `pendiente_pct` y a `altura_cumbrera_m`."
           },
           "altura_opuesta_m": {
             "anyOf": [
@@ -57489,7 +57635,7 @@
               }
             ],
             "title": "Pendiente Pct",
-            "description": "Solo `pendiente`: % hacia donde sube la losa."
+            "description": "`pendiente`: % hacia donde sube la losa. `cuatro_aguas`: % de todos los faldones."
           },
           "cumbreras": {
             "items": {
@@ -57502,9 +57648,7 @@
         },
         "type": "object",
         "required": [
-          "modo",
-          "direccion_grados",
-          "altura_arranque_m"
+          "modo"
         ],
         "title": "InclinacionDeLaLosa",
         "description": "Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa."

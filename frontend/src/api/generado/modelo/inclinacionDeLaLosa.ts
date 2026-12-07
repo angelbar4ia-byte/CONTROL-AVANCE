@@ -8,6 +8,9 @@
 import type { InclinacionDeLaLosaModo } from "./inclinacionDeLaLosaModo";
 import type { InclinacionDeLaLosaDireccionGrados } from "./inclinacionDeLaLosaDireccionGrados";
 import type { InclinacionDeLaLosaAlturaArranqueM } from "./inclinacionDeLaLosaAlturaArranqueM";
+import type { InclinacionDeLaLosaAlturaAleroM } from "./inclinacionDeLaLosaAlturaAleroM";
+import type { InclinacionDeLaLosaAlturaCumbreraM } from "./inclinacionDeLaLosaAlturaCumbreraM";
+import type { InclinacionDeLaLosaPendientesPct } from "./inclinacionDeLaLosaPendientesPct";
 import type { InclinacionDeLaLosaAlturaOpuestaM } from "./inclinacionDeLaLosaAlturaOpuestaM";
 import type { InclinacionDeLaLosaPendientePct } from "./inclinacionDeLaLosaPendientePct";
 import type { CumbreraDeLosa } from "./cumbreraDeLosa";
@@ -16,15 +19,21 @@ import type { CumbreraDeLosa } from "./cumbreraDeLosa";
  * Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa.
  */
 export interface InclinacionDeLaLosa {
-  /** `bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s). */
+  /** `bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s). `cuatro_aguas` (1.2d): cubierta con faldones en esquina (limatesas y cumbrera), con la altura del alero en todo el perímetro y la pendiente o la altura de la cumbrera; el contorno tiene que ser convexo. */
   modo: InclinacionDeLaLosaModo;
-  /** Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás. */
-  direccion_grados: InclinacionDeLaLosaDireccionGrados;
-  /** Altura libre en el borde de arranque (el bajo, o el alero de arranque). */
-  altura_arranque_m: InclinacionDeLaLosaAlturaArranqueM;
+  /** Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás. Obligatoria salvo en `cuatro_aguas`. */
+  direccion_grados?: InclinacionDeLaLosaDireccionGrados;
+  /** Altura libre en el borde de arranque (el bajo, o el alero de arranque). Obligatoria salvo en `cuatro_aguas`. */
+  altura_arranque_m?: InclinacionDeLaLosaAlturaArranqueM;
+  /** Solo `cuatro_aguas`: altura libre en todo el perímetro (el alero es uniforme; bajo un testero el muro es de esta altura). */
+  altura_alero_m?: InclinacionDeLaLosaAlturaAleroM;
+  /** Solo `cuatro_aguas`: altura libre en la cumbrera; de ella sale la pendiente de los faldones (alternativa a `pendiente_pct`). */
+  altura_cumbrera_m?: InclinacionDeLaLosaAlturaCumbreraM;
+  /** Solo `cuatro_aguas`: una pendiente (%) por lado del contorno, en el orden del polígono (los vértices que siguen la misma recta cuentan como un lado). Alternativa a `pendiente_pct` y a `altura_cumbrera_m`. */
+  pendientes_pct?: InclinacionDeLaLosaPendientesPct;
   /** Altura libre en el borde opuesto (`bordes`: obligatoria; `aguas`: si falta, la del arranque; `pendiente`: no aplica). */
   altura_opuesta_m?: InclinacionDeLaLosaAlturaOpuestaM;
-  /** Solo `pendiente`: % hacia donde sube la losa. */
+  /** `pendiente`: % hacia donde sube la losa. `cuatro_aguas`: % de todos los faldones. */
   pendiente_pct?: InclinacionDeLaLosaPendientePct;
   /** Solo `aguas`: una o varias cumbreras (líneas paralelas, perpendiculares a la dirección de caída). */
   cumbreras?: CumbreraDeLosa[];

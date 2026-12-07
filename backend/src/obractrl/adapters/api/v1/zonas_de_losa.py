@@ -36,7 +36,7 @@ Cara = Literal["exterior", "interior"]
 ZONA_SIN_LOSA = "Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa)."
 
 
-ModoDeInclinacion = Literal["bordes", "pendiente", "aguas"]
+ModoDeInclinacion = Literal["bordes", "pendiente", "aguas", "cuatro_aguas"]
 
 
 class CumbreraDeLosa(BaseModel):
@@ -50,16 +50,21 @@ class InclinacionDeLaLosa(BaseModel):
     """Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa."""
 
     modo: ModoDeInclinacion = Field(
-        description="`bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s)."
+        description="`bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s). `cuatro_aguas` (1.2d): cubierta con faldones en esquina (limatesas y cumbrera), con la altura del alero en todo el perímetro y la pendiente o la altura de la cumbrera; el contorno tiene que ser convexo."
     )
-    direccion_grados: Decimal = Field(
-        ge=0, lt=360, description="Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás."
+    direccion_grados: Decimal | None = Field(
+        default=None, ge=0, lt=360, description="Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás. Obligatoria salvo en `cuatro_aguas`."
     )
-    altura_arranque_m: Decimal = Field(gt=0, le=30, description="Altura libre en el borde de arranque (el bajo, o el alero de arranque).")
+    altura_arranque_m: Decimal | None = Field(default=None, gt=0, le=30, description="Altura libre en el borde de arranque (el bajo, o el alero de arranque). Obligatoria salvo en `cuatro_aguas`.")
+    altura_alero_m: Decimal | None = Field(default=None, gt=0, le=30, description="Solo `cuatro_aguas`: altura libre en todo el perímetro (el alero es uniforme; bajo un testero el muro es de esta altura).")
+    altura_cumbrera_m: Decimal | None = Field(default=None, gt=0, le=30, description="Solo `cuatro_aguas`: altura libre en la cumbrera; de ella sale la pendiente de los faldones (alternativa a `pendiente_pct`).")
+    pendientes_pct: list[Decimal] | None = Field(
+        default=None, description="Solo `cuatro_aguas`: una pendiente (%) por lado del contorno, en el orden del polígono (los vértices que siguen la misma recta cuentan como un lado). Alternativa a `pendiente_pct` y a `altura_cumbrera_m`."
+    )
     altura_opuesta_m: Decimal | None = Field(
         default=None, gt=0, le=30, description="Altura libre en el borde opuesto (`bordes`: obligatoria; `aguas`: si falta, la del arranque; `pendiente`: no aplica)."
     )
-    pendiente_pct: Decimal | None = Field(default=None, gt=0, le=200, description="Solo `pendiente`: % hacia donde sube la losa.")
+    pendiente_pct: Decimal | None = Field(default=None, gt=0, le=200, description="`pendiente`: % hacia donde sube la losa. `cuatro_aguas`: % de todos los faldones.")
     cumbreras: list[CumbreraDeLosa] = Field(default_factory=list, description="Solo `aguas`: una o varias cumbreras (líneas paralelas, perpendiculares a la dirección de caída).")
 
 
@@ -103,6 +108,9 @@ class FaldonDeZona(BaseModel):
     pendiente_pct: float
     angulo_grados: float
     factor_de_area: float = Field(description="Área real ÷ área en planta: 1 / cos(ángulo).")
+    lado: int | None = Field(default=None, description="Solo cuatro aguas: el lado del contorno (en el orden del polígono) del que sube el faldón; `desde_m` es 0 en el alero y `hasta_m` lo que corre hasta lo más alto del faldón.")
+    forma: Literal["triangular", "trapezoidal"] | None = Field(default=None, description="Solo cuatro aguas: un testero termina en punta (triangular); un faldón largo, en la cumbrera (trapezoidal).")
+    area_en_planta_m2: float | None = Field(default=None, description="Solo cuatro aguas: el área en planta del faldón (sin descontar vacíos).")
 
 
 class ZonaDeLosa(BaseModel):

@@ -7,6 +7,6 @@
  */
 
 /**
- * Altura libre en el borde de arranque (el bajo, o el alero de arranque).
+ * Altura libre en el borde de arranque (el bajo, o el alero de arranque). Obligatoria salvo en `cuatro_aguas`.
  */
-export type InclinacionDeLaLosaAlturaArranqueM = number | string;
+export type InclinacionDeLaLosaAlturaArranqueM = number | string | null;

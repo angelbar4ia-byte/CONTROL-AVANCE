@@ -5,6 +5,9 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { FaldonDeLaLosaLado } from "./faldonDeLaLosaLado";
+import type { FaldonDeLaLosaForma } from "./faldonDeLaLosaForma";
+import type { FaldonDeLaLosaAreaEnPlantaM2 } from "./faldonDeLaLosaAreaEnPlantaM2";
 
 export interface FaldonDeLaLosa {
   /** Distancia desde el borde de arranque, en la dirección en que sube la losa (m). */
@@ -18,4 +21,10 @@ export interface FaldonDeLaLosa {
   angulo_grados: number;
   /** Área real ÷ área en planta de este faldón: 1 / cos(ángulo). */
   factor_de_area: number;
+  /** Solo cuatro aguas: el lado del contorno del que sube el faldón (`desde_m` = 0 en el alero, `hasta_m` lo que corre hasta lo más alto). */
+  lado?: FaldonDeLaLosaLado;
+  /** Solo cuatro aguas: un testero termina en punta (triangular); un faldón largo, en la cumbrera (trapezoidal). */
+  forma?: FaldonDeLaLosaForma;
+  /** Solo cuatro aguas: el área en planta del faldón (sin descontar vacíos). */
+  area_en_planta_m2?: FaldonDeLaLosaAreaEnPlantaM2;
 }
