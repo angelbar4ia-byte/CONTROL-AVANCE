@@ -60,7 +60,7 @@ def test_vertices_invalidos() -> None:
     with pytest.raises(ErrorDeSubzona, match="3 a"):
         validar_subzona([(1, 1), (2, 2)], contorno_pano=PANO)
     with pytest.raises(ErrorDeSubzona, match="cruzarse"):
-        validar_subzona([(1, 1), (3, 1), (1, 2), (3, 2.5)], contorno_pano=PANO)
+        validar_subzona([(1, 1), (3, 1), (3, 2), (2, 0.5), (1, 2)], contorno_pano=PANO)
     with pytest.raises(ErrorDeSubzona, match="al menos"):
         validar_subzona(_caja(1, 1, 1.05, 1.05), contorno_pano=PANO)
     with pytest.raises(ErrorDeSubzona, match="escala"):
