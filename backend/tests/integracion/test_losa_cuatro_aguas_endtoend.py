@@ -14,7 +14,12 @@ import httpx
 import pytest
 
 from tests.integracion.conftest import Escenario
-from tests.integracion.test_losa_inclinada_endtoend import CUBO, LOSA, _hoja, _losa, _matriz
+from tests.integracion.test_losa_inclinada_endtoend import (
+    CUBO,
+    _hoja,
+    _losa,
+    _matriz,
+)
 from tests.integracion.test_matriz_de_losa_endtoend import _trazo
 from tests.integracion.test_zonas_de_losa_tramos_endtoend import (  # noqa: F401
     CONVERSION,

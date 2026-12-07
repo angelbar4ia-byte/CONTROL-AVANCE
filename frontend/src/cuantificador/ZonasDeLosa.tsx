@@ -96,10 +96,10 @@ interface Borrador {
   inclinacion: BorradorDeInclinacion;
 }
 
-/** Los tres modos de capturar una losa inclinada (bordes, pendiente, aguas); todo en texto hasta guardar. */
+/** Los modos de capturar una losa inclinada (bordes, pendiente, aguas y cuatro aguas); todo en texto hasta guardar. */
 interface BorradorDeInclinacion {
   activa: boolean;
-  modo: 'bordes' | 'pendiente' | 'aguas';
+  modo: 'bordes' | 'pendiente' | 'aguas' | 'cuatro_aguas';
   /** Hacia dónde sube la losa en el plano: 0 = derecha, 90 = abajo, 180 = izquierda, 270 = arriba. */
   direccion: string;
   arranque: string;
@@ -107,12 +107,19 @@ interface BorradorDeInclinacion {
   pendiente: string;
   /** Cumbreras: «altura» o «altura@posición», separadas por coma (la posición se mide desde el borde de arranque). */
   cumbreras: string;
+  /** Cuatro aguas: altura libre de la cumbrera (alternativa a la pendiente); el alero va en `arranque`. */
+  cumbreraM: string;
 }
-const INCLINACION_VACIA: BorradorDeInclinacion = { activa: false, modo: 'bordes', direccion: '0', arranque: '', opuesta: '', pendiente: '', cumbreras: '' };
+const INCLINACION_VACIA: BorradorDeInclinacion = { activa: false, modo: 'bordes', direccion: '0', arranque: '', opuesta: '', pendiente: '', cumbreras: '', cumbreraM: '' };
 const BORRADOR_VACIO: Borrador = { nombre: '', cota: '', altura: '', espesor: '', sinLosa: false, inclinacion: INCLINACION_VACIA };
 
 function inclinacionDe(i: BorradorDeInclinacion) {
   if (!i.activa) return null;
+  if (i.modo === 'cuatro_aguas') {
+    // Cuatro aguas: el alero es uniforme en el perímetro y la pendiente (o la altura de la cumbrera) la misma en todos los faldones.
+    const alero = { modo: i.modo, altura_alero_m: i.arranque.trim() };
+    return i.pendiente.trim() !== '' ? { ...alero, pendiente_pct: i.pendiente.trim() } : { ...alero, altura_cumbrera_m: i.cumbreraM.trim() };
+  }
   const base = { modo: i.modo, direccion_grados: i.direccion.trim() || '0', altura_arranque_m: i.arranque.trim() };
   if (i.modo === 'bordes') return { ...base, altura_opuesta_m: i.opuesta.trim() || null };
   if (i.modo === 'pendiente') return { ...base, pendiente_pct: i.pendiente.trim() };
@@ -149,10 +156,11 @@ function borradorDeInclinacion(c: unknown): BorradorDeInclinacion {
     activa: true,
     modo: (d.modo as BorradorDeInclinacion['modo']) ?? 'bordes',
     direccion: texto(d.direccion_grados),
-    arranque: texto(d.altura_arranque_m),
+    arranque: texto(d.modo === 'cuatro_aguas' ? d.altura_alero_m : d.altura_arranque_m),
     opuesta: texto(d.altura_opuesta_m),
     pendiente: texto(d.pendiente_pct),
     cumbreras,
+    cumbreraM: texto(d.altura_cumbrera_m),
   };
 }
 
@@ -228,7 +236,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
     </label>
   );
 
-  const campoDeInclinacion = (clave: 'direccion' | 'arranque' | 'opuesta' | 'pendiente' | 'cumbreras', etiqueta: string, ayuda?: string) => (
+  const campoDeInclinacion = (clave: 'direccion' | 'arranque' | 'opuesta' | 'pendiente' | 'cumbreras' | 'cumbreraM', etiqueta: string, ayuda?: string) => (
     <label className="mct__campo" title={ayuda}>
       {etiqueta}
       <input
@@ -299,7 +307,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
               inclinada ({String((z.inclinacion as { modo?: string }).modo)}):{' '}
               {(z.faldones ?? []).length === 0
                 ? (z.aviso_de_inclinacion ?? 'sin polígonos todavía')
-                : (z.faldones ?? []).map((f) => `${f.pendiente_pct.toFixed(1)} % (${f.altura_desde_m.toFixed(2)} a ${f.altura_hasta_m.toFixed(2)} m)`).join(' · ')}
+                : (z.faldones ?? []).map((f) => `${f.forma != null ? `${f.forma} ` : ''}${f.pendiente_pct.toFixed(1)} % (${f.altura_desde_m.toFixed(2)} a ${f.altura_hasta_m.toFixed(2)} m)`).join(' · ')}
             </div>
           )}
           <div className="text-mute text-xs">
@@ -374,11 +382,20 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
                       <option value="bordes">Altura en el borde bajo y en el alto</option>
                       <option value="pendiente">Altura en un borde, pendiente % y dirección</option>
                       <option value="aguas">Dos aguas o varias caídas (cumbreras)</option>
+                      <option value="cuatro_aguas">Cuatro aguas (faldones en esquina)</option>
                     </select>
                   </label>
-                  {campoDeInclinacion('direccion', 'Dirección hacia donde sube (grados)', '0 = derecha, 90 = abajo, 180 = izquierda, 270 = arriba; el borde de arranque es el de atrás')}
-                  {campoDeInclinacion('arranque', 'Altura en el borde de arranque (m)', 'Del piso terminado al nivel bajo de la losa, en el borde de arranque')}
-                  {borrador.inclinacion.modo !== 'pendiente' &&
+                  {borrador.inclinacion.modo === 'cuatro_aguas' && (
+                    <>
+                      {campoDeInclinacion('arranque', 'Altura del alero en todo el perímetro (m)', 'Del piso terminado al nivel bajo de la losa; bajo un testero el muro es de esta altura')}
+                      {campoDeInclinacion('pendiente', 'Pendiente de los faldones (%)', 'Si la dejas vacía, se calcula con la altura de la cumbrera')}
+                      {borrador.inclinacion.pendiente.trim() === '' && campoDeInclinacion('cumbreraM', 'Altura de la cumbrera (m)', 'La cumbrera queda más corta que la losa; el contorno tiene que ser convexo (sin entrantes)')}
+                    </>
+                  )}
+                  {borrador.inclinacion.modo !== 'cuatro_aguas' && campoDeInclinacion('direccion', 'Dirección hacia donde sube (grados)', '0 = derecha, 90 = abajo, 180 = izquierda, 270 = arriba; el borde de arranque es el de atrás')}
+                  {borrador.inclinacion.modo !== 'cuatro_aguas' &&
+                    campoDeInclinacion('arranque', 'Altura en el borde de arranque (m)', 'Del piso terminado al nivel bajo de la losa, en el borde de arranque')}
+                  {borrador.inclinacion.modo !== 'pendiente' && borrador.inclinacion.modo !== 'cuatro_aguas' &&
                     campoDeInclinacion('opuesta', 'Altura en el borde opuesto (m)', borrador.inclinacion.modo === 'aguas' ? 'Vacío = la del arranque (aleros iguales)' : undefined)}
                   {borrador.inclinacion.modo === 'pendiente' && campoDeInclinacion('pendiente', 'Pendiente (%)', 'Hacia donde sube la losa')}
                   {borrador.inclinacion.modo === 'aguas' &&
