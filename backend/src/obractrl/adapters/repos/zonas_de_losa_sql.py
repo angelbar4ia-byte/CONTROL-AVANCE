@@ -24,6 +24,11 @@ _COLUMNAS_ZONA = (
     "coalesce(z.altura_libre_m, n.altura_entrepiso_m - n.espesor_losa_m) as altura_libre_m, "
     "coalesce(z.espesor_m, n.espesor_losa_m) as espesor_m, "
     "z.cota_piso_m is not null as ajusta_cota_piso, z.altura_libre_m is not null as ajusta_altura_libre, z.espesor_m is not null as ajusta_espesor, "
+    "n.cota_piso_m as cota_del_nivel_m, "
+    # El piso terminado de planta baja de la obra (el nivel `planta` de número 1 o el más bajo; 0 por la convención de cotas): hasta ahí llega la altura de lo que se
+    # desplanta en la cimentación (fase 2.5).
+    "coalesce((select pb.cota_piso_m from nivel_de_obra pb join nivel pn on pn.id = pb.nivel_id where pb.obra_id = n.obra_id and pb.tipo = 'planta' "
+    "order by (pn.numero_de_nivel = 1) desc nulls last, pb.cota_piso_m nulls last, pn.orden limit 1), 0) as cota_piso_pb_m, "
     "z.tipo_de_losa, z.uso_de_losa, z.sin_losa, z.inclinacion, z.created_at, z.updated_at"
 )
 

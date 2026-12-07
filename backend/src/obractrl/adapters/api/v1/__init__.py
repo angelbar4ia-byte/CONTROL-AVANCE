@@ -31,6 +31,9 @@ from obractrl.adapters.api.v1.catalogos import router as router_catalogos
 from obractrl.adapters.api.v1.cierres import router as router_cierres
 from obractrl.adapters.api.v1.cierres_frente import router as router_cierres_frente
 from obractrl.adapters.api.v1.cierres_obra import router as router_cierres_obra
+from obractrl.adapters.api.v1.cimentacion_de_red import (
+    router as router_cimentacion_de_red,
+)
 from obractrl.adapters.api.v1.cimientos import router as router_cimientos
 from obractrl.adapters.api.v1.cliente import router as router_cliente
 from obractrl.adapters.api.v1.comprobaciones import router as router_comprobaciones
@@ -183,6 +186,7 @@ api_v1.include_router(router_zonas_de_losa)
 api_v1.include_router(router_espacios)
 api_v1.include_router(router_niveles_de_obra)
 api_v1.include_router(router_red_de_muros)
+api_v1.include_router(router_cimentacion_de_red)
 api_v1.include_router(router_castillos_de_la_red)
 api_v1.include_router(router_recintos)
 api_v1.include_router(router_espacios_prototipo)

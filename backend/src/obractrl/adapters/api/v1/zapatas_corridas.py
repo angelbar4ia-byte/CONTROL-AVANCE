@@ -195,7 +195,7 @@ class ZapataCorridaDeLaZona(ParametrosDeLaZapataCorrida):
 
 
 class OrigenDeLasCotasDeLaZapata(BaseModel):
-    desplante: Literal["explicita", "punto_de_nivel", "sin_cota"]
+    desplante: Literal["explicita", "punto_de_nivel", "nivel_de_cimentacion", "sin_cota"]
     terreno: Literal["explicita", "piso_de_la_zona"]
 
 
