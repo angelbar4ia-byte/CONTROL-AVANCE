@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
 
 RUTA = "/api/v1/elementos-parametricos"
 PROPUESTAS = "/api/v1/propuestas-de-estructura"
@@ -240,6 +240,7 @@ async def test_el_concepto_nuevo_no_cuenta_hasta_que_control_lo_autoriza_y_entra
     [propuesta] = [p for p in (await control.get(f"{PROPUESTAS}/bandeja")).json() if p["concepto_clave"] == "EJ-420"]
     assert propuesta["estado"] == "pendiente" and propuesta["elemento_clave"] == "K-1"
     assert (await costos.post(f"{PROPUESTAS}/{propuesta['id']}/autorizar", json={"prefijo": "EST"})).status_code == 403
+    await unidades_canonicas(escenario.org_id)
     r = await control.post(f"{PROPUESTAS}/{propuesta['id']}/autorizar", json={"prefijo": "EST"})
     assert r.status_code == 200, r.text
     assert (r.json()["version"], r.json()["clave_definitiva"]) == (1, "EST-00001")

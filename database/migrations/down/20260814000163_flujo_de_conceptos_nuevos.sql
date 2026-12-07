@@ -1,4 +1,4 @@
--- Revierte la 0162 en forma: las columnas del flujo único salen y las políticas vuelven a las de la 0131. Lo borrado (propuestas de ejemplo) no regresa.
+-- Revierte la 0163 en forma: las columnas del flujo único salen y las políticas vuelven a las de la 0131. Lo borrado (propuestas de ejemplo) no regresa.
 drop policy if exists propuesta_de_estructura_select on propuesta_de_estructura;
 drop policy if exists propuesta_de_estructura_insert on propuesta_de_estructura;
 drop policy if exists propuesta_de_estructura_update on propuesta_de_estructura;

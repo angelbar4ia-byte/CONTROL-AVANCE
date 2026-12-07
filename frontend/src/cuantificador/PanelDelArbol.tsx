@@ -38,6 +38,7 @@ import { useTrabajosDeObraApiV1ObrasObraIdTrabajosGet } from '@/api/generado/tor
 import type { TrabajoDeObraRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 import { descripcionCorta, reordenar } from './arbol';
+import { capituloSugerido } from './capituloSugerido';
 import { ArbolDeLaObra } from './ArbolDeLaObra';
 import { CambioDeUnidadDelConcepto } from './CambioDeUnidadDelConcepto';
 import { MatricesDeActividad } from './MatricesDeActividad';
@@ -92,8 +93,10 @@ function Alta({ etiqueta, texto, campos, onCrear, ocupado }: {
   );
 }
 
-function NuevaPartida({ obraId, etapaId, onCreada, onError }: {
+function NuevaPartida({ obraId, etapaId, capitulo, onCreada, onError }: {
   readonly obraId: string;
+  /** El capítulo del catálogo que se sugiere si el concepto nuevo se propone desde aquí. */
+  readonly capitulo?: string;
   readonly etapaId: string | null;
   readonly onCreada: (aviso: string) => void;
   readonly onError: (m: string) => void;
@@ -141,7 +144,7 @@ function NuevaPartida({ obraId, etapaId, onCreada, onError }: {
     if (!esNueva || descripcion.trim() === '' || unidadClave === '') return;
     try {
       await proponer.mutateAsync({
-        data: { descripcion: descripcion.trim(), unidad: unidadClave, clave_provisional: clave.trim() },
+        data: { descripcion: descripcion.trim(), unidad: unidadClave, clave_provisional: clave.trim(), prefijo: capitulo },
       });
       onCreada(`Concepto ${clave.trim()} propuesto: Control de obra lo revisa y le da su clave definitiva. La partida se agrega cuando se autorice.`);
       cerrar();
@@ -626,7 +629,7 @@ export function PanelDelArbol({ obraId, actividades, onCambio, onError, medidaPo
                     onClick={() => setSeleccion({ tipo: 'etapa', id: e.id })}
                   >
                     <strong>{e.clave}</strong> {nombreEditable('etapa', e.id, e.descripcion)}
-                    <NuevaPartida obraId={obraId} etapaId={e.id} onCreada={onCambio} onError={onError} />
+                    <NuevaPartida obraId={obraId} etapaId={e.id} capitulo={capituloSugerido((partidasPorEtapa.get(e.id) ?? []).map((a) => a.concepto_clave), actividades.map((a) => a.concepto_clave))} onCreada={onCambio} onError={onError} />
                   </div>
                   <ul aria-label={`Partidas de ${e.clave}`}>{(partidasPorEtapa.get(e.id) ?? []).map(filaDePartida)}</ul>
                 </li>
@@ -637,7 +640,7 @@ export function PanelDelArbol({ obraId, actividades, onCambio, onError, medidaPo
         <li data-nivel="sin-etapa">
           <div className="arbol-edicion__titulo">
             <strong>Sin etapa</strong> <span className="text-mute">partidas sueltas</span>
-            <NuevaPartida obraId={obraId} etapaId={null} onCreada={onCambio} onError={onError} />
+            <NuevaPartida obraId={obraId} etapaId={null} capitulo={capituloSugerido((partidasPorEtapa.get(SIN_ETAPA) ?? []).map((a) => a.concepto_clave), actividades.map((a) => a.concepto_clave))} onCreada={onCambio} onError={onError} />
           </div>
           <ul aria-label="Partidas sin etapa">{(partidasPorEtapa.get(SIN_ETAPA) ?? []).map(filaDePartida)}</ul>
         </li>

@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from obractrl.domain.cuantificacion.conceptos_nuevos import (
-    CAPITULOS_CONOCIDOS,
     ErrorDeConceptoNuevo,
     capitulos_disponibles,
     es_provisional,
@@ -48,7 +47,6 @@ def test_nunca_se_da_de_alta_con_el_prefijo_ej() -> None:
         siguiente_clave("ej", [])
     with pytest.raises(ErrorDeConceptoNuevo):
         normalizar_prefijo("NUEVO")
-    assert "EJ" not in CAPITULOS_CONOCIDOS
     assert all(c["prefijo"] != "EJ" for c in capitulos_disponibles(["EJ-00001", "EST-00001"]))
 
 
@@ -67,6 +65,8 @@ def test_el_capitulo_sugerido_sale_del_rango_de_la_clave_provisional() -> None:
     assert prefijo_sugerido("EJ-999") is None  # fuera de todo rango: Control de obra lo elige
     assert prefijo_sugerido("BAP-01100") == "BAP"  # una clave que no es EJ ya trae su capítulo
     assert prefijo_sugerido("NUEVO-AB12CD34") is None  # la que da el sistema a un concepto propuesto a mano no es un capítulo
+    assert prefijo_sugerido("NUEVO-AB12CD34", elemento_clave="EST-02170") == "EST"  # …pero el elemento para el que se propone sí sugiere uno
+    assert prefijo_sugerido("NUEVO-AB12CD34", elemento_clave="LOSA-MACIZA") == "LOSA"
 
 
 def test_las_64_claves_provisionales_de_la_sesion_tienen_capitulo() -> None:
@@ -74,14 +74,15 @@ def test_las_64_claves_provisionales_de_la_sesion_tienen_capitulo() -> None:
     claves = [f"EJ-{n}" for n in range(701, 772, 2)] + ["EJ-780", "EJ-800", "EJ-801", "EJ-802", "EJ-810", "EJ-820", "EJ-830", "EJ-840", "EJ-850", "EJ-851", "EJ-860"]
     claves += [f"EJ-{n}" for n in range(870, 877)] + ["EJ-880"] + [f"EJ-{n}" for n in range(890, 899)]
     assert len(claves) == 36 + 1 + 3 + 4 + 2 + 1 + 7 + 1 + 9
-    assert all(es_provisional(c) and prefijo_sugerido(c) in CAPITULOS_CONOCIDOS for c in claves)
+    assert all(es_provisional(c) and prefijo_sugerido(c) in {'EST', 'ALB', 'BAP', 'IHD', 'ISN', 'IGAS', 'IEC'} for c in claves)
 
 
 def test_los_capitulos_disponibles_traen_su_siguiente_clave() -> None:
     capitulos = {c["prefijo"]: c for c in capitulos_disponibles(["EST-02310", "EST-02320", "XYZ-00004"])}
     assert capitulos["EST"] == {"prefijo": "EST", "conceptos": 2, "siguiente_clave": "EST-02321"}
-    assert capitulos["XYZ"]["siguiente_clave"] == "XYZ-00005"  # un capítulo que el catálogo ya trae vale aunque no sea de los conocidos
-    assert capitulos["BAP"]["conceptos"] == 0 and capitulos["BAP"]["siguiente_clave"] == "BAP-00001"
+    assert capitulos["XYZ"]["siguiente_clave"] == "XYZ-00005"
+    assert set(capitulos) == {"EST", "XYZ"}  # los prefijos salen SOLO del catálogo: BAP no está porque el catálogo no trae ninguno
+    assert capitulos_disponibles([]) == []
 
 
 def test_la_clave_provisional_se_normaliza_y_se_valida() -> None:

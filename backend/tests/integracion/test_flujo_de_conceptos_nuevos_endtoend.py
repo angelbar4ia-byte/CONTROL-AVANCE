@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
 
 PROP = "/api/v1/propuestas-de-estructura"
 
@@ -68,8 +68,7 @@ async def _sql(escenario: Escenario, sentencia: str, **params: object) -> list[t
 
 
 async def _unidades(escenario: Escenario) -> None:
-    for u in ("m2", "m3", "ml"):
-        await _sql(escenario, "insert into unidad (org_id, clave, nombre, sinonimos) values (:o, :u, :u, '{}') on conflict do nothing", u=u)
+    await unidades_canonicas(escenario.org_id)
 
 
 async def _proponer(cliente: httpx.AsyncClient, descripcion: str = "Losa maciza por m2", **extra: object) -> httpx.Response:
@@ -77,7 +76,7 @@ async def _proponer(cliente: httpx.AsyncClient, descripcion: str = "Losa maciza 
 
 
 async def _claves(escenario: Escenario) -> list[str]:
-    return sorted(c for (c,) in await _sql(escenario, "select clave from concepto where org_id = :o"))
+    return sorted(c for (c,) in await _sql(escenario, "select clave from concepto where org_id = :o and clave not like '%-00000'"))  # sin los anclas de capítulo
 
 
 # --- El camino -------------------------------------------------------------------------------------------------------------------
@@ -238,14 +237,31 @@ async def test_dos_autorizaciones_de_capitulos_distintos_no_se_estorban(
     assert (r1.json()["clave_definitiva"], r2.json()["clave_definitiva"]) == ("BAP-00001", "EST-00001")
 
 
-async def test_una_clave_tecleada_no_sugiere_capitulo_y_hay_que_elegirlo(
+async def test_una_clave_tecleada_sugiere_su_propio_prefijo_pero_el_capitulo_debe_existir_en_el_catalogo(
     control: httpx.AsyncClient, costos: httpx.AsyncClient, escenario: Escenario
 ) -> None:
     await _unidades(escenario)
     [pid] = (await _proponer(costos, clave_provisional="FIR-ESPECIAL")).json()["creadas"]
     [p] = [x for x in (await control.get(f"{PROP}/bandeja")).json() if x["id"] == pid]
-    assert p["prefijo"] is None  # «FIR» lo tecleó quien propone: no es un capítulo del catálogo
+    assert p["prefijo"] == "FIR"  # se sugiere el prefijo de lo tecleado; Control de obra lo confirma o lo cambia
     sin = await control.post(f"{PROP}/{pid}/autorizar")
-    assert sin.status_code == 422 and "capítulo" in sin.text
+    assert sin.status_code == 422 and "no existe en el catálogo" in sin.text  # FIR no es un capítulo del catálogo
     ok = await control.post(f"{PROP}/{pid}/autorizar", json={"prefijo": "ALB"})
     assert ok.json()["clave_definitiva"] == "ALB-00001"
+
+
+async def test_el_capitulo_sugerido_sale_del_elemento_cuando_la_clave_no_dice_nada(
+    control: httpx.AsyncClient, costos: httpx.AsyncClient, escenario: Escenario
+) -> None:
+    await _unidades(escenario)
+    [pid] = (await _proponer(costos, elemento_clave="EST-02170")).json()["creadas"]  # clave que da el sistema (NUEVO-…): no es un capítulo
+    [p] = [x for x in (await control.get(f"{PROP}/bandeja")).json() if x["id"] == pid]
+    assert p["prefijo"] == "EST"
+    assert (await control.post(f"{PROP}/{pid}/autorizar")).json()["clave_definitiva"] == "EST-00001"
+
+
+async def test_los_capitulos_salen_solo_del_catalogo(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    assert (await control.get(f"{PROP}/capitulos")).json() == []  # un catálogo sin conceptos no tiene capítulos
+    await _unidades(escenario)
+    prefijos = {c["prefijo"] for c in (await control.get(f"{PROP}/capitulos")).json()}
+    assert {"EST", "BAP", "ALB"} <= prefijos and not prefijos & {"EJ", "NUEVO"}

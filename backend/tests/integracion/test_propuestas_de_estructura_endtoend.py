@@ -228,7 +228,7 @@ async def test_el_concepto_nuevo_de_una_forjada_con_otra_altura_nace_pendiente_y
     # Autorizar da de alta el concepto con su clave definitiva (la siguiente de su capítulo) y sin precio alguno.
     motor = create_async_engine(DATABASE_URL_ADMIN)
     async with motor.begin() as conn:
-        claves = [c for (c,) in (await conn.execute(text("select clave from concepto where org_id = :o"), {"o": str(escenario.org_id)})).all()]
+        claves = [c for (c,) in (await conn.execute(text("select clave from concepto where org_id = :o and clave not like '%-00000'"), {"o": str(escenario.org_id)})).all()]
     await motor.dispose()
     assert claves == ["EST-00001"]
 

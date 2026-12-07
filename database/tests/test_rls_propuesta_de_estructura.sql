@@ -5,7 +5,7 @@
 --   1. Una organización ve y crea propuestas de SUS conceptos.
 --   2. Otra organización no las ve, no las cambia y no puede crear una a nombre de la primera.
 --   3. Un solo número de versión por concepto y clase, y una sola propuesta pendiente por concepto y clase.
---   4. (Fase 1.4, migración 0162) SOLO Control de obra decide: Costos propone (siempre pendiente) pero no autoriza ni rechaza ni borra, y nadie más propone;
+--   4. (Fase 1.4, migración 0163) SOLO Control de obra decide: Costos propone (siempre pendiente) pero no autoriza ni rechaza ni borra, y nadie más propone;
 --      una propuesta no nace ya autorizada; un concepto nuevo autorizado lleva su clave definitiva y nunca es EJ; una sola propuesta vigente por clave
 --      provisional y una sola clave definitiva por organización.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_propuesta_de_estructura.sql

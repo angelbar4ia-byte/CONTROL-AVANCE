@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0162 · Flujo único de conceptos nuevos (reordenamiento del Cuantificador, fase 1.4; modelo D-659 §9 y §16)
+-- ObraCtrl · 0163 · Flujo único de conceptos nuevos (reordenamiento del Cuantificador, fase 1.4; modelo D-659 §9 y §16)
 --
 -- ESTA MIGRACIÓN BORRA DATOS DE EJEMPLO del Cuantificador: las propuestas de concepto nuevo (las 64 claves provisionales EJ y las demás) y las filas
 -- «propuestas» de elemento que llevan una clave EJ. NUNCA toca el catálogo (conceptos, insumos, APU, precios), los prototipos y sus presupuestos base,
@@ -44,11 +44,11 @@ create unique index if not exists ux_propuesta_estructura_concepto_nuevo_vigente
   on propuesta_de_estructura (org_id, upper(concepto_clave)) where clase = 'concepto_nuevo' and estado in ('pendiente', 'autorizada');
 
 comment on column propuesta_de_estructura.prefijo is
-  'Capítulo del catálogo (prefijo de clave: EST, BAP, ALB…) que sugiere quien propone; Control de obra lo confirma al autorizar (0162).';
+  'Capítulo del catálogo (prefijo de clave: EST, BAP, ALB…) que sugiere quien propone; Control de obra lo confirma al autorizar (0163).';
 comment on column propuesta_de_estructura.clave_definitiva is
-  'Clave del catálogo que Control de obra asigna al autorizar un concepto nuevo: la siguiente libre del prefijo de su capítulo. Nunca EJ (0162).';
+  'Clave del catálogo que Control de obra asigna al autorizar un concepto nuevo: la siguiente libre del prefijo de su capítulo. Nunca EJ (0163).';
 comment on column propuesta_de_estructura.concepto_id is
-  'El concepto dado de alta en el catálogo al autorizar (0162).';
+  'El concepto dado de alta en el catálogo al autorizar (0163).';
 
 -- Las filas «propuestas» de un elemento que aún no tienen propuesta en el flujo único entran a la bandeja.
 insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, estado, resumen, detalle, propuso_id, prefijo)

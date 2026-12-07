@@ -391,9 +391,13 @@ def contexto_ajeno() -> ContextoSesion:
     )
 
 
+CAPITULOS_DE_PRUEBA = ("ACA", "ALB", "AUX", "BAP", "CIM", "EST", "IEC", "IGAS", "IHD", "ISN", "MCT")
+"""Los capítulos que el catálogo de la organización de prueba trae: un concepto nuevo solo se da de alta en un capítulo que el catálogo ya tiene."""
+
+
 async def unidades_canonicas(org_id: uuid.UUID) -> None:
-    """Las unidades del catálogo de la organización con sus sinónimos (`m²` → `m2`), como las deja la semilla canónica: dar de alta un concepto
-    nuevo (flujo único, fase 1.4) resuelve la unidad que se propuso por clave o sinónimo."""
+    """El catálogo mínimo para dar de alta conceptos nuevos (flujo único, fase 1.4): las unidades con sus sinónimos (`m²` → `m2`), como las deja la
+    semilla canónica, y un concepto ancla `PREFIJO-00000` por capítulo (los prefijos salen SOLO del catálogo; la siguiente clave libre es la 00001)."""
     motor = create_async_engine(DATABASE_URL_ADMIN)
     try:
         async with motor.begin() as c:
@@ -406,6 +410,14 @@ async def unidades_canonicas(org_id: uuid.UUID) -> None:
                         "on conflict (org_id, clave) do update set sinonimos = excluded.sinonimos"
                     ),
                     {"o": str(org_id), "u": clave, "s": sinonimos},
+                )
+            for prefijo in CAPITULOS_DE_PRUEBA:
+                await c.execute(
+                    text(
+                        "insert into concepto (org_id, clave, descripcion) select :o, :k, 'Ancla del capítulo' "
+                        "where not exists (select 1 from concepto where org_id = :o and clave = :k)"
+                    ),
+                    {"o": str(org_id), "k": f"{prefijo}-00000"},
                 )
     finally:
         await motor.dispose()

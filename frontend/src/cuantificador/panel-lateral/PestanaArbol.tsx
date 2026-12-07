@@ -6,6 +6,7 @@ import type { ActividadRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
 import { AltaDeConcepto } from '../AltaDeConcepto';
+import { capituloSugerido } from '../capituloSugerido';
 import { PanelDelArbol } from '../PanelDelArbol';
 
 interface Props {
@@ -21,6 +22,7 @@ export function PestanaArbol({ obraId, actividades, medidaPorActividad, setAviso
       <div className="estacion__subencabezado">
         <span className="estacion__subtitulo">Conceptos de la obra</span>
         <AltaDeConcepto
+          capitulo={capituloSugerido(actividades.map((a) => a.concepto_clave))}
           onError={(m) => setAviso(m)}
           onPropuesto={(descripcion) => setAviso(`Concepto «${descripcion}» propuesto: queda pendiente en la bandeja de Control de obra.`)}
         />

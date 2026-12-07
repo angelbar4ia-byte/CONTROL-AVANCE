@@ -32,7 +32,6 @@ from obractrl.domain.cuantificacion.autorizacion_de_elementos import (
 from obractrl.domain.cuantificacion.conceptos_nuevos import (
     ErrorDeConceptoNuevo,
     capitulos_disponibles,
-    es_provisional,
     normalizar_clave_provisional,
     normalizar_prefijo,
     prefijo_sugerido,
@@ -103,7 +102,7 @@ class FlujoDeConceptosNuevos:
                 if vigentes:
                     omitidas.append(clave)
                     continue
-                sugerido = prefijo_sugerido(clave) if p["clase"] == "concepto_nuevo" and not p.get("sin_sugerencia") else None
+                sugerido = prefijo_sugerido(clave, elemento_clave=p["elemento_clave"]) if p["clase"] == "concepto_nuevo" else None
                 prefijo = p.get("prefijo") or sugerido
                 creadas.append(
                     await self._propuestas.registrar(
@@ -139,8 +138,6 @@ class FlujoDeConceptosNuevos:
                     "resumen": f"Concepto nuevo {clave} (clave provisional): {limpia}, por {unidad}, sin precio ni destajo",
                     "detalle": {"descripcion": limpia, "unidad": unidad.strip(), "clave_provisional": True},
                     "prefijo": prefijo,
-                    # La clave la tecleó quien propone: su prefijo no dice a qué capítulo del catálogo va; solo vale el que se elija.
-                    "sin_sugerencia": clave_provisional is not None and not es_provisional(clave),
                 }
             ],
             usuario_id=usuario_id, rol=rol,
@@ -222,6 +219,10 @@ class FlujoDeConceptosNuevos:
         unidad = await self._unidades.unidad_id(str(detalle.get("unidad") or ""))
         if not descripcion or unidad is None:
             raise ErrorDeConceptoNuevo(f"La unidad «{detalle.get('unidad')}» de {p['concepto_clave']} no existe en el catálogo de unidades.")
+        if not await self._propuestas.claves_del_catalogo(capitulo):
+            raise ErrorDeConceptoNuevo(
+                f"El capítulo {capitulo} no existe en el catálogo: elige uno de los que ya trae (un prefijo nuevo se da de alta primero en el catálogo)."
+            )
         # Dos autorizaciones del mismo capítulo a la vez no se llevan la misma clave: la segunda espera el candado y lee el catálogo ya con la primera.
         await self._propuestas.bloquear_prefijo(capitulo)
         definitiva = siguiente_clave(capitulo, await self._propuestas.claves_del_catalogo(capitulo))

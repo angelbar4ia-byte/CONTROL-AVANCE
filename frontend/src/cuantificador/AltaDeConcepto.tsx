@@ -14,12 +14,14 @@ import { useListarUnidadesApiV1UnidadesGet } from '@/api/generado/catalogos/cata
 import { useProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost } from '@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos';
 
 interface Props {
+  /** El capítulo del catálogo que se sugiere (el que más usan las partidas de la obra). */
+  readonly capitulo?: string;
   /** Ya propuesto: queda pendiente en la bandeja de Control de obra. */
   readonly onPropuesto: (descripcion: string) => void;
   readonly onError: (mensaje: string) => void;
 }
 
-export function AltaDeConcepto({ onPropuesto, onError }: Props) {
+export function AltaDeConcepto({ capitulo, onPropuesto, onError }: Props) {
   const [abierto, setAbierto] = useState(false);
   const [clave, setClave] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -37,7 +39,7 @@ export function AltaDeConcepto({ onPropuesto, onError }: Props) {
     if (descripcion.trim() === '' || unidad === '' || crear.isPending) return;
     try {
       await crear.mutateAsync({
-        data: { descripcion: descripcion.trim(), unidad, clave_provisional: clave.trim() === '' ? undefined : clave.trim() },
+        data: { descripcion: descripcion.trim(), unidad, clave_provisional: clave.trim() === '' ? undefined : clave.trim(), prefijo: capitulo },
       });
       const propuesto = descripcion.trim();
       reiniciar();

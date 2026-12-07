@@ -21,7 +21,6 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
 
 __all__ = [
     "ANCHO_DE_LA_CLAVE",
-    "CAPITULOS_CONOCIDOS",
     "PREFIJOS_PROVISIONALES",
     "ErrorDeConceptoNuevo",
     "capitulos_disponibles",
@@ -42,9 +41,6 @@ class ErrorDeConceptoNuevo(ErrorDeElementoParametrico):
 
 ANCHO_DE_LA_CLAVE = 5
 """Los dígitos de la parte numérica de una clave del catálogo (`EST-02310`, `BAP-01010`)."""
-
-CAPITULOS_CONOCIDOS: tuple[str, ...] = ("ACA", "ALB", "BAP", "CIM", "EST", "IEC", "IGAS", "IHD", "ISN", "MCT")
-"""Los capítulos del catálogo que el Cuantificador conoce de antemano. Un capítulo que el catálogo de la organización ya trae también vale."""
 
 _PREFIJO = re.compile(r"^[A-Z]{2,6}$")
 _CON_PREFIJO = re.compile(r"^([A-Z]{2,6})-")
@@ -98,14 +94,18 @@ def prefijo_de_clave(clave: str) -> str | None:
     return m.group(1) if m else None
 
 
-def prefijo_sugerido(clave_provisional: str) -> str | None:
+def prefijo_sugerido(clave_provisional: str, *, elemento_clave: str | None = None) -> str | None:
     """El capítulo al que se sugiere dar de alta el concepto: el prefijo de su propia clave si no es EJ; si es EJ, el de su rango. Control de obra lo
     confirma o lo cambia al autorizar. `None` si no hay sugerencia (entonces Control de obra lo elige)."""
     clave = clave_provisional.strip().upper()
     m = _EJ.match(clave)
     if m is None:
         propio = prefijo_de_clave(clave)
-        return None if propio in PREFIJOS_PROVISIONALES else propio
+        if propio is not None and propio not in PREFIJOS_PROVISIONALES:
+            return propio
+        # Una clave tecleada o dada por el sistema no dice nada: se sugiere el capítulo del elemento para el que se propone, si su clave lo trae.
+        del_elemento = prefijo_de_clave(elemento_clave or "")
+        return None if del_elemento in PREFIJOS_PROVISIONALES else del_elemento
     n = int(m.group(1))
     for desde, hasta, capitulo in _CAPITULO_DE_LAS_EJ:
         if desde <= n <= hasta:
@@ -130,14 +130,15 @@ def siguiente_clave(prefijo: str, claves_del_catalogo: Iterable[str]) -> str:
 
 
 def capitulos_disponibles(claves_del_catalogo: Iterable[str]) -> list[dict[str, Any]]:
-    """Los capítulos donde se puede dar de alta un concepto: los conocidos y los que el catálogo ya trae, cada uno con su siguiente clave libre."""
+    """Los capítulos donde se puede dar de alta un concepto: SOLO los que el catálogo ya trae (un prefijo nuevo se da de alta primero en el catálogo),
+    cada uno con su siguiente clave libre."""
     claves = list(claves_del_catalogo)
     cuantos: dict[str, int] = {}
     for c in claves:
         p = prefijo_de_clave(c)
         if p is not None and numero_de_clave(c, p) is not None:
             cuantos[p] = cuantos.get(p, 0) + 1
-    prefijos = sorted({*CAPITULOS_CONOCIDOS, *cuantos} - set(PREFIJOS_PROVISIONALES))
+    prefijos = sorted(set(cuantos) - set(PREFIJOS_PROVISIONALES))
     return [{"prefijo": p, "conceptos": cuantos.get(p, 0), "siguiente_clave": siguiente_clave(p, claves)} for p in prefijos]
 
 
