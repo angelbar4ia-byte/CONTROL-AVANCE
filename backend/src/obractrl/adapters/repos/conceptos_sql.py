@@ -226,6 +226,18 @@ class RepositorioConceptosSQL:
                 {"clave": clave},
             )
         ).mappings().first()
+        if fila is None:
+            # Una clave provisional (EJ-…) ya autorizada resuelve al concepto dado de alta con su clave definitiva (fase 1.4).
+            fila = (
+                await self._sesion.execute(
+                    text(
+                        f"select {await self._columnas()} from concepto where clave = ("
+                        "select p.clave_definitiva from propuesta_de_estructura p where upper(p.concepto_clave) = upper(:clave) "
+                        "and p.clase = 'concepto_nuevo' and p.estado = 'autorizada' limit 1)"
+                    ),
+                    {"clave": clave},
+                )
+            ).mappings().first()
         return dict(fila) if fila is not None else None
 
     async def listar(

@@ -11,12 +11,14 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
     DriversDeObraDep,
+    FlujoDeConceptosNuevosDep,
     GestionarPropuestasDeEstructuraDep,
+    obtener_flujo_de_conceptos_nuevos_con_alta,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.adapters.api.v1.drivers_usados import (
@@ -40,6 +42,7 @@ from obractrl.domain.cuantificacion.estructura_de_catalogo import (
     definicion_de,
 )
 from obractrl.domain.shared.diccionario import Rol
+from obractrl.infrastructure.db.sesion import sesion_con_rls
 
 router = APIRouter(tags=["biblioteca de elementos"])
 
@@ -287,6 +290,13 @@ class PropuestaDeEstructura(BaseModel):
     decidio_rol: str | None
     decidido_en: datetime | None
     motivo: str | None = Field(description="Por qué se rechazó.")
+    descripcion: str | None = Field(default=None, description="La descripción del concepto nuevo propuesto.")
+    unidad: str | None = Field(default=None, description="La unidad del concepto nuevo propuesto.")
+    prefijo: str | None = Field(default=None, description="El capítulo del catálogo (EST, BAP…) sugerido o confirmado para darlo de alta.")
+    clave_definitiva: str | None = Field(
+        default=None, description="La clave del catálogo que Control de obra le dio al autorizarlo (nunca EJ); `concepto_clave` es la provisional."
+    )
+    concepto_id: UUID | None = Field(default=None, description="El concepto dado de alta en el catálogo al autorizarlo.")
 
 
 class ResultadoDeProponer(BaseModel):
@@ -304,6 +314,29 @@ class PropuestaCreada(BaseModel):
 
 class VersionDeLaPropuesta(BaseModel):
     version: int
+    clave_definitiva: str | None = Field(default=None, description="La clave que se le dio en el catálogo (solo un concepto nuevo).")
+    concepto_id: UUID | None = None
+
+
+class AutorizacionDeLaPropuesta(BaseModel):
+    prefijo: str | None = Field(
+        default=None, min_length=2, max_length=6,
+        description="El capítulo del catálogo donde se da de alta un concepto nuevo (EST, BAP, ALB…); sin él, el que sugirió quien propuso.",
+    )
+
+
+class ConceptoNuevoPeticion(BaseModel):
+    descripcion: str = Field(min_length=1, max_length=600)
+    unidad: str = Field(min_length=1, max_length=20, description="Una unidad del catálogo (m2, m3, ml, pza…).")
+    elemento_clave: str | None = Field(default=None, max_length=60, description="El elemento para el que se propone, si es de uno.")
+    clave_provisional: str | None = Field(default=None, max_length=20, description="Con qué clave se le llama mientras no existe; sin ella, el sistema la da.")
+    prefijo: str | None = Field(default=None, min_length=2, max_length=6, description="El capítulo del catálogo que se sugiere (EST, BAP, ALB…).")
+
+
+class CapituloDelCatalogo(BaseModel):
+    prefijo: str
+    conceptos: int = Field(description="Cuántos conceptos del catálogo lleva ya el capítulo.")
+    siguiente_clave: str = Field(description="La clave que recibiría el siguiente concepto dado de alta en el capítulo.")
 
 
 class RechazoDeLaPropuesta(BaseModel):
@@ -313,10 +346,13 @@ class RechazoDeLaPropuesta(BaseModel):
 def _a_propuesta(f: dict[str, Any]) -> PropuestaDeEstructura:
     detalle = dict(f.get("detalle") or {})
     destajo = detalle.get("destajo")
+    nuevo = f.get("clase") == "concepto_nuevo"  # solo el concepto nuevo trae su descripción y su unidad; una versión trae «antes» y «después»
     return PropuestaDeEstructura(
         **{k: v for k, v in f.items() if k in PropuestaDeEstructura.model_fields and k not in ("cambios", "motivos")},
         cambios=[CambioDeLaPropuesta(**c) for c in detalle.get("cambios", [])],
         motivos=list(detalle.get("motivos", [])),
+        descripcion=detalle.get("descripcion") if nuevo else None,
+        unidad=detalle.get("unidad") if nuevo else None,
         destajo_por_definir=(
             f"{destajo['destajo']} dice {destajo['dice']}; corresponde {destajo['corresponde']}" if destajo else None
         ),
@@ -424,23 +460,80 @@ async def proponer_concepto_por_altura(
 @router.get(
     "/propuestas-de-estructura/pendientes",
     response_model=list[PropuestaDeEstructura],
-    summary="Las propuestas de estructura que esperan la autorización de Control de obra",
+    summary="Las propuestas que esperan la autorización de Control de obra",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
     responses={403: {"description": "Lo ven Control de obra y Costos."}},
 )
-async def propuestas_pendientes(caso_uso: GestionarPropuestasDeEstructuraDep) -> list[PropuestaDeEstructura]:
-    return [_a_propuesta(f) for f in await caso_uso.pendientes()]
+async def propuestas_pendientes(flujo: FlujoDeConceptosNuevosDep) -> list[PropuestaDeEstructura]:
+    return [_a_propuesta(f) for f in await flujo.bandeja("pendiente")]
+
+
+@router.get(
+    "/propuestas-de-estructura/bandeja",
+    response_model=list[PropuestaDeEstructura],
+    summary="La bandeja de autorización: lo pendiente y, si se pide, lo ya decidido",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
+    responses={403: {"description": "Lo ven Control de obra y Costos."}, 422: {"description": "El estado no es de la bandeja."}},
+)
+async def bandeja_de_autorizacion(
+    flujo: FlujoDeConceptosNuevosDep, estado: Literal["pendiente", "autorizada", "rechazada", "todas"] = "pendiente"
+) -> list[PropuestaDeEstructura]:
+    return [_a_propuesta(f) for f in await flujo.bandeja(None if estado == "todas" else estado)]
+
+
+@router.get(
+    "/propuestas-de-estructura/capitulos",
+    response_model=list[CapituloDelCatalogo],
+    summary="Los capítulos del catálogo donde se da de alta un concepto nuevo, con la siguiente clave libre de cada uno",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
+    responses={403: {"description": "Lo ven Control de obra y Costos."}},
+)
+async def capitulos_del_catalogo(flujo: FlujoDeConceptosNuevosDep) -> list[dict[str, Any]]:
+    return await flujo.capitulos()
+
+
+@router.post(
+    "/propuestas-de-estructura/conceptos-nuevos",
+    response_model=ResultadoDeProponer,
+    status_code=status.HTTP_201_CREATED,
+    summary="Proponer a mano un concepto nuevo: queda pendiente en la bandeja de Control de obra",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
+    responses={403: {"description": "Proponen Costos y Control de obra."}, 422: {"description": "Falta la descripción o la unidad, o la clave provisional no vale."}},
+)
+async def proponer_concepto_nuevo(peticion: ConceptoNuevoPeticion, ctx: ContextoActual, flujo: FlujoDeConceptosNuevosDep) -> ResultadoDeProponer:
+    r = await flujo.proponer_nuevo(
+        descripcion=peticion.descripcion, unidad=peticion.unidad, usuario_id=ctx.usuario_id, rol=ctx.rol,
+        elemento_clave=peticion.elemento_clave, clave_provisional=peticion.clave_provisional, prefijo=peticion.prefijo,
+    )
+    return ResultadoDeProponer(**r)
 
 
 @router.post(
     "/propuestas-de-estructura/{propuesta_id}/autorizar",
     response_model=VersionDeLaPropuesta,
-    summary="Autorizar la propuesta: nace la versión siguiente del concepto",
+    summary="Autorizar la propuesta: un concepto nuevo se da de alta en el catálogo con su clave definitiva; una versión de concepto crea la versión siguiente",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_AUTORIZAN))],
     responses=_RESPUESTAS_DE_DECIDIR,
 )
-async def autorizar_propuesta(propuesta_id: UUID, ctx: ContextoActual, caso_uso: GestionarPropuestasDeEstructuraDep) -> VersionDeLaPropuesta:
-    return VersionDeLaPropuesta(version=await caso_uso.autorizar(propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol))
+async def autorizar_propuesta(
+    propuesta_id: UUID,
+    ctx: ContextoActual,
+    flujo: FlujoDeConceptosNuevosDep,
+    segundo_plano: BackgroundTasks,
+    peticion: AutorizacionDeLaPropuesta | None = None,
+) -> VersionDeLaPropuesta:
+    r = await flujo.autorizar(
+        propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, prefijo=peticion.prefijo if peticion else None, rehacer_tomas=False
+    )
+    if r.get("concepto_id") is not None:
+        segundo_plano.add_task(_rehacer_las_tomas, ctx, r)
+    return VersionDeLaPropuesta(**r)
+
+
+async def _rehacer_las_tomas(ctx: ContextoActual, resultado: dict[str, Any]) -> None:
+    """Un concepto recién dado de alta empieza a contar: se rehacen las tomas de las obras con algo que medir, ya con la respuesta enviada."""
+    async with sesion_con_rls(ctx) as sesion:
+        await obtener_flujo_de_conceptos_nuevos_con_alta(sesion).rehacer_las_tomas(resultado)
 
 
 @router.post(
@@ -451,6 +544,6 @@ async def autorizar_propuesta(propuesta_id: UUID, ctx: ContextoActual, caso_uso:
     responses=_RESPUESTAS_DE_DECIDIR,
 )
 async def rechazar_propuesta(
-    propuesta_id: UUID, peticion: RechazoDeLaPropuesta, ctx: ContextoActual, caso_uso: GestionarPropuestasDeEstructuraDep
+    propuesta_id: UUID, peticion: RechazoDeLaPropuesta, ctx: ContextoActual, flujo: FlujoDeConceptosNuevosDep
 ) -> None:
-    await caso_uso.rechazar(propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, motivo=peticion.motivo)
+    await flujo.rechazar(propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, motivo=peticion.motivo)

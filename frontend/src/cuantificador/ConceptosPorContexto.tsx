@@ -2,36 +2,24 @@
  * Los conceptos con que se paga un elemento paramétrico según el contexto (plan de elementos de muro, fase C): el mismo
  * elemento paga un concepto en los niveles 1 y 2 y otro desde el nivel 3, y el acero de un castillo se paga por escalón de
  * altura. Cada fila dice qué parte paga (acero, colado, completo), su unidad, su contexto, su «hasta» y su estado: un
- * concepto nuevo queda «Pendiente de autorizar» (sin precio) hasta que Control de obra lo autorice. Solo lectura; con un
+ * concepto nuevo queda «Pendiente de autorizar» (sin precio) hasta que Control de obra lo autorice. Solo lectura (un concepto nuevo se autoriza en la bandeja de autorización); con un
  * nivel elegido marca el concepto que paga cada parte y muestra los avisos (alto sin escalón, parte sin concepto).
  */
 
 import { useState } from 'react';
 
-import type { ErrorApi } from '@/api/cliente';
-import {
-  getAutorizacionDelElementoApiV1ElementosParametricosElementoIdAutorizacionGetQueryKey,
-  getConceptosPorContextoApiV1ElementosParametricosElementoIdConceptosPorContextoGetQueryKey,
-  useAutorizarConceptoDelElementoApiV1ElementosParametricosElementoIdConceptosPorContextoFilaIdAutorizarPost,
-  useConceptosPorContextoApiV1ElementosParametricosElementoIdConceptosPorContextoGet,
-} from '@/api/generado/elementos-parametricos/elementos-parametricos';
-import { queryClient } from '@/app/queryClient';
+import { useConceptosPorContextoApiV1ElementosParametricosElementoIdConceptosPorContextoGet } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 
 interface Props {
   readonly elementoId: string;
   readonly clave: string;
-  /** Control de obra autoriza los conceptos nuevos que propone Costos. */
-  readonly puedeAutorizar?: boolean;
-  readonly onCambio?: (aviso: string) => void;
-  readonly onError?: (mensaje: string) => void;
 }
 
 const NIVELES = [1, 2, 3, 4] as const;
 const RANURA: Record<string, string> = { acero: 'Acero', colado: 'Colado y cimbra', completo: 'Completo' };
 
-export function ConceptosPorContexto({ elementoId, clave, puedeAutorizar = false, onCambio, onError }: Props) {
+export function ConceptosPorContexto({ elementoId, clave }: Props) {
   const [nivel, setNivel] = useState<number | null>(null);
-  const autorizar = useAutorizarConceptoDelElementoApiV1ElementosParametricosElementoIdConceptosPorContextoFilaIdAutorizarPost<ErrorApi>();
   const lista = useConceptosPorContextoApiV1ElementosParametricosElementoIdConceptosPorContextoGet(
     elementoId,
     nivel === null ? undefined : { nivel },
@@ -39,19 +27,6 @@ export function ConceptosPorContexto({ elementoId, clave, puedeAutorizar = false
   const filas = lista.data?.conceptos ?? [];
   const avisos = lista.data?.avisos ?? [];
   if (lista.isSuccess && filas.length === 0) return null;
-
-  async function autorizarConcepto(filaId: string, claveDelConcepto: string) {
-    try {
-      const r = await autorizar.mutateAsync({ elementoId, filaId });
-      void queryClient.invalidateQueries({
-        queryKey: getConceptosPorContextoApiV1ElementosParametricosElementoIdConceptosPorContextoGetQueryKey(elementoId),
-      });
-      void queryClient.invalidateQueries({ queryKey: getAutorizacionDelElementoApiV1ElementosParametricosElementoIdAutorizacionGetQueryKey(elementoId) });
-      onCambio?.(`${claveDelConcepto} autorizado sin precio: versión ${r.version}. Costos define su APU y su destajo.`);
-    } catch (err) {
-      onError?.(err instanceof Error ? err.message : 'No se pudo autorizar el concepto.');
-    }
-  }
 
   return (
     <div role="group" aria-label={`Conceptos por contexto de ${clave}`} data-conceptos-por-contexto={clave} style={{ display: 'grid', gap: 4 }}>
@@ -91,16 +66,8 @@ export function ConceptosPorContexto({ elementoId, clave, puedeAutorizar = false
           {c.estado === 'propuesto' && c.nuevo && (
             <span className="text-xs text-mute">No cuenta en el presupuesto hasta autorizarse; sin precio.</span>
           )}
-          {c.estado === 'propuesto' && puedeAutorizar && (
-            <button
-              type="button"
-              className="btn btn--primary"
-              data-autorizar-concepto={c.clave}
-              disabled={autorizar.isPending}
-              onClick={() => void autorizarConcepto(c.id, c.clave)}
-            >
-              Autorizar concepto
-            </button>
+          {c.estado === 'propuesto' && c.nuevo && (
+            <span className="text-xs text-mute">Pendiente en la bandeja de autorización de Control de obra.</span>
           )}
           {c.elegido === true && <span className="badge">Paga en este nivel</span>}
         </div>

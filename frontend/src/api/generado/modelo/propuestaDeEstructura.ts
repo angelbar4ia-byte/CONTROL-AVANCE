@@ -16,6 +16,11 @@ import type { PropuestaDeEstructuraDecidioNombre } from "./propuestaDeEstructura
 import type { PropuestaDeEstructuraDecidioRol } from "./propuestaDeEstructuraDecidioRol";
 import type { PropuestaDeEstructuraDecididoEn } from "./propuestaDeEstructuraDecididoEn";
 import type { PropuestaDeEstructuraMotivo } from "./propuestaDeEstructuraMotivo";
+import type { PropuestaDeEstructuraDescripcion } from "./propuestaDeEstructuraDescripcion";
+import type { PropuestaDeEstructuraUnidad } from "./propuestaDeEstructuraUnidad";
+import type { PropuestaDeEstructuraPrefijo } from "./propuestaDeEstructuraPrefijo";
+import type { PropuestaDeEstructuraClaveDefinitiva } from "./propuestaDeEstructuraClaveDefinitiva";
+import type { PropuestaDeEstructuraConceptoId } from "./propuestaDeEstructuraConceptoId";
 
 export interface PropuestaDeEstructura {
   id: string;
@@ -38,4 +43,14 @@ export interface PropuestaDeEstructura {
   decidido_en: PropuestaDeEstructuraDecididoEn;
   /** Por qué se rechazó. */
   motivo: PropuestaDeEstructuraMotivo;
+  /** La descripción del concepto nuevo propuesto. */
+  descripcion?: PropuestaDeEstructuraDescripcion;
+  /** La unidad del concepto nuevo propuesto. */
+  unidad?: PropuestaDeEstructuraUnidad;
+  /** El capítulo del catálogo (EST, BAP…) sugerido o confirmado para darlo de alta. */
+  prefijo?: PropuestaDeEstructuraPrefijo;
+  /** La clave del catálogo que Control de obra le dio al autorizarlo (nunca EJ); `concepto_clave` es la provisional. */
+  clave_definitiva?: PropuestaDeEstructuraClaveDefinitiva;
+  /** El concepto dado de alta en el catálogo al autorizarlo. */
+  concepto_id?: PropuestaDeEstructuraConceptoId;
 }

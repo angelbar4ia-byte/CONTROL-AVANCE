@@ -3150,3 +3150,7 @@ a { color: inherit; text-decoration: none; }
 /* El avisos de lo que se hizo en el panel izquierdo (el peso se recalculó…) se ve también cuando la pantalla propia oculta el plano */
 .estacion__pantalla { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .estacion__pantalla-aviso { padding: 6px 12px; background: var(--c-accent-soft); border-bottom: 1px solid var(--c-line); }
+
+/* Bandeja de autorización de conceptos nuevos (fase 1.4) */
+.bandeja-autorizacion { display: grid; gap: 8px; padding: 10px; border-bottom: 1px solid var(--border, #ddd); }
+.bandeja-autorizacion label { display: grid; gap: 2px; }

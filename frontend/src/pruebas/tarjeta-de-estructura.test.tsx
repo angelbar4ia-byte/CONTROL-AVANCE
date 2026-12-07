@@ -190,7 +190,7 @@ describe('TarjetaEstructura', () => {
     m.autorizar.mockResolvedValue({ version: 2 });
     const { unmount } = render(<TarjetaEstructura clave="EST-02170" />);
     fireEvent.click(screen.getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1', data: null }));
     expect(await screen.findByTestId('estructura-aviso')).toHaveTextContent('versión 2');
     expect(screen.getByRole('button', { name: 'Rechazar' })).toBeInTheDocument();
     unmount();

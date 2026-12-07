@@ -14,17 +14,16 @@ from uuid import UUID
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
-from obractrl.application.puertos.repositorios import UnidadDeTrabajo
+from obractrl.application.casos_uso.flujo_de_conceptos_nuevos import (
+    FlujoDeConceptosNuevos,
+)
 from obractrl.domain.cuantificacion.autorizacion_de_elementos import (
-    estado_de_alta,
-    validar_que_autoriza,
     validar_que_propone,
 )
 from obractrl.domain.cuantificacion.comparacion_con_catalogo import expandir_composicion
 from obractrl.domain.cuantificacion.correcciones_de_catalogo import (
     conciliar_con_catalogo,
     correcciones_de,
-    numero_de_version,
     propuesta_de_concepto_nuevo,
 )
 from obractrl.domain.cuantificacion.elementos_lineales import elemento_estructural
@@ -53,87 +52,34 @@ def _elemento(clave: str) -> Any:
 
 
 class GestionarPropuestasDeEstructura:
-    def __init__(self, *, propuestas: Any, conceptos: Any, insumos: Any, uow: UnidadDeTrabajo) -> None:
-        self._propuestas = propuestas
+    """Las propuestas de los castillos, aparentes, forjadas y trabes. Calcula QUÉ propone el elemento y lo entrega al flujo único (`flujo`); autorizar y
+    rechazar son de la bandeja de Control de obra (`FlujoDeConceptosNuevos`), no de este caso de uso."""
+
+    def __init__(self, *, flujo: FlujoDeConceptosNuevos, conceptos: Any, insumos: Any) -> None:
+        self._flujo = flujo
         self._conceptos = conceptos
         self._insumos = insumos
-        self._uow = uow
 
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
         if not _lineal(elemento_clave):
             _elemento(elemento_clave)
-        return list(await self._propuestas.del_elemento(elemento_clave))
-
-    async def pendientes(self) -> list[dict[str, Any]]:
-        return list(await self._propuestas.pendientes())
-
-    async def _registrar(self, p: dict[str, Any], *, usuario_id: UUID, rol: str) -> UUID:
-        """Costos deja la propuesta pendiente; la de Control de obra nace autorizada con su número de versión."""
-        autorizada = estado_de_alta(rol) == "autorizado"
-        numero = numero_de_version(p["clase"], await self._propuestas.autorizadas(p["concepto_clave"], p["clase"])) if autorizada else None
-        return await self._propuestas.registrar(
-            elemento_clave=p["elemento_clave"], concepto_clave=p["concepto_clave"], clase=p["clase"],
-            estado="autorizada" if autorizada else "pendiente", version=numero, resumen=p["resumen"], detalle=p["detalle"],
-            propuso_id=usuario_id, propuso_rol=rol,
-            decidio_id=usuario_id if autorizada else None, decidio_rol=rol if autorizada else None,
-        )
+        return await self._flujo.del_elemento(elemento_clave)
 
     async def proponer_correcciones(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Registra las correcciones de fábrica del elemento que aún no están propuestas ni autorizadas (idempotente)."""
         validar_que_propone(rol)
         clave = elemento_clave if _lineal(elemento_clave) else _elemento(elemento_clave).clave
-        creadas: list[UUID] = []
-        omitidas: list[str] = []
-        async with self._uow:
-            for p in correcciones_de(clave):
-                vigentes = [
-                    v for v in await self._propuestas.vigentes_del_concepto(p["concepto_clave"]) if v["clase"] == p["clase"]
-                ]
-                if vigentes:
-                    omitidas.append(p["concepto_clave"])
-                    continue
-                creadas.append(await self._registrar(p, usuario_id=usuario_id, rol=rol))
-            await self._uow.commit()
-        return {"creadas": creadas, "omitidas": omitidas}
+        return await self._flujo.proponer(correcciones_de(clave), usuario_id=usuario_id, rol=rol)
 
     async def proponer_concepto_por_altura(self, elemento_clave: str, alto_m: float, *, usuario_id: UUID, rol: str) -> UUID:
         """Q91: la forjada con otra altura que 4.20 m pide un concepto nuevo, pendiente de autorizar y sin precio."""
         validar_que_propone(rol)
         e = _elemento(elemento_clave)
         p = propuesta_de_concepto_nuevo(e, alto_m=alto_m)
-        async with self._uow:
-            if await self._propuestas.vigentes_del_concepto(p["concepto_clave"]):
-                raise ErrorDeElementoParametrico(f"{p['concepto_clave']} ya está propuesto.")
-            nuevo = await self._registrar(p, usuario_id=usuario_id, rol=rol)
-            await self._uow.commit()
-        return nuevo
-
-    async def _pendiente(self, propuesta_id: UUID) -> dict[str, Any]:
-        p = await self._propuestas.obtener(propuesta_id)
-        if p is None:
-            raise ElementoParametricoNoEncontrado(f"La propuesta {propuesta_id} no existe o está fuera de tu alcance.")
-        if p["estado"] != "pendiente":
-            raise ErrorDeElementoParametrico("Esta propuesta ya fue decidida.")
-        return p  # type: ignore[no-any-return]
-
-    async def autorizar(self, propuesta_id: UUID, *, usuario_id: UUID, rol: str) -> int:
-        validar_que_autoriza(rol)
-        p = await self._pendiente(propuesta_id)
-        async with self._uow:
-            numero = numero_de_version(p["clase"], await self._propuestas.autorizadas(p["concepto_clave"], p["clase"]))
-            await self._propuestas.decidir(propuesta_id, estado="autorizada", version=numero, decidio_id=usuario_id, decidio_rol=rol)
-            await self._uow.commit()
-        return numero
-
-    async def rechazar(self, propuesta_id: UUID, *, usuario_id: UUID, rol: str, motivo: str | None) -> None:
-        validar_que_autoriza(rol)
-        await self._pendiente(propuesta_id)
-        limpio = " ".join((motivo or "").split())[:300] or None
-        async with self._uow:
-            await self._propuestas.decidir(
-                propuesta_id, estado="rechazada", version=None, decidio_id=usuario_id, decidio_rol=rol, motivo=limpio
-            )
-            await self._uow.commit()
+        r = await self._flujo.proponer([p], usuario_id=usuario_id, rol=rol)
+        if r["omitidas"]:
+            raise ErrorDeElementoParametrico(f"{p['concepto_clave']} ya está propuesto.")
+        return r["creadas"][0]  # type: ignore[no-any-return]
 
     async def conciliacion(self, elemento_clave: str) -> dict[str, Any]:
         """El elemento contra la composición real de cada concepto del catálogo (auxiliares expandidos), con las versiones propuestas."""
@@ -161,7 +107,7 @@ class GestionarPropuestasDeEstructura:
             ]
         propuestas: list[dict[str, Any]] = []
         for clave in claves_de_concepto(e):
-            propuestas.extend(await self._propuestas.vigentes_del_concepto(clave))
+            propuestas.extend(await self._flujo.vigentes_del_concepto(clave))
         resultado = conciliar_con_catalogo(
             e.clave, composiciones, propuestas=propuestas, descripciones={k: v[1].descripcion for k, v in conocidos.items()}
         )

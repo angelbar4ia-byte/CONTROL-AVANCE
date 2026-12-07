@@ -32,12 +32,13 @@ import {
   useQuitarPartidaApiV1ActividadesActividadIdPartidaDelete,
   useSubirOBajarPartidaApiV1ActividadesActividadIdLugarPut,
 } from '@/api/generado/arbol/arbol';
-import { useCrearConceptoEnLaObraApiV1ObrasObraIdConceptosNuevosPost } from '@/api/generado/partes/partes';
+import { useProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost } from '@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos';
 import type { ActividadRespuesta } from '@/api/generado/modelo';
 import { useTrabajosDeObraApiV1ObrasObraIdTrabajosGet } from '@/api/generado/torre/torre';
 import type { TrabajoDeObraRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 import { descripcionCorta, reordenar } from './arbol';
+import { capituloSugerido } from './capituloSugerido';
 import { ArbolDeLaObra } from './ArbolDeLaObra';
 import { CambioDeUnidadDelConcepto } from './CambioDeUnidadDelConcepto';
 import { MatricesDeActividad } from './MatricesDeActividad';
@@ -92,8 +93,10 @@ function Alta({ etiqueta, texto, campos, onCrear, ocupado }: {
   );
 }
 
-function NuevaPartida({ obraId, etapaId, onCreada, onError }: {
+function NuevaPartida({ obraId, etapaId, capitulo, onCreada, onError }: {
   readonly obraId: string;
+  /** El capítulo del catálogo que se sugiere si el concepto nuevo se propone desde aquí. */
+  readonly capitulo?: string;
   readonly etapaId: string | null;
   readonly onCreada: (aviso: string) => void;
   readonly onError: (m: string) => void;
@@ -104,7 +107,7 @@ function NuevaPartida({ obraId, etapaId, onCreada, onError }: {
   const conceptos = useListarConceptosApiV1ConceptosGet(undefined, { query: { enabled: abierto, staleTime: 60_000 } });
   const unidades = useListarUnidadesApiV1UnidadesGet(undefined, { query: { enabled: abierto, staleTime: 60_000 } });
   const agregar = useAgregarPartidaApiV1ObrasObraIdPartidasPost<ErrorApi>();
-  const crearConcepto = useCrearConceptoEnLaObraApiV1ObrasObraIdConceptosNuevosPost<ErrorApi>();
+  const proponer = useProponerConceptoNuevoApiV1PropuestasDeEstructuraConceptosNuevosPost<ErrorApi>();
   const existente = useMemo(
     () => (conceptos.data ?? []).find((c) => c.clave.toLowerCase() === clave.trim().toLowerCase()),
     [conceptos.data, clave],
@@ -137,17 +140,16 @@ function NuevaPartida({ obraId, etapaId, onCreada, onError }: {
       onError(err instanceof Error ? err.message : 'No se pudo agregar la partida.');
     }
   }
-  async function crearNuevo(unidadId: string) {
-    if (!esNueva || descripcion.trim() === '' || unidadId === '') return;
+  async function crearNuevo(unidadClave: string) {
+    if (!esNueva || descripcion.trim() === '' || unidadClave === '') return;
     try {
-      const r = await crearConcepto.mutateAsync({
-        obraId,
-        data: { clave: clave.trim(), descripcion: descripcion.trim(), unidad_id: unidadId, etapa_id: etapaId ?? undefined },
+      await proponer.mutateAsync({
+        data: { descripcion: descripcion.trim(), unidad: unidadClave, clave_provisional: clave.trim(), prefijo: capitulo },
       });
-      onCreada(`Concepto ${r.clave} creado y agregado como partida.`);
+      onCreada(`Concepto ${clave.trim()} propuesto: Control de obra lo revisa y le da su clave definitiva. La partida se agrega cuando se autorice.`);
       cerrar();
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'No se pudo crear el concepto.');
+      onError(err instanceof Error ? err.message : 'No se pudo proponer el concepto.');
     }
   }
 
@@ -186,9 +188,9 @@ function NuevaPartida({ obraId, etapaId, onCreada, onError }: {
         <>
           <input aria-label="Descripción del concepto nuevo" placeholder="Descripción" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
           <select aria-label="Unidad del concepto nuevo" defaultValue="" onChange={(e) => void crearNuevo(e.target.value)}>
-            <option value="">Unidad: elige para crearlo…</option>
+            <option value="">Unidad: elige para proponerlo…</option>
             {(unidades.data ?? []).map((u) => (
-              <option key={u.id} value={u.id}>
+              <option key={u.id} value={u.clave}>
                 {u.clave} · {u.nombre}
               </option>
             ))}
@@ -627,7 +629,7 @@ export function PanelDelArbol({ obraId, actividades, onCambio, onError, medidaPo
                     onClick={() => setSeleccion({ tipo: 'etapa', id: e.id })}
                   >
                     <strong>{e.clave}</strong> {nombreEditable('etapa', e.id, e.descripcion)}
-                    <NuevaPartida obraId={obraId} etapaId={e.id} onCreada={onCambio} onError={onError} />
+                    <NuevaPartida obraId={obraId} etapaId={e.id} capitulo={capituloSugerido((partidasPorEtapa.get(e.id) ?? []).map((a) => a.concepto_clave), actividades.map((a) => a.concepto_clave))} onCreada={onCambio} onError={onError} />
                   </div>
                   <ul aria-label={`Partidas de ${e.clave}`}>{(partidasPorEtapa.get(e.id) ?? []).map(filaDePartida)}</ul>
                 </li>
@@ -638,7 +640,7 @@ export function PanelDelArbol({ obraId, actividades, onCambio, onError, medidaPo
         <li data-nivel="sin-etapa">
           <div className="arbol-edicion__titulo">
             <strong>Sin etapa</strong> <span className="text-mute">partidas sueltas</span>
-            <NuevaPartida obraId={obraId} etapaId={null} onCreada={onCambio} onError={onError} />
+            <NuevaPartida obraId={obraId} etapaId={null} capitulo={capituloSugerido((partidasPorEtapa.get(SIN_ETAPA) ?? []).map((a) => a.concepto_clave), actividades.map((a) => a.concepto_clave))} onCreada={onCambio} onError={onError} />
           </div>
           <ul aria-label="Partidas sin etapa">{(partidasPorEtapa.get(SIN_ETAPA) ?? []).map(filaDePartida)}</ul>
         </li>

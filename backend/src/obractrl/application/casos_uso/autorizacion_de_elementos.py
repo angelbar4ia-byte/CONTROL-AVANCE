@@ -2,13 +2,12 @@
 
 Lo que Costos propone queda pendiente y Control de obra lo autoriza o lo rechaza; cada autorización crea la versión siguiente del
 elemento o de su concepto, con quién propuso, quién autorizó y cuándo. Esta clase junta lo que decide: autorizar un elemento
-nuevo, un cambio propuesto, un concepto nuevo (que entra al catálogo **sin precio**: Costos lo asigna) o la actualización de un
-APU. Los cambios de Control de obra no pasan por aquí: se aplican al momento y quedan como versión.
+nuevo, un cambio propuesto, o la actualización de un
+APU. Un concepto nuevo NO se autoriza aquí: tiene un solo camino, la bandeja de autorización (flujo único de conceptos nuevos, fase 1.4). Los cambios de Control de obra no pasan por aquí: se aplican al momento y quedan como versión.
 """
 
 from __future__ import annotations
 
-from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -27,10 +26,6 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
 )
 
 __all__ = ["AutorizarElementos"]
-
-_UNIDAD_EN_LA_BASE = {"m²": "m2"}
-"""Cómo se llama en el catálogo de unidades la unidad con que el elemento cuenta un concepto."""
-
 
 class AutorizarElementos:
     def __init__(
@@ -138,40 +133,3 @@ class AutorizarElementos:
         async with self._uow:
             await self._versiones.decidir(revision_id, estado="rechazada", version=None, decidio_id=usuario_id, decidio_rol=rol, motivo=limpio)
             await self._uow.commit()
-
-    async def autorizar_concepto(self, elemento_id: UUID, fila_id: UUID, *, usuario_id: UUID, rol: str) -> int:
-        """Un concepto nuevo propuesto entra al catálogo **sin precio** (Costos lo asigna) y deja de ser pendiente: desde aquí cuenta
-        en el presupuesto. Queda como su versión 1."""
-        validar_que_autoriza(rol)
-        await self._elemento(elemento_id)
-        fila = await self._elementos.concepto_por_contexto(elemento_id, fila_id)
-        if fila is None:
-            raise ElementoParametricoNoEncontrado(f"El concepto {fila_id} no es de este elemento.")
-        if fila["estado"] != "propuesto" or fila["concepto_id"] is not None:
-            raise ErrorDeElementoParametrico(f"{fila['clave']} ya está autorizado.")
-        if await self._conceptos.obtener_por_clave(fila["clave"]) is not None:
-            raise ErrorDeElementoParametrico(f"{fila['clave']} ya está en el catálogo: enlázalo en lugar de autorizarlo como nuevo.")
-        unidad = await self._insumos.unidad_id(_UNIDAD_EN_LA_BASE.get(fila["unidad"], fila["unidad"]))
-        if unidad is None:
-            raise ErrorDeElementoParametrico(f"La unidad «{fila['unidad']}» no existe en el catálogo de unidades.")
-        raiz = await self._versiones.raiz_de(elemento_id)
-        async with self._uow:
-            concepto_id = await self._conceptos.crear(
-                {"tipo": "concepto", "clave": fila["clave"], "descripcion": fila["descripcion"], "unidad_id": unidad}
-            )
-            await self._elementos.autorizar_concepto(fila_id, concepto_id)
-            numero = siguiente_version(await self._versiones.autorizadas(raiz, fila_id))
-            await self._versiones.registrar(
-                elemento_id=elemento_id, raiz_id=raiz, fila_id=fila_id, clase="concepto", estado="autorizada", version=numero,
-                resumen=f"Concepto nuevo {fila['clave']} autorizado, sin precio: Costos define su APU y su destajo",
-                detalle={"clave": fila["clave"], "unidad": fila["unidad"]}, propuso_id=fila.get("autor_id"), propuso_rol=None,
-                decidio_id=usuario_id, decidio_rol=rol,
-            )
-            general = (
-                fila["nivel_min"] is None and fila["nivel_max"] is None and fila["ubicacion"] is None
-                and fila["alto_hasta_m"] in (None, Decimal(0))
-            )
-            if general and self._sincronizador is not None:
-                await self._sincronizador.de_las_obras_con(elemento_id)
-            await self._uow.commit()
-        return numero

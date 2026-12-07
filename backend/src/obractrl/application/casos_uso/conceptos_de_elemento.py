@@ -2,8 +2,8 @@
 
 Lee y escribe `elemento_concepto` (0112, ampliada en la 0128). Las reglas están en
 `domain.cuantificacion.conceptos_de_elemento`; aquí se arma la lectura por contexto y se guardan las altas. Quién puede
-escribir (Control de obra y Costos) lo decide la API. Un concepto NUEVO queda `propuesto`, sin precio: autorizarlo es de la
-fase de roles y versiones.
+escribir (Control de obra y Costos) lo decide la API. Un concepto NUEVO queda `propuesto`, sin precio, y se propone por el flujo único de conceptos
+nuevos (fase 1.4): Control de obra lo revisa en la bandeja y, al autorizarlo, lo da de alta en el catálogo con su clave definitiva y esta fila lo enlaza.
 """
 
 from __future__ import annotations
@@ -71,10 +71,18 @@ def _concepto(f: dict[str, Any]) -> ConceptoDeElemento:
 
 class GestionarConceptosDeElemento:
     def __init__(
-        self, *, elementos: Any, uow: UnidadDeTrabajo, sincronizador: Any | None = None, versiones: Any | None = None
+        self,
+        *,
+        elementos: Any,
+        uow: UnidadDeTrabajo,
+        sincronizador: Any | None = None,
+        versiones: Any | None = None,
+        flujo: Any | None = None,
     ) -> None:
         self._elementos = elementos
         self._uow = uow
+        # El flujo único de conceptos nuevos: un concepto que el catálogo no trae se PROPONE ahí (no hay otro camino).
+        self._flujo = flujo
         # El historial de versiones (0130): cada concepto del catálogo que se enlaza queda como su versión 1.
         self._versiones = versiones
         # Solo el concepto sin contexto ni escalón alimenta las tomas de las matrices (D-639); los demás esperan a la fase del Cuantificador.
@@ -158,6 +166,22 @@ class GestionarConceptosDeElemento:
         )
         validar_alta([_concepto(f) for f in await self._elementos.conceptos_por_contexto(cmd.elemento_id)], nuevo)
         async with self._uow:
+            if clave_propuesta is not None:
+                if self._flujo is None:
+                    raise ErrorDeElementoParametrico("Un concepto nuevo se propone por el flujo de conceptos nuevos, que aquí no está disponible.")
+                # La propuesta y la fila viajan en la misma transacción: o quedan las dos o ninguna.
+                await self._flujo.proponer(
+                    [
+                        {
+                            "elemento_clave": elemento.get("clave") or str(cmd.elemento_id),
+                            "concepto_clave": clave_propuesta,
+                            "clase": "concepto_nuevo",
+                            "resumen": f"Concepto nuevo {clave_propuesta} propuesto en el elemento {elemento.get('clave') or cmd.elemento_id}: {descripcion}",
+                            "detalle": {"descripcion": descripcion, "unidad": cmd.unidad, "toma": toma},
+                        }
+                    ],
+                    usuario_id=cmd.autor_id, rol=cmd.rol or "", confirmar=False, compartida_entre_elementos=True,
+                )
             fila_id: UUID = await self._elementos.agregar_concepto_por_contexto(
                 elemento_id=cmd.elemento_id, concepto_id=cmd.concepto_id, clave_propuesta=clave_propuesta, descripcion=descripcion,
                 unidad=cmd.unidad, toma=toma, nivel_min=contexto.nivel_min, nivel_max=contexto.nivel_max,

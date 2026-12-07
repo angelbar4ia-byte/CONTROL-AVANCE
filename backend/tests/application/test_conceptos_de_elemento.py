@@ -44,6 +44,19 @@ class _Sincronizador:
         self.llamadas.append(elemento_id)
 
 
+class _Flujo:
+    """El flujo único de conceptos nuevos: todo concepto propuesto en un elemento viaja por él, pendiente para Control de obra."""
+
+    def __init__(self) -> None:
+        self.propuestas: list[dict[str, Any]] = []
+        self.llamadas: list[dict[str, Any]] = []
+
+    async def proponer(self, propuestas: list[dict[str, Any]], **kw: Any) -> dict[str, Any]:
+        self.llamadas.append(kw)
+        self.propuestas.extend(propuestas)
+        return {"creadas": [uuid.uuid4() for _ in propuestas], "omitidas": []}
+
+
 class _Repo:
     def __init__(self) -> None:
         self.elemento = {"id": uuid.uuid4(), "tipo": "castillo", "parametros": {"alto": 2.6}}
@@ -88,21 +101,39 @@ def repo() -> _Repo:
 
 
 @pytest.fixture
-def caso(repo: _Repo) -> GestionarConceptosDeElemento:
-    return GestionarConceptosDeElemento(elementos=repo, uow=_Uow(), sincronizador=_Sincronizador())
+def flujo() -> _Flujo:
+    return _Flujo()
+
+
+@pytest.fixture
+def caso(repo: _Repo, flujo: _Flujo) -> GestionarConceptosDeElemento:
+    return GestionarConceptosDeElemento(elementos=repo, uow=_Uow(), sincronizador=_Sincronizador(), flujo=flujo)
 
 
 def _cmd(repo: _Repo, **kw: Any) -> ComandoAgregarConceptoDeElemento:
-    base: dict[str, Any] = {"elemento_id": repo.elemento["id"], "unidad": "pza", "toma": ACERO, "autor_id": AUTOR}
+    base: dict[str, Any] = {"elemento_id": repo.elemento["id"], "unidad": "pza", "toma": ACERO, "autor_id": AUTOR, "rol": "costos"}
     return ComandoAgregarConceptoDeElemento(**{**base, **kw})
 
 
-async def test_un_concepto_del_catalogo_queda_autorizado_y_uno_nuevo_propuesto(caso: GestionarConceptosDeElemento, repo: _Repo) -> None:
+async def test_un_concepto_del_catalogo_queda_autorizado_y_uno_nuevo_propuesto(
+    caso: GestionarConceptosDeElemento, repo: _Repo, flujo: _Flujo
+) -> None:
     cid = next(iter(repo.catalogo))
     await caso.agregar(_cmd(repo, concepto_id=cid, alto_hasta_m=Decimal("4.00")))
     await caso.agregar(_cmd(repo, clave_propuesta=" ej-410 ", descripcion=" Acero  hasta 8 m ", alto_hasta_m=Decimal("8")))
     assert [(f["clave"], f["estado"]) for f in repo.filas] == [("EST-10010", "autorizado"), ("EJ-410", "propuesto")]
     assert repo.filas[1]["descripcion"] == "Acero hasta 8 m"
+    # El concepto nuevo viaja por el flujo único (pendiente para Control de obra), en la misma transacción que la fila.
+    [propuesta] = flujo.propuestas
+    assert (propuesta["clase"], propuesta["concepto_clave"]) == ("concepto_nuevo", "EJ-410")
+    assert flujo.llamadas[0]["confirmar"] is False and flujo.llamadas[0]["rol"] == "costos"
+
+
+async def test_sin_el_flujo_un_concepto_nuevo_no_se_propone(repo: _Repo) -> None:
+    caso = GestionarConceptosDeElemento(elementos=repo, uow=_Uow(), sincronizador=_Sincronizador())
+    with pytest.raises(ErrorDeElementoParametrico, match="flujo de conceptos nuevos"):
+        await caso.agregar(_cmd(repo, clave_propuesta="EJ-410", descripcion="Acero"))
+    assert repo.filas == []
 
 
 async def test_la_lectura_elige_el_escalon_y_avisa_del_alto(caso: GestionarConceptosDeElemento, repo: _Repo) -> None:

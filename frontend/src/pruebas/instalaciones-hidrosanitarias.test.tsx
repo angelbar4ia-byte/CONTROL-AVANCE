@@ -221,7 +221,7 @@ describe('TarjetaInstalacionHidrosanitaria · recorrido', () => {
     expect(m.calcular).toHaveBeenCalledTimes(1);
   });
 
-  it('Costos propone los conceptos sin poder autorizar; Control de obra autoriza el pendiente', async () => {
+  it('Costos propone los conceptos sin poder autorizar; Control de obra lo ve pendiente en su bandeja', async () => {
     const { rerender } = render(<TarjetaInstalacionHidrosanitaria clave="REC-HID" rol="costos" />);
     expect(document.querySelector('[data-concepto-propuesto="EJ-870"]')).toHaveAttribute('data-estado-propuesta', 'sin_proponer');
     fireEvent.click(screen.getByRole('button', { name: 'Proponer los conceptos de tubería' }));
@@ -231,7 +231,9 @@ describe('TarjetaInstalacionHidrosanitaria · recorrido', () => {
     expect(document.querySelector('[data-concepto-propuesto="EJ-870"]')).toHaveAttribute('data-estado-propuesta', 'pendiente');
     expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
     rerender(<TarjetaInstalacionHidrosanitaria clave="REC-HID" rol="control_obra" />);
-    expect(screen.getByRole('button', { name: 'Autorizar' })).toBeInTheDocument();
+    // Autorizar es de la bandeja de Control de obra (flujo único): la tarjeta solo dice que está pendiente.
+    expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeInTheDocument();
   });
 
   it('la biblioteca abre la tarjeta de cada elemento de la instalación', () => {

@@ -15,7 +15,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    quitar_escala,
+    unidades_canonicas,
+)
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -260,7 +265,8 @@ async def test_el_concepto_del_compactado_se_propone_una_vez_y_solo_control_de_o
     assert (p["clase"], p["concepto_clave"], p["estado"], p["propuso_rol"], p["elemento_clave"]) == ("concepto_nuevo", "EJ-810", "pendiente", "costos", "REL-COMPACTADO")
     assert any("F7" in x for x in p["motivos"]) and p["destajo_por_definir"] is None
     assert (await costos.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).status_code == 403
-    assert (await control.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).json() == {"version": 1}
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{API}/propuestas-de-estructura/{p['id']}/autorizar")).json()["version"] == 1
     c = await _calculo(costos, z["id"])
     assert next(r for r in c["rellenos"] if r["tipo"] == "compactado")["conceptos"][0]["propuesta"]["estado"] == "autorizada"
     # El catálogo no cambia: ningún concepto nuevo se creó en `concepto`.

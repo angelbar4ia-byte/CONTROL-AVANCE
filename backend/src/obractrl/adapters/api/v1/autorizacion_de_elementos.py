@@ -199,19 +199,6 @@ async def autorizar_elemento(elemento_id: UUID, ctx: ContextoActual, caso_uso: A
 
 
 @router.post(
-    "/elementos-parametricos/{elemento_id}/conceptos-por-contexto/{fila_id}/autorizar",
-    response_model=VersionAutorizada,
-    summary="Autorizar un concepto nuevo del elemento: entra al catálogo sin precio y desde aquí cuenta en el presupuesto",
-    dependencies=[Depends(exigir_rol(*ROLES_QUE_AUTORIZAN))],
-    responses=_RESPUESTAS_DE_AUTORIZAR,
-)
-async def autorizar_concepto_del_elemento(
-    elemento_id: UUID, fila_id: UUID, ctx: ContextoActual, caso_uso: AutorizarElementosDep
-) -> VersionAutorizada:
-    return VersionAutorizada(version=await caso_uso.autorizar_concepto(elemento_id, fila_id, usuario_id=ctx.usuario_id, rol=ctx.rol))
-
-
-@router.post(
     "/revisiones-de-elementos/{revision_id}/autorizar",
     response_model=VersionAutorizada,
     summary="Autorizar la propuesta de Costos (un cambio del elemento o la actualización de un APU): se aplica y nace la versión",

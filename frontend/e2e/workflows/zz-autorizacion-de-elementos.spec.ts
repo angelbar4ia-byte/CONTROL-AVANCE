@@ -72,10 +72,15 @@ test.describe('Cuantificador · autorización de elementos', () => {
     await page.getByRole('tab', { name: /^Trazos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const fila = page.locator(`[data-concepto-por-contexto="${claveNueva}"]`);
-    await expect(fila).toContainText('No cuenta en el presupuesto hasta autorizarse');
-    await fila.getByRole('button', { name: 'Autorizar concepto' }).click();
-    await expect(fila.locator('[data-version-del-concepto]')).toHaveText('v1');
-    await expect(fila).toHaveAttribute('data-estado', 'autorizado');
+    await expect(fila).toContainText('Pendiente en la bandeja de autorización de Control de obra');
+    await expect(fila.getByRole('button', { name: 'Autorizar concepto' })).toHaveCount(0); // un solo camino: la bandeja
+    const bandeja = await llamarApi<{ id: string; concepto_clave: string }[]>(request, 'control', 'GET', '/propuestas-de-estructura/bandeja');
+    const delConcepto = bandeja.find((b) => b.concepto_clave === claveNueva)!;
+    await llamarApi(request, 'control', 'POST', `/propuestas-de-estructura/${delConcepto.id}/autorizar`, { prefijo: 'EST' });
+    await page.reload();
+    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('button', { name: `Ver ${clave}` }).click();
+    await expect(page.locator(`[data-concepto-por-contexto]`).first()).toHaveAttribute('data-estado', 'autorizado');
     expect(await llamarApi<unknown[]>(request, 'control', 'GET', `/elementos-parametricos/${elemento.id}/conceptos`)).toHaveLength(1);
   });
 });

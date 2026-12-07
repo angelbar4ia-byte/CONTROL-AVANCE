@@ -218,7 +218,7 @@ describe('TarjetaElementoEstructural', () => {
     await waitFor(() => expect(m.proponerColado).toHaveBeenCalledWith({ clave: 'T-1-15x25' }));
   });
 
-  it('con el colado ya propuesto muestra su estado y Control de obra lo autoriza; el residente no propone', async () => {
+  it('con el colado ya propuesto muestra su estado y Control de obra lo ve pendiente en su bandeja; el residente no propone', async () => {
     const propuesta = {
       id: 'c9', elemento_clave: 'T-1-15x25', concepto_clave: 'EJ-703', clase: 'concepto_nuevo', estado: 'pendiente', version: null, resumen: 'Concepto nuevo EJ-703',
       cambios: [], motivos: [], destajo_por_definir: null, propuso_nombre: 'Ana', propuso_rol: 'costos', propuesto_en: '2026-11-20T00:00:00Z',
@@ -233,8 +233,9 @@ describe('TarjetaElementoEstructural', () => {
     unmount();
     const otra = render(<TarjetaElementoEstructural clave="T-1-15x25" rol="control_obra" />);
     camino = await screen.findByRole('region', { name: 'Colado, cimbra y destajo' });
-    fireEvent.click(within(camino).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizarPropuesta).toHaveBeenCalledWith({ propuestaId: 'c9' }));
+    expect(within(camino).queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(within(camino).getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeInTheDocument();
+    expect(m.autorizarPropuesta).not.toHaveBeenCalled();
     otra.unmount();
     m.propuestas.current = [];
     render(<TarjetaElementoEstructural clave="T-1-15x25" rol="residente" />);
@@ -343,7 +344,7 @@ describe('TarjetaElementoEstructural', () => {
     const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
     expect(within(region).queryByRole('button', { name: 'Proponer las correcciones del catálogo' })).not.toBeInTheDocument();
     fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizarPropuesta).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    await waitFor(() => expect(m.autorizarPropuesta).toHaveBeenCalledWith({ propuestaId: 'p1', data: null }));
     unmount();
     render(<TarjetaElementoEstructural clave="T-1-15x25" rol="costos" />);
     const otra = await screen.findByRole('region', { name: 'Versiones propuestas' });

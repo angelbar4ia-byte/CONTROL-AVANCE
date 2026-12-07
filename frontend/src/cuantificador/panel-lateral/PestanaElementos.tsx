@@ -5,8 +5,9 @@ import { PanelDeBiblioteca } from '../elementos/PanelDeBiblioteca';
 interface Props {
   readonly elegido: string | null;
   readonly onElegir: (clave: string) => void;
+  readonly rol?: string | null;
 }
 
-export function PestanaElementos({ elegido, onElegir }: Props) {
-  return <PanelDeBiblioteca elegida={elegido} onElegir={onElegir} />;
+export function PestanaElementos({ elegido, onElegir, rol }: Props) {
+  return <PanelDeBiblioteca elegida={elegido} onElegir={onElegir} rol={rol} />;
 }

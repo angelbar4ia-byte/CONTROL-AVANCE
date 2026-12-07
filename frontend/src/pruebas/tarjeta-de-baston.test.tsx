@@ -227,7 +227,7 @@ describe('TarjetaBaston', () => {
     render(<TarjetaBaston clave="BA-1" />);
     const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
     fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1', data: null }));
   });
 
   it('E4: muestra la fórmula del alambre, no manda el factor sin tocar y lo manda editado', async () => {

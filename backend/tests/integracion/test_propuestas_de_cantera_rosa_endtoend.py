@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import httpx
 
+from tests.integracion.conftest import Escenario, unidades_canonicas
 from tests.integracion.test_propuestas_de_tabique_endtoend import (  # noqa: F401
     PROPUESTAS,
     control,
@@ -15,7 +16,9 @@ from tests.integracion.test_propuestas_de_tabique_endtoend import (  # noqa: F40
 RUTA = "/api/v1/biblioteca-de-elementos/sillar"
 
 
-async def test_costos_propone_el_concepto_de_la_cantera_y_control_de_obra_lo_autoriza(costos: httpx.AsyncClient, control: httpx.AsyncClient) -> None:  # noqa: F811
+async def test_costos_propone_el_concepto_de_la_cantera_y_control_de_obra_lo_autoriza(
+    costos: httpx.AsyncClient, control: httpx.AsyncClient, escenario: Escenario  # noqa: F811
+) -> None:  # noqa: F811
     r = await costos.post(f"{RUTA}/EJ-840/propuestas/concepto-nuevo")
     assert r.status_code == 201, r.text
     (creada,) = r.json()["creadas"]
@@ -23,7 +26,8 @@ async def test_costos_propone_el_concepto_de_la_cantera_y_control_de_obra_lo_aut
     assert (p["estado"], p["clase"], p["concepto_clave"], p["version"], p["propuso_rol"]) == ("pendiente", "concepto_nuevo", "EJ-840", None, "costos")
     assert p["destajo_por_definir"] is None
     assert (await costos.post(f"{PROPUESTAS}/{creada}/autorizar")).status_code == 403
-    assert (await control.post(f"{PROPUESTAS}/{creada}/autorizar")).json() == {"version": 1}
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{PROPUESTAS}/{creada}/autorizar")).json()["version"] == 1
     # Idempotente: con una propuesta vigente no se repite.
     assert (await costos.post(f"{RUTA}/EJ-840/propuestas/concepto-nuevo")).json() == {"creadas": [], "omitidas": ["EJ-840"]}
 

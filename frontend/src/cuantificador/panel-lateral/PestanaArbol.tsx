@@ -6,37 +6,25 @@ import type { ActividadRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
 import { AltaDeConcepto } from '../AltaDeConcepto';
+import { capituloSugerido } from '../capituloSugerido';
 import { PanelDelArbol } from '../PanelDelArbol';
-import type { MatrizActiva } from './pestanas';
 
 interface Props {
   readonly obraId: string;
   readonly actividades: readonly ActividadRespuesta[];
   readonly medidaPorActividad: ReadonlyMap<string, string | number | null | undefined>;
   readonly setAviso: (mensaje: string) => void;
-  readonly setMatrizActiva: (matriz: MatrizActiva | null) => void;
-  readonly setConceptoActivo: (actividadId: string) => void;
 }
 
-export function PestanaArbol({ obraId, actividades, medidaPorActividad, setAviso, setMatrizActiva, setConceptoActivo }: Props) {
+export function PestanaArbol({ obraId, actividades, medidaPorActividad, setAviso }: Props) {
   return (
     <>
       <div className="estacion__subencabezado">
         <span className="estacion__subtitulo">Conceptos de la obra</span>
         <AltaDeConcepto
-          obraId={obraId}
+          capitulo={capituloSugerido(actividades.map((a) => a.concepto_clave))}
           onError={(m) => setAviso(m)}
-          onCreado={(actividadId, claveNueva) => {
-            void queryClient.invalidateQueries({
-              queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: getActividadesDeObraApiV1ObrasObraIdActividadesGetQueryKey(obraId),
-            });
-            setMatrizActiva(null);
-            setConceptoActivo(actividadId);
-            setAviso(`Concepto ${claveNueva} creado: llega sin cantidad, se mide en el plano.`);
-          }}
+          onPropuesto={(descripcion) => setAviso(`Concepto «${descripcion}» propuesto: queda pendiente en la bandeja de Control de obra.`)}
         />
       </div>
       <PanelDelArbol

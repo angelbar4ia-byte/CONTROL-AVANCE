@@ -66,7 +66,7 @@ class GestionarPropuestasDeMuroDeConcreto(GestionarPropuestasDeLosa):
     async def listar(self, elemento_clave: str) -> list[dict[str, Any]]:
         if not elemento_de_muro_de_concreto(elemento_clave):
             raise ElementoParametricoNoEncontrado(f"No hay un elemento de muro de concreto «{elemento_clave}» en la biblioteca.")
-        return list(await self._propuestas.del_elemento(elemento_clave))
+        return list(await self._flujo.del_elemento(elemento_clave))
 
     async def proponer_conceptos_de_muro_de_concreto(self, elemento_clave: str, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Los dos conceptos nuevos (regla F7), con clave provisional, sin destajo ni precio: el concreto (EJ-850, m³) y el acero con cimbra (EJ-851, m²). Idempotente."""

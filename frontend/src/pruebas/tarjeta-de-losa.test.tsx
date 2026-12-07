@@ -170,7 +170,7 @@ describe('TarjetaLosa', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('El espesor de la losa no vale.');
   });
 
-  it('Costos propone el concepto de la losa y no autoriza; Control de obra autoriza la pendiente', async () => {
+  it('Costos propone el concepto de la losa y no autoriza; Control de obra la ve pendiente en su bandeja', async () => {
     const { unmount } = render(<TarjetaLosa clave="LOSA-MACIZA" rol="costos" />);
     const bloque = await screen.findByRole('region', { name: 'Concepto nuevo de la losa' });
     expect(bloque.querySelector('[data-concepto-propuesto="EJ-800"]')).toHaveAttribute('data-estado-propuesta', 'sin_proponer');
@@ -185,8 +185,9 @@ describe('TarjetaLosa', () => {
     costos.unmount();
     render(<TarjetaLosa clave="LOSA-MACIZA" rol="control_obra" />);
     const b2 = await screen.findByRole('region', { name: 'Concepto nuevo de la losa' });
-    fireEvent.click(within(b2).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    expect(within(b2).queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(within(b2).getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeInTheDocument();
+    expect(m.autorizar).not.toHaveBeenCalled();
   });
 
   it('la nervada pide la capa de compresión y la manda', async () => {

@@ -755,6 +755,26 @@ class RepositorioElementosParametricosSQL:
             text("update elemento_parametrico set estado_autorizacion = :s where id = :i"), {"s": estado, "i": str(elemento_id)}
         )
 
+    async def enlazar_filas_propuestas(self, clave_provisional: str, concepto_id: UUID) -> int:
+        """El concepto nuevo ya se dio de alta en el catálogo: todas las filas de elemento que lo proponían con esa clave provisional lo enlazan y dejan
+        de ser propuestas."""
+        r = await self._sesion.execute(
+            text(
+                "update elemento_concepto set concepto_id = :c, estado = 'autorizado', clave_propuesta = null "
+                "where concepto_id is null and upper(clave_propuesta) = upper(:k)"
+            ),
+            {"c": str(concepto_id), "k": clave_provisional},
+        )
+        return int(r.rowcount or 0)  # type: ignore[attr-defined]
+
+    async def quitar_filas_propuestas(self, clave_provisional: str) -> int:
+        """Control de obra rechazó el concepto nuevo: las filas de elemento que lo proponían se quitan (no quedan propuestas colgadas)."""
+        r = await self._sesion.execute(
+            text("delete from elemento_concepto where concepto_id is null and upper(clave_propuesta) = upper(:k)"),
+            {"k": clave_provisional},
+        )
+        return int(r.rowcount or 0)  # type: ignore[attr-defined]
+
     async def autorizar_concepto(self, fila_id: UUID, concepto_id: UUID) -> None:
         """El concepto nuevo ya existe en el catálogo: la fila lo enlaza y deja de ser una propuesta."""
         await self._sesion.execute(

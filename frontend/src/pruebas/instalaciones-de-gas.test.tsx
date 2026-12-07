@@ -213,7 +213,7 @@ describe('TarjetaInstalacionDeGas · recorrido', () => {
     expect(m.calcular).toHaveBeenCalledTimes(1);
   });
 
-  it('Costos propone el concepto sin poder autorizar; Control de obra autoriza el pendiente', async () => {
+  it('Costos propone el concepto sin poder autorizar; Control de obra lo ve pendiente en su bandeja', async () => {
     const { rerender } = render(<TarjetaInstalacionDeGas clave="REC-GAS" rol="costos" />);
     expect(document.querySelector('[data-concepto-propuesto="EJ-880"]')).toHaveAttribute('data-estado-propuesta', 'sin_proponer');
     fireEvent.click(screen.getByRole('button', { name: 'Proponer el concepto de tubería de gas' }));
@@ -223,7 +223,9 @@ describe('TarjetaInstalacionDeGas · recorrido', () => {
     expect(document.querySelector('[data-concepto-propuesto="EJ-880"]')).toHaveAttribute('data-estado-propuesta', 'pendiente');
     expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
     rerender(<TarjetaInstalacionDeGas clave="REC-GAS" rol="control_obra" />);
-    expect(screen.getByRole('button', { name: 'Autorizar' })).toBeInTheDocument();
+    // Autorizar es de la bandeja de Control de obra (flujo único): la tarjeta solo dice que está pendiente.
+    expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Pendiente en la bandeja de autorización de Control de obra/)).toBeInTheDocument();
   });
 
   it('la biblioteca abre la tarjeta de cada elemento de la instalación de gas', () => {

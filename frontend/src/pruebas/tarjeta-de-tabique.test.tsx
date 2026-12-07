@@ -225,7 +225,7 @@ describe('TarjetaMuroTabique', () => {
     render(<TarjetaMuroTabique clave="EST-02010" />);
     const region = await screen.findByRole('region', { name: 'Versiones propuestas' });
     fireEvent.click(within(region).getByRole('button', { name: 'Autorizar' }));
-    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1' }));
+    await waitFor(() => expect(m.autorizar).toHaveBeenCalledWith({ propuestaId: 'p1', data: null }));
   });
 
   it('un aparejo nuevo sale provisional, sin conciliación, y se propone como concepto nuevo', async () => {

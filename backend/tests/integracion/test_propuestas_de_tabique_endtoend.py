@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
 
 RUTA = "/api/v1/biblioteca-de-elementos/tabique"
 PROPUESTAS = "/api/v1/propuestas-de-estructura"
@@ -59,7 +59,9 @@ async def residente(contexto_residente: ContextoSesion) -> AsyncIterator[httpx.A
         yield c
 
 
-async def test_costos_propone_el_concepto_nuevo_y_control_de_obra_lo_autoriza(costos: httpx.AsyncClient, control: httpx.AsyncClient) -> None:
+async def test_costos_propone_el_concepto_nuevo_y_control_de_obra_lo_autoriza(
+    costos: httpx.AsyncClient, control: httpx.AsyncClient, escenario: Escenario
+) -> None:
     r = await costos.post(f"{RUTA}/EST-02030/propuestas/concepto-nuevo")
     assert r.status_code == 201, r.text
     (creada,) = r.json()["creadas"]
@@ -68,9 +70,11 @@ async def test_costos_propone_el_concepto_nuevo_y_control_de_obra_lo_autoriza(co
     assert p["propuso_rol"] == "costos" and p["destajo_por_definir"] is None
     # Costos no autoriza; Control de obra sí, y nace la versión 1.
     assert (await costos.post(f"{PROPUESTAS}/{creada}/autorizar")).status_code == 403
-    assert (await control.post(f"{PROPUESTAS}/{creada}/autorizar")).json() == {"version": 1}
+    await unidades_canonicas(escenario.org_id)
+    a = (await control.post(f"{PROPUESTAS}/{creada}/autorizar")).json()
+    assert a["version"] == 1 and a["clave_definitiva"] == "EST-00001"  # la siguiente libre del capítulo EST, no la clave con que se propuso
     (p,) = (await control.get(f"{RUTA}/EST-02030/propuestas")).json()
-    assert p["estado"] == "autorizada" and p["version"] == 1
+    assert p["estado"] == "autorizada" and p["version"] == 1 and p["clave_definitiva"] == "EST-00001"
 
 
 async def test_proponer_dos_veces_no_duplica_y_el_que_ya_esta_en_el_catalogo_no_lleva_concepto_nuevo(costos: httpx.AsyncClient) -> None:
@@ -81,7 +85,9 @@ async def test_proponer_dos_veces_no_duplica_y_el_que_ya_esta_en_el_catalogo_no_
     assert (await costos.post(f"{RUTA}/EST-99999/propuestas/concepto-nuevo")).status_code == 404
 
 
-async def test_confirmar_el_calculo_del_21_propone_una_version_con_el_antes_y_el_despues(costos: httpx.AsyncClient, control: httpx.AsyncClient) -> None:
+async def test_confirmar_el_calculo_del_21_propone_una_version_con_el_antes_y_el_despues(
+    costos: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
     r = await costos.post(f"{RUTA}/EST-02020/propuestas/actualizar-apu", json={})
     assert r.status_code == 201, r.text
     (creada,) = r.json()["creadas"]
@@ -89,7 +95,7 @@ async def test_confirmar_el_calculo_del_21_propone_una_version_con_el_antes_y_el
     assert p["clase"] == "version_de_concepto" and p["concepto_clave"] == "EST-02020"
     cambios = {c["insumo"]: c for c in p["cambios"]}
     assert cambios["PET-00001"]["antes"] == 86.0 and cambios["PET-00001"]["despues"] == pytest.approx(75.0)
-    assert (await control.post(f"{PROPUESTAS}/{creada}/autorizar")).json() == {"version": 2}  # el catálogo ya vale como versión 1
+    assert (await control.post(f"{PROPUESTAS}/{creada}/autorizar")).json()["version"] == 2  # el catálogo ya vale como versión 1
 
 
 async def test_el_14_cm_coincide_con_el_catalogo_y_no_hay_nada_que_proponer(costos: httpx.AsyncClient) -> None:
@@ -97,13 +103,17 @@ async def test_el_14_cm_coincide_con_el_catalogo_y_no_hay_nada_que_proponer(cost
     assert r.status_code == 201 and r.json() == {"creadas": [], "omitidas": []}
 
 
-async def test_lo_que_propone_control_de_obra_nace_autorizado_y_el_residente_no_propone(control: httpx.AsyncClient, residente: httpx.AsyncClient) -> None:
+async def test_lo_que_propone_control_de_obra_tambien_espera_su_autorizacion_y_el_residente_no_propone(
+    control: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario
+) -> None:
     assert (await residente.post(f"{RUTA}/EST-02005/propuestas/concepto-nuevo")).status_code == 403
     assert (await control.post(f"{RUTA}/EST-02005/propuestas/concepto-nuevo")).status_code == 201
     (p,) = (await control.get(f"{RUTA}/EST-02005/propuestas")).json()
-    assert p["estado"] == "autorizada" and p["version"] == 1
+    assert p["estado"] == "pendiente" and p["version"] is None
     # La lista general de pendientes (3A) también trae lo de tabique.
-    assert all(x["elemento_clave"] != "EST-02005" for x in (await control.get(f"{PROPUESTAS}/pendientes")).json())
+    assert any(x["elemento_clave"] == "EST-02005" for x in (await control.get(f"{PROPUESTAS}/pendientes")).json())
+    await unidades_canonicas(escenario.org_id)
+    assert (await control.post(f"{PROPUESTAS}/{p['id']}/autorizar")).json()["version"] == 1
 
 
 async def test_las_correcciones_de_fabrica_se_proponen_una_vez_y_solo_control_de_obra_autoriza(costos: httpx.AsyncClient, control: httpx.AsyncClient) -> None:
@@ -113,5 +123,5 @@ async def test_las_correcciones_de_fabrica_se_proponen_una_vez_y_solo_control_de
         assert (await costos.post(f"{RUTA}/{clave}/propuestas/correcciones")).json()["omitidas"] == [concepto]
     (texto,) = (await costos.get(f"{RUTA}/AUX-04010/propuestas")).json()
     assert texto["estado"] == "pendiente" and "1:4" in texto["resumen"] and texto["cambios"] == []
-    assert (await control.post(f"{PROPUESTAS}/{texto['id']}/autorizar")).json() == {"version": 2}
+    assert (await control.post(f"{PROPUESTAS}/{texto['id']}/autorizar")).json()["version"] == 2
     assert (await costos.post(f"{RUTA}/EST-02010/propuestas/correcciones")).json() == {"creadas": [], "omitidas": []}

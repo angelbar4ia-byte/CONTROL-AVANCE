@@ -78,6 +78,12 @@ insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id) v
   (:org_id, 'concepto', 'E2E-PLA', 'Plantilla de concreto', :'unidad_m2', :'fam_obra'),
   (:org_id, 'concepto', 'E2E-CIM', 'Cimiento de mampostería', :'unidad_m2', :'fam_obra');
 
+-- Los capítulos del catálogo (fase 1.4): un concepto nuevo se da de alta con la siguiente clave libre del prefijo de su capítulo, y los prefijos salen SOLO
+-- del catálogo. Un ancla `PREFIJO-00000` por capítulo que usan los E2E (la primera clave que se da de alta es la `PREFIJO-00001`).
+insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id)
+select :org_id, 'concepto', p || '-00000', 'Ancla del capítulo ' || p, :'unidad_m2', :'fam_obra'
+from unnest(array['ACA','ALB','AUX','BAP','CIM','EST','IEC','IGAS','IHD','ISN','MCT']) as p;
+
 insert into cpu (org_id, concepto_id, version, precio_unitario, precio_destajo, vigente)
 select :org_id, c.id, 1,
        case c.clave when 'E2E-EXC' then 120 when 'E2E-PLA' then 200 else 450 end,

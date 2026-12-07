@@ -5,7 +5,9 @@
 --   1. Una organización ve y crea propuestas de SUS conceptos.
 --   2. Otra organización no las ve, no las cambia y no puede crear una a nombre de la primera.
 --   3. Un solo número de versión por concepto y clase, y una sola propuesta pendiente por concepto y clase.
--- (Quién propone y quién autoriza lo decide la API; la base garantiza el alcance por organización.)
+--   4. (Fase 1.4, migración 0163) SOLO Control de obra decide: Costos propone (siempre pendiente) pero no autoriza ni rechaza ni borra, y nadie más propone;
+--      una propuesta no nace ya autorizada; un concepto nuevo autorizado lleva su clave definitiva y nunca es EJ; una sola propuesta vigente por clave
+--      provisional y una sola clave definitiva por organización.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_propuesta_de_estructura.sql
 -- ============================================================
 
@@ -42,7 +44,7 @@ $$;
 
 set local role obractrl_api;
 
--- 1 · Costos propone y Control de obra decide
+-- 1 · Costos propone (pendiente) y Control de obra decide
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos');
 insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen, propuso_id, propuso_rol) values
   ('11111111-1111-1111-1111-111111111111', 'EST-02170', 'EST-10071', 'version_de_concepto',
@@ -72,16 +74,16 @@ end $$;
 
 -- 3 · Un solo número de versión y una sola propuesta pendiente por concepto y clase
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000003', 'control_obra');
+insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
+  ('11111111-1111-1111-1111-111111111111', 'EST-02170', 'EST-10071', 'version_de_concepto', 'otra propuesta');
 do $$
 begin
-  insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, estado, version, resumen) values
-    ('11111111-1111-1111-1111-111111111111', 'EST-02170', 'EST-10071', 'version_de_concepto', 'autorizada', 2, 'repetida');
+  update propuesta_de_estructura set estado = 'autorizada', version = 2, decidio_id = 'aaaaaaaa-0000-0000-0000-000000000003',
+    decidio_rol = 'control_obra', decidido_en = now() where resumen = 'otra propuesta';
   raise exception 'FALLA [la versión 2 se repitió]';
 exception when unique_violation then
   raise notice 'OK  [no se repite el número de versión]';
 end $$;
-insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
-  ('11111111-1111-1111-1111-111111111111', 'EST-02170', 'EST-10071', 'version_de_concepto', 'otra propuesta');
 do $$
 begin
   insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
@@ -89,6 +91,97 @@ begin
   raise exception 'FALLA [dos propuestas pendientes del mismo concepto]';
 exception when unique_violation then
   raise notice 'OK  [una sola propuesta pendiente por concepto y clase]';
+end $$;
+
+-- 4 · Solo Control de obra decide (fase 1.4)
+-- 4a · Costos no autoriza, no rechaza y no borra: la base no le deja cambiar la fila (0 filas afectadas, sin error).
+insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen, detalle, prefijo, propuso_id, propuso_rol) values
+  ('11111111-1111-1111-1111-111111111111', 'LOSA-MACIZA', 'EJ-800', 'concepto_nuevo', 'Concepto nuevo EJ-800',
+   '{"descripcion": "Losa maciza", "unidad": "m2"}', 'EST', 'aaaaaaaa-0000-0000-0000-000000000003', 'control_obra');
+select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos');
+update propuesta_de_estructura set estado = 'rechazada', decidio_id = 'aaaaaaaa-0000-0000-0000-000000000001', decidio_rol = 'costos', decidido_en = now()
+ where concepto_clave = 'EJ-800';
+select pg_temp.esperar('Costos no rechaza', count(*), 1) from propuesta_de_estructura where concepto_clave = 'EJ-800' and estado = 'pendiente';
+update propuesta_de_estructura set estado = 'autorizada', version = 1, clave_definitiva = 'EST-00001', decidio_id = 'aaaaaaaa-0000-0000-0000-000000000001',
+  decidio_rol = 'costos', decidido_en = now() where concepto_clave = 'EJ-800';
+select pg_temp.esperar('Costos no autoriza', count(*), 1) from propuesta_de_estructura where concepto_clave = 'EJ-800' and estado = 'pendiente';
+delete from propuesta_de_estructura where concepto_clave = 'EJ-800';
+select pg_temp.esperar('Costos no borra', count(*), 1) from propuesta_de_estructura where concepto_clave = 'EJ-800';
+
+-- 4b · Nadie propone ya decidida: ni Costos ni Control de obra insertan una propuesta autorizada o con clave definitiva.
+do $$
+begin
+  insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, estado, version, clave_definitiva, resumen) values
+    ('11111111-1111-1111-1111-111111111111', 'LOSA-NERVADA', 'EJ-801', 'concepto_nuevo', 'autorizada', 1, 'EST-00002', 'colada');
+  raise exception 'FALLA [Costos insertó una propuesta ya autorizada]';
+exception when insufficient_privilege then
+  raise notice 'OK  [Costos no propone ya autorizada]';
+end $$;
+select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000003', 'control_obra');
+do $$
+begin
+  insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, estado, version, clave_definitiva, resumen) values
+    ('11111111-1111-1111-1111-111111111111', 'LOSA-NERVADA', 'EJ-801', 'concepto_nuevo', 'autorizada', 1, 'EST-00002', 'colada');
+  raise exception 'FALLA [Control de obra insertó una propuesta ya autorizada]';
+exception when insufficient_privilege then
+  raise notice 'OK  [Control de obra tampoco propone ya autorizada]';
+end $$;
+
+-- 4c · Otros roles no proponen.
+insert into usuario (id, org_id, nombre, email, rol) values
+  ('aaaaaaaa-0000-0000-0000-000000000009', '11111111-1111-1111-1111-111111111111', 'Res', 'pe-res@alfa.mx', 'residente');
+select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000009', 'residente');
+do $$
+begin
+  insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
+    ('11111111-1111-1111-1111-111111111111', 'LOSA-NERVADA', 'EJ-801', 'concepto_nuevo', 'del residente');
+  raise exception 'FALLA [un residente propuso]';
+exception when insufficient_privilege then
+  raise notice 'OK  [solo Costos y Control de obra proponen]';
+end $$;
+select pg_temp.esperar('El residente ve la bandeja', count(*), 3) from propuesta_de_estructura;
+
+-- 4d · Control de obra autoriza un concepto nuevo con su clave definitiva; una clave EJ no es definitiva; un concepto nuevo autorizado la lleva siempre.
+select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000003', 'control_obra');
+do $$
+begin
+  update propuesta_de_estructura set estado = 'autorizada', version = 1, clave_definitiva = 'EJ-900', decidio_id = 'aaaaaaaa-0000-0000-0000-000000000003',
+    decidio_rol = 'control_obra', decidido_en = now() where concepto_clave = 'EJ-800';
+  raise exception 'FALLA [la clave definitiva era EJ]';
+exception when check_violation then
+  raise notice 'OK  [la clave definitiva nunca es EJ]';
+end $$;
+do $$
+begin
+  update propuesta_de_estructura set estado = 'autorizada', version = 1, decidio_id = 'aaaaaaaa-0000-0000-0000-000000000003',
+    decidio_rol = 'control_obra', decidido_en = now() where concepto_clave = 'EJ-800';
+  raise exception 'FALLA [un concepto nuevo se autorizó sin clave definitiva]';
+exception when check_violation then
+  raise notice 'OK  [un concepto nuevo autorizado lleva su clave definitiva]';
+end $$;
+update propuesta_de_estructura set estado = 'autorizada', version = 1, clave_definitiva = 'EST-00001', decidio_id = 'aaaaaaaa-0000-0000-0000-000000000003',
+  decidio_rol = 'control_obra', decidido_en = now() where concepto_clave = 'EJ-800';
+select pg_temp.esperar('Control de obra autoriza con su clave definitiva', count(*), 1)
+  from propuesta_de_estructura where concepto_clave = 'EJ-800' and estado = 'autorizada' and clave_definitiva = 'EST-00001';
+
+-- 4e · Una sola clave definitiva por organización y una sola propuesta vigente por clave provisional.
+insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen, detalle) values
+  ('11111111-1111-1111-1111-111111111111', 'LOSA-NERVADA', 'EJ-801', 'concepto_nuevo', 'Concepto nuevo EJ-801', '{"descripcion": "Losa nervada", "unidad": "m2"}');
+do $$
+begin
+  update propuesta_de_estructura set estado = 'autorizada', version = 1, clave_definitiva = 'est-00001', decidio_id = 'aaaaaaaa-0000-0000-0000-000000000003',
+    decidio_rol = 'control_obra', decidido_en = now() where concepto_clave = 'EJ-801';
+  raise exception 'FALLA [dos conceptos con la misma clave definitiva]';
+exception when unique_violation then
+  raise notice 'OK  [una sola clave definitiva por organización]';
+end $$;
+do $$
+begin
+  insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
+    ('11111111-1111-1111-1111-111111111111', 'OTRO', 'ej-800', 'concepto_nuevo', 'repetida');
+  raise exception 'FALLA [dos propuestas vigentes de la misma clave provisional]';
+exception when unique_violation then
+  raise notice 'OK  [una sola propuesta vigente por clave provisional]';
 end $$;
 
 rollback;
