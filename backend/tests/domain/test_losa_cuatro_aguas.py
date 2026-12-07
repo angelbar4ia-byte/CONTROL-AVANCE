@@ -57,7 +57,7 @@ def test_un_rectangulo_da_la_cubierta_clasica_con_cumbrera_mas_corta_que_la_losa
     inc = _inc(datos)
     assert inc.altura_maxima_m == pytest.approx(4.5) and inc.altura_minima_m == 3.0
     assert inc.largo_de_cumbrera_m == pytest.approx(4.0)  # 10 − 6, y la losa mide 10
-    assert sorted(inc.extremos_de_cumbrera) == pytest.approx([(3.0, 3.0), (7.0, 3.0)])
+    assert [c for p in sorted(inc.extremos_de_cumbrera) for c in p] == pytest.approx([3.0, 3.0, 7.0, 3.0])
     formas = sorted((f.forma, round(f.area_en_planta_m2, 6)) for f in inc.faldones)
     assert formas == [("trapezoidal", 21.0), ("trapezoidal", 21.0), ("triangular", 9.0), ("triangular", 9.0)]
 
