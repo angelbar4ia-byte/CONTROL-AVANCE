@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Fase 2.1 · «Trazar muro»: la red de muros por nodos. Con la herramienta, cada clic agrega un nodo y un tramo con el muro activo (grosor del panel);
@@ -6,15 +6,12 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  * Se comprueba la red que guarda el servidor, no los pixeles.
  */
 
-const ROLES_ZZ = ['control'] as const;
-
 interface Red {
   nodos: { id: string; x: number; y: number; tipo: string; n_tramos: number }[];
   tramos: { trazo_id: string; nodo_ini_id: string; nodo_fin_id: string; grosor_m: string; recorte_ini_m: string; recorte_fin_m: string }[];
 }
 
 test.describe('Cuantificador · trazar muro (red de nodos)', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(120_000);
 
   test('una L, una T enganchada a un nodo y un nodo movido con todos sus tramos', async ({ page, request }) => {
