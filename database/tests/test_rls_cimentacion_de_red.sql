@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · Cimentación como red por nodos (migración 0171)
+-- ObraCtrl · Cimentación como red por nodos (migración 0172)
 --
 -- Lo que se prueba:
 --   1. Control de obra tipa los tramos de cimentación; quien solo traza (Residente) los lee y NO puede tipar, cambiar ni borrar.

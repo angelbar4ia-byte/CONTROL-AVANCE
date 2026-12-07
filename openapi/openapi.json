@@ -22948,6 +22948,184 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/cimentacion": {
+      "get": {
+        "tags": [
+          "cimentación en red"
+        ],
+        "summary": "La red de cimentación de una hoja: tramos con su tipo, su concepto y las cotas del nivel 0",
+        "operationId": "ver_cimentacion_api_v1_planos__plano_id__cimentacion_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CimentacionRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano o el tramo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/cimentacion/copiar-planta-baja": {
+      "post": {
+        "tags": [
+          "cimentación en red"
+        ],
+        "summary": "Copiar la red de planta baja a la cimentación",
+        "description": "Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como cimiento de mampostería, con el grosor del muro). Solo con la\nhoja de cimentación vacía. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra.",
+        "operationId": "copiar_planta_baja_api_v1_planos__plano_id__cimentacion_copiar_planta_baja_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopiarRedPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopiaDeRedRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano o el tramo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La hoja no es del nivel de cimentación, o el tipo o la copia no caben."
+          },
+          "403": {
+            "description": "Solo Control de obra: es una decisión de estructura."
+          }
+        }
+      }
+    },
+    "/api/v1/cimentacion/tramos/{trazo_id}/tipo": {
+      "put": {
+        "tags": [
+          "cimentación en red"
+        ],
+        "summary": "Fijar el tipo de un tramo de cimentación",
+        "description": "El tipo dice de qué elemento sale el concepto del tramo. No escribe cantidades: las escribe la función de aportes desde los elementos que cuelgan del trazo.",
+        "operationId": "fijar_tipo_api_v1_cimentacion_tramos__trazo_id__tipo_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipoDeTramoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipoDeTramoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano o el tramo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La hoja no es del nivel de cimentación, o el tipo o la copia no caben."
+          },
+          "403": {
+            "description": "Solo Control de obra: es una decisión de estructura."
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/castillos": {
       "get": {
         "tags": [
@@ -39809,6 +39987,64 @@
         ],
         "title": "CimbraDeLaReceta"
       },
+      "CimentacionRespuesta": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "es_cimentacion": {
+            "type": "boolean",
+            "title": "Es Cimentacion",
+            "description": "Falso si la hoja no está asignada al nivel de cimentación."
+          },
+          "nivel_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel De Obra Id"
+          },
+          "verticales": {
+            "$ref": "#/components/schemas/VerticalesDeCimentacion"
+          },
+          "nodos": {
+            "items": {
+              "$ref": "#/components/schemas/NodoDeLaRed"
+            },
+            "type": "array",
+            "title": "Nodos"
+          },
+          "tramos": {
+            "items": {
+              "$ref": "#/components/schemas/TramoDeCimentacion"
+            },
+            "type": "array",
+            "title": "Tramos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "version_plano",
+          "es_cimentacion",
+          "nivel_de_obra_id",
+          "verticales",
+          "nodos",
+          "tramos"
+        ],
+        "title": "CimentacionRespuesta"
+      },
       "CimientoCalculado": {
         "properties": {
           "clave": {
@@ -43242,6 +43478,39 @@
         ],
         "title": "ConceptoDelTabique"
       },
+      "ConceptoDelTipo": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad",
+          "estado",
+          "provisional"
+        ],
+        "title": "ConceptoDelTipo"
+      },
       "ConceptoElegido": {
         "properties": {
           "clave": {
@@ -45779,6 +46048,55 @@
         ],
         "title": "ConversionPeticion",
         "description": "Cómo cuenta un trazo para su concepto (D-633). Los parámetros que no aplican al modo se ignoran."
+      },
+      "CopiaDeRedRespuesta": {
+        "properties": {
+          "nodos": {
+            "type": "integer",
+            "title": "Nodos"
+          },
+          "tramos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tramos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodos",
+          "tramos"
+        ],
+        "title": "CopiaDeRedRespuesta"
+      },
+      "CopiarRedPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "origen_plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Origen Plano Id",
+            "description": "La hoja de planta baja de la que se copia la red."
+          },
+          "origen_version": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Origen Version",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "origen_plano_id"
+        ],
+        "title": "CopiarRedPeticion"
       },
       "CorreccionDeFabrica": {
         "properties": {
@@ -68796,6 +69114,7 @@
             "enum": [
               "explicita",
               "punto_de_nivel",
+              "nivel_de_cimentacion",
               "sin_cota"
             ],
             "title": "Desplante"
@@ -68823,6 +69142,7 @@
             "enum": [
               "explicita",
               "punto_de_nivel",
+              "nivel_de_cimentacion",
               "sin_cota"
             ],
             "title": "Desplante"
@@ -80538,6 +80858,87 @@
         ],
         "title": "TipoDeSardinel"
       },
+      "TipoDeTramoPeticion": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimiento_mamposteria",
+              "zapata_corrida",
+              "cadena_desplante",
+              "contratrabe",
+              "muro_concreto"
+            ],
+            "title": "Tipo"
+          },
+          "elemento_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Clave",
+            "description": "Solo la contratrabe la elige (CT1-15x25…); los demás tipos usan el elemento de su tipo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "title": "TipoDeTramoPeticion"
+      },
+      "TipoDeTramoRespuesta": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimiento_mamposteria",
+              "zapata_corrida",
+              "cadena_desplante",
+              "contratrabe",
+              "muro_concreto"
+            ],
+            "title": "Tipo"
+          },
+          "elemento_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Clave"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDelTipo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "tipo",
+          "elemento_clave",
+          "concepto"
+        ],
+        "title": "TipoDeTramoRespuesta"
+      },
       "TipoElectricoDeLaFicha": {
         "properties": {
           "clave": {
@@ -81454,6 +81855,119 @@
           "origen_de_altura"
         ],
         "title": "TramoDeAlturaDelMuro"
+      },
+      "TramoDeCimentacion": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "El id del trazo, estable: de él cuelgan los vanos, los enlaces y, después, los castillos."
+          },
+          "nodo_ini_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Ini Id"
+          },
+          "nodo_fin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Fin Id"
+          },
+          "grosor_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Grosor M"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden"
+          },
+          "largo_m": {
+            "type": "number",
+            "title": "Largo M",
+            "description": "De nodo a nodo (a ejes)."
+          },
+          "recorte_ini_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Recorte Ini M"
+          },
+          "recorte_fin_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Recorte Fin M"
+          },
+          "largo_medido_m": {
+            "type": "number",
+            "title": "Largo Medido M",
+            "description": "Lo que cuenta la cantidad: de nodo a nodo menos lo que recorta en sus dos extremos."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cimiento_mamposteria",
+                  "zapata_corrida",
+                  "cadena_desplante",
+                  "contratrabe",
+                  "muro_concreto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "Sin tipo = un tramo trazado a mano que aún no se tipó."
+          },
+          "elemento_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Clave"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDelTipo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El concepto con que se paga, tomado del elemento del tipo."
+          },
+          "elementos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Elementos",
+            "description": "Qué elementos de zona (cimiento, zapata_corrida, muro_concreto, contratrabe) cuelgan ya del tramo y escriben su cantidad."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "nodo_ini_id",
+          "nodo_fin_id",
+          "grosor_m",
+          "orden",
+          "largo_m",
+          "recorte_ini_m",
+          "recorte_fin_m",
+          "largo_medido_m",
+          "tipo",
+          "elementos"
+        ],
+        "title": "TramoDeCimentacion"
       },
       "TramoDeConversion": {
         "properties": {
@@ -85539,6 +86053,46 @@
           "hay_version_nueva"
         ],
         "title": "VersionVigenteRespuesta"
+      },
+      "VerticalesDeCimentacion": {
+        "properties": {
+          "cota_desplante_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Desplante M",
+            "description": "La cota de desplante del nivel 0 (la de sus cotas); sin ella el elemento lleva la suya o un punto de nivel."
+          },
+          "cota_piso_planta_baja_m": {
+            "type": "number",
+            "title": "Cota Piso Planta Baja M",
+            "description": "El piso terminado de planta baja (0 por la convención de cotas)."
+          },
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura M",
+            "description": "De la cota de desplante a la corona por omisión (el arranque de la cadena de desplante bajo el piso de planta baja)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "cota_desplante_m",
+          "cota_piso_planta_baja_m",
+          "altura_m"
+        ],
+        "title": "VerticalesDeCimentacion"
       },
       "VistaDeLaSemilla": {
         "properties": {

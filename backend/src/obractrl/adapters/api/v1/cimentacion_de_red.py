@@ -1,4 +1,4 @@
-"""Endpoints de la cimentación como red por nodos (fase 2.5 del reordenamiento del Cuantificador; migración 0171, D-659 §10 y §11).
+"""Endpoints de la cimentación como red por nodos (fase 2.5 del reordenamiento del Cuantificador; migración 0172, D-659 §10 y §11).
 
 La cimentación es la red de muros del nivel 0: sus tramos se trazan con `POST /planos/{id}/red-de-muros/tramos` sobre la hoja de cimentación (con el ancho como grosor) y se mueven con los
 mismos endpoints de nodos. Aquí viven solo lo propio: ver la red con el tipo y el concepto de cada tramo, copiar la red de planta baja y fijar el tipo de un tramo. Controladores delgados: las

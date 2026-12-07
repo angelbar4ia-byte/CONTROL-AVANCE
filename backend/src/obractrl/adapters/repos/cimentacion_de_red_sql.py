@@ -1,4 +1,4 @@
-"""SQL de la cimentación como red por nodos (migración 0171). RLS por organización y obra visible."""
+"""SQL de la cimentación como red por nodos (migración 0172). RLS por organización y obra visible."""
 
 from __future__ import annotations
 

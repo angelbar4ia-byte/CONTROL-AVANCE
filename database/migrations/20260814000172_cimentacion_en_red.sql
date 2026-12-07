@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0171 · Cimentación como red por nodos en su nivel (fase 2.5 del reordenamiento del Cuantificador, D-659 §10 y §11)
+-- ObraCtrl · 0172 · Cimentación como red por nodos en su nivel (fase 2.5 del reordenamiento del Cuantificador, D-659 §10 y §11)
 --
 -- La cimentación (nivel de obra de tipo `cimentacion`, número 0) se traza igual que los muros: una RED de tramos de dos vértices con nodos compartidos, en la hoja que pertenece a
 -- ese nivel. NO hay tablas de red nuevas: se reutilizan `muro_nodo` y `muro_tramo` (0165) —un tramo de cimentación es un tramo cuyo plano es del nivel 0—, así que el recorte a ejes
@@ -32,7 +32,7 @@ create index if not exists ix_cimentacion_tramo_nivel on cimentacion_tramo (obra
 drop trigger if exists trg_cimentacion_tramo_touch on cimentacion_tramo;
 select app.attach_touch('cimentacion_tramo');
 comment on table cimentacion_tramo is
-  'El tipo de un tramo de la red de cimentación (cimiento de mampostería, zapata corrida, cadena de desplante, contratrabe, muro de concreto) y la clave del elemento del que sale su concepto; no escribe cantidades (0171).';
+  'El tipo de un tramo de la red de cimentación (cimiento de mampostería, zapata corrida, cadena de desplante, contratrabe, muro de concreto) y la clave del elemento del que sale su concepto; no escribe cantidades (0172).';
 
 -- El tramo debe estar en una hoja del nivel de cimentación que dice la fila. SECURITY DEFINER: la comprobación ve la hoja sin importar el rol.
 create or replace function app.cimentacion_tramo_en_su_nivel() returns trigger
