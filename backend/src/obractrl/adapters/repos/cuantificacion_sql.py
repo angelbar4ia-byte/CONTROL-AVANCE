@@ -83,7 +83,7 @@ _DESCUENTO_DE_VANOS_SQL = """
     end
 """
 # Las uniones de muro (0111) recortan el largo: la unión a tope pierde medio grosor del otro muro y el empalme el tramo
-# que se solapa con él (se cuenta una sola vez). En metros, como `medida_valor`.
+# que se solapa con él (se cuenta una sola vez). Un tramo de la red de muros (0165) recorta lo que dicen sus nodos (`muro_tramo.recorte_*_m`). En metros, como `medida_valor`.
 _UNIONES_DE_MURO_SQL = """
     coalesce((select sum(coalesce(o.grosor_m, 0) / 2.0)
                 from trazo_union u join trazo o on o.id = u.con_trazo_id
@@ -91,6 +91,7 @@ _UNIONES_DE_MURO_SQL = """
   + coalesce((select sum(ST_Length(ST_Intersection(t.geometria, o.geometria)) * {escala})
                 from trazo_union u join trazo o on o.id = u.con_trazo_id
                where u.trazo_id = t.id and u.op = 'empalme'), 0)
+  + coalesce((select mt.recorte_ini_m + mt.recorte_fin_m from muro_tramo mt where mt.trazo_id = t.id), 0)
 """
 _CONVERSION_DISPONIBLE = False
 """Se vuelve `True` cuando `enlace_cuantificacion.conversion` y `app.cantidad_conversion` (0114) ya existen."""
