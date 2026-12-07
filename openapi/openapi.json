@@ -45679,6 +45679,47 @@
         ],
         "title": "CuadrillaRespuesta"
       },
+      "CumbreraDeLosa": {
+        "properties": {
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Altura M",
+            "description": "Altura libre (piso terminado al nivel bajo de la losa) en la cumbrera."
+          },
+          "posicion_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posicion M",
+            "description": "Distancia desde el borde de arranque, en la dirección en que sube la losa. Sin ella (una sola cumbrera) queda a la mitad: dos aguas simétricas."
+          }
+        },
+        "type": "object",
+        "required": [
+          "altura_m"
+        ],
+        "title": "CumbreraDeLosa"
+      },
       "DarDeAltaExtraPeticion": {
         "properties": {
           "obra_id": {
@@ -54205,6 +54246,98 @@
         ],
         "title": "FachadaPorBandasRespuesta"
       },
+      "FaldonDeLaLosa": {
+        "properties": {
+          "desde_m": {
+            "type": "number",
+            "title": "Desde M",
+            "description": "Distancia desde el borde de arranque, en la dirección en que sube la losa (m)."
+          },
+          "hasta_m": {
+            "type": "number",
+            "title": "Hasta M"
+          },
+          "altura_desde_m": {
+            "type": "number",
+            "title": "Altura Desde M",
+            "description": "Altura libre (piso terminado a nivel bajo de la losa) en `desde_m`."
+          },
+          "altura_hasta_m": {
+            "type": "number",
+            "title": "Altura Hasta M"
+          },
+          "pendiente_pct": {
+            "type": "number",
+            "title": "Pendiente Pct",
+            "description": "Metros que sube por cada 100 m horizontales (negativa si baja en la dirección de la losa)."
+          },
+          "angulo_grados": {
+            "type": "number",
+            "title": "Angulo Grados"
+          },
+          "factor_de_area": {
+            "type": "number",
+            "title": "Factor De Area",
+            "description": "Área real ÷ área en planta de este faldón: 1 / cos(ángulo)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde_m",
+          "hasta_m",
+          "altura_desde_m",
+          "altura_hasta_m",
+          "pendiente_pct",
+          "angulo_grados",
+          "factor_de_area"
+        ],
+        "title": "FaldonDeLaLosa"
+      },
+      "FaldonDeZona": {
+        "properties": {
+          "desde_m": {
+            "type": "number",
+            "title": "Desde M",
+            "description": "Distancia desde el borde de arranque, en la dirección en que sube la losa (m)."
+          },
+          "hasta_m": {
+            "type": "number",
+            "title": "Hasta M"
+          },
+          "altura_desde_m": {
+            "type": "number",
+            "title": "Altura Desde M"
+          },
+          "altura_hasta_m": {
+            "type": "number",
+            "title": "Altura Hasta M"
+          },
+          "pendiente_pct": {
+            "type": "number",
+            "title": "Pendiente Pct"
+          },
+          "angulo_grados": {
+            "type": "number",
+            "title": "Angulo Grados"
+          },
+          "factor_de_area": {
+            "type": "number",
+            "title": "Factor De Area",
+            "description": "Área real ÷ área en planta: 1 / cos(ángulo)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde_m",
+          "hasta_m",
+          "altura_desde_m",
+          "altura_hasta_m",
+          "pendiente_pct",
+          "angulo_grados",
+          "factor_de_area"
+        ],
+        "title": "FaldonDeZona"
+      },
       "FamiliaDeInsumo": {
         "properties": {
           "familia": {
@@ -57279,6 +57412,102 @@
           "evidencias"
         ],
         "title": "IncidenciaRespuesta"
+      },
+      "InclinacionDeLaLosa": {
+        "properties": {
+          "modo": {
+            "type": "string",
+            "enum": [
+              "bordes",
+              "pendiente",
+              "aguas"
+            ],
+            "title": "Modo",
+            "description": "`bordes`: altura en el borde de arranque y en el opuesto. `pendiente`: altura en el borde de arranque, pendiente en % y la dirección hacia donde sube. `aguas`: dos aguas o varias caídas, con altura en los aleros y en la(s) cumbrera(s)."
+          },
+          "direccion_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Direccion Grados",
+            "description": "Hacia dónde SUBE la losa, en los ejes del plano (Y hacia abajo): 0 = a la derecha, 90 = hacia abajo, 180 = a la izquierda, 270 = hacia arriba. El borde de arranque es el de atrás."
+          },
+          "altura_arranque_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Altura Arranque M",
+            "description": "Altura libre en el borde de arranque (el bajo, o el alero de arranque)."
+          },
+          "altura_opuesta_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Opuesta M",
+            "description": "Altura libre en el borde opuesto (`bordes`: obligatoria; `aguas`: si falta, la del arranque; `pendiente`: no aplica)."
+          },
+          "pendiente_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pendiente Pct",
+            "description": "Solo `pendiente`: % hacia donde sube la losa."
+          },
+          "cumbreras": {
+            "items": {
+              "$ref": "#/components/schemas/CumbreraDeLosa"
+            },
+            "type": "array",
+            "title": "Cumbreras",
+            "description": "Solo `aguas`: una o varias cumbreras (líneas paralelas, perpendiculares a la dirección de caída)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "modo",
+          "direccion_grados",
+          "altura_arranque_m"
+        ],
+        "title": "InclinacionDeLaLosa",
+        "description": "Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa."
       },
       "IniciarObraPeticion": {
         "properties": {
@@ -61386,6 +61615,18 @@
             "description": "Lo que ya se descontó de `area_m2` por caer en un vacío del nivel (zona sin losa, 0161).",
             "default": 0.0
           },
+          "area_en_planta_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area En Planta M2",
+            "description": "Área neta en planta del polígono. En una losa inclinada (0162) `area_m2` es el área REAL (en planta ÷ cos del ángulo, por faldón); en una plana es la misma."
+          },
           "concreto_m3": {
             "type": "number",
             "title": "Concreto M3",
@@ -62604,6 +62845,14 @@
             },
             "type": "array",
             "title": "Losas"
+          },
+          "faldones": {
+            "items": {
+              "$ref": "#/components/schemas/FaldonDeLaLosa"
+            },
+            "type": "array",
+            "title": "Faldones",
+            "description": "Losa inclinada (0162): sus faldones (planos); vacío en una losa plana."
           },
           "concreto": {
             "$ref": "#/components/schemas/ConcretoDeLaLosa"
@@ -78133,7 +78382,20 @@
               }
             ],
             "title": "Alt",
-            "description": "Altura del tramo (m); si hay partes, suman ellas."
+            "description": "Altura del tramo (m); si hay partes, suman ellas. Con `alt_fin`, la altura al INICIO del tramo."
+          },
+          "alt_fin": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt Fin",
+            "description": "Muro bajo una losa inclinada (0162): la altura al FINAL del tramo; el área del tramo es la de un trapecio (largo × altura media). Sin ella, altura pareja."
           },
           "partes": {
             "items": {
@@ -78208,7 +78470,32 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Altura M",
-            "description": "Lo alto del cuerpo del muro en este tramo."
+            "description": "Lo alto del cuerpo del muro en este tramo (bajo una losa inclinada, al INICIO del tramo)."
+          },
+          "altura_fin_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Fin M",
+            "description": "Bajo una losa inclinada (0162): la altura al FINAL del tramo (un trapecio); `null` = altura pareja."
+          },
+          "altura_media_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Altura Media M",
+            "description": "La altura media del tramo: la pareja o la mitad de la suma de las dos del trapecio."
+          },
+          "area_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Area M2",
+            "description": "Área real del tramo, una cara y sin descontar vanos: largo × altura media (un trapecio bajo una losa inclinada)."
           },
           "origen_de_altura": {
             "type": "string",
@@ -78258,6 +78545,8 @@
           "lado_a",
           "lado_b",
           "altura_m",
+          "altura_media_m",
+          "area_m2",
           "origen_de_altura",
           "enrase",
           "partes",
@@ -83080,6 +83369,39 @@
             "type": "array",
             "title": "Losas"
           },
+          "inclinacion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inclinacion",
+            "description": "Lo capturado de la inclinación (0162); `null` = losa plana."
+          },
+          "faldones": {
+            "items": {
+              "$ref": "#/components/schemas/FaldonDeZona"
+            },
+            "type": "array",
+            "title": "Faldones",
+            "description": "Losa inclinada: los planos de la losa resueltos contra sus polígonos; vacío si es plana o aún no tiene polígonos."
+          },
+          "aviso_de_inclinacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso De Inclinacion",
+            "description": "Por qué la inclinación no se pudo resolver (p. ej. una cumbrera que quedó fuera de la losa)."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -83222,6 +83544,17 @@
             ],
             "title": "Sin Losa",
             "description": "Marca la zona como un VACÍO del nivel (doble altura, cubo de escalera): no es losa, no genera cantidades y su área se descuenta de la losa del nivel que la contiene. Sin él, la zona conserva su marca (al crearla, con losa)."
+          },
+          "inclinacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InclinacionDeLaLosa"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Losa inclinada (0162): sus alturas y su dirección; `null` = losa PLANA. Al cambiar una zona, si no viaja se conserva la que tiene (un cliente que no la conoce no aplana la losa). Con inclinación, la altura libre de la zona es la más baja de las capturadas (se reemplaza)."
           }
         },
         "type": "object",

@@ -207,7 +207,7 @@ class GestionarMurosDeConcreto:
                 ),
                 Decimal(0),
             )
-            tramos.append(TramoDeMuroDeConcreto(longitud_m=float(t.longitud_m), altura_m=float(t.altura_m), vanos_m2=float(m2)))
+            tramos.append(TramoDeMuroDeConcreto(longitud_m=float(t.longitud_m), altura_m=float(t.altura_media_m), vanos_m2=float(m2)))
             origenes.append({"desde_m": float(t.desde_m), "hasta_m": float(t.hasta_m), "origen_de_altura": t.origen_de_altura})
         return tramos, origenes, [str(a) for a in r.advertencias]
 

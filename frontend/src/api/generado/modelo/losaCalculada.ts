@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LosaCalculadaEspacioId } from "./losaCalculadaEspacioId";
+import type { LosaCalculadaAreaEnPlantaM2 } from "./losaCalculadaAreaEnPlantaM2";
 
 export interface LosaCalculada {
   id: string;
@@ -16,6 +17,8 @@ export interface LosaCalculada {
   espacio_id?: LosaCalculadaEspacioId;
   /** Lo que ya se descontó de `area_m2` por caer en un vacío del nivel (zona sin losa, 0161). */
   area_descontada_m2?: number;
+  /** Área neta en planta del polígono. En una losa inclinada (0162) `area_m2` es el área REAL (en planta ÷ cos del ángulo, por faldón); en una plana es la misma. */
+  area_en_planta_m2?: LosaCalculadaAreaEnPlantaM2;
   /** Geométrico, sin desperdicio: área × espesor (maciza) o área × capa de compresión (nervada). */
   concreto_m3: number;
 }

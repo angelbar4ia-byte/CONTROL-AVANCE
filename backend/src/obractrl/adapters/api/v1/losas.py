@@ -189,6 +189,9 @@ class LosaCalculada(BaseModel):
     subzona: bool
     espacio_id: str | None = Field(default=None, description="El espacio donde cae el polígono (0143).")
     area_descontada_m2: float = Field(default=0.0, description="Lo que ya se descontó de `area_m2` por caer en un vacío del nivel (zona sin losa, 0161).")
+    area_en_planta_m2: float | None = Field(
+        default=None, description="Área neta en planta del polígono. En una losa inclinada (0162) `area_m2` es el área REAL (en planta ÷ cos del ángulo, por faldón); en una plana es la misma."
+    )
     concreto_m3: float = Field(description="Geométrico, sin desperdicio: área × espesor (maciza) o área × capa de compresión (nervada).")
 
 
@@ -322,6 +325,16 @@ class ZonaDeLaMatriz(BaseModel):
     sin_losa: bool = Field(default=False, description="Vacío del nivel: no genera cantidades de losa.")
 
 
+class FaldonDeLaLosa(BaseModel):
+    desde_m: float = Field(description="Distancia desde el borde de arranque, en la dirección en que sube la losa (m).")
+    hasta_m: float
+    altura_desde_m: float = Field(description="Altura libre (piso terminado a nivel bajo de la losa) en `desde_m`.")
+    altura_hasta_m: float
+    pendiente_pct: float = Field(description="Metros que sube por cada 100 m horizontales (negativa si baja en la dirección de la losa).")
+    angulo_grados: float
+    factor_de_area: float = Field(description="Área real ÷ área en planta de este faldón: 1 / cos(ángulo).")
+
+
 class FilaDeConciliacionDeLaLosa(BaseModel):
     clave: str
     descripcion: str
@@ -357,6 +370,7 @@ class MatrizDeLosa(BaseModel):
     capa_de_compresion_cm: float | None
     area_m2: float
     losas: list[LosaCalculada]
+    faldones: list[FaldonDeLaLosa] = Field(default_factory=list, description="Losa inclinada (0162): sus faldones (planos); vacío en una losa plana.")
     concreto: ConcretoDeLaLosa
     cimbra: CimbraDeLaLosa
     parrilla: ParrillaDeLaLosa | None

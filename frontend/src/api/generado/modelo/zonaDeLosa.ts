@@ -13,6 +13,9 @@ import type { ZonaDeLosaUsoDeLosa } from "./zonaDeLosaUsoDeLosa";
 import type { ZonaDeLosaCotaInferiorM } from "./zonaDeLosaCotaInferiorM";
 import type { ZonaDeLosaCotaSuperiorM } from "./zonaDeLosaCotaSuperiorM";
 import type { LosaDeZona } from "./losaDeZona";
+import type { ZonaDeLosaInclinacion } from "./zonaDeLosaInclinacion";
+import type { FaldonDeZona } from "./faldonDeZona";
+import type { ZonaDeLosaAvisoDeInclinacion } from "./zonaDeLosaAvisoDeInclinacion";
 
 export interface ZonaDeLosa {
   id: string;
@@ -46,6 +49,12 @@ export interface ZonaDeLosa {
   /** Cota del nivel alto de la losa (nivel bajo + espesor); `null` en un vacío sin cotas. */
   cota_superior_m: ZonaDeLosaCotaSuperiorM;
   losas: LosaDeZona[];
+  /** Lo capturado de la inclinación (0162); `null` = losa plana. */
+  inclinacion?: ZonaDeLosaInclinacion;
+  /** Losa inclinada: los planos de la losa resueltos contra sus polígonos; vacío si es plana o aún no tiene polígonos. */
+  faldones?: FaldonDeZona[];
+  /** Por qué la inclinación no se pudo resolver (p. ej. una cumbrera que quedó fuera de la losa). */
+  aviso_de_inclinacion?: ZonaDeLosaAvisoDeInclinacion;
   created_at: string;
   updated_at: string;
 }

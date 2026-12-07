@@ -7,6 +7,6 @@
  */
 
 /**
- * Altura del tramo (m); si hay partes, suman ellas.
+ * Altura del tramo (m); si hay partes, suman ellas. Con `alt_fin`, la altura al INICIO del tramo.
  */
 export type TramoDeConversionAlt = number | null;

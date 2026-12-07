@@ -134,9 +134,23 @@ def _tramos_limpios(tramos: Any) -> list[dict[str, Any]]:
             if alt <= 0:
                 raise ErrorDeCuantificacion("La altura de un tramo debe ser mayor que cero.")
             tramo["alt"] = alt
+            if t.get("alt_fin") not in (None, ""):
+                # Muro bajo una losa inclinada (fase 1.2c): un trapecio; ``alt`` es la altura al inicio del tramo y ``alt_fin`` la del final.
+                alt_fin = _numero(t.get("alt_fin"), "La altura final del tramo")
+                if alt_fin <= 0:
+                    raise ErrorDeCuantificacion("La altura final de un tramo debe ser mayor que cero.")
+                if alt_fin != alt:
+                    tramo["alt_fin"] = alt_fin
         limpios.append(tramo)
         previo = h
     return limpios
+
+
+def altura_de_tramo(t: dict[str, Any]) -> float:
+    """La altura más alta de un tramo: la suma de sus partes que suman, o la mayor de ``alt`` y ``alt_fin`` (un trapecio bajo una losa inclinada)."""
+    if t.get("partes"):
+        return float(sum(p["hasta_m"] - p["desde_m"] for p in t["partes"] if p["suma"]))
+    return float(max(t["alt"], t.get("alt_fin") or 0))
 
 
 def normalizar_conversion(tipo: str, conversion: dict[str, Any]) -> dict[str, Any]:

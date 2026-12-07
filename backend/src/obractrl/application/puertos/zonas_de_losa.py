@@ -32,7 +32,7 @@ class RepositorioZonasDeLosa(Protocol):
 
     async def losas(self, plano_id: UUID) -> list[dict[str, Any]]:
         """Los polígonos con rol de losa: `{id, zona_id, espesor_propio_m, espacio_id, sin_losa, area_en_vacios, geojson}` (con sus huecos ya restados). `sin_losa` es de la zona
-        (un vacío); `area_en_vacios` es lo que del polígono cae en los vacíos de su nivel y hoja, en unidades de plano² (0161)."""
+        (un vacío); `area_en_vacios` es lo que del polígono cae en los vacíos de su nivel y hoja, en unidades de plano² (0161). `geojson_en_vacios` es esa misma parte como polígonos, solo de una zona inclinada (0162, para medirla sobre el área real); si no, `None`."""
         ...
 
     async def puntos_de_nivel(self, plano_id: UUID) -> list[dict[str, Any]]:
