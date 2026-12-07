@@ -120,6 +120,7 @@ from obractrl.application.casos_uso.gestionar_usuarios import (
     CorreoYaRegistrado,
     UsuarioNoEncontrado,
 )
+from obractrl.application.casos_uso.red_de_muros import NodoNoEncontrado
 from obractrl.application.casos_uso.registrar_salida_almacen import (
     MotivoAlmacenNoEncontrado,
 )
@@ -1674,6 +1675,16 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             status=404,
             tipo="trazo-no-encontrado",
             titulo="Trazo no encontrado",
+            detalle=str(exc),
+        )
+
+    @app.exception_handler(NodoNoEncontrado)
+    async def _nodo_no_encontrado(request: Request, exc: NodoNoEncontrado) -> JSONResponse:
+        return _problema(
+            request,
+            status=404,
+            tipo="nodo-no-encontrado",
+            titulo="Nodo no encontrado",
             detalle=str(exc),
         )
 

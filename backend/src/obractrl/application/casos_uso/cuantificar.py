@@ -50,7 +50,7 @@ valida ANTES de escribir nada y lo nombra con un error de dominio claro.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -249,6 +249,9 @@ class ComandoRegistrarTrazo:
     revestimiento_muro_id: UUID | None = None
     revestimiento_cara: str | None = None
     """Un revestimiento (D-645) nace ligado a su muro y a su cara en la MISMA transacción del trazo y sus enlaces (antes: POST y luego PUT)."""
+    tramo: tuple[Any, Any] | None = None
+    """Un TRAMO de la red de muros (fase 2.1): los dos extremos (`PuntoDeRed`: un nodo o un punto del plano). Con él la geometría es la de los nodos (la que venga en
+    `geometria_wkt` se ignora), el grosor es obligatorio y el trazo nace como tramo en la MISMA transacción (con sus nodos y los recortes de sus vecinos)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -686,10 +689,13 @@ class RegistrarTrazoConEnlaces:
         tramos_de_zona: Callable[[UUID], Awaitable[list[dict[str, Any]] | None]] | None = None,
         mamposteria: Any | None = None,
         tomas: Any | None = None,
+        red: Any | None = None,
     ) -> None:
         # Un muro con plantilla: el artefacto enlaza su mampostería (F2) y se rehacen las tomas de la obra (F3).
         self._mamposteria = mamposteria
         self._tomas = tomas
+        # La red de muros por nodos (fase 2.1): con ella un trazo puede nacer como tramo que comparte nodos.
+        self._red = red
         self._planos = planos
         self._trazos = trazos
         self._enlaces = enlaces
@@ -744,6 +750,17 @@ class RegistrarTrazoConEnlaces:
     ) -> TrazoRegistrado:
         _exigir_gobierno(cmd.rol, cmd.enlaces)
 
+        plan_de_tramo = None
+        if cmd.tramo is not None:
+            if self._red is None:
+                raise ErrorDeCuantificacion("La red de muros no está disponible.")
+            if cmd.medicion_id is not None or cmd.forma is not None or cmd.pendiente_pct is not None or cmd.revestimiento_muro_id is not None:
+                raise ErrorDeCuantificacion("Un tramo de muro no lleva medición, forma, pendiente ni es revestimiento.")
+            # Los extremos se resuelven ANTES de abrir la transacción (solo lectura): un nodo existente, el más cercano a menos de 5 cm o uno nuevo. La geometría del tramo
+            # es la de sus nodos y el alta del tramo valida el grosor, el largo mínimo y que no se repita.
+            plan_de_tramo = await self._red.preparar_tramo(cmd.plano_id, cmd.version_plano, cmd.tramo[0], cmd.tramo[1], cmd.grosor_m)
+            cmd = replace(cmd, geometria_wkt=plan_de_tramo.geometria_wkt, alineacion=cmd.alineacion or "centro")
+
         # Antes de abrir la transacción: una geometría inválida se rechaza con un
         # motivo legible, no se acepta para medir cero ni revienta como un 500.
         motivo = await self._trazos.motivo_de_geometria_invalida(cmd.geometria_wkt)
@@ -794,6 +811,11 @@ class RegistrarTrazoConEnlaces:
                 forma=cmd.forma,
                 pendiente_pct=cmd.pendiente_pct,
             )
+            vecinos: list[UUID] = []
+            if plan_de_tramo is not None:
+                # El tramo y sus nodos nacen con el trazo; los recortes se escriben ANTES de medir (la cantidad se lee de la base).
+                vecinos = await self._red.dar_de_alta(trazo_id, plan_de_tramo)
+                await self._red.exigir_gobierno_de_vecinos(vecinos, cmd.rol)
             if cmd.muro_plantilla_id is not None:
                 # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta).
                 await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
@@ -871,6 +893,14 @@ class RegistrarTrazoConEnlaces:
             if cmd.muro_plantilla_id is not None and self._tomas is not None:
                 # Registrar un muro con plantilla cambia lo que sus castillos y cadenas toman: se rehace dentro de la transacción (F3).
                 await self._tomas.del_trazo_si_aplica(trazo_id)
+            if vecinos:
+                # El tramo recortó (o dejó de recortar) a sus vecinos: lo que ellos miden cambió y se recalcula con la misma función de aportes.
+                for clave in await self._red.nodos_de_cuantificacion(vecinos):
+                    nodos_tocados[clave] = None
+                if self._tomas is not None:
+                    plano = await self._planos.obtener(cmd.plano_id)
+                    if plano is not None:
+                        await self._tomas.de_la_obra(UUID(str(plano["obra_id"])))
 
             if cmd.medicion_id is not None and self._mediciones is not None:
                 await self._mediciones.poner_trazo(trazo_id, cmd.medicion_id)
@@ -1461,8 +1491,10 @@ class GestionarVanos(AgregarHuecoATrazo):
     sube lo alto del muro menos su arranque y, al cambiar, rehace lo que los conceptos toman de los elementos (`tomas`).
     """
 
-    def __init__(self, *, tomas: Any | None = None, elementos: Any | None = None, **deps: Any) -> None:
+    def __init__(self, *, tomas: Any | None = None, elementos: Any | None = None, red: Any | None = None, **deps: Any) -> None:
         super().__init__(**deps)
+        # Un tramo de la red de muros no tiene uniones capturadas ni se fusiona: sus uniones salen del nodo (fase 2.1).
+        self._red = red
         # Lo que un concepto toma de lo colocado en el plano (SincronizarTomas): con él, cambiar un castillo de una plantilla rehace la toma.
         self._tomas = tomas
         # El catálogo de elementos: el castillo a mano elige cualquier K de él.
@@ -1657,9 +1689,17 @@ class GestionarVanos(AgregarHuecoATrazo):
             "altura_base_m": await self._altura_sin_propia(trazo_id),
         }
 
+    async def _exigir_que_no_sea_tramo(self, trazo_id: UUID) -> None:
+        if self._red is not None and await self._red.es_tramo(trazo_id):
+            raise ErrorDeCuantificacion(
+                "Este muro es un tramo de la red: sus uniones (esquina, T, cruce) salen de sus nodos y no se capturan ni se fusionan; mueve o junta los nodos."
+            )
+
     async def uniones(self, trazo_id: UUID) -> dict[str, Any]:
         if await self._trazos.obtener(trazo_id) is None:
             raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
+        if self._red is not None and await self._red.es_tramo(trazo_id):
+            return {"extremos": [], "candidatos": []}
         return {
             "extremos": await self._trazos.uniones_de_trazo(trazo_id),
             "candidatos": await self._trazos.candidatos_de_union(trazo_id, RADIO_DE_UNION_M),
@@ -1682,6 +1722,7 @@ class GestionarVanos(AgregarHuecoATrazo):
             raise ErrorDeCuantificacion("El extremo es el inicio o el final del muro.")
         if await self._trazos.obtener(trazo_id) is None:
             raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
+        await self._exigir_que_no_sea_tramo(trazo_id)
         if not await self._trazos.es_linea(trazo_id):
             raise ErrorDeCuantificacion("Las uniones se fijan sobre una línea (un muro).")
         if op is not None:
@@ -1713,6 +1754,7 @@ class GestionarVanos(AgregarHuecoATrazo):
         for t in (trazo_id, con_trazo_id):
             if await self._trazos.obtener(t) is None:
                 raise TrazoNoEncontrado(f"El trazo {t} no existe o no está en tu alcance.")
+            await self._exigir_que_no_sea_tramo(t)
         if trazo_id == con_trazo_id:
             raise ErrorDeCuantificacion("Elige otro muro para fusionar.")
 
@@ -1909,6 +1951,7 @@ class EliminarTrazo:
         eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
+        red: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
@@ -1920,6 +1963,8 @@ class EliminarTrazo:
         self._matrices = matrices
         # Borrar un elemento colocado cambia lo que las matrices toman de él (D-639).
         self._tomas = tomas
+        # Borrar un tramo de la red cambia lo que recortan sus vecinos y quita los nodos que se quedan solos (fase 2.1).
+        self._red = red
 
     async def ejecutar(
         self, cmd: ComandoEliminarTrazo, *, detectada_en: datetime
@@ -1948,9 +1993,17 @@ class EliminarTrazo:
             )
 
         obra_de_la_toma = await self._tomas.obra_si_es_elemento(cmd.trazo_id) if self._tomas is not None else None
+        tramo = await self._red.antes_de_quitar(cmd.trazo_id) if self._red is not None else None
         async with self._uow:
             await self._trazos.eliminar(cmd.trazo_id)
             recalculos: list[ResultadoDeRecalculo] = []
+            if tramo is not None:
+                vecinos = await self._red.al_quitar(tramo)
+                if vecinos:
+                    await self._red.exigir_gobierno_de_vecinos(vecinos, cmd.rol)
+                    recalculos.extend(await self._red.recalcular(await self._red.nodos_de_cuantificacion(vecinos), detectada_en))
+                    if self._tomas is not None:
+                        await self._tomas.de_la_obra_del_trazo(vecinos[0])
             for n in nodos:
                 tipo = TipoNodoCuantificacion(str(n["tipo_nodo"]))
                 quedan = await self._enlaces.enlaces_de_nodo(
@@ -2465,12 +2518,15 @@ class TransformarTrazos:
         enlaces: RepositorioEnlacesCuantificacion,
         uow: UnidadDeTrabajo,
         tomas: Any | None = None,
+        red: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
         self._uow = uow
         # Mover o girar un muro con plantilla puede cambiar su zona de losa o su espacio: se rehacen las tomas de la obra (F3).
         self._tomas = tomas
+        # Los tramos de la red se mueven por sus nodos (fase 2.1).
+        self._red = red
 
     async def ejecutar(self, cmd: ComandoTransformarTrazos) -> list[TrazoTransformado]:
         for trazo_id in cmd.trazo_ids:
@@ -2496,8 +2552,18 @@ class TransformarTrazos:
                 )
 
         resultado: list[TrazoTransformado] = []
+        tramos = [t for t in cmd.trazo_ids if self._red is not None and await self._red.es_tramo(t)]
         async with self._uow:
+            if tramos:
+                # Los tramos de la red se mueven o giran POR SUS NODOS, como un cuerpo rígido (un grupo cerrado: si comparten un nodo con otro tramo que no se
+                # selecciona, se pide mover el nodo). Un movimiento rígido no cambia ningún largo ni recorte.
+                pivote_de_tramos = await self._red.mover_grupo(tramos, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote)
+                resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote_de_tramos) for t in tramos)
             for trazo_id in cmd.trazo_ids:
+                if trazo_id in tramos:
+                    if self._tomas is not None:
+                        await self._tomas.del_trazo_si_aplica(trazo_id)
+                    continue
                 pivote = await self._trazos.transformar(
                     trazo_id, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote
                 )
