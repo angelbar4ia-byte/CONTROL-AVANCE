@@ -54,6 +54,7 @@ __all__ = [
     "AREA_MINIMA_M2",
     "TIPOS_CON_PALABRAS",
     "Borde",
+    "Confirmado",
     "Deteccion",
     "ErrorDeRecintos",
     "Recinto",
@@ -61,6 +62,7 @@ __all__ = [
     "detectar_recintos",
     "nombre_unico",
     "proponer_nombre",
+    "reconocer",
     "tipo_desde_texto",
 ]
 
@@ -535,3 +537,43 @@ def nombre_unico(base: str, existentes: Iterable[str]) -> str:
 def nombre_por_tipo(tipo: str | None) -> str:
     """El nombre base de un espacio de ese tipo («Recámara», «Baño»…); «Espacio» si es «otro» o desconocido."""
     return _ETIQUETAS.get(tipo or "otro", "Espacio")
+
+
+# ── Reconocer los espacios ya confirmados en la detección nueva ────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class Confirmado:
+    """Un espacio ya confirmado de la hoja: con qué firma y qué punto interior quedó la última vez."""
+
+    id: str
+    firma: str | None
+    punto: Punto | None
+    area_m2: float = 0.0
+
+
+def reconocer(recintos: Sequence[Recinto], confirmados: Sequence[Confirmado]) -> dict[str, Recinto | None]:
+    """A qué recinto de la detección nueva corresponde cada espacio confirmado (`None`: el recinto dejó de cerrarse). Los confirmados conservan su nombre, tipo y ajustes:
+    aquí solo se decide quién es quién, sin depender del orden.
+
+    1. Manda la **firma**: el mismo contorno de tramos, aunque los nodos se hayan movido.
+    2. Si la firma ya no existe (se quitó o se agregó un tramo del contorno), el recinto que contiene el **punto interior** de la última vez; si dos confirmados caen en el mismo
+       recinto (se quitó el muro que los separaba), se lo queda el de más área y, a igual área, el de id menor; el otro queda sin recinto.
+    """
+    por_firma = {r.firma: r for r in recintos}
+    ordenados = sorted(confirmados, key=lambda c: (-c.area_m2, c.id))
+    resultado: dict[str, Recinto | None] = {c.id: None for c in confirmados}
+    tomados: set[str] = set()
+    for c in sorted(confirmados, key=lambda c: c.id):
+        if c.firma in por_firma and c.firma not in tomados:
+            resultado[c.id] = por_firma[c.firma]
+            tomados.add(c.firma)
+    for c in ordenados:
+        if resultado[c.id] is not None or c.punto is None:
+            continue
+        for r in recintos:
+            if r.firma not in tomados and r.contiene(c.punto[0], c.punto[1]):
+                resultado[c.id] = r
+                tomados.add(r.firma)
+                break
+    return resultado

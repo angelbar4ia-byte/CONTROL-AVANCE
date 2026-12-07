@@ -7,6 +7,7 @@ import random
 import pytest
 
 from obractrl.domain.cuantificacion.recintos import (
+    Confirmado,
     ErrorDeRecintos,
     Recinto,
     Segmento,
@@ -14,6 +15,7 @@ from obractrl.domain.cuantificacion.recintos import (
     nombre_por_tipo,
     nombre_unico,
     proponer_nombre,
+    reconocer,
     tipo_desde_texto,
 )
 
@@ -319,3 +321,39 @@ def test_nombre_unico_agrega_numero_sin_chocar() -> None:
     assert nombre_unico("Baño", ["Baño", "baño 2"]) == "Baño 3"
     assert len(nombre_unico("x" * 60, ["x" * 60])) <= 60
     assert nombre_por_tipo("recamara") == "Recámara" and nombre_por_tipo(None) == "Espacio" and nombre_por_tipo("otro") == "Espacio"
+
+
+# ── Reconocer los espacios confirmados ──
+
+
+def test_un_confirmado_se_reconoce_por_firma_aunque_los_nodos_se_hayan_movido() -> None:
+    antes = _unico(_rect("m", 0, 0, 4, 3))
+    ahora = _unico(_rect("m", 0, 0, 9, 7))
+    res = reconocer([ahora], [Confirmado("e1", antes.firma, antes.punto_interior, 12.0)])
+    assert res == {"e1": ahora}
+
+
+def test_un_confirmado_se_reconoce_por_su_punto_si_cambia_la_firma_y_los_dos_que_se_juntan_dejan_uno_sin_recinto() -> None:
+    marco = _rect("m", 0, 0, 8, 4)
+    dos = detectar_recintos([*marco, Segmento("t", (4, 0), (4, 4), G)]).recintos
+    izq, der = sorted(dos, key=lambda r: r.centroide[0])
+    confirmados = [Confirmado("izq", izq.firma, izq.punto_interior, 10.0), Confirmado("der", der.firma, der.punto_interior, 12.0)]
+    uno = _unico(marco)  # se quitó el muro que los separaba
+    res = reconocer([uno], confirmados)
+    # Se queda el de más área; el otro queda sin recinto (conserva nombre y ajustes, pero ya no hay recinto cerrado).
+    assert res == {"izq": None, "der": uno}
+    # El mismo resultado con otro orden de entrada.
+    assert reconocer([uno], list(reversed(confirmados))) == res
+
+
+def test_un_confirmado_cuyo_recinto_se_abrio_no_tiene_recinto() -> None:
+    antes = _unico(_rect("m", 0, 0, 4, 3))
+    abierto = detectar_recintos(_rect("m", 0, 0, 4, 3)[:3]).recintos
+    assert reconocer(abierto, [Confirmado("e1", antes.firma, antes.punto_interior, 12.0)]) == {"e1": None}
+
+
+def test_al_partir_con_una_divisoria_el_confirmado_sigue_a_la_parte_que_contiene_su_punto() -> None:
+    entero = _unico(_rect("m", 0, 0, 8, 4))
+    partidos = detectar_recintos([*_rect("m", 0, 0, 8, 4), _divisoria("d", (4, 0), (4, 4))]).recintos
+    res = reconocer(partidos, [Confirmado("e1", entero.firma, (1.0, 2.0), 32.0)])
+    assert res["e1"] is not None and res["e1"].centroide[0] < 4
