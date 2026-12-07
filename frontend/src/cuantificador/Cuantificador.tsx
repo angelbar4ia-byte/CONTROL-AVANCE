@@ -2707,7 +2707,9 @@ export function EspacioDeTrazo({
   const detalle = (
     <aside className="estacion__detalle" aria-label="Detalle">
       <div className="estacion__titulo">
-        {vanoElegido
+        {herramienta === 'muro' && plano
+          ? 'Castillos de la red'
+          : vanoElegido
           ? 'Elemento colocado'
           : pestana === 'trabajos' && trabajoElegido && puedeVerTrabajos
           ? trabajoElegido.tipo === 'cuadrilla'
@@ -2720,7 +2722,25 @@ export function EspacioDeTrazo({
             : 'Trazos del plano'}
       </div>
       <div className="estacion__detalle-cuerpo col">
-        {vanoElegido ? (
+        {herramienta === 'muro' && plano ? (
+          <CastillosDeLaRed
+            planoId={plano.id}
+            version={plano.version}
+            datos={castillosDeLaRed.data}
+            partirAlColocar={partirAlColocar}
+            onPartirAlColocar={setPartirAlColocar}
+            castilloPorMover={castilloPorMover}
+            onMover={(id) => {
+              setCastilloPorMover(id);
+              if (id !== null) setModoDeMuro('castillo');
+            }}
+            onCambio={(mensaje) => {
+              setAviso(mensaje);
+              refrescarLaRed();
+            }}
+            onError={(mensaje) => setAviso(mensaje)}
+          />
+        ) : vanoElegido ? (
           <VanoElegido
             vano={vanoElegido}
             colocadoEn={nombreDeTrazoPorId(vanoElegido.trazo_id)}
@@ -3436,25 +3456,6 @@ export function EspacioDeTrazo({
                   />
                 )}
                 {herramienta === 'contorno' && <OpcionesDeContorno modo={modoContorno} onModo={setModoContorno} />}
-                {herramienta === 'muro' && plano && (
-                  <CastillosDeLaRed
-                    planoId={plano.id}
-                    version={plano.version}
-                    datos={castillosDeLaRed.data}
-                    partirAlColocar={partirAlColocar}
-                    onPartirAlColocar={setPartirAlColocar}
-                    castilloPorMover={castilloPorMover}
-                    onMover={(id) => {
-                      setCastilloPorMover(id);
-                      if (id !== null) setModoDeMuro('castillo');
-                    }}
-                    onCambio={(mensaje) => {
-                      setAviso(mensaje);
-                      refrescarLaRed();
-                    }}
-                    onError={(mensaje) => setAviso(mensaje)}
-                  />
-                )}
                 {herramienta === 'vano' && (
                   <OpcionesDeVano
                     opciones={opcionesVano}

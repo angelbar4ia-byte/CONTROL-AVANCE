@@ -49,7 +49,12 @@ class RepositorioRedDeMurosSQL:
                 {"p": str(plano_id), "v": version_plano},
             )
         ).mappings().all()
-        return {"nodos": [dict(n) for n in nodos], "tramos": [dict(t) for t in tramos]}
+        # Son dos consultas (dos fotos en READ COMMITTED): un tramo trazado entre las dos trae un nodo que la primera no vio. Se queda fuera: la red que se lee es la de antes del alta.
+        vistos = {str(n["id"]) for n in nodos}
+        return {
+            "nodos": [dict(n) for n in nodos],
+            "tramos": [dict(t) for t in tramos if str(t["nodo_ini_id"]) in vistos and str(t["nodo_fin_id"]) in vistos],
+        }
 
     async def nodo(self, nodo_id: UUID) -> dict[str, Any] | None:
         fila = (
