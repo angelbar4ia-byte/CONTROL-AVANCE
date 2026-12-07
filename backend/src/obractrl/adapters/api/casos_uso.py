@@ -125,6 +125,7 @@ from obractrl.adapters.repos.propuestas_de_estructura_sql import (
 from obractrl.adapters.repos.prototipo_nodo_sql import RepositorioPrototipoNodoSQL
 from obractrl.adapters.repos.prototipos_sql import RepositorioPrototiposSQL
 from obractrl.adapters.repos.proyectos_sql import RepositorioProyectosSQL
+from obractrl.adapters.repos.recintos_sql import RepositorioRecintosSQL
 from obractrl.adapters.repos.red_de_muros_sql import RepositorioRedDeMurosSQL
 from obractrl.adapters.repos.relleno_de_zona_sql import RepositorioRellenosDeZonaSQL
 from obractrl.adapters.repos.reprogramaciones_sql import RepositorioReprogramacionesSQL
@@ -443,6 +444,7 @@ from obractrl.application.casos_uso.propuestas_de_sillar import (
 from obractrl.application.casos_uso.propuestas_de_tabique import (
     GestionarPropuestasDeTabique,
 )
+from obractrl.application.casos_uso.recintos import GestionarRecintos, SincronizarRecintos
 from obractrl.application.casos_uso.red_de_muros import GestionarRedDeMuros
 from obractrl.application.casos_uso.registrar_revision_fisica import (
     RegistrarRevisionFisica,
@@ -453,6 +455,7 @@ from obractrl.application.casos_uso.relleno_de_zona import (
     GestionarRellenos,
 )
 from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
+from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonasDeEspacio
 from obractrl.application.casos_uso.tomas_de_cimientos import TomasDeCimientos
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
@@ -618,8 +621,10 @@ __all__ = [
     "GestionarPropuestasDeSillarDep",
     "GestionarPropuestasDeTabiqueDep",
     "GestionarPropuestasDeZapataCorridaDep",
+    "GestionarRecintosDep",
     "GestionarRedDeMurosDep",
     "GestionarRellenosDep",
+    "GestionarSubzonasDeEspacioDep",
     "GestionarVanosDep",
     "GestionarZapatasCorridasDep",
     "GestionarZonasDeLosaDep",
@@ -1234,6 +1239,7 @@ def _red_de_muros(sesion: SesionRLS, ctx: ContextoActual, *, con_alturas: bool =
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         reevaluar_altura=reevaluar,
+        recintos=SincronizarRecintos(recintos=RepositorioRecintosSQL(sesion)),
     )
 
 
@@ -1509,6 +1515,15 @@ def obtener_gestionar_espacios(sesion: SesionRLS) -> GestionarEspacios:
     return GestionarEspacios(
         espacios=RepositorioEspaciosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
     )
+
+
+def obtener_gestionar_recintos(sesion: SesionRLS) -> GestionarRecintos:
+    repo = RepositorioRecintosSQL(sesion)
+    return GestionarRecintos(recintos=repo, sincronizar=SincronizarRecintos(recintos=repo), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_gestionar_subzonas_de_espacio(sesion: SesionRLS) -> GestionarSubzonasDeEspacio:
+    return GestionarSubzonasDeEspacio(recintos=RepositorioRecintosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
 def obtener_gestionar_espacios_de_prototipo(sesion: SesionRLS) -> GestionarEspaciosDePrototipo:
@@ -1950,6 +1965,8 @@ GestionarPropuestasDeMuroDeConcretoDep = Annotated[
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
 GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
+GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]
+GestionarSubzonasDeEspacioDep = Annotated[GestionarSubzonasDeEspacio, Depends(obtener_gestionar_subzonas_de_espacio)]
 GestionarRedDeMurosDep = Annotated[GestionarRedDeMuros, Depends(obtener_gestionar_red_de_muros)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]
 HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]
