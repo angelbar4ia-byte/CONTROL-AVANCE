@@ -70,7 +70,13 @@ class RepositorioEspaciosSQL:
         try:
             async with self._sesion.begin_nested():
                 await self._sesion.execute(
-                    text("update espacio set nombre = :nombre, tipo = :tipo, nivel_id = cast(:nivel as uuid), area_m2 = :area where id = :e"),
+                    text(
+                        "update espacio set nombre = :nombre, tipo = :tipo, nivel_id = cast(:nivel as uuid), "
+                        # Con contorno (0167), teclear los m² es un ajuste: la red deja de pisarlos; sin m², vuelven a seguir al contorno.
+                        "area_m2 = case when contorno_origen <> 'manual' and cast(:area as numeric) is null then area_pano_m2 else :area end, "
+                        "area_ajustada = (contorno_origen <> 'manual' and cast(:area as numeric) is not null and cast(:area as numeric) is distinct from area_pano_m2) "
+                        "where id = :e"
+                    ),
                     self._valores(datos) | {"e": str(espacio_id)},
                 )
         except IntegrityError as e:

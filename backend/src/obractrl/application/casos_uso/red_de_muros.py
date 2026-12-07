@@ -152,6 +152,7 @@ class GestionarRedDeMuros:
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
         reevaluar_altura: Callable[[UUID, Rol, UUID, datetime], Awaitable[bool]] | None = None,
+        recintos: Callable[[UUID, int], Awaitable[Any]] | None = None,
     ) -> None:
         self._red = red
         self._trazos = trazos
@@ -165,6 +166,12 @@ class GestionarRedDeMuros:
         self._tomas = tomas
         # Re-aplica la cadena de alturas (losa, nivel, artefacto) a un tramo que cambió de lugar; devuelve si cambió algo.
         self._reevaluar_altura = reevaluar_altura
+        # Fase 2.4: tras cada cambio de la red, los recintos confirmados y las caras de los tramos se rehacen (en la misma transacción).
+        self._recintos = recintos
+
+    async def _recintos_al_dia(self, plano_id: UUID, version_plano: int) -> None:
+        if self._recintos is not None:
+            await self._recintos(plano_id, version_plano)
 
     # ── Lectura ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -250,6 +257,7 @@ class GestionarRedDeMuros:
                 await self._red.crear_nodo(e.nodo_id, plano_id=plan.plano_id, version_plano=plan.version_plano, x=e.x, y=e.y)
         await self._red.crear_tramo(trazo_id, plano_id=plan.plano_id, nodo_ini_id=plan.ini.nodo_id, nodo_fin_id=plan.fin.nodo_id)
         cambiados = await _escribir_recortes(self._red, plan.plano_id, plan.version_plano, {str(plan.ini.nodo_id), str(plan.fin.nodo_id)})
+        await self._recintos_al_dia(plan.plano_id, plan.version_plano)
         return [t for t in cambiados if t != trazo_id]
 
     async def antes_de_quitar(self, trazo_id: UUID) -> dict[str, Any] | None:
@@ -260,7 +268,9 @@ class GestionarRedDeMuros:
         """Dentro de la transacción, DESPUÉS de borrar el trazo (el tramo cayó en cascada): quita los nodos que se quedaron sin tramos y rehace los recortes de los vecinos."""
         plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
         await self._red.quitar_nodos_sin_tramos(plano_id, version)
-        return await _escribir_recortes(self._red, plano_id, version, {str(tramo["nodo_ini_id"]), str(tramo["nodo_fin_id"])})
+        cambiados = await _escribir_recortes(self._red, plano_id, version, {str(tramo["nodo_ini_id"]), str(tramo["nodo_fin_id"])})
+        await self._recintos_al_dia(plano_id, version)
+        return cambiados
 
     # ── Cantidades que dependen de la red ───────────────────────────────────────────────────────────────
 
@@ -334,6 +344,7 @@ class GestionarRedDeMuros:
             await self._red.fijar_nodo(nodo_id, x, y)
             await self._red.ajustar_trazos_del_nodo(nodo_id)
             cambiados = await _escribir_recortes(self._red, plano_id, version, vecinos_de_nodo)
+            await self._recintos_al_dia(plano_id, version)
             afectados = list(dict.fromkeys([*ids, *cambiados]))
             await self.exigir_gobierno_de_vecinos(afectados, rol)
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
@@ -371,6 +382,7 @@ class GestionarRedDeMuros:
         async with self._uow:
             await self._red.pasar_tramos_de_nodo(de=absorbido, a=conservado)
             cambiados = await _escribir_recortes(self._red, plano_id, version, vecinos)
+            await self._recintos_al_dia(plano_id, version)
             afectados = list(dict.fromkeys([*ids, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
@@ -424,6 +436,7 @@ class GestionarRedDeMuros:
                 await self._red.quitar_uniones_del_trazo(trazo_id)
                 await self._red.crear_tramo(trazo_id, plano_id=plano_id, nodo_ini_id=plan.ini.nodo_id, nodo_fin_id=plan.fin.nodo_id)
             cambiados = await _escribir_recortes(self._red, plano_id, version_plano, {str(n.id) for n in dominio.nodos.values()})
+            await self._recintos_al_dia(plano_id, version_plano)
             afectados = list(dict.fromkeys([*adoptados, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
@@ -471,4 +484,5 @@ class GestionarRedDeMuros:
             await self._red.fijar_nodo(UUID(n), nx, ny)
         for n in sorted(nodos):
             await self._red.ajustar_trazos_del_nodo(UUID(n))
+        await self._recintos_al_dia(plano_id, version)
         return centro if grados != 0 else None
