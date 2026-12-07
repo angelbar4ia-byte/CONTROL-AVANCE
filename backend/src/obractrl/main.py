@@ -120,6 +120,7 @@ from obractrl.application.casos_uso.gestionar_usuarios import (
     CorreoYaRegistrado,
     UsuarioNoEncontrado,
 )
+from obractrl.application.casos_uso.recintos import NoEncontradoDeRecintos
 from obractrl.application.casos_uso.red_de_muros import NodoNoEncontrado
 from obractrl.application.casos_uso.registrar_salida_almacen import (
     MotivoAlmacenNoEncontrado,
@@ -1719,6 +1720,16 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             status=404,
             tipo="espacio-no-encontrado",
             titulo="Espacio no encontrado",
+            detalle=str(exc),
+        )
+
+    @app.exception_handler(NoEncontradoDeRecintos)
+    async def _recinto_no_encontrado(request: Request, exc: NoEncontradoDeRecintos) -> JSONResponse:
+        return _problema(
+            request,
+            status=404,
+            tipo="recinto-no-encontrado",
+            titulo="Recinto, línea divisoria o subzona no encontrada",
             detalle=str(exc),
         )
 

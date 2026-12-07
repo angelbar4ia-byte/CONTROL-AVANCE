@@ -241,3 +241,36 @@ async def test_un_tramo_de_la_red_no_admite_castillos_como_vano(escenario: Escen
     r = await _tramo(control, plano, escenario, (0, 0), (10, 0), "0.15")
     v = await control.post(f"/api/v1/trazos/{r.json()['trazo_id']}/vanos", json={"tipo": "castillo", "clave": "K-9", "ancho_m": "0.15", "alto_m": "2.6", "posicion_m": "3"})
     assert v.status_code == 422, v.text
+
+
+async def test_partir_un_tramo_de_un_recinto_confirmado_lo_deja_cerrado_con_las_caras_en_las_dos_mitades(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    """Fase 2.4: el recinto confirmado sigue cerrado y sus caras (espacio a cada lado) quedan en el tramo partido y en su mitad nueva."""
+    plano = await _plano(control, escenario)
+    a = await _tramo(control, plano, escenario, (0, 0), (4, 0))
+    b = await _tramo(control, plano, escenario, a.json()["nodo_fin_id"], (4, 3))
+    c = await _tramo(control, plano, escenario, b.json()["nodo_fin_id"], (0, 3))
+    d = await _tramo(control, plano, escenario, c.json()["nodo_fin_id"], a.json()["nodo_ini_id"])
+    assert d.status_code == 201, d.text
+    vista = (await control.get(f"/api/v1/planos/{plano}/recintos", params={"version_plano": 1})).json()
+    assert len(vista["recintos"]) == 1
+    esp = (await control.post(f"/api/v1/planos/{plano}/recintos/confirmar", json={"firma": vista["recintos"][0]["firma"], "nombre": "Sala"})).json()["espacio_id"]
+
+    p = await control.post(f"/api/v1/red-de-muros/tramos/{a.json()['trazo_id']}/partir", json={"distancia_m": "1.5"})
+    assert p.status_code == 200, p.text
+    nuevo = p.json()["nuevo_trazo_id"]
+
+    vista = (await control.get(f"/api/v1/planos/{plano}/recintos", params={"version_plano": 1})).json()
+    assert len(vista["recintos"]) == 1 and vista["recintos"][0]["estado"] == "confirmado"
+    assert len(vista["caras"]) == 5
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.connect() as conn:
+            cerrado = (await conn.execute(text("select recinto_cerrado from espacio where id = :e"), {"e": esp})).scalar_one()
+            caras = {
+                str(f.trazo_id): (f.izq, f.der)
+                for f in (await conn.execute(text("select trazo_id, espacio_izq_id as izq, espacio_der_id as der from muro_tramo where trazo_id in (:a, :n)"), {"a": a.json()["trazo_id"], "n": nuevo})).all()
+            }
+    finally:
+        await motor.dispose()
+    assert cerrado is True
+    assert caras[a.json()["trazo_id"]] == caras[nuevo] and uuid.UUID(str(esp)) in {x for x in caras[nuevo] if x}

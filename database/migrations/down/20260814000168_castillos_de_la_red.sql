@@ -1,4 +1,4 @@
--- Revierte la 0166: desaparecen los castillos de la red y `app.cantidad_conversion` vuelve a la de la 0165.
+-- Revierte la 0168: desaparecen los castillos de la red y `app.cantidad_conversion` vuelve a la de la 0165.
 drop table if exists muro_castillo;
 drop table if exists muro_castillo_reglas;
 

@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · Castillos de la red de muros (migración 0166)
+-- ObraCtrl · Castillos de la red de muros (migración 0168)
 --
 -- Lo que se prueba:
 --   1. Quien traza en la obra (Control de obra, Costos) coloca castillos y reglas; ambos leen lo del otro dentro de la misma organización y obra visible.

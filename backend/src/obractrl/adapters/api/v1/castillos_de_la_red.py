@@ -1,4 +1,4 @@
-"""Endpoints de los castillos de la red de muros (fase 2.2 del reordenamiento del Cuantificador; migración 0166).
+"""Endpoints de los castillos de la red de muros (fase 2.2 del reordenamiento del Cuantificador; migración 0168).
 
 Un castillo cuelga de un nodo o de un punto de un tramo (a una distancia de su nodo inicial) y descuenta su ancho del largo medido del tramo al que se carga. Las reglas de
 colocación (extremos libres, esquinas, T, cruces, separación máxima, jambas) las ajusta la hoja y generan castillos «de regla»; los que se agregan, mueven o quitan a mano

@@ -168,6 +168,7 @@ class GestionarRedDeMuros:
         tomas: Any | None = None,
         reevaluar_altura: Callable[[UUID, Rol, UUID, datetime], Awaitable[bool]] | None = None,
         castillos: RepositorioCastillosDeRed | None = None,
+        recintos: Callable[[UUID, int], Awaitable[Any]] | None = None,
     ) -> None:
         self._red = red
         self._trazos = trazos
@@ -183,15 +184,22 @@ class GestionarRedDeMuros:
         self._reevaluar_altura = reevaluar_altura
         # Fase 2.2: los castillos de la red cuelgan de los nodos y los tramos; cada vez que la red cambia se dejan como dicen sus reglas.
         self._castillos = castillos
+        # Fase 2.4: tras cada cambio de la red, los recintos confirmados y las caras de los tramos se rehacen (en la misma transacción).
+        self._recintos = recintos
+
+    async def _recintos_al_dia(self, plano_id: UUID, version_plano: int) -> None:
+        if self._recintos is not None:
+            await self._recintos(plano_id, version_plano)
 
     async def _rehacer(self, plano_id: UUID, version_plano: int, nodos: set[str]) -> list[UUID]:
-        """Rehace los recortes de los `nodos` y, con castillos, deja los de la hoja como dicen sus reglas. Devuelve los tramos cuyo recorte o cuyo ancho cargado cambió."""
+        """Rehace los recortes de los `nodos`, deja los castillos de la hoja como dicen sus reglas y rehace los recintos. Devuelve los tramos cuyo recorte o cuyo ancho cargado cambió."""
         cambiados = await _escribir_recortes(self._red, plano_id, version_plano, nodos)
         if self._castillos is not None:
             plano = await self._plano(plano_id)
             dominio = red_de_dominio(await self._red.red(plano_id, version_plano))
             extra = await rehacer_castillos(self._castillos, plano_id, version_plano, dominio, _escala(plano))
             cambiados = list(dict.fromkeys([*cambiados, *extra]))
+        await self._recintos_al_dia(plano_id, version_plano)
         return cambiados
 
     # ── Lectura ─────────────────────────────────────────────────────────────────────────────────────────
@@ -570,4 +578,5 @@ class GestionarRedDeMuros:
             await self._red.fijar_nodo(UUID(n), nx, ny)
         for n in sorted(nodos):
             await self._red.ajustar_trazos_del_nodo(UUID(n))
+        await self._recintos_al_dia(plano_id, version)
         return centro if grados != 0 else None

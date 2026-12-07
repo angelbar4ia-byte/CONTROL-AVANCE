@@ -214,10 +214,10 @@ class RepositorioRedDeMurosSQL:
         )
         await self._sesion.execute(
             text(
-                "insert into muro_tramo (trazo_id, org_id, plano_id, nodo_ini_id, nodo_fin_id) "
-                "values (:n, cast(current_setting('app.org_id') as uuid), :p, :a, :b)"
+                "insert into muro_tramo (trazo_id, org_id, plano_id, nodo_ini_id, nodo_fin_id, espacio_izq_id, espacio_der_id) "
+                "select :n, cast(current_setting('app.org_id') as uuid), :p, :a, :b, espacio_izq_id, espacio_der_id from muro_tramo where trazo_id = :t"
             ),
-            {"n": str(nuevo_trazo_id), "p": str(plano_id), "a": str(nodo_id), "b": str(nodo_fin_id)},
+            {"n": str(nuevo_trazo_id), "p": str(plano_id), "a": str(nodo_id), "b": str(nodo_fin_id), "t": str(trazo_id)},
         )
         await self._sesion.execute(text("update muro_tramo set nodo_fin_id = :a where trazo_id = :t"), {"a": str(nodo_id), "t": str(trazo_id)})
         await self.ajustar_trazos_del_nodo(nodo_id)

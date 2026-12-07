@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0166 · Castillos en tabla propia, colgados de la red de muros (fase 2.2 del reordenamiento del Cuantificador, D-659 §6, §11, §12 y §15)
+-- ObraCtrl · 0168 · Castillos en tabla propia, colgados de la red de muros (fase 2.2 del reordenamiento del Cuantificador, D-659 §6, §11, §12 y §15)
 --
 -- Hasta hoy un castillo era una fila de `vano` (tipo `castillo`), o una estimación de la plantilla (`trazo.muro_castillos_m2`). Aquí nace su tabla:
 --   · `muro_castillo`        : un castillo colgado de la red, EN UN NODO (extremo libre, esquina, T, cruce) o A UNA DISTANCIA de un tramo. Lo coloca el sistema por reglas
@@ -38,7 +38,7 @@ create table if not exists muro_castillo_reglas (
 );
 select app.attach_touch('muro_castillo_reglas');
 comment on table muro_castillo_reglas is
-  'Reglas de colocación de castillos de una hoja (0166): en qué nodos van, la separación máxima a lo largo del tramo, las jambas de los vanos y el castillo de la biblioteca con que se colocan.';
+  'Reglas de colocación de castillos de una hoja (0168): en qué nodos van, la separación máxima a lo largo del tramo, las jambas de los vanos y el castillo de la biblioteca con que se colocan.';
 
 create table if not exists muro_castillo (
   id             uuid primary key default gen_random_uuid(),
@@ -80,7 +80,7 @@ create index if not exists ix_muro_castillo_cargo on muro_castillo (cargo_tramo_
 create index if not exists ix_muro_castillo_vano on muro_castillo (vano_id) where vano_id is not null;
 select app.attach_touch('muro_castillo');
 comment on table muro_castillo is
-  'Un castillo colgado de la red de muros (0166): en un nodo o a una distancia de un tramo; de regla (clave estable, movido, suprimido) o manual. `cargo_tramo_id` es el tramo cuyo largo pierde su ancho.';
+  'Un castillo colgado de la red de muros (0168): en un nodo o a una distancia de un tramo; de regla (clave estable, movido, suprimido) o manual. `cargo_tramo_id` es el tramo cuyo largo pierde su ancho.';
 comment on column muro_castillo.cargo_tramo_id is
   'El único tramo al que se carga el castillo: el suyo, o el de la línea que pasa por su nodo (el que llega ya recortó la intersección con el recorte de la 0165).';
 comment on column muro_castillo.vano_id is 'Jamba de un vano: el punto de enganche de la fase 2.3 (vanos solo sobre tramo).';
@@ -159,7 +159,7 @@ declare
   alt_acum   numeric := 0;
   pos_c      numeric;
   cast_m2    numeric := 0;   -- m² por cara que restan los castillos estimados de la plantilla confinada (0154)
-  cast_ml    numeric := 0;   -- metros de ancho de los castillos de la red cargados a este tramo (0166)
+  cast_ml    numeric := 0;   -- metros de ancho de los castillos de la red cargados a este tramo (0168)
   cc         record;
   pos_k      numeric;
 begin
@@ -172,7 +172,7 @@ begin
     return jsonb_build_object('valor', 0, 'unidad', 'pza', 'tipo', 'sin_trazo');
   end if;
 
-  -- Los castillos de la red (0166) restan SU ANCHO del largo del muro: la mampostería no los incluye (el castillo se paga aparte con su concepto). Cada castillo está
+  -- Los castillos de la red (0168) restan SU ANCHO del largo del muro: la mampostería no los incluye (el castillo se paga aparte con su concepto). Cada castillo está
   -- cargado a UN solo tramo (`cargo_tramo_id`): el suyo, o el de la línea que pasa por su nodo; así en un nodo no se resta dos veces junto con el recorte de la red.
   cast_ml := coalesce((select sum(c.ancho_m) from muro_castillo c where c.cargo_tramo_id = p_trazo and not c.suprimido), 0);
 

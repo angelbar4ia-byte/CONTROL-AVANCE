@@ -23292,6 +23292,606 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/recintos": {
+      "get": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Los recintos que forma la red de muros de la hoja: propuestas y confirmados, con el lado de cada muro",
+        "operationId": "ver_recintos_api_v1_planos__plano_id__recintos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecintosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/recintos/confirmar": {
+      "post": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Confirmar un recinto propuesto como espacio de la obra (solo Control de obra)",
+        "operationId": "confirmar_recinto_api_v1_planos__plano_id__recintos_confirmar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarRecintoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecintoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El dato no vale: recinto que ya no existe, nombre repetido, subzona fuera del espacio."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/lineas-divisorias": {
+      "get": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Las líneas divisorias de la hoja",
+        "operationId": "ver_divisorias_api_v1_planos__plano_id__lineas_divisorias_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DivisoriaRespuesta"
+                  },
+                  "title": "Response Ver Divisorias Api V1 Planos  Plano Id  Lineas Divisorias Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Trazar una línea divisoria: cierra o parte un recinto sin generar muro ni cantidad",
+        "operationId": "trazar_divisoria_api_v1_planos__plano_id__lineas_divisorias_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DivisoriaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DivisoriaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El dato no vale: recinto que ya no existe, nombre repetido, subzona fuera del espacio."
+          }
+        }
+      }
+    },
+    "/api/v1/lineas-divisorias/{divisoria_id}": {
+      "delete": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Quitar una línea divisoria",
+        "operationId": "quitar_divisoria_api_v1_lineas_divisorias__divisoria_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "divisoria_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Divisoria Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/contorno": {
+      "put": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Opción a paño: dibujar o ajustar a mano el contorno del espacio cuando no hay red (solo Control de obra)",
+        "operationId": "dibujar_contorno_api_v1_espacios__espacio_id__contorno_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContornoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EspacioConContorno"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El dato no vale: recinto que ya no existe, nombre repetido, subzona fuera del espacio."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Quitar el contorno del espacio: vuelve a ser manual (conserva nombre, tipo y m²; solo Control de obra)",
+        "operationId": "quitar_contorno_api_v1_espacios__espacio_id__contorno_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EspacioConContorno"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/pisos": {
+      "get": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "El piso del espacio por área: su área a paño, las subzonas y los m² del acabado base",
+        "operationId": "ver_pisos_api_v1_espacios__espacio_id__pisos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PisosDelEspacioRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/subzonas": {
+      "post": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Agregar una subzona de piso (la charola del baño) dentro del espacio a paño (solo Control de obra)",
+        "operationId": "crear_subzona_api_v1_espacios__espacio_id__subzonas_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubzonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubzonaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El dato no vale: recinto que ya no existe, nombre repetido, subzona fuera del espacio."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          }
+        }
+      }
+    },
+    "/api/v1/subzonas/{subzona_id}": {
+      "put": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Cambiar una subzona de piso (solo Control de obra)",
+        "operationId": "cambiar_subzona_api_v1_subzonas__subzona_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subzona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subzona Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubzonaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubzonaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El dato no vale: recinto que ya no existe, nombre repetido, subzona fuera del espacio."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Borrar una subzona de piso (solo Control de obra)",
+        "operationId": "borrar_subzona_api_v1_subzonas__subzona_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subzona_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Subzona Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prototipos/{prototipo_id}/espacios": {
       "get": {
         "tags": [
@@ -33793,6 +34393,35 @@
         ],
         "title": "Body_subir_carga_api_v1_cargas_post"
       },
+      "BordeRespuesta": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "title": "Trazo Id",
+            "description": "El tramo (o la línea divisoria) que forma el contorno."
+          },
+          "lado": {
+            "type": "string",
+            "enum": [
+              "izq",
+              "der"
+            ],
+            "title": "Lado",
+            "description": "De qué lado del tramo, mirando en el sentido en que se trazó (pantalla con y hacia abajo), cae el recinto."
+          },
+          "largo_m": {
+            "type": "number",
+            "title": "Largo M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "lado",
+          "largo_m"
+        ],
+        "title": "BordeRespuesta"
+      },
       "BorradoDelEspacioBase": {
         "properties": {
           "hereda": {
@@ -37944,6 +38573,72 @@
         ],
         "title": "CapturaAvancePeticion",
         "description": "Captura de avance (§6).\n\nLas mismas reglas se reflejan en el cliente para UX y se aplican de forma\nautoritativa en el servidor (§11.1)."
+      },
+      "CaraDeTramoRespuesta": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "recinto_izq": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recinto Izq",
+            "description": "Firma del recinto (confirmado o no) al que da el lado izquierdo."
+          },
+          "recinto_der": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recinto Der"
+          },
+          "espacio_izq_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Izq Id",
+            "description": "El espacio confirmado al que da el lado izquierdo."
+          },
+          "espacio_der_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Der Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "recinto_izq",
+          "recinto_der",
+          "espacio_izq_id",
+          "espacio_der_id"
+        ],
+        "title": "CaraDeTramoRespuesta"
       },
       "CaraDelForro": {
         "properties": {
@@ -44074,6 +44769,65 @@
         ],
         "title": "ConfirmarApuRespuesta"
       },
+      "ConfirmarRecintoPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "firma": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Firma"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre",
+            "description": "Sin nombre: el del texto del plano o el del tipo («Baño», «Baño 2»…)."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "Sin tipo: el que dice el texto del plano, o «otro»."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "Ligar el recinto a un espacio que ya existe sin contorno (p. ej. el del prototipo) en lugar de crear uno."
+          }
+        },
+        "type": "object",
+        "required": [
+          "firma"
+        ],
+        "title": "ConfirmarRecintoPeticion"
+      },
       "ConfirmarVersionPeticion": {
         "properties": {
           "nota": {
@@ -44458,6 +45212,47 @@
           "etapa_inferida"
         ],
         "title": "ContextoDelMuroRespuesta"
+      },
+      "ContornoPeticion": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "vertices": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 3,
+            "title": "Vertices",
+            "description": "El contorno A PAÑO del espacio, dibujado o ajustado a mano (coordenadas de plano)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "vertices"
+        ],
+        "title": "ContornoPeticion"
       },
       "ContrasteConElConcepto": {
         "properties": {
@@ -49888,6 +50683,99 @@
         ],
         "title": "DispositivoRespuesta"
       },
+      "DivisoriaPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "desde": {
+            "$ref": "#/components/schemas/PuntoDivisoriaPeticion"
+          },
+          "hasta": {
+            "$ref": "#/components/schemas/PuntoDivisoriaPeticion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde",
+          "hasta"
+        ],
+        "title": "DivisoriaPeticion"
+      },
+      "DivisoriaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "x1": {
+            "type": "number",
+            "title": "X1"
+          },
+          "y1": {
+            "type": "number",
+            "title": "Y1"
+          },
+          "x2": {
+            "type": "number",
+            "title": "X2"
+          },
+          "y2": {
+            "type": "number",
+            "title": "Y2"
+          },
+          "nodo_ini_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Ini Id"
+          },
+          "nodo_fin_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Fin Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plano_id",
+          "version_plano",
+          "x1",
+          "y1",
+          "x2",
+          "y2",
+          "nodo_ini_id",
+          "nodo_fin_id"
+        ],
+        "title": "DivisoriaRespuesta"
+      },
       "DocumentoRespuesta": {
         "properties": {
           "id": {
@@ -53725,6 +54613,30 @@
         ],
         "title": "Espacio"
       },
+      "EspacioAbiertoRespuesta": {
+        "properties": {
+          "espacio_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Espacio Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "nombre",
+          "tipo"
+        ],
+        "title": "EspacioAbiertoRespuesta"
+      },
       "EspacioBase": {
         "properties": {
           "id": {
@@ -53932,6 +54844,120 @@
           "nombre"
         ],
         "title": "EspacioBasePeticion"
+      },
+      "EspacioConContorno": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "contorno_origen": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "red",
+              "dibujado"
+            ],
+            "title": "Contorno Origen"
+          },
+          "plano_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Plano"
+          },
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2"
+          },
+          "area_ejes_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Ejes M2"
+          },
+          "area_pano_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Pano M2"
+          },
+          "area_ajustada": {
+            "type": "boolean",
+            "title": "Area Ajustada"
+          },
+          "recinto_cerrado": {
+            "type": "boolean",
+            "title": "Recinto Cerrado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "obra_id",
+          "nombre",
+          "tipo",
+          "contorno_origen",
+          "plano_id",
+          "version_plano",
+          "area_m2",
+          "area_ejes_m2",
+          "area_pano_m2",
+          "area_ajustada",
+          "recinto_cerrado"
+        ],
+        "title": "EspacioConContorno"
       },
       "EspacioNuevoPeticion": {
         "properties": {
@@ -70300,6 +71326,55 @@
         ],
         "title": "PiezasCalculadas"
       },
+      "PisosDelEspacioRespuesta": {
+        "properties": {
+          "espacio_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Espacio Id"
+          },
+          "area_pano_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Pano M2"
+          },
+          "area_piso_base_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Piso Base M2",
+            "description": "Los m² de piso del acabado del espacio: su área a paño menos las subzonas."
+          },
+          "subzonas": {
+            "items": {
+              "$ref": "#/components/schemas/SubzonaRespuesta"
+            },
+            "type": "array",
+            "title": "Subzonas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "area_pano_m2",
+          "area_piso_base_m2",
+          "subzonas"
+        ],
+        "title": "PisosDelEspacioRespuesta"
+      },
       "PlanAjustado": {
         "properties": {
           "corte": {
@@ -73837,6 +74912,46 @@
         ],
         "title": "PuntoDelPerfil"
       },
+      "PuntoDivisoriaPeticion": {
+        "properties": {
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "title": "PuntoDivisoriaPeticion"
+      },
       "RampaDeLaEscalera": {
         "properties": {
           "numero": {
@@ -74329,6 +75444,263 @@
         },
         "type": "object",
         "title": "RechazoPeticion"
+      },
+      "RecintoRespuesta": {
+        "properties": {
+          "firma": {
+            "type": "string",
+            "title": "Firma",
+            "description": "Identidad del recinto: resumen de los tramos de su contorno; sigue igual al mover un nodo."
+          },
+          "contorno": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Contorno",
+            "description": "Contorno a ejes (coordenadas de plano)."
+          },
+          "huecos": {
+            "items": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Huecos"
+          },
+          "contorno_pano": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Contorno Pano",
+            "description": "Contorno a paño, de cara a cara de los muros."
+          },
+          "huecos_pano": {
+            "items": {
+              "items": {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Huecos Pano"
+          },
+          "area_ejes_m2": {
+            "type": "number",
+            "title": "Area Ejes M2"
+          },
+          "area_pano_m2": {
+            "type": "number",
+            "title": "Area Pano M2"
+          },
+          "centroide": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Centroide"
+          },
+          "punto_interior": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Punto Interior"
+          },
+          "segmentos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Segmentos"
+          },
+          "nombre_propuesto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Propuesto",
+            "description": "El texto del plano (nota) que cae adentro, si lo hay."
+          },
+          "tipo_propuesto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo Propuesto",
+            "description": "El tipo que dice ese texto, si dice alguno."
+          },
+          "bordes": {
+            "items": {
+              "$ref": "#/components/schemas/BordeRespuesta"
+            },
+            "type": "array",
+            "title": "Bordes"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "propuesto",
+              "confirmado"
+            ],
+            "title": "Estado"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "espacio_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "firma",
+          "contorno",
+          "huecos",
+          "contorno_pano",
+          "huecos_pano",
+          "area_ejes_m2",
+          "area_pano_m2",
+          "centroide",
+          "punto_interior",
+          "segmentos",
+          "nombre_propuesto",
+          "tipo_propuesto",
+          "bordes",
+          "estado"
+        ],
+        "title": "RecintoRespuesta"
+      },
+      "RecintosRespuesta": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "escala_m_por_unidad": {
+            "type": "number",
+            "title": "Escala M Por Unidad"
+          },
+          "recintos": {
+            "items": {
+              "$ref": "#/components/schemas/RecintoRespuesta"
+            },
+            "type": "array",
+            "title": "Recintos"
+          },
+          "abiertos": {
+            "items": {
+              "$ref": "#/components/schemas/EspacioAbiertoRespuesta"
+            },
+            "type": "array",
+            "title": "Abiertos",
+            "description": "Espacios confirmados cuyo recinto dejó de cerrarse: conservan nombre y ajustes y quedan por revisar."
+          },
+          "caras": {
+            "items": {
+              "$ref": "#/components/schemas/CaraDeTramoRespuesta"
+            },
+            "type": "array",
+            "title": "Caras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "version_plano",
+          "escala_m_por_unidad",
+          "recintos",
+          "abiertos",
+          "caras"
+        ],
+        "title": "RecintosRespuesta"
       },
       "RedDeMurosRespuesta": {
         "properties": {
@@ -78738,6 +80110,121 @@
           "en_muro"
         ],
         "title": "SubcategoriaDeClasificacion"
+      },
+      "SubzonaPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "acabado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acabado",
+            "description": "Etiqueta del acabado de piso de la subzona (el catálogo de acabados es posterior)."
+          },
+          "vertices": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 3,
+            "title": "Vertices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "vertices"
+        ],
+        "title": "SubzonaPeticion"
+      },
+      "SubzonaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "espacio_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Espacio Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "acabado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acabado"
+          },
+          "area_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Area M2"
+          },
+          "vertices": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Vertices"
+          },
+          "dentro_del_espacio": {
+            "type": "boolean",
+            "title": "Dentro Del Espacio",
+            "description": "Falso si el espacio cambió de forma y la subzona ya no cabe: hay que ajustarla."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "espacio_id",
+          "nombre",
+          "acabado",
+          "area_m2",
+          "vertices",
+          "dentro_del_espacio"
+        ],
+        "title": "SubzonaRespuesta"
       },
       "SugerenciaDeCaras": {
         "properties": {

@@ -1,4 +1,4 @@
-"""SQL de los castillos de la red de muros (migración 0166). RLS por organización y obra visible (igual que `muro_nodo`)."""
+"""SQL de los castillos de la red de muros (migración 0168). RLS por organización y obra visible (igual que `muro_nodo`)."""
 
 from __future__ import annotations
 

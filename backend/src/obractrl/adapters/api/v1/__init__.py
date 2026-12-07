@@ -109,6 +109,7 @@ from obractrl.adapters.api.v1.programacion import router as router_programacion
 from obractrl.adapters.api.v1.propuestas import router as router_propuestas
 from obractrl.adapters.api.v1.proyectos import router as router_proyectos
 from obractrl.adapters.api.v1.receta_acero import router as router_receta_acero
+from obractrl.adapters.api.v1.recintos import router as router_recintos
 from obractrl.adapters.api.v1.red_de_muros import router as router_red_de_muros
 from obractrl.adapters.api.v1.rellenos import router as router_rellenos
 from obractrl.adapters.api.v1.reportes import router as router_reportes
@@ -183,6 +184,7 @@ api_v1.include_router(router_espacios)
 api_v1.include_router(router_niveles_de_obra)
 api_v1.include_router(router_red_de_muros)
 api_v1.include_router(router_castillos_de_la_red)
+api_v1.include_router(router_recintos)
 api_v1.include_router(router_espacios_prototipo)
 api_v1.include_router(router_fachada_por_bandas)
 api_v1.include_router(router_correcciones_de_catalogo)
