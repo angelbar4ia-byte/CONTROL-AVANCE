@@ -75,7 +75,10 @@ test.describe('Cuantificador · recintos y línea divisoria', () => {
     await expect.poll(async () => (await leer()).recintos.length).toBe(2);
     const despues = await llamarApi<{ tramos: unknown[] }>(request, 'control', 'GET', `/planos/${plano.id}/red-de-muros?version_plano=1`);
     expect(despues.tramos).toHaveLength(tramosAntes);
-    await expect(panel.getByTestId('linea-divisoria')).toHaveCount(1);
+    // La divisoria se trazó fuera de la pantalla: al recargar, el panel la lista.
+    await page.reload();
+    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await expect(page.getByTestId('recintos-del-plano').getByTestId('linea-divisoria')).toHaveCount(1);
     // El confirmado conserva el nombre en una de las dos mitades; la otra se propone.
     await expect.poll(async () => (await leer()).recintos.filter((r) => r.estado === 'propuesto').length).toBe(1);
   });
