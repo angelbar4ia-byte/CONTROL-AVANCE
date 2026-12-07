@@ -218,20 +218,10 @@ class GestionarCastillosDeLaRed:
         if partir:
             if tramo_id is None or distancia_m is None:
                 raise ErrorDeCastillo("Solo se parte un tramo: indica el tramo y la distancia.")
-            partido = await self._gestion.partir_tramo(tramo_id, distancia_m, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en)
-            nuevo = uuid4()
-            async with self._uow:
-                await self._castillos.crear(
-                    nuevo, plano_id=plano_id, version_plano=version_plano, nodo_id=partido.nodo_id, tramo_id=None, distancia_m=None, elemento_ref=ref, ancho_m=ancho,
-                    origen=ORIGEN_MANUAL,
-                )
-                dominio2, _ = await self._dominio(plano_id, version_plano)
-                cambiados = await rehacer_castillos(self._castillos, plano_id, version_plano, dominio2, self._escala(plano))
-                r = await self._terminar(plano_id, version_plano, plano, list(dict.fromkeys([*partido.tramos, *cambiados])), rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=nuevo)
-                await self._uow.commit()
-            await _avisar_reaperturas(self._gestion._eventos, r.recalculos, usuario_id)
-            r.avisos.extend(partido.avisos)
-            return r
+            partido = await self._gestion.partir_tramo(
+                tramo_id, distancia_m, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo=(ref, ancho)
+            )
+            return ResultadoDeCastillos(tramos=partido.tramos, recalculos=partido.recalculos, castillo_id=partido.castillo_id, avisos=partido.avisos)
         nuevo = uuid4()
         async with self._uow:
             await self._castillos.crear(

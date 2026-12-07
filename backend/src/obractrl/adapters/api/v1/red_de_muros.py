@@ -148,6 +148,13 @@ class CambioDeRedRespuesta(BaseModel):
     recalculos: list[ResultadoRecalculoRespuesta]
     alturas_reevaluadas: int = Field(default=0, description="Cuántos tramos cambiaron de altura al reevaluarla contra las losas (la cadena de alturas).")
     omitidos: list[MuroOmitidoRespuesta] = Field(default_factory=list, description="Los muros que no pasaron a la red (de varios vértices o que no caben) y por qué.")
+    nuevo_trazo_id: UUID | None = Field(default=None, description="Al partir un tramo: el tramo nuevo (de la mitad que va del nodo nuevo al nodo final).")
+    castillo_id: UUID | None = None
+    avisos: list[str] = Field(default_factory=list)
+
+
+class PartirTramoPeticion(BaseModel):
+    distancia_m: Decimal = Field(gt=0, description="Distancia desde el nodo inicial del tramo, en metros (de nodo a nodo).")
 
 
 @router.get(
@@ -229,6 +236,9 @@ def _cambio(r) -> CambioDeRedRespuesta:  # type: ignore[no-untyped-def]
         recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos],
         alturas_reevaluadas=r.alturas_reevaluadas,
         omitidos=[MuroOmitidoRespuesta(trazo_id=o["trazo_id"], motivo=o["motivo"]) for o in r.omitidos],
+        nuevo_trazo_id=r.nuevo_trazo_id,
+        castillo_id=r.castillo_id,
+        avisos=r.avisos,
     )
 
 
@@ -276,4 +286,23 @@ async def adoptar(plano_id: UUID, peticion: AdoptarMurosPeticion, ctx: ContextoA
     vienen en `omitidos`. Las uniones capturadas a mano de los adoptados se quitan: en la red las da el nodo."""
     return _cambio(
         await caso_uso.adoptar(plano_id, peticion.version_plano, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id, detectada_en=datetime.now(UTC))
+    )
+
+
+@router.post(
+    "/red-de-muros/tramos/{trazo_id}/partir",
+    response_model=CambioDeRedRespuesta,
+    summary="Partir un tramo en un punto: nace un nodo (para formar una T)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={
+        **_NO_ENCONTRADO,
+        **_RED_INVALIDA,
+        403: {"description": "El tramo no es tuyo o ya está aprobado, o alimenta un prototipo_nodo y el rol no puede tocarlo."},
+    },
+)
+async def partir_tramo(trazo_id: UUID, peticion: PartirTramoPeticion, ctx: ContextoActual, caso_uso: GestionarRedDeMurosDep) -> CambioDeRedRespuesta:
+    """El tramo se parte a `distancia_m` del nodo inicial: el trazo conserva su id y llega al nodo nuevo; el tramo nuevo (copia: grosor, altura, plantilla y enlaces con sus tramos
+    lógicos cortados) va del nodo nuevo al final. Los vanos pasan al tramo donde caen; el corte no puede caer dentro de uno ni en un muro con revestimientos ligados."""
+    return _cambio(
+        await caso_uso.partir_tramo(trazo_id, peticion.distancia_m, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id, detectada_en=datetime.now(UTC))
     )

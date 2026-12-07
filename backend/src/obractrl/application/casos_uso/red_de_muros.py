@@ -24,6 +24,10 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
+from obractrl.application.casos_uso.castillos_por_reglas import (
+    guardado_de,
+    rehacer_castillos,
+)
 from obractrl.application.casos_uso.cuantificar import (
     GobiernoDeCuantificacionInvalido,
     PlanoNoEncontrado,
@@ -33,6 +37,7 @@ from obractrl.application.casos_uso.cuantificar import (
     _recalcular_nodo,
 )
 from obractrl.application.eventos import PublicadorEventos
+from obractrl.application.puertos.castillos_de_la_red import RepositorioCastillosDeRed
 from obractrl.application.puertos.cuantificacion import (
     RepositorioEnlacesCuantificacion,
     RepositorioMatrices,
@@ -45,7 +50,14 @@ from obractrl.application.puertos.repositorios import (
     RepositorioPrototipoNodo,
     UnidadDeTrabajo,
 )
+from obractrl.domain.cuantificacion.castillos_de_la_red import (
+    ORIGEN_MANUAL,
+    partir_logicos,
+    punto_de_corte,
+    repartir_al_partir,
+)
 from obractrl.domain.cuantificacion.red_de_muros import (
+    LARGO_MINIMO_M,
     TOLERANCIA_DE_ENGANCHE_M,
     ErrorDeRedDeMuros,
     Nodo,
@@ -105,6 +117,9 @@ class ResultadoDeRed:
     alturas_reevaluadas: int = 0
     nodo_id: UUID | None = None
     omitidos: list[dict[str, Any]] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)
+    nuevo_trazo_id: UUID | None = None
+    castillo_id: UUID | None = None
 
 
 def red_de_dominio(datos: dict[str, Any]) -> RedDeMuros:
@@ -152,6 +167,7 @@ class GestionarRedDeMuros:
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
         reevaluar_altura: Callable[[UUID, Rol, UUID, datetime], Awaitable[bool]] | None = None,
+        castillos: RepositorioCastillosDeRed | None = None,
     ) -> None:
         self._red = red
         self._trazos = trazos
@@ -165,6 +181,18 @@ class GestionarRedDeMuros:
         self._tomas = tomas
         # Re-aplica la cadena de alturas (losa, nivel, artefacto) a un tramo que cambió de lugar; devuelve si cambió algo.
         self._reevaluar_altura = reevaluar_altura
+        # Fase 2.2: los castillos de la red cuelgan de los nodos y los tramos; cada vez que la red cambia se dejan como dicen sus reglas.
+        self._castillos = castillos
+
+    async def _rehacer(self, plano_id: UUID, version_plano: int, nodos: set[str]) -> list[UUID]:
+        """Rehace los recortes de los `nodos` y, con castillos, deja los de la hoja como dicen sus reglas. Devuelve los tramos cuyo recorte o cuyo ancho cargado cambió."""
+        cambiados = await _escribir_recortes(self._red, plano_id, version_plano, nodos)
+        if self._castillos is not None:
+            plano = await self._plano(plano_id)
+            dominio = red_de_dominio(await self._red.red(plano_id, version_plano))
+            extra = await rehacer_castillos(self._castillos, plano_id, version_plano, dominio, _escala(plano))
+            cambiados = list(dict.fromkeys([*cambiados, *extra]))
+        return cambiados
 
     # ── Lectura ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -249,7 +277,7 @@ class GestionarRedDeMuros:
             if e.nuevo:
                 await self._red.crear_nodo(e.nodo_id, plano_id=plan.plano_id, version_plano=plan.version_plano, x=e.x, y=e.y)
         await self._red.crear_tramo(trazo_id, plano_id=plan.plano_id, nodo_ini_id=plan.ini.nodo_id, nodo_fin_id=plan.fin.nodo_id)
-        cambiados = await _escribir_recortes(self._red, plan.plano_id, plan.version_plano, {str(plan.ini.nodo_id), str(plan.fin.nodo_id)})
+        cambiados = await self._rehacer(plan.plano_id, plan.version_plano, {str(plan.ini.nodo_id), str(plan.fin.nodo_id)})
         return [t for t in cambiados if t != trazo_id]
 
     async def antes_de_quitar(self, trazo_id: UUID) -> dict[str, Any] | None:
@@ -260,7 +288,7 @@ class GestionarRedDeMuros:
         """Dentro de la transacción, DESPUÉS de borrar el trazo (el tramo cayó en cascada): quita los nodos que se quedaron sin tramos y rehace los recortes de los vecinos."""
         plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
         await self._red.quitar_nodos_sin_tramos(plano_id, version)
-        return await _escribir_recortes(self._red, plano_id, version, {str(tramo["nodo_ini_id"]), str(tramo["nodo_fin_id"])})
+        return await self._rehacer(plano_id, version, {str(tramo["nodo_ini_id"]), str(tramo["nodo_fin_id"])})
 
     # ── Cantidades que dependen de la red ───────────────────────────────────────────────────────────────
 
@@ -333,7 +361,7 @@ class GestionarRedDeMuros:
         async with self._uow:
             await self._red.fijar_nodo(nodo_id, x, y)
             await self._red.ajustar_trazos_del_nodo(nodo_id)
-            cambiados = await _escribir_recortes(self._red, plano_id, version, vecinos_de_nodo)
+            cambiados = await self._rehacer(plano_id, version, vecinos_de_nodo)
             afectados = list(dict.fromkeys([*ids, *cambiados]))
             await self.exigir_gobierno_de_vecinos(afectados, rol)
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
@@ -370,13 +398,81 @@ class GestionarRedDeMuros:
         vecinos = {n for t in tramos for n in (str(t["nodo_ini_id"]), str(t["nodo_fin_id"]))} - {str(absorbido)}
         async with self._uow:
             await self._red.pasar_tramos_de_nodo(de=absorbido, a=conservado)
-            cambiados = await _escribir_recortes(self._red, plano_id, version, vecinos)
+            if self._castillos is not None:
+                await self._castillos.pasar_de_nodo(de=absorbido, a=conservado)
+            cambiados = await self._rehacer(plano_id, version, vecinos)
             afectados = list(dict.fromkeys([*ids, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
         await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         reevaluadas = await self._reevaluar_alturas(ids, rol, usuario_id, detectada_en)
         return ResultadoDeRed(tramos=afectados, recalculos=recalculos, alturas_reevaluadas=reevaluadas, nodo_id=conservado)
+
+    async def partir_tramo(
+        self, trazo_id: UUID, distancia_m: Decimal, *, rol: Rol, usuario_id: UUID, detectada_en: datetime, castillo: tuple[str, Decimal] | None = None,
+    ) -> ResultadoDeRed:
+        """Parte un tramo en un punto de su largo (a `distancia_m` del nodo inicial): nace un nodo y un tramo nuevo (copia del trazo: mismo grosor, altura, plantilla y tomas) y el
+        trazo original llega hasta el nodo. Así se puede formar una T. Lo que cuelga del tramo se queda coherente: los enlaces se copian con sus tramos lógicos cortados, los
+        vanos pasan al tramo donde caen (el corte no puede caer dentro de uno) y los castillos siguen su lugar. Con `castillo = (clave, ancho)` deja un castillo manual en el nodo."""
+        tramo = await self._red.tramo(trazo_id)
+        if tramo is None:
+            raise NodoNoEncontrado(f"El tramo {trazo_id} no existe o no está en tu alcance.")
+        plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
+        plano = await self._plano(plano_id)
+        escala = _escala(plano)
+        datos = await self._red.red(plano_id, version)
+        dominio = red_de_dominio(datos)
+        propios = [t for t in datos["tramos"] if str(t["trazo_id"]) == str(trazo_id)]
+        self._exigir_que_toca(propios, rol, usuario_id)
+        corte = punto_de_corte(dominio, str(trazo_id), distancia_m, escala, minimo_m=LARGO_MINIMO_M)  # levanta ErrorDeCastillo (es un ErrorDeRedDeMuros)
+        d = corte.distancia_m
+        if await self._red.revestimientos_de(trazo_id):
+            raise ErrorDeRedDeMuros("Este muro tiene revestimientos ligados: quítalos antes de partirlo (cambiarían de muro).")
+        vanos = await self._red.vanos_del_tramo(trazo_id)
+        pasan_vanos: list[tuple[UUID, Decimal]] = []
+        for v in vanos:
+            centro = Decimal(str(v["posicion_m"])) if v["posicion_m"] is not None else None
+            if centro is None:
+                continue
+            medio = Decimal(str(v["ancho_m"])) / 2
+            if centro - medio < d < centro + medio:
+                raise ErrorDeRedDeMuros("El corte cae dentro de un vano: elige un punto fuera de puertas y ventanas.")
+            if centro >= d:
+                pasan_vanos.append((UUID(str(v["id"])), (centro - d).quantize(Decimal("0.001"))))
+        await self.exigir_gobierno_de_vecinos([trazo_id], rol)
+
+        nodo_id, nuevo_id = uuid4(), uuid4()
+        castillo_id: UUID | None = None
+        async with self._uow:
+            await self._red.crear_nodo(nodo_id, plano_id=plano_id, version_plano=version, x=corte.x, y=corte.y)
+            await self._red.partir_tramo(
+                trazo_id, nuevo_trazo_id=nuevo_id, nodo_id=nodo_id, nodo_fin_id=UUID(str(tramo["nodo_fin_id"])), plano_id=plano_id
+            )
+            await self._red.pasar_vanos(pasan_vanos, nuevo_id)
+            for e in await self._red.copiar_enlaces(trazo_id, nuevo_id):
+                conv = e["conversion"]
+                if isinstance(conv, dict) and conv.get("tramos"):
+                    antes, despues = partir_logicos(conv["tramos"], d)
+                    await self._red.fijar_conversion(e["id_de"], {**conv, "tramos": antes})
+                    await self._red.fijar_conversion(e["id_a"], {**conv, "tramos": despues})
+            if self._castillos is not None:
+                guardados = [c for c in await self._castillos.de_la_hoja(plano_id, version) if c["tramo_id"] and str(c["tramo_id"]) == str(trazo_id)]
+                _, pasan, quitar = repartir_al_partir([guardado_de(c) for c in guardados], d)
+                for cid, dist in pasan:
+                    await self._castillos.poner_donde(UUID(cid), nodo_id=None, tramo_id=nuevo_id, distancia_m=dist)
+                await self._castillos.borrar([UUID(i) for i in quitar])
+                if castillo is not None:
+                    castillo_id = uuid4()
+                    ref, ancho = castillo
+                    await self._castillos.crear(
+                        castillo_id, plano_id=plano_id, version_plano=version, nodo_id=nodo_id, tramo_id=None, distancia_m=None, elemento_ref=ref, ancho_m=ancho, origen=ORIGEN_MANUAL,
+                    )
+            cambiados = await self._rehacer(plano_id, version, {str(tramo["nodo_ini_id"]), str(nodo_id), str(tramo["nodo_fin_id"])})
+            afectados = list(dict.fromkeys([trazo_id, nuevo_id, *cambiados]))
+            recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
+            await self._uow.commit()
+        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
+        return ResultadoDeRed(tramos=afectados, recalculos=recalculos, nodo_id=nodo_id, nuevo_trazo_id=nuevo_id, castillo_id=castillo_id)
 
     async def adoptar(self, plano_id: UUID, version_plano: int, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> ResultadoDeRed:
         """Pasa a la red los muros de DOS vértices de la hoja (el mismo trazo y el mismo id: no se pierde nada de lo que cuelga de él); los de varios vértices se quedan como
@@ -397,6 +493,9 @@ class GestionarRedDeMuros:
             for m in pendientes["legados"]
         ]
         for m in pendientes["adoptables"]:
+            if await self._red.castillos_sembrados(UUID(str(m["trazo_id"]))):
+                omitidos.append({"trazo_id": m["trazo_id"], "motivo": "Tiene castillos sembrados a mano como vanos: se quedan como muro legado (los castillos de la red los da su tabla)."})
+                continue
             ext: list[_Extremo] = []
             for px, py in ((float(m["x1"]), float(m["y1"])), (float(m["x2"]), float(m["y2"]))):
                 cercano = dominio.nodo_cercano(px, py, tolerancia)
@@ -423,7 +522,7 @@ class GestionarRedDeMuros:
                         await self._red.crear_nodo(e.nodo_id, plano_id=plano_id, version_plano=version_plano, x=e.x, y=e.y)
                 await self._red.quitar_uniones_del_trazo(trazo_id)
                 await self._red.crear_tramo(trazo_id, plano_id=plano_id, nodo_ini_id=plan.ini.nodo_id, nodo_fin_id=plan.fin.nodo_id)
-            cambiados = await _escribir_recortes(self._red, plano_id, version_plano, {str(n.id) for n in dominio.nodos.values()})
+            cambiados = await self._rehacer(plano_id, version_plano, {str(n.id) for n in dominio.nodos.values()})
             afectados = list(dict.fromkeys([*adoptados, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()

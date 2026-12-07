@@ -480,7 +480,8 @@ class RepositorioElementosParametricosSQL:
                     select t.id as trazo_id, mp.elementos, mp.tipo as tipo_de_plantilla, t.muro_castillos_m2, t.muro_ubicacion as ubicacion,
                            app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
                            (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
-                           t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct
+                           t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
+                           exists (select 1 from muro_tramo mt where mt.trazo_id = t.id) as es_tramo
                       from trazo t
                       join plano p on p.id = t.plano_id
                       left join nivel_de_obra nh on nh.id = p.nivel_de_obra_id

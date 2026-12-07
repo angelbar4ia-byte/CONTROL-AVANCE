@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -177,3 +178,77 @@ class RepositorioRedDeMurosSQL:
             "adoptables": [dict(f) for f in filas if f["n"] == 2],
             "legados": [{"trazo_id": f["trazo_id"], "vertices": f["n"]} for f in filas if f["n"] != 2],
         }
+
+    async def vanos_del_tramo(self, trazo_id: UUID) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text("select id, posicion_m, ancho_m, tipo from vano where trazo_id = :t order by created_at, id"), {"t": str(trazo_id)}
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def castillos_sembrados(self, trazo_id: UUID) -> int:
+        return int((await self._sesion.execute(text("select count(*) from vano where trazo_id = :t and tipo = 'castillo'"), {"t": str(trazo_id)})).scalar_one())
+
+    async def revestimientos_de(self, trazo_id: UUID) -> int:
+        return int((await self._sesion.execute(text("select count(*) from trazo where revestimiento_de = :t"), {"t": str(trazo_id)})).scalar_one())
+
+    async def partir_tramo(self, trazo_id: UUID, *, nuevo_trazo_id: UUID, nodo_id: UUID, nodo_fin_id: UUID, plano_id: UUID) -> None:
+        columnas = (
+            await self._sesion.execute(
+                text(
+                    "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'trazo' and is_generated = 'NEVER' "
+                    "and column_name not in ('id', 'created_at', 'geometria') order by ordinal_position"
+                )
+            )
+        ).scalars().all()
+        lista = ", ".join(columnas)
+        await self._sesion.execute(
+            text(f"insert into trazo (id, geometria, {lista}) select :n, geometria, {lista} from trazo where id = :t"),  # noqa: S608
+            {"n": str(nuevo_trazo_id), "t": str(trazo_id)},
+        )
+        await self._sesion.execute(
+            text(
+                "insert into muro_tramo (trazo_id, org_id, plano_id, nodo_ini_id, nodo_fin_id) "
+                "values (:n, cast(current_setting('app.org_id') as uuid), :p, :a, :b)"
+            ),
+            {"n": str(nuevo_trazo_id), "p": str(plano_id), "a": str(nodo_id), "b": str(nodo_fin_id)},
+        )
+        await self._sesion.execute(text("update muro_tramo set nodo_fin_id = :a where trazo_id = :t"), {"a": str(nodo_id), "t": str(trazo_id)})
+        await self.ajustar_trazos_del_nodo(nodo_id)
+
+    async def copiar_enlaces(self, de: UUID, a: UUID) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select id, tipo_nodo, actividad_id, prototipo_nodo_id, medida, factor, matriz_concepto_id, conversion "
+                    "from enlace_cuantificacion where trazo_id = :t and vigente order by created_at, id"
+                ),
+                {"t": str(de)},
+            )
+        ).mappings().all()
+        salida: list[dict[str, Any]] = []
+        for f in filas:
+            nuevo = (
+                await self._sesion.execute(
+                    text(
+                        "insert into enlace_cuantificacion (org_id, trazo_id, tipo_nodo, actividad_id, prototipo_nodo_id, medida, factor, matriz_concepto_id, conversion) "
+                        "select org_id, :a, tipo_nodo, actividad_id, prototipo_nodo_id, medida, factor, matriz_concepto_id, conversion "
+                        "from enlace_cuantificacion where id = :i returning id"
+                    ),
+                    {"a": str(a), "i": str(f["id"])},
+                )
+            ).scalar_one()
+            salida.append({"id_de": f["id"], "id_a": nuevo, "conversion": f["conversion"]})
+        return salida
+
+    async def fijar_conversion(self, enlace_id: UUID, conversion: dict[str, Any]) -> None:
+        await self._sesion.execute(
+            text("update enlace_cuantificacion set conversion = cast(:c as jsonb) where id = :i"), {"i": str(enlace_id), "c": json.dumps(conversion)}
+        )
+
+    async def pasar_vanos(self, vanos: list[tuple[UUID, Decimal]], a: UUID) -> None:
+        for vano_id, posicion in vanos:
+            await self._sesion.execute(
+                text("update vano set trazo_id = :a, posicion_m = :p where id = :i"), {"a": str(a), "p": posicion, "i": str(vano_id)}
+            )

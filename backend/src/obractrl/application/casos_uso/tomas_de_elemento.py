@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.casos_uso.castillos_de_la_red import apoyos_del_tramo
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
     ancho_de_castillo,
     conceptos_de_lo_colocado,
@@ -25,7 +26,10 @@ from obractrl.application.casos_uso.cuantificar import (
 )
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
 from obractrl.domain.cuantificacion.aportes import Aporte, AvisoDeToma, FuenteDeAporte
-from obractrl.domain.cuantificacion.cadenas_del_muro import vanos_de_muro
+from obractrl.domain.cuantificacion.cadenas_del_muro import (
+    apoyos_de_castillos,
+    vanos_de_muro,
+)
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
     sembrados_por_tipo,
@@ -145,6 +149,8 @@ class SincronizarTomas:
         instalaciones: Any | None = None,
         instalaciones_electricas: Any | None = None,
         instalaciones_de_gas: Any | None = None,
+        castillos_de_la_red: Any | None = None,
+        red: Any | None = None,
     ) -> None:
         # Con las zonas de losa (0143), lo que paga la matriz de cada espacio se escribe en la partida de ese espacio.
         self._losas = losas
@@ -166,6 +172,9 @@ class SincronizarTomas:
         self._instalaciones_de_gas = instalaciones_de_gas
         # Con el repositorio del Paramétrico, los castillos colocados desde la plantilla de un muro también alimentan conceptos (Ola 4C).
         self._parametrico = parametrico
+        # Con los castillos de la red (fase 2.2), los tramos de la red toman sus castillos de la tabla (y sus apoyos de la CE2), no de la plantilla.
+        self._castillos_de_red = castillos_de_la_red
+        self._red = red
         # Con el de trazos, lo que trae la plantilla de un muro (cadenas y castillos estimados) alimenta conceptos sin colocarse en el plano.
         self._trazos = trazos
         self._elementos = elementos
@@ -220,7 +229,7 @@ class SincronizarTomas:
                         origen_nombre=str(elementos[f["elemento_id"]]["nombre"]) if f["elemento_id"] in elementos else None, concepto_clave=str(f["clave"]),
                     )
                 )
-        aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_plantillas(obra_id)])
+        aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_castillos_de_la_red(obra_id), *await self._tomas_de_plantillas(obra_id)])
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
                 aportes.extend(await fuente.aportes_de_la_obra(obra_id))
@@ -247,9 +256,11 @@ class SincronizarTomas:
         separacion = vigentes.get("separacion_castillos")
         grupos: list[dict[str, Any]] = []
         for f in filas:
+            # En un tramo de la red los castillos vienen de su tabla (`_tomas_de_castillos_de_la_red`): de la plantilla solo se toman las cadenas.
+            en_red = bool(f.get("es_tramo")) and self._castillos_de_red is not None
             elementos = [
                 e for e in (f["elementos"] or [])
-                if e.get("clase") == "cadena" or (e.get("clase") == "castillo" and e.get("modo") == "estimado")
+                if e.get("clase") == "cadena" or (e.get("clase") == "castillo" and e.get("modo") == "estimado" and not en_red)
             ]
             if not elementos:
                 continue
@@ -259,6 +270,10 @@ class SincronizarTomas:
                 neta = (await area_de_muro(self._trazos, f["trazo_id"], largo, altura))[2]
                 vanos_guardados = await self._trazos.vanos_de_trazo(f["trazo_id"])
                 aberturas, apoyos = vanos_de_muro(vanos_guardados)
+                if en_red:
+                    # La CE2 sobre un vano de más de 2.00 m llega de cara externa a cara externa de los castillos que lo apoyan, y esos son los de la tabla.
+                    reales = await apoyos_del_tramo(self._castillos_de_red, self._red, UUID(str(f["trazo_id"])))
+                    apoyos = apoyos_de_castillos(reales or [])
                 colocacion = colocar_plantilla(
                     elementos, largo_m=largo, altura_m=altura,
                     anchos_m={str(e["ref"]): ancho_de_castillo(catalogo[str(e["ref"])]) for e in f["elementos"] or [] if e.get("clase") == "castillo" and str(e.get("ref")) in catalogo},
@@ -283,6 +298,34 @@ class SincronizarTomas:
         salida: list[Aporte] = []
         for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
             elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos
+        ):
+            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
+        return salida
+
+    async def _tomas_de_castillos_de_la_red(self, obra_id: UUID) -> list[Aporte]:
+        """Lo que toman los conceptos de los castillos de la red (tabla `muro_castillo`, fase 2.2): por cada tramo al que se cargan y alto, el concepto lo eligen el nivel, la
+        ubicación y el alto entre los conceptos del elemento, igual que con los castillos de la plantilla. Un castillo quitado no cuenta."""
+        if self._parametrico is None or self._castillos_de_red is None or self._trazos is None:
+            return []
+        filas = await self._castillos_de_red.de_la_obra(obra_id)
+        if not filas:
+            return []
+        grupos: dict[tuple[Any, ...], dict[str, Any]] = {}
+        altos: dict[Any, Decimal | None] = {}
+        for f in filas:
+            if f["trazo_id"] not in altos:
+                try:
+                    altos[f["trazo_id"]] = Decimal(str(await altura_del_muro(self._trazos, f["trazo_id"])))
+                except ErrorDeCuantificacion:
+                    altos[f["trazo_id"]] = None
+            alto = altos[f["trazo_id"]]
+            if alto is None or alto <= 0:
+                continue
+            g = grupos.setdefault((f["trazo_id"], f["elemento_id"], alto), {**f, "alto_m": alto, "piezas": 0})
+            g["piezas"] += 1
+        salida: list[Aporte] = []
+        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
+            elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos.values()
         ):
             salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
         return salida
@@ -363,7 +406,8 @@ class SincronizarTomas:
             vistos.add(f["trazo_id"])
             nuevo = Decimal(0)
             estimados = [e for e in (f["elementos"] or []) if e.get("clase") == "castillo" and e.get("modo") == "estimado"]
-            if f.get("tipo_de_plantilla") == "confinado" and estimados:
+            # En un tramo de la red el castillo ya descuenta su ancho del largo medido (tabla `muro_castillo`): no se resta además como m² de plantilla.
+            if f.get("tipo_de_plantilla") == "confinado" and estimados and not (f.get("es_tramo") and self._castillos_de_red is not None):
                 try:
                     largo = await self._trazos.largo_del_eje(f["trazo_id"])
                     altura = await altura_del_muro(self._trazos, f["trazo_id"])
