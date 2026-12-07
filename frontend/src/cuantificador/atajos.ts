@@ -21,6 +21,7 @@ export const ATAJOS: Readonly<Record<string, Herramienta>> = {
   p: 'poligono',
   l: 'linea',
   y: 'polilinea',
+  t: 'muro',
   a: 'arco',
   r: 'rectangulo',
   i: 'circulo',

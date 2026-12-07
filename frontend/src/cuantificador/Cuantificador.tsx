@@ -193,6 +193,12 @@ import {
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 import { ALTURA_DE_HERRAMIENTA_M, alturaBaseDeLaPlantilla } from './alturaDeHerramienta';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
+import {
+  getVerRedApiV1PlanosPlanoIdRedDeMurosGetQueryKey,
+  useMoverNodoApiV1RedDeMurosNodosNodoIdPatch,
+  useTrazarTramoApiV1PlanosPlanoIdRedDeMurosTramosPost,
+  useVerRedApiV1PlanosPlanoIdRedDeMurosGet,
+} from '@/api/generado/red-de-muros/red-de-muros';
 import { RevestimientosDelMuro } from './RevestimientosDelMuro';
 import { ClasificacionDelMuro } from './ClasificacionDeMuro';
 import { VanosDelTrazo } from './VanosDelTrazo';
@@ -250,6 +256,7 @@ const HERRAMIENTAS: readonly Herramienta[] = [
   'zoom',
   'linea',
   'polilinea',
+  'muro',
   'arco',
   'poligono',
   'rectangulo',
@@ -274,6 +281,7 @@ const HERRAMIENTAS: readonly Herramienta[] = [
 const HERRAMIENTAS_QUE_MIDEN: readonly Herramienta[] = [
   'linea',
   'polilinea',
+  'muro',
   'arco',
   'poligono',
   'rectangulo',
@@ -950,12 +958,13 @@ export function EspacioDeTrazo({
   /** Las que se cierran solas al dar el último clic; las demás terminan con Enter. */
   const clicsDeLaForma = forma && forma !== 'punto' ? CLICS_DE_FORMA[forma] : undefined;
   /** Dónde funcionan las ayudas: al dibujar, abrir un hueco, estampar un punto y calibrar. */
-  const asistida = forma !== null || herramienta === 'hueco' || herramienta === 'escala' || herramienta === 'copiar' || herramienta === 'mover';
+  const asistida = forma !== null || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'escala' || herramienta === 'copiar' || herramienta === 'mover';
   /** Solo los tramos rectos se alinean a un ángulo (no las curvas ni los rectángulos, ni la calibración, que mide una distancia cualquiera). */
   const usaOrtogonal =
     herramienta === 'poligono' ||
     herramienta === 'polilinea' ||
     herramienta === 'linea' ||
+    herramienta === 'muro' ||
     herramienta === 'hueco' ||
     // El contorno solo alinea sus tramos rectos, no el punto por donde pasa un arco.
     (herramienta === 'contorno' && modoContorno === 'recto' && tramosContorno[tramosContorno.length - 1] !== 'am');
@@ -978,6 +987,18 @@ export function EspacioDeTrazo({
   const agregarHueco = useAgregarHuecoApiV1TrazosTrazoIdHuecosPost<ErrorApi>();
   const eliminar = useEliminarTrazoApiV1TrazosTrazoIdDelete<ErrorApi>();
   const registrarTrazo = useRegistrarTrazoApiV1PlanosPlanoIdTrazosPost<ErrorApi>();
+  const trazarTramo = useTrazarTramoApiV1PlanosPlanoIdRedDeMurosTramosPost<ErrorApi>();
+  const moverNodoDeRed = useMoverNodoApiV1RedDeMurosNodosNodoIdPatch<ErrorApi>();
+  // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Solo se pide con la herramienta «Trazar muro».
+  const redDeMuros = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
+    query: { enabled: planoElegido !== '' && plano !== undefined && herramienta === 'muro' },
+  });
+  const nodosDeLaRed = useMemo(() => redDeMuros.data?.nodos ?? [], [redDeMuros.data]);
+  /** Trazar muro: el último nodo (o el punto) desde donde sigue el siguiente tramo; `null` = aún no hay primer clic. */
+  const [muroEnCurso, setMuroEnCurso] = useState<{ readonly nodoId: string | null; readonly punto: Punto } | null>(null);
+  /** Trazar muro tiene dos modos: trazar tramos o mover un nodo (dos clics: el nodo y su destino). */
+  const [modoDeMuro, setModoDeMuro] = useState<'trazar' | 'mover'>('trazar');
+  const [nodoPorMover, setNodoPorMover] = useState<string | null>(null);
   const quitarHueco = useQuitarHuecoApiV1TrazosTrazoIdHuecosHuecoIdDelete<ErrorApi>();
   const transformar = useTransformarTrazosApiV1TrazosTransformarPost<ErrorApi>();
   const colocarVano = useColocarVanoApiV1TrazosTrazoIdVanosPost<ErrorApi>();
@@ -1308,6 +1329,8 @@ export function EspacioDeTrazo({
   }
 
   function limpiarDibujo() {
+    setMuroEnCurso(null);
+    setNodoPorMover(null);
     setBorrador([]);
     setTramosContorno([]);
     setHuecoEnCurso([]);
@@ -1315,12 +1338,118 @@ export function EspacioDeTrazo({
     setAGuardar(null);
   }
 
+  /** El nodo de la red de muros más cercano a `p` dentro de `tolerancia` (unidades de plano), o `null`. */
+  function nodoDeRedCerca(p: Punto, tolerancia: number) {
+    let mejor: (typeof nodosDeLaRed)[number] | null = null;
+    let distancia = Math.max(tolerancia, 0);
+    for (const n of nodosDeLaRed) {
+      const d = Math.hypot(n.x - p[0], n.y - p[1]);
+      if (d <= distancia) {
+        mejor = n;
+        distancia = d;
+      }
+    }
+    return mejor;
+  }
+
+  function refrescarLaRed() {
+    if (!plano) return;
+    invalidarTrazos();
+    void queryClient.invalidateQueries({ queryKey: getVerRedApiV1PlanosPlanoIdRedDeMurosGetQueryKey(plano.id) });
+  }
+
+  /**
+   * «Trazar muro» (2.1): cada clic agrega un nodo y un tramo que nace con el MURO ACTIVO (el grosor, la alineación, el tipo y el artefacto del panel; el
+   * concepto en foco enlaza su medida). Un clic cerca de un nodo existente se engancha a él: ahí se forma la esquina, la T o el cruce. Esc termina.
+   */
+  async function trazarTramoEn(p: Punto, tolerancia: number) {
+    if (!plano) return;
+    if (sinEscala) {
+      setAviso(AVISO_SIN_ESCALA);
+      return;
+    }
+    const cerca = nodoDeRedCerca(p, tolerancia);
+    if (modoDeMuro === 'mover') {
+      if (nodoPorMover === null) {
+        if (cerca === null) {
+          setAviso('Mover nodo: haz clic sobre un nodo del muro (los puntos).');
+          return;
+        }
+        setNodoPorMover(cerca.id);
+        setBorrador([[cerca.x, cerca.y]]);
+        return;
+      }
+      const nodoId = nodoPorMover;
+      setNodoPorMover(null);
+      setBorrador([]);
+      try {
+        const r = await moverNodoDeRed.mutateAsync({ nodoId, data: { x: p[0], y: p[1] } });
+        setAviso(`Nodo movido: se ajustaron ${r.tramos.length} tramo${r.tramos.length === 1 ? '' : 's'}.`);
+        refrescarLaRed();
+      } catch (err) {
+        setAviso(`No se pudo mover el nodo: ${err instanceof Error ? err.message : 'error'}`);
+      }
+      return;
+    }
+    if (grosorUsado === null) {
+      setAviso('Trazar muro: elige el grosor del muro activo en el panel de opciones. Esc termina.');
+      return;
+    }
+    const punto: Punto = cerca ? [cerca.x, cerca.y] : p;
+    const extremo = cerca ? { nodo_id: cerca.id } : { x: p[0], y: p[1] };
+    if (muroEnCurso === null) {
+      setMuroEnCurso({ nodoId: cerca?.id ?? null, punto });
+      setBorrador([punto]);
+      return;
+    }
+    const origen = muroEnCurso.nodoId !== null ? { nodo_id: muroEnCurso.nodoId } : { x: muroEnCurso.punto[0], y: muroEnCurso.punto[1] };
+    const conGrosor = true;
+    const medida = tipoDelConcepto === 'area' || tipoDelConcepto === 'lineal' ? ('longitud' as const) : null;
+    const enlaces =
+      conceptoEnFoco && medida && !medicionActiva
+        ? [
+            {
+              actividad_id: conceptoEnFoco,
+              ...(matrizActiva ? { matriz_concepto_id: matrizActiva.id } : {}),
+              medida,
+              factor: '1',
+              ...(tipoDelConcepto === 'area' ? { conversion: conversionDeMuro(opcionesMuro, alturaBase, cambiosDeMuro.alt !== undefined) } : {}),
+            },
+          ]
+        : [];
+    try {
+      const r = await trazarTramo.mutateAsync({
+        planoId: plano.id,
+        data: {
+          version_plano: plano.version,
+          desde: origen,
+          hasta: extremo,
+          grosor_m: String(grosorUsado),
+          alineacion,
+          enlaces,
+          ...(conGrosor && muroNuevo.plantillaId ? { muro_plantilla_id: muroNuevo.plantillaId } : {}),
+          ...(muroNuevo.plantillaId && muroNuevo.nivelId ? { muro_nivel_id: muroNuevo.nivelId } : {}),
+          ...(muroNuevo.plantillaId && muroNuevo.etapaId ? { muro_etapa_id: muroNuevo.etapaId } : {}),
+        },
+      });
+      if (muroNuevo.tipo) {
+        await clasificarMuro.mutateAsync({ trazoId: r.trazo_id, data: { tipo: muroNuevo.tipo, acabado: muroNuevo.acabado } });
+      }
+      setMuroEnCurso({ nodoId: r.nodo_fin_id, punto });
+      setBorrador([punto]);
+      refrescarLaRed();
+      setAviso(`Tramo trazado (${fmtNum(r.recalculos[0]?.cantidad_total)} medidos). Sigue con el siguiente nodo; Esc termina.`);
+    } catch (err) {
+      setAviso(`No se pudo trazar el tramo: ${err instanceof Error ? err.message : 'error'}`);
+    }
+  }
+
   function cambiarHerramienta(nueva: Herramienta) {
     if (sinEscala && HERRAMIENTAS_QUE_MIDEN.includes(nueva)) {
       setAviso(AVISO_SIN_ESCALA);
       return;
     }
-    const esDeTrazo = !['seleccionar', 'mano', 'zoom', 'copiar', 'mover', 'vano', 'hueco', 'borrar', 'nota', 'escala', 'enlace', 'conteo_auto'].includes(nueva);
+    const esDeTrazo = !['seleccionar', 'mano', 'zoom', 'muro', 'copiar', 'mover', 'vano', 'hueco', 'borrar', 'nota', 'escala', 'enlace', 'conteo_auto'].includes(nueva);
     if (esDeTrazo && matrizQueCuenta !== null && !sustitucionConfirmada.current) {
       setPidiendoSustituir(nueva);
       return;
@@ -1675,6 +1804,10 @@ export function EspacioDeTrazo({
     }
     if (herramienta === 'vano') {
       void colocarVanoEn(p, tolerancia);
+      return;
+    }
+    if (herramienta === 'muro') {
+      void trazarTramoEn(p, tolerancia);
       return;
     }
     if (herramienta === 'mover') {
@@ -2070,7 +2203,7 @@ export function EspacioDeTrazo({
   // Atajos mientras se dibuja. El efecto se rearma con cada cambio del borrador:
   // los manejadores leen el estado de este render, no uno viejo.
   useEffect(() => {
-    const dibujando = forma !== null || herramienta === 'hueco' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'nota';
+    const dibujando = forma !== null || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'nota';
     if (!dibujando || guardando || subiendoPlano || notaPunto !== null || reemplazando !== null) return;
     function alTeclear(e: KeyboardEvent) {
       const destino = e.target as HTMLElement | null;
@@ -2086,7 +2219,7 @@ export function EspacioDeTrazo({
       } else if (e.key.toLowerCase() === 't' && herramienta === 'contorno') {
         setModoContorno((m) => (m === 'recto' ? 'arco' : 'recto'));
       } else if (e.key === 'Escape') {
-        if (herramienta === 'copiar' || herramienta === 'vano' || (herramienta === 'mover' && borrador.length === 0)) {
+        if (herramienta === 'copiar' || herramienta === 'vano' || herramienta === 'muro' || (herramienta === 'mover' && borrador.length === 0)) {
           cambiarHerramienta('seleccionar');
         } else limpiarDibujo();
       }
@@ -2384,7 +2517,7 @@ export function EspacioDeTrazo({
     [featuresVisibles, escalaDelPlano],
   );
   /** Estas herramientas se ven como la línea que une sus clics; las demás, como la forma que resultaría. */
-  const polilineaEnCurso = forma === 'poligono' || forma === 'polilinea' || forma === 'linea';
+  const polilineaEnCurso = forma === 'poligono' || forma === 'polilinea' || forma === 'linea' || herramienta === 'muro';
   const previa =
     forma && forma !== 'punto' && borrador.length > 0
       ? formaDe(forma as HerramientaDeDibujo, borrador, cursor, baseGrados, tramosContorno)
@@ -3211,6 +3344,7 @@ export function EspacioDeTrazo({
 
               <div className="estacion__paneles">
                 {(herramienta === 'linea' ||
+                  herramienta === 'muro' ||
                   herramienta === 'polilinea' ||
                   herramienta === 'arco' ||
                   herramienta === 'rectangulo_l' ||
@@ -3373,7 +3507,7 @@ export function EspacioDeTrazo({
                 }}
                 herramienta={herramienta}
                 borrador={polilineaEnCurso ? borrador : []}
-                marcas={polilineaEnCurso ? [] : borrador}
+                marcas={herramienta === 'muro' ? nodosDeLaRed.map((n): Punto => [n.x, n.y]) : polilineaEnCurso ? [] : borrador}
                 previa={previa}
                 asistir={asistida ? asistir : undefined}
                 huecoEnCurso={huecoEnCurso}
@@ -3516,8 +3650,32 @@ export function EspacioDeTrazo({
               </button>
             </div>
           )}
-          {(forma || herramienta === 'hueco' || herramienta === 'escala' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'enlace' || herramienta === 'conteo_auto') && (
+          {(forma || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'escala' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'enlace' || herramienta === 'conteo_auto') && (
             <div className="estacion__dibujo row" role="group" aria-label="Trazo en curso">
+              {herramienta === 'muro' && (
+                <>
+                  <span className="text-mute text-xs" data-testid="trazar-muro-ayuda">
+                    {modoDeMuro === 'mover'
+                      ? nodoPorMover === null
+                        ? 'Mover nodo: clic en un nodo'
+                        : 'Clic en el destino del nodo · Esc cancela'
+                      : muroEnCurso === null
+                        ? 'Trazar muro: clic en el primer nodo (se engancha a los que ya hay)'
+                        : 'Clic en el siguiente nodo · Esc termina'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    data-testid="trazar-muro-modo"
+                    onClick={() => {
+                      limpiarDibujo();
+                      setModoDeMuro((m) => (m === 'trazar' ? 'mover' : 'trazar'));
+                    }}
+                  >
+                    {modoDeMuro === 'trazar' ? 'Mover un nodo' : 'Volver a trazar'}
+                  </button>
+                </>
+              )}
               {herramienta === 'vano' && (
                 <span className="text-mute text-xs">
                   Vano ({opcionesVano.tipo}, {opcionesVano.modo === 'punto' ? 'por punto' : 'por línea'}): clic sobre un muro, línea o área · Esc termina
