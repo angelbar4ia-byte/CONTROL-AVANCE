@@ -48,6 +48,7 @@ def guardado_de(f: dict[str, Any]) -> CastilloGuardado:
         id=str(f["id"]), ancho_m=Decimal(str(f["ancho_m"])), origen=str(f["origen"]), clave=f.get("clave"), suprimido=bool(f["suprimido"]), movido=bool(f["movido"]),
         nodo_id=str(f["nodo_id"]) if f.get("nodo_id") else None, tramo_id=str(f["tramo_id"]) if f.get("tramo_id") else None,
         distancia_m=Decimal(str(f["distancia_m"])) if f.get("distancia_m") is not None else None,
+        regla=f.get("regla"),
     )
 
 
@@ -82,6 +83,8 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
     for castillo_id, distancia in r.recortar:
         f = por_id[castillo_id]
         await repo.poner_donde(UUID(castillo_id), nodo_id=None, tramo_id=UUID(str(f["tramo_id"])), distancia_m=distancia)
+    for castillo_id, regla in r.reclasificar:
+        await repo.fijar_regla(UUID(castillo_id), regla)
     await repo.borrar([UUID(i) for i in r.borrar])
     # Los castillos de regla siguen el castillo de la biblioteca de las reglas (su ancho cambia si el elemento cambió de sección); los manuales conservan el suyo.
     if elemento is not None:

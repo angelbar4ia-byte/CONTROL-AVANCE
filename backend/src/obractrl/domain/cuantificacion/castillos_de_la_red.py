@@ -132,6 +132,7 @@ class CastilloGuardado:
     nodo_id: str | None = None
     tramo_id: str | None = None
     distancia_m: Decimal | None = None
+    regla: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,6 +169,8 @@ class Reconciliacion:
     """Castillos de regla sin tocar cuya regla ya no los pone, o anotados como quitados cuya regla ya no existe."""
     recortar: list[tuple[str, Decimal]] = field(default_factory=list)
     """(id, distancia) castillos sobre un tramo que se acortó: quedan en su extremo."""
+    reclasificar: list[tuple[str, str]] = field(default_factory=list)
+    """(id, regla) castillos de regla cuyo nodo cambió de tipo (un extremo que se volvió esquina): conservan su clave y su estado, solo cambia qué regla los pone."""
 
 
 def _q(valor: Decimal) -> Decimal:
@@ -301,7 +304,9 @@ def reconciliar(
         g = por_clave.get(clave)
         if g is None:
             resultado.crear.append(regla)
-        elif not g.movido and not g.suprimido and _donde_guardado(g) != _donde(regla):
+        elif g.regla is not None and g.regla != regla.regla.value:
+            resultado.reclasificar.append((g.id, regla.regla.value))
+        if g is not None and not g.movido and not g.suprimido and _donde_guardado(g) != _donde(regla):
             resultado.mover.append((g.id, regla))
     for g in guardados:
         if g.origen == ORIGEN_REGLA and g.clave not in deseados and not g.movido:
