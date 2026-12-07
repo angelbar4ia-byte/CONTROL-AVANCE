@@ -22589,6 +22589,307 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/red-de-muros": {
+      "get": {
+        "tags": [
+          "red de muros"
+        ],
+        "summary": "La red de muros de una hoja: nodos con su tipo y tramos con su largo medido",
+        "description": "Cada nodo trae su tipo (extremo, paso, esquina, T, cruce) y qué línea pasa por él; cada tramo, su largo de nodo a nodo y su largo medido (menos lo que recorta).",
+        "operationId": "ver_red_api_v1_planos__plano_id__red_de_muros_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedDeMurosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano, el nodo o el trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/red-de-muros/tramos": {
+      "post": {
+        "tags": [
+          "red de muros"
+        ],
+        "summary": "Trazar un tramo de muro: un nodo y un tramo con el muro activo",
+        "description": "Cada clic de «Trazar muro» es un tramo: los extremos que caen a menos de 5 cm de un nodo existente se enganchan a él; el tramo nace con la altura de la cadena (trazo > losa >\nnivel > artefacto > herramienta) y recorta a sus vecinos donde corresponda (los recalcula en la misma transacción).",
+        "operationId": "trazar_tramo_api_v1_planos__plano_id__red_de_muros_tramos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TramoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TramoRegistradoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano, el nodo o el trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El movimiento o el tramo no cabe en la red: largo mínimo de 5 cm, nodos distintos, sin tramos repetidos entre los mismos nodos."
+          },
+          "403": {
+            "description": "Un enlace apunta a un prototipo_nodo, o el tramo recorta a un vecino que lo alimenta, y el rol no es Control de obra ni Super intendente."
+          }
+        }
+      }
+    },
+    "/api/v1/red-de-muros/nodos/{nodo_id}": {
+      "patch": {
+        "tags": [
+          "red de muros"
+        ],
+        "summary": "Mover un nodo: ajusta todos los tramos que llegan a él",
+        "description": "Los tramos del nodo cambian de largo (y de ángulo: las uniones se rehacen), así que sus cantidades se recalculan con la función única de aportes en la misma transacción; después\nse reevalúa la altura de cada tramo movido contra las losas.",
+        "operationId": "mover_nodo_api_v1_red_de_muros_nodos__nodo_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nodo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nodo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoverNodoDeRedPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeRedRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano, el nodo o el trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El movimiento o el tramo no cabe en la red: largo mínimo de 5 cm, nodos distintos, sin tramos repetidos entre los mismos nodos."
+          },
+          "403": {
+            "description": "Algún tramo del nodo no es tuyo o ya está aprobado, o alimenta un prototipo_nodo y el rol no puede tocarlo."
+          }
+        }
+      }
+    },
+    "/api/v1/red-de-muros/nodos/{nodo_id}/unir": {
+      "post": {
+        "tags": [
+          "red de muros"
+        ],
+        "summary": "Juntar dos nodos en uno",
+        "operationId": "unir_nodos_api_v1_red_de_muros_nodos__nodo_id__unir_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nodo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nodo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnirNodosDeRedPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeRedRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano, el nodo o el trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El movimiento o el tramo no cabe en la red: largo mínimo de 5 cm, nodos distintos, sin tramos repetidos entre los mismos nodos."
+          },
+          "403": {
+            "description": "Algún tramo no es tuyo o ya está aprobado."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/red-de-muros/adoptar": {
+      "post": {
+        "tags": [
+          "red de muros"
+        ],
+        "summary": "Pasar a la red los muros de dos vértices de la hoja",
+        "description": "Los muros de dos vértices pasan a la red con el mismo trazo y el mismo id (nada de lo que cuelga de ellos se pierde); los de varios vértices se quedan como muro legado y\nvienen en `omitidos`. Las uniones capturadas a mano de los adoptados se quitan: en la red las da el nodo.",
+        "operationId": "adoptar_api_v1_planos__plano_id__red_de_muros_adoptar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptarMurosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeRedRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano, el nodo o el trazo no existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "Solo Control de obra y Super intendente: cambia las cantidades de los muros de la hoja."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/prototipos/{prototipo_id}/espacios": {
       "get": {
         "tags": [
@@ -30602,6 +30903,18 @@
         "title": "ActualizarUsuarioPeticion",
         "description": "Todo opcional: lo que no viene, no se toca.\n\n`rol` y `activo` no son campos de perfil como los demás — el trigger de la\n0025 los vigila y el dominio los valida—, pero viajan en el mismo PATCH\nporque desde la pantalla son la misma acción: editar a alguien."
       },
+      "AdoptarMurosPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version Plano",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "title": "AdoptarMurosPeticion"
+      },
       "AgregarDocumentoPeticion": {
         "properties": {
           "tipo": {
@@ -36644,6 +36957,58 @@
           "avisos"
         ],
         "title": "CambioDePlantillaRespuesta"
+      },
+      "CambioDeRedRespuesta": {
+        "properties": {
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          },
+          "tramos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tramos",
+            "description": "Los tramos cuya geometría, recorte o cantidad cambiaron."
+          },
+          "recalculos": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoRecalculoRespuesta"
+            },
+            "type": "array",
+            "title": "Recalculos"
+          },
+          "alturas_reevaluadas": {
+            "type": "integer",
+            "title": "Alturas Reevaluadas",
+            "description": "Cuántos tramos cambiaron de altura al reevaluarla contra las losas (la cadena de alturas).",
+            "default": 0
+          },
+          "omitidos": {
+            "items": {
+              "$ref": "#/components/schemas/MuroOmitidoRespuesta"
+            },
+            "type": "array",
+            "title": "Omitidos",
+            "description": "Los muros que no pasaron a la red (de varios vértices o que no caben) y por qué."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramos",
+          "recalculos"
+        ],
+        "title": "CambioDeRedRespuesta"
       },
       "CambioDeUnidadPeticion": {
         "properties": {
@@ -63686,6 +64051,24 @@
         ],
         "title": "ModoRespuesta"
       },
+      "MoverNodoDeRedPeticion": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "MoverNodoDeRedPeticion"
+      },
       "MuroColocadoRespuesta": {
         "properties": {
           "colocados": {
@@ -64197,6 +64580,25 @@
           "altura_efectiva_m"
         ],
         "title": "MuroDelTrazoRespuesta"
+      },
+      "MuroOmitidoRespuesta": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "motivo"
+        ],
+        "title": "MuroOmitidoRespuesta"
       },
       "MuroRetiradoRespuesta": {
         "properties": {
@@ -65095,6 +65497,68 @@
           "cantidad"
         ],
         "title": "NodoDeArbolDeObraRespuesta"
+      },
+      "NodoDeLaRed": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "extremo",
+              "paso",
+              "esquina",
+              "te",
+              "cruce",
+              "union"
+            ],
+            "title": "Tipo",
+            "description": "`extremo` (un tramo), `paso` (dos en línea recta), `esquina` (L), `te`, `cruce` o `union` (Y u otra)."
+          },
+          "n_tramos": {
+            "type": "integer",
+            "title": "N Tramos"
+          },
+          "tramos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tramos"
+          },
+          "pasan": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Pasan",
+            "description": "Los tramos de la línea que pasa por el nodo (se miden completos); los demás llegan y recortan medio grosor de ella."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "y",
+          "tipo",
+          "n_tramos",
+          "tramos",
+          "pasan"
+        ],
+        "title": "NodoDeLaRed"
       },
       "NodoDelArbolRespuesta": {
         "properties": {
@@ -72498,6 +72962,48 @@
         ],
         "title": "PuntoDeNivelDelPlano"
       },
+      "PuntoDeRedPeticion": {
+        "properties": {
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X",
+            "description": "Coordenada de plano (no metros)."
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "title": "PuntoDeRedPeticion",
+        "description": "Un extremo de un tramo: un nodo que ya existe (`nodo_id`) o un punto del plano (`x`, `y`) que engancha al nodo más cercano a menos de 5 cm, o crea uno."
+      },
       "PuntoDelPerfil": {
         "properties": {
           "s_m": {
@@ -73008,6 +73514,41 @@
         },
         "type": "object",
         "title": "RechazoPeticion"
+      },
+      "RedDeMurosRespuesta": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "nodos": {
+            "items": {
+              "$ref": "#/components/schemas/NodoDeLaRed"
+            },
+            "type": "array",
+            "title": "Nodos"
+          },
+          "tramos": {
+            "items": {
+              "$ref": "#/components/schemas/TramoDeLaRed"
+            },
+            "type": "array",
+            "title": "Tramos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "version_plano",
+          "nodos",
+          "tramos"
+        ],
+        "title": "RedDeMurosRespuesta"
       },
       "RedisenoPeticion": {
         "properties": {
@@ -78557,6 +79098,68 @@
         "title": "TramoDeConversion",
         "description": "Un tramo lógico del muro a lo largo de su eje (0138): su altura única o sus partes de altura."
       },
+      "TramoDeLaRed": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "El id del trazo, estable: de él cuelgan los vanos, los enlaces y, después, los castillos."
+          },
+          "nodo_ini_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Ini Id"
+          },
+          "nodo_fin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Fin Id"
+          },
+          "grosor_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Grosor M"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden"
+          },
+          "largo_m": {
+            "type": "number",
+            "title": "Largo M",
+            "description": "De nodo a nodo (a ejes)."
+          },
+          "recorte_ini_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Recorte Ini M"
+          },
+          "recorte_fin_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Recorte Fin M"
+          },
+          "largo_medido_m": {
+            "type": "number",
+            "title": "Largo Medido M",
+            "description": "Lo que cuenta la cantidad: de nodo a nodo menos lo que recorta en sus dos extremos."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "nodo_ini_id",
+          "nodo_fin_id",
+          "grosor_m",
+          "orden",
+          "largo_m",
+          "recorte_ini_m",
+          "recorte_fin_m",
+          "largo_medido_m"
+        ],
+        "title": "TramoDeLaRed"
+      },
       "TramoDelCalculoSueltoPeticion": {
         "properties": {
           "longitud_m": {
@@ -78697,6 +79300,157 @@
           "sugerencias"
         ],
         "title": "TramoDelMuro"
+      },
+      "TramoPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version Plano"
+          },
+          "desde": {
+            "$ref": "#/components/schemas/PuntoDeRedPeticion"
+          },
+          "hasta": {
+            "$ref": "#/components/schemas/PuntoDeRedPeticion"
+          },
+          "grosor_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Grosor M",
+            "description": "El grosor del muro activo, en metros."
+          },
+          "alineacion": {
+            "type": "string",
+            "enum": [
+              "centro",
+              "izquierda",
+              "derecha"
+            ],
+            "title": "Alineacion",
+            "default": "centro"
+          },
+          "capa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capa"
+          },
+          "fuente": {
+            "$ref": "#/components/schemas/FuenteTrazo",
+            "default": "pdf"
+          },
+          "enlaces": {
+            "items": {
+              "$ref": "#/components/schemas/IntencionEnlacePeticion"
+            },
+            "type": "array",
+            "title": "Enlaces"
+          },
+          "muro_plantilla_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Plantilla Id",
+            "description": "La plantilla de muro (el artefacto) activa: su altura base cuenta desde que el tramo nace."
+          },
+          "muro_nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Nivel Id"
+          },
+          "muro_etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Etapa Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version_plano",
+          "desde",
+          "hasta",
+          "grosor_m"
+        ],
+        "title": "TramoPeticion",
+        "description": "Alta de un tramo de muro: lo que el **muro activo** estampa en cada tramo (grosor, alineación, plantilla, nivel y etapa, enlaces) y los dos extremos."
+      },
+      "TramoRegistradoRespuesta": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "enlace_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Enlace Ids"
+          },
+          "recalculos": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoRecalculoRespuesta"
+            },
+            "type": "array",
+            "title": "Recalculos"
+          },
+          "nodo_ini_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Ini Id"
+          },
+          "nodo_fin_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Fin Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "enlace_ids",
+          "recalculos",
+          "nodo_ini_id",
+          "nodo_fin_id"
+        ],
+        "title": "TramoRegistradoRespuesta"
       },
       "TransformarTrazosPeticion": {
         "properties": {
@@ -80369,6 +81123,21 @@
           "candidatos"
         ],
         "title": "UnionesDelMuroRespuesta"
+      },
+      "UnirNodosDeRedPeticion": {
+        "properties": {
+          "con_nodo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Con Nodo Id",
+            "description": "El nodo que se absorbe: sus tramos pasan al nodo de la URL, que se queda donde está."
+          }
+        },
+        "type": "object",
+        "required": [
+          "con_nodo_id"
+        ],
+        "title": "UnirNodosDeRedPeticion"
       },
       "UsoEnLosa": {
         "properties": {

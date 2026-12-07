@@ -1,0 +1,179 @@
+"""SQL de la red de muros por nodos (migración 0165). RLS por organización y obra visible (igual que `trazo`)."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+__all__ = ["RepositorioRedDeMurosSQL"]
+
+
+class RepositorioRedDeMurosSQL:
+    def __init__(self, sesion: AsyncSession) -> None:
+        self._sesion = sesion
+
+    async def plano(self, plano_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text("select id, obra_id, escala_m_por_unidad from plano where id = :p"), {"p": str(plano_id)}
+            )
+        ).mappings().one_or_none()
+        return dict(fila) if fila else None
+
+    async def red(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
+        nodos = (
+            await self._sesion.execute(
+                text(
+                    "select id, ST_X(geometria) as x, ST_Y(geometria) as y from muro_nodo "
+                    "where plano_id = :p and version_plano = :v order by created_at, id"
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        tramos = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select mt.trazo_id, mt.nodo_ini_id, mt.nodo_fin_id, t.grosor_m, mt.orden, mt.recorte_ini_m, mt.recorte_fin_m,
+                           t.autor_id, t.aprobado_por
+                      from muro_tramo mt join trazo t on t.id = mt.trazo_id
+                     where t.plano_id = :p and t.version_plano = :v
+                     order by mt.orden
+                    """
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        return {"nodos": [dict(n) for n in nodos], "tramos": [dict(t) for t in tramos]}
+
+    async def nodo(self, nodo_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text("select id, plano_id, version_plano, ST_X(geometria) as x, ST_Y(geometria) as y from muro_nodo where id = :n"),
+                {"n": str(nodo_id)},
+            )
+        ).mappings().one_or_none()
+        return dict(fila) if fila else None
+
+    async def tramo(self, trazo_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text(
+                    "select mt.trazo_id, mt.plano_id, t.version_plano, mt.nodo_ini_id, mt.nodo_fin_id "
+                    "from muro_tramo mt join trazo t on t.id = mt.trazo_id where mt.trazo_id = :t"
+                ),
+                {"t": str(trazo_id)},
+            )
+        ).mappings().one_or_none()
+        return dict(fila) if fila else None
+
+    async def crear_nodo(self, nodo_id: UUID, *, plano_id: UUID, version_plano: int, x: float, y: float) -> None:
+        await self._sesion.execute(
+            text(
+                "insert into muro_nodo (id, org_id, plano_id, version_plano, geometria) values "
+                "(:id, cast(current_setting('app.org_id') as uuid), :p, :v, ST_SetSRID(ST_MakePoint(:x, :y), 0))"
+            ),
+            {"id": str(nodo_id), "p": str(plano_id), "v": version_plano, "x": x, "y": y},
+        )
+
+    async def crear_tramo(self, trazo_id: UUID, *, plano_id: UUID, nodo_ini_id: UUID, nodo_fin_id: UUID) -> None:
+        await self._sesion.execute(
+            text(
+                "insert into muro_tramo (trazo_id, org_id, plano_id, nodo_ini_id, nodo_fin_id) values "
+                "(:t, cast(current_setting('app.org_id') as uuid), :p, :a, :b)"
+            ),
+            {"t": str(trazo_id), "p": str(plano_id), "a": str(nodo_ini_id), "b": str(nodo_fin_id)},
+        )
+        # La geometría del tramo es la de sus nodos, bit a bit (la comparación del cierre de la transacción es exacta).
+        await self._sesion.execute(
+            text(
+                "update trazo set geometria = (select ST_MakeLine(a.geometria, b.geometria) from muro_nodo a, muro_nodo b "
+                "where a.id = :a and b.id = :b) where id = :t"
+            ),
+            {"t": str(trazo_id), "a": str(nodo_ini_id), "b": str(nodo_fin_id)},
+        )
+
+    async def fijar_nodo(self, nodo_id: UUID, x: float, y: float) -> None:
+        await self._sesion.execute(
+            text("update muro_nodo set geometria = ST_SetSRID(ST_MakePoint(:x, :y), 0) where id = :n"),
+            {"n": str(nodo_id), "x": x, "y": y},
+        )
+
+    async def ajustar_trazos_del_nodo(self, nodo_id: UUID) -> list[UUID]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    update trazo t set geometria = ST_MakeLine(a.geometria, b.geometria)
+                      from muro_tramo mt
+                      join muro_nodo a on a.id = mt.nodo_ini_id
+                      join muro_nodo b on b.id = mt.nodo_fin_id
+                     where t.id = mt.trazo_id and (mt.nodo_ini_id = :n or mt.nodo_fin_id = :n)
+                    returning t.id
+                    """
+                ),
+                {"n": str(nodo_id)},
+            )
+        ).scalars().all()
+        return [UUID(str(i)) for i in filas]
+
+    async def fijar_recortes(self, recortes: dict[UUID, tuple[Decimal, Decimal]]) -> None:
+        for trazo_id, (ini, fin) in recortes.items():
+            await self._sesion.execute(
+                text("update muro_tramo set recorte_ini_m = :i, recorte_fin_m = :f where trazo_id = :t"),
+                {"t": str(trazo_id), "i": ini, "f": fin},
+            )
+
+    async def quitar_nodos_sin_tramos(self, plano_id: UUID, version_plano: int) -> int:
+        r = await self._sesion.execute(
+            text(
+                "delete from muro_nodo n where n.plano_id = :p and n.version_plano = :v and not exists "
+                "(select 1 from muro_tramo mt where mt.nodo_ini_id = n.id or mt.nodo_fin_id = n.id)"
+            ),
+            {"p": str(plano_id), "v": version_plano},
+        )
+        return int(r.rowcount or 0)  # type: ignore[attr-defined]
+
+    async def pasar_tramos_de_nodo(self, *, de: UUID, a: UUID) -> None:
+        await self._sesion.execute(
+            text("update muro_tramo set nodo_ini_id = :a where nodo_ini_id = :d"), {"a": str(a), "d": str(de)}
+        )
+        await self._sesion.execute(
+            text("update muro_tramo set nodo_fin_id = :a where nodo_fin_id = :d"), {"a": str(a), "d": str(de)}
+        )
+        await self.ajustar_trazos_del_nodo(a)
+        await self._sesion.execute(text("delete from muro_nodo where id = :d"), {"d": str(de)})
+
+    async def quitar_uniones_del_trazo(self, trazo_id: UUID) -> int:
+        existe = (await self._sesion.execute(text("select to_regclass('public.trazo_union') is not null"))).scalar_one()
+        if not existe:
+            return 0
+        r = await self._sesion.execute(text("delete from trazo_union where trazo_id = :t"), {"t": str(trazo_id)})
+        return int(r.rowcount or 0)  # type: ignore[attr-defined]
+
+    async def muros_por_adoptar(self, plano_id: UUID, version_plano: int) -> dict[str, list[dict[str, Any]]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select t.id as trazo_id, GeometryType(t.geometria) as tipo, ST_NPoints(t.geometria) as n, t.grosor_m,
+                           ST_X(ST_StartPoint(t.geometria)) as x1, ST_Y(ST_StartPoint(t.geometria)) as y1,
+                           ST_X(ST_EndPoint(t.geometria)) as x2, ST_Y(ST_EndPoint(t.geometria)) as y2
+                      from trazo t
+                     where t.plano_id = :p and t.version_plano = :v and t.hueco_de is null and t.grosor_m is not null
+                       and GeometryType(t.geometria) = 'LINESTRING' and t.revestimiento_de is null
+                       and not exists (select 1 from muro_tramo mt where mt.trazo_id = t.id)
+                     order by t.created_at, t.id
+                    """
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        return {
+            "adoptables": [dict(f) for f in filas if f["n"] == 2],
+            "legados": [{"trazo_id": f["trazo_id"], "vertices": f["n"]} for f in filas if f["n"] != 2],
+        }

@@ -105,6 +105,7 @@ ESCENARIOS = (
     "15_instalacion_electrica",
     "16_zona_en_partida_general_con_dos_niveles",
     "17_trazo_con_enlace_directo_y_elemento",
+    "18_red_de_muros_por_nodos",
 )
 
 
@@ -705,3 +706,44 @@ async def test_trazo_con_enlace_directo_y_elemento(control: httpx.AsyncClient, e
     assert (await control.put(f"{API}/trazos/{trazo}/elemento-parametrico", json={"elemento_id": None})).status_code == 204
     pasos["sin_la_marca_de_elemento"] = await ref.observar(control, escenario)
     ref.verificar("17_trazo_con_enlace_directo_y_elemento", pasos)
+
+
+# ── 18. Red de muros por nodos (fase 2.1) ─────────────────────────────────────────────────────────────
+
+
+async def test_red_de_muros_por_nodos(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """Muros a ejes de nodo a nodo, dos caras y 3.00 m: una L (10 m de 0.15 y 8 m de 0.30: el que llega recorta medio grosor del que pasa), una T que parte el muro en dos
+    tramos, un nodo movido y una puerta 0.90 × 2.10. Es la medición NUEVA de la fase 2.1; las 17 anteriores (muros de varios vértices o sueltos) no cambian."""
+    a = await _actividades(escenario, {"RED-MURO": "m2"})
+    plano = await _plano(control, escenario)
+    conversion = {"modo": "area", "mide": "cara2", "alt": 3}
+
+    async def tramo(desde: Any, hasta: Any, grosor: str) -> dict[str, Any]:
+        def punto(p: Any) -> dict[str, Any]:
+            return {"nodo_id": p} if isinstance(p, str) else {"x": p[0], "y": p[1]}
+
+        r = await control.post(
+            f"{API}/planos/{plano}/red-de-muros/tramos",
+            json={"version_plano": 1, "desde": punto(desde), "hasta": punto(hasta), "grosor_m": grosor, "enlaces": [_enlace(a["RED-MURO"], "longitud", conversion)]},
+        )
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    pasos: dict[str, Any] = {}
+    t1 = await tramo((0, 0), (10, 0), "0.15")
+    pasos["un_tramo_suelto"] = await ref.observar(control, escenario)  # 2 × 10 × 3 = 60 m²
+    t2 = await tramo(t1["nodo_fin_id"], (10, 8), "0.30")
+    pasos["esquina_en_l"] = await ref.observar(control, escenario)  # (10 − 0.15) × 2 × 3 + 8 × 2 × 3 = 107.1 m²
+    t3 = await tramo((20, 0), (25, 0), "0.15")
+    await tramo(t3["nodo_fin_id"], (30, 0), "0.15")
+    t5 = await tramo(t3["nodo_fin_id"], (25, 4), "0.12")
+    pasos["te_con_un_muro_partido_en_dos_tramos"] = await ref.observar(control, escenario)  # el muro de 10 m en dos tramos mide 60 m²; la rama recorta 0.075
+    r = await control.patch(f"{API}/red-de-muros/nodos/{t1['nodo_fin_id']}", json={"x": 12.0, "y": 0.0})
+    assert r.status_code == 200, r.text
+    pasos["nodo_de_la_esquina_movido_a_12_0"] = await ref.observar(control, escenario)
+    r = await control.post(f"{API}/trazos/{t2['trazo_id']}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "posicion_m": "2"})
+    assert r.status_code == 201, r.text
+    pasos["con_una_puerta_en_el_segundo_tramo"] = await ref.observar(control, escenario)
+    assert (await control.delete(f"{API}/trazos/{t5['trazo_id']}")).status_code == 200
+    pasos["sin_la_rama_de_la_te"] = await ref.observar(control, escenario)
+    ref.verificar("18_red_de_muros_por_nodos", pasos)

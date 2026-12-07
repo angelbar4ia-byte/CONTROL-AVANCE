@@ -42,6 +42,42 @@ class AplicarZonaAlMuro:
         self._conversiones = conversiones
         self._vanos = vanos
 
+    async def reevaluar(self, trazo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> bool:
+        """Reevalúa la altura de un tramo de la red que cambió de lugar (fase 2.1) contra la cadena trazo > losa > nivel > artefacto > herramienta, SIN fijar la altura en el muro
+        (una altura que el usuario fijó a mano manda y no se toca). Devuelve si cambió la conversión de algún enlace. Con losa, el tramo toma su altura (o sus tramos lógicos y trapecios);
+        sin losa, un tramo que traía tramos de una losa anterior vuelve a la altura base."""
+        datos = await self._zonas.resolver_muro(trazo_id)
+        r = datos["resolucion"]
+        if datos["altura_explicita_m"] is not None:
+            return False
+        tramos: list[dict[str, Any]] = datos["tramos_de_conversion"]
+        cambio = False
+        for v in await self._enlaces.vigentes_de_trazo(trazo_id):
+            e = await self._enlaces.obtener(v["id"])
+            conv = (e or {}).get("conversion")
+            if not conv or conv.get("modo") not in ("area", "vol"):
+                continue
+            nueva = {k: x for k, x in conv.items() if k not in ("tramos", "partes", "alt")}
+            if r.con_zona:
+                if len(tramos) == 1 and "alt_fin" not in tramos[0]:
+                    unico = tramos[0]
+                    if "partes" in unico:
+                        nueva["partes"] = unico["partes"]
+                    else:
+                        nueva["alt"] = unico["alt"]
+                else:
+                    nueva["tramos"] = tramos
+                    nueva["alt"] = max(altura_de_tramo(t) for t in tramos)
+            elif conv.get("tramos"):
+                nueva["alt"] = float(datos["altura_base_m"])
+            else:
+                continue
+            if nueva == conv:
+                continue
+            await self._conversiones.aplicar(v["id"], nueva, a_todos=False, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en)
+            cambio = True
+        return cambio
+
     async def ejecutar(self, trazo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> dict[str, Any]:
         datos = await self._zonas.resolver_muro(trazo_id)
         r = datos["resolucion"]

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import inspect
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
@@ -124,6 +125,7 @@ from obractrl.adapters.repos.propuestas_de_estructura_sql import (
 from obractrl.adapters.repos.prototipo_nodo_sql import RepositorioPrototipoNodoSQL
 from obractrl.adapters.repos.prototipos_sql import RepositorioPrototiposSQL
 from obractrl.adapters.repos.proyectos_sql import RepositorioProyectosSQL
+from obractrl.adapters.repos.red_de_muros_sql import RepositorioRedDeMurosSQL
 from obractrl.adapters.repos.relleno_de_zona_sql import RepositorioRellenosDeZonaSQL
 from obractrl.adapters.repos.reprogramaciones_sql import RepositorioReprogramacionesSQL
 from obractrl.adapters.repos.revisiones_sql import RepositorioRevisionesSQL
@@ -441,6 +443,7 @@ from obractrl.application.casos_uso.propuestas_de_sillar import (
 from obractrl.application.casos_uso.propuestas_de_tabique import (
     GestionarPropuestasDeTabique,
 )
+from obractrl.application.casos_uso.red_de_muros import GestionarRedDeMuros
 from obractrl.application.casos_uso.registrar_revision_fisica import (
     RegistrarRevisionFisica,
 )
@@ -473,7 +476,7 @@ from obractrl.application.eventos import (
     ReprogramacionAplicada,
     ReprogramacionObservada,
 )
-from obractrl.domain.shared.diccionario import TipoCarga, TipoConcepto, TipoInsumo
+from obractrl.domain.shared.diccionario import Rol, TipoCarga, TipoConcepto, TipoInsumo
 from obractrl.infrastructure.auth.supabase_admin import AdminDeSupabase
 from obractrl.infrastructure.db.sesion import sesion_con_rls
 from obractrl.infrastructure.jobs.cola import ColaDeTrabajos
@@ -615,6 +618,7 @@ __all__ = [
     "GestionarPropuestasDeSillarDep",
     "GestionarPropuestasDeTabiqueDep",
     "GestionarPropuestasDeZapataCorridaDep",
+    "GestionarRedDeMurosDep",
     "GestionarRellenosDep",
     "GestionarVanosDep",
     "GestionarZapatasCorridasDep",
@@ -1012,6 +1016,7 @@ def obtener_registrar_trazo_con_enlaces(sesion: SesionRLS, ctx: ContextoActual) 
         ).tramos_del_muro_nuevo,
         mamposteria=_mamposteria_del_muro(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        red=_red_de_muros(sesion, ctx),
     )
 
 
@@ -1063,6 +1068,7 @@ def obtener_gestionar_vanos(sesion: SesionRLS, ctx: ContextoActual) -> Gestionar
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         elementos=RepositorioElementosParametricosSQL(sesion),
+        red=_red_de_muros(sesion, ctx),
     )
 
 
@@ -1107,15 +1113,17 @@ def obtener_eliminar_trazo(sesion: SesionRLS, ctx: ContextoActual) -> EliminarTr
         eventos=_bus_de_partes(sesion, ctx),
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        red=_red_de_muros(sesion, ctx),
     )
 
 
-def obtener_transformar_trazos(sesion: SesionRLS) -> TransformarTrazos:
+def obtener_transformar_trazos(sesion: SesionRLS, ctx: ContextoActual) -> TransformarTrazos:
     return TransformarTrazos(
         trazos=RepositorioTrazosSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        red=_red_de_muros(sesion, ctx),
     )
 
 
@@ -1197,6 +1205,40 @@ def obtener_consultar_fachada_por_bandas(sesion: SesionRLS) -> ConsultarFachadaP
         repo_zonas=RepositorioZonasDeLosaSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
     )
+
+
+def _red_de_muros(sesion: SesionRLS, ctx: ContextoActual, *, con_alturas: bool = False) -> GestionarRedDeMuros:
+    """La red de muros por nodos (fase 2.1). Sin `con_alturas` es la liviana (altas, bajas y consultas: la usan los casos de uso de trazos); con ella puede reevaluar la altura
+    de un tramo contra las losas al moverlo (acción de la red), que arma más piezas y por eso no se arma en cada alta de trazo."""
+    reevaluar = None
+    if con_alturas:
+        aplicar = AplicarZonaAlMuro(
+            zonas=obtener_gestionar_zonas_de_losa(sesion),
+            enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+            conversiones=obtener_conversion_del_enlace(sesion, ctx),
+            vanos=obtener_gestionar_vanos(sesion, ctx),
+        )
+
+        async def reevaluar(trazo_id: UUID, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> bool:
+            return await aplicar.reevaluar(trazo_id, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en)
+
+    return GestionarRedDeMuros(
+        red=RepositorioRedDeMurosSQL(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
+        enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        actividades=RepositorioActividadesSQL(sesion),
+        prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
+        desviaciones=RepositorioDesviacionesSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        eventos=_bus_de_partes(sesion, ctx),
+        matrices=RepositorioMatricesSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
+        reevaluar_altura=reevaluar,
+    )
+
+
+def obtener_gestionar_red_de_muros(sesion: SesionRLS, ctx: ContextoActual) -> GestionarRedDeMuros:
+    return _red_de_muros(sesion, ctx, con_alturas=True)
 
 
 def obtener_aplicar_zona_al_muro(sesion: SesionRLS, ctx: ContextoActual) -> AplicarZonaAlMuro:
@@ -1908,6 +1950,7 @@ GestionarPropuestasDeMuroDeConcretoDep = Annotated[
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
 GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
+GestionarRedDeMurosDep = Annotated[GestionarRedDeMuros, Depends(obtener_gestionar_red_de_muros)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]
 HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]
 ConsultarFachadaPorBandasDep = Annotated[ConsultarFachadaPorBandas, Depends(obtener_consultar_fachada_por_bandas)]
