@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Plantillas de muro por prototipo (Ola 4, «plantillas por prototipo»): el muro confinado lleva VARIOS castillos, cada uno con su regla
@@ -6,8 +6,6 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, p
  * ejemplo, por confirmar y con su fila y celda del Excel), las demás quedan por capturar, y las cadenas y los castillos estimados
  * alimentan los conceptos al elegir la plantilla en el muro.
  */
-
-const ROLES_ZZ = ['control'] as const;
 
 interface Elemento {
   clave: string;
@@ -24,7 +22,6 @@ interface Plantilla {
 }
 
 test.describe('Cuantificador · plantillas de muro por prototipo', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(180_000);
 
   test('Oro PB capturada por confirmar con su celda, un prototipo vacío se captura con varios castillos y el muro toma sus cantidades', async ({

@@ -1,14 +1,11 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * El paramétrico de muro (F-22): el muro nace con el tipo y el acabado que se eligen en el panel de la línea, y el tipo se
  * cambia después en el detalle del trazo (confinado ↔ con cadena ↔ tabique). Solo clasifica: lo que mide es lo mismo.
  */
 
-const ROLES_ZZ = ['control'] as const;
-
 test.describe('Cuantificador · paramétrico de muro', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(120_000);
 
   test('un muro nace clasificado y su tipo se cambia en el detalle', async ({ page, request }) => {

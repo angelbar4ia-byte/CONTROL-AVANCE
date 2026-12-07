@@ -2,8 +2,6 @@ import {
   cerrarPorApi,
   entrarComo,
   expect,
-  hayRoles,
-  motivoSinRoles,
   test,
 } from '../infraestructura';
 
@@ -25,10 +23,7 @@ import {
  * a sembrar para repetirlo).
  */
 
-const ROLES_E = ['residente', 'supervisor', 'control'] as const;
-
 test.describe('§11.3 E · Estimación semanal', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(60_000);
 
   test('el supervisor genera y envía, control valida y el periodo queda bloqueado', async ({ browser, request }) => {

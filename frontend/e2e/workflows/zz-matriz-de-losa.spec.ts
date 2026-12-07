@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Matriz de conceptos de la losa (fase 2 de las zonas de losa): a partir de una zona de losa se calculan el concreto, la cimbra y el acero de la
@@ -15,7 +15,6 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, p
  * proponer; comprueba que cada uno quede propuesto o autorizado.
  */
 
-const ROLES_M = ['control', 'costos'] as const;
 const CUARTO = 'POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))'; // 24 m² con la escala sin calibrar (1 unidad = 1 m)
 const SUBZONA = 'POLYGON((6 -4, 8 -4, 8 0, 6 0, 6 -4))'; // 8 m²
 
@@ -51,7 +50,6 @@ async function prepararZona(request: Parameters<typeof llamarApi>[0], prefijo: s
 }
 
 test.describe('Cuantificador · matriz de conceptos de la losa', () => {
-  test.skip(!hayRoles(...ROLES_M), motivoSinRoles(...ROLES_M));
   test.setTimeout(240_000);
 
   test('Control de obra: elementos a mano, pago propio, losa nervada y una línea del plano que mide una contratrabe', async ({ page, request }) => {

@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { altoPropio, entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * Insumos permitidos por tipo de elemento, familias y comparación con el catálogo (plan de elementos de muro, fase D):
@@ -9,12 +9,9 @@ import { altoPropio, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, so
  *  4. La comparación con el concepto del catálogo muestra los insumos del elemento.
  */
 
-const ROLES_ZD = ['control'] as const;
-
 interface Familia { id: string; clave: string }
 
 test.describe('Cuantificador · insumos del elemento', () => {
-  test.skip(!hayRoles(...ROLES_ZD), motivoSinRoles(...ROLES_ZD));
   test.setTimeout(120_000);
 
   test('materiales, ventana de insumos permitidos, andamio provisional y comparación', async ({ page, request }) => {

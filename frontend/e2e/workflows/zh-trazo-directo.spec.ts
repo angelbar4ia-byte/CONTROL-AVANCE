@@ -1,14 +1,11 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Con un concepto elegido, cerrar la figura guarda el trazo solo (D-588): la cantidad cambia al cerrar,
  * sin cajón ni botón «Guardar trazo».
  */
 
-const ROLES_Z = ['control'] as const;
-
 test.describe('Cuantificador · trazo directo', () => {
-  test.skip(!hayRoles(...ROLES_Z), motivoSinRoles(...ROLES_Z));
   test.setTimeout(120_000);
 
   test('un acabado elegido: el rectángulo suma su área y la línea su largo × altura × caras, sin cajón', async ({ page, request }) => {

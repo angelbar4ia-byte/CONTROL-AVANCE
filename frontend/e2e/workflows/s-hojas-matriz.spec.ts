@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Hojas «matriz» del cuantificador (cerebro WORKFLOWS.md §8.9; D-565, D-583).
@@ -14,10 +14,7 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_S = ['control', 'residente'] as const;
-
 test.describe('Hojas matriz · medir la matriz dentro del concepto', () => {
-  test.skip(!hayRoles(...ROLES_S), motivoSinRoles(...ROLES_S));
   test.setTimeout(120_000);
 
   test('las matrices internas se abren bajo el concepto y medirlas ajusta el importe', async ({

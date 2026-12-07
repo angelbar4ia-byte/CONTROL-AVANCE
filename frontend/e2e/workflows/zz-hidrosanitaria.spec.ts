@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * La instalación hidrosanitaria (SAL-HID, SAL-SAN, REC-HID, REC-SAN), hidráulica y sanitaria por separado: la salida de cada aparato (un punto del plano) toma sus conceptos del catálogo
@@ -13,8 +13,6 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * Las instalaciones se crean por la API (el punto y la línea del plano se eligen en el visor, que otros specs ya cubren); el spec no crea castillos: el rango 24.0 de `altoPropio` queda
  * reservado para él por si lo hiciera (infraestructura.ts).
  */
-
-const ROLES_H = ['control', 'costos'] as const;
 
 async function prepararInstalacion(request: Parameters<typeof llamarApi>[0], prefijo: string) {
   const sufijo = `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase(); // único aun con varias repeticiones en el mismo milisegundo
@@ -47,7 +45,6 @@ async function prepararInstalacion(request: Parameters<typeof llamarApi>[0], pre
 type Instalacion = { id: string; elemento_clave: string; diametro: string | null; subida_m: number; espacio_id: string | null; salidas_conectadas: string[] };
 
 test.describe('Cuantificador · instalación hidrosanitaria', () => {
-  test.skip(!hayRoles(...ROLES_H), motivoSinRoles(...ROLES_H));
   test.setTimeout(240_000);
 
   test('la biblioteca trae la salida y el recorrido; el recorrido resta el tubo de las salidas y Costos propone los conceptos', async ({ page, request }) => {

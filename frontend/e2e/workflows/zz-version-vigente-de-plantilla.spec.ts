@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * C4: un muro ya medido conserva la versión de la plantilla que eligió (Q9). Si la plantilla cambió después, la ventana del muro lo dice y
@@ -8,10 +8,7 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, p
  * bloquearía la validación (C3), y aquí no se prueba eso.
  */
 
-const ROLES_ZZ = ['control'] as const;
-
 test.describe('Cuantificador · versión vigente de la plantilla', () => {
-  test.skip(!hayRoles(...ROLES_ZZ), motivoSinRoles(...ROLES_ZZ));
   test.setTimeout(180_000);
 
   test('un muro con una versión anterior se actualiza a la vigente o se elimina el trazo', async ({ page, request }) => {

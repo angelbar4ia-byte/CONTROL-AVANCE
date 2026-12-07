@@ -1,16 +1,13 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * El lugar de las partidas en el árbol (D-634): «Bajar posición» y «Subir posición» cambian el orden de una partida dentro
  * de su etapa y el orden queda guardado, de modo que lo ve cualquiera que abra la obra.
  */
 
-const ROLES_ZQ = ['control'] as const;
-
 type Partida = { concepto_clave: string; etapa_clave: string | null; orden: number | null };
 
 test.describe('Cuantificador · lugar de las partidas', () => {
-  test.skip(!hayRoles(...ROLES_ZQ), motivoSinRoles(...ROLES_ZQ));
   test.setTimeout(120_000);
 
   test('una partida baja y sube de posición y el orden queda guardado', async ({ page, request }) => {

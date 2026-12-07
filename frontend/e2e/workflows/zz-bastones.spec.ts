@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Bastones por longitud de trazo en la pestaña Elementos (Ola 4, lane 4D).
@@ -11,10 +11,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  6. Costos propone el concepto nuevo y la actualización del APU y no autoriza; Control de obra autoriza y nace la versión.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · bastones por longitud de trazo', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(150_000);
 
   test('la tarjeta calcula con módulos, avisa el escalón que falta y propone versiones que solo Control de obra autoriza', async ({ page, browser, request }) => {

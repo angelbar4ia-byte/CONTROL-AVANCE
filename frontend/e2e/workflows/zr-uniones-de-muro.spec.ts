@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Uniones de muro (D-629): dos muros que se encuentran en un extremo. En el detalle del primero se ofrecen Conexión,
@@ -6,10 +6,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, t
  * unión» lo devuelve. Las cantidades las recalcula el servidor.
  */
 
-const ROLES_ZR = ['control'] as const;
-
 test.describe('Cuantificador · uniones de muro', () => {
-  test.skip(!hayRoles(...ROLES_ZR), motivoSinRoles(...ROLES_ZR));
   test.setTimeout(120_000);
 
   test('la unión a tope recorta el largo del muro y quitarla lo devuelve', async ({ page, request }) => {

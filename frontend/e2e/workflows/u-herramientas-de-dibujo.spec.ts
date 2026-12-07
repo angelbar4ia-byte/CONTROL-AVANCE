@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 
 /** La barra de funciones (deshacer, escala, lo que se muestra, la vista del plano): va aparte de la de trazo. */
@@ -16,8 +16,6 @@ const funciones = (page: import('@playwright/test').Page) => page.getByRole('too
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_U = ['control'] as const;
-
 type Geo = { type: string; coordinates: unknown };
 interface Feature {
   geometry: Geo;
@@ -33,7 +31,6 @@ const area = (anillo: [number, number][]) => {
 };
 
 test.describe('Cuantificador · herramientas de dibujo', () => {
-  test.skip(!hayRoles(...ROLES_U), motivoSinRoles(...ROLES_U));
   test.setTimeout(150_000);
 
   test('rectángulo, círculo, elipse, arco, polilínea con ortogonal y referencia a objetos', async ({

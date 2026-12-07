@@ -1,6 +1,6 @@
 import { type APIRequestContext } from '@playwright/test';
 
-import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Primer artefacto muro: el muro de tabique confinado (castillos + cadenas) dibujado en el plano SUMA SUS CONCEPTOS CORRECTOS al presupuesto.
@@ -17,7 +17,6 @@ import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, hayRoles,
  * Rango de alto de castillo reservado: 25.0 (`altoPropio(25.0)`). Este spec no crea castillos propios: usa K-1 de la semilla (alto estándar de 3.00 m).
  */
 
-const ROLES_ZM = ['control', 'costos', 'residente'] as const;
 const CONCEPTOS: ReadonlyArray<readonly [string, string]> = [
   ['EST-02010', 'm2'], ['EST-02011', 'm2'], ['EST-10010', 'pza'], ['EST-02110', 'ml'], ['EST-02310', 'ml'], ['BAP-01100', 'ml'],
 ];
@@ -40,7 +39,6 @@ async function asegurarConcepto(request: APIRequestContext, clave: string, unida
 }
 
 test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () => {
-  test.skip(!hayRoles(...ROLES_ZM), motivoSinRoles(...ROLES_ZM));
   test.setTimeout(180_000);
 
   test('un muro dibujado con su plantilla suma la mampostería neta, los castillos K-1 y las dos cadenas, con los castillos restando', async ({ page, request }) => {

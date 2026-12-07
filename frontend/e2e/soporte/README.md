@@ -1,9 +1,10 @@
 # Arnés de los E2E de workflows (§11.3)
 
 Lo necesario para correr `e2e/workflows/*.spec.ts` **sin un proyecto de
-Supabase**: una auth falsa y una semilla. Los specs se saltan solos si faltan
-las variables (ver `e2e/infraestructura.ts`), así que nada de esto es necesario
-para `npm run e2e` a secas, que solo corre el humo.
+Supabase**: una auth falsa y una semilla. Los specs **fallan** (no se saltan) si faltan
+las variables, con el listado de cuáles (ver `e2e/infraestructura.ts`). Nada de
+esto es necesario para `npm run e2e`, que solo corre el humo; los workflows se
+corren con `npm run e2e:workflows`.
 
 | Archivo | Qué es |
 |---|---|

@@ -2,9 +2,7 @@ import {
   actividadDe,
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   solicitarApi,
   test,
 } from '../infraestructura';
@@ -28,10 +26,7 @@ import {
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_K = ['residente', 'control'] as const;
-
 test.describe('Programa · quién edita qué y la bitácora', () => {
-  test.skip(!hayRoles(...ROLES_K), motivoSinRoles(...ROLES_K));
   test.setTimeout(90_000);
 
   test('el residente edita fechas, Control la estructura, y todo queda registrado', async ({

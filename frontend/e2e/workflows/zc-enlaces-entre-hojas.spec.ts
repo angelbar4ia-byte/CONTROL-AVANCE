@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Enlaces entre hojas (Fase 2): una zona del plano que lleva a otra hoja de la obra.
@@ -9,10 +9,7 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  *  4. Con «Borrar», un clic en la zona la quita.
  */
 
-const ROLES_ZC = ['control'] as const;
-
 test.describe('Cuantificador · enlaces entre hojas', () => {
-  test.skip(!hayRoles(...ROLES_ZC), motivoSinRoles(...ROLES_ZC));
   test.setTimeout(120_000);
 
   test('se marca una zona, se salta a la otra hoja y se quita', async ({ page, request }) => {

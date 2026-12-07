@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La fachada por BANDAS de altura (F1): el panel de la pestaña Trazos reparte los m² de cara exterior de los muros reales en la banda baja
@@ -7,8 +7,6 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  *
  * Dos cuartos de 6 × 4 m: el de 3.00 de x 0 a 6 y el de 4.20 de x 6 a 12 (y de -4 a 0).
  */
-
-const ROLES_F = ['control', 'costos'] as const;
 
 type Api = Parameters<typeof llamarApi>[0];
 interface Banda {
@@ -56,7 +54,6 @@ async function conDosCuartos(request: Api, prefijo: string) {
 const netos = (f: Fachada) => Object.fromEntries(f.bandas.map((b) => [b.banda, Number(b.neto_m2)]));
 
 test.describe('Cuantificador · fachada por bandas de altura', () => {
-  test.skip(!hayRoles(...ROLES_F), motivoSinRoles(...ROLES_F));
   test.setTimeout(180_000);
 
   test('el panel reparte la cara exterior en bandas y sigue al punto de nivel exterior que se coloca en el plano', async ({ page, request }) => {

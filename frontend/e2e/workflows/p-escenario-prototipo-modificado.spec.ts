@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * Escenario «Prototipo modificado» (cerebro WORKFLOWS.md §8.9; D-573 a D-575): una obra que
@@ -15,10 +15,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_P = ['control', 'residente'] as const;
-
 test.describe('Prototipo modificado · cambios y adicionales', () => {
-  test.skip(!hayRoles(...ROLES_P), motivoSinRoles(...ROLES_P));
   test.setTimeout(120_000);
 
   test('un cambio resta, un adicional nace y lo asignado ya no se toca', async ({ browser, request }) => {

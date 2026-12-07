@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Un concepto nuevo nace por UN solo camino (fase 1.4): el Cuantificador lo propone y Control de obra lo autoriza en la bandeja.
@@ -11,10 +11,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Es una obra nueva por corrida.
  */
 
-const ROLES_Z = ['control', 'residente', 'costos'] as const;
-
 test.describe('Cuantificador · concepto nuevo', () => {
-  test.skip(!hayRoles(...ROLES_Z), motivoSinRoles(...ROLES_Z));
   test.setTimeout(120_000);
 
   test('se propone al elegir la unidad y Control lo autoriza en la bandeja con su clave definitiva', async ({ page, request }) => {

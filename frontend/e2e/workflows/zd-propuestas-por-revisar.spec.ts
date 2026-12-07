@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Propuestas por revisar (Fase 2 y 3): una herramienta automática propone trazos; no suman nada
@@ -10,10 +10,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  4. La que quedó se rechaza y desaparece sin haber sumado nada.
  */
 
-const ROLES_ZD = ['control'] as const;
-
 test.describe('Cuantificador · propuestas por revisar', () => {
-  test.skip(!hayRoles(...ROLES_ZD), motivoSinRoles(...ROLES_ZD));
   test.setTimeout(120_000);
 
   test('las propuestas no suman hasta aceptarse', async ({ page, request }) => {

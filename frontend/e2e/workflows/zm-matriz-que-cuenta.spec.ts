@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La matriz que cuenta para el concepto (D-636): una losa (10 m²) con sus nervaduras (m²). Con «Que cuente» en las
@@ -7,10 +7,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * confirmar que el trazo la sustituye.
  */
 
-const ROLES_ZM = ['control', 'residente'] as const;
-
 test.describe('Cuantificador · la matriz que cuenta', () => {
-  test.skip(!hayRoles(...ROLES_ZM), motivoSinRoles(...ROLES_ZM));
   test.setTimeout(150_000);
 
   test('la cantidad del concepto sigue a la matriz que cuenta y trazar directo pide confirmar', async ({ browser, request }) => {

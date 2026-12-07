@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La lista de la pestaña Trazos comparte el panel con «Elementos con peso», «Elementos paramétricos» y los vanos. Con muchos
@@ -6,10 +6,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * una fila lo recibía otro panel). Ahora no baja de 160 px, se desplaza sola y nada se enciman.
  */
 
-const ROLES_LT = ['control'] as const;
-
 test.describe('Cuantificador · lista de Trazos', () => {
-  test.skip(!hayRoles(...ROLES_LT), motivoSinRoles(...ROLES_LT));
   test.setTimeout(120_000);
 
   test('con muchos trazos la lista se desplaza sola y no se enciman los paneles de abajo', async ({ page, request }) => {

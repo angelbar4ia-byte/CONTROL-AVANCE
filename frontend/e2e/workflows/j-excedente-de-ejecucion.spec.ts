@@ -2,9 +2,7 @@ import {
   actividadDe,
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   solicitarApi,
   test,
 } from '../infraestructura';
@@ -26,10 +24,7 @@ import {
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_J = ['residente', 'control'] as const;
-
 test.describe('Excedente de ejecución · comprobación y validación', () => {
-  test.skip(!hayRoles(...ROLES_J), motivoSinRoles(...ROLES_J));
   test.setTimeout(90_000);
 
   test('se registra, se comprueba y se valida o se declara pérdida', async ({ browser, request }) => {

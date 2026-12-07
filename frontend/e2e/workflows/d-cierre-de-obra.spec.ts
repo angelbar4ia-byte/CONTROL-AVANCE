@@ -2,8 +2,6 @@ import {
   cerrarPorApi,
   entrarComo,
   expect,
-  hayRoles,
-  motivoSinRoles,
   test,
   type Rol,
 } from '../infraestructura';
@@ -36,10 +34,7 @@ import {
  * Usa `OBRA-D` de `e2e/soporte/semilla.sql`; es de un solo uso.
  */
 
-const ROLES_D = ['residente', 'supervisor', 'control', 'superIntendente'] as const;
-
 test.describe('§11.3 D · Cierre de obra', () => {
-  test.skip(!hayRoles(...ROLES_D), motivoSinRoles(...ROLES_D));
 
   test.use({ viewport: { width: 1440, height: 900 } });
   // Cuatro sesiones y el preparativo por API: sobra el tope de 30 s por defecto.

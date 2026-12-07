@@ -1,4 +1,4 @@
-import { cajaEstable, crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, crearPlanoSinEscala, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * El relleno DINÁMICO de azotea (0147): arenilla de espesor variable según las bajadas pluviales y plantilla de mortero de 5 cm.
@@ -15,7 +15,6 @@ import { cajaEstable, crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarA
  * el rango 15.0 de `altoPropio` queda reservado para él por si lo hiciera (infraestructura.ts).
  */
 
-const ROLES_D = ['control', 'costos'] as const;
 const CUARTO = 'POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))'; // 24 m² con 1 unidad = 1 m
 const SUBZONA = 'POLYGON((6 -4, 8 -4, 8 0, 6 0, 6 -4))'; // 8 m²
 
@@ -88,7 +87,6 @@ async function ponerBajada(request: Llamada, planoId: string, rellenoId: string,
 }
 
 test.describe('Cuantificador · relleno dinámico de azotea', () => {
-  test.skip(!hayRoles(...ROLES_D), motivoSinRoles(...ROLES_D));
   test.setTimeout(240_000);
 
   test('Control de obra: coloca dos bajadas en el plano, ve arenilla y mortero, las guías punteadas, traza una línea de pendiente y quita una bajada', async ({ page, request }) => {

@@ -2,9 +2,7 @@ import {
   actividadDe,
   entrarComo,
   expect,
-  hayRoles,
   llamarApi,
-  motivoSinRoles,
   solicitarApi,
   test,
 } from '../infraestructura';
@@ -26,10 +24,7 @@ import {
  * Usa `OBRA-F` de `e2e/soporte/semilla.sql`; es de un solo uso.
  */
 
-const ROLES_F = ['residente', 'supervisor'] as const;
-
 test.describe('§11.3 F · Incidencia que detiene', () => {
-  test.skip(!hayRoles(...ROLES_F), motivoSinRoles(...ROLES_F));
   test.setTimeout(90_000);
 
   test('abrirla bloquea la actividad y cerrarla la libera', async ({ browser, request }) => {

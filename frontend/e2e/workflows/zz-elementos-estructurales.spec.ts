@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Elementos estructurales de la biblioteca (Ola 3B): trabes, contratrabes, nervaduras, zapata Z-1 y columna C-1.
@@ -14,10 +14,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *     catálogo vigente no cambia.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · elementos estructurales de la biblioteca', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(150_000);
 
   test('trabes por ml y por pieza, Z-1, C-1 y la corrección de EST-02330', async ({ page, request, browser }) => {

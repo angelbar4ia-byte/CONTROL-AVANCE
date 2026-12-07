@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Matrices de un concepto del catálogo (entrega 5b).
@@ -12,10 +12,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * El concepto madre es propio de la corrida: no se toca la composición de los de la semilla.
  */
 
-const ROLES_Z2 = ['control', 'residente'] as const;
-
 test.describe('Cuantificador · matrices de un concepto', () => {
-  test.skip(!hayRoles(...ROLES_Z2), motivoSinRoles(...ROLES_Z2));
   test.setTimeout(150_000);
 
   test('se agregan y se quitan matrices sin botón de guardar', async ({ browser, request }) => {

@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Desacople del plano del driver `altura_estandar`: el plano NO lo lee. La altura de un muro trazado sale del trazo, de su zona de losa,
@@ -8,10 +8,7 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, t
  * plantilla en el panel del Artefacto sí cambia lo que propone el siguiente muro; y un muro ya trazado no se mueve.
  */
 
-const ROLES_Z = ['control'] as const;
-
 test.describe('Cuantificador · altura del plano sin el driver', () => {
-  test.skip(!hayRoles(...ROLES_Z), motivoSinRoles(...ROLES_Z));
   test.setTimeout(150_000);
 
   test('el driver no mueve la altura del plano; la altura base de la plantilla sí', async ({ page, request }) => {

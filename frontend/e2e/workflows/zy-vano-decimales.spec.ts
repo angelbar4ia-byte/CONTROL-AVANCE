@@ -1,14 +1,11 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Altura y «del piso a la ventana» del vano por línea: se pueden escribir con punto («0.75») y se eligen con botones de
  * valores usuales. Antes, al teclear «0.» el campo volvía a «0» y el punto no se podía escribir.
  */
 
-const ROLES_ZY = ['control'] as const;
-
 test.describe('Cuantificador · vano por línea: decimales y valores usuales', () => {
-  test.skip(!hayRoles(...ROLES_ZY), motivoSinRoles(...ROLES_ZY));
   test.setTimeout(120_000);
 
   test('se escribe con punto y se elige con botones', async ({ page, request }) => {

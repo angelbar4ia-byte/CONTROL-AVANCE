@@ -1,14 +1,11 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La ventana de AYUDAS sube desde el botón de la barra de estado para elegir los campos, y se oculta al mover el
  * puntero fuera de ella. ORTO y REF se encienden y apagan con un clic.
  */
 
-const ROLES_ZX = ['control'] as const;
-
 test.describe('Cuantificador · ventana de ayudas', () => {
-  test.skip(!hayRoles(...ROLES_ZX), motivoSinRoles(...ROLES_ZX));
   test.setTimeout(120_000);
 
   test('sube desde el botón, se elige un ángulo y se oculta al alejar el puntero', async ({ page, request }) => {

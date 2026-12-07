@@ -1,11 +1,8 @@
-import { entrarComo, expect, hayRoles, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, test } from '../infraestructura';
 
 /** El tema de la app: el botón de la barra alterna sistema → claro → oscuro y los colores cambian de verdad. */
 
-const ROLES_ZU = ['control'] as const;
-
 test.describe('Tema claro y oscuro', () => {
-  test.skip(!hayRoles(...ROLES_ZU), motivoSinRoles(...ROLES_ZU));
   test.setTimeout(90_000);
 
   test('el botón alterna el tema y se recuerda al recargar', async ({ page }) => {

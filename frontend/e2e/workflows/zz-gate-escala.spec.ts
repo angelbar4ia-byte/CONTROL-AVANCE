@@ -1,4 +1,4 @@
-import { cajaEstable, calibrarUnoAUno, crearPlanoSinEscala, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { cajaEstable, calibrarUnoAUno, crearPlanoSinEscala, entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * El gate de escala del visor y el descanso de escalera desde el visor.
@@ -14,7 +14,6 @@ import { cajaEstable, calibrarUnoAUno, crearPlanoSinEscala, entrarComo, expect, 
  * (infraestructura.ts). Se repite ×10 en paralelo sin choques: nada compite por el mismo concepto ni por el mismo plano.
  */
 
-const ROLES_E = ['control', 'costos'] as const;
 const sufijo = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`.toUpperCase();
 
 async function obraPropia(request: Parameters<typeof llamarApi>[0], prefijo: string) {
@@ -32,7 +31,6 @@ async function obraPropia(request: Parameters<typeof llamarApi>[0], prefijo: str
 const POLIGONO = (x: number, y: number, l = 4) => `POLYGON((${x} ${y}, ${x + l} ${y}, ${x + l} ${y + 2}, ${x} ${y + 2}, ${x} ${y}))`;
 
 test.describe('Cuantificador · no se traza sin escalar primero', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(240_000);
 
   test('un plano sin escala no deja trazar medidas, avisa cómo calibrar y al calibrar todo vuelve', async ({ page, request }) => {
@@ -143,7 +141,6 @@ async function abrirEscalera(page: Parameters<typeof entrarComo>[0], z: Awaited<
 }
 
 test.describe('Cuantificador · polígono de un descanso desde el visor', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(240_000);
 
   test('«Usar polígono del plano» en el panel de descansos: no ofrece una losa, guarda el área del polígono y se puede soltar', async ({ page, request }) => {

@@ -1,11 +1,10 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * Los cambios a drivers pasan por Control de obra (F3): Costos propone (queda pendiente y el valor vigente no cambia), solo Control de obra
  * autoriza (queda quién y cuándo) y lo que propone Control de obra se aplica de inmediato. El escarpio y la corona siguen fijos (F4).
  */
 
-const ROLES_D = ['control', 'costos', 'residente'] as const;
 const DRIVER = 'desperdicio_acero';
 
 interface Propuesta {
@@ -25,7 +24,6 @@ interface Driver {
 }
 
 test.describe('Cuantificador · autorización de cambios a drivers', () => {
-  test.skip(!hayRoles(...ROLES_D), motivoSinRoles(...ROLES_D));
   test.setTimeout(150_000);
 
   test('Costos propone, Control de obra autoriza y queda quién y cuándo; el escarpio y la corona no se cambian', async ({ page, browser, request }) => {

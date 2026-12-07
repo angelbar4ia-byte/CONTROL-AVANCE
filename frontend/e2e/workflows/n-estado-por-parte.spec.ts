@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
 
 /**
  * El estado por parte (migración 0075; cerebro D-571 a D-579).
@@ -18,10 +18,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, solicitarApi, 
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
 
-const ROLES_N = ['residente', 'supervisor', 'control', 'costos'] as const;
-
 test.describe('Partes · cada una a su paso', () => {
-  test.skip(!hayRoles(...ROLES_N), motivoSinRoles(...ROLES_N));
   test.setTimeout(120_000);
 
   test('se manda, se autoriza, se programa por partes y se puede volver', async ({ browser, request }) => {

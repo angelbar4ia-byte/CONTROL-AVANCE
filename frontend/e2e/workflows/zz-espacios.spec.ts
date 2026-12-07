@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, pulsarMarca, solicitarApi, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, solicitarApi, test } from '../infraestructura';
 
 /**
  * La capa «espacio» (0143): el cuarto o área donde se asignan zonas de losa, muros y elementos.
@@ -13,7 +13,6 @@ import { cajaEstable, entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, p
  * Las cantidades que llegan a las partidas del árbol las cubre `test_espacios_endtoend.py` (con árbol, partidas y actividades armadas en la base).
  */
 
-const ROLES_E = ['control', 'costos'] as const;
 const CUARTO_A = 'POLYGON((0 -4, 6 -4, 6 0, 0 0, 0 -4))'; // 24 m² con la escala sin calibrar (1 unidad = 1 m)
 const CUARTO_B = 'POLYGON((6 -4, 9 -4, 9 0, 6 0, 6 -4))'; // 12 m²
 const MURO = 'LINESTRING(0 -12, 8 -12)'; // un muro de 8 m, lejos de las losas para que ninguna marca lo tape
@@ -56,7 +55,6 @@ async function prepararObra(request: Parameters<typeof llamarApi>[0], prefijo: s
 }
 
 test.describe('Cuantificador · capa «espacio»', () => {
-  test.skip(!hayRoles(...ROLES_E), motivoSinRoles(...ROLES_E));
   test.setTimeout(240_000);
 
   test('Control de obra: crea espacios, asigna una losa y un elemento, y la matriz se reparte por espacio; un muro se asigna y se comparte sin contarse dos veces', async ({ page, request }) => {

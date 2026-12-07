@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, MOTIVO_SALTO, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, test } from '../infraestructura';
 
 /**
  * §11.3 A · Generación de obra desde prototipo.
@@ -17,7 +17,6 @@ import { entrarComo, expect, hayRoles, MOTIVO_SALTO, motivoSinRoles, test } from
  */
 
 test.describe('§11.3 A · Generación de obra desde prototipo', () => {
-  test.skip(!hayRoles('control'), motivoSinRoles('control'));
   test.setTimeout(60_000);
 
   test('Control de obra da de alta la obra y la genera desde su prototipo', async ({

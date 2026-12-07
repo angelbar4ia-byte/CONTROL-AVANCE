@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Losas inclinadas (fase 1.2c): la losa marca la altura de piso a techo y los muros de abajo la toman; una losa inclinada se captura de tres formas
@@ -11,12 +11,10 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  * Todo con datos propios del spec (obra y plano nuevos): no toca el rango de alturas de castillos de otros specs.
  */
 
-const ROLES_M = ['control'] as const;
 const LOSA = 'POLYGON((0 -4, 10 -4, 10 0, 0 0, 0 -4))';
 const MURO = 'LINESTRING(0 -2, 10 -2)';
 
 test.describe('Cuantificador · losa inclinada', () => {
-  test.skip(!hayRoles(...ROLES_M), motivoSinRoles(...ROLES_M));
   test.setTimeout(240_000);
 
   test('Control de obra: la losa inclinada se mide con su área real y el muro de abajo es un trapecio; a dos aguas, un pentágono', async ({ page, request }) => {

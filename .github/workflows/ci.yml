@@ -219,9 +219,9 @@ jobs:
 
       - name: Humo
         working-directory: frontend
-        # Sin `E2E_API_URL`, los specs de `e2e/workflows/` se saltan solos y
-        # corre únicamente el humo, que no necesita backend.
-        run: npx playwright test
+        # Solo el humo, que no necesita backend. Los workflows corren en el job
+        # `e2e-workflows`; sin variables de entorno fallan, no se saltan.
+        run: npx playwright test e2e/humo
 
       - name: Guardar el reporte si algo falló
         if: failure()

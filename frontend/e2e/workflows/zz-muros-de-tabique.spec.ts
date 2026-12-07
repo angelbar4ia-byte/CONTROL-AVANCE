@@ -1,4 +1,4 @@
-import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Muros de tabique, aparejos y piso de petatillo en la pestaña Elementos (Ola 3, lane 3C).
@@ -12,10 +12,7 @@ import { entrarComo, expect, hayRoles, llamarApi, motivoSinRoles, test } from '.
  *  7. La tabla de revisión de claves está en la tarjeta.
  */
 
-const ROLES = ['control', 'costos'] as const;
-
 test.describe('Cuantificador · muros de tabique, aparejos y piso de petatillo', () => {
-  test.skip(!hayRoles(...ROLES), motivoSinRoles(...ROLES));
   test.setTimeout(150_000);
 
   test('la tarjeta calcula, concilia y propone versiones que solo Control de obra autoriza', async ({ page, browser, request }) => {
