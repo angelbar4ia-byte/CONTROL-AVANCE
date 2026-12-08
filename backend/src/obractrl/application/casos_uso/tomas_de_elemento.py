@@ -30,12 +30,13 @@ from obractrl.domain.cuantificacion.aportes import (
     Aporte,
     AvisoDeToma,
     FuenteDeAporte,
-    aporte_de_vano,
+    aportes_de_pieza,
 )
 from obractrl.domain.cuantificacion.cadenas_del_muro import (
     apoyos_de_castillos,
     vanos_de_muro,
 )
+from obractrl.domain.cuantificacion.carpinteria import area_de_pieza_m2, es_unidad_de_m2
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
     sembrados_por_tipo,
@@ -324,18 +325,27 @@ class SincronizarTomas:
         partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)]
         salida: list[Aporte] = []
         for f in filas:
-            if f["concepto_id"] is None or not unidad_de_pieza(f.get("concepto_unidad")):
+            concepto_ok = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))
+            subcontrato_ok = f.get("subcontrato_id") is not None and es_unidad_de_m2(f.get("subcontrato_unidad"))
+            if not concepto_ok and not subcontrato_ok:
                 continue
-            concepto_id = UUID(str(f["concepto_id"]))
-            for parte in por_espacio({**f, "piezas": f["piezas"]}):
+            m2 = area_de_pieza_m2(f["ancho_m"], f["alto_m"], f["piezas"])
+            concepto_id = UUID(str(f["concepto_id"])) if concepto_ok else None
+            subcontrato_id = UUID(str(f["subcontrato_id"])) if subcontrato_ok else None
+            for parte in por_espacio({**f, "piezas": f["piezas"], "metros": m2}):
                 espacio = UUID(str(parte["espacio_id"])) if parte.get("espacio_id") else None
                 nivel = UUID(str(f["nivel_id"])) if f.get("nivel_id") else None
                 etapa = UUID(str(f["etapa_id"])) if f.get("etapa_id") else None
-                partida = partida_en_capa(partidas, concepto_id, Contexto(nivel, etapa, espacio))
-                salida.append(
-                    aporte_de_vano(
-                        vano_id=UUID(str(f["vano_id"])), concepto_id=concepto_id, piezas=parte["piezas"], unidad="pza", clave=str(f["clave"]),
-                        concepto_clave=str(f["concepto_clave"]), partida_id=partida.id if partida is not None else None, espacio_id=espacio, nivel_id=nivel,
+                ctx = Contexto(nivel, etapa, espacio)
+                partida = partida_en_capa(partidas, concepto_id, ctx) if concepto_id is not None else None
+                partida_sub = partida_en_capa(partidas, subcontrato_id, ctx) if subcontrato_id is not None else None
+                salida.extend(
+                    aportes_de_pieza(
+                        fuente=FuenteDeAporte.VANO, origen_id=UUID(str(f["vano_id"])), nombre=f"El vano {f['clave']}", concepto_id=concepto_id,
+                        concepto_clave=str(f["concepto_clave"]) if concepto_ok else None, piezas=parte["piezas"], subcontrato_id=subcontrato_id,
+                        subcontrato_clave=str(f["subcontrato_clave"]) if subcontrato_ok else None, m2=parte["metros"],
+                        partida_id=partida.id if partida is not None else None, partida_de_subcontrato_id=partida_sub.id if partida_sub is not None else None,
+                        espacio_id=espacio, nivel_id=nivel,
                     )
                 )
         return salida

@@ -18,6 +18,12 @@ from obractrl.adapters.repos.vanos_version_sql import (
     PREFIJO_DEL_TIPO,
     RepositorioVanosVersionSQL,
 )
+from obractrl.domain.cuantificacion.carpinteria import (
+    TIPOS_DE_PIEZA,
+    juego_inicial,
+    propuesta_de_pieza,
+    propuesta_de_subcontrato,
+)
 from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["vanos catalogo"])
@@ -29,10 +35,14 @@ DESCRIPCION_DEL_CONCEPTO_POR_PIEZA = {
     "cancel": "Cancel por pieza",
     "arco": "Arco por pieza",
     "paso": "Paso por pieza",
+    "ventanal": "Ventanal o cancel de fachada por pieza",
+    "cancel_acceso": "Cancel de acceso corredizo por pieza",
+    "cancel_bano": "Cancel de baño por pieza",
+    "domo": "Domo por pieza",
 }
 
 ROLES_QUE_DEFINEN = (Rol.CONTROL_OBRA, Rol.COSTOS)
-TipoDeVano = Literal["puerta", "ventana", "cancel", "arco", "paso", "castillo"]
+TipoDeVano = Literal["puerta", "ventana", "ventanal", "cancel", "cancel_acceso", "cancel_bano", "domo", "arco", "paso", "castillo"]
 
 
 class VersionDeVanoRespuesta(BaseModel):
@@ -49,6 +59,12 @@ class VersionDeVanoRespuesta(BaseModel):
     concepto_unidad: str | None = None
     propuesta_clave: str | None = Field(default=None, description="La clave provisional del concepto nuevo propuesto por la bandeja de Control de obra para este tipo.")
     propuesta_estado: Literal["pendiente", "autorizada", "rechazada"] | None = None
+    concepto_subcontrato_id: UUID | None = Field(default=None, description="La matriz de subcontrato por m² del tipo (ancho × alto de cada pieza, sumado por tipo). Sin ella, la pieza no suma m².")
+    subcontrato_clave: str | None = None
+    subcontrato_descripcion: str | None = None
+    subcontrato_unidad: str | None = None
+    propuesta_subcontrato_clave: str | None = Field(default=None, description="La clave provisional de la matriz de subcontrato propuesta por la bandeja de Control de obra.")
+    propuesta_subcontrato_estado: Literal["pendiente", "autorizada", "rechazada"] | None = None
 
 
 class VersionNuevaPeticion(BaseModel):
@@ -63,6 +79,7 @@ class VersionCambioPeticion(BaseModel):
     antepecho_m: Decimal | None = Field(default=None, ge=0, le=50)
     jambas: bool | None = Field(default=None, description="Que los vanos de este tipo lleven (o no) castillos de jamba.")
     concepto_id: UUID | None = Field(default=None, description="El concepto por pieza del tipo. Mandar `null` explícito lo quita.")
+    concepto_subcontrato_id: UUID | None = Field(default=None, description="La matriz de subcontrato por m² del tipo. Mandar `null` explícito la quita.")
 
 
 @router.get("/vanos-version", response_model=list[VersionDeVanoRespuesta], summary="Las versiones de vano del catálogo")
@@ -87,6 +104,8 @@ async def crear_version(peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: 
     repo = RepositorioVanosVersionSQL(sesion)
     ancho, alto, antepecho = Decimal("0.9"), Decimal("2.1"), Decimal(0)
     concepto_id: UUID | None = None
+    concepto_subcontrato_id: UUID | None = None
+    propuesta_subcontrato_clave: str | None = None
     jambas = False
     if peticion.copiar_de is not None:
         base = await repo.obtener(peticion.copiar_de)
@@ -94,13 +113,16 @@ async def crear_version(peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: 
             raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión a copiar no existe en tu alcance.")
         ancho, alto, antepecho = base["ancho_m"], base["alto_m"], base["antepecho_m"]
         concepto_id, jambas = base["concepto_id"], bool(base["jambas"])
+        if base["tipo"] == peticion.tipo:
+            concepto_subcontrato_id, propuesta_subcontrato_clave = base["concepto_subcontrato_id"], base["propuesta_subcontrato_clave"]
     prefijo = PREFIJO_DEL_TIPO[peticion.tipo]
     n = await repo.cuantas_del_tipo(peticion.tipo) + 1
     while await repo.clave_en_uso(f"{prefijo}-{n:02d}"):
         n += 1
     clave = f"{prefijo}-{n:02d}"
     version_id = await repo.crear(
-        tipo=peticion.tipo, clave=clave, ancho_m=ancho, alto_m=alto, antepecho_m=antepecho, autor_id=ctx.usuario_id, concepto_id=concepto_id, jambas=jambas
+        tipo=peticion.tipo, clave=clave, ancho_m=ancho, alto_m=alto, antepecho_m=antepecho, autor_id=ctx.usuario_id, concepto_id=concepto_id, jambas=jambas,
+        concepto_subcontrato_id=concepto_subcontrato_id, propuesta_subcontrato_clave=propuesta_subcontrato_clave,
     )
     await sesion.commit()
     return VersionDeVanoRespuesta(**(await repo.obtener(version_id) or {}))
@@ -120,17 +142,18 @@ async def cambiar_version(
     if await repo.obtener(version_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión no existe en tu alcance.")
     cambios = peticion.model_dump(exclude_none=True)
-    if "concepto_id" in peticion.model_fields_set and peticion.concepto_id is None:
-        cambios["concepto_id"] = None  # quitarlo es un cambio tan válido como ponerlo
-    if cambios.get("concepto_id") is not None and not await repo.concepto_existe(cambios["concepto_id"]):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ese concepto no existe en el catálogo de tu organización.")
+    for campo in ("concepto_id", "concepto_subcontrato_id"):
+        if campo in peticion.model_fields_set and getattr(peticion, campo) is None:
+            cambios[campo] = None  # quitarlo es un cambio tan válido como ponerlo
+        if cambios.get(campo) is not None and not await repo.concepto_existe(cambios[campo]):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ese concepto no existe en el catálogo de tu organización.")
     if "clave" in cambios:
         cambios["clave"] = cambios["clave"].strip().upper()
         if await repo.clave_en_uso(cambios["clave"], salvo=version_id):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Ya existe la versión {cambios['clave']}.")
     await repo.actualizar(version_id, cambios)
     await sesion.commit()
-    if "jambas" in cambios or "concepto_id" in cambios:
+    if "jambas" in cambios or "concepto_id" in cambios or "concepto_subcontrato_id" in cambios:
         # Lo que cuenta cada vano de este tipo y los castillos de sus jambas cambian con el tipo: se rehacen por el camino de siempre.
         await vanos.rehacer_por_cambio_de_tipo(
             version_id,
@@ -182,12 +205,72 @@ async def proponer_concepto_del_tipo(version_id: UUID, sesion: SesionRLS, ctx: C
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión no existe en tu alcance.")
     if v["concepto_id"] is not None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"El tipo {v['clave']} ya tiene su concepto por pieza ({v['concepto_clave']}).")
-    clave_provisional = f"NUEVO-{v['clave']}".upper()
-    descripcion = f"{DESCRIPCION_DEL_CONCEPTO_POR_PIEZA[v['tipo']]} {v['clave']} ({v['ancho_m']:.2f} × {v['alto_m']:.2f} m): suministro e instalación"
+    p = propuesta_de_pieza(v)
     r = await flujo.proponer_nuevo(
-        descripcion=descripcion, unidad="pza", usuario_id=ctx.usuario_id, rol=ctx.rol, elemento_clave=f"VANO {v['clave']}", clave_provisional=clave_provisional,
-        prefijo="CAR" if v["tipo"] == "puerta" else "CAN",
+        descripcion=p["descripcion"], unidad="pza", usuario_id=ctx.usuario_id, rol=ctx.rol, elemento_clave=p["elemento_clave"], clave_provisional=p["clave_provisional"],
+        prefijo=p["prefijo"] if v["tipo"] != "puerta" else "CAR",
     )
-    await repo.actualizar(version_id, {"propuesta_clave": clave_provisional})
+    cambios: dict[str, str] = {"propuesta_clave": p["clave_provisional"]}
+    if v["tipo"] in TIPOS_DE_PIEZA and v["concepto_subcontrato_id"] is None and not v["propuesta_subcontrato_clave"]:
+        s = propuesta_de_subcontrato(v["tipo"])
+        await flujo.proponer_nuevo(
+            descripcion=s["descripcion"], unidad="m²", usuario_id=ctx.usuario_id, rol=ctx.rol, elemento_clave=s["elemento_clave"], clave_provisional=s["clave_provisional"],
+            prefijo=s["prefijo"],
+        )
+        cambios["propuesta_subcontrato_clave"] = s["clave_provisional"]
+    await repo.actualizar(version_id, cambios)
     await sesion.commit()
-    return ConceptoProgramadoRespuesta(propuestas=len(r["creadas"]), propuesta_clave=clave_provisional)
+    return ConceptoProgramadoRespuesta(propuestas=len(r["creadas"]), propuesta_clave=p["clave_provisional"])
+
+
+class ConceptosInicialesRespuesta(BaseModel):
+    piezas: list[str] = Field(description="Las claves provisionales de los conceptos por pieza que quedaron propuestos (los de siempre y los nuevos).")
+    subcontratos: list[str] = Field(description="Las claves provisionales de las matrices de subcontrato por m² propuestas.")
+    nuevas: int = Field(description="Cuántas propuestas nuevas dejó en la bandeja (0 si ya estaban todas).")
+
+
+@router.post(
+    "/vanos-version/proponer-conceptos",
+    response_model=ConceptosInicialesRespuesta,
+    status_code=status.HTTP_201_CREATED,
+    summary="Proponer por la bandeja de conceptos nuevos el juego inicial de ventanas, ventanales, canceles y domos",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_DEFINEN))],
+)
+async def proponer_conceptos_iniciales(sesion: SesionRLS, ctx: ContextoActual, flujo: FlujoDeConceptosNuevosDep) -> ConceptosInicialesRespuesta:
+    """Fase 2.6. Propone, sin precio ni destajo y con clave provisional, un concepto POR PIEZA (pza) por cada tipo y medida del catálogo de ventanas, ventanales, canceles de acceso,
+    canceles de baño y domos, y una matriz de subcontrato POR M² por cada tipo de pieza. Control de obra los autoriza con su clave definitiva (aquí no se inventa ninguna). Es idempotente:
+    lo que ya tiene concepto o propuesta no se repite."""
+    repo = RepositorioVanosVersionSQL(sesion)
+    if not await repo.hay_alguna():
+        await repo.sembrar(ctx.usuario_id)
+    versiones = await repo.listar(None)
+    piezas, subcontratos = juego_inicial(versiones)
+    nuevas = 0
+    claves_de_pieza: list[str] = []
+    claves_de_subcontrato: list[str] = []
+    for p in piezas:
+        r = await flujo.proponer_nuevo(
+            descripcion=p["descripcion"], unidad=p["unidad"], usuario_id=ctx.usuario_id, rol=ctx.rol, elemento_clave=p["elemento_clave"], clave_provisional=p["clave_provisional"],
+            prefijo=p["prefijo"],
+        )
+        nuevas += len(r["creadas"])
+        claves_de_pieza.append(p["clave_provisional"])
+    for s in subcontratos:
+        r = await flujo.proponer_nuevo(
+            descripcion=s["descripcion"], unidad=s["unidad"], usuario_id=ctx.usuario_id, rol=ctx.rol, elemento_clave=s["elemento_clave"], clave_provisional=s["clave_provisional"],
+            prefijo=s["prefijo"],
+        )
+        nuevas += len(r["creadas"])
+        claves_de_subcontrato.append(s["clave_provisional"])
+    for v in versiones:
+        if v["tipo"] not in TIPOS_DE_PIEZA:
+            continue
+        cambios: dict[str, str] = {}
+        if v["concepto_id"] is None and not v["propuesta_clave"]:
+            cambios["propuesta_clave"] = propuesta_de_pieza(v)["clave_provisional"]
+        if v["concepto_subcontrato_id"] is None and not v["propuesta_subcontrato_clave"]:
+            cambios["propuesta_subcontrato_clave"] = TIPOS_DE_PIEZA[v["tipo"]].subcontrato
+        if cambios:
+            await repo.actualizar(v["id"], cambios)
+    await sesion.commit()
+    return ConceptosInicialesRespuesta(piezas=claves_de_pieza, subcontratos=claves_de_subcontrato, nuevas=nuevas)

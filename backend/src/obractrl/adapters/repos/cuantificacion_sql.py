@@ -113,12 +113,22 @@ UNIR_CONCEPTO_DEL_VANO_SQL = """
   ) ap on true
   left join concepto cc on cc.id = coalesce(v.concepto_id, vv.concepto_id, ap.concepto_id)
   left join unidad uc on uc.id = cc.unidad_id
+  left join lateral (
+    select p.concepto_id from propuesta_de_estructura p
+     where vv.propuesta_subcontrato_clave is not null and p.org_id = v.org_id and upper(p.concepto_clave) = upper(vv.propuesta_subcontrato_clave)
+       and p.clase = 'concepto_nuevo' and p.estado = 'autorizada' and p.concepto_id is not null
+     limit 1
+  ) aps on true
+  left join concepto cs on cs.id = coalesce(vv.concepto_subcontrato_id, aps.concepto_id)
+  left join unidad us on us.id = cs.unidad_id
 """
 COLUMNAS_DEL_CONCEPTO_DEL_VANO_SQL = """
   v.version_id, v.concepto_id as concepto_propio_id, v.jambas as jambas_propias, coalesce(v.jambas, vv.jambas, false) as con_jambas,
   cc.id as concepto_id, cc.clave as concepto_clave, cc.descripcion as concepto_descripcion, uc.clave as concepto_unidad,
   case when v.concepto_id is not null then 'vano' when cc.id is not null then 'tipo' end as concepto_origen,
-  (cc.id is null and vv.propuesta_clave is not null) as concepto_propuesto
+  (cc.id is null and vv.propuesta_clave is not null) as concepto_propuesto,
+  cs.id as subcontrato_id, cs.clave as subcontrato_clave, cs.descripcion as subcontrato_descripcion, us.clave as subcontrato_unidad,
+  (cs.id is null and vv.propuesta_subcontrato_clave is not null) as subcontrato_propuesto
 """
 
 _VANOS_DISPONIBLES = False
@@ -696,12 +706,16 @@ class RepositorioTrazosSQL:
         if await _hay_columna(self._sesion, "vano", "version_id"):
             lado_v += ", " + COLUMNAS_DEL_CONCEPTO_DEL_VANO_SQL
             union = UNIR_CONCEPTO_DEL_VANO_SQL
-            columnas_concepto = "version_id, concepto_propio_id, jambas_propias, con_jambas, concepto_id, concepto_clave, concepto_descripcion, concepto_unidad, concepto_origen, concepto_propuesto"
+            columnas_concepto = (
+                "version_id, concepto_propio_id, jambas_propias, con_jambas, concepto_id, concepto_clave, concepto_descripcion, concepto_unidad, concepto_origen, concepto_propuesto, "
+                "subcontrato_id, subcontrato_clave, subcontrato_descripcion, subcontrato_unidad, subcontrato_propuesto"
+            )
         else:
             union = ""
             columnas_concepto = (
                 "null::uuid as version_id, null::uuid as concepto_propio_id, null::boolean as jambas_propias, false as con_jambas, null::uuid as concepto_id, "
-                "null::text as concepto_clave, null::text as concepto_descripcion, null::text as concepto_unidad, null::text as concepto_origen, false as concepto_propuesto"
+                "null::text as concepto_clave, null::text as concepto_descripcion, null::text as concepto_unidad, null::text as concepto_origen, false as concepto_propuesto, "
+                "null::uuid as subcontrato_id, null::text as subcontrato_clave, null::text as subcontrato_descripcion, null::text as subcontrato_unidad, false as subcontrato_propuesto"
             )
         filas = (
             await self._sesion.execute(
@@ -757,12 +771,26 @@ class RepositorioTrazosSQL:
 
         Devuelve `{"clave", "version_nueva"}`. Sin el catálogo (0117 pendiente) la clave no cambia.
         """
+        return await self.fijar_medidas_vano(vano_id, autor_id, ancho_m=ancho_m)
+
+    async def fijar_medidas_vano(
+        self, vano_id: UUID, autor_id: UUID, *, ancho_m: Decimal | None = None, alto_m: Decimal | None = None, antepecho_m: Decimal | None = None
+    ) -> dict[str, Any]:
+        """Cambia las medidas de UNA pieza (ancho, alto, antepecho) y hace que su tipo siga a sus medidas: pasa al tipo del catálogo con esas medidas o crea uno nuevo (el concepto por pieza
+        es uno por tipo y medida: un tipo nuevo nace con el concepto y la matriz de subcontrato del que la pieza deja, y se propone aparte si no los tiene).
+
+        Devuelve `{"clave", "version_nueva"}`. Sin el catálogo (0117 pendiente) la clave no cambia."""
         v = (
             await self._sesion.execute(
-                text("select tipo, clave, alto_m, antepecho_m, version_id from vano where id = :id"), {"id": str(vano_id)}
+                text("select tipo, clave, ancho_m, alto_m, antepecho_m, version_id from vano where id = :id"), {"id": str(vano_id)}
             )
         ).mappings().one()
-        await self._sesion.execute(text("update vano set ancho_m = :a where id = :id"), {"a": ancho_m, "id": str(vano_id)})
+        ancho_m = ancho_m if ancho_m is not None else v["ancho_m"]
+        alto_m = alto_m if alto_m is not None else v["alto_m"]
+        antepecho_m = antepecho_m if antepecho_m is not None else v["antepecho_m"]
+        await self._sesion.execute(
+            text("update vano set ancho_m = :a, alto_m = :h, antepecho_m = :s where id = :id"), {"a": ancho_m, "h": alto_m, "s": antepecho_m, "id": str(vano_id)}
+        )
         if not await _hay_tabla(self._sesion, "vano_version"):
             return {"clave": v["clave"], "version_nueva": False}
         if not (await self._sesion.execute(text("select exists (select 1 from vano_version)"))).scalar_one():
@@ -772,7 +800,7 @@ class RepositorioTrazosSQL:
             )
 
             await RepositorioVanosVersionSQL(self._sesion).sembrar(autor_id)
-        medidas = {"t": v["tipo"], "a": ancho_m, "h": v["alto_m"], "s": v["antepecho_m"]}
+        medidas = {"t": v["tipo"], "a": ancho_m, "h": alto_m, "s": antepecho_m}
         existente = (
             await self._sesion.execute(
                 text(
@@ -784,7 +812,9 @@ class RepositorioTrazosSQL:
         ).mappings().first()
         nueva = False
         if existente is None:
-            prefijo = {"puerta": "P", "ventana": "V", "cancel": "C", "arco": "A", "paso": "PS", "castillo": "K"}[v["tipo"]]
+            from obractrl.adapters.repos.vanos_version_sql import PREFIJO_DEL_TIPO
+
+            prefijo = PREFIJO_DEL_TIPO[v["tipo"]]
             n = int((await self._sesion.execute(text("select count(*) from vano_version where tipo = :t"), {"t": v["tipo"]})).scalar_one()) + 1
             while True:
                 clave = f"{prefijo}-{n:02d}"
@@ -800,8 +830,9 @@ class RepositorioTrazosSQL:
             existente = (
                 await self._sesion.execute(
                     text(
-                        "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, propuesta_clave, jambas) "
-                        "select cast(current_setting('app.org_id') as uuid), :t, :c, :a, :h, :s, :autor, o.concepto_id, o.propuesta_clave, coalesce(o.jambas, false) "
+                        "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, propuesta_clave, jambas, concepto_subcontrato_id, propuesta_subcontrato_clave) "
+                        "select cast(current_setting('app.org_id') as uuid), :t, :c, :a, :h, :s, :autor, o.concepto_id, o.propuesta_clave, coalesce(o.jambas, false), "
+                        "o.concepto_subcontrato_id, o.propuesta_subcontrato_clave "
                         "from (select 1) x left join vano_version o on o.id = cast(:origen as uuid) returning id, clave"
                     ),
                     {**medidas, "c": clave, "autor": str(autor_id), "origen": str(v["version_id"]) if v.get("version_id") else None},
@@ -822,7 +853,7 @@ class RepositorioTrazosSQL:
         fila = (
             await self._sesion.execute(
                 text(
-                    "select id, clave, tipo, ancho_m, alto_m, antepecho_m, concepto_id, jambas from vano_version where "
+                    "select id, clave, tipo, ancho_m, alto_m, antepecho_m, concepto_id, jambas, concepto_subcontrato_id, propuesta_subcontrato_clave from vano_version where "
                     + ("id = :i" if version_id is not None else "lower(btrim(clave)) = lower(btrim(:c)) and (cast(:t as text) is null or tipo = :t)")
                     + " limit 1"
                 ),
@@ -858,7 +889,8 @@ class RepositorioTrazosSQL:
             await self._sesion.execute(
                 text(
                     f"""
-                    select v.id as vano_id, v.trazo_id, v.clave, v.piezas, cc.id as concepto_id, cc.clave as concepto_clave, uc.clave as concepto_unidad,
+                    select v.id as vano_id, v.trazo_id, v.clave, v.tipo, v.ancho_m, v.alto_m, v.piezas, cc.id as concepto_id, cc.clave as concepto_clave, uc.clave as concepto_unidad,
+                           cs.id as subcontrato_id, cs.clave as subcontrato_clave, us.clave as subcontrato_unidad,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
                       from vano v
                       join muro_tramo mt on mt.trazo_id = v.trazo_id
@@ -875,7 +907,7 @@ class RepositorioTrazosSQL:
                          order by e.created_at, e.id limit 1
                       ) x on true
                       left join nivel n on n.id = coalesce(t.muro_nivel_id, nh.nivel_id, x.nivel_id)
-                     where p.obra_id = :o and v.tipo <> 'castillo' and cc.id is not null
+                     where p.obra_id = :o and v.tipo <> 'castillo' and (cc.id is not null or cs.id is not null)
                      order by v.created_at, v.id
                     """  # noqa: S608
                 ),
