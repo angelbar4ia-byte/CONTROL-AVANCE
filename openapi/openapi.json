@@ -23016,7 +23016,7 @@
           "cimentación en red"
         ],
         "summary": "Copiar la red de planta baja a la cimentación",
-        "description": "Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como contratrabe CT1-15x25, con su ancho como grosor, y su elemento\nescribe su cantidad). Solo con la hoja de cimentación vacía y con su losa dibujada. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra.",
+        "description": "Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como contratrabe CT1-15x25, con su ancho como grosor, y su elemento\nescribe su cantidad). Solo con la hoja de cimentación vacía y con su losa dibujada (la copia crea contratrabes). Después cada red se edita por separado: mover un nodo de una no mueve el de la otra.",
         "operationId": "copiar_planta_baja_api_v1_planos__plano_id__cimentacion_copiar_planta_baja_post",
         "security": [
           {
@@ -23074,7 +23074,7 @@
           "cimentación en red"
         ],
         "summary": "Fijar el tipo de un tramo de cimentación",
-        "description": "El tipo dice de qué elemento sale el concepto del tramo. **Tipar crea el elemento** sobre el trazo del tramo (reemplaza el anterior) y su cantidad la escribe la función de aportes\nen la misma transacción: una contratrabe es un elemento de la matriz de la losa con pago propio; cimiento, zapata corrida y muro de concreto, su elemento de zona; la cadena de\ndesplante se toma del tramo (BAP-01100 o, aparente, BAP-03010). Requiere la losa de cimentación dibujada; sin espacio el elemento no escribe (el aviso lo dice).",
+        "description": "El tipo dice de qué elemento sale el concepto del tramo. **Tipar crea el elemento** sobre el trazo del tramo (reemplaza el anterior) y su cantidad la escribe la función de aportes\nen la misma transacción: una contratrabe es un elemento de la matriz de la losa con pago propio; cimiento, zapata corrida y muro de concreto, su elemento de zona; la cadena de\ndesplante se toma del tramo (BAP-01100 o, aparente, BAP-03010). Solo la contratrabe exige la losa de cimentación dibujada; los demás tipos son de cimiento corrido y funcionan sin losa (con su corona sin losa: piso de PB − 0.20). Sin espacio el elemento no escribe (el aviso lo dice).",
         "operationId": "fijar_tipo_api_v1_cimentacion_tramos__trazo_id__tipo_put",
         "security": [
           {
