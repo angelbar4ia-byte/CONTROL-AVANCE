@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type VanoPeticionAltoM = number | string;
+/**
+ * Sin alto, el cancel de acceso toma el de la cadena intermedia del muro (2.30 m por defecto); los demás vanos lo piden.
+ */
+export type VanoPeticionAltoM = number | string | null;

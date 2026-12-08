@@ -34,6 +34,8 @@ export type Herramienta =
   | 'copiar'
   | 'mover'
   | 'vano'
+  | 'cancel_bano'
+  | 'domo'
   | 'hueco'
   | 'borrar'
   | 'nota'
@@ -49,7 +51,7 @@ export type Herramienta =
  */
 export type HerramientaDeTrazo = Exclude<
   Herramienta,
-  'seleccionar' | 'mano' | 'zoom' | 'muro' | 'copiar' | 'mover' | 'vano' | 'hueco' | 'borrar' | 'nota' | 'escala' | 'enlace' | 'conteo_auto'
+  'seleccionar' | 'mano' | 'zoom' | 'muro' | 'copiar' | 'mover' | 'vano' | 'cancel_bano' | 'domo' | 'hueco' | 'borrar' | 'nota' | 'escala' | 'enlace' | 'conteo_auto'
 >;
 
 /** La geometría que se guarda: lo que el servidor mide. Las herramientas de dibujo desembocan en una de estas. */

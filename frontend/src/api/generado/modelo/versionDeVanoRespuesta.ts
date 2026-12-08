@@ -12,6 +12,12 @@ import type { VersionDeVanoRespuestaConceptoDescripcion } from "./versionDeVanoR
 import type { VersionDeVanoRespuestaConceptoUnidad } from "./versionDeVanoRespuestaConceptoUnidad";
 import type { VersionDeVanoRespuestaPropuestaClave } from "./versionDeVanoRespuestaPropuestaClave";
 import type { VersionDeVanoRespuestaPropuestaEstado } from "./versionDeVanoRespuestaPropuestaEstado";
+import type { VersionDeVanoRespuestaConceptoSubcontratoId } from "./versionDeVanoRespuestaConceptoSubcontratoId";
+import type { VersionDeVanoRespuestaSubcontratoClave } from "./versionDeVanoRespuestaSubcontratoClave";
+import type { VersionDeVanoRespuestaSubcontratoDescripcion } from "./versionDeVanoRespuestaSubcontratoDescripcion";
+import type { VersionDeVanoRespuestaSubcontratoUnidad } from "./versionDeVanoRespuestaSubcontratoUnidad";
+import type { VersionDeVanoRespuestaPropuestaSubcontratoClave } from "./versionDeVanoRespuestaPropuestaSubcontratoClave";
+import type { VersionDeVanoRespuestaPropuestaSubcontratoEstado } from "./versionDeVanoRespuestaPropuestaSubcontratoEstado";
 
 export interface VersionDeVanoRespuesta {
   id: string;
@@ -33,4 +39,12 @@ export interface VersionDeVanoRespuesta {
   /** La clave provisional del concepto nuevo propuesto por la bandeja de Control de obra para este tipo. */
   propuesta_clave?: VersionDeVanoRespuestaPropuestaClave;
   propuesta_estado?: VersionDeVanoRespuestaPropuestaEstado;
+  /** La matriz de subcontrato por m² del tipo (ancho × alto de cada pieza, sumado por tipo). Sin ella, la pieza no suma m². */
+  concepto_subcontrato_id?: VersionDeVanoRespuestaConceptoSubcontratoId;
+  subcontrato_clave?: VersionDeVanoRespuestaSubcontratoClave;
+  subcontrato_descripcion?: VersionDeVanoRespuestaSubcontratoDescripcion;
+  subcontrato_unidad?: VersionDeVanoRespuestaSubcontratoUnidad;
+  /** La clave provisional de la matriz de subcontrato propuesta por la bandeja de Control de obra. */
+  propuesta_subcontrato_clave?: VersionDeVanoRespuestaPropuestaSubcontratoClave;
+  propuesta_subcontrato_estado?: VersionDeVanoRespuestaPropuestaSubcontratoEstado;
 }

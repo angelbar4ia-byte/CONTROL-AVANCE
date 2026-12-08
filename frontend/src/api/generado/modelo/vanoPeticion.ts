@@ -27,7 +27,8 @@ export interface VanoPeticion {
   clave: string;
   tipo: VanoPeticionTipo;
   ancho_m: VanoPeticionAnchoM;
-  alto_m: VanoPeticionAltoM;
+  /** Sin alto, el cancel de acceso toma el de la cadena intermedia del muro (2.30 m por defecto); los demás vanos lo piden. */
+  alto_m?: VanoPeticionAltoM;
   /** Del piso al borde de abajo (ventanas). */
   antepecho_m?: VanoPeticionAntepechoM;
   /**

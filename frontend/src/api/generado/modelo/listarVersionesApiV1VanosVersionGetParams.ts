@@ -7,5 +7,16 @@
  */
 
 export type ListarVersionesApiV1VanosVersionGetParams = {
-  tipo?: "puerta" | "ventana" | "cancel" | "arco" | "paso" | "castillo" | null;
+  tipo?:
+    | "puerta"
+    | "ventana"
+    | "ventanal"
+    | "cancel"
+    | "cancel_acceso"
+    | "cancel_bano"
+    | "domo"
+    | "arco"
+    | "paso"
+    | "castillo"
+    | null;
 };

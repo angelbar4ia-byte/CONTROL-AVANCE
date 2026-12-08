@@ -8,6 +8,7 @@
 import type { VanoEnPlanoRespuestaVersionId } from "./vanoEnPlanoRespuestaVersionId";
 import type { VanoEnPlanoRespuestaConcepto } from "./vanoEnPlanoRespuestaConcepto";
 import type { VanoEnPlanoRespuestaConceptoPropioId } from "./vanoEnPlanoRespuestaConceptoPropioId";
+import type { VanoEnPlanoRespuestaSubcontrato } from "./vanoEnPlanoRespuestaSubcontrato";
 import type { VanoEnPlanoRespuestaJambasPropias } from "./vanoEnPlanoRespuestaJambasPropias";
 import type { VanoEnPlanoRespuestaPosicionM } from "./vanoEnPlanoRespuestaPosicionM";
 import type { VanoEnPlanoRespuestaBisagra } from "./vanoEnPlanoRespuestaBisagra";
@@ -20,6 +21,8 @@ export interface VanoEnPlanoRespuesta {
   concepto?: VanoEnPlanoRespuestaConcepto;
   concepto_propio_id?: VanoEnPlanoRespuestaConceptoPropioId;
   concepto_propuesto?: boolean;
+  subcontrato?: VanoEnPlanoRespuestaSubcontrato;
+  subcontrato_propuesto?: boolean;
   con_jambas?: boolean;
   jambas_propias?: VanoEnPlanoRespuestaJambasPropias;
   id: string;

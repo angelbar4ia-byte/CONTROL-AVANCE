@@ -14,8 +14,8 @@ describe('vanos de un muro', () => {
     expect(claveSiguiente('puerta', ['P-01', 'p-02', 'V-01'])).toBe('P-03');
     expect(claveSiguiente('paso', ['P-01'])).toBe('PS-01');
   });
-  it('solo la ventana no llega al piso', () => {
-    expect(Object.entries(TIPOS_DE_VANO).filter(([, d]) => !d.llegaAlPiso).map(([k]) => k)).toEqual(['ventana']);
+  it('solo la ventana y el ventanal (fase 2.6) no llegan al piso', () => {
+    expect(Object.entries(TIPOS_DE_VANO).filter(([, d]) => !d.llegaAlPiso).map(([k]) => k)).toEqual(['ventana', 'ventanal']);
   });
 });
 

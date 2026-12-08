@@ -185,6 +185,10 @@ import { ElementoDelTrazo } from './ElementoDelTrazo';
 import { MarcasDeUnidadDelTrazo } from './MarcasDeUnidadDelTrazo';
 import { ConversionDelEnlace } from './ConversionDelEnlace';
 import { OpcionesDeVano, versionDelVano } from './OpcionesDeVano';
+import {
+  useColocarCancelDeBanoApiV1PlanosPlanoIdCancelesDeBanoPost,
+  useColocarDomoApiV1PlanosPlanoIdDomosPost,
+} from '@/api/generado/carpintería-y-cancelería/carpintería-y-cancelería';
 import { useListarVersionesApiV1VanosVersionGet } from '@/api/generado/vanos-catalogo/vanos-catalogo';
 import { UnionesDelMuro } from './UnionesDelMuro';
 import {
@@ -219,7 +223,12 @@ import {
   useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { useAccionesDeVano } from './accionesDeVano';
-import { TIPOS_DE_VANO, claveSiguiente, type DatosDeVano } from './vanos';
+import {
+  OPCIONES_DE_CARPINTERIA_INICIALES,
+  OpcionesDeCarpinteria,
+  versionDeLaPieza,
+} from './OpcionesDeCarpinteria';
+import { TIPOS_DE_VANO, claveSiguiente, llevaAntepecho, type DatosDeVano } from './vanos';
 import { alternarEnSeleccion, trazosElegidos } from './seleccion';
 import { PanelVolumen } from './PanelVolumen';
 import { PantallaDeArtefacto } from './elementos/PantallaDeArtefacto';
@@ -282,6 +291,8 @@ const HERRAMIENTAS: readonly Herramienta[] = [
   'copiar',
   'mover',
   'vano',
+  'cancel_bano',
+  'domo',
   'hueco',
   'borrar',
   'escala',
@@ -303,6 +314,8 @@ const HERRAMIENTAS_QUE_MIDEN: readonly Herramienta[] = [
   'rectangulo_l',
   'circulo_l',
   'elipse_l',
+  'cancel_bano',
+  'domo',
 ];
 
 const AVISO_SIN_ESCALA =
@@ -1031,6 +1044,11 @@ export function EspacioDeTrazo({
   const quitarHueco = useQuitarHuecoApiV1TrazosTrazoIdHuecosHuecoIdDelete<ErrorApi>();
   const transformar = useTransformarTrazosApiV1TrazosTransformarPost<ErrorApi>();
   const colocarVano = useColocarVanoApiV1TrazosTrazoIdVanosPost<ErrorApi>();
+  // Fase 2.6: el cancel de baño (una línea dentro de un baño) y el domo (una pieza sobre la losa).
+  const colocarCancelDeBano = useColocarCancelDeBanoApiV1PlanosPlanoIdCancelesDeBanoPost<ErrorApi>();
+  const colocarDomo = useColocarDomoApiV1PlanosPlanoIdDomosPost<ErrorApi>();
+  const [opcionesCarpinteria, setOpcionesCarpinteria] = useState<OpcionesDeCarpinteria>(OPCIONES_DE_CARPINTERIA_INICIALES);
+  const versionesDeCarpinteria = useListarVersionesApiV1VanosVersionGet(undefined, { query: { enabled: herramienta === 'cancel_bano' || herramienta === 'domo' } });
   const [vanoElegidoId, setVanoElegidoId] = useState<string | null>(null);
   const [moviendoVano, setMoviendoVano] = useState(false);
   const [elementoAVer, setElementoAVer] = useState<string | null>(null);
@@ -1551,7 +1569,7 @@ export function EspacioDeTrazo({
       setAviso(AVISO_SIN_ESCALA);
       return;
     }
-    const esDeTrazo = !['seleccionar', 'mano', 'zoom', 'muro', 'copiar', 'mover', 'vano', 'hueco', 'borrar', 'nota', 'escala', 'enlace', 'conteo_auto'].includes(nueva);
+    const esDeTrazo = !['seleccionar', 'mano', 'zoom', 'muro', 'copiar', 'mover', 'vano', 'cancel_bano', 'domo', 'hueco', 'borrar', 'nota', 'escala', 'enlace', 'conteo_auto'].includes(nueva);
     if (esDeTrazo && matrizQueCuenta !== null && !sustitucionConfirmada.current) {
       setPidiendoSustituir(nueva);
       return;
@@ -1574,8 +1592,66 @@ export function EspacioDeTrazo({
     setCursor(null);
     setAviso(null);
     // Moverse, acercar y abrir un hueco no sueltan lo elegido: el hueco se abre sobre ello.
-    if (nueva !== 'seleccionar' && nueva !== 'mano' && nueva !== 'zoom' && nueva !== 'hueco' && nueva !== 'copiar' && nueva !== 'mover' && nueva !== 'vano' && nueva !== 'borrar') {
+    if (nueva !== 'seleccionar' && nueva !== 'mano' && nueva !== 'zoom' && nueva !== 'hueco' && nueva !== 'copiar' && nueva !== 'mover' && nueva !== 'vano' && nueva !== 'cancel_bano' && nueva !== 'domo' && nueva !== 'borrar') {
       setSeleccion(null);
+    }
+  }
+
+  /** El cancel de baño (fase 2.6): dos clics, los extremos de la línea; el ancho es su largo por la escala y el alto el del tipo (o el propio). Solo dentro de un baño. */
+  async function colocarCancelDeBanoEn(p: Punto) {
+    if (plano === undefined) return;
+    if (opcionesCarpinteria.espacioId === '') {
+      setAviso('Elige el baño donde va el cancel (panel de opciones).');
+      return;
+    }
+    if (borrador.length === 0) {
+      setBorrador([p]);
+      setAviso('Cancel de baño: clic 2 de 2 en el otro extremo.');
+      return;
+    }
+    const desde = borrador[0] as Punto;
+    setBorrador([]);
+    const version = versionDeLaPieza(versionesDeCarpinteria.data ?? [], 'cancel_bano', opcionesCarpinteria);
+    try {
+      const r = await colocarCancelDeBano.mutateAsync({
+        planoId: planoElegido,
+        data: {
+          version_plano: plano.version,
+          espacio_id: opcionesCarpinteria.espacioId,
+          desde: { x: desde[0], y: desde[1] },
+          hasta: { x: p[0], y: p[1] },
+          version_id: version?.id ?? null,
+          alto_m: opcionesCarpinteria.altoM > 0 ? opcionesCarpinteria.altoM : null,
+        },
+      });
+      void queryClient.invalidateQueries({ predicate: (q) => /cuantificacion|canceles-de-bano|vanos-version|espacios/.test(JSON.stringify(q.queryKey)) });
+      setAviso(
+        `Cancel de baño ${r.clave}: ${Number(r.ancho_m ?? 0)} × ${Number(r.alto_m)} m (${Number(r.area_m2 ?? 0)} m² de subcontrato). ${
+          r.concepto ? '' : 'Su tipo aún no tiene concepto por pieza autorizado: no suma piezas. '
+        }Sigue dando clic para otro; Esc termina.`,
+      );
+    } catch (err) {
+      setAviso(`No se pudo colocar el cancel de baño: ${err instanceof Error ? err.message : 'error'}`);
+    }
+  }
+
+  /** El domo (fase 2.6): un clic en su centro; deja su hueco en la losa de la azotea o del entrepiso. */
+  async function colocarDomoEn(p: Punto) {
+    if (plano === undefined) return;
+    const version = versionDeLaPieza(versionesDeCarpinteria.data ?? [], 'domo', opcionesCarpinteria);
+    try {
+      const r = await colocarDomo.mutateAsync({
+        planoId: planoElegido,
+        data: { version_plano: plano.version, x: p[0], y: p[1], version_id: version?.id ?? null, angulo_grados: opcionesCarpinteria.anguloGrados },
+      });
+      void queryClient.invalidateQueries({ predicate: (q) => /cuantificacion|domos|zonas-de-losa|trazos|vanos-version/.test(JSON.stringify(q.queryKey)) });
+      setAviso(
+        `Domo ${r.clave}: ${Number(r.ancho_m)} × ${Number(r.largo_m)} m, deja ${Number(r.area_m2)} m² de hueco en la losa. ${
+          r.concepto ? '' : 'Su tipo aún no tiene concepto por pieza autorizado: no suma piezas. '
+        }Sigue dando clic para otro; Esc termina.`,
+      );
+    } catch (err) {
+      setAviso(`No se pudo colocar el domo: ${err instanceof Error ? err.message : 'error'}`);
     }
   }
 
@@ -1650,7 +1726,7 @@ export function EspacioDeTrazo({
         clave: claveSiguiente(o.tipo, existentes),
         ancho,
         alto,
-        antepecho: o.tipo === 'ventana' ? Number(version.antepecho_m) : 0,
+        antepecho: llevaAntepecho(o.tipo) ? Number(version.antepecho_m) : 0,
         piezas: o.piezas,
         centro,
         lado: { i: 1, c: 0, d: -1 }[o.ancla.v],
@@ -1674,7 +1750,7 @@ export function EspacioDeTrazo({
         clave: claveSiguiente(o.tipo, existentes),
         ancho: Number(ancho.toFixed(3)),
         alto: o.alturaLinea,
-        antepecho: o.tipo === 'ventana' ? o.antepechoLinea : 0,
+        antepecho: llevaAntepecho(o.tipo) ? o.antepechoLinea : 0,
         piezas: 1,
         centro,
         lado: 0,
@@ -1917,6 +1993,14 @@ export function EspacioDeTrazo({
     }
     if (herramienta === 'vano') {
       void colocarVanoEn(p, tolerancia);
+      return;
+    }
+    if (herramienta === 'cancel_bano') {
+      void colocarCancelDeBanoEn(p);
+      return;
+    }
+    if (herramienta === 'domo') {
+      void colocarDomoEn(p);
       return;
     }
     if (herramienta === 'muro') {
@@ -2316,7 +2400,7 @@ export function EspacioDeTrazo({
   // Atajos mientras se dibuja. El efecto se rearma con cada cambio del borrador:
   // los manejadores leen el estado de este render, no uno viejo.
   useEffect(() => {
-    const dibujando = forma !== null || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'nota';
+    const dibujando = forma !== null || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'cancel_bano' || herramienta === 'domo' || herramienta === 'nota';
     if (!dibujando || guardando || subiendoPlano || notaPunto !== null || reemplazando !== null) return;
     function alTeclear(e: KeyboardEvent) {
       const destino = e.target as HTMLElement | null;
@@ -2332,7 +2416,7 @@ export function EspacioDeTrazo({
       } else if (e.key.toLowerCase() === 't' && herramienta === 'contorno') {
         setModoContorno((m) => (m === 'recto' ? 'arco' : 'recto'));
       } else if (e.key === 'Escape') {
-        if (herramienta === 'copiar' || herramienta === 'vano' || herramienta === 'muro' || (herramienta === 'mover' && borrador.length === 0)) {
+        if (herramienta === 'copiar' || herramienta === 'vano' || herramienta === 'cancel_bano' || herramienta === 'domo' || herramienta === 'muro' || (herramienta === 'mover' && borrador.length === 0)) {
           cambiarHerramienta('seleccionar');
         } else limpiarDibujo();
       }
@@ -3526,6 +3610,14 @@ export function EspacioDeTrazo({
                   />
                 )}
                 {herramienta === 'contorno' && <OpcionesDeContorno modo={modoContorno} onModo={setModoContorno} />}
+                {(herramienta === 'cancel_bano' || herramienta === 'domo') && (
+                  <OpcionesDeCarpinteria
+                    pieza={herramienta}
+                    obraId={obraId}
+                    opciones={opcionesCarpinteria}
+                    onCambiar={(cambio) => setOpcionesCarpinteria((o) => ({ ...o, ...cambio }))}
+                  />
+                )}
                 {herramienta === 'vano' && (
                   <OpcionesDeVano
                     opciones={opcionesVano}
@@ -3815,7 +3907,7 @@ export function EspacioDeTrazo({
               </button>
             </div>
           )}
-          {(forma || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'escala' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'enlace' || herramienta === 'conteo_auto') && (
+          {(forma || herramienta === 'muro' || herramienta === 'hueco' || herramienta === 'escala' || herramienta === 'copiar' || herramienta === 'mover' || herramienta === 'vano' || herramienta === 'cancel_bano' || herramienta === 'domo' || herramienta === 'enlace' || herramienta === 'conteo_auto') && (
             <div className="estacion__dibujo row" role="group" aria-label="Trazo en curso">
               {herramienta === 'muro' && (
                 <>
@@ -3891,6 +3983,16 @@ export function EspacioDeTrazo({
               {herramienta === 'vano' && (
                 <span className="text-mute text-xs">
                   Vano ({opcionesVano.tipo}, {opcionesVano.modo === 'punto' ? 'por punto' : 'por línea'}): clic sobre un muro, línea o área · Esc termina
+                </span>
+              )}
+              {herramienta === 'cancel_bano' && (
+                <span className="text-mute text-xs" data-testid="cancel-bano-ayuda">
+                  {borrador.length === 0 ? 'Cancel de baño: clic en un extremo, dentro del baño' : 'Clic en el otro extremo · Esc cancela'}
+                </span>
+              )}
+              {herramienta === 'domo' && (
+                <span className="text-mute text-xs" data-testid="domo-ayuda">
+                  Domo: clic en su centro, sobre la losa de la azotea o del entrepiso · Esc termina
                 </span>
               )}
               {herramienta === 'mover' && (

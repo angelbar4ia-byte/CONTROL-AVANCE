@@ -13,6 +13,7 @@ import type { VanoRespuestaLadoHoja } from "./vanoRespuestaLadoHoja";
 import type { VanoRespuestaVersionId } from "./vanoRespuestaVersionId";
 import type { VanoRespuestaConcepto } from "./vanoRespuestaConcepto";
 import type { VanoRespuestaConceptoPropioId } from "./vanoRespuestaConceptoPropioId";
+import type { VanoRespuestaSubcontrato } from "./vanoRespuestaSubcontrato";
 import type { VanoRespuestaJambasPropias } from "./vanoRespuestaJambasPropias";
 
 export interface VanoRespuesta {
@@ -49,6 +50,10 @@ export interface VanoRespuesta {
   concepto_propio_id?: VanoRespuestaConceptoPropioId;
   /** El tipo propuso un concepto nuevo por la bandeja y aún no se autoriza: no cuenta todavía. */
   concepto_propuesto?: boolean;
+  /** La matriz de subcontrato por m² con que se paga la pieza (ancho × alto, sumado por tipo); sin ella la pieza no suma m². */
+  subcontrato?: VanoRespuestaSubcontrato;
+  /** El tipo propuso la matriz de subcontrato por la bandeja y aún no se autoriza. */
+  subcontrato_propuesto?: boolean;
   /** Si lleva castillos de jamba (por su tipo o por él mismo). */
   con_jambas?: boolean;
   /** Lo que dijo este vano sobre sus jambas; nulo sigue al tipo. */

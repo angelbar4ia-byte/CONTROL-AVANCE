@@ -50,7 +50,12 @@ from tests.integracion import (
 from tests.integracion import (
     test_zapata_corrida_endtoend as t_zapata,
 )
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    nivel_de_la_hoja,
+    quitar_escala,
+)
 from tests.integracion.red_de_prueba import a_la_red
 from tests.integracion.test_elementos_parametricos_endtoend import _plano_con_trazos
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
@@ -109,6 +114,7 @@ ESCENARIOS = (
     "17_trazo_con_enlace_directo_y_elemento",
     "18_red_de_muros_por_nodos",
     "19_castillos_en_la_red",
+    "20_carpinteria_y_cancelaria",
 )
 
 
@@ -805,3 +811,66 @@ async def test_castillos_en_la_red(control: httpx.AsyncClient, escenario: Escena
     assert r.status_code == 200, r.text
     pasos["reglas_apagadas_solo_el_manual"] = await ref.observar(control, escenario)
     ref.verificar("19_castillos_en_la_red", pasos)
+
+
+# ── 20. Ventanas, ventanales, canceles y domos (fase 2.6) ─────────────────────────────────────────────
+
+
+async def test_carpinteria_y_cancelaria(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """Un muro de 10 m (dos caras, 2.60 m) con una ventana V-01 (1.20 × 1.20), un ventanal VT-01 (2.40 × 1.50) y un cancel de acceso CA-02 (2.40 × 2.30), un cancel de baño CB-02
+    (1.00 × 1.90) en un baño y un domo D-01 (0.90 × 0.90) sobre la losa de la azotea. Cada pieza cuenta POR PIEZA en el concepto de su tipo y sus m² en la matriz de subcontrato de su tipo.
+    Es la medición NUEVA de la fase 2.6: las 19 anteriores no cambian (las ventanas de la 03 no tienen concepto por pieza, así que no escriben)."""
+    claves = {"CP-VENT": "pza", "CP-VENT-SUB": "m2", "CP-VT": "pza", "CP-VT-SUB": "m2", "CP-CA": "pza", "CP-CA-SUB": "m2", "CP-CB": "pza", "CP-CB-SUB": "m2", "CP-DOMO": "pza", "CP-DOMO-SUB": "m2", "CP-MURO": "m2"}
+    a = await _actividades(escenario, claves)
+    plano = await _plano(control, escenario)
+    assert (await control.put(f"{API}/planos/{plano}/escala", json={"punto_a": [0, 0], "punto_b": [4, 0], "distancia_m": "4"})).status_code == 200
+    muro = await _trazar(control, plano, "LINESTRING(0 0, 10 0)", _enlace(a["CP-MURO"], "longitud", {"modo": "area", "mide": "cara2", "alt": 2.6}), grosor_m="0.15", alineacion="centro")
+    await a_la_red(control, plano)
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            conceptos = {k: str(v) for k, v in (await c.execute(text("select clave, id from concepto where org_id = :o and clave like 'CP-%'"), {"o": str(escenario.org_id)})).all()}
+    finally:
+        await motor.dispose()
+    assert len((await control.get(f"{API}/vanos-version")).json()) > 0
+    versiones = {v["clave"]: v["id"] for v in (await control.get(f"{API}/vanos-version")).json()}
+    for tipo, pieza, sub in (("V-01", "CP-VENT", "CP-VENT-SUB"), ("VT-01", "CP-VT", "CP-VT-SUB"), ("CA-02", "CP-CA", "CP-CA-SUB"), ("CB-02", "CP-CB", "CP-CB-SUB"), ("D-01", "CP-DOMO", "CP-DOMO-SUB")):
+        r = await control.patch(f"{API}/vanos-version/{versiones[tipo]}", json={"concepto_id": conceptos[pieza], "concepto_subcontrato_id": conceptos[sub]})
+        assert r.status_code == 200, r.text
+    pasos: dict[str, Any] = {"sin_piezas": await ref.observar(control, escenario)}
+
+    async def vano(**cuerpo: Any) -> None:
+        r = await control.post(f"{API}/trazos/{muro}/vanos", json=cuerpo)
+        assert r.status_code == 201, r.text
+
+    await vano(clave="V-01", tipo="ventana", ancho_m="1.2", alto_m="1.2", antepecho_m="0.9", posicion_m="1.5")
+    pasos["con_una_ventana"] = await ref.observar(control, escenario)  # 1 pza y 1.44 m²
+    await vano(clave="VT-01", tipo="ventanal", ancho_m="2.4", alto_m="1.5", antepecho_m="0.9", posicion_m="4.5")
+    pasos["con_un_ventanal"] = await ref.observar(control, escenario)  # 1 pza y 3.60 m² más
+    await vano(clave="CA-02", tipo="cancel_acceso", ancho_m="2.4", posicion_m="8")  # sin alto: 2.30 m, la cadena intermedia
+    pasos["con_un_cancel_de_acceso"] = await ref.observar(control, escenario)  # 1 pza y 5.52 m²; el muro pierde sus 2.4 × 2.3 por dos caras
+    espacio = (await control.post(f"{API}/obras/{escenario.obra_id}/espacios", json={"nombre": "Baño", "tipo": "bano"})).json()["id"]
+    r = await control.post(f"{API}/planos/{plano}/canceles-de-bano", json={"espacio_id": espacio, "desde": {"x": 1, "y": 3}, "hasta": {"x": 2, "y": 3}})
+    assert r.status_code == 201, r.text
+    pasos["con_un_cancel_de_bano"] = await ref.observar(control, escenario)  # 1 pza y 1.90 m²; no descuenta muro
+    azotea = await _plano(control, escenario, "AZOTEA")
+    nivel = await nivel_de_la_hoja(azotea, tipo="azotea", cota_piso_m="2.7")
+    assert (await control.put(f"{API}/planos/{azotea}/escala", json={"punto_a": [0, 0], "punto_b": [4, 0], "distancia_m": "4"})).status_code == 200
+    z = await control.post(f"{API}/planos/{azotea}/zonas-de-losa", json={"nombre": "Azotea", "altura_libre_m": "2.5", "espesor_m": "0.12", "uso_de_losa": "azotea"})
+    assert z.status_code == 201, z.text
+    poligono = await _trazar(control, azotea, "POLYGON((0 0, 10 0, 10 10, 0 10, 0 0))")
+    assert (await control.put(f"{API}/trazos/{poligono}/losa", json={"zona_id": z.json()["id"]})).status_code == 200
+    motor = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with motor.begin() as c:
+            await c.execute(
+                text("update actividad set nivel_id = (select nivel_id from nivel_de_obra where id = :n) where id in (:a, :b)"), {"n": nivel, "a": a["CP-DOMO"], "b": a["CP-DOMO-SUB"]}
+            )
+    finally:
+        await motor.dispose()
+    r = await control.post(f"{API}/planos/{azotea}/domos", json={"x": 5, "y": 5})
+    assert r.status_code == 201, r.text
+    pasos["con_un_domo_en_la_azotea"] = await ref.observar(control, escenario)  # 1 pza y 0.81 m²
+    assert (await control.delete(f"{API}/domos/{r.json()['id']}")).status_code == 204
+    pasos["sin_el_domo"] = await ref.observar(control, escenario)
+    ref.verificar("20_carpinteria_y_cancelaria", pasos)

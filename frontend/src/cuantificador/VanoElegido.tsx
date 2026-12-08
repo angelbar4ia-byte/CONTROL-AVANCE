@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import type { VanoEnPlanoRespuesta } from '@/api/generado/modelo';
 
 import type { CambioDeHoja } from './accionesDeVano';
-import { TIPOS_DE_VANO, descuentoDelVano, type TipoDeVano } from './vanos';
+import { TIPOS_DE_VANO, descuentoDelVano, llevaAntepecho, type TipoDeVano } from './vanos';
 
 /** Aperturas de la hoja que se ofrecen (D-632). */
 export const APERTURAS_DE_HOJA = [0, 45, 90, 135] as const;
@@ -75,7 +75,7 @@ export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, on
         <Fila etiqueta="Tipo" valor={datos.nombre} />
         <Fila etiqueta="Ancho" valor={`${ancho} m`} />
         <Fila etiqueta="Alto" valor={`${alto} m`} />
-        {tipo === 'ventana' && <Fila etiqueta="Del piso a la ventana" valor={`${antepecho} m`} />}
+        {llevaAntepecho(tipo) && <Fila etiqueta="Del piso a la ventana" valor={`${antepecho} m`} />}
         <Fila etiqueta="Piezas" valor={String(vano.piezas)} />
         <Fila etiqueta="Descuento" valor={`−${descuento.toFixed(2)} m²`} />
         <Fila etiqueta="Llega al piso" valor={antepecho === 0 && datos.llegaAlPiso ? 'sí' : 'no'} />
