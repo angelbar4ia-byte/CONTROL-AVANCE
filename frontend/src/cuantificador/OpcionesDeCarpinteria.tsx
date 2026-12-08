@@ -10,7 +10,13 @@
 
 import { useEffect } from 'react';
 
-import { useListarVersionesApiV1VanosVersionGet } from '@/api/generado/vanos-catalogo/vanos-catalogo';
+import type { ErrorApi } from '@/api/cliente';
+import {
+  getListarVersionesApiV1VanosVersionGetQueryKey,
+  useListarVersionesApiV1VanosVersionGet,
+  useProponerConceptosInicialesApiV1VanosVersionProponerConceptosPost,
+} from '@/api/generado/vanos-catalogo/vanos-catalogo';
+import { queryClient } from '@/app/queryClient';
 import type { VersionDeVanoRespuesta } from '@/api/generado/modelo';
 
 import { CampoDecimal } from './CampoDecimal';
@@ -43,9 +49,13 @@ interface Props {
   readonly obraId: string;
   readonly opciones: OpcionesDeCarpinteria;
   readonly onCambiar: (cambio: Partial<OpcionesDeCarpinteria>) => void;
+  /** Solo Control de obra y Costos proponen los conceptos (por la bandeja de conceptos nuevos). */
+  readonly puedeDefinir: boolean;
+  readonly onAviso: (texto: string) => void;
+  readonly onError: (texto: string) => void;
 }
 
-export function OpcionesDeCarpinteria({ pieza, obraId, opciones, onCambiar }: Props) {
+export function OpcionesDeCarpinteria({ pieza, obraId, opciones, onCambiar, puedeDefinir, onAviso, onError }: Props) {
   const lista = useListarVersionesApiV1VanosVersionGet();
   const espacios = useEspaciosDeLaObra(obraId);
   const versiones = lista.data ?? [];
@@ -53,6 +63,21 @@ export function OpcionesDeCarpinteria({ pieza, obraId, opciones, onCambiar }: Pr
   const version = versionDeLaPieza(versiones, pieza, opciones);
   const banos = espacios.filter((e) => e.tipo === 'bano');
   const esCancel = pieza === 'cancel_bano';
+  const proponerJuego = useProponerConceptosInicialesApiV1VanosVersionProponerConceptosPost<ErrorApi>();
+
+  async function proponerJuegoInicial() {
+    try {
+      const r = await proponerJuego.mutateAsync();
+      void queryClient.invalidateQueries({ queryKey: getListarVersionesApiV1VanosVersionGetQueryKey() });
+      onAviso(
+        r.nuevas > 0
+          ? `Se propusieron ${r.nuevas} conceptos por la bandeja de Control de obra (${r.piezas.length} por pieza y ${r.subcontratos.length} de subcontrato por m²): ahí reciben su clave definitiva.`
+          : 'Los conceptos de ventanas, canceles y domos ya estaban propuestos.',
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'No se pudieron proponer los conceptos.');
+    }
+  }
 
   // Con un solo baño en la obra no hay nada que elegir.
   useEffect(() => {
@@ -85,6 +110,11 @@ export function OpcionesDeCarpinteria({ pieza, obraId, opciones, onCambiar }: Pr
           Por pieza: {version.concepto_clave ?? (version.propuesta_clave ? `propuesto (${version.propuesta_clave})` : 'sin concepto: no suma piezas')} · Subcontrato por m²:{' '}
           {version.subcontrato_clave ?? (version.propuesta_subcontrato_clave ? `propuesto (${version.propuesta_subcontrato_clave})` : 'sin matriz: no suma m²')}
         </div>
+      )}
+      {puedeDefinir && (
+        <button type="button" className="btn btn--sm" data-testid="proponer-conceptos-iniciales" disabled={proponerJuego.isPending} title="Propone por la bandeja de conceptos nuevos una pieza por tipo y medida, y un subcontrato por m² por tipo" onClick={() => void proponerJuegoInicial()}>
+          Proponer conceptos iniciales
+        </button>
       )}
       {esCancel ? (
         <>

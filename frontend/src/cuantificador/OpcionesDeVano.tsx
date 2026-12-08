@@ -334,7 +334,7 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
               </div>
               {puedeDefinir && (
                 <button type="button" className="btn btn--sm" disabled={proponerJuego.isPending} title="Propone por la bandeja de conceptos nuevos una pieza por tipo y medida, y un subcontrato por m² por tipo" onClick={() => void proponerJuegoInicial()}>
-                  Proponer conceptos de ventanas, canceles y domos
+                  Proponer conceptos iniciales
                 </button>
               )}
               {!version.concepto_clave && !version.propuesta_clave && puedeDefinir && (

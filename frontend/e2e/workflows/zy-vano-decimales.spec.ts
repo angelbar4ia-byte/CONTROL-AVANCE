@@ -35,7 +35,7 @@ test.describe('Cuantificador · vano por línea: decimales y valores usuales', (
     await expect(page.locator('.visor__trazo')).toHaveCount(1);
     await page.keyboard.press('g'); // atajo de la herramienta Vano
     const opciones = page.getByRole('region', { name: 'Opciones del vano' });
-    await opciones.getByRole('button', { name: 'Ventana' }).click();
+    await opciones.getByRole('button', { name: 'Ventana', exact: true }).click();
     await opciones.getByRole('button', { name: 'Por línea' }).click();
 
     // Se escribe tecla por tecla, con punto: «0.75» no pierde el punto.

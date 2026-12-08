@@ -3616,6 +3616,9 @@ export function EspacioDeTrazo({
                     obraId={obraId}
                     opciones={opcionesCarpinteria}
                     onCambiar={(cambio) => setOpcionesCarpinteria((o) => ({ ...o, ...cambio }))}
+                    puedeDefinir={sesion?.rol === 'control_obra' || sesion?.rol === 'costos'}
+                    onAviso={setAviso}
+                    onError={setAviso}
                   />
                 )}
                 {herramienta === 'vano' && (
