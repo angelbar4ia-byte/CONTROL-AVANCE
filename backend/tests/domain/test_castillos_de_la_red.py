@@ -353,3 +353,42 @@ def test_un_tramo_logico_inclinado_interpola_su_altura_en_el_corte() -> None:
 def test_partir_en_el_limite_de_dos_tramos_logicos_no_deja_tramos_vacios() -> None:
     antes, despues = partir_logicos([{"desde_m": 0, "hasta_m": 4, "alt": 3.0}, {"desde_m": 4, "hasta_m": 10, "alt": 2.6}], D("4"))
     assert [t["alt"] for t in antes] == [3.0] and [t["alt"] for t in despues] == [2.6]
+
+
+# ── Jambas por vano o por tipo y castillos que respetan los vanos (fase 2.3) ───────────────────────
+
+
+def test_un_vano_que_pide_sus_jambas_las_pone_aunque_la_regla_de_la_hoja_este_apagada() -> None:
+    red = _red({"a": (0, 0), "b": (10, 0)}, [("t1", "a", "b", "0.15")])
+    pide = VanoParaJamba("v1", "t1", D("3"), D("0.90"), con_jambas=True)
+    no_pide = VanoParaJamba("v2", "t1", D("7"), D("0.90"))
+    claves = [c.clave for c in _calcular(red, vanos=[pide, no_pide]).crear if c.clave.startswith("jamba:")]
+    assert claves == ["jamba:v1:-1", "jamba:v1:1"]
+
+
+def test_la_regla_de_la_hoja_pone_las_jambas_de_todos_los_vanos() -> None:
+    red = _red({"a": (0, 0), "b": (10, 0)}, [("t1", "a", "b", "0.15")])
+    vanos = [VanoParaJamba("v1", "t1", D("3"), D("0.90")), VanoParaJamba("v2", "t1", D("7"), D("0.90"))]
+    claves = [c.clave for c in _calcular(red, ReglasDeCastillos(jambas=True), vanos=vanos).crear if c.clave.startswith("jamba:")]
+    assert len(claves) == 4
+
+
+def test_una_jamba_que_caeria_dentro_de_otro_vano_no_se_pone() -> None:
+    red = _red({"a": (0, 0), "b": (10, 0)}, [("t1", "a", "b", "0.15")])
+    # Dos vanos casi juntos (0.10 m entre ellos): la jamba de uno caería dentro del otro.
+    a = VanoParaJamba("v1", "t1", D("3"), D("1.00"), con_jambas=True)
+    b = VanoParaJamba("v2", "t1", D("4.10"), D("1.00"))
+    claves = [c.clave for c in _calcular(red, vanos=[a, b]).crear if c.clave.startswith("jamba:")]
+    assert claves == ["jamba:v1:-1"]
+
+
+def test_un_castillo_de_separacion_no_cae_dentro_de_un_vano() -> None:
+    red = _red({"a": (0, 0), "b": (10, 0)}, [("t1", "a", "b", "0.15")])
+    reglas = ReglasDeCastillos(separacion_max_m=D("3.00"))
+    sin_vano = {c.clave: c.distancia_m for c in _calcular(red, reglas).crear if c.clave.startswith("sep:")}
+    assert sorted(sin_vano.values()) == [D("2.500"), D("5.000"), D("7.500")]
+    # Una puerta de 1.00 m centrada en 5: el castillo que caería en 5 se omite; los otros dos se quedan donde estaban y conservan su clave.
+    puerta = VanoParaJamba("v1", "t1", D("5"), D("1.00"))
+    con_vano = {c.clave: c.distancia_m for c in _calcular(red, reglas, vanos=[puerta]).crear if c.clave.startswith("sep:")}
+    assert sorted(con_vano.values()) == [D("2.500"), D("7.500")]
+    assert set(con_vano) < set(sin_vano)

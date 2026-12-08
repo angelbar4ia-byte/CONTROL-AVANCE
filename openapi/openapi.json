@@ -10998,7 +10998,7 @@
         "tags": [
           "cuantificacion"
         ],
-        "summary": "Colocar un vano (puerta, ventana, paso) sobre una línea",
+        "summary": "Colocar un vano (puerta, ventana, paso) sobre un tramo de la red de muros",
         "description": "Descuenta de lo que mide la línea: ancho × alto × piezas × caras en m², o su ancho en metros si llega al piso.",
         "operationId": "colocar_vano_api_v1_trazos__trazo_id__vanos_post",
         "security": [
@@ -11995,8 +11995,8 @@
         "tags": [
           "cuantificacion"
         ],
-        "summary": "Correr un vano por su muro",
-        "description": "Dónde está el vano no cambia lo que mide la línea: no recalcula cantidades.",
+        "summary": "Correr un vano por su tramo (el centro, o la distancia a un nodo)",
+        "description": "Sin salirse del tramo y sin caer sobre un nodo, un castillo u otro vano. Las jambas lo siguen y se recalcula lo que mide el tramo.",
         "operationId": "mover_vano_api_v1_vanos__vano_id__posicion_patch",
         "security": [
           {
@@ -12033,6 +12033,115 @@
             "description": "El vano no existe o está fuera de tu alcance."
           },
           "422": {
+            "description": "El vano no cabe ahí: se sale del tramo o cae sobre un nodo, un castillo u otro vano."
+          }
+        }
+      }
+    },
+    "/api/v1/vanos/{vano_id}/concepto": {
+      "patch": {
+        "tags": [
+          "cuantificacion"
+        ],
+        "summary": "Cambiar el concepto por pieza de un vano concreto (distinto del de su tipo)",
+        "operationId": "cambiar_concepto_del_vano_api_v1_vanos__vano_id__concepto_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VanoConceptoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanoCambiadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vano no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El concepto no existe."
+          }
+        }
+      }
+    },
+    "/api/v1/vanos/{vano_id}/jambas": {
+      "patch": {
+        "tags": [
+          "cuantificacion"
+        ],
+        "summary": "Castillos de jamba de un vano concreto: sí, no o los de su tipo",
+        "description": "Coloca (o quita) los castillos a los lados del vano por la regla de colocación de la hoja (fase 2.2).",
+        "operationId": "cambiar_jambas_del_vano_api_v1_vanos__vano_id__jambas_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VanoJambasPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanoCambiadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vano no existe o está fuera de tu alcance."
+          },
+          "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
@@ -12041,6 +12150,60 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/vanos/{vano_id}/tipo": {
+      "patch": {
+        "tags": [
+          "cuantificacion"
+        ],
+        "summary": "Cambiar el tipo de un vano (toma su clave, sus medidas, su concepto y sus jambas)",
+        "operationId": "cambiar_tipo_del_vano_api_v1_vanos__vano_id__tipo_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VanoTipoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanoCambiadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vano no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El tipo no existe o el vano no cabe con sus medidas."
           }
         }
       }
@@ -26075,6 +26238,51 @@
           },
           "422": {
             "description": "Es la única de su tipo."
+          }
+        }
+      }
+    },
+    "/api/v1/vanos-version/{version_id}/proponer-concepto": {
+      "post": {
+        "tags": [
+          "vanos catalogo"
+        ],
+        "summary": "Proponer por la bandeja de conceptos nuevos el concepto por pieza de este tipo de vano",
+        "description": "El catálogo semilla trae la puerta de intercomunicación por pieza pero NO una ventana por pieza (solo «Cancelería» por modelo de casa). Se propone por el flujo único de la fase 1.4\n(queda pendiente en la bandeja de Control de obra, que le da su clave definitiva); mientras no se autorice, las piezas de este tipo no cuentan. Al autorizarse, el tipo toma el\nconcepto dado de alta solo.",
+        "operationId": "proponer_concepto_del_tipo_api_v1_vanos_version__version_id__proponer_concepto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptoProgramadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La versión no existe."
+          },
+          "422": {
+            "description": "El tipo ya tiene concepto."
           }
         }
       }
@@ -43522,6 +43730,52 @@
         ],
         "title": "ConceptoDelTipo"
       },
+      "ConceptoDelVanoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "vano",
+              "tipo"
+            ],
+            "title": "Origen",
+            "description": "De dónde sale: de este vano o de su tipo (P-1, V-2…)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "descripcion",
+          "origen"
+        ],
+        "title": "ConceptoDelVanoRespuesta",
+        "description": "El concepto por pieza con que cuenta un vano: el suyo o, si no tiene, el de su tipo (fase 2.3)."
+      },
       "ConceptoElegido": {
         "properties": {
           "clave": {
@@ -44183,6 +44437,25 @@
           "nota"
         ],
         "title": "ConceptoPorEspacio"
+      },
+      "ConceptoProgramadoRespuesta": {
+        "properties": {
+          "propuestas": {
+            "type": "integer",
+            "title": "Propuestas",
+            "description": "Cuántas propuestas nuevas dejó en la bandeja de Control de obra (0 si ya estaba propuesta)."
+          },
+          "propuesta_clave": {
+            "type": "string",
+            "title": "Propuesta Clave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "propuestas",
+          "propuesta_clave"
+        ],
+        "title": "ConceptoProgramadoRespuesta"
       },
       "ConceptoRespuesta": {
         "properties": {
@@ -76725,7 +76998,7 @@
           "jambas": {
             "type": "boolean",
             "title": "Jambas",
-            "description": "Castillos en las jambas de los vanos (se cablea en la fase 2.3; hoy solo guarda la preferencia).",
+            "description": "Castillos en las jambas de los vanos (fase 2.3: además, cada vano puede llevarlas por su cuenta o por su tipo).",
             "default": false
           },
           "separacion_max_m": {
@@ -76782,7 +77055,7 @@
           "jambas": {
             "type": "boolean",
             "title": "Jambas",
-            "description": "Castillos en las jambas de los vanos (se cablea en la fase 2.3; hoy solo guarda la preferencia).",
+            "description": "Castillos en las jambas de los vanos (fase 2.3: además, cada vano puede llevarlas por su cuenta o por su tipo).",
             "default": false
           },
           "separacion_max_m": {
@@ -84805,6 +85078,25 @@
         ],
         "title": "VanoCambiadoRespuesta"
       },
+      "VanoConceptoPeticion": {
+        "properties": {
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El concepto por pieza de este vano; `null` lo devuelve al de su tipo."
+          }
+        },
+        "type": "object",
+        "title": "VanoConceptoPeticion"
+      },
       "VanoDelTramo": {
         "properties": {
           "vano_id": {
@@ -84844,6 +85136,61 @@
       },
       "VanoEnPlanoRespuesta": {
         "properties": {
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDelVanoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "concepto_propio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Propio Id"
+          },
+          "concepto_propuesto": {
+            "type": "boolean",
+            "title": "Concepto Propuesto",
+            "default": false
+          },
+          "con_jambas": {
+            "type": "boolean",
+            "title": "Con Jambas",
+            "default": false
+          },
+          "jambas_propias": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jambas Propias"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -84982,6 +85329,24 @@
         ],
         "title": "VanoEnPlanoRespuesta"
       },
+      "VanoJambasPeticion": {
+        "properties": {
+          "jambas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jambas",
+            "description": "Que este vano lleve (true) o no (false) castillos a los lados; `null` sigue a su tipo."
+          }
+        },
+        "type": "object",
+        "title": "VanoJambasPeticion"
+      },
       "VanoPeticion": {
         "properties": {
           "clave": {
@@ -85093,6 +85458,44 @@
             ],
             "title": "Elemento Ref",
             "description": "Solo castillos, en un muro con plantilla de «muros y cadena»: la clave del castillo del catálogo (K-1…) que se siembra. Sin ella, el primer castillo ubicado de la plantilla."
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "El tipo de vano del catálogo (P-1, V-2…); sin él se busca por la clave. De él salen el concepto por pieza y las jambas."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El concepto por pieza propio de este vano (manda sobre el de su tipo)."
+          },
+          "jambas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jambas",
+            "description": "Castillos de jamba propios de este vano; sin valor sigue al tipo."
           }
         },
         "type": "object",
@@ -85103,7 +85506,7 @@
           "alto_m"
         ],
         "title": "VanoPeticion",
-        "description": "Una puerta, ventana o paso colocado sobre una línea."
+        "description": "Una puerta, ventana o paso colocado sobre un tramo de la red de muros."
       },
       "VanoPiezasPeticion": {
         "properties": {
@@ -85131,16 +85534,43 @@
               {
                 "type": "string",
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
               }
             ],
             "title": "Posicion M",
-            "description": "Metros desde el inicio de la línea."
+            "description": "El centro del vano, en metros desde el nodo inicial del tramo."
+          },
+          "distancia_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancia M",
+            "description": "Alternativa: la distancia de su borde más cercano a un nodo (como se teclea en obra)."
+          },
+          "desde": {
+            "type": "string",
+            "enum": [
+              "ini",
+              "fin"
+            ],
+            "title": "Desde",
+            "description": "Con `distancia_m`: de qué nodo del tramo se mide, el inicial o el final.",
+            "default": "ini"
           }
         },
         "type": "object",
-        "required": [
-          "posicion_m"
-        ],
         "title": "VanoPosicionPeticion"
       },
       "VanoRespuesta": {
@@ -85242,6 +85672,67 @@
             "title": "Apertura Grados",
             "description": "Cuánto está abierta la hoja al dibujarla.",
             "default": 90
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "El tipo de vano del catálogo del que viene."
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDelVanoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El concepto por pieza con que cuenta (el del vano o el de su tipo); sin él no suma ninguna pieza."
+          },
+          "concepto_propio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Propio Id",
+            "description": "El concepto propio de este vano, si lo cambió."
+          },
+          "concepto_propuesto": {
+            "type": "boolean",
+            "title": "Concepto Propuesto",
+            "description": "El tipo propuso un concepto nuevo por la bandeja y aún no se autoriza: no cuenta todavía.",
+            "default": false
+          },
+          "con_jambas": {
+            "type": "boolean",
+            "title": "Con Jambas",
+            "description": "Si lleva castillos de jamba (por su tipo o por él mismo).",
+            "default": false
+          },
+          "jambas_propias": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jambas Propias",
+            "description": "Lo que dijo este vano sobre sus jambas; nulo sigue al tipo."
           }
         },
         "type": "object",
@@ -85257,6 +85748,21 @@
           "llega_al_piso"
         ],
         "title": "VanoRespuesta"
+      },
+      "VanoTipoPeticion": {
+        "properties": {
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id",
+            "description": "El tipo de vano del catálogo (P-1, V-2…) al que pasa."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version_id"
+        ],
+        "title": "VanoTipoPeticion"
       },
       "VarianteDeAparato": {
         "properties": {
@@ -85744,6 +86250,31 @@
               }
             ],
             "title": "Antepecho M"
+          },
+          "jambas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jambas",
+            "description": "Que los vanos de este tipo lleven (o no) castillos de jamba."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El concepto por pieza del tipo. Mandar `null` explícito lo quita."
           }
         },
         "type": "object",
@@ -86051,6 +86582,86 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Antepecho M"
+          },
+          "jambas": {
+            "type": "boolean",
+            "title": "Jambas",
+            "description": "Si los vanos de este tipo llevan castillos a los lados (por la regla de colocación de la hoja).",
+            "default": false
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El concepto por pieza del tipo (carpintería o cancelería). Sin él, el vano no suma ninguna pieza."
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "concepto_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Descripcion"
+          },
+          "concepto_unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Unidad"
+          },
+          "propuesta_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuesta Clave",
+            "description": "La clave provisional del concepto nuevo propuesto por la bandeja de Control de obra para este tipo."
+          },
+          "propuesta_estado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pendiente",
+                  "autorizada",
+                  "rechazada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuesta Estado"
           }
         },
         "type": "object",

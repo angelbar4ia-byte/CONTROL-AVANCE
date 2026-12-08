@@ -18,6 +18,7 @@ from obractrl.application.casos_uso.castillos_de_la_red import apoyos_del_tramo
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
     ancho_de_castillo,
     conceptos_de_lo_colocado,
+    por_espacio,
 )
 from obractrl.application.casos_uso.cuantificar import (
     _recalcular_nodo,
@@ -25,7 +26,12 @@ from obractrl.application.casos_uso.cuantificar import (
     area_de_muro,
 )
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
-from obractrl.domain.cuantificacion.aportes import Aporte, AvisoDeToma, FuenteDeAporte
+from obractrl.domain.cuantificacion.aportes import (
+    Aporte,
+    AvisoDeToma,
+    FuenteDeAporte,
+    aporte_de_vano,
+)
 from obractrl.domain.cuantificacion.cadenas_del_muro import (
     apoyos_de_castillos,
     vanos_de_muro,
@@ -46,6 +52,7 @@ from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
     TipoNodoCuantificacion,
 )
+from obractrl.domain.cuantificacion.vanos_en_tramo import unidad_de_pieza
 
 __all__ = ["SincronizarTomas", "filas_de_toma", "totales_de_trazos"]
 
@@ -232,7 +239,7 @@ class SincronizarTomas:
                         origen_nombre=str(elementos[f["elemento_id"]]["nombre"]) if f["elemento_id"] in elementos else None, concepto_clave=str(f["clave"]),
                     )
                 )
-        aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_castillos_de_la_red(obra_id), *await self._tomas_de_plantillas(obra_id)])
+        aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_castillos_de_la_red(obra_id), *await self._tomas_de_plantillas(obra_id), *await self._tomas_de_vanos(obra_id)])
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._cadenas_de_desplante, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
                 aportes.extend(await fuente.aportes_de_la_obra(obra_id))
@@ -303,6 +310,34 @@ class SincronizarTomas:
             elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos
         ):
             salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
+        return salida
+
+    async def _tomas_de_vanos(self, obra_id: UUID) -> list[Aporte]:
+        """Lo que toman los conceptos por pieza de las puertas y ventanas colocadas sobre los tramos de la red (fase 2.3): cada vano aporta sus piezas, en pza, al concepto de su tipo
+        (o al suyo, si lo cambió), en la partida de su espacio o de su nivel. Es el MISMO camino de los demás aportes: nada se escribe aquí. Un vano sin concepto o con un concepto que no
+        se mide en pza no cuenta (la pantalla de vanos dice por qué)."""
+        if self._parametrico is None or self._trazos is None:
+            return []
+        filas = await self._trazos.vanos_de_la_obra(obra_id)
+        if not filas:
+            return []
+        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)]
+        salida: list[Aporte] = []
+        for f in filas:
+            if f["concepto_id"] is None or not unidad_de_pieza(f.get("concepto_unidad")):
+                continue
+            concepto_id = UUID(str(f["concepto_id"]))
+            for parte in por_espacio({**f, "piezas": f["piezas"]}):
+                espacio = UUID(str(parte["espacio_id"])) if parte.get("espacio_id") else None
+                nivel = UUID(str(f["nivel_id"])) if f.get("nivel_id") else None
+                etapa = UUID(str(f["etapa_id"])) if f.get("etapa_id") else None
+                partida = partida_en_capa(partidas, concepto_id, Contexto(nivel, etapa, espacio))
+                salida.append(
+                    aporte_de_vano(
+                        vano_id=UUID(str(f["vano_id"])), concepto_id=concepto_id, piezas=parte["piezas"], unidad="pza", clave=str(f["clave"]),
+                        concepto_clave=str(f["concepto_clave"]), partida_id=partida.id if partida is not None else None, espacio_id=espacio, nivel_id=nivel,
+                    )
+                )
         return salida
 
     async def _tomas_de_castillos_de_la_red(self, obra_id: UUID) -> list[Aporte]:

@@ -51,6 +51,7 @@ from tests.integracion import (
     test_zapata_corrida_endtoend as t_zapata,
 )
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, quitar_escala
+from tests.integracion.red_de_prueba import a_la_red
 from tests.integracion.test_elementos_parametricos_endtoend import _plano_con_trazos
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _con_la_plantilla_de_cadena,
@@ -239,6 +240,7 @@ async def test_vanos_que_restan(control: httpx.AsyncClient, escenario: Escenario
     a = await _actividades(escenario, {"VAN-MURO": "m2"})
     plano = await _plano(control, escenario)
     muro = await _trazar(control, plano, "LINESTRING(0 0, 10 0)", _enlace(a["VAN-MURO"], "longitud", {"modo": "area", "mide": "cara2", "alt": 2.6}), grosor_m="0.15", alineacion="centro")
+    await a_la_red(control, plano)  # un vano solo se coloca sobre un tramo de la red (fase 2.3): el muro pasa a la red con el mismo trazo
     pasos = {"sin_vanos": await ref.observar(control, escenario)}
     r = await control.post(f"{API}/trazos/{muro}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "posicion_m": "2"})
     assert r.status_code == 201, r.text
@@ -257,7 +259,7 @@ async def test_muro_confinado_con_plantilla_y_vanos(control: httpx.AsyncClient, 
     n1, n2 = presupuesto["nivel"][1], presupuesto["nivel"][2]
     await control.post(SEMILLA)
     plano, plantilla = await _plano_del_presupuesto(control, escenario), await _plantilla_confinada(control)
-    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1)
+    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1, en_la_red=True)  # un tramo de la red, con los castillos K-1 cada 3.00 m de las reglas de la hoja
     pasos = {"sin_vanos": await ref.observar(control, escenario)}  # 30 − 5 × 0.15 × 3.00 = 27.75 m²
     await _vanos_del_ejemplo(control, muro)
     pasos["con_puerta_y_ventana"] = await ref.observar(control, escenario)  # 24.42 m²

@@ -254,44 +254,43 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await expect(selector).toHaveValue(confinado.id);
     // La puerta y el acabado entran con el muro ya elegido (la puerta cubre el trazo y estorbaría al pulsarlo).
     await llamarApi(request, 'control', 'PUT', `/trazos/${muro}/muro/clasificacion`, { tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', acabado });
-    await llamarApi(request, 'control', 'POST', `/trazos/${muro}/vanos`, { clave: 'P-01', tipo: 'puerta', ancho_m: '1', alto_m: '2', posicion_m: '5' });
-    // Con la puerta ya colocada el muro es neto: 30 − 2 = 28 m²; K-1 «total del prototipo»: 126 × 28 ÷ 286 ÷ 3.00 = 4.11 piezas.
+    // Un vano solo se coloca sobre un tramo de la red (fase 2.3), y este muro lleva castillos sembrados a mano (siguen siendo del muro suelto): sin vanos el muro es bruto,
+    // 30 m²; K-1 «total del prototipo»: 126 × 30 ÷ 286 ÷ 3.00 = 4.41 piezas. La puerta sobre un tramo la cubre zz-vano-sobre-tramo.
     const inicial = await colocacion();
-    expect([inicial.area_usada, Number(inicial.area_neta_m2)]).toEqual(['neto', 28]);
+    expect([inicial.area_usada, Number(inicial.area_neta_m2)]).toEqual(['bruto', 30]);
     const k1 = inicial.elementos.find((e) => e.ref === 'K-1')!;
-    expect([k1.regla, Number(k1.piezas_estimadas)]).toEqual(['total', expect.closeTo(4.112, 3)]);
+    expect([k1.regla, Number(k1.piezas_estimadas)]).toEqual(['total', expect.closeTo(4.406, 3)]);
     expect(inicial.elementos.find((e) => e.ref === 'K-2')!.regla).toBe('por_ml');
     expect(inicial.elementos.find((e) => e.ref === 'K-3')!.regla).toBe('extremos');
     const m0 = await medida();
-    expect(m0).toBeLessThan(28); // 28 m² menos los castillos estimados del confinado, que restan (muro neto)
+    expect(m0).toBeLessThan(30); // 30 m² menos los castillos estimados del confinado, que restan (muro neto)
 
     const cambio = page.getByRole('region', { name: 'Cambiar de plantilla' });
 
-    // --- A «muros y cadena»: dice qué cambia y conserva medición, vano y acabado ------------------------------------------------------
+    // --- A «muros y cadena»: dice qué cambia y conserva medición y acabado ------------------------------------------------------
     await selector.selectOption(conCadena.id);
     await expect(cambio.locator('[data-cambia="tipo"]')).toContainText('con_cadena');
     await expect(cambio.locator('[data-elemento="K-1"]')).toHaveAttribute('data-efecto', 'deja');
     await expect(cambio.getByTestId('acabado-se-conserva')).toHaveAttribute('data-conserva', 'si');
-    await expect(cambio).toContainText('1 vano');
     await cambio.getByRole('button', { name: 'Cambiar de plantilla' }).click();
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(conCadena.id);
     await expect(selector).toHaveValue(conCadena.id);
     expect((await clasificacion()).acabado).toEqual(acabado);
-    expect(await vanos()).toHaveLength(1);
-    expect(await medida()).toBeCloseTo(28, 3); // sin castillos estimados el muro vuelve a sus 28 m²
+    expect(await vanos()).toHaveLength(0);
+    expect(await medida()).toBeCloseTo(30, 3); // sin castillos estimados el muro vuelve a sus 30 m²
 
     // --- Con plano estructural los castillos se siembran uno por uno, cada uno de su K ------------------------------------------------
     const alta = page.getByRole('group', { name: 'Colocar un vano' });
     await alta.getByLabel('Tipo de vano').selectOption('castillo');
     await alta.getByLabel('Castillo que se coloca (tipo K)').selectOption('K-2');
     await alta.getByRole('button', { name: 'Colocar', exact: true }).click();
-    await expect.poll(async () => (await vanos()).length).toBe(2);
+    await expect.poll(async () => (await vanos()).length).toBe(1);
     await alta.getByLabel('Castillo que se coloca (tipo K)').selectOption('K-7');
     await alta.getByRole('button', { name: 'Colocar', exact: true }).click();
-    await expect.poll(async () => (await vanos()).length).toBe(3);
+    await expect.poll(async () => (await vanos()).length).toBe(2);
     expect((await vanos()).filter((v) => v.tipo === 'castillo').map((v) => v.elemento_uid).sort()).toEqual(['K-2', 'K-7']);
     const sembrados = await medida();
-    expect(sembrados).toBeLessThan(28); // los castillos a mano restan de los m² del muro
+    expect(sembrados).toBeLessThan(30); // los castillos a mano restan de los m² del muro
 
     // --- De vuelta al confinado: se conservan, sin contarlos dos veces -------------------------------------------------------------------
     await selector.selectOption(confinado.id);
@@ -301,7 +300,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await cambio.getByRole('button', { name: 'Cambiar de plantilla' }).click();
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(confinado.id);
     await expect(selector).toHaveValue(confinado.id);
-    expect(await vanos()).toHaveLength(3);
+    expect(await vanos()).toHaveLength(2);
     expect(await medida()).toBeLessThan(sembrados); // además de los sembrados restan los estimados que quedan
     expect((await clasificacion()).acabado).toEqual(acabado);
     const vuelta = await colocacion();

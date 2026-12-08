@@ -1,4 +1,4 @@
-import { cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { adoptarALaRed, cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * Zonas de losa, Fase 1: Control de obra define dos zonas (3.00 y 4.20) y dibuja sus losas sobre el plano; un muro que las cruza se
@@ -222,6 +222,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     expect(await cantidad()).toBeCloseTo(57.6, 2);
     const trazos = await llamarApi<{ features: { geometry: { type: string } }[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`);
     expect(trazos.features.filter((f) => f.geometry.type === 'LineString')).toHaveLength(1); // un solo trazo: no se partió
+    await adoptarALaRed(request, plano.id); // un vano solo se coloca sobre un tramo de la red (fase 2.3)
     for (const posicion of ['1', '6']) {
       await llamarApi(request, 'control', 'POST', `/trazos/${cruza.trazo_id}/vanos`, { clave: `P-${posicion}`, tipo: 'puerta', ancho_m: '0.9', alto_m: '2.1', posicion_m: posicion });
     }

@@ -5,6 +5,10 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { VanoEnPlanoRespuestaVersionId } from "./vanoEnPlanoRespuestaVersionId";
+import type { VanoEnPlanoRespuestaConcepto } from "./vanoEnPlanoRespuestaConcepto";
+import type { VanoEnPlanoRespuestaConceptoPropioId } from "./vanoEnPlanoRespuestaConceptoPropioId";
+import type { VanoEnPlanoRespuestaJambasPropias } from "./vanoEnPlanoRespuestaJambasPropias";
 import type { VanoEnPlanoRespuestaPosicionM } from "./vanoEnPlanoRespuestaPosicionM";
 import type { VanoEnPlanoRespuestaBisagra } from "./vanoEnPlanoRespuestaBisagra";
 import type { VanoEnPlanoRespuestaLadoHoja } from "./vanoEnPlanoRespuestaLadoHoja";
@@ -12,6 +16,12 @@ import type { VanoEnPlanoRespuestaLadoMuro } from "./vanoEnPlanoRespuestaLadoMur
 import type { VanoEnPlanoRespuestaElementoUid } from "./vanoEnPlanoRespuestaElementoUid";
 
 export interface VanoEnPlanoRespuesta {
+  version_id?: VanoEnPlanoRespuestaVersionId;
+  concepto?: VanoEnPlanoRespuestaConcepto;
+  concepto_propio_id?: VanoEnPlanoRespuestaConceptoPropioId;
+  concepto_propuesto?: boolean;
+  con_jambas?: boolean;
+  jambas_propias?: VanoEnPlanoRespuestaJambasPropias;
   id: string;
   trazo_id: string;
   clave: string;

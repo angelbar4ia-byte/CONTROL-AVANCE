@@ -71,7 +71,7 @@
   },
   "04_muro_confinado_con_plantilla": {
     "colocacion_del_muro": {
-      "descuento_castillos_m2": "2.25",
+      "descuento_castillos_m2": "0",
       "elementos": {
         "CE-1": {
           "conceptos": {

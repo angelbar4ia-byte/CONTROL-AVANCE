@@ -27,6 +27,7 @@ from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.red_de_prueba import a_la_red
 
 PLANTILLAS = "/api/v1/muro-plantillas"
 SEMILLA = "/api/v1/semilla-de-confinado"
@@ -124,7 +125,7 @@ async def _plano(control: httpx.AsyncClient, escenario: Escenario) -> str:
 
 
 async def _muro_con_plantilla(
-    control: httpx.AsyncClient, plano: str, plantilla: str, *, nivel: str | None, wkt: str = "LINESTRING(0 0, 10 0)", enlaces: list[dict[str, Any]] | None = None
+    control: httpx.AsyncClient, plano: str, plantilla: str, *, nivel: str | None, wkt: str = "LINESTRING(0 0, 10 0)", enlaces: list[dict[str, Any]] | None = None, en_la_red: bool = False
 ) -> str:
     """Un muro trazado con su plantilla y SIN elegir la actividad: el artefacto enlaza la mampostería."""
     cuerpo: dict[str, Any] = {
@@ -135,6 +136,14 @@ async def _muro_con_plantilla(
         cuerpo["muro_nivel_id"] = nivel
     r = await control.post(f"/api/v1/planos/{plano}/trazos", json=cuerpo)
     assert r.status_code == 201, r.text
+    if en_la_red:
+        # Un vano solo se coloca sobre un tramo de la red (fase 2.3): el muro pasa a la red con el mismo trazo y sus castillos los dan las reglas de la hoja (K-1 cada 3.00 m).
+        await a_la_red(control, plano)
+        reglas = await control.put(
+            f"/api/v1/planos/{plano}/castillos/reglas", params={"version_plano": 1},
+            json={"extremos": True, "esquinas": False, "tes": False, "cruces": False, "jambas": False, "separacion_max_m": "3", "elemento_ref": "K-1"},
+        )
+        assert reglas.status_code == 200, reglas.text
     return str(r.json()["trazo_id"])
 
 
@@ -156,8 +165,8 @@ async def _medido(control: httpx.AsyncClient, escenario: Escenario, actividad: s
 
 async def _vanos_del_ejemplo(control: httpx.AsyncClient, muro: str) -> None:
     for cuerpo in (
-        {"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "posicion_m": "2"},
-        {"clave": "V-01", "tipo": "ventana", "ancho_m": "1.2", "alto_m": "1.2", "antepecho_m": "0.9", "posicion_m": "7"},
+        {"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "posicion_m": "1.25"},
+        {"clave": "V-01", "tipo": "ventana", "ancho_m": "1.2", "alto_m": "1.2", "antepecho_m": "0.9", "posicion_m": "6.5"},
     ):
         r = await control.post(f"/api/v1/trazos/{muro}/vanos", json=cuerpo)
         assert r.status_code == 201, r.text
@@ -170,7 +179,7 @@ async def test_el_muro_del_ejemplo_suma_sus_conceptos_correctos(control: httpx.A
     plano, plantilla = await _plano(control, escenario), await _plantilla_confinada(control)
 
     # El muro se traza con su plantilla, sin elegir actividad: el artefacto enlaza EST-02010 del nivel 1 por el EJE y fija el nivel del muro.
-    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1)
+    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1, en_la_red=True)
     assert await _medido(control, escenario, a[(1, "EST-02010")]) is not None
     sin_vanos = await _medido(control, escenario, a[(1, "EST-02010")])
     # Sin vanos: 10 × 3.00 = 30 m² por el eje (una cara) menos los 5 castillos estimados (5 × 0.15 × 3.00 = 2.25): 27.75, no 60 (2 caras).
@@ -187,7 +196,7 @@ async def test_el_muro_del_ejemplo_suma_sus_conceptos_correctos(control: httpx.A
         assert not await _medido(control, escenario, a[(2, clave)]), clave
 
     informe = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/colocacion")).json()
-    assert (informe["nivel"], informe["nivel_inferido"], Decimal(informe["descuento_castillos_m2"])) == (1, False, Decimal("2.25"))
+    assert (informe["nivel"], informe["nivel_inferido"], Decimal(informe["descuento_castillos_m2"])) == (1, False, Decimal("0"))  # en un tramo los castillos restan por su tabla, no por la plantilla
     por_ref = {e["ref"]: e for e in informe["elementos"]}
     assert Decimal(por_ref["K-1"]["piezas_contadas"]) == 5
     assert {(c["clave"], c["cuenta"]) for c in por_ref["K-1"]["conceptos"]} == {("EST-10010", True), ("EST-02110", True)}
@@ -240,27 +249,25 @@ async def test_un_vano_de_mas_de_2_m_pasa_la_cadena_a_ce2_hasta_los_castillos_y_
     await control.post(SEMILLA)
     plano = await _plano(control, escenario)
     plantilla = await _plantilla_confinada(control, elementos=[{"ref": "K-1", "regla": "separacion", "sep_m": "3"}, {"ref": "CE-1"}, {"ref": "CE-2"}])
-    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1)
+    muro = await _muro_con_plantilla(control, plano, plantilla, nivel=n1, en_la_red=True)
     assert await _medido(control, escenario, a[(1, "EST-02310")]) == pytest.approx(10)  # sin vanos de más de 2.00 m, la CE1 lo cubre todo
     assert not await _medido(control, escenario, a[(1, "EST-02320")])
 
     # Una puerta de 2.00 m todavía la cubre la CE1 como dintel.
-    r = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "2.0", "alto_m": "2.1", "posicion_m": "5"})
+    r = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "2.0", "alto_m": "2.1", "posicion_m": "3.75"})
     assert r.status_code == 201, r.text
     assert await _medido(control, escenario, a[(1, "EST-02310")]) == pytest.approx(10)
     assert not await _medido(control, escenario, a[(1, "EST-02320")])
 
-    # Una ventana de 2.40 m (de 3.80 a 6.20) lleva CE2 hasta los castillos que la apoyan; la CE1 deja ese tramo.
-    r = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "V-01", "tipo": "ventana", "ancho_m": "2.4", "alto_m": "1.2", "antepecho_m": "0.9", "posicion_m": "5"})
+    # Una ventana de 2.30 m (de 5.10 a 7.40) lleva CE2 hasta los castillos que la apoyan; la CE1 deja ese tramo.
+    r = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "V-01", "tipo": "ventana", "ancho_m": "2.3", "alto_m": "1.2", "antepecho_m": "0.9", "posicion_m": "6.25"})
     assert r.status_code == 201, r.text
     ce1, ce2 = await _medido(control, escenario, a[(1, "EST-02310")]), await _medido(control, escenario, a[(1, "EST-02320")])
     assert ce1 is not None and ce2 is not None
-    # Los castillos K-1 (cada 3 m) quedan en 0.075, 2.538, 5.000, 7.463 y 9.925; el vano de 3.80 a 6.20 se apoya en el de 2.538 y el de 7.463. La CE2 los abraza
-    # completos, de cara exterior a cara exterior (2.463 a 7.538 = 5.075 m); la CE1 toma el resto del muro (4.925 m).
-    assert ce2 == pytest.approx(5.075) and ce1 == pytest.approx(4.925)
-    informe = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/colocacion")).json()
-    por_ref = {e["ref"]: e for e in informe["elementos"]}
-    assert [(c["clave"], Decimal(c["cantidad"])) for c in por_ref["CE-2"]["conceptos"]] == [("EST-02320", Decimal(str(ce2)))]
+    # Los castillos K-1 de la hoja (separación 3.00 m) quedan en 0, 2.5, 5, 7.5 y 10; la ventana se apoya en el de 5 y el de 7.5. La CE2 los abraza completos, de cara
+    # exterior a cara exterior (4.925 a 7.575 = 2.65 m); la CE1 toma el resto del muro (7.35 m).
+    assert ce2 == pytest.approx(2.65) and ce1 == pytest.approx(7.35)
+    # (El informe de colocación de la plantilla estima los castillos con su regla; en un tramo la medida real sale de la tabla de castillos de la red.)
 
 
 async def test_la_mampostería_la_decide_el_artefacto_por_material_y_nivel_y_no_pisa_lo_que_el_muro_ya_trae(

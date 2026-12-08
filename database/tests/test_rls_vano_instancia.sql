@@ -30,6 +30,13 @@ insert into plano (id, org_id, obra_id, nombre, archivo_url) values
 insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geometria) values
   ('a8000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
    'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 0, 4 0)', 0));
+-- Un tramo de la red (0171): sin él, la puerta de la sección 3 se rechazaría por no estar en un tramo y no por llevar uid.
+insert into muro_nodo (id, org_id, plano_id, version_plano, geometria) values
+  ('b1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, ST_GeomFromText('POINT(0 0)', 0)),
+  ('b1000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, ST_GeomFromText('POINT(4 0)', 0));
+insert into muro_tramo (trazo_id, org_id, plano_id, nodo_ini_id, nodo_fin_id) values
+  ('a8000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001',
+   'b1000000-0000-0000-0000-000000000001', 'b1000000-0000-0000-0000-000000000002');
 
 create or replace function pg_temp.como(p_org uuid, p_usuario uuid, p_rol text)
 returns void language plpgsql as $$
@@ -87,8 +94,8 @@ end $$;
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'control_obra');
 do $$
 begin
-  insert into vano (org_id, trazo_id, clave, tipo, ancho_m, alto_m, elemento_uid) values
-    ('11111111-1111-1111-1111-111111111111', 'a8000000-0000-0000-0000-000000000001', 'P-01', 'puerta', 0.9, 2.1, 'K-1');
+  insert into vano (org_id, trazo_id, clave, tipo, ancho_m, alto_m, posicion_m, elemento_uid) values
+    ('11111111-1111-1111-1111-111111111111', 'a8000000-0000-0000-0000-000000000001', 'P-01', 'puerta', 0.9, 2.1, 2, 'K-1');
   raise exception 'FALLA [una puerta con uid de elemento]';
 exception when check_violation then
   raise notice 'OK  [solo un castillo lleva uid de elemento]';

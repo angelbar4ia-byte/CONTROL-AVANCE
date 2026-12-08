@@ -35,7 +35,7 @@ class ReglasDeCastillosPeticion(BaseModel):
     esquinas: bool = True
     tes: bool = True
     cruces: bool = True
-    jambas: bool = Field(default=False, description="Castillos en las jambas de los vanos (se cablea en la fase 2.3; hoy solo guarda la preferencia).")
+    jambas: bool = Field(default=False, description="Castillos en las jambas de los vanos (fase 2.3: además, cada vano puede llevarlas por su cuenta o por su tipo).")
     separacion_max_m: Decimal | None = Field(default=None, ge=Decimal("0.30"), description="Separación máxima entre castillos a lo largo del tramo; sin valor, no se reparten.")
     elemento_ref: str = Field(default="K-1", min_length=1, max_length=40, description="La clave del castillo de la biblioteca de elementos con que se colocan.")
 
