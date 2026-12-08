@@ -862,6 +862,15 @@ class RepositorioTrazosSQL:
         ).mappings().first()
         return dict(fila) if fila else None
 
+    async def obras_con_piezas_del_tipo(self, version_id: UUID) -> list[UUID]:
+        """Las obras que tienen un cancel de baño o un domo de este tipo del catálogo (fase 2.6): sus tomas se rehacen si el tipo cambia de concepto."""
+        filas = (
+            await self._sesion.execute(
+                text("select obra_id from cancel_de_bano where version_id = :v union select obra_id from domo where version_id = :v order by 1"), {"v": str(version_id)}
+            )
+        ).scalars().all()
+        return [UUID(str(f)) for f in filas]
+
     async def trazos_con_vanos_del_tipo(self, version_id: UUID) -> list[UUID]:
         if not await _hay_columna(self._sesion, "vano", "version_id"):
             return []

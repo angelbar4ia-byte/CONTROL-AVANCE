@@ -92,8 +92,8 @@ TIPOS_DE_PIEZA: dict[str, TipoDePieza] = {
     for t in (
         TipoDePieza("ventana", "Ventana", "V", CAPITULO_DE_CANCELERIA, True, True, "NUEVO-SUB-VENTANA", "ventanas"),
         TipoDePieza("ventanal", "Cancel o ventanal de fachada", "VT", CAPITULO_DE_CANCELERIA, True, True, "NUEVO-SUB-VENTANAL", "canceles y ventanales de fachada"),
-        TipoDePieza("cancel_acceso", "Cancel de acceso corredizo", "CA", CAPITULO_DE_CANCELERIA, True, False, "NUEVO-SUB-CANCEL-ACCESO", "canceles de acceso corredizos"),
-        TipoDePieza("cancel_bano", "Cancel de baño", "CB", CAPITULO_DE_CANCELERIA, False, False, "NUEVO-SUB-CANCEL-BANO", "canceles de baño"),
+        TipoDePieza("cancel_acceso", "Cancel de acceso corredizo", "CA", CAPITULO_DE_CANCELERIA, True, False, "NUEVO-SUB-CAN-ACCESO", "canceles de acceso corredizos"),
+        TipoDePieza("cancel_bano", "Cancel de baño", "CB", CAPITULO_DE_CANCELERIA, False, False, "NUEVO-SUB-CAN-BANO", "canceles de baño"),
         TipoDePieza("domo", "Domo", "D", CAPITULO_DE_CANCELERIA, False, False, "NUEVO-SUB-DOMO", "domos"),
     )
 }

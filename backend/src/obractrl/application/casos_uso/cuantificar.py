@@ -2111,6 +2111,11 @@ class GestionarVanos(AgregarHuecoATrazo):
                 rehechos += 1
             except GobiernoDeCuantificacionInvalido:
                 omitidos += 1
+        # El cancel de baño y el domo (fase 2.6) no cuelgan de un muro: sus tomas se rehacen por obra.
+        for obra_id in await self._trazos.obras_con_piezas_del_tipo(version_id):
+            await self._tomas.de_la_obra(obra_id)
+            await self._uow.commit()
+            rehechos += 1
         return rehechos, omitidos
 
     async def cambiar_tipo(self, vano_id: UUID, version_id: UUID, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> VanoCambiado:
