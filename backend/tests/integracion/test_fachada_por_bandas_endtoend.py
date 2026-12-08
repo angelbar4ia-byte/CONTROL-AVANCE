@@ -22,6 +22,7 @@ from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import Escenario, nivel_de_la_hoja
+from tests.integracion.red_de_prueba import a_la_red
 
 D = Decimal
 
@@ -165,6 +166,7 @@ async def test_las_partes_de_altura_con_caras_del_muro_mandan_y_lo_que_no_suma_n
 async def test_los_vanos_se_descuentan_en_la_banda_donde_caen(escenario: Escenario, control: httpx.AsyncClient) -> None:
     plano = await _plano(control, escenario)
     muro = await _muro(control, plano, "LINESTRING(6 -4, 12 -4)")
+    await a_la_red(control, plano)
     # Una ventana de 2 m de ancho de 2.50 a 4.00 m: 0.50 m de alto en la banda baja y 1.00 m en la media.
     v = await control.post(
         f"/api/v1/trazos/{muro}/vanos",
@@ -176,23 +178,28 @@ async def test_los_vanos_se_descuentan_en_la_banda_donde_caen(escenario: Escenar
     assert (D(j["bruto_m2"]), D(j["vanos_m2"]), D(j["neto_m2"])) == (D("25.2"), D("3"), D("22.2"))
 
 
-async def test_los_castillos_colocados_no_se_restan_como_vanos_los_demas_vanos_si(escenario: Escenario, control: httpx.AsyncClient) -> None:
+async def test_los_castillos_colocados_no_se_restan_como_vanos(escenario: Escenario, control: httpx.AsyncClient) -> None:
     plano = await _plano(control, escenario)
     muro = await _muro(control, plano, "LINESTRING(6 -4, 12 -4)")
     # Los castillos se colocan en un muro «con cadena»; conserva la ubicación para que siga contando su cara exterior.
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/clasificacion", json={"tipo": "con_cadena"})).status_code == 200
-    sin_vanos = _bandas(await _fachada(control, plano))
-    # Dos castillos colocados en el muro (tipo castillo, 0.15 × 3.00 m) y una puerta de 1 × 2.10 m: solo la puerta resta.
+    # Dos castillos colocados en el muro (tipo castillo, 0.15 × 3.00 m): no restan como vanos.
     for clave, pos in (("K-1", "1"), ("K-2", "5")):
         k = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": clave, "tipo": "castillo", "ancho_m": "0.15", "alto_m": "3", "posicion_m": pos})
         assert k.status_code == 201, k.text
     j = await _fachada(control, plano)
-    assert _bandas(j) == sin_vanos and D(j["vanos_m2"]) == 0
+    assert D(j["vanos_m2"]) == 0
+
+
+async def test_puerta_cancel_arco_y_paso_son_vanos_reales_y_restan(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    plano = await _plano(control, escenario)
+    muro = await _muro(control, plano, "LINESTRING(6 -4, 12 -4)")
+    await a_la_red(control, plano)
     p = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "P-1", "tipo": "puerta", "ancho_m": "1", "alto_m": "2.1", "posicion_m": "3"})
     assert p.status_code == 201, p.text
     j = await _fachada(control, plano)
     assert D(j["vanos_m2"]) == D("2.1") and D(j["neto_m2"]) == D(j["bruto_m2"]) - D("2.1")
-    # cancel, arco y paso también son vanos reales y restan (1 × 1 m cada uno).
+    # cancel, arco y paso también son vanos reales y restan (0.3 × 1 m cada uno).
     for clave, tipo, pos in (("C-1", "cancel", "1"), ("A-1", "arco", "5"), ("PS-1", "paso", "5.5")):
         v = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": clave, "tipo": tipo, "ancho_m": "0.3", "alto_m": "1", "posicion_m": pos})
         assert v.status_code == 201, v.text

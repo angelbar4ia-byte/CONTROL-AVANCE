@@ -9,10 +9,16 @@ import type { VersionCambioPeticionClave } from "./versionCambioPeticionClave";
 import type { VersionCambioPeticionAnchoM } from "./versionCambioPeticionAnchoM";
 import type { VersionCambioPeticionAltoM } from "./versionCambioPeticionAltoM";
 import type { VersionCambioPeticionAntepechoM } from "./versionCambioPeticionAntepechoM";
+import type { VersionCambioPeticionJambas } from "./versionCambioPeticionJambas";
+import type { VersionCambioPeticionConceptoId } from "./versionCambioPeticionConceptoId";
 
 export interface VersionCambioPeticion {
   clave?: VersionCambioPeticionClave;
   ancho_m?: VersionCambioPeticionAnchoM;
   alto_m?: VersionCambioPeticionAltoM;
   antepecho_m?: VersionCambioPeticionAntepechoM;
+  /** Que los vanos de este tipo lleven (o no) castillos de jamba. */
+  jambas?: VersionCambioPeticionJambas;
+  /** El concepto por pieza del tipo. Mandar `null` explícito lo quita. */
+  concepto_id?: VersionCambioPeticionConceptoId;
 }

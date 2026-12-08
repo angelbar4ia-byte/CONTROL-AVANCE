@@ -295,18 +295,21 @@ def reconciliar(
         sep = reglas.separacion_max_m
         for tramo in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
             vacios = huecos.get(tramo.id, [])
-            # Los bordes de cada vano cortan el tramo en pedazos; el pedazo que ocupa el vano mismo no lleva castillos.
-            puntos = sorted(anclajes[tramo.id] | {_q(x) for a, b in vacios for x in (a, b)})
+            puntos = sorted(anclajes[tramo.id])
             n = 0
             for a, b in pairwise(puntos):
                 hueco = b - a
-                if hueco <= sep or any(va - _EPS <= a and b <= vb + _EPS for va, vb in vacios):
+                if hueco <= sep:
                     continue
                 faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
                 for j in range(1, faltan + 1):
                     n += 1
+                    donde = _q(a + hueco * j / (faltan + 1))
+                    # Un castillo de separación no cae dentro de un vano (el vano manda: ahí no hay muro); el número `n` se conserva para no mover la clave de los demás.
+                    if any(va + _EPS < donde + ancho_m / 2 and donde - ancho_m / 2 < vb - _EPS for va, vb in vacios):
+                        continue
                     clave = f"sep:{tramo.id}:{n}"
-                    deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, tramo_id=tramo.id, distancia_m=_q(a + hueco * j / (faltan + 1)))
+                    deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, tramo_id=tramo.id, distancia_m=donde)
 
     resultado = Reconciliacion()
     for clave in sorted(deseados):

@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { adoptarALaRed, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Plantillas de muro por prototipo (Ola 4, «plantillas por prototipo»): el muro confinado lleva VARIOS castillos, cada uno con su regla
@@ -169,6 +169,7 @@ test.describe('Cuantificador · plantillas de muro por prototipo', () => {
     );
     await expect(region.getByTestId('area-de-la-plantilla')).toContainText('bruta · 30.00 m²');
     // Con un vano ya colocado el muro es neto: la regla «total» reparte sobre 30 − 2 = 28 m² (126 × 28 ÷ 286 ÷ 3.00 = 4.11 piezas).
+    await adoptarALaRed(request, plano.id); // un vano solo se coloca sobre un tramo de la red (fase 2.3)
     await llamarApi(request, 'control', 'POST', `/trazos/${muro}/vanos`, { clave: 'P-01', tipo: 'puerta', ancho_m: '1', alto_m: '2', posicion_m: '5' });
     const neto = await llamarApi<{ area_usada: string; area_neta_m2: string; vanos_m2: string; elementos: { ref: string; piezas_estimadas: string }[] }>(
       request, 'control', 'GET', `/trazos/${muro}/muro/plantilla/colocacion`,

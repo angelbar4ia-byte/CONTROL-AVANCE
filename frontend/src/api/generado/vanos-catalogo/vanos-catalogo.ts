@@ -26,6 +26,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  ConceptoProgramadoRespuesta,
   HTTPValidationError,
   ListarVersionesApiV1VanosVersionGetParams,
   VersionCambioPeticion,
@@ -658,3 +659,126 @@ export const useQuitarVersionApiV1VanosVersionVersionIdDelete = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * El catálogo semilla trae la puerta de intercomunicación por pieza pero NO una ventana por pieza (solo «Cancelería» por modelo de casa). Se propone por el flujo único de la fase 1.4
+(queda pendiente en la bandeja de Control de obra, que le da su clave definitiva); mientras no se autorice, las piezas de este tipo no cuentan. Al autorizarse, el tipo toma el
+concepto dado de alta solo.
+ * @summary Proponer por la bandeja de conceptos nuevos el concepto por pieza de este tipo de vano
+ */
+export const proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost =
+  (
+    versionId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ConceptoProgramadoRespuesta>(
+      {
+        url: `/api/v1/vanos-version/${versionId}/proponer-concepto`,
+        method: "POST",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost
+        >
+      >,
+      TError,
+      { versionId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost
+      >
+    >,
+    TError,
+    { versionId: string },
+    TContext
+  > => {
+    const mutationKey = [
+      "proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost
+        >
+      >,
+      { versionId: string }
+    > = (props) => {
+      const { versionId } = props ?? {};
+
+      return proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost(
+        versionId,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost
+      >
+    >
+  >;
+
+export type ProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPostMutationError =
+  void;
+
+/**
+ * @summary Proponer por la bandeja de conceptos nuevos el concepto por pieza de este tipo de vano
+ */
+export const useProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost
+          >
+        >,
+        TError,
+        { versionId: string },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost
+      >
+    >,
+    TError,
+    { versionId: string },
+    TContext
+  > => {
+    const mutationOptions =
+      getProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };

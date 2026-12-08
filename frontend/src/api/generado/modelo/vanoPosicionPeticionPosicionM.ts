@@ -7,6 +7,6 @@
  */
 
 /**
- * Metros desde el inicio de la línea.
+ * El centro del vano, en metros desde el nodo inicial del tramo.
  */
-export type VanoPosicionPeticionPosicionM = number | string;
+export type VanoPosicionPeticionPosicionM = number | string | null;

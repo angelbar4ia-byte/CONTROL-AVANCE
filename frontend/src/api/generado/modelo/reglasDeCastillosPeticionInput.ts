@@ -12,7 +12,7 @@ export interface ReglasDeCastillosPeticionInput {
   esquinas?: boolean;
   tes?: boolean;
   cruces?: boolean;
-  /** Castillos en las jambas de los vanos (se cablea en la fase 2.3; hoy solo guarda la preferencia). */
+  /** Castillos en las jambas de los vanos (fase 2.3: además, cada vano puede llevarlas por su cuenta o por su tipo). */
   jambas?: boolean;
   /** Separación máxima entre castillos a lo largo del tramo; sin valor, no se reparten. */
   separacion_max_m?: ReglasDeCastillosPeticionInputSeparacionMaxM;

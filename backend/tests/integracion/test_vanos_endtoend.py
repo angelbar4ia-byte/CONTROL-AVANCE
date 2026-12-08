@@ -58,7 +58,7 @@ async def _actividad_con_concepto(escenario: Escenario) -> None:
         await motor.dispose()
 
 
-async def _muro(cliente: httpx.AsyncClient, escenario: Escenario, medida: str, factor: str) -> tuple[str, str]:
+async def _muro(cliente: httpx.AsyncClient, escenario: Escenario, medida: str, factor: str, *, en_la_red: bool = True) -> tuple[str, str]:
     r = await cliente.post(f"/api/v1/obras/{escenario.obra_id}/planos", json={"nombre": "P", "archivo_url": "e2e/p.pdf"})
     plano = r.json()["id"]
     r = await cliente.post(
@@ -67,11 +67,21 @@ async def _muro(cliente: httpx.AsyncClient, escenario: Escenario, medida: str, f
             "version_plano": 1,
             "fuente": "pdf",
             "geometria_wkt": MURO,
+            "grosor_m": "0.15",
+            "alineacion": "centro",
             "enlaces": [{"medida": medida, "factor": factor, "actividad_id": str(escenario.actividad_id)}],
         },
     )
     assert r.status_code == 201, r.text
+    if en_la_red:
+        await _a_la_red(cliente, plano)
     return plano, r.json()["trazo_id"]
+
+
+async def _a_la_red(cliente: httpx.AsyncClient, plano: str) -> None:
+    """Un vano solo se coloca sobre un tramo (fase 2.3): el muro de dos vértices pasa a la red con el mismo trazo, y sin reglas de castillos."""
+    r = await cliente.post(f"/api/v1/planos/{plano}/red-de-muros/adoptar", json={"version_plano": 1})
+    assert r.status_code == 200, r.text
 
 
 def _total(r: httpx.Response) -> Decimal:
@@ -85,7 +95,7 @@ async def test_una_puerta_descuenta_ancho_alto_y_caras_en_m2(escenario: Escenari
     assert _total(r) == (Decimal("52") - Decimal("3.78")).quantize(Decimal("0.0001"))
 
     # Dos piezas idénticas de la ventana: 1.2 × 1.2 × 2 piezas × 2 caras = 5.76.
-    r2 = await control.post(f"/api/v1/trazos/{muro}/vanos", json={**VENTANA, "piezas": 2})
+    r2 = await control.post(f"/api/v1/trazos/{muro}/vanos", json={**VENTANA, "piezas": 2, "posicion_m": "8"})
     assert _total(r2) == (Decimal("52") - Decimal("3.78") - Decimal("5.76")).quantize(Decimal("0.0001"))
 
     vanos = (await control.get(f"/api/v1/trazos/{muro}/vanos")).json()
@@ -100,7 +110,7 @@ async def test_una_puerta_descuenta_ancho_alto_y_caras_en_m2(escenario: Escenari
 
 async def test_en_metros_solo_restan_los_vanos_que_llegan_al_piso(escenario: Escenario, control: httpx.AsyncClient) -> None:
     _, muro = await _muro(control, escenario, "longitud", "1")
-    assert _total(await control.post(f"/api/v1/trazos/{muro}/vanos", json=VENTANA)) == Decimal("10.0000")
+    assert _total(await control.post(f"/api/v1/trazos/{muro}/vanos", json={**VENTANA, "posicion_m": "8"})) == Decimal("10.0000")
     assert _total(await control.post(f"/api/v1/trazos/{muro}/vanos", json=PUERTA)) == Decimal("9.1000")
 
 
@@ -150,7 +160,7 @@ async def test_los_vanos_del_plano_traen_donde_van_y_se_corren_por_el_muro(escen
     assert vanos[al_final]["x"] == pytest.approx(8.0)
 
     # Correrlo no cambia lo que mide el muro.
-    antes = _total(await control.post(f"/api/v1/trazos/{muro}/vanos", json={**PUERTA, "clave": "P-09", "ancho_m": "0.9"}))
+    antes = _total(await control.post(f"/api/v1/trazos/{muro}/vanos", json={**PUERTA, "clave": "P-09", "ancho_m": "0.9", "posicion_m": "1"}))
     assert (await control.patch(f"/api/v1/vanos/{centrada}/posicion", json={"posicion_m": "2.5"})).status_code == 204
     despues = (await control.get(f"/api/v1/planos/{plano}/vanos")).json()
     assert next(v for v in despues if v["id"] == centrada)["x"] == pytest.approx(2.5)
@@ -276,32 +286,11 @@ async def test_la_hoja_de_una_puerta_se_guarda_y_no_cambia_lo_que_descuenta(
     assert (en_plano["bisagra"], en_plano["apertura_grados"]) == (-1, 45)
 
     # Es dibujo: la cantidad del muro no se mueve (otro vano idéntico descuenta lo mismo que el primero).
-    otra_puerta = await control.post(f"/api/v1/trazos/{muro}/vanos", json={**PUERTA, "clave": "P-02"})
+    otra_puerta = await control.post(f"/api/v1/trazos/{muro}/vanos", json={**PUERTA, "clave": "P-02", "posicion_m": "1.5"})
     assert antes - _total(otra_puerta) == Decimal("3.78").quantize(Decimal("0.0001"))
     # Valores fuera de rango o un vano que no existe se rechazan.
     assert (await control.put(ruta, json={"apertura_grados": 200})).status_code == 422
     assert (await control.put(f"/api/v1/vanos/{uuid.uuid4()}/hoja", json={})).status_code == 404
-
-
-async def test_un_vano_sobre_un_area_descuenta_de_su_area_y_se_dibuja_en_su_borde(
-    escenario: Escenario, control: httpx.AsyncClient
-) -> None:
-    plano = (await control.post(f"/api/v1/obras/{escenario.obra_id}/planos", json={"nombre": "P", "archivo_url": "e2e/p.pdf"})).json()["id"]
-    area = (
-        await control.post(
-            f"/api/v1/planos/{plano}/trazos",
-            json={
-                "version_plano": 1, "fuente": "pdf", "geometria_wkt": "POLYGON((0 0, 4 0, 4 3, 0 3, 0 0))",
-                "enlaces": [{"medida": "area", "factor": "1", "actividad_id": str(escenario.actividad_id)}],
-            },
-        )
-    ).json()["trazo_id"]
-    r = await control.post(f"/api/v1/trazos/{area}/vanos", json={**PUERTA, "posicion_m": 2, "lado_muro": 1})
-    assert r.status_code == 201, r.text
-    assert _total(r) == (Decimal("12") - Decimal("1.89")).quantize(Decimal("0.0001"))  # 12 m² − 0.9 × 2.1
-    en_plano = (await control.get(f"/api/v1/planos/{plano}/vanos")).json()
-    assert len(en_plano) == 1 and en_plano[0]["lado_muro"] == 1 and en_plano[0]["trazo_id"] == area
-    assert en_plano[0]["y"] == pytest.approx(0)  # a 2 m del inicio, sobre el borde de abajo del área
 
 
 async def test_el_catalogo_de_versiones_nace_con_las_de_partida_y_se_edita_sin_tocar_los_vanos_puestos(
@@ -475,7 +464,8 @@ async def test_un_castillo_solo_entra_en_un_muro_con_cadena_y_resta_de_los_m2(
     escenario: Escenario, control: httpx.AsyncClient
 ) -> None:
     """D-645 (0126): los castillos de un muro «con cadena» restan ancho × altura del muro × caras de los m², y su ancho del largo."""
-    _, muro = await _muro(control, escenario, "longitud", "5.2")  # 10 m × 2.6 m × 2 caras = 52 m² (el factor lo trajo el trazo)
+    # El castillo como vano sigue siendo del muro suelto (el tramo de la red lleva los suyos por la tabla de castillos).
+    _, muro = await _muro(control, escenario, "longitud", "5.2", en_la_red=False)  # 10 m × 2.6 m × 2 caras = 52 m² (el factor lo trajo el trazo)
     castillo = {"clave": "K-01", "tipo": "castillo", "ancho_m": "0.15", "alto_m": "1", "posicion_m": "3"}
 
     # Sin clasificar, o confinado o tabique, no se colocan castillos: el muro debe ser «con cadena».
@@ -483,7 +473,7 @@ async def test_un_castillo_solo_entra_en_un_muro_con_cadena_y_resta_de_los_m2(
     for tipo in ("confinado", "tabique"):
         await control.put(f"/api/v1/trazos/{muro}/muro/clasificacion", json={"tipo": tipo})
         r = await control.post(f"/api/v1/trazos/{muro}/vanos", json=castillo)
-        assert r.status_code == 422 and "con cadena" in r.text
+        assert r.status_code == 422 and "con cadena" in r.text, r.text
 
     # Con cadena: el castillo sube lo alto del muro (la altura estándar de la obra, 3.00 m de partida, no el 1 m que traía) y
     # resta 0.15 × 3 × 2 caras = 0.9 m².

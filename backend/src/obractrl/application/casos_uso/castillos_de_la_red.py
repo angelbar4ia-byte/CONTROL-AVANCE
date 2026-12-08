@@ -189,6 +189,16 @@ class GestionarCastillosDeLaRed:
             raise ErrorDeCastillo(f"El elemento {ref} no es un castillo.")
         return str(elemento["clave"]), ancho_del_elemento(elemento)
 
+    async def _exigir_fuera_de_los_vanos(self, tramo_id: UUID, distancia_m: Decimal, ancho_m: Decimal, *, que: str) -> None:
+        """Un castillo (o el nodo de un corte) no cae sobre un vano del tramo (fase 2.3): ahí no hay muro. El mensaje dice cuál vano es."""
+        for v in await self._red.vanos_del_tramo(tramo_id):
+            if v.get("tipo") == "castillo" or v.get("posicion_m") is None:
+                continue
+            mitad = Decimal(str(v["ancho_m"])) / 2
+            centro = Decimal(str(v["posicion_m"]))
+            if distancia_m - ancho_m / 2 < centro + mitad - Decimal("0.0005") and distancia_m + ancho_m / 2 > centro - mitad + Decimal("0.0005"):
+                raise ErrorDeCastillo(f"{que} cae sobre el vano {v['clave']} (de {centro - mitad:.2f} a {centro + mitad:.2f} m del nodo inicial): córrelo o mueve el vano.")
+
     async def colocar(
         self, plano_id: UUID, version_plano: int, *, nodo_id: UUID | None, tramo_id: UUID | None, distancia_m: Decimal | None, elemento_ref: str | None,
         partir: bool, rol: Rol, usuario_id: UUID, detectada_en: datetime,
@@ -213,6 +223,7 @@ class GestionarCastillosDeLaRed:
             largo = Decimal(str(dominio.largo_m(dominio.tramos[str(tramo_id)], self._escala(plano))))
             if distancia_m < 0 or distancia_m > largo:
                 raise ErrorDeCastillo(f"La distancia debe estar entre 0 y {largo:.3f} m (el largo del tramo).")
+            await self._exigir_fuera_de_los_vanos(tramo_id, distancia_m, ancho, que="El castillo" if not partir else "El corte")
             propios = [t for t in tramos if str(t["trazo_id"]) == str(tramo_id)]
         self._exigir_que_toca(propios, rol, usuario_id)
         if partir:
@@ -267,6 +278,7 @@ class GestionarCastillosDeLaRed:
             assert distancia_m is not None
             if distancia_m < 0 or distancia_m > largo:
                 raise ErrorDeCastillo(f"La distancia debe estar entre 0 y {largo:.3f} m (el largo del tramo).")
+            await self._exigir_fuera_de_los_vanos(tramo_id, distancia_m, Decimal(str(c.get("ancho_m") or "0.15")), que="El castillo")
         await self._exigir_sus_tramos(c, dominio, tramos, rol, usuario_id)
         async with self._uow:
             await self._castillos.poner_donde(

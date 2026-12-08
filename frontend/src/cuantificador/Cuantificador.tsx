@@ -81,7 +81,7 @@ import {
 } from '@/api/generado/enlaces-de-hoja/enlaces-de-hoja';
 import { useListarObrasApiV1ObrasGet } from '@/api/generado/obras/obras';
 import { useTrabajosDeObraApiV1ObrasObraIdTrabajosGet } from '@/api/generado/torre/torre';
-import { useListarCuadrillasApiV1CuadrillasGet } from '@/api/generado/catalogos/catalogos';
+import { useListarConceptosApiV1ConceptosGet, useListarCuadrillasApiV1CuadrillasGet } from '@/api/generado/catalogos/catalogos';
 import {
   useAceptarPropuestasApiV1PlanosPlanoIdPropuestasAceptarPost,
   useRechazarPropuestasApiV1PlanosPlanoIdPropuestasRechazarPost,
@@ -1002,7 +1002,7 @@ export function EspacioDeTrazo({
   const trazarDivisoria = useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost<ErrorApi>();
   // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Solo se pide con la herramienta «Trazar muro».
   const redDeMuros = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && herramienta === 'muro' },
+    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'vano') },
   });
   const nodosDeLaRed = useMemo(() => redDeMuros.data?.nodos ?? [], [redDeMuros.data]);
   const tramosDeLaRed = useMemo(() => redDeMuros.data?.tramos ?? [], [redDeMuros.data]);
@@ -1602,8 +1602,14 @@ export function EspacioDeTrazo({
   /** Un clic con la herramienta Vano: lo pone en el muro, línea o área bajo el clic, con el ancla y la versión elegidas. */
   async function colocarVanoEn(p: Punto, tolerancia: number) {
     const objetivo = objetivoDeVano(p, tolerancia);
+    const o0 = opcionesVano;
     if (objetivo === null) {
-      setAviso('Haz clic sobre un muro, una línea o un área: ahí se coloca el vano.');
+      setAviso('Haz clic sobre un tramo de muro: ahí se coloca el vano.');
+      return;
+    }
+    // Fase 2.3: un vano solo se coloca sobre un tramo de la red de muros (el castillo sembrado a mano sigue siendo del muro suelto).
+    if (o0.tipo !== 'castillo' && (objetivo.esArea || !tramosDeLaRed.some((t) => t.trazo_id === objetivo.trazoId))) {
+      setAviso('Un vano solo se coloca sobre un tramo de muro de la red: traza el muro con «Trazar muro» (o adóptalo a la red) y ponle el vano.');
       return;
     }
     const k = escalaDelPlano !== null && escalaDelPlano > 0 ? escalaDelPlano : 1;
@@ -1612,7 +1618,7 @@ export function EspacioDeTrazo({
     const o = opcionesVano;
     const total = (vanoPorLinea: number, nuevo: number) =>
       (vanosConsulta.data ?? []).filter((v) => v.trazo_id === trazoId).reduce((t, v) => t + Number(v.ancho_m) * Number(v.alto_m) * v.piezas, 0) + nuevo + vanoPorLinea;
-    let datos: { clave: string; ancho: number; alto: number; antepecho: number; piezas: number; centro: number; lado: number };
+    let datos: { clave: string; ancho: number; alto: number; antepecho: number; piezas: number; centro: number; lado: number; versionId: string | null };
     if (o.modo === 'punto') {
       const version = versionDelVano(versionesDeVano.data ?? [], o);
       if (!version) {
@@ -1640,6 +1646,7 @@ export function EspacioDeTrazo({
         piezas: o.piezas,
         centro,
         lado: { i: 1, c: 0, d: -1 }[o.ancla.v],
+        versionId: version.id,
       };
     } else {
       if (!(o.alturaLinea > 0)) {
@@ -1663,6 +1670,7 @@ export function EspacioDeTrazo({
         piezas: 1,
         centro,
         lado: 0,
+        versionId: null,
       };
     }
     try {
@@ -1677,6 +1685,8 @@ export function EspacioDeTrazo({
           piezas: datos.piezas,
           posicion_m: datos.centro * k,
           lado_muro: datos.lado as -1 | 0 | 1,
+          // De su tipo salen el concepto por pieza y las jambas (fase 2.3).
+          version_id: datos.versionId,
           // Un castillo a mano elige su K del catálogo (cada uno de su tipo); sin elegir, el de la plantilla del muro.
           elemento_ref: o.tipo === 'castillo' && o.elementoRef ? o.elementoRef : null,
         },
@@ -1700,6 +1710,7 @@ export function EspacioDeTrazo({
     vanos: vanosConsulta.data ?? [],
   });
   const vanoElegido = (vanosConsulta.data ?? []).find((v) => v.id === vanoElegidoId) ?? null;
+  const conceptosDeCatalogo = useListarConceptosApiV1ConceptosGet(undefined, { query: { enabled: vanoElegido !== null, staleTime: 60_000 } });
   const murosDelVano = useVerMuroApiV1TrazosTrazoIdMuroGet(vanoElegido?.trazo_id ?? '', {
     query: { enabled: vanoElegido !== null, retry: false },
   });
@@ -2776,6 +2787,10 @@ export function EspacioDeTrazo({
             puedeEditar
             onPiezas={(n) => void accionesDeVano.cambiarPiezas(vanoElegido, n)}
             onHoja={(cambio) => void accionesDeVano.cambiarHoja(vanoElegido, cambio)}
+            conceptos={(conceptosDeCatalogo.data ?? []).map((c) => ({ id: c.id, clave: c.clave, descripcion: c.descripcion }))}
+            onConcepto={(c) => void accionesDeVano.cambiarConcepto(vanoElegido, c)}
+            onJambas={(j) => void accionesDeVano.cambiarJambas(vanoElegido, j)}
+            onDistanciaAlNodo={(d, desde) => void accionesDeVano.moverAlNodo(vanoElegido, d, desde)}
             onIrAlTrazo={() => irAlTrazoDelVano(vanoElegido.trazo_id)}
             onQuitar={() => {
               setVanoElegidoId(null);

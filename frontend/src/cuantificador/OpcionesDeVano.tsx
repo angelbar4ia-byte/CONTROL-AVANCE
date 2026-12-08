@@ -2,7 +2,8 @@
  * «Cómo se coloca» el vano (cerebro D-635): por **punto** (un clic y cae donde dice la rejilla de nueve puntos) o por
  * **línea** (dos clics y una altura); el **tipo** (puerta, ventana, cancel, arco, paso) y su **versión** del catálogo
  * (P-01 0.9 × 2.1…), que se edita y se guarda al escribir —cambia el catálogo para todas las obras; los vanos ya puestos
- * conservan sus medidas—. Se coloca sobre cualquier muro, línea o área, sin elegirlo antes.
+ * conservan sus medidas—. Se coloca solo sobre un tramo de muro de la red (fase 2.3). Cada tipo trae su concepto por pieza (puerta o ventana: se cuenta en piezas) y puede pedir
+ * castillos en sus jambas; un vano concreto puede cambiar ambos desde su panel.
  */
 
 import { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ import type { ErrorApi } from '@/api/cliente';
 import {
   getListarVersionesApiV1VanosVersionGetQueryKey,
   useCambiarVersionApiV1VanosVersionVersionIdPatch,
+  useProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost,
   useCrearVersionApiV1VanosVersionPost,
   useListarVersionesApiV1VanosVersionGet,
   useQuitarVersionApiV1VanosVersionVersionIdDelete,
@@ -95,6 +97,7 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
   const crear = useCrearVersionApiV1VanosVersionPost<ErrorApi>();
   const cambiar = useCambiarVersionApiV1VanosVersionVersionIdPatch<ErrorApi>();
   const quitar = useQuitarVersionApiV1VanosVersionVersionIdDelete<ErrorApi>();
+  const proponer = useProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost<ErrorApi>();
   const versiones = lista.data ?? [];
   const delTipo = versiones.filter((v) => v.tipo === opciones.tipo);
   const version = versionDelVano(versiones, opciones);
@@ -143,6 +146,30 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
     } catch (err) {
       onError(err instanceof Error ? err.message : 'No se pudo guardar la versión.');
       recargar();
+    }
+  }
+
+  async function pedirJambas(pide: boolean) {
+    if (!version || !puedeDefinir) return;
+    try {
+      await cambiar.mutateAsync({ versionId: version.id, data: { jambas: pide } });
+      recargar();
+      void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/castillos') });
+      onAviso(pide ? `Los vanos ${version.clave} llevan castillos en las jambas.` : `Los vanos ${version.clave} ya no piden castillos en las jambas.`);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'No se pudo guardar las jambas.');
+      recargar();
+    }
+  }
+
+  async function proponerConcepto() {
+    if (!version) return;
+    try {
+      const r = await proponer.mutateAsync({ versionId: version.id });
+      recargar();
+      onAviso(`Concepto ${r.propuesta_clave} propuesto: queda pendiente en la bandeja de Control de obra, que le da su clave. Mientras no se autorice, ${version.clave} no suma piezas.`);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'No se pudo proponer el concepto.');
     }
   }
 
@@ -267,6 +294,29 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
               </button>
             )}
           </div>
+          {opciones.tipo !== 'castillo' && version && (
+            <div className="col gap-4" data-testid="concepto-del-tipo">
+              <div className="text-xs text-mute">
+                Concepto por pieza:{' '}
+                {version.concepto_clave ? (
+                  <span className="mono">{version.concepto_clave}</span>
+                ) : version.propuesta_clave ? (
+                  <span>propuesto ({version.propuesta_clave}), {version.propuesta_estado ?? 'pendiente'}</span>
+                ) : (
+                  <span>ninguno: no suma piezas</span>
+                )}
+              </div>
+              {!version.concepto_clave && !version.propuesta_clave && puedeDefinir && (
+                <button type="button" className="btn btn--sm" disabled={proponer.isPending} onClick={() => void proponerConcepto()}>
+                  Proponer concepto (bandeja)
+                </button>
+              )}
+              <label className="text-xs row" style={{ gap: 6, alignItems: 'center' }} title="Pone un castillo a cada lado del vano, con la regla de colocación de la hoja">
+                <input type="checkbox" aria-label="Castillos en las jambas de este tipo" checked={version.jambas === true} disabled={!puedeDefinir} onChange={(e) => void pedirJambas(e.target.checked)} />
+                Castillos en las jambas
+              </label>
+            </div>
+          )}
           <div className="text-xs text-mute">Versión · se guarda al escribir</div>
           <div className="row" style={{ gap: 6 }}>
             <label className="text-xs">
@@ -342,7 +392,7 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
         className="text-xs text-mute"
         title={`Descuenta ancho × alto de cada cara. ${TIPOS_DE_VANO[opciones.tipo].llegaAlPiso ? 'Parte del piso: también resta del largo.' : 'Se mide del antepecho hasta antepecho + alto; no resta del largo.'} Editar la versión cambia el catálogo; los vanos ya puestos conservan sus medidas.`}
       >
-        {!hayObjetivo ? 'Elige un muro, línea o área.' : opciones.modo === 'punto' ? 'Clic en el plano para colocar.' : 'Fija la altura y marca inicio y fin con 2 clics.'}
+        {!hayObjetivo ? 'Traza un muro con «Trazar muro»: el vano se coloca sobre un tramo.' : opciones.modo === 'punto' ? 'Clic en el plano para colocar.' : 'Fija la altura y marca inicio y fin con 2 clics.'}
       </div>
     </section>
   );

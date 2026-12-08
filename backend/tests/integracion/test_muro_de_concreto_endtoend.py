@@ -21,6 +21,7 @@ from tests.integracion.conftest import (
     nivel_de_la_hoja,
     quitar_escala,
 )
+from tests.integracion.red_de_prueba import tramo
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -107,7 +108,7 @@ async def test_el_muro_toma_largo_y_altura_de_la_linea_su_espesor_y_su_parrilla_
 async def test_la_altura_sigue_la_cadena_de_los_muros_y_los_vanos_restan_menos_el_castillo(control: httpx.AsyncClient, escenario: Escenario) -> None:
     plano, z = await _zona(control, escenario)
     await _calibrar(control, plano)
-    linea = await _trazo(control, plano, "LINESTRING(0 0, 4 0)")
+    linea = await tramo(control, plano, (0, 0), (4, 0))  # el vano solo se coloca sobre un tramo de la red (fase 2.3)
     assert (await control.post(_muros(z["id"]), json={"trazo_id": linea})).status_code == 201
     [m] = (await _calculo(control, z["id"]))["muros"]
     assert m["calculo"]["area_bruta_m2"] == pytest.approx(12.0) and m["origen_de_altura"][0]["origen_de_altura"] == "herramienta"
@@ -118,12 +119,16 @@ async def test_la_altura_sigue_la_cadena_de_los_muros_y_los_vanos_restan_menos_e
     # Un vano resta (1.00 × 2.00 = 2 m²); un castillo no.
     vano = await control.post(f"{API}/trazos/{linea}/vanos", json={"clave": "P-1", "tipo": "puerta", "ancho_m": "1", "alto_m": "2", "posicion_m": "1"})
     assert vano.status_code == 201, vano.text
-    await control.put(f"{API}/trazos/{linea}/muro/clasificacion", json={"tipo": "con_cadena"})
-    castillo = await control.post(f"{API}/trazos/{linea}/vanos", json={"clave": "K-01", "tipo": "castillo", "ancho_m": "0.15", "alto_m": "1", "posicion_m": "3"})
-    assert castillo.status_code == 201, castillo.text
     [m] = (await _calculo(control, z["id"]))["muros"]
     assert m["calculo"]["vanos_m2"] == pytest.approx(2.0) and m["calculo"]["area_neta_m2"] == pytest.approx(8.0)
     assert m["calculo"]["volumen_m3"] == pytest.approx(8.0 * 0.12)
+    # Un castillo sembrado como vano (en un muro suelto con cadena) no resta como vano.
+    suelto = await _trazo(control, plano, "LINESTRING(0 6, 4 6)")
+    assert (await control.post(_muros(z["id"]), json={"trazo_id": suelto})).status_code == 201
+    await control.put(f"{API}/trazos/{suelto}/muro/clasificacion", json={"tipo": "con_cadena"})
+    castillo = await control.post(f"{API}/trazos/{suelto}/vanos", json={"clave": "K-01", "tipo": "castillo", "ancho_m": "0.15", "alto_m": "1", "posicion_m": "3"})
+    assert castillo.status_code == 201, castillo.text
+    assert sorted(m["calculo"]["vanos_m2"] for m in (await _calculo(control, z["id"]))["muros"]) == pytest.approx([0.0, 2.0])
 
 
 async def test_lo_que_no_vale_se_rechaza_una_linea_mide_un_solo_muro_y_solo_control_de_obra_escribe(

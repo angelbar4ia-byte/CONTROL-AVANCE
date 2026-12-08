@@ -6,6 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VersionDeVanoRespuestaTipo } from "./versionDeVanoRespuestaTipo";
+import type { VersionDeVanoRespuestaConceptoId } from "./versionDeVanoRespuestaConceptoId";
+import type { VersionDeVanoRespuestaConceptoClave } from "./versionDeVanoRespuestaConceptoClave";
+import type { VersionDeVanoRespuestaConceptoDescripcion } from "./versionDeVanoRespuestaConceptoDescripcion";
+import type { VersionDeVanoRespuestaConceptoUnidad } from "./versionDeVanoRespuestaConceptoUnidad";
+import type { VersionDeVanoRespuestaPropuestaClave } from "./versionDeVanoRespuestaPropuestaClave";
+import type { VersionDeVanoRespuestaPropuestaEstado } from "./versionDeVanoRespuestaPropuestaEstado";
 
 export interface VersionDeVanoRespuesta {
   id: string;
@@ -17,4 +23,14 @@ export interface VersionDeVanoRespuesta {
   alto_m: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   antepecho_m: string;
+  /** Si los vanos de este tipo llevan castillos a los lados (por la regla de colocación de la hoja). */
+  jambas?: boolean;
+  /** El concepto por pieza del tipo (carpintería o cancelería). Sin él, el vano no suma ninguna pieza. */
+  concepto_id?: VersionDeVanoRespuestaConceptoId;
+  concepto_clave?: VersionDeVanoRespuestaConceptoClave;
+  concepto_descripcion?: VersionDeVanoRespuestaConceptoDescripcion;
+  concepto_unidad?: VersionDeVanoRespuestaConceptoUnidad;
+  /** La clave provisional del concepto nuevo propuesto por la bandeja de Control de obra para este tipo. */
+  propuesta_clave?: VersionDeVanoRespuestaPropuestaClave;
+  propuesta_estado?: VersionDeVanoRespuestaPropuestaEstado;
 }

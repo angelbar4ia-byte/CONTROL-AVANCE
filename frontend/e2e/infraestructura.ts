@@ -253,6 +253,15 @@ export async function darNivelAlPlano(request: APIRequestContext, planoId: strin
   await llamarApi(request, 'control', 'PUT', `/planos/${planoId}/nivel`, { nivel_de_obra_id: nivel.id });
 }
 
+/**
+ * Fase 2.3: un vano solo se coloca sobre un tramo de la red de muros. Los muros de dos vértices con grosor que un spec traza sueltos pasan a la red con el mismo trazo
+ * (el mismo id) antes de ponerles vanos. Los de más de dos vértices o con castillos sembrados a mano se quedan como muro suelto.
+ */
+export async function adoptarALaRed(request: APIRequestContext, planoId: string, versionPlano = 1): Promise<void> {
+  const r = await solicitarApi(request, 'control', 'POST', `/planos/${planoId}/red-de-muros/adoptar`, { version_plano: versionPlano });
+  expect(r.ok(), `adoptar a la red el plano ${planoId}: ${r.status()} ${await r.text()}`).toBeTruthy();
+}
+
 /** Calibra un plano 1:1: dos puntos a una unidad de plano de distancia valen un metro. */
 export async function calibrarUnoAUno(request: APIRequestContext, planoId: string): Promise<void> {
   const r = await solicitarApi(request, 'control', 'PUT', `/planos/${planoId}/escala`, { punto_a: [0, 0], punto_b: [1, 0], distancia_m: '1' });
@@ -425,13 +434,14 @@ export async function cajaEstable(
  *   19.0 zz-espacios-prototipo (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(19.0)`) ·
  *   20.0 zz-bastones-traslape (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(20.0)`) ·
  *   21.0 zz-artefacto-sillar (el castillo de la plantilla confinada de cantera, `altoPropio(21)`) ·
- *   23.0 zz-muro-concreto (el castillo que no resta, `altoPropio(23.0)`; 22.0 es de la propuesta automática de escala) ·
+ *   23.0 zz-muro-concreto (reservado: ya no siembra su castillo como vano, fase 2.3; si coloca uno lo hace con `altoPropio(23.0)`; 22.0 es de la propuesta automática de escala) ·
  *   23.1 zz-zapata-corrida (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(23.1)`) ·
  *   24.0 zz-hidrosanitaria (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(24.0)`) ·
  *   25.0 zz-muro-confinado (reservado: el spec usa los K-1…K-8 de la semilla del confinado, de alto estándar 3.00 m; si crea castillos propios lo hace con `altoPropio(25.0)`) ·
  *   26.0 zz-instalacion-gas (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(26.0)`) ·
  *   27.0 zz-instalacion-electrica (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(27.0)`) ·
- *   28.0 zz-castillos-de-la-red (el castillo de las reglas de su hoja, `altoPropio(28)`).
+ *   28.0 zz-castillos-de-la-red (el castillo de las reglas de su hoja, `altoPropio(28)`) ·
+ *   29.0 zz-vano-sobre-tramo (el castillo de las reglas de su hoja, para las jambas, `altoPropio(29)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */
