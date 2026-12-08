@@ -260,6 +260,16 @@ export async function darNivelAlPlano(request: APIRequestContext, planoId: strin
 export async function adoptarALaRed(request: APIRequestContext, planoId: string, versionPlano = 1): Promise<void> {
   const r = await solicitarApi(request, 'control', 'POST', `/planos/${planoId}/red-de-muros/adoptar`, { version_plano: versionPlano });
   expect(r.ok(), `adoptar a la red el plano ${planoId}: ${r.status()} ${await r.text()}`).toBeTruthy();
+  // Las reglas de castillos de la hoja nacen activas si la organización ya tiene un castillo en su biblioteca (fase 2.2), y sus castillos de extremo restan ancho del largo
+  // medido. Estos specs prueban lo que miden los muros y sus vanos, no los castillos: se apagan las reglas de nodo (otros specs crean castillos en la misma organización).
+  const elementos = await solicitarApi(request, 'control', 'GET', '/elementos-parametricos');
+  const castillo = ((await elementos.json()) as { clave: string; tipo: string }[]).find((e) => e.tipo === 'castillo');
+  if (castillo) {
+    const reglas = await solicitarApi(request, 'control', 'PUT', `/planos/${planoId}/castillos/reglas?version_plano=${versionPlano}`, {
+      extremos: false, esquinas: false, tes: false, cruces: false, jambas: false, elemento_ref: castillo.clave,
+    });
+    expect(reglas.ok(), `apagar las reglas de castillos del plano ${planoId}: ${reglas.status()} ${await reglas.text()}`).toBeTruthy();
+  }
 }
 
 /** Calibra un plano 1:1: dos puntos a una unidad de plano de distancia valen un metro. */
