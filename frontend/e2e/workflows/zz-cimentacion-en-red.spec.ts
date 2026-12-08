@@ -94,7 +94,7 @@ test.describe('Cuantificador · cimentación en red', () => {
     // El segundo tramo pasa a cadena de desplante aparente: BAP-03010 (BAP-01100 si no lo es).
     await panel.getByLabel('Tipo del tramo 2').selectOption('cadena_desplante');
     await expect.poll(async () => (await ver()).tramos.find((t) => t.tipo === 'cadena_desplante')?.concepto?.clave).toBe('BAP-01100');
-    await panel.getByTestId('cimentacion-aparente').check();
+    await panel.getByTestId('cimentacion-aparente').click();
     await expect.poll(async () => (await ver()).tramos.find((t) => t.tipo === 'cadena_desplante')?.concepto?.clave).toBe('BAP-03010');
 
     // La hoja de planta baja no cambió y no es de cimentación: conserva «Trazar muro».
