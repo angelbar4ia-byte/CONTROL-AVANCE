@@ -27,6 +27,7 @@ import type {
 
 import type {
   ConceptoProgramadoRespuesta,
+  ConceptosInicialesRespuesta,
   HTTPValidationError,
   ListarVersionesApiV1VanosVersionGetParams,
   VersionCambioPeticion,
@@ -777,6 +778,122 @@ export const useProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConcept
   > => {
     const mutationOptions =
       getProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Fase 2.6. Propone, sin precio ni destajo y con clave provisional, un concepto POR PIEZA (pza) por cada tipo y medida del catálogo de ventanas, ventanales, canceles de acceso,
+canceles de baño y domos, y una matriz de subcontrato POR M² por cada tipo de pieza. Control de obra los autoriza con su clave definitiva (aquí no se inventa ninguna). Es idempotente:
+lo que ya tiene concepto o propuesta no se repite.
+ * @summary Proponer por la bandeja de conceptos nuevos el juego inicial de ventanas, ventanales, canceles y domos
+ */
+export const proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost =
+  (options?: SecondParameter<typeof peticion>, signal?: AbortSignal) => {
+    return peticion<ConceptosInicialesRespuesta>(
+      {
+        url: `/api/v1/vanos-version/proponer-conceptos`,
+        method: "POST",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getProponerConceptosInicialesApiV1VanosVersionProponerConceptosPostMutationOptions =
+  <TError = unknown, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost
+        >
+      >,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost
+      >
+    >,
+    TError,
+    void,
+    TContext
+  > => {
+    const mutationKey = [
+      "proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost
+        >
+      >,
+      void
+    > = () => {
+      return proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost(
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ProponerConceptosInicialesApiV1VanosVersionProponerConceptosPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost
+      >
+    >
+  >;
+
+export type ProponerConceptosInicialesApiV1VanosVersionProponerConceptosPostMutationError =
+  unknown;
+
+/**
+ * @summary Proponer por la bandeja de conceptos nuevos el juego inicial de ventanas, ventanales, canceles y domos
+ */
+export const useProponerConceptosInicialesApiV1VanosVersionProponerConceptosPost =
+  <TError = unknown, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost
+          >
+        >,
+        TError,
+        void,
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof proponerConceptosInicialesApiV1VanosVersionProponerConceptosPost
+      >
+    >,
+    TError,
+    void,
+    TContext
+  > => {
+    const mutationOptions =
+      getProponerConceptosInicialesApiV1VanosVersionProponerConceptosPostMutationOptions(
         options,
       );
 

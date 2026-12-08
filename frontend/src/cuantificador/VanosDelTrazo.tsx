@@ -19,7 +19,7 @@ import { useListarElementosParametricosApiV1ElementosParametricosGet } from '@/a
 import { queryClient } from '@/app/queryClient';
 
 import { CARAS_POR_DEFECTO } from './trazoPeticion';
-import { TIPOS_DE_VANO, claveSiguiente, descuentoDelVano, type DatosDeVano, type TipoDeVano } from './vanos';
+import { TIPOS_DE_VANO, claveSiguiente, descuentoDelVano, llevaAntepecho, type DatosDeVano, type TipoDeVano } from './vanos';
 
 interface Props {
   readonly trazoId: string;
@@ -180,7 +180,7 @@ export function VanosDelTrazo({ trazoId, puedeEditar, onColocarEnPlano, onCambio
           </select>
           <input aria-label="Ancho del vano (m)" inputMode="decimal" style={{ width: 48 }} value={ancho} onChange={(e) => setAncho(e.target.value)} />
           <input aria-label="Alto del vano (m)" inputMode="decimal" style={{ width: 48 }} value={alto} onChange={(e) => setAlto(e.target.value)} />
-          {tipo === 'ventana' && (
+          {llevaAntepecho(tipo) && (
             <input aria-label="Del piso a la ventana (m)" inputMode="decimal" style={{ width: 48 }} value={antepecho} onChange={(e) => setAntepecho(e.target.value)} />
           )}
           {tipo === 'castillo' && (

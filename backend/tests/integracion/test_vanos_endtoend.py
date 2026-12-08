@@ -300,7 +300,7 @@ async def test_el_catalogo_de_versiones_nace_con_las_de_partida_y_se_edita_sin_t
     assert {v["clave"] for v in lista} >= {"P-01", "P-02", "P-03", "V-01", "C-01", "A-01", "PS-01"}
     p01 = next(v for v in lista if v["clave"] == "P-01")
     assert (Decimal(str(p01["ancho_m"])), Decimal(str(p01["alto_m"]))) == (Decimal("0.9"), Decimal("2.1"))
-    assert [v["clave"] for v in (await control.get("/api/v1/vanos-version", params={"tipo": "ventana"})).json()] == ["V-01", "V-02"]
+    assert [v["clave"] for v in (await control.get("/api/v1/vanos-version", params={"tipo": "ventana"})).json()] == ["V-01", "V-02", "V-03"]  # V-03 la agrega la fase 2.6
 
     # «+ Nueva» copia las medidas de la elegida y toma la clave que sigue.
     r = await control.post("/api/v1/vanos-version", json={"tipo": "puerta", "copiar_de": p01["id"]})

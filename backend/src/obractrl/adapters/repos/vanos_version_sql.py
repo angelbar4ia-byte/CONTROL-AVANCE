@@ -9,9 +9,15 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.domain.cuantificacion.carpinteria import (
+    TIPOS_DE_PIEZA,
+    versiones_de_partida,
+)
+
 __all__ = ["CONCEPTO_DE_PARTIDA", "PREFIJO_DEL_TIPO", "VERSIONES_DE_PARTIDA", "RepositorioVanosVersionSQL"]
 
-PREFIJO_DEL_TIPO = {"puerta": "P", "ventana": "V", "cancel": "C", "arco": "A", "paso": "PS", "castillo": "K"}
+PREFIJO_DEL_TIPO = {"puerta": "P", "ventana": "V", "cancel": "C", "arco": "A", "paso": "PS", "castillo": "K"} | {t: p.prefijo for t, p in TIPOS_DE_PIEZA.items() if t != "ventana"}
+"""El prefijo de la clave de cada tipo de catálogo: P-01, V-01, C-01…; y, desde la 2.6, VT-01 (ventanal), CA-01 (cancel de acceso), CB-01 (cancel de baño) y D-01 (domo)."""
 
 # Las versiones con que nace el catálogo de una organización (las del mockup).
 VERSIONES_DE_PARTIDA: tuple[tuple[str, str, str, str, str], ...] = (
@@ -24,6 +30,8 @@ VERSIONES_DE_PARTIDA: tuple[tuple[str, str, str, str, str], ...] = (
     ("arco", "A-01", "1", "2.1", "0"),
     ("paso", "PS-01", "0.9", "2.1", "0"),
     ("castillo", "K-01", "0.15", "3", "0"),  # alto = altura_estandar (3.00 m); un castillo sube lo alto del muro al colocarse
+    # Fase 2.6: ventanas, ventanales y canceles de fachada, canceles de acceso corredizos, canceles de baño y domos (el «alto» del domo es su largo en planta).
+    *((v.tipo, v.clave, v.ancho_m, v.alto_m, v.antepecho_m) for v in versiones_de_partida()),
 )
 
 CONCEPTO_DE_PARTIDA = {"P-01": "CAR-02010", "P-02": "CAR-02010", "P-03": "CAR-02020"}
@@ -32,11 +40,15 @@ CONCEPTO_DE_PARTIDA = {"P-01": "CAR-02010", "P-02": "CAR-02010", "P-03": "CAR-02
 
 # El tipo con su concepto por pieza: el que se le puso o, si propuso uno nuevo por la bandeja y ya se autorizó, el que se dio de alta.
 _SELECT = """
-    select vv.id, vv.tipo, vv.clave, vv.ancho_m, vv.alto_m, vv.antepecho_m, vv.jambas, vv.propuesta_clave,
+    select vv.id, vv.tipo, vv.clave, vv.ancho_m, vv.alto_m, vv.antepecho_m, vv.jambas, vv.propuesta_clave, vv.propuesta_subcontrato_clave,
            cc.id as concepto_id, cc.clave as concepto_clave, cc.descripcion as concepto_descripcion, uc.clave as concepto_unidad,
            (select p.estado from propuesta_de_estructura p
              where vv.propuesta_clave is not null and p.org_id = vv.org_id and upper(p.concepto_clave) = upper(vv.propuesta_clave) and p.clase = 'concepto_nuevo'
-             order by (p.estado = 'autorizada') desc, p.propuesto_en desc limit 1) as propuesta_estado
+             order by (p.estado = 'autorizada') desc, p.propuesto_en desc limit 1) as propuesta_estado,
+           cs.id as concepto_subcontrato_id, cs.clave as subcontrato_clave, cs.descripcion as subcontrato_descripcion, us.clave as subcontrato_unidad,
+           (select p.estado from propuesta_de_estructura p
+             where vv.propuesta_subcontrato_clave is not null and p.org_id = vv.org_id and upper(p.concepto_clave) = upper(vv.propuesta_subcontrato_clave) and p.clase = 'concepto_nuevo'
+             order by (p.estado = 'autorizada') desc, p.propuesto_en desc limit 1) as propuesta_subcontrato_estado
       from vano_version vv
       left join lateral (
         select p.concepto_id from propuesta_de_estructura p
@@ -46,6 +58,14 @@ _SELECT = """
       ) ap on true
       left join concepto cc on cc.id = coalesce(vv.concepto_id, ap.concepto_id)
       left join unidad uc on uc.id = cc.unidad_id
+      left join lateral (
+        select p.concepto_id from propuesta_de_estructura p
+         where vv.propuesta_subcontrato_clave is not null and p.org_id = vv.org_id and upper(p.concepto_clave) = upper(vv.propuesta_subcontrato_clave)
+           and p.clase = 'concepto_nuevo' and p.estado = 'autorizada' and p.concepto_id is not null
+         limit 1
+      ) aps on true
+      left join concepto cs on cs.id = coalesce(vv.concepto_subcontrato_id, aps.concepto_id)
+      left join unidad us on us.id = cs.unidad_id
 """
 
 
@@ -102,16 +122,18 @@ class RepositorioVanosVersionSQL:
     async def crear(
         self, *, tipo: str, clave: str, ancho_m: Decimal, alto_m: Decimal, antepecho_m: Decimal, autor_id: UUID,
         concepto_id: UUID | None = None, jambas: bool = False, propuesta_clave: str | None = None,
+        concepto_subcontrato_id: UUID | None = None, propuesta_subcontrato_clave: str | None = None,
     ) -> UUID:
         return (
             await self._sesion.execute(
                 text(
-                    "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, jambas, propuesta_clave) "
-                    "values (cast(current_setting('app.org_id') as uuid), :tipo, :clave, :a, :h, :s, :autor, cast(:concepto as uuid), :jambas, :propuesta) returning id"
+                    "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, jambas, propuesta_clave, concepto_subcontrato_id, propuesta_subcontrato_clave) "
+                    "values (cast(current_setting('app.org_id') as uuid), :tipo, :clave, :a, :h, :s, :autor, cast(:concepto as uuid), :jambas, :propuesta, cast(:subcontrato as uuid), :propuesta_sub) returning id"
                 ),
                 {
                     "tipo": tipo, "clave": clave, "a": ancho_m, "h": alto_m, "s": antepecho_m, "autor": str(autor_id),
                     "concepto": str(concepto_id) if concepto_id else None, "jambas": jambas, "propuesta": propuesta_clave,
+                    "subcontrato": str(concepto_subcontrato_id) if concepto_subcontrato_id else None, "propuesta_sub": propuesta_subcontrato_clave,
                 },
             )
         ).scalar_one()
@@ -119,14 +141,16 @@ class RepositorioVanosVersionSQL:
     async def actualizar(self, version_id: UUID, cambios: dict[str, Any]) -> None:
         if not cambios:
             return
-        parametros = {k: (str(v) if k == "concepto_id" and v is not None else v) for k, v in cambios.items()}
-        asignaciones = ", ".join(f"{k} = cast(:{k} as uuid)" if k == "concepto_id" else f"{k} = :{k}" for k in cambios)
+        campos_uuid = ("concepto_id", "concepto_subcontrato_id")
+        parametros = {k: (str(v) if k in campos_uuid and v is not None else v) for k, v in cambios.items()}
+        asignaciones = ", ".join(f"{k} = cast(:{k} as uuid)" if k in campos_uuid else f"{k} = :{k}" for k in cambios)
         await self._sesion.execute(
             text(f"update vano_version set {asignaciones} where id = :id"), {**parametros, "id": str(version_id)}  # noqa: S608
         )
         if "clave" in cambios:
             # Los vanos puestos siguen a su tipo: el nombre que muestran sigue a la clave nueva (sus medidas no cambian).
-            await self._sesion.execute(text("update vano set clave = :c where version_id = :id"), {"c": cambios["clave"], "id": str(version_id)})
+            for tabla in ("vano", "cancel_de_bano", "domo"):
+                await self._sesion.execute(text(f"update {tabla} set clave = :c where version_id = :id"), {"c": cambios["clave"], "id": str(version_id)})  # noqa: S608
 
     async def concepto_existe(self, concepto_id: UUID) -> bool:
         return bool((await self._sesion.execute(text("select exists (select 1 from concepto where id = :i)"), {"i": str(concepto_id)})).scalar_one())

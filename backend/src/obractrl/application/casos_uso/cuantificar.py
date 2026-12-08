@@ -76,6 +76,10 @@ from obractrl.application.puertos.repositorios import (
     UnidadDeTrabajo,
 )
 from obractrl.domain.cuantificacion.aportes import aporte_de_enlace, total_de_enlaces
+from obractrl.domain.cuantificacion.carpinteria import (
+    alto_de_cancel_de_acceso,
+    cadena_intermedia_z_m,
+)
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_castillo
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
@@ -274,7 +278,8 @@ class ComandoAgregarVano:
     clave: str
     tipo: str
     ancho_m: Decimal
-    alto_m: Decimal
+    alto_m: Decimal | None
+    """Sin alto, el cancel de acceso toma el de la cadena intermedia del muro (2.30 m por defecto); los demás vanos lo piden."""
     antepecho_m: Decimal
     piezas: int
     posicion_m: Decimal | None
@@ -1611,6 +1616,17 @@ class GestionarVanos(AgregarHuecoATrazo):
             raise ErrorDeCuantificacion("Un vano se coloca sobre una línea (un muro) o sobre un área.")
 
         alto_m = cmd.alto_m
+        if cmd.tipo == "cancel_acceso":
+            # El cancel de acceso corredizo sale de piso a cadena: sin antepecho y, por defecto, con la altura de la cadena intermedia del muro (2.30 m; editable).
+            if cmd.antepecho_m != 0:
+                raise ErrorDeCuantificacion("Un cancel de acceso sale del piso: no lleva antepecho.")
+            if alto_m is None:
+                plantilla_del_muro = await self._trazos.plantilla_de_muro(cmd.trazo_id)
+                alto_m = alto_de_cancel_de_acceso(cadena_intermedia_z_m((plantilla_del_muro or {}).get("elementos")))
+        if alto_m is None:
+            raise ErrorDeCuantificacion("Falta el alto del vano.")
+        if cmd.tipo in ("cancel_bano", "domo"):
+            raise ErrorDeCuantificacion("El cancel de baño y el domo no son vanos de un muro: se colocan con su herramienta (en un baño o sobre la losa).")
         elemento_uid: str | None = None
         if cmd.tipo == "castillo":
             # Un castillo se coloca según los elementos de la plantilla del muro (0133, M-4) y sube hasta lo alto del muro.
@@ -1642,7 +1658,7 @@ class GestionarVanos(AgregarHuecoATrazo):
                 )
 
         async def crear() -> UUID:
-            return await self._trazos.crear_vano(
+            vano_id = await self._trazos.crear_vano(
                 trazo_id=cmd.trazo_id,
                 clave=cmd.clave.strip(),
                 tipo=cmd.tipo,
@@ -1659,6 +1675,12 @@ class GestionarVanos(AgregarHuecoATrazo):
                     if cmd.tipo != "castillo" else {}
                 ),
             )
+            if cmd.tipo in ("ventanal", "cancel_acceso") and version is not None and (
+                Decimal(str(version["alto_m"])) != alto_m or Decimal(str(version["ancho_m"])) != cmd.ancho_m
+            ):
+                # Una pieza con otras medidas sigue siendo una pieza del catálogo: pasa al tipo con esas medidas, o lo crea (un concepto por tipo y medida).
+                await self._trazos.fijar_medidas_vano(vano_id, cmd.autor_id, ancho_m=cmd.ancho_m, alto_m=alto_m, antepecho_m=cmd.antepecho_m)
+            return vano_id
 
         return await self._cambiar(cmd.trazo_id, cmd.rol, cmd.autor_id, detectada_en, crear)
 
@@ -1732,6 +1754,29 @@ class GestionarVanos(AgregarHuecoATrazo):
         return VanoCambiado(
             vano_id=r.vano_id, recalculos=r.recalculos, clave=resultado.get("clave"), version_nueva=bool(resultado.get("version_nueva"))
         )
+
+    async def cambiar_medidas(
+        self, vano_id: UUID, *, ancho_m: Decimal | None, alto_m: Decimal | None, antepecho_m: Decimal | None, autor_id: UUID, rol: Rol, detectada_en: datetime
+    ) -> VanoCambiado:
+        """Cambia el ancho, el alto o el antepecho de UNA pieza (no del catálogo): su tipo sigue a sus medidas (pasa al tipo con esas medidas o crea uno)."""
+        trazo_id = await self._trazos.trazo_del_vano(vano_id)
+        if trazo_id is None:
+            raise TrazoNoEncontrado(f"El vano {vano_id} no existe o está fuera de tu alcance.")
+        for nombre, valor in (("ancho", ancho_m), ("alto", alto_m)):
+            if valor is not None and valor <= 0:
+                raise ErrorDeCuantificacion(f"El {nombre} del vano debe ser mayor que cero.")
+        if antepecho_m is not None and antepecho_m < 0:
+            raise ErrorDeCuantificacion("El antepecho no puede ser negativo.")
+        if ancho_m is not None:
+            await self._exigir_que_cabe(vano_id, ancho_m=ancho_m)
+        resultado: dict[str, Any] = {}
+
+        async def guardar() -> UUID:
+            resultado.update(await self._trazos.fijar_medidas_vano(vano_id, autor_id, ancho_m=ancho_m, alto_m=alto_m, antepecho_m=antepecho_m))
+            return vano_id
+
+        r = await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
+        return VanoCambiado(vano_id=r.vano_id, recalculos=r.recalculos, clave=resultado.get("clave"), version_nueva=bool(resultado.get("version_nueva")))
 
     async def cambiar_piezas(
         self, vano_id: UUID, piezas: int, *, autor_id: UUID, rol: Rol, detectada_en: datetime
@@ -2066,6 +2111,11 @@ class GestionarVanos(AgregarHuecoATrazo):
                 rehechos += 1
             except GobiernoDeCuantificacionInvalido:
                 omitidos += 1
+        # El cancel de baño y el domo (fase 2.6) no cuelgan de un muro: sus tomas se rehacen por obra.
+        for obra_id in await self._trazos.obras_con_piezas_del_tipo(version_id):
+            await self._tomas.de_la_obra(obra_id)
+            await self._uow.commit()
+            rehechos += 1
         return rehechos, omitidos
 
     async def cambiar_tipo(self, vano_id: UUID, version_id: UUID, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> VanoCambiado:

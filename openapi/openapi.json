@@ -11990,6 +11990,68 @@
         }
       }
     },
+    "/api/v1/vanos/{vano_id}/medidas": {
+      "patch": {
+        "tags": [
+          "cuantificacion"
+        ],
+        "summary": "Cambiar el ancho, el alto o el antepecho de UNA pieza (su tipo sigue a sus medidas)",
+        "description": "Fase 2.6. Cambia las medidas de la pieza (p. ej. el alto del cancel de acceso, que nace con el de la cadena intermedia): la pieza pasa al tipo del catálogo con esas medidas o crea uno,\ncon lo que su concepto por pieza y los m² de su matriz de subcontrato siguen a sus medidas.",
+        "operationId": "cambiar_medidas_del_vano_api_v1_vanos__vano_id__medidas_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VanoMedidasPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanoAnchoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El vano no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/vanos/{vano_id}/posicion": {
       "patch": {
         "tags": [
@@ -26063,7 +26125,11 @@
                   "enum": [
                     "puerta",
                     "ventana",
+                    "ventanal",
                     "cancel",
+                    "cancel_acceso",
+                    "cancel_bano",
+                    "domo",
                     "arco",
                     "paso",
                     "castillo"
@@ -26283,6 +26349,530 @@
           },
           "422": {
             "description": "El tipo ya tiene concepto."
+          }
+        }
+      }
+    },
+    "/api/v1/vanos-version/proponer-conceptos": {
+      "post": {
+        "tags": [
+          "vanos catalogo"
+        ],
+        "summary": "Proponer por la bandeja de conceptos nuevos el juego inicial de ventanas, ventanales, canceles y domos",
+        "description": "Fase 2.6. Propone, sin precio ni destajo y con clave provisional, un concepto POR PIEZA (pza) por cada tipo y medida del catálogo de ventanas, ventanales, canceles de acceso,\ncanceles de baño y domos, y una matriz de subcontrato POR M² por cada tipo de pieza. Control de obra los autoriza con su clave definitiva (aquí no se inventa ninguna). Es idempotente:\nlo que ya tiene concepto o propuesta no se repite.",
+        "operationId": "proponer_conceptos_iniciales_api_v1_vanos_version_proponer_conceptos_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptosInicialesRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/planos/{plano_id}/canceles-de-bano": {
+      "post": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Colocar un cancel de baño (una línea con alto) dentro de un espacio de tipo baño",
+        "description": "El ancho es el largo de la línea por la escala del plano; el alto, el del tipo o el que se mande. No descuenta muro. Suma su pieza al concepto de su tipo y sus m² a la matriz de subcontrato.",
+        "operationId": "colocar_cancel_de_bano_api_v1_planos__plano_id__canceles_de_bano_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDeBanoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelDeBanoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La pieza no cabe: el espacio no es un baño, la línea sale del baño, el plano no tiene escala o la losa no admite domo."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Los canceles de baño de una hoja",
+        "operationId": "listar_canceles_de_la_hoja_api_v1_planos__plano_id__canceles_de_bano_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CancelDeBanoRespuesta"
+                  },
+                  "title": "Response Listar Canceles De La Hoja Api V1 Planos  Plano Id  Canceles De Bano Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/espacios/{espacio_id}/canceles-de-bano": {
+      "get": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Los canceles de baño de un espacio",
+        "operationId": "listar_canceles_del_espacio_api_v1_espacios__espacio_id__canceles_de_bano_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "espacio_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Espacio Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CancelDeBanoRespuesta"
+                  },
+                  "title": "Response Listar Canceles Del Espacio Api V1 Espacios  Espacio Id  Canceles De Bano Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/canceles-de-bano/{cancel_id}": {
+      "patch": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Cambiar la línea, el alto, el tipo o el concepto de un cancel de baño",
+        "operationId": "cambiar_cancel_de_bano_api_v1_canceles_de_bano__cancel_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cancel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cancel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDeBanoCambio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelDeBanoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La pieza no cabe: el espacio no es un baño, la línea sale del baño, el plano no tiene escala o la losa no admite domo."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Quitar un cancel de baño",
+        "operationId": "quitar_cancel_de_bano_api_v1_canceles_de_bano__cancel_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cancel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cancel Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/domos": {
+      "post": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Colocar un domo sobre la losa de una azotea o de un entrepiso",
+        "description": "Deja su hueco (un rectángulo de ancho × largo) en cada polígono de losa que cubre, con el mecanismo de huecos de siempre: la losa se mide sobre el área real. Suma su pieza al concepto\nde su tipo y sus m² a la matriz de subcontrato. No va sobre un vacío ni sobre la losa de cimentación.",
+        "operationId": "colocar_domo_api_v1_planos__plano_id__domos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La pieza no cabe: el espacio no es un baño, la línea sale del baño, el plano no tiene escala o la losa no admite domo."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Los domos de una hoja",
+        "operationId": "listar_domos_api_v1_planos__plano_id__domos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "version_plano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version Plano"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DomoRespuesta"
+                  },
+                  "title": "Response Listar Domos Api V1 Planos  Plano Id  Domos Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/domos/{domo_id}": {
+      "patch": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Mover o cambiar las medidas, el tipo o el concepto de un domo (rehace su hueco)",
+        "operationId": "cambiar_domo_api_v1_domos__domo_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "domo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Domo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DomoCambio"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La pieza no cabe: el espacio no es un baño, la línea sale del baño, el plano no tiene escala o la losa no admite domo."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "carpintería y cancelería"
+        ],
+        "summary": "Quitar un domo (su hueco se va con él)",
+        "operationId": "quitar_domo_api_v1_domos__domo_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "domo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Domo Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "La pieza, el plano o el espacio no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -38751,6 +39341,280 @@
         ],
         "title": "CampoRespuesta"
       },
+      "CancelDeBanoCambio": {
+        "properties": {
+          "desde": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PuntoDePlano"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PuntoDePlano"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Mandar `null` explícito quita el concepto propio y vuelve al de su tipo."
+          }
+        },
+        "type": "object",
+        "title": "CancelDeBanoCambio"
+      },
+      "CancelDeBanoPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "espacio_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Espacio Id",
+            "description": "El espacio de tipo baño donde va."
+          },
+          "desde": {
+            "$ref": "#/components/schemas/PuntoDePlano"
+          },
+          "hasta": {
+            "$ref": "#/components/schemas/PuntoDePlano"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "El tipo del catálogo (CB-01…); sin él, el primero (CB-01)."
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M",
+            "description": "Sin alto, el del tipo."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El concepto por pieza propio de esta pieza (manda sobre el de su tipo)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "desde",
+          "hasta"
+        ],
+        "title": "CancelDeBanoPeticion"
+      },
+      "CancelDeBanoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "espacio_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Espacio Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "x1": {
+            "type": "number",
+            "title": "X1"
+          },
+          "y1": {
+            "type": "number",
+            "title": "Y1"
+          },
+          "x2": {
+            "type": "number",
+            "title": "X2"
+          },
+          "y2": {
+            "type": "number",
+            "title": "Y2"
+          },
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M",
+            "description": "El largo de la línea por la escala del plano; nulo sin escala."
+          },
+          "alto_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Alto M"
+          },
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area M2",
+            "description": "Ancho × alto: lo que suma a la matriz de subcontrato."
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeLaPieza"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "concepto_propuesto": {
+            "type": "boolean",
+            "title": "Concepto Propuesto",
+            "default": false
+          },
+          "subcontrato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeLaPieza"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subcontrato_propuesto": {
+            "type": "boolean",
+            "title": "Subcontrato Propuesto",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "espacio_id",
+          "plano_id",
+          "version_plano",
+          "clave",
+          "version_id",
+          "x1",
+          "y1",
+          "x2",
+          "y2",
+          "ancho_m",
+          "alto_m",
+          "area_m2"
+        ],
+        "title": "CancelDeBanoRespuesta"
+      },
       "CandadoPeticion": {
         "properties": {
           "activo": {
@@ -42359,6 +43223,47 @@
         ],
         "title": "ConceptoDeLaMatriz"
       },
+      "ConceptoDeLaPieza": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen",
+            "description": "`pieza` si es propio de esta pieza; `tipo` si viene de su tipo del catálogo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "descripcion",
+          "origen"
+        ],
+        "title": "ConceptoDeLaPieza"
+      },
       "ConceptoDeLaSemilla": {
         "properties": {
           "clave": {
@@ -44603,6 +45508,38 @@
         "type": "object",
         "title": "ConceptosDelOficioPeticion",
         "description": "Los conceptos que se ejecutan con ese oficio, **completos**.\n\nReemplazo y no alta, igual que las etapas de un frente: lo que no venga en\nla lista se queda sin oficio. Así mover un concepto de un oficio a otro es\nuna llamada y no dos."
+      },
+      "ConceptosInicialesRespuesta": {
+        "properties": {
+          "piezas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Piezas",
+            "description": "Las claves provisionales de los conceptos por pieza que quedaron propuestos (los de siempre y los nuevos)."
+          },
+          "subcontratos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Subcontratos",
+            "description": "Las claves provisionales de las matrices de subcontrato por m² propuestas."
+          },
+          "nuevas": {
+            "type": "integer",
+            "title": "Nuevas",
+            "description": "Cuántas propuestas nuevas dejó en la bandeja (0 si ya estaban todas)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "piezas",
+          "subcontratos",
+          "nuevas"
+        ],
+        "title": "ConceptosInicialesRespuesta"
       },
       "ConceptosPorContextoRespuesta": {
         "properties": {
@@ -51548,6 +52485,344 @@
           "subido_por"
         ],
         "title": "DocumentoRespuesta"
+      },
+      "DomoCambio": {
+        "properties": {
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y"
+          },
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M"
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo M"
+          },
+          "angulo_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "exclusiveMinimum": -360.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Angulo Grados"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Mandar `null` explícito quita el concepto propio y vuelve al de su tipo."
+          }
+        },
+        "type": "object",
+        "title": "DomoCambio"
+      },
+      "DomoPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "x": {
+            "type": "number",
+            "title": "X",
+            "description": "El centro del domo, en coordenadas del plano."
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "El tipo del catálogo (D-01…); sin él, el primero (D-01)."
+          },
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M",
+            "description": "Sin ancho, el del tipo."
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 6.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largo M",
+            "description": "El otro lado del rectángulo en planta; sin él, el del tipo."
+          },
+          "angulo_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "exclusiveMinimum": -360.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Angulo Grados",
+            "default": "0"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "DomoPeticion"
+      },
+      "DomoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "ancho_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ancho M"
+          },
+          "largo_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Largo M"
+          },
+          "angulo_grados": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Angulo Grados"
+          },
+          "area_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Area M2",
+            "description": "Ancho × largo: lo que suma a la matriz de subcontrato y lo que deja de hueco en la losa."
+          },
+          "losa_trazo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Losa Trazo Id",
+            "description": "El polígono de losa donde cae su centro."
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeLaPieza"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "concepto_propuesto": {
+            "type": "boolean",
+            "title": "Concepto Propuesto",
+            "default": false
+          },
+          "subcontrato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeLaPieza"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subcontrato_propuesto": {
+            "type": "boolean",
+            "title": "Subcontrato Propuesto",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plano_id",
+          "version_plano",
+          "clave",
+          "version_id",
+          "x",
+          "y",
+          "ancho_m",
+          "largo_m",
+          "angulo_grados",
+          "area_m2"
+        ],
+        "title": "DomoRespuesta"
       },
       "DrenDelMuro": {
         "properties": {
@@ -75633,6 +76908,24 @@
         ],
         "title": "PuntoDeNivelDelPlano"
       },
+      "PuntoDePlano": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "PuntoDePlano"
+      },
       "PuntoDeRedPeticion": {
         "properties": {
           "nodo_id": {
@@ -85175,6 +86468,21 @@
             "title": "Concepto Propuesto",
             "default": false
           },
+          "subcontrato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDelVanoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subcontrato_propuesto": {
+            "type": "boolean",
+            "title": "Subcontrato Propuesto",
+            "default": false
+          },
           "con_jambas": {
             "type": "boolean",
             "title": "Con Jambas",
@@ -85347,6 +86655,63 @@
         "type": "object",
         "title": "VanoJambasPeticion"
       },
+      "VanoMedidasPeticion": {
+        "properties": {
+          "ancho_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancho M"
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M"
+          },
+          "antepecho_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 50.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antepecho M"
+          }
+        },
+        "type": "object",
+        "title": "VanoMedidasPeticion"
+      },
       "VanoPeticion": {
         "properties": {
           "clave": {
@@ -85360,7 +86725,9 @@
             "enum": [
               "puerta",
               "ventana",
+              "ventanal",
               "cancel",
+              "cancel_acceso",
               "arco",
               "paso",
               "castillo"
@@ -85391,9 +86758,13 @@
               {
                 "type": "string",
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
               }
             ],
-            "title": "Alto M"
+            "title": "Alto M",
+            "description": "Sin alto, el cancel de acceso toma el de la cadena intermedia del muro (2.30 m por defecto); los demás vanos lo piden."
           },
           "antepecho_m": {
             "anyOf": [
@@ -85502,8 +86873,7 @@
         "required": [
           "clave",
           "tipo",
-          "ancho_m",
-          "alto_m"
+          "ancho_m"
         ],
         "title": "VanoPeticion",
         "description": "Una puerta, ventana o paso colocado sobre un tramo de la red de muros."
@@ -85714,6 +87084,23 @@
             "type": "boolean",
             "title": "Concepto Propuesto",
             "description": "El tipo propuso un concepto nuevo por la bandeja y aún no se autoriza: no cuenta todavía.",
+            "default": false
+          },
+          "subcontrato": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDelVanoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La matriz de subcontrato por m² con que se paga la pieza (ancho × alto, sumado por tipo); sin ella la pieza no suma m²."
+          },
+          "subcontrato_propuesto": {
+            "type": "boolean",
+            "title": "Subcontrato Propuesto",
+            "description": "El tipo propuso la matriz de subcontrato por la bandeja y aún no se autoriza.",
             "default": false
           },
           "con_jambas": {
@@ -86275,6 +87662,19 @@
             ],
             "title": "Concepto Id",
             "description": "El concepto por pieza del tipo. Mandar `null` explícito lo quita."
+          },
+          "concepto_subcontrato_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Subcontrato Id",
+            "description": "La matriz de subcontrato por m² del tipo. Mandar `null` explícito la quita."
           }
         },
         "type": "object",
@@ -86557,7 +87957,11 @@
             "enum": [
               "puerta",
               "ventana",
+              "ventanal",
               "cancel",
+              "cancel_acceso",
+              "cancel_bano",
+              "domo",
               "arco",
               "paso",
               "castillo"
@@ -86662,6 +88066,80 @@
               }
             ],
             "title": "Propuesta Estado"
+          },
+          "concepto_subcontrato_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Subcontrato Id",
+            "description": "La matriz de subcontrato por m² del tipo (ancho × alto de cada pieza, sumado por tipo). Sin ella, la pieza no suma m²."
+          },
+          "subcontrato_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subcontrato Clave"
+          },
+          "subcontrato_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subcontrato Descripcion"
+          },
+          "subcontrato_unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subcontrato Unidad"
+          },
+          "propuesta_subcontrato_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuesta Subcontrato Clave",
+            "description": "La clave provisional de la matriz de subcontrato propuesta por la bandeja de Control de obra."
+          },
+          "propuesta_subcontrato_estado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pendiente",
+                  "autorizada",
+                  "rechazada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuesta Subcontrato Estado"
           }
         },
         "type": "object",
@@ -86738,7 +88216,11 @@
             "enum": [
               "puerta",
               "ventana",
+              "ventanal",
               "cancel",
+              "cancel_acceso",
+              "cancel_bano",
+              "domo",
               "arco",
               "paso",
               "castillo"

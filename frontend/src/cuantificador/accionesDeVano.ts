@@ -21,6 +21,7 @@ import type { VanoEnPlanoRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
 import type { Historial } from './historial';
+import type { TipoDeVano } from './vanos';
 
 export type CambioDeHoja = Partial<{ bisagra: number; lado_hoja: number; apertura_grados: number }>;
 
@@ -207,7 +208,7 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
   async function quitar(v: VanoEnPlanoRespuesta) {
     const datos = {
       clave: v.clave,
-      tipo: v.tipo as 'puerta' | 'ventana' | 'cancel' | 'arco' | 'paso' | 'castillo',
+      tipo: v.tipo as TipoDeVano,
       ancho_m: num(v.ancho_m),
       alto_m: num(v.alto_m),
       antepecho_m: num(v.antepecho_m ?? 0),

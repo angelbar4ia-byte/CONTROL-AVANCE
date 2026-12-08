@@ -37,6 +37,7 @@ from obractrl.adapters.repos.asignaciones_sql import RepositorioAsignacionesSQL
 from obractrl.adapters.repos.calendario_sql import RepositorioCalendarioSQL
 from obractrl.adapters.repos.cambio_de_unidad_sql import RepositorioCambioDeUnidadSQL
 from obractrl.adapters.repos.cargas_sql import RepositorioCargasSQL
+from obractrl.adapters.repos.carpinteria_sql import RepositorioCarpinteriaSQL
 from obractrl.adapters.repos.castillos_de_la_red_sql import RepositorioCastillosDeRedSQL
 from obractrl.adapters.repos.cierres_frente_sql import RepositorioCierresDeFrenteSQL
 from obractrl.adapters.repos.cierres_obra_sql import RepositorioCierresDeObraSQL
@@ -180,6 +181,10 @@ from obractrl.application.casos_uso.calcular_cpu import (
 )
 from obractrl.application.casos_uso.cambio_de_unidad import CambioDeUnidad
 from obractrl.application.casos_uso.capturar_avance import CapturarAvance
+from obractrl.application.casos_uso.carpinteria import (
+    GestionarCancelesDeBano,
+    GestionarDomos,
+)
 from obractrl.application.casos_uso.castillos_de_la_red import GestionarCastillosDeLaRed
 from obractrl.application.casos_uso.cimentacion_de_red import GestionarCimentacionDeRed
 from obractrl.application.casos_uso.cimiento_de_zona import GestionarCimientos
@@ -463,6 +468,7 @@ from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonas
 from obractrl.application.casos_uso.tomas_de_cadenas_de_desplante import (
     TomasDeCadenasDeDesplante,
 )
+from obractrl.application.casos_uso.tomas_de_carpinteria import TomasDeCarpinteria
 from obractrl.application.casos_uso.tomas_de_cimientos import TomasDeCimientos
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
@@ -595,11 +601,13 @@ __all__ = [
     "GenerarDesdeEnsambleDep",
     "GenerarEstimacionDep",
     "GenerarObraDesdePrototipoDep",
+    "GestionarCancelesDeBanoDep",
     "GestionarCastillosDeLaRedDep",
     "GestionarCimentacionDeRedDep",
     "GestionarCimientosDep",
     "GestionarConceptosDeElementoDep",
     "GestionarCorreccionesDeCatalogoDep",
+    "GestionarDomosDep",
     "GestionarDriversDep",
     "GestionarElementosDep",
     "GestionarElementosParametricosDep",
@@ -1070,6 +1078,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         castillos_de_la_red=RepositorioCastillosDeRedSQL(sesion),
         red=RepositorioRedDeMurosSQL(sesion),
         cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
+        carpinteria=TomasDeCarpinteria(carpinteria=RepositorioCarpinteriaSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
     )
 
 
@@ -1270,6 +1279,14 @@ def obtener_gestionar_cimentacion_de_red(sesion: SesionRLS, ctx: ContextoActual)
         red=_red_de_muros(sesion, ctx), red_repo=RepositorioRedDeMurosSQL(sesion), cimentacion=RepositorioCimentacionDeRedSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion),
     )
+
+
+def obtener_gestionar_canceles_de_bano(sesion: SesionRLS, ctx: ContextoActual) -> GestionarCancelesDeBano:
+    return GestionarCancelesDeBano(repo=RepositorioCarpinteriaSQL(sesion), tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_gestionar_domos(sesion: SesionRLS, ctx: ContextoActual) -> GestionarDomos:
+    return GestionarDomos(repo=RepositorioCarpinteriaSQL(sesion), tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
 def obtener_gestionar_red_de_muros(sesion: SesionRLS, ctx: ContextoActual) -> GestionarRedDeMuros:
@@ -1997,6 +2014,8 @@ GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_ge
 GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]
 GestionarSubzonasDeEspacioDep = Annotated[GestionarSubzonasDeEspacio, Depends(obtener_gestionar_subzonas_de_espacio)]
+GestionarCancelesDeBanoDep = Annotated[GestionarCancelesDeBano, Depends(obtener_gestionar_canceles_de_bano)]
+GestionarDomosDep = Annotated[GestionarDomos, Depends(obtener_gestionar_domos)]
 GestionarCimentacionDeRedDep = Annotated[GestionarCimentacionDeRed, Depends(obtener_gestionar_cimentacion_de_red)]
 GestionarRedDeMurosDep = Annotated[GestionarRedDeMuros, Depends(obtener_gestionar_red_de_muros)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]

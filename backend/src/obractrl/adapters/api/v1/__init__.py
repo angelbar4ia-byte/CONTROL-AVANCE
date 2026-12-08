@@ -24,6 +24,7 @@ from obractrl.adapters.api.v1.biblioteca_de_elementos import (
 from obractrl.adapters.api.v1.bitacora import router as router_bitacora
 from obractrl.adapters.api.v1.cambios_de_unidad import router as router_cambios_de_unidad
 from obractrl.adapters.api.v1.cargas import router as router_cargas
+from obractrl.adapters.api.v1.carpinteria import router as router_carpinteria
 from obractrl.adapters.api.v1.castillos_de_la_red import (
     router as router_castillos_de_la_red,
 )
@@ -195,6 +196,7 @@ api_v1.include_router(router_correcciones_de_catalogo)
 api_v1.include_router(router_parametrico)
 api_v1.include_router(router_biblioteca_de_elementos)
 api_v1.include_router(router_vanos_catalogo)
+api_v1.include_router(router_carpinteria)
 api_v1.include_router(router_cambios_de_unidad)
 api_v1.include_router(router_arbol_de_obra)
 api_v1.include_router(router_enlaces_de_hoja)

@@ -54,11 +54,11 @@ test.describe('Cuantificador · vanos con un clic', () => {
     await expect(opciones).toBeVisible();
     await expect(opciones.getByRole('button', { name: /^P-01/ })).toBeVisible();
     await expect(opciones.getByRole('group', { name: 'Punto de partida del vano' })).toBeVisible();
-    await opciones.getByRole('button', { name: 'Ventana' }).click();
+    await opciones.getByRole('button', { name: 'Ventana', exact: true }).click();
     await expect(opciones.getByRole('button', { name: /^V-01/ })).toBeVisible();
-    // La ventana no trae concepto por pieza en el catálogo semilla: se puede proponer por la bandeja; las jambas se piden por tipo.
-    await expect(opciones.getByTestId('concepto-del-tipo')).toContainText('ninguno');
-    await expect(opciones.getByRole('button', { name: 'Proponer concepto (bandeja)' })).toBeVisible();
+    // La ventana no trae concepto autorizado en el catálogo semilla (ninguno, o ya propuesto por la bandeja en otra prueba de la misma base); las jambas se piden por tipo.
+    await expect(opciones.getByTestId('concepto-del-tipo')).toContainText(/ninguno|propuesto/);
+    await expect(opciones.getByTestId('concepto-del-tipo')).not.toContainText('autorizado');
     await expect(opciones.getByLabel('Castillos en las jambas de este tipo')).not.toBeChecked();
 
     // Sobre la línea suelta no se coloca; sobre el tramo sí, y la barra dice cuánto descontó.
@@ -88,7 +88,7 @@ test.describe('Cuantificador · vanos con un clic', () => {
     const detalle = page.getByRole('group', { name: 'Elemento colocado' });
     await expect(detalle).toBeVisible();
     await expect(detalle.getByText('Ventana', { exact: true })).toBeVisible();
-    await expect(detalle).toContainText('sin concepto: no suma piezas'); // la ventana aún no tiene concepto por pieza
+    await expect(detalle).toContainText(/sin concepto: no suma piezas|propuesto: espera autorización/); // la ventana aún no tiene concepto por pieza autorizado
     await expect(detalle.getByLabel('Castillos en las jambas')).toBeVisible();
     await detalle.getByLabel('Piezas idénticas').fill('2');
     await expect(page.getByText(/2 piezas idénticas; lo que descuenta se recalculó/)).toBeVisible();

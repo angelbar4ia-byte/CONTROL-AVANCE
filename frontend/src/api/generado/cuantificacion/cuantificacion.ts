@@ -74,6 +74,7 @@ import type {
   VanoConceptoPeticion,
   VanoEnPlanoRespuesta,
   VanoJambasPeticion,
+  VanoMedidasPeticion,
   VanoPeticion,
   VanoPiezasPeticion,
   VanoPosicionPeticion,
@@ -7523,6 +7524,116 @@ export const useCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatch = <
 > => {
   const mutationOptions =
     getCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatchMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Fase 2.6. Cambia las medidas de la pieza (p. ej. el alto del cancel de acceso, que nace con el de la cadena intermedia): la pieza pasa al tipo del catálogo con esas medidas o crea uno,
+con lo que su concepto por pieza y los m² de su matriz de subcontrato siguen a sus medidas.
+ * @summary Cambiar el ancho, el alto o el antepecho de UNA pieza (su tipo sigue a sus medidas)
+ */
+export const cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch = (
+  vanoId: string,
+  vanoMedidasPeticion: VanoMedidasPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<VanoAnchoRespuesta>(
+    {
+      url: `/api/v1/vanos/${vanoId}/medidas`,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      data: vanoMedidasPeticion,
+    },
+    options,
+  );
+};
+
+export const getCambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatchMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch>
+      >,
+      TError,
+      { vanoId: string; data: VanoMedidasPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch>
+    >,
+    TError,
+    { vanoId: string; data: VanoMedidasPeticion },
+    TContext
+  > => {
+    const mutationKey = ["cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch>
+      >,
+      { vanoId: string; data: VanoMedidasPeticion }
+    > = (props) => {
+      const { vanoId, data } = props ?? {};
+
+      return cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch(
+        vanoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatchMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch>
+    >
+  >;
+export type CambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatchMutationBody =
+  VanoMedidasPeticion;
+export type CambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatchMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Cambiar el ancho, el alto o el antepecho de UNA pieza (su tipo sigue a sus medidas)
+ */
+export const useCambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch>
+      >,
+      TError,
+      { vanoId: string; data: VanoMedidasPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatch>>,
+  TError,
+  { vanoId: string; data: VanoMedidasPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCambiarMedidasDelVanoApiV1VanosVanoIdMedidasPatchMutationOptions(
+      options,
+    );
 
   return useMutation(mutationOptions, queryClient);
 };

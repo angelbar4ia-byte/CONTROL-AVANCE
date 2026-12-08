@@ -48,6 +48,7 @@ from obractrl.application.casos_uso.capturar_avance import (
     ActividadNoEncontrada,
     FrenteCerrado,
 )
+from obractrl.application.casos_uso.carpinteria import PiezaNoEncontrada
 from obractrl.application.casos_uso.comprobar_excedente import ActividadSinComprobacion
 from obractrl.application.casos_uso.confirmar_avance import (
     ActividadSinConfirmacion,
@@ -1698,6 +1699,18 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             status=404,
             tipo="plano-no-encontrado",
             titulo="Plano no encontrado",
+            detalle=str(exc),
+        )
+
+    @app.exception_handler(PiezaNoEncontrada)
+    async def _pieza_no_encontrada(
+        request: Request, exc: PiezaNoEncontrada
+    ) -> JSONResponse:
+        return _problema(
+            request,
+            status=404,
+            tipo="pieza-no-encontrada",
+            titulo="Pieza no encontrada",
             detalle=str(exc),
         )
 

@@ -13,6 +13,7 @@ import {
   getListarVersionesApiV1VanosVersionGetQueryKey,
   useCambiarVersionApiV1VanosVersionVersionIdPatch,
   useProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost,
+  useProponerConceptosInicialesApiV1VanosVersionProponerConceptosPost,
   useCrearVersionApiV1VanosVersionPost,
   useListarVersionesApiV1VanosVersionGet,
   useQuitarVersionApiV1VanosVersionVersionIdDelete,
@@ -23,7 +24,7 @@ import { queryClient } from '@/app/queryClient';
 
 import { CampoDecimal } from './CampoDecimal';
 import { numeroTecleado } from './volumen';
-import { TIPOS_DE_VANO, type TipoDeVano } from './vanos';
+import { TIPOS_DE_VANO, llevaAntepecho, type TipoDeVano } from './vanos';
 
 /** Dónde del vano cae el clic: a lo largo del muro (i/c/d) y a lo ancho (i = una cara, c = centro, d = la otra). */
 export interface AnclaDeVano {
@@ -98,10 +99,11 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
   const cambiar = useCambiarVersionApiV1VanosVersionVersionIdPatch<ErrorApi>();
   const quitar = useQuitarVersionApiV1VanosVersionVersionIdDelete<ErrorApi>();
   const proponer = useProponerConceptoDelTipoApiV1VanosVersionVersionIdProponerConceptoPost<ErrorApi>();
+  const proponerJuego = useProponerConceptosInicialesApiV1VanosVersionProponerConceptosPost<ErrorApi>();
   const versiones = lista.data ?? [];
   const delTipo = versiones.filter((v) => v.tipo === opciones.tipo);
   const version = versionDelVano(versiones, opciones);
-  const esVentana = opciones.tipo === 'ventana';
+  const esVentana = llevaAntepecho(opciones.tipo);
 
   const [clave, setClave] = useState('');
   const [ancho, setAncho] = useState('');
@@ -170,6 +172,20 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
       onAviso(`Concepto ${r.propuesta_clave} propuesto: queda pendiente en la bandeja de Control de obra, que le da su clave. Mientras no se autorice, ${version.clave} no suma piezas.`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'No se pudo proponer el concepto.');
+    }
+  }
+
+  async function proponerJuegoInicial() {
+    try {
+      const r = await proponerJuego.mutateAsync();
+      recargar();
+      onAviso(
+        r.nuevas > 0
+          ? `Se propusieron ${r.nuevas} conceptos por la bandeja de Control de obra (${r.piezas.length} por pieza y ${r.subcontratos.length} de subcontrato por m²): ahí reciben su clave definitiva.`
+          : 'Los conceptos de ventanas, canceles y domos ya estaban propuestos.',
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'No se pudieron proponer los conceptos.');
     }
   }
 
@@ -306,6 +322,21 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
                   <span>ninguno: no suma piezas</span>
                 )}
               </div>
+              <div className="text-xs text-mute" data-testid="subcontrato-del-tipo">
+                Subcontrato por m²:{' '}
+                {version.subcontrato_clave ? (
+                  <span className="mono">{version.subcontrato_clave}</span>
+                ) : version.propuesta_subcontrato_clave ? (
+                  <span>propuesto ({version.propuesta_subcontrato_clave}), {version.propuesta_subcontrato_estado ?? 'pendiente'}</span>
+                ) : (
+                  <span>ninguno: no suma m²</span>
+                )}
+              </div>
+              {puedeDefinir && (
+                <button type="button" className="btn btn--sm" disabled={proponerJuego.isPending} title="Propone por la bandeja de conceptos nuevos una pieza por tipo y medida, y un subcontrato por m² por tipo" onClick={() => void proponerJuegoInicial()}>
+                  Proponer conceptos iniciales
+                </button>
+              )}
               {!version.concepto_clave && !version.propuesta_clave && puedeDefinir && (
                 <button type="button" className="btn btn--sm" disabled={proponer.isPending} onClick={() => void proponerConcepto()}>
                   Proponer concepto (bandeja)

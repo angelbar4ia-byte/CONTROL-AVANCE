@@ -1408,6 +1408,13 @@ def _con_concepto(v: Any) -> Any:
                 "origen": v["concepto_origen"],
             },
         }
+    if isinstance(v, dict) and v.get("subcontrato") is None and v.get("subcontrato_id") is not None:
+        v = {
+            **v,
+            "subcontrato": {
+                "id": v["subcontrato_id"], "clave": v["subcontrato_clave"], "descripcion": v["subcontrato_descripcion"], "unidad": v.get("subcontrato_unidad"), "origen": "tipo",
+            },
+        }
     return v
 
 
@@ -1425,9 +1432,11 @@ class VanoPeticion(BaseModel):
     """Una puerta, ventana o paso colocado sobre un tramo de la red de muros."""
 
     clave: str = Field(min_length=1, max_length=20)
-    tipo: Literal["puerta", "ventana", "cancel", "arco", "paso", "castillo"]
+    tipo: Literal["puerta", "ventana", "ventanal", "cancel", "cancel_acceso", "arco", "paso", "castillo"]
     ancho_m: Decimal = Field(gt=0, le=50)
-    alto_m: Decimal = Field(gt=0, le=50)
+    alto_m: Decimal | None = Field(
+        default=None, gt=0, le=50, description="Sin alto, el cancel de acceso toma el de la cadena intermedia del muro (2.30 m por defecto); los demás vanos lo piden."
+    )
     antepecho_m: Decimal = Field(default=Decimal(0), ge=0, le=50, description="Del piso al borde de abajo (ventanas).")
     piezas: int = Field(default=1, ge=1, le=999)
     posicion_m: Decimal | None = Field(default=None, ge=0, description="Distancia desde el inicio de la línea (o del borde de un área).")
@@ -1464,6 +1473,10 @@ class VanoRespuesta(BaseModel):
     concepto: ConceptoDelVanoRespuesta | None = Field(default=None, description="El concepto por pieza con que cuenta (el del vano o el de su tipo); sin él no suma ninguna pieza.")
     concepto_propio_id: UUID | None = Field(default=None, description="El concepto propio de este vano, si lo cambió.")
     concepto_propuesto: bool = Field(default=False, description="El tipo propuso un concepto nuevo por la bandeja y aún no se autoriza: no cuenta todavía.")
+    subcontrato: ConceptoDelVanoRespuesta | None = Field(
+        default=None, description="La matriz de subcontrato por m² con que se paga la pieza (ancho × alto, sumado por tipo); sin ella la pieza no suma m²."
+    )
+    subcontrato_propuesto: bool = Field(default=False, description="El tipo propuso la matriz de subcontrato por la bandeja y aún no se autoriza.")
     con_jambas: bool = Field(default=False, description="Si lleva castillos de jamba (por su tipo o por él mismo).")
     jambas_propias: bool | None = Field(default=None, description="Lo que dijo este vano sobre sus jambas; nulo sigue al tipo.")
 
@@ -2006,6 +2019,8 @@ class VanoEnPlanoRespuesta(BaseModel):
     concepto: ConceptoDelVanoRespuesta | None = None
     concepto_propio_id: UUID | None = None
     concepto_propuesto: bool = False
+    subcontrato: ConceptoDelVanoRespuesta | None = None
+    subcontrato_propuesto: bool = False
     con_jambas: bool = False
     jambas_propias: bool | None = None
     id: UUID
@@ -2102,6 +2117,32 @@ async def cambiar_ancho_del_vano(
         recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos],
         clave=r.clave,
         version_nueva=r.version_nueva,
+    )
+
+
+class VanoMedidasPeticion(BaseModel):
+    ancho_m: Decimal | None = Field(default=None, gt=0, le=50)
+    alto_m: Decimal | None = Field(default=None, gt=0, le=50)
+    antepecho_m: Decimal | None = Field(default=None, ge=0, le=50)
+
+
+@router.patch(
+    "/vanos/{vano_id}/medidas",
+    response_model=VanoAnchoRespuesta,
+    summary="Cambiar el ancho, el alto o el antepecho de UNA pieza (su tipo sigue a sus medidas)",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={404: {"description": "El vano no existe o está fuera de tu alcance."}},
+)
+async def cambiar_medidas_del_vano(
+    vano_id: UUID, peticion: VanoMedidasPeticion, ctx: ContextoActual, caso_uso: GestionarVanosDep
+) -> VanoAnchoRespuesta:
+    """Fase 2.6. Cambia las medidas de la pieza (p. ej. el alto del cancel de acceso, que nace con el de la cadena intermedia): la pieza pasa al tipo del catálogo con esas medidas o crea uno,
+    con lo que su concepto por pieza y los m² de su matriz de subcontrato siguen a sus medidas."""
+    r = await caso_uso.cambiar_medidas(
+        vano_id, ancho_m=peticion.ancho_m, alto_m=peticion.alto_m, antepecho_m=peticion.antepecho_m, autor_id=ctx.usuario_id, rol=Rol(ctx.rol), detectada_en=datetime.now(UTC)
+    )
+    return VanoAnchoRespuesta(
+        vano_id=r.vano_id, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos], clave=r.clave, version_nueva=r.version_nueva
     )
 
 

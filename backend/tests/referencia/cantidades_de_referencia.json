@@ -2616,5 +2616,533 @@
         }
       }
     }
+  },
+  "20_carpinteria_y_cancelaria": {
+    "con_un_cancel_de_acceso": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CA": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": "5.52",
+          "matrices": {
+            "CP-CA-SUB": {
+              "cantidad": "5.52",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "30.88",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VENT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "CP-VENT-SUB": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": "3.6",
+          "matrices": {
+            "CP-VT-SUB": {
+              "cantidad": "3.6",
+              "origen": "elemento"
+            }
+          }
+        }
+      }
+    },
+    "con_un_cancel_de_bano": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CA": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": "5.52",
+          "matrices": {
+            "CP-CA-SUB": {
+              "cantidad": "5.52",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CB": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": "1.9",
+          "matrices": {
+            "CP-CB-SUB": {
+              "cantidad": "1.9",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-DOMO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "30.88",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VENT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "CP-VENT-SUB": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": "3.6",
+          "matrices": {
+            "CP-VT-SUB": {
+              "cantidad": "3.6",
+              "origen": "elemento"
+            }
+          }
+        }
+      }
+    },
+    "con_un_domo_en_la_azotea": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CA": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": "5.52",
+          "matrices": {
+            "CP-CA-SUB": {
+              "cantidad": "5.52",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CB": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": "1.9",
+          "matrices": {
+            "CP-CB-SUB": {
+              "cantidad": "1.9",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-DOMO | NIV-AZOTEA | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-DOMO": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-DOMO-SUB | NIV-AZOTEA | -": {
+          "cantidad_medida": "0.81",
+          "matrices": {
+            "CP-DOMO-SUB": {
+              "cantidad": "0.81",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "30.88",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VENT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "CP-VENT-SUB": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": "3.6",
+          "matrices": {
+            "CP-VT-SUB": {
+              "cantidad": "3.6",
+              "origen": "elemento"
+            }
+          }
+        }
+      }
+    },
+    "con_un_ventanal": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "41.92",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VENT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "CP-VENT-SUB": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": "3.6",
+          "matrices": {
+            "CP-VT-SUB": {
+              "cantidad": "3.6",
+              "origen": "elemento"
+            }
+          }
+        }
+      }
+    },
+    "con_una_ventana": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "49.12",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VENT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "CP-VENT-SUB": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      }
+    },
+    "sin_el_domo": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CA": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": "5.52",
+          "matrices": {
+            "CP-CA-SUB": {
+              "cantidad": "5.52",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-CB": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": "1.9",
+          "matrices": {
+            "CP-CB-SUB": {
+              "cantidad": "1.9",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-DOMO | NIV-AZOTEA | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO-SUB | NIV-AZOTEA | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "30.88",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VENT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": "1.44",
+          "matrices": {
+            "CP-VENT-SUB": {
+              "cantidad": "1.44",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "CP-VT": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": "3.6",
+          "matrices": {
+            "CP-VT-SUB": {
+              "cantidad": "3.6",
+              "origen": "elemento"
+            }
+          }
+        }
+      }
+    },
+    "sin_piezas": {
+      "actividades": {
+        "CP-CA | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CA-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-CB-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-DOMO-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-MURO | - | -": {
+          "cantidad_medida": "52",
+          "matrices": {}
+        },
+        "CP-VENT | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-VENT-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-VT | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "CP-VT-SUB | - | -": {
+          "cantidad_medida": null,
+          "matrices": {}
+        }
+      }
+    }
   }
 }

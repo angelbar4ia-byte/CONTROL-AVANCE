@@ -22,7 +22,12 @@ export function vanoPorDefecto(tipo: TipoDeVano, alturaM?: number): DatosDeVano 
   return { tipo, ancho: d.ancho, alto, antepecho: d.antepecho, piezas: 1 };
 }
 
-export type TipoDeVano = 'puerta' | 'ventana' | 'cancel' | 'arco' | 'paso' | 'castillo';
+export type TipoDeVano = 'puerta' | 'ventana' | 'ventanal' | 'cancel' | 'cancel_acceso' | 'arco' | 'paso' | 'castillo';
+
+/** Los tipos que llevan antepecho (parten del antepecho, no del piso): la ventana y el ventanal de fachada. */
+export function llevaAntepecho(tipo: string): boolean {
+  return tipo === 'ventana' || tipo === 'ventanal';
+}
 
 export interface DatosDeTipoDeVano {
   readonly nombre: string;
@@ -37,6 +42,9 @@ export interface DatosDeTipoDeVano {
 export const TIPOS_DE_VANO: Readonly<Record<TipoDeVano, DatosDeTipoDeVano>> = {
   puerta: { nombre: 'Puerta', prefijo: 'P', ancho: 0.9, alto: 2.1, antepecho: 0, llegaAlPiso: true },
   ventana: { nombre: 'Ventana', prefijo: 'V', ancho: 1.2, alto: 1.2, antepecho: 0.9, llegaAlPiso: false },
+  // Fase 2.6: el ventanal o cancel de fachada es un vano grande con su propio tipo; el cancel de acceso corredizo sale de piso a la cadena intermedia (2.30 m por defecto, editable).
+  ventanal: { nombre: 'Ventanal', prefijo: 'VT', ancho: 2.4, alto: 1.5, antepecho: 0.9, llegaAlPiso: false },
+  cancel_acceso: { nombre: 'Cancel de acceso', prefijo: 'CA', ancho: 1.8, alto: 2.3, antepecho: 0, llegaAlPiso: true },
   cancel: { nombre: 'Cancel', prefijo: 'C', ancho: 1.5, alto: 2.1, antepecho: 0, llegaAlPiso: true },
   arco: { nombre: 'Arco', prefijo: 'A', ancho: 1, alto: 2.1, antepecho: 0, llegaAlPiso: true },
   paso: { nombre: 'Paso', prefijo: 'PS', ancho: 0.9, alto: 2.1, antepecho: 0, llegaAlPiso: true },

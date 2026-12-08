@@ -11,6 +11,7 @@ import type { VersionCambioPeticionAltoM } from "./versionCambioPeticionAltoM";
 import type { VersionCambioPeticionAntepechoM } from "./versionCambioPeticionAntepechoM";
 import type { VersionCambioPeticionJambas } from "./versionCambioPeticionJambas";
 import type { VersionCambioPeticionConceptoId } from "./versionCambioPeticionConceptoId";
+import type { VersionCambioPeticionConceptoSubcontratoId } from "./versionCambioPeticionConceptoSubcontratoId";
 
 export interface VersionCambioPeticion {
   clave?: VersionCambioPeticionClave;
@@ -21,4 +22,6 @@ export interface VersionCambioPeticion {
   jambas?: VersionCambioPeticionJambas;
   /** El concepto por pieza del tipo. Mandar `null` explícito lo quita. */
   concepto_id?: VersionCambioPeticionConceptoId;
+  /** La matriz de subcontrato por m² del tipo. Mandar `null` explícito la quita. */
+  concepto_subcontrato_id?: VersionCambioPeticionConceptoSubcontratoId;
 }

@@ -13,7 +13,11 @@ export type VersionDeVanoRespuestaTipo =
 export const VersionDeVanoRespuestaTipo = {
   puerta: "puerta",
   ventana: "ventana",
+  ventanal: "ventanal",
   cancel: "cancel",
+  cancel_acceso: "cancel_acceso",
+  cancel_bano: "cancel_bano",
+  domo: "domo",
   arco: "arco",
   paso: "paso",
   castillo: "castillo",

@@ -13,7 +13,9 @@ export type VanoPeticionTipo =
 export const VanoPeticionTipo = {
   puerta: "puerta",
   ventana: "ventana",
+  ventanal: "ventanal",
   cancel: "cancel",
+  cancel_acceso: "cancel_acceso",
   arco: "arco",
   paso: "paso",
   castillo: "castillo",
