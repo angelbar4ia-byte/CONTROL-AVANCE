@@ -34,6 +34,7 @@ __all__ = [
     "aporte_de_enlace",
     "aporte_de_vano",
     "aporte_de_zona",
+    "aportes_de_pieza",
     "avisos_de_tomas_ambiguas",
     "conceptos_ambiguos",
     "lo_medido",
@@ -60,7 +61,12 @@ class FuenteDeAporte(StrEnum):
     ESPACIO = "espacio"
     """Lo que un muro con plantilla midió en un espacio (muro asignado a un espacio o compartido entre dos)."""
     VANO = "vano"
-    """Una puerta o ventana colocada sobre un tramo de la red: sus piezas, en el concepto por pieza de su tipo o de ella misma (fase 2.3)."""
+    """Una puerta o ventana colocada sobre un tramo de la red: sus piezas, en el concepto por pieza de su tipo o de ella misma (fase 2.3); y, en las ventanas, ventanales y canceles de
+    acceso, sus m² en la matriz de subcontrato (fase 2.6)."""
+    CANCEL_DE_BANO = "cancel_de_bano"
+    """Un cancel de baño (regadera) trazado dentro de un espacio de tipo baño: su pieza y sus m² en la matriz de subcontrato (fase 2.6)."""
+    DOMO = "domo"
+    """Un domo colocado sobre la losa: su pieza y sus m² en la matriz de subcontrato (fase 2.6)."""
 
 
 @dataclass(frozen=True)
@@ -130,6 +136,32 @@ def aporte_de_vano(
         fuente=FuenteDeAporte.VANO, concepto_id=concepto_id, cantidad=Decimal(str(piezas)), unidad=unidad, partida_id=partida_id, origen_id=vano_id,
         espacio_id=espacio_id, nivel_id=nivel_id, origen_nombre=f"El vano {clave}", concepto_clave=concepto_clave,
     )
+
+
+def aportes_de_pieza(
+    *, fuente: FuenteDeAporte, origen_id: UUID, nombre: str, concepto_id: UUID | None, concepto_clave: str | None, piezas: object, subcontrato_id: UUID | None,
+    subcontrato_clave: str | None, m2: object, partida_id: UUID | None = None, partida_de_subcontrato_id: UUID | None = None, espacio_id: UUID | None = None,
+    nivel_id: UUID | None = None,
+) -> list[Aporte]:
+    """Lo que una pieza de carpintería o cancelería (ventana, ventanal, cancel de acceso, cancel de baño o domo) suma: **sus piezas** (`pza`) al concepto por pieza con que se cobra y **sus
+    m²** (ancho × alto) a la matriz de subcontrato con que se paga al subcontratista. Las dos salen de la MISMA pieza y van por la misma función de aportes (fase 2.6); una pieza sin
+    concepto (o sin matriz de subcontrato) simplemente no aporta a ese lado. Cada una va a la partida de su espacio o de su nivel."""
+    salida: list[Aporte] = []
+    if concepto_id is not None:
+        salida.append(
+            Aporte(
+                fuente=fuente, concepto_id=concepto_id, cantidad=Decimal(str(piezas)), unidad="pza", partida_id=partida_id, origen_id=origen_id,
+                espacio_id=espacio_id, nivel_id=nivel_id, origen_nombre=nombre, concepto_clave=concepto_clave,
+            )
+        )
+    if subcontrato_id is not None:
+        salida.append(
+            Aporte(
+                fuente=fuente, concepto_id=subcontrato_id, cantidad=Decimal(str(m2)), unidad="m²", partida_id=partida_de_subcontrato_id, origen_id=origen_id,
+                espacio_id=espacio_id, nivel_id=nivel_id, origen_nombre=f"{nombre} (subcontrato)", concepto_clave=subcontrato_clave,
+            )
+        )
+    return salida
 
 
 def total_de_enlaces(aportes: Iterable[Aporte]) -> Decimal:
