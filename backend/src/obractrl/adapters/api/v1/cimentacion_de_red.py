@@ -144,7 +144,7 @@ async def ver_cimentacion(plano_id: UUID, caso_uso: GestionarCimentacionDeRedDep
 )
 async def copiar_planta_baja(plano_id: UUID, peticion: CopiarRedPeticion, ctx: ContextoActual, caso_uso: GestionarCimentacionDeRedDep) -> CopiaDeRedRespuesta:
     """Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como contratrabe CT1-15x25, con su ancho como grosor, y su elemento
-    escribe su cantidad). Solo con la hoja de cimentación vacía y con su losa dibujada. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra."""
+    escribe su cantidad). Solo con la hoja de cimentación vacía y con su losa dibujada (la copia crea contratrabes). Después cada red se edita por separado: mover un nodo de una no mueve el de la otra."""
     r = await caso_uso.copiar_de_planta_baja(
         plano_id, peticion.version_plano, origen_plano_id=peticion.origen_plano_id, origen_version=peticion.origen_version, usuario_id=ctx.usuario_id, espacio_id=peticion.espacio_id
     )
@@ -161,7 +161,7 @@ async def copiar_planta_baja(plano_id: UUID, peticion: CopiarRedPeticion, ctx: C
 async def fijar_tipo(trazo_id: UUID, peticion: TipoDeTramoPeticion, ctx: ContextoActual, caso_uso: GestionarCimentacionDeRedDep) -> TipoDeTramoRespuesta:
     """El tipo dice de qué elemento sale el concepto del tramo. **Tipar crea el elemento** sobre el trazo del tramo (reemplaza el anterior) y su cantidad la escribe la función de aportes
     en la misma transacción: una contratrabe es un elemento de la matriz de la losa con pago propio; cimiento, zapata corrida y muro de concreto, su elemento de zona; la cadena de
-    desplante se toma del tramo (BAP-01100 o, aparente, BAP-03010). Requiere la losa de cimentación dibujada; sin espacio el elemento no escribe (el aviso lo dice)."""
+    desplante se toma del tramo (BAP-01100 o, aparente, BAP-03010). Solo la contratrabe exige la losa de cimentación dibujada; los demás tipos son de cimiento corrido y funcionan sin losa (con su corona sin losa: piso de PB − 0.20). Sin espacio el elemento no escribe (el aviso lo dice)."""
     r = await caso_uso.fijar_tipo(trazo_id, peticion.tipo, peticion.elemento_clave, usuario_id=ctx.usuario_id, aparente=peticion.aparente, espacio_id=peticion.espacio_id)
     return TipoDeTramoRespuesta(**{**r, "concepto": _concepto(r["concepto"])})
 

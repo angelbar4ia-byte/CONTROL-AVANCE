@@ -42,6 +42,10 @@ class RepositorioCimentacionDeRed(Protocol):
         """Crea el elemento de zona del tipo sobre el trazo (contratrabe en la matriz de la losa con pago propio, cimiento, zapata corrida o muro de concreto)."""
         ...
 
+    async def zona_para_cimiento_corrido(self, plano_id: UUID, nivel_de_obra_id: UUID, autor_id: UUID) -> UUID:
+        """La zona de la hoja para los elementos de una cimentación sin losa (la primera que no sea vacío o una «Cimentación» sin polígono)."""
+        ...
+
     async def fijar_grosor(self, trazo_id: UUID, grosor_m: Decimal) -> None: ...
 
     async def cadenas_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:

@@ -169,15 +169,49 @@ async def test_copiar_la_red_de_planta_baja_crea_contratrabes_bajo_la_losa_y_cad
     assert r.status_code == 422 and "ya tiene red" in r.text
 
 
-async def test_sin_losa_de_cimentacion_no_se_copia_ni_se_tipa(control: httpx.AsyncClient, escenario: Escenario) -> None:
+async def test_sin_losa_solo_la_contratrabe_se_rechaza_y_los_tipos_de_cimiento_corrido_funcionan(control: httpx.AsyncClient, escenario: Escenario) -> None:
     pb, _ = await _planta_baja(control, escenario)
-    cim = await _hoja(control, escenario, "CIM", tipo="cimentacion", cota_piso_m=DESPLANTE)
+    cim = await _hoja(control, escenario, "CIM", tipo="cimentacion", cota_piso_m="-0.60")
+    await _calibrar(control, cim)
     r = await control.post(f"{API}/planos/{cim}/cimentacion/copiar-planta-baja", json={"origen_plano_id": pb})
+    assert r.status_code == 422 and "necesita su losa" in r.text  # la copia crea contratrabes: necesita la losa
+    t1, t2, t3, t4 = [(await _tramo(control, cim, (0, i * 2), (4, i * 2)))["trazo_id"] for i in range(4)]
+    r = await control.put(f"{API}/cimentacion/tramos/{t1}/tipo", json={"tipo": "contratrabe"})
     assert r.status_code == 422 and "necesita su losa" in r.text
-    tramo = await _tramo(control, cim, (0, 0), (6, 0))  # un tramo trazado a mano sí se puede, pero sin losa no se le da tipo
-    r = await control.put(f"{API}/cimentacion/tramos/{tramo['trazo_id']}/tipo", json={"tipo": "contratrabe"})
-    assert r.status_code == 422 and "necesita su losa" in r.text
-    assert (await _cimentacion(control, cim))["losa"] is None
+    # Cimiento, zapata corrida, cadena de desplante y muro de concreto son para obras con cimiento corrido: tipan sin losa.
+    for t, tipo, concepto in ((t1, "cimiento_mamposteria", "MCT-01011"), (t2, "zapata_corrida", "EJ-860"), (t3, "cadena_desplante", "BAP-01100"), (t4, "muro_concreto", None)):
+        r = await control.put(f"{API}/cimentacion/tramos/{t}/tipo", json={"tipo": tipo})
+        assert r.status_code == 200, (tipo, r.text)
+        assert concepto is None or r.json()["concepto"]["clave"] == concepto
+    c = await _cimentacion(control, cim)
+    assert c["losa"] is None and {t["trazo_id"]: t["elementos"] for t in c["tramos"]} == {t1: ["cimiento"], t2: ["zapata_corrida"], t3: [], t4: ["muro_concreto"]}
+    # Su corona sin losa es la de siempre: piso de PB (0) − 0.20; del desplante -0.60: 0.40 m.
+    zona = r.json()["zona_id"]
+    [e] = (await control.get(f"{API}/zonas-de-losa/{zona}/cimientos/calculo")).json()["cimientos"]
+    assert e["origen_de_cotas"] == {"desplante": "nivel_de_cimentacion", "corona": "cadena_de_desplante"}
+    assert e["calculo"]["cotas"]["corona_m"] == pytest.approx(-0.2) and e["calculo"]["cotas"]["altura_m"] == pytest.approx(0.4)
+    # Una vez dibujada la losa, la contratrabe ya se puede tipar en la misma hoja.
+    await _losa_de_cimentacion(control, cim)
+    assert (await control.put(f"{API}/cimentacion/tramos/{t1}/tipo", json={"tipo": "contratrabe"})).status_code == 200
+
+
+async def test_el_recorte_de_nodos_aplica_a_todos_los_tipos_de_tramo(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """La esquina se cuenta una vez: lo que mide cada elemento del tramo es el eje menos lo que recortan sus nodos, sea del tipo que sea."""
+    pb, cim, z = await _obra_con_losa(control, escenario)
+    await control.post(f"{API}/planos/{cim}/cimentacion/copiar-planta-baja", json={"origen_plano_id": pb})
+    tramos = (await _cimentacion(control, cim))["tramos"]
+    assert any(float(t["recorte_ini_m"]) + float(t["recorte_fin_m"]) > 0 for t in tramos)  # la esquina de la L recorta
+    ids = [t["trazo_id"] for t in tramos]
+    for t, tipo in zip(ids, ("cimiento_mamposteria", "zapata_corrida", "muro_concreto"), strict=True):
+        assert (await control.put(f"{API}/cimentacion/tramos/{t}/tipo", json={"tipo": tipo})).status_code == 200
+    neto = {t["trazo_id"]: _neto(t) for t in tramos}
+    base = f"{API}/zonas-de-losa/{z['id']}"
+    cimiento = (await control.get(f"{base}/cimientos/calculo")).json()["cimientos"]
+    zapata = (await control.get(f"{base}/zapatas-corridas/calculo")).json()["zapatas"]
+    muro = (await control.get(f"{base}/muros-de-concreto/calculo")).json()
+    assert [round(x["longitud_m"], 4) for x in cimiento] == [round(neto[ids[0]], 4)]
+    assert [round(x["longitud_m"], 4) for x in zapata] == [round(neto[ids[1]], 4)]
+    assert muro["totales"]["longitud_m"] == pytest.approx(neto[ids[2]])
 
 
 async def test_la_contratrabe_mide_el_eje_menos_los_recortes_sin_contar_dos_veces_con_la_losa(control: httpx.AsyncClient, escenario: Escenario) -> None:

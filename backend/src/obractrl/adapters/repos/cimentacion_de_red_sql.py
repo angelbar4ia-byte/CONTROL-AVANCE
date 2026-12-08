@@ -140,6 +140,27 @@ class RepositorioCimentacionDeRedSQL:
                 p,
             )
 
+    async def zona_para_cimiento_corrido(self, plano_id: UUID, nivel_de_obra_id: UUID, autor_id: UUID) -> UUID:
+        """La zona de la hoja a la que cuelgan los elementos de una cimentación SIN losa (cimiento corrido): la primera que no sea un vacío o, si no hay, una zona «Cimentación» sin
+        polígono (no genera cantidades de losa; solo da el nivel, el espacio y las cotas a los elementos)."""
+        existente = (
+            await self._sesion.execute(
+                text("select id from losa_zona where plano_id = :p and not sin_losa order by created_at, id limit 1"), {"p": str(plano_id)}
+            )
+        ).scalar_one_or_none()
+        if existente is not None:
+            return UUID(str(existente))
+        nuevo = (
+            await self._sesion.execute(
+                text(
+                    "insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m, tipo_de_losa, uso_de_losa, sin_losa, autor_id) "
+                    "values (app.current_org_id(), :p, :n, 'Cimentación', 0.50, 0.14, 'maciza', 'cimentacion', false, :a) returning id"
+                ),
+                {"p": str(plano_id), "n": str(nivel_de_obra_id), "a": str(autor_id)},
+            )
+        ).scalar_one()
+        return UUID(str(nuevo))
+
     async def fijar_grosor(self, trazo_id: UUID, grosor_m: Decimal) -> None:
         await self._sesion.execute(text("update trazo set grosor_m = :g where id = :t"), {"g": grosor_m, "t": str(trazo_id)})
 

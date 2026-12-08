@@ -7,7 +7,7 @@ lo propio de la cimentación y reutiliza el dominio y los repositorios de la red
 - **`de_la_hoja`**: la red de la hoja con el tipo y el concepto de cada tramo, qué elementos cuelgan de él, las cotas verticales del nivel 0 y la losa.
 - **`copiar_de_planta_baja`**: copia nodos y tramos de la hoja de planta baja a la de cimentación como contratrabes (en la misma transacción, con los recortes rehechos por las reglas
   del dominio). Después cada red se edita por separado.
-- **`fijar_tipo`**: el tipo del tramo (contratrabe, cimiento de mampostería, zapata corrida, cadena de desplante, muro de concreto). **Tipar CREA el elemento y escribe**: el elemento
+- **`fijar_tipo`**: el tipo del tramo (solo la contratrabe exige la losa dibujada; los demás tipos, de cimiento corrido, funcionan sin ella) (contratrabe, cimiento de mampostería, zapata corrida, cadena de desplante, muro de concreto). **Tipar CREA el elemento y escribe**: el elemento
   nace sobre el trazo del tramo (contratrabe: elemento de la matriz de la losa con pago propio; cimiento, zapata y muro de concreto: su elemento de zona; cadena de desplante: su
   cantidad sale del tramo) y la cantidad la escribe la función de aportes (`SincronizarTomas`) en la misma transacción. Cambiar el tipo reemplaza el elemento anterior.
 
@@ -194,8 +194,15 @@ class GestionarCimentacionDeRed:
         clave = self._clave_del_tipo(tipo, elemento_clave)
         if tipo == "cadena_desplante":  # su elemento de la biblioteca es el concepto mismo: BAP-01100, o BAP-03010 si es aparente
             clave = str(concepto_de_la_cadena(aparente)["clave"])
-        losa = await self._exigir_losa(plano_id)
         obra_id = UUID(str(hoja["obra_id"]))
+        if tipo == "contratrabe":
+            losa = await self._exigir_losa(plano_id)  # solo la contratrabe cuelga de la losa de cimentación
+        else:
+            # Cimiento, zapata, cadena de desplante y muro de concreto son de obras con cimiento corrido: funcionan con o sin losa. Sin losa cuelgan de una zona sin polígono y su
+            # corona es la de siempre (piso de PB − 0.20).
+            losa = await self._losa(plano_id) or {
+                "zona_id": await self._cim.zona_para_cimiento_corrido(plano_id, UUID(str(hoja["nivel_de_obra_id"])), usuario_id), "espacio_id": None,
+            }
         await self._espacio_valido(obra_id, espacio_id)
         if espacio_id is None:  # sin espacio tecleado: el que ya tenía el tramo o el de la losa de cimentación
             espacio_id = (await self._cim.tipos_de_la_hoja(plano_id, version)).get(trazo_id, {}).get("espacio_id") or losa["espacio_id"]

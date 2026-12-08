@@ -222,7 +222,7 @@ class GestionarZapatasCorridas:
             # En el nivel de cimentación la excavación arranca, por omisión, en el piso de planta baja (fase 2.5), no en el piso de la zona.
             piso_del_terreno = float(zona["cota_piso_pb_m"]) if en_cimentacion and zona.get("cota_piso_pb_m") is not None else float(zona["cota_piso_m"])
             terreno, origen_t = (float(f["cota_terreno_m"]), "explicita") if f.get("cota_terreno_m") is not None else (piso_del_terreno, "piso_de_la_zona")
-            longitud = _largo_de_linea_m(f["geojson"], escala) if f.get("geojson") else 0.0
+            longitud = max(_largo_de_linea_m(f["geojson"], escala) - float(f.get("recorte_m") or 0), 0.0) if f.get("geojson") else 0.0
             item: dict[str, Any] = {
                 "id": f["id"], "trazo_id": f["trazo_id"], "punto_nivel_id": f.get("punto_nivel_id"), "espacio_id": f.get("espacio_id"),
                 "origen_de_cotas": {"desplante": origen_d, "terreno": origen_t}, "longitud_m": longitud, "error": None, "calculo": None,

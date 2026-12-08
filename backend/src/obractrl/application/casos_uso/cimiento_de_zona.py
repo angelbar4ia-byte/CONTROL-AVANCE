@@ -198,7 +198,7 @@ class GestionarCimientos:
                 corona, origen_c = corona_de_cimentacion(piso_de_la_corona, lecho_inferior_de_la_losa_m=float(zona["cota_cara_superior_losa_m"]) - float(zona["espesor_m"])), "losa_de_cimentacion"
             else:
                 corona, origen_c = corona_por_defecto(piso_de_la_corona), "cadena_de_desplante"
-            longitud = _largo_de_linea_m(f["geojson"], escala) if f.get("geojson") else 0.0
+            longitud = max(_largo_de_linea_m(f["geojson"], escala) - float(f.get("recorte_m") or 0), 0.0) if f.get("geojson") else 0.0
             item: dict[str, Any] = {
                 "id": f["id"], "trazo_id": f["trazo_id"], "punto_nivel_id": f.get("punto_nivel_id"), "espacio_id": f.get("espacio_id"),
                 "origen_de_cotas": {"desplante": origen_d, "corona": origen_c}, "longitud_m": longitud, "error": None, "calculo": None,
