@@ -55,7 +55,7 @@ class RepositorioRedDeMuros(Protocol):
         ...
 
     async def vanos_del_tramo(self, trazo_id: UUID) -> list[dict[str, Any]]:
-        """`{id, posicion_m, ancho_m, tipo}` de los vanos del trazo."""
+        """`{id, clave, posicion_m, ancho_m, tipo}` de los vanos del trazo."""
         ...
 
     async def castillos_sembrados(self, trazo_id: UUID) -> int:
@@ -79,4 +79,8 @@ class RepositorioRedDeMuros(Protocol):
 
     async def pasar_vanos(self, vanos: list[tuple[UUID, Decimal]], a: UUID) -> None:
         """Pasa vanos al trazo `a` con su nueva posición (desde el inicio de `a`)."""
+        ...
+
+    async def ajustar_vanos_al_largo(self, plano_id: UUID, version_plano: int) -> list[UUID]:
+        """Corre al centro más cercano que cabe los vanos que se salieron de su tramo porque se acortó; devuelve los tramos cuyos vanos se movieron."""
         ...

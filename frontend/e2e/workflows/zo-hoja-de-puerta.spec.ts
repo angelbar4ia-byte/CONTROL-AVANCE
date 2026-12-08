@@ -1,4 +1,4 @@
-import { entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { adoptarALaRed, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * La hoja de una puerta (D-632, D-637): al elegir la puerta en el plano su detalle trae «Hoja» —de qué lado abre, en qué
@@ -29,8 +29,11 @@ test.describe('Cuantificador · hoja de la puerta', () => {
       version_plano: 1,
       fuente: 'pdf',
       geometria_wkt: 'LINESTRING(0 0, 10 0)',
+      grosor_m: '0.15',
+      alineacion: 'centro',
       enlaces: [{ medida: 'longitud', factor: '1', actividad_id: actividad!.id }],
     });
+    await adoptarALaRed(request, plano.id);
     await llamarApi(request, 'control', 'POST', `/trazos/${trazo.trazo_id}/vanos`, {
       clave: 'P-01', tipo: 'puerta', ancho_m: '0.9', alto_m: '2.1', antepecho_m: '0', piezas: 1, posicion_m: '5',
     });
@@ -78,8 +81,11 @@ test.describe('Cuantificador · hoja de la puerta', () => {
       version_plano: 1,
       fuente: 'pdf',
       geometria_wkt: 'LINESTRING(0 0, 10 0)',
+      grosor_m: '0.15',
+      alineacion: 'centro',
       enlaces: [{ medida: 'longitud', factor: '1', actividad_id: actividad!.id }],
     });
+    await adoptarALaRed(request, plano.id);
     await llamarApi(request, 'control', 'POST', `/trazos/${trazo.trazo_id}/vanos`, {
       clave: 'P-01', tipo: 'puerta', ancho_m: '0.9', alto_m: '2.1', antepecho_m: '0', piezas: 1, posicion_m: '5',
     });

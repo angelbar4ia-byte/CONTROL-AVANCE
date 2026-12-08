@@ -156,7 +156,33 @@ class RepositorioTrazos(Protocol):
         autor_id: UUID,
         lado_muro: int = 0,
         elemento_uid: str | None = None,
+        version_id: UUID | None = None,
+        concepto_id: UUID | None = None,
+        jambas: bool | None = None,
     ) -> UUID: ...
+
+    async def version_de_vano(self, *, version_id: UUID | None = None, clave: str | None = None, tipo: str | None = None) -> dict[str, Any] | None:
+        """El tipo de vano del catálogo (P-01, V-02…) por id o por clave: `{id, clave, tipo, concepto_id, jambas}`; `None` si no existe."""
+        ...
+
+    async def concepto_existe(self, concepto_id: UUID) -> bool: ...
+
+    async def vanos_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los vanos (no castillos) de los tramos de la obra que tienen concepto por pieza: `{vano_id, trazo_id, clave, piezas, concepto_id, concepto_clave, concepto_unidad, espacio_id,
+        espacio_comparte_id, espacio_reparto_pct, nivel_id, etapa_id}`. Lo que alimenta las tomas por pieza."""
+        ...
+
+    async def fijar_tipo_del_vano(self, vano_id: UUID, version_id: UUID) -> None:
+        """El vano pasa a ser de ese tipo: toma su clave, su tipo y sus medidas (ancho, alto, antepecho); su concepto y sus jambas propios se quitan para que siga al tipo."""
+        ...
+
+    async def datos_del_vano(self, vano_id: UUID) -> dict[str, Any] | None:
+        """`{id, trazo_id, clave, tipo, ancho_m, posicion_m}` del vano; `None` si no existe o no es visible."""
+        ...
+
+    async def fijar_concepto_o_jambas_del_vano(self, vano_id: UUID, *, concepto: tuple[UUID | None] | None = None, jambas: tuple[bool | None] | None = None) -> None:
+        """El concepto por pieza y las jambas PROPIAS del vano (`(None,)` vuelve a los de su tipo; `None` no toca)."""
+        ...
 
     async def largo_del_eje(self, trazo_id: UUID) -> Decimal: ...
 
@@ -167,6 +193,10 @@ class RepositorioTrazos(Protocol):
     async def trazo_del_vano(self, vano_id: UUID) -> UUID | None: ...
 
     async def vanos_del_plano(self, plano_id: UUID) -> list[dict[str, Any]]: ...
+
+    async def trazos_con_vanos_del_tipo(self, version_id: UUID) -> list[UUID]:
+        """Los tramos que tienen algún vano de este tipo de vano del catálogo (para recalcular sus castillos y sus tomas cuando el tipo cambia de concepto o de jambas)."""
+        ...
 
     async def mover_vano(self, vano_id: UUID, posicion_m: Decimal) -> None: ...
 

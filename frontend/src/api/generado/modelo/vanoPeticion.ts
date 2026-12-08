@@ -12,9 +12,12 @@ import type { VanoPeticionAntepechoM } from "./vanoPeticionAntepechoM";
 import type { VanoPeticionPosicionM } from "./vanoPeticionPosicionM";
 import type { VanoPeticionLadoMuro } from "./vanoPeticionLadoMuro";
 import type { VanoPeticionElementoRef } from "./vanoPeticionElementoRef";
+import type { VanoPeticionVersionId } from "./vanoPeticionVersionId";
+import type { VanoPeticionConceptoId } from "./vanoPeticionConceptoId";
+import type { VanoPeticionJambas } from "./vanoPeticionJambas";
 
 /**
- * Una puerta, ventana o paso colocado sobre una línea.
+ * Una puerta, ventana o paso colocado sobre un tramo de la red de muros.
  */
 export interface VanoPeticion {
   /**
@@ -38,4 +41,10 @@ export interface VanoPeticion {
   lado_muro?: VanoPeticionLadoMuro;
   /** Solo castillos, en un muro con plantilla de «muros y cadena»: la clave del castillo del catálogo (K-1…) que se siembra. Sin ella, el primer castillo ubicado de la plantilla. */
   elemento_ref?: VanoPeticionElementoRef;
+  /** El tipo de vano del catálogo (P-1, V-2…); sin él se busca por la clave. De él salen el concepto por pieza y las jambas. */
+  version_id?: VanoPeticionVersionId;
+  /** El concepto por pieza propio de este vano (manda sobre el de su tipo). */
+  concepto_id?: VanoPeticionConceptoId;
+  /** Castillos de jamba propios de este vano; sin valor sigue al tipo. */
+  jambas?: VanoPeticionJambas;
 }

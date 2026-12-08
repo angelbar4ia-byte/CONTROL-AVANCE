@@ -17,6 +17,7 @@ import httpx
 import pytest
 
 from tests.integracion.conftest import Escenario, nivel_de_la_hoja
+from tests.integracion.red_de_prueba import a_la_red
 from tests.integracion.test_matriz_de_losa_endtoend import _trazo
 from tests.integracion.test_zonas_de_losa_tramos_endtoend import (  # noqa: F401
     CONVERSION,
@@ -103,6 +104,7 @@ async def test_el_muro_bajo_dos_aguas_es_un_pentagono_y_un_vano_cae_en_su_faldon
     conv = await _conversion_vigente(control, plano, muro["trazo_id"])
     assert [(t["desde_m"], t["hasta_m"], t["alt"], t["alt_fin"]) for t in conv["tramos"]] == [(0, 5, 3, 4.5), (5, 10, 4.5, 3)]
     # Una puerta de 0.9 × 2.1 en el segundo faldón descuenta 1.89 m² por cara.
+    await a_la_red(control, plano)
     assert (await control.post(f"{API}/trazos/{muro['trazo_id']}/vanos", json={"clave": "P-1", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1", "posicion_m": "7"})).status_code == 201
     assert await _cant(control, plano, muro["trazo_id"]) == D("71.2200")
 

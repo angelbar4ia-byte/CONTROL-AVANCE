@@ -19,6 +19,7 @@ from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.red_de_prueba import a_la_red
 
 
 def _cliente(contexto: ContextoSesion) -> httpx.AsyncClient:
@@ -170,6 +171,7 @@ async def test_aplicar_crea_un_enlace_nuevo_y_el_anterior_queda_como_evidencia(
     assert any(e["vigente"] and Decimal(str(e["cantidad"])) == Decimal("52") for e in f2["properties"]["enlaces"])
 
     # Un vano descuenta por las caras de la conversión: 0.9 × 2.1 × 2 = 3.78 m².
+    await a_la_red(control, plano)
     v = await control.post(f"/api/v1/trazos/{m1}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1"})
     assert v.status_code == 201
     f1 = next(x for x in (await control.get(f"/api/v1/planos/{plano}/trazos")).json()["features"] if x["id"] == m1)

@@ -28,7 +28,7 @@ class RepositorioCastillosDeRed(Protocol):
     async def uno(self, castillo_id: UUID) -> dict[str, Any] | None: ...
 
     async def vanos_de_los_tramos(self, plano_id: UUID, version_plano: int) -> list[dict[str, Any]]:
-        """`{id, tramo_id, posicion_m, ancho_m}` de los vanos (no castillos) colocados sobre los tramos de la hoja: el punto de enganche de las jambas."""
+        """`{id, tramo_id, posicion_m, ancho_m, con_jambas}` de los vanos (no castillos) colocados sobre los tramos de la hoja: el punto de enganche de las jambas (`con_jambas`: el vano o su tipo las piden)."""
         ...
 
     async def crear(

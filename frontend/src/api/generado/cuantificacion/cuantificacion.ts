@@ -71,11 +71,14 @@ import type {
   VanoAnchoPeticion,
   VanoAnchoRespuesta,
   VanoCambiadoRespuesta,
+  VanoConceptoPeticion,
   VanoEnPlanoRespuesta,
+  VanoJambasPeticion,
   VanoPeticion,
   VanoPiezasPeticion,
   VanoPosicionPeticion,
   VanoRespuesta,
+  VanoTipoPeticion,
   VistaPeticion,
 } from ".././modelo";
 
@@ -4198,7 +4201,7 @@ export function useListarVanosApiV1TrazosTrazoIdVanosGet<
 
 /**
  * Descuenta de lo que mide la línea: ancho × alto × piezas × caras en m², o su ancho en metros si llega al piso.
- * @summary Colocar un vano (puerta, ventana, paso) sobre una línea
+ * @summary Colocar un vano (puerta, ventana, paso) sobre un tramo de la red de muros
  */
 export const colocarVanoApiV1TrazosTrazoIdVanosPost = (
   trazoId: string,
@@ -4267,7 +4270,7 @@ export type ColocarVanoApiV1TrazosTrazoIdVanosPostMutationBody = VanoPeticion;
 export type ColocarVanoApiV1TrazosTrazoIdVanosPostMutationError = void;
 
 /**
- * @summary Colocar un vano (puerta, ventana, paso) sobre una línea
+ * @summary Colocar un vano (puerta, ventana, paso) sobre un tramo de la red de muros
  */
 export const useColocarVanoApiV1TrazosTrazoIdVanosPost = <
   TError = void,
@@ -7524,8 +7527,8 @@ export const useCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatch = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * Dónde está el vano no cambia lo que mide la línea: no recalcula cantidades.
- * @summary Correr un vano por su muro
+ * Sin salirse del tramo y sin caer sobre un nodo, un castillo u otro vano. Las jambas lo siguen y se recalcula lo que mide el tramo.
+ * @summary Correr un vano por su tramo (el centro, o la distancia a un nodo)
  */
 export const moverVanoApiV1VanosVanoIdPosicionPatch = (
   vanoId: string,
@@ -7544,7 +7547,7 @@ export const moverVanoApiV1VanosVanoIdPosicionPatch = (
 };
 
 export const getMoverVanoApiV1VanosVanoIdPosicionPatchMutationOptions = <
-  TError = void | HTTPValidationError,
+  TError = void,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -7586,14 +7589,13 @@ export type MoverVanoApiV1VanosVanoIdPosicionPatchMutationResult = NonNullable<
 >;
 export type MoverVanoApiV1VanosVanoIdPosicionPatchMutationBody =
   VanoPosicionPeticion;
-export type MoverVanoApiV1VanosVanoIdPosicionPatchMutationError =
-  void | HTTPValidationError;
+export type MoverVanoApiV1VanosVanoIdPosicionPatchMutationError = void;
 
 /**
- * @summary Correr un vano por su muro
+ * @summary Correr un vano por su tramo (el centro, o la distancia a un nodo)
  */
 export const useMoverVanoApiV1VanosVanoIdPosicionPatch = <
-  TError = void | HTTPValidationError,
+  TError = void,
   TContext = unknown,
 >(
   options?: {
@@ -7614,6 +7616,316 @@ export const useMoverVanoApiV1VanosVanoIdPosicionPatch = <
 > => {
   const mutationOptions =
     getMoverVanoApiV1VanosVanoIdPosicionPatchMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Cambiar el concepto por pieza de un vano concreto (distinto del de su tipo)
+ */
+export const cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch = (
+  vanoId: string,
+  vanoConceptoPeticion: VanoConceptoPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<VanoCambiadoRespuesta>(
+    {
+      url: `/api/v1/vanos/${vanoId}/concepto`,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      data: vanoConceptoPeticion,
+    },
+    options,
+  );
+};
+
+export const getCambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatchMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch>
+      >,
+      TError,
+      { vanoId: string; data: VanoConceptoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch>
+    >,
+    TError,
+    { vanoId: string; data: VanoConceptoPeticion },
+    TContext
+  > => {
+    const mutationKey = ["cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch>
+      >,
+      { vanoId: string; data: VanoConceptoPeticion }
+    > = (props) => {
+      const { vanoId, data } = props ?? {};
+
+      return cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch(
+        vanoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatchMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch>
+    >
+  >;
+export type CambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatchMutationBody =
+  VanoConceptoPeticion;
+export type CambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatchMutationError =
+  void;
+
+/**
+ * @summary Cambiar el concepto por pieza de un vano concreto (distinto del de su tipo)
+ */
+export const useCambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch>
+      >,
+      TError,
+      { vanoId: string; data: VanoConceptoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof cambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch>
+  >,
+  TError,
+  { vanoId: string; data: VanoConceptoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatchMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Coloca (o quita) los castillos a los lados del vano por la regla de colocación de la hoja (fase 2.2).
+ * @summary Castillos de jamba de un vano concreto: sí, no o los de su tipo
+ */
+export const cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch = (
+  vanoId: string,
+  vanoJambasPeticion: VanoJambasPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<VanoCambiadoRespuesta>(
+    {
+      url: `/api/v1/vanos/${vanoId}/jambas`,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      data: vanoJambasPeticion,
+    },
+    options,
+  );
+};
+
+export const getCambiarJambasDelVanoApiV1VanosVanoIdJambasPatchMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch>
+      >,
+      TError,
+      { vanoId: string; data: VanoJambasPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<ReturnType<typeof cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch>>,
+    TError,
+    { vanoId: string; data: VanoJambasPeticion },
+    TContext
+  > => {
+    const mutationKey = ["cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch>
+      >,
+      { vanoId: string; data: VanoJambasPeticion }
+    > = (props) => {
+      const { vanoId, data } = props ?? {};
+
+      return cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch(
+        vanoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CambiarJambasDelVanoApiV1VanosVanoIdJambasPatchMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch>>
+  >;
+export type CambiarJambasDelVanoApiV1VanosVanoIdJambasPatchMutationBody =
+  VanoJambasPeticion;
+export type CambiarJambasDelVanoApiV1VanosVanoIdJambasPatchMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Castillos de jamba de un vano concreto: sí, no o los de su tipo
+ */
+export const useCambiarJambasDelVanoApiV1VanosVanoIdJambasPatch = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch>
+      >,
+      TError,
+      { vanoId: string; data: VanoJambasPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cambiarJambasDelVanoApiV1VanosVanoIdJambasPatch>>,
+  TError,
+  { vanoId: string; data: VanoJambasPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCambiarJambasDelVanoApiV1VanosVanoIdJambasPatchMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Cambiar el tipo de un vano (toma su clave, sus medidas, su concepto y sus jambas)
+ */
+export const cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch = (
+  vanoId: string,
+  vanoTipoPeticion: VanoTipoPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<VanoCambiadoRespuesta>(
+    {
+      url: `/api/v1/vanos/${vanoId}/tipo`,
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      data: vanoTipoPeticion,
+    },
+    options,
+  );
+};
+
+export const getCambiarTipoDelVanoApiV1VanosVanoIdTipoPatchMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch>>,
+    TError,
+    { vanoId: string; data: VanoTipoPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch>>,
+  TError,
+  { vanoId: string; data: VanoTipoPeticion },
+  TContext
+> => {
+  const mutationKey = ["cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch>>,
+    { vanoId: string; data: VanoTipoPeticion }
+  > = (props) => {
+    const { vanoId, data } = props ?? {};
+
+    return cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch(
+      vanoId,
+      data,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CambiarTipoDelVanoApiV1VanosVanoIdTipoPatchMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch>>
+  >;
+export type CambiarTipoDelVanoApiV1VanosVanoIdTipoPatchMutationBody =
+  VanoTipoPeticion;
+export type CambiarTipoDelVanoApiV1VanosVanoIdTipoPatchMutationError = void;
+
+/**
+ * @summary Cambiar el tipo de un vano (toma su clave, sus medidas, su concepto y sus jambas)
+ */
+export const useCambiarTipoDelVanoApiV1VanosVanoIdTipoPatch = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch>>,
+      TError,
+      { vanoId: string; data: VanoTipoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cambiarTipoDelVanoApiV1VanosVanoIdTipoPatch>>,
+  TError,
+  { vanoId: string; data: VanoTipoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCambiarTipoDelVanoApiV1VanosVanoIdTipoPatchMutationOptions(options);
 
   return useMutation(mutationOptions, queryClient);
 };

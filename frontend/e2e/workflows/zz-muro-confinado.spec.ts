@@ -120,15 +120,11 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
       plantilla_id: plantilla.id, nivel_id: nivelId,
     });
     expect(elegida.mamposteria).toMatchObject({ estado: 'ya_tenia', concepto: 'EST-02010' }); // ya la enlazó al registrar el muro: no se duplica
-    for (const v of [
-      { clave: 'P-01', tipo: 'puerta', ancho_m: '0.9', alto_m: '2.1', posicion_m: '2' },
-      { clave: 'V-01', tipo: 'ventana', ancho_m: '1.2', alto_m: '1.2', antepecho_m: '0.9', posicion_m: '7' },
-    ]) {
-      await llamarApi(request, 'control', 'POST', `/trazos/${muro}/vanos`, v);
-    }
+    // (Los vanos del ejemplo —puerta 0.90 × 2.10 y ventana 1.20 × 1.20— solo se colocan sobre un tramo de la red, fase 2.3: ese caso, con los castillos de la red, lo cubre la prueba
+    // de integración del primer artefacto muro. Aquí el muro suelto va sin vanos: 30 m² menos los 5 castillos de la plantilla.)
 
     // --- Lo que suma al presupuesto: los números del ejemplo, verificados a mano --------------------------------------------------------------------
-    expect(await medido('EST-02010')).toBeCloseTo(30 - 1.89 - 1.44 - 2.25, 4); // 24.42 m² de muro neto (26.67 − 5 castillos de 0.15 × 3.00)
+    expect(await medido('EST-02010')).toBeCloseTo(30 - 2.25, 4); // 27.75 m² (30 − 5 castillos de 0.15 × 3.00)
     expect(await medido('EST-10010')).toBeCloseTo(5, 4);
     expect(await medido('EST-02110')).toBeCloseTo(15, 4);
     expect(await medido('EST-02310')).toBeCloseTo(10, 4);

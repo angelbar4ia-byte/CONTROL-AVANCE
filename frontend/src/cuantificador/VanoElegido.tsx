@@ -23,6 +23,11 @@ interface Props {
   readonly puedeEditar: boolean;
   readonly onPiezas: (piezas: number) => void;
   readonly onHoja: (cambio: CambioDeHoja) => void;
+  /** Los conceptos por pieza que se pueden elegir (clave y descripción). */
+  readonly conceptos: readonly { readonly id: string; readonly clave: string; readonly descripcion: string }[];
+  readonly onConcepto: (conceptoId: string | null) => void;
+  readonly onJambas: (jambas: boolean | null) => void;
+  readonly onDistanciaAlNodo: (distancia: number, desde: 'ini' | 'fin') => void;
   readonly onIrAlTrazo: () => void;
   readonly onQuitar: () => void;
 }
@@ -38,7 +43,7 @@ function Fila({ etiqueta, valor }: { readonly etiqueta: string; readonly valor: 
   );
 }
 
-export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, onHoja, onIrAlTrazo, onQuitar }: Props) {
+export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, onHoja, conceptos, onConcepto, onJambas, onDistanciaAlNodo, onIrAlTrazo, onQuitar }: Props) {
   const tipo = (vano.tipo in TIPOS_DE_VANO ? vano.tipo : 'puerta') as TipoDeVano;
   const datos = TIPOS_DE_VANO[tipo];
   const ancho = Number(vano.ancho_m);
@@ -48,6 +53,10 @@ export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, on
   const descuento = descuentoDelVano(ancho, alto, vano.piezas, caras);
 
   const [piezas, setPiezas] = useState(String(vano.piezas));
+  const [distancia, setDistancia] = useState('');
+  const [desdeNodo, setDesdeNodo] = useState<'ini' | 'fin'>('ini');
+  const [conceptoTecleado, setConceptoTecleado] = useState('');
+  useEffect(() => setConceptoTecleado(vano.concepto_propio_id ? (vano.concepto?.clave ?? '') : ''), [vano.id, vano.concepto_propio_id, vano.concepto?.clave]);
   useEffect(() => setPiezas(String(vano.piezas)), [vano.id, vano.piezas]);
 
   const bisagra = (vano.bisagra ?? 1) === -1 ? -1 : 1;
@@ -72,6 +81,19 @@ export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, on
         <Fila etiqueta="Llega al piso" valor={antepecho === 0 && datos.llegaAlPiso ? 'sí' : 'no'} />
         <Fila etiqueta="Colocado en" valor={colocadoEn} />
         <Fila etiqueta="Posición" valor={posicion === null ? '—' : `${posicion.toFixed(2)} m desde el inicio`} />
+        {tipo !== 'castillo' && (
+          <Fila
+            etiqueta="Concepto por pieza"
+            valor={
+              vano.concepto
+                ? `${vano.concepto.clave} (${vano.concepto.origen === 'vano' ? 'de este vano' : 'de su tipo'})`
+                : vano.concepto_propuesto
+                  ? 'propuesto: espera autorización'
+                  : 'sin concepto: no suma piezas'
+            }
+          />
+        )}
+        {tipo !== 'castillo' && <Fila etiqueta="Castillos en las jambas" valor={vano.con_jambas ? 'sí' : 'no'} />}
       </div>
 
       {puedeEditar && (
@@ -91,6 +113,66 @@ export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, on
               }}
             />
           </label>
+
+          {tipo !== 'castillo' && (
+            <>
+              <div className="opciones__fila" role="group" aria-label="Distancia a un nodo">
+                <label className="opciones__campo" htmlFor="vano-distancia">
+                  <span>A (m) del nodo</span>
+                  <input
+                    id="vano-distancia"
+                    className="input"
+                    inputMode="decimal"
+                    value={distancia}
+                    onChange={(e) => setDistancia(e.target.value)}
+                    onKeyDown={(e) => {
+                      const n = Number(distancia.replace(',', '.'));
+                      if (e.key === 'Enter' && distancia.trim() !== '' && Number.isFinite(n) && n >= 0) onDistanciaAlNodo(n, desdeNodo);
+                    }}
+                  />
+                </label>
+                {chip(desdeNodo === 'ini', 'Inicial', () => setDesdeNodo('ini'))}
+                {chip(desdeNodo === 'fin', 'Final', () => setDesdeNodo('fin'))}
+              </div>
+              <label className="opciones__campo" htmlFor="vano-concepto">
+                <span>Concepto de este vano</span>
+                <input
+                  id="vano-concepto"
+                  className="input"
+                  list="vano-conceptos"
+                  placeholder="El de su tipo"
+                  value={conceptoTecleado}
+                  onChange={(e) => setConceptoTecleado(e.target.value)}
+                  onBlur={() => {
+                    const clave = conceptoTecleado.trim().toUpperCase();
+                    if (clave === '') return onConcepto(null);
+                    const c = conceptos.find((x) => x.clave.toUpperCase() === clave);
+                    if (c) onConcepto(c.id);
+                  }}
+                />
+                <datalist id="vano-conceptos">
+                  {conceptos.map((c) => (
+                    <option key={c.id} value={c.clave}>
+                      {c.descripcion}
+                    </option>
+                  ))}
+                </datalist>
+              </label>
+              <label className="opciones__campo" htmlFor="vano-jambas">
+                <span>Castillos en las jambas</span>
+                <select
+                  id="vano-jambas"
+                  className="input"
+                  value={vano.jambas_propias == null ? 'tipo' : vano.jambas_propias ? 'si' : 'no'}
+                  onChange={(e) => onJambas(e.target.value === 'tipo' ? null : e.target.value === 'si')}
+                >
+                  <option value="tipo">Los de su tipo</option>
+                  <option value="si">Sí, en este vano</option>
+                  <option value="no">No, en este vano</option>
+                </select>
+              </label>
+            </>
+          )}
 
           {tipo === 'puerta' && (
             <>

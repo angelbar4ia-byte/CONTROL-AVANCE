@@ -71,8 +71,9 @@ class RepositorioCastillosDeRedSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select v.id, v.trazo_id as tramo_id, v.posicion_m, v.ancho_m
+                    select v.id, v.trazo_id as tramo_id, v.posicion_m, v.ancho_m, coalesce(v.jambas, vv.jambas, false) as con_jambas
                       from vano v join muro_tramo mt on mt.trazo_id = v.trazo_id join trazo t on t.id = v.trazo_id
+                      left join vano_version vv on vv.id = v.version_id
                      where t.plano_id = :p and t.version_plano = :v and v.tipo <> 'castillo' and v.posicion_m is not null
                      order by v.created_at, v.id
                     """

@@ -20,6 +20,7 @@ from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, nivel_de_la_hoja
+from tests.integracion.red_de_prueba import a_la_red
 
 D = Decimal
 CONVERSION = {"modo": "area", "mide": "cara2", "cara": "int", "lado": "der"}
@@ -120,6 +121,7 @@ async def test_un_muro_que_cruza_cuenta_por_tramos_y_cada_vano_cae_en_su_tramo(e
     conv = await _conversion_vigente(control, plano, r["trazo_id"])
     assert [(t["desde_m"], t["hasta_m"], t["alt"]) for t in conv["tramos"]] == [(0, 4, 3), (4, 8, 4.2)]
     # Una puerta en el primer tramo (3.00) y otra en el segundo (4.20): cada una descuenta ancho × alto × 2 caras = 3.78.
+    await a_la_red(control, plano)  # un vano solo se coloca sobre un tramo de la red (fase 2.3)
     for posicion in ("1", "6"):
         v = await control.post(
             f"/api/v1/trazos/{r['trazo_id']}/vanos",

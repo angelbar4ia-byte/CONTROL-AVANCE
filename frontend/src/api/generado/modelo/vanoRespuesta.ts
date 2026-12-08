@@ -10,6 +10,10 @@ import type { VanoRespuestaLadoMuro } from "./vanoRespuestaLadoMuro";
 import type { VanoRespuestaElementoUid } from "./vanoRespuestaElementoUid";
 import type { VanoRespuestaBisagra } from "./vanoRespuestaBisagra";
 import type { VanoRespuestaLadoHoja } from "./vanoRespuestaLadoHoja";
+import type { VanoRespuestaVersionId } from "./vanoRespuestaVersionId";
+import type { VanoRespuestaConcepto } from "./vanoRespuestaConcepto";
+import type { VanoRespuestaConceptoPropioId } from "./vanoRespuestaConceptoPropioId";
+import type { VanoRespuestaJambasPropias } from "./vanoRespuestaJambasPropias";
 
 export interface VanoRespuesta {
   id: string;
@@ -37,4 +41,16 @@ export interface VanoRespuesta {
    * @maximum 180
    */
   apertura_grados?: number;
+  /** El tipo de vano del catálogo del que viene. */
+  version_id?: VanoRespuestaVersionId;
+  /** El concepto por pieza con que cuenta (el del vano o el de su tipo); sin él no suma ninguna pieza. */
+  concepto?: VanoRespuestaConcepto;
+  /** El concepto propio de este vano, si lo cambió. */
+  concepto_propio_id?: VanoRespuestaConceptoPropioId;
+  /** El tipo propuso un concepto nuevo por la bandeja y aún no se autoriza: no cuenta todavía. */
+  concepto_propuesto?: boolean;
+  /** Si lleva castillos de jamba (por su tipo o por él mismo). */
+  con_jambas?: boolean;
+  /** Lo que dijo este vano sobre sus jambas; nulo sigue al tipo. */
+  jambas_propias?: VanoRespuestaJambasPropias;
 }

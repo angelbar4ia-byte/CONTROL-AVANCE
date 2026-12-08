@@ -9,6 +9,8 @@ import { useRef } from 'react';
 import type { ErrorApi } from '@/api/cliente';
 import {
   useCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatch,
+  useCambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch,
+  useCambiarJambasDelVanoApiV1VanosVanoIdJambasPatch,
   useCambiarPiezasDelVanoApiV1VanosVanoIdPiezasPatch,
   useColocarVanoApiV1TrazosTrazoIdVanosPost,
   useFijarHojaDelVanoApiV1VanosVanoIdHojaPut,
@@ -39,6 +41,8 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
   const ancho = useCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatch<ErrorApi>();
   const piezas = useCambiarPiezasDelVanoApiV1VanosVanoIdPiezasPatch<ErrorApi>();
   const hoja = useFijarHojaDelVanoApiV1VanosVanoIdHojaPut<ErrorApi>();
+  const concepto = useCambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch<ErrorApi>();
+  const jambas = useCambiarJambasDelVanoApiV1VanosVanoIdJambasPatch<ErrorApi>();
   const quitarMut = useQuitarVanoApiV1VanosVanoIdDelete<ErrorApi>();
   const colocar = useColocarVanoApiV1TrazosTrazoIdVanosPost<ErrorApi>();
   const alias = useRef(new Map<string, string>());
@@ -135,6 +139,50 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
     }
   }
 
+  /** Teclear dónde va: a `distancia` metros de un nodo del tramo (del borde del vano al nodo), como se dice en obra. */
+  async function moverAlNodo(v: VanoEnPlanoRespuesta, distancia: number, desde: 'ini' | 'fin') {
+    const antes = posicionDe(v);
+    try {
+      await mover.mutateAsync({ vanoId: vigente(v.id), data: { distancia_m: redondear(Math.max(0, distancia)), desde } });
+      refrescar();
+      historial.registrar({ etiqueta: 'vano movido', deshacer: () => fijarPosicion(v.id, antes).then(refrescar), rehacer: () => mover.mutateAsync({ vanoId: vigente(v.id), data: { distancia_m: redondear(Math.max(0, distancia)), desde } }).then(refrescar) });
+      alCambiarHistorial();
+      avisar(`${v.clave}: a ${distancia} m del nodo ${desde === 'ini' ? 'inicial' : 'final'}.`);
+    } catch (err) {
+      falla('mover el vano', err);
+    }
+  }
+
+  /** El concepto por pieza de ESTE vano (distinto del de su tipo); `null` lo devuelve al de su tipo. Cambia lo que cuenta cada concepto. */
+  async function cambiarConcepto(v: VanoEnPlanoRespuesta, conceptoId: string | null) {
+    const antes = v.concepto_propio_id ?? null;
+    if (conceptoId === antes) return;
+    const poner = (c: string | null) => concepto.mutateAsync({ vanoId: vigente(v.id), data: { concepto_id: c } }).then(refrescar);
+    try {
+      await poner(conceptoId);
+      historial.registrar({ etiqueta: 'concepto del vano', deshacer: () => poner(antes), rehacer: () => poner(conceptoId) });
+      alCambiarHistorial();
+      avisar(conceptoId === null ? `${v.clave}: vuelve al concepto de su tipo.` : `${v.clave}: concepto propio fijado.`);
+    } catch (err) {
+      falla('cambiar el concepto del vano', err);
+    }
+  }
+
+  /** Castillos de jamba de ESTE vano: `true` sí, `false` no, `null` los de su tipo. */
+  async function cambiarJambas(v: VanoEnPlanoRespuesta, valor: boolean | null) {
+    const antes = v.jambas_propias ?? null;
+    if (valor === antes) return;
+    const poner = (j: boolean | null) => jambas.mutateAsync({ vanoId: vigente(v.id), data: { jambas: j } }).then(refrescar);
+    try {
+      await poner(valor);
+      historial.registrar({ etiqueta: 'jambas del vano', deshacer: () => poner(antes), rehacer: () => poner(valor) });
+      alCambiarHistorial();
+      avisar(`${v.clave}: ${valor === null ? 'las jambas siguen a su tipo' : valor ? 'lleva castillos en las jambas' : 'sin castillos en las jambas'}.`);
+    } catch (err) {
+      falla('cambiar las jambas del vano', err);
+    }
+  }
+
   /** La hoja de una puerta: bisagra, lado y apertura. Es dibujo: no cambia lo que descuenta. */
   async function cambiarHoja(v: VanoEnPlanoRespuesta, cambio: CambioDeHoja, etiqueta = 'hoja de la puerta') {
     const antes = hojaDe(v);
@@ -168,6 +216,10 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
       lado_muro: (v.lado_muro ?? 0) as -1 | 0 | 1,
       // Un castillo sembrado con su elemento lo conserva al deshacer.
       elemento_ref: v.tipo === 'castillo' ? (v.elemento_uid ?? null) : null,
+      // Deshacer un «quitar» devuelve también su tipo, su concepto propio y sus jambas.
+      version_id: v.version_id ?? null,
+      concepto_id: v.concepto_propio_id ?? null,
+      jambas: v.jambas_propias ?? null,
     };
     const hojaAntes = hojaDe(v);
     const recrear = async () => {
@@ -197,5 +249,5 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
   }
 
   const buscar = (id: string) => vanos.find((x) => x.id === id);
-  return { moverA, cambiarAncho, cambiarPiezas, cambiarHoja, quitar, buscar, vigente };
+  return { moverA, moverAlNodo, cambiarAncho, cambiarPiezas, cambiarConcepto, cambiarJambas, cambiarHoja, quitar, buscar, vigente };
 }

@@ -21,6 +21,7 @@ from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.red_de_prueba import a_la_red
 
 ELEMENTOS = "/api/v1/elementos-parametricos"
 PLANTILLAS = "/api/v1/muro-plantillas"
@@ -213,6 +214,10 @@ async def _conceptos_de_los_elementos(control: httpx.AsyncClient, arbol: dict[st
 
 
 async def _muro(control: httpx.AsyncClient, escenario: Escenario) -> str:
+    return (await _muro_y_plano(control, escenario))[1]
+
+
+async def _muro_y_plano(control: httpx.AsyncClient, escenario: Escenario) -> tuple[str, str]:
     plano = (await control.post(f"/api/v1/obras/{escenario.obra_id}/planos", json={"nombre": "P", "archivo_url": "e2e/p.pdf"})).json()["id"]
     r = await control.post(
         f"/api/v1/planos/{plano}/trazos",
@@ -222,7 +227,7 @@ async def _muro(control: httpx.AsyncClient, escenario: Escenario) -> str:
         },
     )
     assert r.status_code == 201, r.text
-    return str(r.json()["trazo_id"])
+    return str(plano), str(r.json()["trazo_id"])
 
 
 async def _medido(control: httpx.AsyncClient, escenario: Escenario, actividad: str) -> float | None:
@@ -328,7 +333,7 @@ async def test_la_regla_total_reparte_sobre_el_area_neta_con_los_vanos_ya_coloca
             },
         )
     ).json()
-    muro = await _muro(control, escenario)
+    plano, muro = await _muro_y_plano(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla["id"]})).status_code == 200
     ruta = f"/api/v1/trazos/{muro}/muro/plantilla/colocacion"
     v = (await control.get(ruta)).json()
@@ -336,10 +341,11 @@ async def test_la_regla_total_reparte_sobre_el_area_neta_con_los_vanos_ya_coloca
     assert Decimal(v["elementos"][0]["piezas_estimadas"]) == Decimal("4.406")  # 126 × 30 ÷ 286 ÷ 3.00
     assert await _medido(control, escenario, arbol["a_colado"]) == pytest.approx(13.218, abs=0.01)
 
-    # Una puerta de 1 × 2 m (2 m²) hace neto al muro: 28 m² → 126 × 28 ÷ 286 = 12.336 m = 4.112 piezas; un castillo a mano no descuenta.
+    # Una puerta de 1 × 2 m (2 m²) hace neto al muro: 28 m² → 126 × 28 ÷ 286 = 12.336 m = 4.112 piezas. El vano solo se coloca sobre un tramo de la red (fase 2.3): el muro
+    # pasa a la red con el mismo trazo. En un tramo los castillos los da la tabla de la red (2.2), no la plantilla, así que aquí se comprueba lo que la colocación estima.
+    await a_la_red(control, plano)
     puerta = await control.post(f"/api/v1/trazos/{muro}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "1", "alto_m": "2", "posicion_m": "5"})
     assert puerta.status_code == 201, puerta.text
     v = (await control.get(ruta)).json()
     assert (v["area_usada"], Decimal(v["vanos_m2"]), Decimal(v["area_neta_m2"])) == ("neto", Decimal(2), Decimal(28))
     assert Decimal(v["elementos"][0]["piezas_estimadas"]) == Decimal("4.112")
-    assert await _medido(control, escenario, arbol["a_colado"]) == pytest.approx(12.336, abs=0.01)  # lo que toman los conceptos también es neto

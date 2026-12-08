@@ -110,6 +110,12 @@ from obractrl.domain.cuantificacion.reglas import (
     EnlaceCuantificacion,
     ErrorDeCuantificacion,
 )
+from obractrl.domain.cuantificacion.vanos_en_tramo import (
+    ErrorDeVano,
+    posicion_a_la_mitad,
+    posicion_desde_nodo,
+    validar_vano,
+)
 from obractrl.domain.desviacion.desviacion import Desviacion
 from obractrl.domain.presupuesto.rendimiento import UMBRAL_DESVIACION, desviacion_de
 from obractrl.domain.shared.diccionario import (
@@ -277,6 +283,12 @@ class ComandoAgregarVano:
     lado_muro: int = 0
     elemento_ref: str | None = None
     """Un castillo a mano en un muro con plantilla de «muros y cadena»: la clave del castillo (K-1…) del catálogo que se siembra."""
+    version_id: UUID | None = None
+    """El tipo de vano del catálogo (P-1, V-2…) del que viene; sin él se busca por la clave."""
+    concepto_id: UUID | None = None
+    """El concepto por pieza propio de este vano: manda sobre el de su tipo."""
+    jambas: bool | None = None
+    """Castillos de jamba propios de este vano: nulo sigue al tipo."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1500,10 +1512,33 @@ class GestionarVanos(AgregarHuecoATrazo):
         # El catálogo de elementos: el castillo a mano elige cualquier K de él.
         self._elementos = elementos
 
+    async def _es_tramo(self, trazo_id: UUID) -> bool:
+        return self._red is not None and await self._red.es_tramo(trazo_id)
+
     async def _rehacer_tomas(self, trazo_id: UUID) -> None:
-        """Si el muro lleva plantilla, los castillos colocados alimentan conceptos: se rehace la toma de la obra (dentro de la misma transacción)."""
-        if self._tomas is not None and await self._trazos.plantilla_de_muro(trazo_id) is not None:
+        """Si el muro lleva plantilla, los castillos colocados alimentan conceptos; y un vano de un tramo de la red alimenta el concepto por pieza de su tipo (fase 2.3): se rehace la
+        toma de la obra (dentro de la misma transacción), que pasa por la función de aportes."""
+        if self._tomas is not None and (await self._es_tramo(trazo_id) or await self._trazos.plantilla_de_muro(trazo_id) is not None):
             await self._tomas.de_la_obra_del_trazo(trazo_id)
+
+    async def _contexto_del_tramo(self, trazo_id: UUID, *, sin_vano: UUID | None = None) -> dict[str, Any]:
+        """El tramo donde va un vano y lo que lo ocupa. Un vano solo existe sobre un tramo de la red: sobre un muro suelto, una polilínea o un área no se coloca."""
+        contexto = await self._red.contexto_de_vanos(trazo_id, sin_vano=sin_vano) if self._red is not None else None
+        if contexto is None:
+            raise ErrorDeCuantificacion(
+                "Un vano solo se coloca sobre un tramo de la red de muros: traza el muro con «Trazar muro» (o adopta el muro suelto a la red) y pon el vano sobre él."
+            )
+        return contexto
+
+    @staticmethod
+    def _validar(contexto: dict[str, Any], *, centro_m: Decimal, ancho_m: Decimal) -> None:
+        try:
+            validar_vano(
+                largo_m=contexto["largo_m"], centro_m=centro_m, ancho_m=ancho_m, recorte_ini_m=contexto["recorte_ini_m"], recorte_fin_m=contexto["recorte_fin_m"],
+                castillos=contexto["castillos"], vanos=contexto["vanos"],
+            )
+        except ErrorDeVano as e:
+            raise ErrorDeCuantificacion(str(e)) from e
 
     async def _cambiar(
         self, trazo_id: UUID, rol: Rol, autor_id: UUID, detectada_en: datetime, accion: Any
@@ -1520,6 +1555,14 @@ class GestionarVanos(AgregarHuecoATrazo):
             )
         async with self._uow:
             vano_id = await accion()
+            # Las jambas cuelgan de los vanos y la separación de los castillos los rodea (fase 2.3): con cada cambio de un vano del tramo los castillos de la hoja se rehacen, y los
+            # tramos cuyo ancho cargado cambió también se recalculan.
+            if await self._es_tramo(trazo_id):
+                vecinos = [t for t in await self._red.rehacer_castillos_del_tramo(trazo_id) if t != trazo_id]
+                if vecinos:
+                    await self._red.exigir_gobierno_de_vecinos(vecinos, rol)
+                    for t in vecinos:
+                        nodos = [*nodos, *await self._enlaces.nodos_vigentes_de_trazo(t)]
             recalculos = tuple(
                 [
                     await _recalcular_nodo(
@@ -1545,7 +1588,26 @@ class GestionarVanos(AgregarHuecoATrazo):
     async def agregar(self, cmd: ComandoAgregarVano, *, detectada_en: datetime) -> VanoCambiado:
         if await self._trazos.obtener(cmd.trazo_id) is None:
             raise TrazoNoEncontrado(f"El trazo {cmd.trazo_id} no existe o no está en tu alcance.")
-        if not await self._trazos.admite_vano(cmd.trazo_id):
+        contexto: dict[str, Any] | None = None
+        posicion_m = cmd.posicion_m
+        version = None
+        if cmd.tipo != "castillo":
+            # Un vano (puerta, ventana, paso…) solo existe sobre un tramo de la red, con su posición, su ancho, su alto y su antepecho (fase 2.3).
+            contexto = await self._contexto_del_tramo(cmd.trazo_id)
+            if cmd.version_id is not None:
+                version = await self._trazos.version_de_vano(version_id=cmd.version_id)
+                if version is None:
+                    raise ErrorDeCuantificacion("El tipo de vano no existe en el catálogo de tu organización.")
+                if version["tipo"] != cmd.tipo:
+                    raise ErrorDeCuantificacion(f"El tipo {version['clave']} es de {version['tipo']}, no de {cmd.tipo}.")
+            else:
+                version = await self._trazos.version_de_vano(clave=cmd.clave.strip(), tipo=cmd.tipo)
+            if cmd.concepto_id is not None and not await self._trazos.concepto_existe(cmd.concepto_id):
+                raise ErrorDeCuantificacion("Ese concepto no existe en el catálogo de tu organización.")
+            if posicion_m is None:
+                posicion_m = posicion_a_la_mitad(contexto["largo_m"])
+            self._validar(contexto, centro_m=posicion_m, ancho_m=cmd.ancho_m)
+        elif not await self._trazos.admite_vano(cmd.trazo_id):
             raise ErrorDeCuantificacion("Un vano se coloca sobre una línea (un muro) o sobre un área.")
 
         alto_m = cmd.alto_m
@@ -1588,10 +1650,14 @@ class GestionarVanos(AgregarHuecoATrazo):
                 alto_m=alto_m,
                 antepecho_m=cmd.antepecho_m,
                 piezas=cmd.piezas,
-                posicion_m=cmd.posicion_m,
+                posicion_m=posicion_m,
                 autor_id=cmd.autor_id,
                 lado_muro=cmd.lado_muro,
                 **({"elemento_uid": elemento_uid} if elemento_uid is not None else {}),
+                **(
+                    {"version_id": UUID(str(version["id"])) if version else None, "concepto_id": cmd.concepto_id, "jambas": cmd.jambas}
+                    if cmd.tipo != "castillo" else {}
+                ),
             )
 
         return await self._cambiar(cmd.trazo_id, cmd.rol, cmd.autor_id, detectada_en, crear)
@@ -1654,6 +1720,7 @@ class GestionarVanos(AgregarHuecoATrazo):
             raise TrazoNoEncontrado(f"El vano {vano_id} no existe o está fuera de tu alcance.")
         if ancho_m <= 0:
             raise ErrorDeCuantificacion("El ancho del vano debe ser mayor que cero.")
+        await self._exigir_que_cabe(vano_id, ancho_m=ancho_m)
 
         resultado: dict[str, Any] = {}
 
@@ -1917,15 +1984,109 @@ class GestionarVanos(AgregarHuecoATrazo):
             await self._trazos.fijar_hoja(vano_id, bisagra=bisagra, lado_hoja=lado_hoja, apertura_grados=apertura_grados)
             await self._uow.commit()
 
-    async def mover(self, vano_id: UUID, posicion_m: Decimal) -> None:
-        """Corre un vano por su muro. Dónde está no cambia lo que mide, así que no recalcula nada."""
-        if await self._trazos.trazo_del_vano(vano_id) is None:
+    async def _exigir_que_cabe(self, vano_id: UUID, *, ancho_m: Decimal | None = None, centro_m: Decimal | None = None) -> None:
+        """Un vano que cambia de ancho o de lugar sigue cabiendo en su tramo: ni sobre el nodo, ni sobre un castillo, ni sobre otro vano. Un castillo sembrado como vano (anterior a
+        la fase 2.2) o un vano de legado que no está en un tramo no se valida."""
+        datos = await self._trazos.datos_del_vano(vano_id)
+        if datos is None or datos["tipo"] == "castillo" or not await self._es_tramo(UUID(str(datos["trazo_id"]))):
+            return
+        contexto = await self._contexto_del_tramo(UUID(str(datos["trazo_id"])), sin_vano=vano_id)
+        centro = centro_m if centro_m is not None else (Decimal(str(datos["posicion_m"])) if datos["posicion_m"] is not None else posicion_a_la_mitad(contexto["largo_m"]))
+        self._validar(contexto, centro_m=centro, ancho_m=ancho_m if ancho_m is not None else Decimal(str(datos["ancho_m"])))
+
+    async def mover(
+        self, vano_id: UUID, posicion_m: Decimal | None = None, *, autor_id: UUID, rol: Rol, detectada_en: datetime,
+        distancia_m: Decimal | None = None, desde: str = "ini",
+    ) -> VanoCambiado:
+        """Corre un vano por su tramo, sin salirse de él ni caer sobre un nodo, un castillo u otro vano. Se da el centro (`posicion_m`) o, como se teclea en obra, la distancia de su
+        borde más cercano a un nodo (`distancia_m` desde el nodo inicial o el final). Las jambas lo siguen."""
+        datos = await self._trazos.datos_del_vano(vano_id)
+        if datos is None:
             raise TrazoNoEncontrado(f"El vano {vano_id} no existe o está fuera de tu alcance.")
-        if posicion_m < 0:
+        trazo_id = UUID(str(datos["trazo_id"]))
+        if (posicion_m is None) == (distancia_m is None):
+            raise ErrorDeCuantificacion("Da el centro del vano (posicion_m) o su distancia a un nodo (distancia_m), una de las dos.")
+        if desde not in ("ini", "fin"):
+            raise ErrorDeCuantificacion("La distancia se mide desde el nodo inicial (ini) o el final (fin) del tramo.")
+        if (posicion_m is not None and posicion_m < 0) or (distancia_m is not None and distancia_m < 0):
             raise ErrorDeCuantificacion("La posición del vano no puede ser negativa.")
-        async with self._uow:
-            await self._trazos.mover_vano(vano_id, posicion_m)
-            await self._uow.commit()
+        if datos["tipo"] != "castillo" and await self._es_tramo(trazo_id):
+            contexto = await self._contexto_del_tramo(trazo_id, sin_vano=vano_id)
+            ancho = Decimal(str(datos["ancho_m"]))
+            centro = posicion_m if posicion_m is not None else posicion_desde_nodo(distancia_m or Decimal(0), ancho, desde_el_final=desde == "fin", largo_m=contexto["largo_m"])
+            self._validar(contexto, centro_m=centro, ancho_m=ancho)
+        elif posicion_m is not None:
+            centro = posicion_m
+        else:
+            raise ErrorDeCuantificacion("La distancia a un nodo solo se teclea en un vano de un tramo de la red.")
+
+        async def guardar() -> UUID:
+            await self._trazos.mover_vano(vano_id, centro)
+            return vano_id
+
+        return await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
+
+    async def cambiar_concepto(self, vano_id: UUID, concepto_id: UUID | None, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> VanoCambiado:
+        """El concepto por pieza de ESTE vano (distinto del de su tipo); `None` lo devuelve al de su tipo. Cambia lo que cuenta la partida: se rehacen las tomas de la obra."""
+        trazo_id = await self._trazos.trazo_del_vano(vano_id)
+        if trazo_id is None:
+            raise TrazoNoEncontrado(f"El vano {vano_id} no existe o está fuera de tu alcance.")
+        if concepto_id is not None and not await self._trazos.concepto_existe(concepto_id):
+            raise ErrorDeCuantificacion("Ese concepto no existe en el catálogo de tu organización.")
+
+        async def guardar() -> UUID:
+            await self._trazos.fijar_concepto_o_jambas_del_vano(vano_id, concepto=(concepto_id,))
+            return vano_id
+
+        return await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
+
+    async def cambiar_jambas(self, vano_id: UUID, jambas: bool | None, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> VanoCambiado:
+        """Los castillos de jamba de ESTE vano: sí, no, o `None` para que siga a su tipo. Coloca (o quita) los castillos a sus lados por la regla de la fase 2.2."""
+        trazo_id = await self._trazos.trazo_del_vano(vano_id)
+        if trazo_id is None:
+            raise TrazoNoEncontrado(f"El vano {vano_id} no existe o está fuera de tu alcance.")
+
+        async def guardar() -> UUID:
+            await self._trazos.fijar_concepto_o_jambas_del_vano(vano_id, jambas=(jambas,))
+            return vano_id
+
+        return await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
+
+    async def rehacer_por_cambio_de_tipo(self, version_id: UUID, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> tuple[int, int]:
+        """El tipo de vano (P-1, V-2…) cambió de concepto por pieza o de jambas: los tramos que tienen vanos de ese tipo rehacen sus castillos y recalculan lo que miden y lo que toman, por
+        el mismo camino de siempre. Devuelve `(rehechos, omitidos)`: un tramo que el rol no puede tocar (alimenta un prototipo_nodo) se omite y se cuenta, no tumba el cambio del catálogo."""
+        rehechos = omitidos = 0
+        for trazo_id in await self._trazos.trazos_con_vanos_del_tipo(version_id):
+
+            async def nada(t: UUID = trazo_id) -> UUID:
+                return t
+
+            try:
+                await self._cambiar(trazo_id, rol, autor_id, detectada_en, nada)
+                rehechos += 1
+            except GobiernoDeCuantificacionInvalido:
+                omitidos += 1
+        return rehechos, omitidos
+
+    async def cambiar_tipo(self, vano_id: UUID, version_id: UUID, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> VanoCambiado:
+        """Cambia el tipo de vano (P-1 → P-2): el vano toma la clave y las medidas del tipo (ancho, alto, antepecho) y, mientras no tenga lo suyo, su concepto y sus jambas. Debe seguir
+        cabiendo en su tramo."""
+        datos = await self._trazos.datos_del_vano(vano_id)
+        if datos is None:
+            raise TrazoNoEncontrado(f"El vano {vano_id} no existe o está fuera de tu alcance.")
+        version = await self._trazos.version_de_vano(version_id=version_id)
+        if version is None:
+            raise ErrorDeCuantificacion("El tipo de vano no existe en el catálogo de tu organización.")
+        if datos["tipo"] == "castillo" or version["tipo"] == "castillo":
+            raise ErrorDeCuantificacion("Un castillo no cambia de tipo de vano.")
+        await self._exigir_que_cabe(vano_id, ancho_m=Decimal(str(version["ancho_m"])))
+        trazo_id = UUID(str(datos["trazo_id"]))
+
+        async def guardar() -> UUID:
+            await self._trazos.fijar_tipo_del_vano(vano_id, version_id)
+            return vano_id
+
+        return await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
 
     async def listar(self, trazo_id: UUID) -> list[dict[str, Any]]:
         if await self._trazos.obtener(trazo_id) is None:

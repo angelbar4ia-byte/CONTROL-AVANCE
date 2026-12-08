@@ -4,7 +4,7 @@ Hasta aquí había dos sumideros con entradas distintas: los enlaces de trazos y
 zonas y espacios (`SincronizarTomas` → `aplicar_tomas` → `actividad_matriz` origen `elemento`). Cada fuente devolvía tuplas a su manera y las reglas contra el doble
 conteo estaban repartidas entre el orquestador y el SQL. Ahora toda fuente devuelve `Aporte` y las reglas viven aquí, en funciones puras:
 
-- **`Aporte`**: qué cantidad (`cantidad`, `unidad`), de qué fuente (`FuenteDeAporte`: trazo simple, medición, elemento, zona o espacio), hacia qué concepto y en qué
+- **`Aporte`**: qué cantidad (`cantidad`, `unidad`), de qué fuente (`FuenteDeAporte`: trazo simple, medición, elemento, zona, espacio o vano), hacia qué concepto y en qué
   partida o actividad (`partida_id` es el nodo del árbol de prototipo; `actividad_id` y `matriz_concepto_id` solo los trae un enlace).
 - **`total_de_enlaces`**: la suma de los aportes de enlace de un nodo (`medida × factor` de los vigentes). Es el contrato con presupuesto y avance; no cambia.
 - **`repartir_aportes`**: las reglas de a dónde va cada aporte (R2: partida de espacio exclusiva; R3: enrutada a su partida; fase 1.2: si ninguna actividad cuelga de
@@ -32,6 +32,7 @@ __all__ = [
     "Reparto",
     "Toma",
     "aporte_de_enlace",
+    "aporte_de_vano",
     "aporte_de_zona",
     "avisos_de_tomas_ambiguas",
     "conceptos_ambiguos",
@@ -58,6 +59,8 @@ class FuenteDeAporte(StrEnum):
     """Lo que paga la matriz de una zona: losa, relleno, escalera, cimiento, muro de concreto, zapata corrida e instalaciones."""
     ESPACIO = "espacio"
     """Lo que un muro con plantilla midió en un espacio (muro asignado a un espacio o compartido entre dos)."""
+    VANO = "vano"
+    """Una puerta o ventana colocada sobre un tramo de la red: sus piezas, en el concepto por pieza de su tipo o de ella misma (fase 2.3)."""
 
 
 @dataclass(frozen=True)
@@ -115,6 +118,17 @@ def aporte_de_zona(
         origen_id=zona_id,
         espacio_id=UUID(str(espacio_id)) if espacio_id else None,
         nivel_id=UUID(str(nivel_id)) if nivel_id else None,
+    )
+
+
+def aporte_de_vano(
+    *, vano_id: UUID, concepto_id: UUID, piezas: object, unidad: str, clave: str, concepto_clave: str, partida_id: UUID | None = None,
+    espacio_id: UUID | None = None, nivel_id: UUID | None = None,
+) -> Aporte:
+    """El aporte de un vano a su concepto por pieza: sus piezas, en `pza`. Va a la partida de su espacio o de su nivel; sin ellas lo ubican el nivel del muro y, al final, `repartir_aportes`."""
+    return Aporte(
+        fuente=FuenteDeAporte.VANO, concepto_id=concepto_id, cantidad=Decimal(str(piezas)), unidad=unidad, partida_id=partida_id, origen_id=vano_id,
+        espacio_id=espacio_id, nivel_id=nivel_id, origen_nombre=f"El vano {clave}", concepto_clave=concepto_clave,
     )
 
 

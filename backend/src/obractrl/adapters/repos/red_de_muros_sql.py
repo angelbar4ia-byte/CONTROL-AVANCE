@@ -187,7 +187,7 @@ class RepositorioRedDeMurosSQL:
     async def vanos_del_tramo(self, trazo_id: UUID) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
-                text("select id, posicion_m, ancho_m, tipo from vano where trazo_id = :t order by created_at, id"), {"t": str(trazo_id)}
+                text("select id, clave, posicion_m, ancho_m, tipo from vano where trazo_id = :t order by created_at, id"), {"t": str(trazo_id)}
             )
         ).mappings().all()
         return [dict(f) for f in filas]
@@ -257,3 +257,24 @@ class RepositorioRedDeMurosSQL:
             await self._sesion.execute(
                 text("update vano set trazo_id = :a, posicion_m = :p where id = :i"), {"a": str(a), "p": posicion, "i": str(vano_id)}
             )
+
+    async def ajustar_vanos_al_largo(self, plano_id: UUID, version_plano: int) -> list[UUID]:
+        """Corre al centro más cercano que cabe los vanos de los tramos de la hoja que se salieron porque el tramo se acortó (un nodo se movió). Un vano más ancho que el tramo no se
+        toca (queda como estaba: lo dirá la validación al editarlo). Devuelve los tramos cuyos vanos se movieron."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    update vano v set posicion_m = round(greatest(v.ancho_m / 2, least(v.posicion_m, q.largo - v.ancho_m / 2))::numeric, 3)
+                      from (select t.id, ST_Length(t.geometria) * coalesce(p.escala_m_por_unidad, 1) as largo
+                              from trazo t join muro_tramo mt on mt.trazo_id = t.id join plano p on p.id = t.plano_id
+                             where t.plano_id = :p and t.version_plano = :v) q
+                     where v.trazo_id = q.id and v.tipo <> 'castillo' and v.posicion_m is not null and v.ancho_m <= q.largo
+                       and (v.posicion_m + v.ancho_m / 2 > q.largo or v.posicion_m - v.ancho_m / 2 < 0)
+                    returning v.trazo_id
+                    """
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).scalars().all()
+        return [UUID(str(t)) for t in dict.fromkeys(filas)]

@@ -1,4 +1,4 @@
-import { altoPropio, entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { adoptarALaRed, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * El muro de concreto armado (MUR-CONCRETO): una línea del plano con su altura, su espesor y su parrilla; se paga con DOS conceptos nuevos propuestos, como los castillos
@@ -28,7 +28,7 @@ async function prepararMuro(request: Parameters<typeof llamarApi>[0], prefijo: s
   const nombre = `Muros ${sufijo}`;
   const zona = await llamarApi<{ id: string }>(request, 'control', 'POST', `/planos/${plano.id}/zonas-de-losa`, { nombre, altura_libre_m: '3.00', espesor_m: '0.12' });
   const trazo = async (wkt: string) =>
-    (await llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/planos/${plano.id}/trazos`, { version_plano: 1, fuente: 'pdf', geometria_wkt: wkt, enlaces: [] })).trazo_id;
+    (await llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/planos/${plano.id}/trazos`, { version_plano: 1, fuente: 'pdf', geometria_wkt: wkt, grosor_m: '0.15', alineacion: 'centro', enlaces: [] })).trazo_id;
   const linea = await trazo('LINESTRING(0 2, 10 2)'); // 10 unidades de plano = 10 m con la escala sin calibrar
   return { obra, actividad: actividad!, plano, zona, nombre, linea };
 }
@@ -113,9 +113,9 @@ test.describe('Cuantificador · muro de concreto', () => {
 
     // La altura propia del trazo manda; un vano resta y un castillo no.
     await llamarApi(request, 'control', 'PUT', `/trazos/${linea}/muro`, { altura_m: '2.5', caras: 2 });
-    await llamarApi(request, 'control', 'POST', `/trazos/${linea}/vanos`, { clave: 'P-1', tipo: 'puerta', ancho_m: '1', alto_m: '2', posicion_m: '1' });
-    await llamarApi(request, 'control', 'PUT', `/trazos/${linea}/muro/clasificacion`, { tipo: 'con_cadena' });
-    await llamarApi(request, 'control', 'POST', `/trazos/${linea}/vanos`, { clave: 'K-01', tipo: 'castillo', ancho_m: '0.15', alto_m: String(altoPropio(23.0)), posicion_m: '5' });
+    // Un vano solo se coloca sobre un tramo de la red (fase 2.3): el muro pasa a la red con el mismo trazo. Que un castillo sembrado como vano no reste lo cubre la prueba de integración.
+    await adoptarALaRed(request, plano.id);
+    await llamarApi(request, 'control', 'POST', `/trazos/${linea}/vanos`, { clave: 'P-1', tipo: 'puerta', ancho_m: '1', alto_m: '2', posicion_m: '1.5' });
     await page.reload();
     await page.getByRole('tab', { name: /Trazos/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
@@ -123,7 +123,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     const panel2 = zonaDeNuevo.getByTestId('muros-de-concreto-de-la-zona');
     const resumen2 = panel2.getByTestId('muro-de-concreto-de-la-zona-resumen');
     await expect(resumen2).toContainText('10.00 m de largo × 2.50 m de alto (del trazo)');
-    await expect(resumen2).toContainText('25.00 m² − 2.00 m² de vanos = 23.00 m² netos'); // el castillo no resta
+    await expect(resumen2).toContainText('25.00 m² − 2.00 m² de vanos = 23.00 m² netos'); 
     await expect(resumen2).toContainText('2.760 m³ de concreto'); // 23 × 0.12
 
     // El espesor y la parrilla se editan por muro.

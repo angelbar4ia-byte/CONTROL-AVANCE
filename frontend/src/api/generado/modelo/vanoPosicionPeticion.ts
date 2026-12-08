@@ -6,8 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VanoPosicionPeticionPosicionM } from "./vanoPosicionPeticionPosicionM";
+import type { VanoPosicionPeticionDistanciaM } from "./vanoPosicionPeticionDistanciaM";
+import type { VanoPosicionPeticionDesde } from "./vanoPosicionPeticionDesde";
 
 export interface VanoPosicionPeticion {
-  /** Metros desde el inicio de la línea. */
-  posicion_m: VanoPosicionPeticionPosicionM;
+  /** El centro del vano, en metros desde el nodo inicial del tramo. */
+  posicion_m?: VanoPosicionPeticionPosicionM;
+  /** Alternativa: la distancia de su borde más cercano a un nodo (como se teclea en obra). */
+  distancia_m?: VanoPosicionPeticionDistanciaM;
+  /** Con `distancia_m`: de qué nodo del tramo se mide, el inicial o el final. */
+  desde?: VanoPosicionPeticionDesde;
 }
