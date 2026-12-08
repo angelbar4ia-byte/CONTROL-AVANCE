@@ -13,6 +13,7 @@ import {
 } from '@/api/generado/instalaciones-de-gas/instalaciones-de-gas';
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 
+import { avisoDelAutotrazo, refrescarAutotrazo } from './salidas/autotrazo';
 import { refrescarInstalacionesDeGas } from './InstalacionesDeGasDeLaZona';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -43,12 +44,13 @@ export function SalidaDeGasDelPunto(p: Props) {
       return;
     }
     try {
-      await agregar.mutateAsync({
+      const nueva = await agregar.mutateAsync({
         zonaId: zona.id,
         data: { elemento_clave: 'SAL-GAS', trazo_id: p.trazoId, aparato: elegido.clave, ...(variante && elegido.variantes.some((v) => v.clave === variante) ? { variante } : {}) },
       });
       refrescarInstalacionesDeGas();
-      p.onCambio(`Salida de gas de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.`);
+      refrescarAutotrazo();
+      p.onCambio(`Salida de gas de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDelAutotrazo(nueva.autotrazo)}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar el punto como salida de gas.'));
     }

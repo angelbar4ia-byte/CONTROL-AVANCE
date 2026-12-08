@@ -129,6 +129,9 @@ class TrazoAutomaticoDeRecorridos:
                 await self._origenes.reemplazar_linea(previo["trazo_id"], wkt)
                 if previo["trazado"] != "auto":
                     await self._instalaciones.fijar_trazado(previo["id"], "auto")
+                if str(previo.get("espacio_id") or "") != str(s.get("espacio_id") or ""):
+                    # El recorrido que trazó el sistema se mide en el espacio de su salida.
+                    await self._instalaciones.fijar_espacio(previo["id"], s.get("espacio_id"))
                 resultado["recorridos"].append(previo["id"])
                 continue
             hoja = await self._origenes.plano_del_trazo(s["trazo_id"])

@@ -50,6 +50,7 @@ import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConc
 import { refrescarZapatasCorridas, ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
 import { InstalacionesElectricasDeLaZona } from './InstalacionesElectricasDeLaZona';
 import { RecorridoElectricoDeLaLinea, SalidaElectricaDelPunto } from './InstalacionesElectricasDelTrazo';
+import { OrigenDelPunto, OrigenesDeInstalacion } from './salidas/OrigenesDeInstalacion';
 import { InstalacionesDeGasDeLaZona } from './InstalacionesDeGasDeLaZona';
 import { InstalacionesHidrosanitariasDeLaZona } from './InstalacionesHidrosanitariasDeLaZona';
 import { RecorridoDeGasDeLaLinea, SalidaDeGasDelPunto } from './InstalacionesDeGasDelTrazo';
@@ -253,6 +254,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
     <>
     {obraId !== '' && <PanelDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     {planoId !== '' && <PanelDeRecintos planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
+    {planoId !== '' && <OrigenesDeInstalacion planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     {obraId !== '' && <HerenciaDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     <section className="zonas-losa" aria-label="Losas" data-testid="zonas-de-losa">
       <div className="estacion__subencabezado">
@@ -503,6 +505,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
         {p.puedeEditar && hayZonas && <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
         {p.puedeEditar && hayZonas && <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
         {p.puedeEditar && hayZonas && <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
+        {p.puedeEditar && p.planoId !== '' && <OrigenDelPunto planoId={p.planoId} trazoId={p.trazoId} onCambio={p.onCambio} onError={p.onError} />}
       </>
     );
   }

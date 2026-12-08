@@ -52,6 +52,10 @@ class RepositorioInstalacionesElectricasDeZona(Protocol):
         """`auto` si el sistema trazó el recorrido desde su salida, `manual` si lo trazó o ajustó el usuario (0175)."""
         ...
 
+    async def fijar_espacio(self, instalacion_id: UUID, espacio_id: UUID | None) -> None:
+        """El espacio del recorrido que el sistema trazó: sigue al de su salida (0175)."""
+        ...
+
     async def de_trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
         """La instalación completa que mide ese punto o línea, o `None` (0175)."""
         ...

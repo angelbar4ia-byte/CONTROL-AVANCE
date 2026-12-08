@@ -96,7 +96,7 @@ class RepositorioInstalacionesHidrosanitariasDeZonaSQL:
         filas = (
             await self._sesion.execute(
                 text(
-                    f"select i.id, i.elemento_clave, i.trazo_id, i.trazado from {self._TABLA} i join {self._CONEXION} c on c.recorrido_id = i.id "
+                    f"select i.id, i.elemento_clave, i.trazo_id, i.trazado, i.espacio_id from {self._TABLA} i join {self._CONEXION} c on c.recorrido_id = i.id "
                     "where c.salida_id = :s order by i.created_at, i.id"
                 ),
                 {"s": str(salida_id)},
@@ -112,6 +112,9 @@ class RepositorioInstalacionesHidrosanitariasDeZonaSQL:
 
     async def fijar_trazado(self, instalacion_id: UUID, trazado: str) -> None:
         await self._sesion.execute(text(f"update {self._TABLA} set trazado = :t where id = :i"), {"t": trazado, "i": str(instalacion_id)})
+
+    async def fijar_espacio(self, instalacion_id: UUID, espacio_id: UUID | None) -> None:
+        await self._sesion.execute(text(f"update {self._TABLA} set espacio_id = :e where id = :i"), {"e": str(espacio_id) if espacio_id else None, "i": str(instalacion_id)})
 
     async def de_trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
         """La instalación (con su fila completa) que mide ese trazo, o `None`."""

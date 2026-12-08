@@ -13,6 +13,7 @@ import {
 } from '@/api/generado/instalaciones-hidrosanitarias/instalaciones-hidrosanitarias';
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 
+import { avisoDelAutotrazo, refrescarAutotrazo } from './salidas/autotrazo';
 import { refrescarInstalaciones } from './InstalacionesHidrosanitariasDeLaZona';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -44,12 +45,13 @@ export function SalidaDeAparatoDelPunto(p: Props) {
       return;
     }
     try {
-      await agregar.mutateAsync({
+      const nueva = await agregar.mutateAsync({
         zonaId: zona.id,
         data: { elemento_clave: servicio, trazo_id: p.trazoId, aparato: elegido.clave, ...(variante && elegido.variantes.some((v) => v.clave === variante) ? { variante } : {}) },
       });
       refrescarInstalaciones();
-      p.onCambio(`Salida de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.`);
+      refrescarAutotrazo();
+      p.onCambio(`Salida de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDelAutotrazo(nueva.autotrazo)}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar el punto como salida de un aparato.'));
     }

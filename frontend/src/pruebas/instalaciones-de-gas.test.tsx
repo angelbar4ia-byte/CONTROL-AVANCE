@@ -23,6 +23,14 @@ const m = vi.hoisted(() => ({
   zonas: { current: undefined as unknown },
 }));
 
+vi.mock('@/api/generado/instalaciones-autotrazadas/instalaciones-autotrazadas', () => ({
+  useAjustarAManoApiV1RecorridosDeInstalacionRecorridoIdVerticesPut: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useVolverATrazarApiV1RecorridosDeInstalacionRecorridoIdVolverATrazarPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMarcarOrigenApiV1PlanosPlanoIdOrigenesDeInstalacionPost: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCambiarOrigenApiV1OrigenesDeInstalacionOrigenIdPut: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useQuitarOrigenApiV1OrigenesDeInstalacionOrigenIdDelete: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useOrigenesDeLaHojaApiV1PlanosPlanoIdOrigenesDeInstalacionGet: () => ({ data: [] }),
+}));
 vi.mock('@/api/generado/instalaciones-de-gas/instalaciones-de-gas', () => ({
   useDefinicionDeLaInstalacionDeGasApiV1BibliotecaDeElementosInstalacionDeGasClaveGet: (clave: string) => ({ data: m.fichas.current[clave], isLoading: false }),
   useCalcularLaInstalacionDeGasApiV1BibliotecaDeElementosInstalacionDeGasClaveCalcularPost: () => ({ mutateAsync: m.calcular }),

@@ -122,6 +122,11 @@ async def test_la_salida_trae_su_recorrido_hacia_el_origen_y_se_rehace_al_mover_
     # El origen vuelve y el recorrido regresa solo.
     await _origen(control, plano, servicio, "POINT(10 0)")
     assert len(await _recorridos(control, servicio, z["id"])) == len(claves)
+    # El recorrido que trazó el sistema se mide en el espacio de su salida (aunque cambie).
+    cocina = await _espacio(control, escenario.obra_id, "Cocina")
+    r = await control.put(_una(servicio, salida["id"]), json={"elemento_clave": SERVICIOS[servicio][2], "trazo_id": salida["trazo_id"], **SERVICIOS[servicio][3], "espacio_id": cocina["id"]})
+    assert r.status_code == 200, r.text
+    assert {x["espacio_id"] for x in await _recorridos(control, servicio, z["id"])} == {cocina["id"]}
     # Quitar la salida se lleva su recorrido automático.
     assert (await control.delete(_una(servicio, salida["id"]))).status_code == 204
     assert await _recorridos(control, servicio, z["id"]) == []
