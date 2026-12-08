@@ -1,5 +1,5 @@
 /**
- * La instalación de gas (SAL-GAS, REC-GAS): la tarjeta de la biblioteca, el panel de la zona y el «Usar como…» de un punto y de una línea solo pintan lo que responde el servidor.
+ * La instalación de gas (SAL-GAS, REC-GAS): la tarjeta de la biblioteca, el panel de la zona y el asignación de un trazo de un punto y de una línea solo pintan lo que responde el servidor.
  * Salida por aparato con los conceptos del catálogo; el recorrido solo cuenta el exceso y muestra la resta; Control de obra edita y los demás roles solo leen.
  */
 
@@ -376,7 +376,7 @@ function pintarTrazo(puedeEditar: boolean, tipo: string) {
   return { onCambio, onError };
 }
 
-describe('Usar como… de gas en un punto y en una línea', () => {
+describe('Asignar un trazo: de gas en un punto y en una línea', () => {
   beforeEach(() => {
     m.zonas.current = ZONAS;
   });

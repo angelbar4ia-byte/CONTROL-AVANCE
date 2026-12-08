@@ -69,7 +69,7 @@ test.describe('Cuantificador · pestañas Trazos y Elementos', () => {
 
     // --- 2. Un clic en la lista elige el trazo y el detalle lo muestra -----------------------------
     await lista.getByRole('listitem').first().click();
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
     await expect(lista.getByRole('listitem').first()).toHaveAttribute('aria-current', 'true');
 
     // --- 3. La búsqueda filtra -----------------------------------------------------------------

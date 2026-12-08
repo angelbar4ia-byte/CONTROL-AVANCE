@@ -114,7 +114,7 @@ test.describe('Cuantificador · hoja de la puerta', () => {
     await expect.poll(vanos).toBe(1);
 
     // --- 2. La herramienta Borrar quita la puerta, no el muro ---------------------------------------------------------
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Borrar', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Borrar', exact: true }).click();
     const [x2, y2] = await centro();
     await page.mouse.click(x2, y2);
     await expect.poll(vanos).toBe(0);

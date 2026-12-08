@@ -3154,3 +3154,45 @@ a { color: inherit; text-decoration: none; }
 /* Bandeja de autorización de conceptos nuevos (fase 1.4) */
 .bandeja-autorizacion { display: grid; gap: 8px; padding: 10px; border-bottom: 1px solid var(--border, #ddd); }
 .bandeja-autorizacion label { display: grid; gap: 2px; }
+
+/* Paletas flotantes del cuantificador (fase 3.1): Medir a la izquierda y Construir a la derecha; se mueven por su asa. */
+.paletas { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.paleta {
+  position: absolute; top: 10px; display: flex; flex-direction: column; pointer-events: auto;
+  max-height: calc(100% - 20px); min-width: 0;
+  background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--shadow-md);
+}
+.paleta--izquierda { left: 10px; }
+.paleta--derecha { right: 10px; top: 44px; } /* debajo del HUD de escala, que ocupa la esquina */
+.paleta__asa {
+  display: flex; align-items: center; gap: 2px; padding: 3px 4px; flex: none; cursor: grab; touch-action: none; user-select: none;
+  color: var(--c-text-mute); border-bottom: 1px solid var(--c-line);
+}
+.paleta__asa:active { cursor: grabbing; }
+.paleta__asa:focus-visible { outline: 2px solid var(--c-accent); outline-offset: -2px; border-radius: var(--r-lg); }
+.paleta__titulo { flex: 1; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0; }
+.paleta__plegar { display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: inherit; cursor: pointer; }
+.paleta__plegar:hover { background: var(--c-accent-soft); color: var(--c-accent-strong); }
+.paleta.is-plegada .paleta__asa { border-bottom: 0; }
+.paleta__cuerpo { min-height: 0; overflow-y: auto; }
+/* La barra de iconos ya no flota sola: la paleta es la tarjeta. */
+.barra-iconos--paleta { position: static; max-height: none; overflow: visible; border: 0; box-shadow: none; background: none; border-radius: 0; }
+.paleta__pie { display: grid; gap: 4px; max-width: 96px; padding: 4px 2px 2px; border-top: 1px solid var(--c-line); margin-top: 3px; }
+.paleta__nivel { font-size: 9px; font-weight: 700; text-transform: uppercase; text-align: center; color: var(--c-accent); }
+.paleta__tipo { display: grid; gap: 1px; font-size: var(--fs-xs); line-height: 1.2; overflow-wrap: anywhere; }
+.paleta__rotulo { font-size: 8px; font-weight: 700; text-transform: uppercase; color: var(--c-text-mute); }
+.paleta__elementos { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; max-height: 96px; overflow-y: auto; }
+.paleta__elemento {
+  padding: 1px 4px; border: 1px solid var(--c-line); border-radius: var(--r-sm); background: var(--c-surface); color: var(--c-text);
+  font-size: 10px; cursor: pointer;
+}
+.paleta__elemento:hover { background: var(--c-accent-soft); }
+.paleta__elemento.is-activo { background: var(--c-accent-soft); border-color: var(--c-accent); color: var(--c-accent-strong); }
+.paleta__elemento:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+
+/* Panel del objeto elegido (fase 3.1): lo que se asigna a un trazo ya dibujado va recogido, no suelto. */
+.objeto__resumen { display: grid; gap: 2px; padding: 6px 8px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); }
+.objeto__tipo { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; color: var(--c-accent); }
+.objeto__conectar { display: grid; gap: 6px; }
+.objeto__conectar > summary { cursor: pointer; font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-mute); }
+.objeto__conectar > summary:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }

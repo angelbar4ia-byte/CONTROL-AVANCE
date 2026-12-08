@@ -81,7 +81,7 @@ test.describe('Cuantificador · la matriz que cuenta', () => {
     await expect.poll(cantidadDeLaLosa).toBeCloseTo(4, 2);
     // La pantalla ya sabe que la matriz cuenta (si no, el Rectángulo no pediría confirmar).
     await expect(matrices.locator('[data-cuenta="MTZ-NERV"]')).toBeChecked();
-    await pagina.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Rectángulo', exact: true }).click();
+    await pagina.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Rectángulo', exact: true }).click();
     const aviso = pagina.getByRole('alertdialog', { name: /Sustituir la matriz que cuenta/ });
     await expect(aviso).toBeVisible();
     await aviso.getByRole('button', { name: 'Sí, sustituir y trazar' }).click();

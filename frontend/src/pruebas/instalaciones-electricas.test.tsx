@@ -1,5 +1,5 @@
 /**
- * La instalación eléctrica (SAL-ELE, REC-DUC, REC-CAB): la tarjeta de la biblioteca, el panel de la zona y el «Usar como…» de un punto y de una línea solo pintan lo que responde el
+ * La instalación eléctrica (SAL-ELE, REC-DUC, REC-CAB): la tarjeta de la biblioteca, el panel de la zona y el asignación de un trazo de un punto y de una línea solo pintan lo que responde el
  * servidor. Salida con los conceptos del catálogo (salida, ranura, cableado, mecanismo); el recorrido solo cuenta el exceso y muestra la resta; avisa la precedencia D-387/D-388; Control
  * de obra edita y los demás roles solo leen.
  */
@@ -465,7 +465,7 @@ function pintarTrazo(puedeEditar: boolean, tipo: string) {
   return { onCambio, onError };
 }
 
-describe('Usar como… en un punto y en una línea', () => {
+describe('Asignar un trazo: en un punto y en una línea', () => {
   beforeEach(() => {
     m.zonas.current = ZONAS;
   });

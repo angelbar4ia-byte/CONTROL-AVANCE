@@ -24,7 +24,7 @@ test.describe('Cuantificador · ventana de ayudas', () => {
     });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Polilínea', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Polilínea', exact: true }).click();
 
     const boton = page.getByRole('button', { name: 'Ayudas de dibujo' });
     const ventana = page.getByRole('region', { name: 'Ayudas de dibujo' });

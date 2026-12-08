@@ -186,7 +186,7 @@ test.describe('Cuantificador · muro de sillar amarillo BAP-01010', () => {
 
     // --- Un trazo elige la plantilla de sillar ------------------------------------------------------------------------------------------
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await cajaEstable(page, lienzo);

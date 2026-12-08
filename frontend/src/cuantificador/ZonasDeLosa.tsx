@@ -12,7 +12,7 @@
  *   también se comparte entre dos); la matriz de cada zona reparte sus elementos por espacio.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import { queryClient } from '@/app/queryClient';
@@ -489,7 +489,11 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
     return (
       <>
         <RolDeLosa {...p} zonas={zonas} />
-        {p.puedeEditar && !p.losaZonaId && hayZonas && <DescansoDelPoligono {...p} zonas={zonas} />}
+        {p.puedeEditar && !p.losaZonaId && hayZonas && (
+          <ConectarCon>
+            <DescansoDelPoligono {...p} zonas={zonas} />
+          </ConectarCon>
+        )}
         {p.losaZonaId && obraId !== '' && (
           <EspacioDelTrazo obraId={obraId} trazoId={p.trazoId} esMuro={false} puedeEditar={p.puedeEditar} onCambio={p.onCambio} onError={p.onError} />
         )}
@@ -500,9 +504,13 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
     return (
       <>
         <PuntoDeNivel {...p} />
-        {p.puedeEditar && hayZonas && <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
-        {p.puedeEditar && hayZonas && <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
-        {p.puedeEditar && hayZonas && <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
+        {p.puedeEditar && hayZonas && (
+          <ConectarCon>
+            <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+            <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+            <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+          </ConectarCon>
+        )}
       </>
     );
   }
@@ -517,17 +525,36 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
           <EspacioDelTrazo obraId={obraId} trazoId={p.trazoId} esMuro puedeEditar={p.puedeEditar} onCambio={p.onCambio} onError={p.onError} />
         )}
         {p.puedeEditar && <ElementoDeLosaDeLaLinea {...p} zonas={zonas} />}
-        {p.puedeEditar && <EscaleraDeLaLinea {...p} zonas={zonas} />}
-        {p.puedeEditar && <CimientoDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />}
-        {p.puedeEditar && <ZapataCorridaDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />}
-        {p.puedeEditar && <MuroDeConcretoDeLaLinea {...p} zonas={zonas} />}
-        {p.puedeEditar && <RecorridoDeTuberiaDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
-        {p.puedeEditar && <RecorridoElectricoDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
-        {p.puedeEditar && <RecorridoDeGasDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />}
+        {p.puedeEditar && (
+          <ConectarCon>
+            <EscaleraDeLaLinea {...p} zonas={zonas} />
+            <CimientoDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />
+            <ZapataCorridaDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />
+            <MuroDeConcretoDeLaLinea {...p} zonas={zonas} />
+            <RecorridoDeTuberiaDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+            <RecorridoElectricoDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+            <RecorridoDeGasDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+          </ConectarCon>
+        )}
       </>
     );
   }
   return null;
+}
+
+/**
+ * Lo que un trazo ya dibujado puede volverse (descanso o recorrido de escalera, muro de cimentación, de concreto, zapata
+ * corrida, salida o recorrido de una instalación). Ya no son menús «Usar como…» sueltos en el detalle: el panel del
+ * objeto elegido muestra su concepto y sus cantidades, y esto queda recogido en una sola sección, plegada, para quien
+ * necesite asignar un trazo que ya existe. Lo que se construye nuevo nace de la paleta Construir.
+ */
+function ConectarCon({ children }: { readonly children: ReactNode }) {
+  return (
+    <details className="objeto__conectar" data-testid="conectar-con">
+      <summary>Asignar este trazo a una escalera, cimentación o instalación</summary>
+      {children}
+    </details>
+  );
 }
 
 function refrescarTodo() {
@@ -828,7 +855,7 @@ function DescansoDelPoligono(p: TrazoProps & { readonly zonas: readonly ZonaDeLo
   }
   return (
     <div className="zonas-losa__trazo" data-testid="descanso-del-poligono">
-      <div className="opciones__titulo">Usar como descanso de una escalera</div>
+      <div className="opciones__titulo">Descanso de una escalera</div>
       <p className="text-mute text-xs">
         El área de este polígono (con la escala del plano) es la del descanso entre dos rampas: si el polígono cambia, el descanso cambia. No sirve un polígono que ya es una losa ni uno que ya
         da el área de otro descanso.
@@ -905,7 +932,7 @@ function EscaleraDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa
   }
   return (
     <div className="zonas-losa__trazo" data-testid="escalera-de-la-linea">
-      <div className="opciones__titulo">Usar como recorrido de una escalera</div>
+      <div className="opciones__titulo">Recorrido de una escalera</div>
       <p className="text-mute text-xs">
         La longitud de esta línea (con la escala del plano) es el recorrido horizontal de las rampas y de ella sale la huella: si la línea cambia, la escalera cambia. Una línea no sirve a dos escaleras.
       </p>
@@ -954,7 +981,7 @@ function CimientoDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa
   }
   return (
     <div className="zonas-losa__trazo" data-testid="cimiento-de-la-linea">
-      <div className="opciones__titulo">Usar como muro de cimentación</div>
+      <div className="opciones__titulo">Muro de cimentación</div>
       <p className="text-mute text-xs">
         La longitud de esta línea (con la escala del plano) es la del muro de cimentación de piedra; su altura es la cota de la corona (el piso de la losa) menos la cota de desplante. Una línea mide un solo cimiento.
       </p>
@@ -1015,7 +1042,7 @@ function MuroDeConcretoDeLaLinea(p: TrazoProps & { readonly zonas: readonly Zona
   }
   return (
     <div className="zonas-losa__trazo" data-testid="muro-de-concreto-de-la-linea">
-      <div className="opciones__titulo">Usar como muro de concreto</div>
+      <div className="opciones__titulo">Muro de concreto</div>
       <p className="text-mute text-xs">
         El largo de esta línea (con la escala del plano) y su altura (trazo, zona de losa, plantilla o 3.00 m) miden el muro de concreto armado; los vanos restan. El espesor y la parrilla se editan en el
         panel de la zona. Una línea mide un solo muro de concreto.
@@ -1083,7 +1110,7 @@ function ZapataCorridaDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaD
   }
   return (
     <div className="zonas-losa__trazo" data-testid="zapata-corrida-de-la-linea">
-      <div className="opciones__titulo">Usar como zapata corrida</div>
+      <div className="opciones__titulo">Zapata corrida</div>
       <p className="text-mute text-xs">
         La longitud de esta línea (con la escala del plano) es la de la zapata corrida; su ancho y su peralte se teclean y su zanja sale de la cota de desplante y del terreno (el piso de la losa). La
         excavación y el relleno van incluidos. Una línea mide un solo cimiento: o una zapata corrida o un muro de cimentación.
