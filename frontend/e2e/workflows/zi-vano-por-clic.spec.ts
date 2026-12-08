@@ -33,7 +33,7 @@ test.describe('Cuantificador · vanos con un clic', () => {
     // Una línea suelta no admite vano: el aviso dice que va sobre un tramo.
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();
     await clic(0.62, 0.3);
-    await clic(0.9, 0.3);
+    await clic(0.8, 0.3);
     await expect(page.locator('.visor__trazo')).toHaveCount(1);
     await page.keyboard.press('Escape');
 

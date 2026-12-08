@@ -167,7 +167,7 @@ test.describe('Cuantificador · polígono de un descanso desde el visor', () => 
     await expect.poll(async () => (await filas())[0]?.descansos[0]?.trazo_id).toBeNull();
   });
 
-  test('«Usar como descanso de una escalera» en el detalle del polígono; la losa y el polígono ya usado se rechazan', async ({ page, request }) => {
+  test('«Descanso de una escalera» asignado desde el detalle del polígono; la losa y el polígono ya usado se rechazan', async ({ page, request }) => {
     const z = await prepararDescanso(request, 'GD');
     const filas = async () => llamarApi<Fila[]>(request, 'control', 'GET', `/zonas-de-losa/${z.zona.id}/escaleras`);
     await entrarComo(page, 'control');
@@ -175,9 +175,11 @@ test.describe('Cuantificador · polígono de un descanso desde el visor', () => 
     // Se elige el polígono libre (el que no es losa) desde la lista de trazos del plano.
     await page.getByRole('tab', { name: /^Trazos/ }).click();
     await page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem').filter({ hasNotText: /Losa/ }).first().click();
+    // La asignación vive recogida en el panel del objeto elegido (ya no es un menú «Usar como…» suelto).
+    await page.getByTestId('conectar-con').getByText('Asignar este trazo a una escalera').click();
     const detalle = page.getByTestId('descanso-del-poligono');
     await expect(detalle).toBeVisible();
-    await expect(detalle).toContainText('Usar como descanso de una escalera');
+    await expect(detalle).toContainText('Descanso de una escalera');
     await detalle.getByLabel('Posición del descanso del polígono').selectOption('1');
     await detalle.getByLabel('Giro del descanso del polígono').selectOption('180');
     await detalle.getByRole('button', { name: 'Usar este polígono como descanso' }).click();

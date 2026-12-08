@@ -44,9 +44,9 @@ test.describe('Cuantificador · clics de las herramientas', () => {
     if ((await cabeza.count()) > 0) await cabeza.first().click();
     await clic(0.68, 0.3);
     await clic(0.8, 0.45);
-    await clic(0.9, 0.3);
+    await clic(0.78, 0.3);
     expect(await trazos()).toBe(0);
-    await clic(0.9, 0.3, 'right');
+    await clic(0.78, 0.3, 'right');
     await expect.poll(trazos).toBe(1);
 
     // --- 2. Rectángulo: un clic y el derecho cancela; no queda nada a medias --------------------------------------
