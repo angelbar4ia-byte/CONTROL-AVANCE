@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, pulsarMarca, solicitarApi, test } from '../infraestructura';
+import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, plegarPaletaConstruir, pulsarMarca, solicitarApi, test } from '../infraestructura';
 
 /**
  * El flujo completo de punta a punta (Ola 5, cierre): lo que se pasó del mockup a la app, recorrido como lo haría Control de obra y Costos.
@@ -86,6 +86,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
+    await plegarPaletaConstruir(page); // la paleta Construir flota a la derecha: los clics de este spec llegan hasta x = 0.9
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = await cajaEstable(page, lienzo);
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);

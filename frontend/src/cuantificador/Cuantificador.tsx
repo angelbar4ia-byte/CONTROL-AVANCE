@@ -219,6 +219,7 @@ import { ClasificacionDelMuro } from './ClasificacionDeMuro';
 import { VanosDelTrazo } from './VanosDelTrazo';
 import { VanoElegido } from './VanoElegido';
 import {
+  getListarElementosParametricosApiV1ElementosParametricosGetQueryKey,
   useListarElementosParametricosApiV1ElementosParametricosGet,
   usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
   useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
@@ -2541,7 +2542,11 @@ export function EspacioDeTrazo({
     enCimentacion
       ? 'cimentacion'
       : (nivelesDeLaObra.data?.niveles.find((n) => n.id === plano?.nivel_de_obra_id)?.tipo ?? null);
-  const elementosColocables = useListarElementosParametricosApiV1ElementosParametricosGet();
+  // Con su propia clave: si compartiera la de la pestaña (que se monta después), esa pestaña vería datos «frescos» de la paleta y no
+  // pediría la lista al abrirse, y un elemento creado desde otra sesión no aparecería. Las invalidaciones por texto la alcanzan igual.
+  const elementosColocables = useListarElementosParametricosApiV1ElementosParametricosGet({
+    query: { queryKey: [...getListarElementosParametricosApiV1ElementosParametricosGetQueryKey(), 'paleta'] },
+  });
   const herramientasDeLaHoja = herramientasDelNivel(puedeAnotar ? [...HERRAMIENTAS, HERRAMIENTA_NOTA] : HERRAMIENTAS, tipoDeNivelDeLaHoja);
   const herramientasDisponibles: readonly Herramienta[] = herramientasDeLaHoja;
 

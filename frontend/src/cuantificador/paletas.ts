@@ -52,11 +52,11 @@ export const HERRAMIENTAS_DE_MEDIR: readonly Herramienta[] = [
 /** Lo que se construye con herramienta propia: el muro y lo que se coloca sobre un muro o una losa. */
 export const HERRAMIENTAS_DE_CONSTRUIR: readonly Herramienta[] = ['muro', 'vano', 'cancel_bano', 'domo'];
 
-/** Qué herramientas de Construir tiene cada nivel: la cimentación solo traza su red; la planta, todo; la azotea, su pretil y los domos. */
+/** Qué herramientas de Construir tiene cada nivel: la cimentación solo traza su red; la planta y la azotea, todo (el cancel de baño y el domo también se colocan en una hoja de azotea). */
 const CONSTRUIR_POR_NIVEL: Readonly<Record<TipoDeNivel, readonly Herramienta[]>> = {
   cimentacion: ['muro'],
   planta: ['muro', 'vano', 'cancel_bano', 'domo'],
-  azotea: ['muro', 'domo'],
+  azotea: ['muro', 'vano', 'cancel_bano', 'domo'],
 };
 
 /** Las herramientas de Construir que se ven en el nivel; sin nivel, todas. */

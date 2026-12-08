@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { apartarPaletaConstruir, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 
 /** La barra de funciones (deshacer, escala, lo que se muestra, la vista del plano): va aparte de la de trazo. */
@@ -221,6 +221,7 @@ test.describe('Cuantificador · herramientas de dibujo', () => {
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await expect(page.locator('.visor__trazo')).toHaveCount(1);
     // El diseño asienta tarde (paneles que llegan): medir antes mueve el clic fuera del extremo.
+    await apartarPaletaConstruir(page);
     const caja = await cajaEstable(page, page.locator('.visor__trazo path').first());
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Polilínea', exact: true }).click();

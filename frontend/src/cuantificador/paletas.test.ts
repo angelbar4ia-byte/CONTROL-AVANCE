@@ -39,7 +39,7 @@ describe('paletas Medir y Construir', () => {
   it('Construir se filtra por el nivel de la hoja', () => {
     expect(herramientasDeConstruir('cimentacion')).toEqual(['muro']);
     expect(herramientasDeConstruir('planta')).toEqual(['muro', 'vano', 'cancel_bano', 'domo']);
-    expect(herramientasDeConstruir('azotea')).toEqual(['muro', 'domo']);
+    expect(herramientasDeConstruir('azotea')).toEqual(['muro', 'vano', 'cancel_bano', 'domo']);
   });
 
   it('una hoja sin nivel no filtra nada', () => {
