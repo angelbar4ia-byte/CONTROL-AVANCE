@@ -31,7 +31,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = await cajaEstable(page, lienzo);
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);

@@ -40,7 +40,7 @@ test.describe('Cuantificador · tipos de medición', () => {
     const { obra, plano } = await preparar(request);
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
 
     const bloques = {
       area: ['Polígono', 'Rectángulo', 'Círculo', 'Elipse', 'Contorno (línea y arco)'],
@@ -76,7 +76,7 @@ test.describe('Cuantificador · tipos de medición', () => {
     const { obra, plano, trazos } = await preparar(request);
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = (await cajaEstable(page, lienzo));
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
@@ -120,7 +120,7 @@ test.describe('Cuantificador · tipos de medición', () => {
     const { obra, plano, trazos } = await preparar(request);
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = (await cajaEstable(page, lienzo));
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);

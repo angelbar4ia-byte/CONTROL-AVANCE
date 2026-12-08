@@ -1,5 +1,5 @@
 /**
- * «Usar como…» de la instalación hidrosanitaria en el detalle de un trazo: un **punto** se mide como la **salida** de un aparato (hidráulica o sanitaria) y una **línea** como el
+ * Asignación de un trazo a la instalación hidrosanitaria en el detalle de un trazo: un **punto** se mide como la **salida** de un aparato (hidráulica o sanitaria) y una **línea** como el
  * **recorrido** de una tubería (con su diámetro). La longitud del recorrido sale de la línea y de la escala; las salidas que alimenta se conectan después en el panel de la zona. Un punto
  * o una línea mide una sola instalación. No calcula nada: manda lo capturado al servidor.
  */
@@ -56,7 +56,7 @@ export function SalidaDeAparatoDelPunto(p: Props) {
   }
   return (
     <div className="zonas-losa__trazo" data-testid="salida-de-aparato-del-punto">
-      <div className="opciones__titulo">Usar como salida de un aparato</div>
+      <div className="opciones__titulo">Salida de un aparato</div>
       <p className="text-mute text-xs">
         Cada salida toma del catálogo vigente su salida, su ranura en muro y su mueble, cada uno en la partida de su espacio. La hidráulica y la sanitaria se miden por separado. Un punto mide una
         sola instalación.
@@ -137,7 +137,7 @@ export function RecorridoDeTuberiaDeLaLinea(p: Props) {
   }
   return (
     <div className="zonas-losa__trazo" data-testid="recorrido-de-tuberia-de-la-linea">
-      <div className="opciones__titulo">Usar como recorrido de tubería</div>
+      <div className="opciones__titulo">Recorrido de tubería</div>
       <p className="text-mute text-xs">
         La longitud de esta línea (con la escala del plano) es el largo medido; solo cuenta el exceso sobre el tubo que ya trae cada salida conectada (las salidas se conectan en el panel de la
         zona). Sin mano de obra por ml. Un trazo mide una sola instalación.

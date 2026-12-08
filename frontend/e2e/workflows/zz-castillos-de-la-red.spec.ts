@@ -38,7 +38,7 @@ test.describe('Cuantificador · castillos de la red', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Trazar muro', exact: true }).click();
     await page.getByRole('region', { name: 'Opciones de la línea' }).getByRole('button', { name: '0.15 m' }).click();
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });

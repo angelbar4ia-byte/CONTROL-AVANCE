@@ -57,7 +57,7 @@ test.describe('Cuantificador · herramientas de dibujo', () => {
       (await llamarApi<{ features: Feature[] }>(request, 'control', 'GET', `/planos/${planoId}/trazos`)).features;
 
     await entrarComo(page, 'control');
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const abrir = async (planoId: string) => {
       await page.goto(`/cuantificador?obra=${obra.id}&plano=${planoId}`);
@@ -222,7 +222,7 @@ test.describe('Cuantificador · herramientas de dibujo', () => {
     await expect(page.locator('.visor__trazo')).toHaveCount(1);
     // El diseño asienta tarde (paneles que llegan): medir antes mueve el clic fuera del extremo.
     const caja = await cajaEstable(page, page.locator('.visor__trazo path').first());
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Polilínea', exact: true }).click();
 
     // Cerca de la esquina superior derecha: aparece la marca de extremo y el clic cae exacto en (100, 0).
@@ -276,7 +276,7 @@ test.describe('Cuantificador · herramientas de dibujo', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await expect(lienzo).toBeVisible();
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const deshacer = funciones(page).getByRole('button', { name: 'Deshacer' });
     const rehacer = funciones(page).getByRole('button', { name: 'Rehacer' });
     await expect(deshacer).toBeDisabled();
@@ -371,7 +371,7 @@ test.describe('Cuantificador · herramientas de dibujo', () => {
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await expect(lienzo).toBeVisible();
     await expect(page.getByText(/Escala 1 u = 0\.5000 m/)).toBeVisible();
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const c = (await cajaEstable(page, lienzo));
     const guardar = async (nombre: string, medida: string) => {
       const alta = page.getByRole('dialog', { name: nombre });

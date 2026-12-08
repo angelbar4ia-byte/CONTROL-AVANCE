@@ -85,7 +85,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = await cajaEstable(page, lienzo);
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
@@ -247,7 +247,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await page.setViewportSize({ width: 1400, height: 1100 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
     await pulsarMarca(page, page.locator('.visor__trazo').first());
     const selector = page.getByLabel('Plantilla de muro', { exact: true });

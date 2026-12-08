@@ -105,7 +105,7 @@ test.describe('Cuantificador · conteo automático', () => {
     const aPantalla = (ix: number, iy: number) => [caja.x + (ix * caja.width) / ANCHO, caja.y + (iy * caja.height) / ALTO] as const;
 
     // --- 2. Marcar el símbolo y buscar -------------------------------------------------------------------------
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Conteo automático', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Conteo automático', exact: true }).click();
     const [x1, y1] = aPantalla(T[0][0] - 8, T[0][1] - 8);
     const [x2, y2] = aPantalla(T[0][0] + 28, T[0][1] + 28);
     await page.mouse.click(x1, y1);

@@ -26,7 +26,7 @@ test.describe('Cuantificador · altura por partes', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     // La app redirige dos veces al cargar y remonta el cuantificador: sin esperar a que el lienzo se asiente, el clic en «Línea» podía perderse.
     await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();

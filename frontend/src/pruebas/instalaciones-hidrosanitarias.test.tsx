@@ -1,5 +1,5 @@
 /**
- * La instalación hidrosanitaria (SAL-HID, SAL-SAN, REC-HID, REC-SAN): la tarjeta de la biblioteca, el panel de la zona y el «Usar como…» de un punto y de una línea solo pintan lo que
+ * La instalación hidrosanitaria (SAL-HID, SAL-SAN, REC-HID, REC-SAN): la tarjeta de la biblioteca, el panel de la zona y el asignación de un trazo de un punto y de una línea solo pintan lo que
  * responde el servidor. Salida por aparato con los conceptos del catálogo; el recorrido solo cuenta el exceso y muestra la resta; Control de obra edita y los demás roles solo leen.
  */
 
@@ -387,7 +387,7 @@ function pintarTrazo(puedeEditar: boolean, tipo: string) {
   return { onCambio, onError };
 }
 
-describe('Usar como… en un punto y en una línea', () => {
+describe('Asignar un trazo: en un punto y en una línea', () => {
   beforeEach(() => {
     m.zonas.current = ZONAS;
   });

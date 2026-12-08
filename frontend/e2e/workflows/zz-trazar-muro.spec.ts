@@ -31,7 +31,7 @@ test.describe('Cuantificador · trazar muro (red de nodos)', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Trazar muro', exact: true }).click();
     const opciones = page.getByRole('region', { name: 'Opciones de la línea' });
     await opciones.getByRole('button', { name: '0.15 m' }).click();

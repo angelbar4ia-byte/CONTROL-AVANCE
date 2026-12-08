@@ -78,7 +78,7 @@ test.describe('Cuantificador · lo que toma un concepto de un elemento', () => {
     await expect(page.getByTestId('origen-por-elemento')).toBeVisible();
 
     // --- «Ver el elemento» desde el detalle de un castillo --------------------------------------------------------
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator('.visor__trazo').nth(1));
     await page.getByRole('button', { name: 'Ver el elemento' }).click();
     await expect(page.getByRole('tab', { name: /^Trazos/ })).toHaveAttribute('aria-selected', 'true');

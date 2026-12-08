@@ -151,7 +151,7 @@ test.describe('Cuantificador · plantillas de muro por prototipo', () => {
     // --- 4. El muro elige la plantilla de Oro PB y el detalle dice cuánto lleva de cada castillo y cómo lo contó -------------
     await llamarApi(request, 'control', 'PUT', `/trazos/${muro}/muro/plantilla`, { plantilla_id: oroPb.id });
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await cajaEstable(page, lienzo);

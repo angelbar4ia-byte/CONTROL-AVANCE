@@ -219,9 +219,16 @@ import { ClasificacionDelMuro } from './ClasificacionDeMuro';
 import { VanosDelTrazo } from './VanosDelTrazo';
 import { VanoElegido } from './VanoElegido';
 import {
+  useListarElementosParametricosApiV1ElementosParametricosGet,
   usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
   useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
+import { useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
+import { PaletaFlotante } from './PaletaFlotante';
+import { PieDeConstruir } from './PieDeConstruir';
+import { nombreDelObjeto, ResumenDelObjeto } from './ResumenDelObjeto';
+import { HERRAMIENTAS, herramientasDelNivel, type TipoDeNivel } from './paletas';
+import { TIPOS_DE_MURO } from './ClasificacionDeMuro';
 import { useAccionesDeVano } from './accionesDeVano';
 import {
   OPCIONES_DE_CARPINTERIA_INICIALES,
@@ -270,35 +277,6 @@ import {
 } from './geometria';
 import { useImagenDePdf } from './pdf';
 import { etiquetaMedida } from './reglas';
-
-const HERRAMIENTAS: readonly Herramienta[] = [
-  'seleccionar',
-  'mano',
-  'zoom',
-  'linea',
-  'polilinea',
-  'muro',
-  'arco',
-  'poligono',
-  'rectangulo',
-  'circulo',
-  'elipse',
-  'contorno',
-  'rectangulo_l',
-  'circulo_l',
-  'elipse_l',
-  'punto',
-  'copiar',
-  'mover',
-  'vano',
-  'cancel_bano',
-  'domo',
-  'hueco',
-  'borrar',
-  'escala',
-  'enlace',
-  'conteo_auto',
-];
 
 /** Las herramientas que miden una línea o un área: sin escala calibrada no se traza con ellas (decisión del usuario, 2026-11-22). El punto (conteo de piezas) no mide y siempre se puede. */
 const HERRAMIENTAS_QUE_MIDEN: readonly Herramienta[] = [
@@ -2557,9 +2535,20 @@ export function EspacioDeTrazo({
   // solo vale para un muro (m²) y no debe volver «muro» lo que se traza para medir largo.
   const grosorUsado = (medicionActiva ? medicionActiva.tipo : tipoDelConcepto) === 'lineal' ? null : grosorM;
 
-  const herramientasDisponibles: readonly Herramienta[] = puedeAnotar
-    ? [...HERRAMIENTAS, HERRAMIENTA_NOTA]
-    : HERRAMIENTAS;
+  // El nivel de la hoja (fase 3.1): la paleta Construir se filtra por él. Una hoja sin nivel no filtra nada.
+  const nivelesDeLaObra = useNivelesDeLaObraApiV1ObrasObraIdNivelesGet(obraId, { query: { enabled: obraId !== '' } });
+  const tipoDeNivelDeLaHoja: TipoDeNivel | null =
+    enCimentacion
+      ? 'cimentacion'
+      : (nivelesDeLaObra.data?.niveles.find((n) => n.id === plano?.nivel_de_obra_id)?.tipo ?? null);
+  const elementosColocables = useListarElementosParametricosApiV1ElementosParametricosGet();
+  const herramientasDeLaHoja = herramientasDelNivel(puedeAnotar ? [...HERRAMIENTAS, HERRAMIENTA_NOTA] : HERRAMIENTAS, tipoDeNivelDeLaHoja);
+  const herramientasDisponibles: readonly Herramienta[] = herramientasDeLaHoja;
+
+  // Al cambiar de hoja a otro nivel, una herramienta que ya no se ofrece (el vano en la cimentación) se suelta.
+  useEffect(() => {
+    if (!herramientasDisponibles.includes(herramienta)) setHerramienta('seleccionar');
+  }, [herramientasDisponibles, herramienta, setHerramienta]);
 
   function alternar(clave: ClaveDeInterruptor) {
     if (clave === 'medidas') setMostrarMedidas(!mostrarMedidas);
@@ -2849,7 +2838,7 @@ export function EspacioDeTrazo({
             ? 'Trabajo · cuadrilla'
             : 'Trabajo · destajo'
           : seleccionado
-          ? 'Trazo elegido'
+          ? 'Objeto elegido'
           : notaElegida
             ? `${NOMBRE_DE_ANOTACION[notaElegida.tipo ?? 'nota']} elegida`
             : 'Trazos del plano'}
@@ -2950,6 +2939,12 @@ export function EspacioDeTrazo({
                 {idsElegidos.length} trazos elegidos · Mover, Girar y Borrar actúan sobre todos
               </div>
             )}
+            <ResumenDelObjeto
+              tipo={nombreDelObjeto(String(seleccionado.geometry.type), seleccionado.properties.grosor_m != null)}
+              conceptos={seleccionado.properties.enlaces
+                .filter((e) => e.vigente)
+                .map((e) => ({ nombre: nombreDeNodo(e.tipo_nodo, e.nodo_id), cantidad: fmtNum(e.cantidad) }))}
+            />
             <div className="text-sm">
               {seleccionado.properties.capa ?? 'Sin capa'} ·{' '}
               <span className="mono">{seleccionado.properties.fuente.toUpperCase()}</span>
@@ -3347,11 +3342,36 @@ export function EspacioDeTrazo({
     .filter(Boolean)
     .join(' ');
 
-  /** La barra se divide en dos: TRAZO (en el plano, lo que se dibuja) y FUNCIONES (en la cabecera, lo demás). */
-  const barra = (cual: 'trazo' | 'funciones') => {
-    const Barra = cual === 'trazo' ? BarraDeTrazo : BarraDeFunciones;
+  /**
+   * La barra se divide en tres: las paletas MEDIR y CONSTRUIR (flotantes, sobre el plano, lo que se dibuja) y FUNCIONES
+   * (en la cabecera, lo demás).
+   */
+  // El tipo activo de la herramienta de Construir elegida: el elemento que se coloca, el tipo de muro o el de vano.
+  const tipoActivoDeLaHerramienta: string | null =
+    elementoPorColocar !== null
+      ? elementoPorColocar.clave
+      : herramienta === 'muro'
+        ? (TIPOS_DE_MURO.find((t) => t.clave === muroNuevo.tipo)?.nombre ?? 'Sin tipo')
+        : herramienta === 'vano'
+          ? opcionesVano.tipo
+          : null;
+  const pieDeConstruir = (
+    <PieDeConstruir
+      elementos={elementosColocables.data ?? []}
+      nivel={tipoDeNivelDeLaHoja}
+      tipoActivo={bloqueActivo}
+      colocandoId={elementoPorColocar?.id ?? null}
+      onColocar={colocarElemento}
+      tipoDeLaHerramienta={tipoActivoDeLaHerramienta}
+    />
+  );
+
+  const barra = (cual: 'medir' | 'construir' | 'funciones') => {
+    const Barra = cual === 'funciones' ? BarraDeFunciones : BarraDeTrazo;
     return (
       <Barra
+            paleta={cual === 'construir' ? 'construir' : 'medir'}
+            pie={cual === 'construir' ? pieDeConstruir : null}
             herramientas={herramientasDisponibles}
             activa={herramienta}
             onElegir={cambiarHerramienta}
@@ -3579,7 +3599,14 @@ export function EspacioDeTrazo({
             </div>
           ) : (
             <>
-              {barra('trazo')}
+              <div role="region" aria-label="Paletas de herramientas" className="paletas">
+                <PaletaFlotante id="medir" titulo="Medir" lado="izquierda">
+                  {barra('medir')}
+                </PaletaFlotante>
+                <PaletaFlotante id="construir" titulo="Construir" lado="derecha">
+                  {barra('construir')}
+                </PaletaFlotante>
+              </div>
 
 
               <div className="estacion__paneles">
