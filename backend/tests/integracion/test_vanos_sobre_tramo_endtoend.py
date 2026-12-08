@@ -145,7 +145,7 @@ async def test_un_vano_cae_en_un_nodo_un_castillo_u_otro_vano_y_se_rechaza_con_e
     await _tramo(control, plano, escenario, a["nodo_fin_id"], (10, 8), "0.30")  # recorta 0.15 m al final de A
     t = a["trazo_id"]
     # Sobre el nodo final (el muro que llega recorta 0.15 y el castillo de la esquina ocupa su mitad): el borde del vano no puede pasar de 9.85.
-    r = await _vano(control, t, **PUERTA, posicion_m="9.6")
+    r = await _vano(control, t, **PUERTA, posicion_m="9.5")
     assert r.status_code == 422 and "nodo final" in r.text, r.text
     r = await _vano(control, t, **PUERTA, posicion_m="0.3")
     assert r.status_code == 422 and ("se sale del tramo" in r.text or "nodo inicial" in r.text), r.text
@@ -275,11 +275,13 @@ async def test_las_jambas_se_piden_por_tipo_o_por_vano_y_colocan_castillos_con_l
     plano = await _plano(control, escenario)
     await _reglas(control, plano)
     t = (await _tramo(control, plano, escenario, (0, 0), (10, 0)))["trazo_id"]
+    p01 = await _version(
+        control, "P-01"
+    )  # la herramienta abre el catálogo antes de poner un vano: el vano nace ya con su tipo
     vano = (await _vano(control, t, **PUERTA, posicion_m="3")).json()["vano_id"]
     assert await _vigentes(control, plano) == []
 
     # Por tipo: el tipo P-01 las pide y su vano las lleva (un castillo a cada lado, pegado al vano).
-    p01 = await _version(control, "P-01")
     assert (await control.patch(f"{API}/vanos-version/{p01['id']}", json={"jambas": True})).status_code == 200
     jambas = [k for k in await _vigentes(control, plano) if k["regla"] == "jamba"]
     assert sorted(D(k["distancia_m"]) for k in jambas) == [D("2.475"), D("3.525")]

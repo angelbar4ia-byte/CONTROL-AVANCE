@@ -4,6 +4,7 @@ organización. Las lee cualquiera; las define Control de obra y Costos. Editar u
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -11,7 +12,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from obractrl.adapters.api.casos_uso import FlujoDeConceptosNuevosDep
+from obractrl.adapters.api.casos_uso import FlujoDeConceptosNuevosDep, GestionarVanosDep
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.repos.vanos_version_sql import (
     PREFIJO_DEL_TIPO,
@@ -112,7 +113,9 @@ async def crear_version(peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: 
     dependencies=[Depends(exigir_rol(*ROLES_QUE_DEFINEN))],
     responses={404: {"description": "La versión no existe."}, 422: {"description": "Esa clave ya existe."}},
 )
-async def cambiar_version(version_id: UUID, peticion: VersionCambioPeticion, sesion: SesionRLS) -> VersionDeVanoRespuesta:
+async def cambiar_version(
+    version_id: UUID, peticion: VersionCambioPeticion, sesion: SesionRLS, ctx: ContextoActual, vanos: GestionarVanosDep
+) -> VersionDeVanoRespuesta:
     repo = RepositorioVanosVersionSQL(sesion)
     if await repo.obtener(version_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión no existe en tu alcance.")
@@ -127,6 +130,14 @@ async def cambiar_version(version_id: UUID, peticion: VersionCambioPeticion, ses
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Ya existe la versión {cambios['clave']}.")
     await repo.actualizar(version_id, cambios)
     await sesion.commit()
+    if "jambas" in cambios or "concepto_id" in cambios:
+        # Lo que cuenta cada vano de este tipo y los castillos de sus jambas cambian con el tipo: se rehacen por el camino de siempre.
+        await vanos.rehacer_por_cambio_de_tipo(
+            version_id,
+            autor_id=ctx.usuario_id,
+            rol=Rol(ctx.rol),
+            detectada_en=datetime.now(UTC),
+        )
     return VersionDeVanoRespuesta(**(await repo.obtener(version_id) or {}))
 
 

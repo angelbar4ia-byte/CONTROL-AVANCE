@@ -2052,6 +2052,22 @@ class GestionarVanos(AgregarHuecoATrazo):
 
         return await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
 
+    async def rehacer_por_cambio_de_tipo(self, version_id: UUID, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> tuple[int, int]:
+        """El tipo de vano (P-1, V-2…) cambió de concepto por pieza o de jambas: los tramos que tienen vanos de ese tipo rehacen sus castillos y recalculan lo que miden y lo que toman, por
+        el mismo camino de siempre. Devuelve `(rehechos, omitidos)`: un tramo que el rol no puede tocar (alimenta un prototipo_nodo) se omite y se cuenta, no tumba el cambio del catálogo."""
+        rehechos = omitidos = 0
+        for trazo_id in await self._trazos.trazos_con_vanos_del_tipo(version_id):
+
+            async def nada(t: UUID = trazo_id) -> UUID:
+                return t
+
+            try:
+                await self._cambiar(trazo_id, rol, autor_id, detectada_en, nada)
+                rehechos += 1
+            except GobiernoDeCuantificacionInvalido:
+                omitidos += 1
+        return rehechos, omitidos
+
     async def cambiar_tipo(self, vano_id: UUID, version_id: UUID, *, autor_id: UUID, rol: Rol, detectada_en: datetime) -> VanoCambiado:
         """Cambia el tipo de vano (P-1 → P-2): el vano toma la clave y las medidas del tipo (ancho, alto, antepecho) y, mientras no tenga lo suyo, su concepto y sus jambas. Debe seguir
         cabiendo en su tramo."""

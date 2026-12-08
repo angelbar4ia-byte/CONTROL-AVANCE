@@ -814,7 +814,7 @@ class RepositorioTrazosSQL:
         return {"clave": str(existente["clave"]), "version_nueva": nueva}
 
     async def version_de_vano(self, *, version_id: UUID | None = None, clave: str | None = None, tipo: str | None = None) -> dict[str, Any] | None:
-        """El tipo de vano del catálogo (`vano_version`) por id o por clave (y tipo): `{id, clave, tipo, concepto_id, jambas}`."""
+        """El tipo de vano del catálogo (`vano_version`) por id o por clave (y tipo): `{id, clave, tipo, ancho_m, alto_m, antepecho_m, concepto_id, jambas}`."""
         if version_id is None and not clave:
             return None
         if not await _hay_columna(self._sesion, "vano_version", "jambas"):
@@ -822,7 +822,7 @@ class RepositorioTrazosSQL:
         fila = (
             await self._sesion.execute(
                 text(
-                    "select id, clave, tipo, concepto_id, jambas from vano_version where "
+                    "select id, clave, tipo, ancho_m, alto_m, antepecho_m, concepto_id, jambas from vano_version where "
                     + ("id = :i" if version_id is not None else "lower(btrim(clave)) = lower(btrim(:c)) and (cast(:t as text) is null or tipo = :t)")
                     + " limit 1"
                 ),
@@ -830,6 +830,23 @@ class RepositorioTrazosSQL:
             )
         ).mappings().first()
         return dict(fila) if fila else None
+
+    async def trazos_con_vanos_del_tipo(self, version_id: UUID) -> list[UUID]:
+        if not await _hay_columna(self._sesion, "vano", "version_id"):
+            return []
+        filas = (
+            (
+                await self._sesion.execute(
+                    text(
+                        "select distinct v.trazo_id from vano v join muro_tramo mt on mt.trazo_id = v.trazo_id where v.version_id = :ver and v.tipo <> 'castillo' order by v.trazo_id"
+                    ),
+                    {"ver": str(version_id)},
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return [UUID(str(f)) for f in filas]
 
     async def concepto_existe(self, concepto_id: UUID) -> bool:
         return bool((await self._sesion.execute(text("select exists (select 1 from concepto where id = :i)"), {"i": str(concepto_id)})).scalar_one())

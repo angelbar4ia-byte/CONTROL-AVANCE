@@ -311,8 +311,8 @@ class SincronizarTomas:
 
     async def _tomas_de_vanos(self, obra_id: UUID) -> list[Aporte]:
         """Lo que toman los conceptos por pieza de las puertas y ventanas colocadas sobre los tramos de la red (fase 2.3): cada vano aporta sus piezas, en pza, al concepto de su tipo
-        (o al suyo, si lo cambió), en la partida de su espacio o de su nivel. Es el MISMO camino de los demás aportes: nada se escribe aquí. Un vano sin concepto, con un concepto que no
-        se mide en pza o sin partida en el árbol de la obra no cuenta (la pantalla de vanos dice por qué)."""
+        (o al suyo, si lo cambió), en la partida de su espacio o de su nivel. Es el MISMO camino de los demás aportes: nada se escribe aquí. Un vano sin concepto o con un concepto que no
+        se mide en pza no cuenta (la pantalla de vanos dice por qué)."""
         if self._parametrico is None or self._trazos is None:
             return []
         filas = await self._trazos.vanos_de_la_obra(obra_id)
@@ -329,12 +329,10 @@ class SincronizarTomas:
                 nivel = UUID(str(f["nivel_id"])) if f.get("nivel_id") else None
                 etapa = UUID(str(f["etapa_id"])) if f.get("etapa_id") else None
                 partida = partida_en_capa(partidas, concepto_id, Contexto(nivel, etapa, espacio))
-                if partida is None:
-                    continue
                 salida.append(
                     aporte_de_vano(
                         vano_id=UUID(str(f["vano_id"])), concepto_id=concepto_id, piezas=parte["piezas"], unidad="pza", clave=str(f["clave"]),
-                        concepto_clave=str(f["concepto_clave"]), partida_id=partida.id, espacio_id=espacio, nivel_id=nivel,
+                        concepto_clave=str(f["concepto_clave"]), partida_id=partida.id if partida is not None else None, espacio_id=espacio, nivel_id=nivel,
                     )
                 )
         return salida
