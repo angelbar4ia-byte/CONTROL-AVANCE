@@ -12,6 +12,7 @@ from obractrl.domain.cuantificacion.aportes import (
     aporte_de_enlace,
     avisos_de_tomas_ambiguas,
     conceptos_ambiguos,
+    conceptos_ambiguos_por_nivel,
     lo_medido,
     repartir_aportes,
     toma_para_actividad,
@@ -112,3 +113,42 @@ def test_con_una_sola_actividad_o_con_nivel_no_hay_aviso() -> None:
     assert avisos_de_tomas_ambiguas([sin_nivel], set(), una) == []
     con_nivel = Aporte(fuente=FuenteDeAporte.ELEMENTO, concepto_id=k, cantidad=D(1), unidad="pza", origen_id=uuid4(), nivel_id=n)
     assert avisos_de_tomas_ambiguas([con_nivel], set(), dos) == []
+
+
+# ── Decisión 9 (3.3): un elemento sin espacio cuenta en el nivel si su concepto tiene UNA sola actividad ahí; con varias avisa ──
+
+
+def _sin_espacio(concepto, nivel, cantidad: str = "1") -> Aporte:
+    return Aporte(fuente=FuenteDeAporte.ELEMENTO, concepto_id=concepto, cantidad=D(cantidad), unidad="pza", origen_id=uuid4(), origen_nombre="Salida", concepto_clave="SAL", nivel_id=nivel)
+
+
+def test_un_elemento_sin_espacio_cuenta_en_el_nivel_si_su_concepto_tiene_una_sola_actividad_ahi() -> None:
+    k, n = uuid4(), uuid4()
+    aporte = _sin_espacio(k, n, "3")
+    reparto = repartir_aportes([aporte], set())
+    candidatas = {(n, k): [Candidata(uuid4(), "Nivel 1")]}
+    assert conceptos_ambiguos_por_nivel(reparto, candidatas) == set()
+    toma = toma_para_actividad(reparto, None, k, nivel_id=n, unica_en_nivel=True)
+    assert toma == (D(3), "pza")
+    assert avisos_de_tomas_ambiguas([aporte], set(), {}, candidatas_por_nivel=candidatas) == []
+
+
+def test_un_elemento_sin_espacio_con_varias_actividades_en_su_nivel_no_cuenta_y_avisa() -> None:
+    k, n = uuid4(), uuid4()
+    aporte = _sin_espacio(k, n)
+    reparto = repartir_aportes([aporte], set())
+    a1, a2 = uuid4(), uuid4()
+    candidatas = {(n, k): [Candidata(a1, "Muros de baño"), Candidata(a2, "Muros de cocina")]}
+    assert conceptos_ambiguos_por_nivel(reparto, candidatas) == {(n, k)}
+    # La toma de cada actividad no recibe nada (ninguna es «la única»), y el aviso nombra a las dos.
+    assert toma_para_actividad(reparto, None, k, nivel_id=n, unica_en_nivel=False) is None
+    (aviso,) = avisos_de_tomas_ambiguas([aporte], set(), {}, candidatas_por_nivel=candidatas)
+    assert "no cuenta" in aviso.mensaje and "Muros de baño" in aviso.mensaje and "Muros de cocina" in aviso.mensaje and "asígnale espacio" in aviso.mensaje
+    assert [c.actividad_id for c in aviso.candidatas] == [a1, a2]
+
+
+def test_un_elemento_sin_espacio_ni_nivel_no_cuenta_en_ninguna_parte() -> None:
+    k = uuid4()
+    reparto = repartir_aportes([_sin_espacio(k, None)], set())
+    assert not reparto.por_nivel and toma_para_actividad(reparto, None, k, nivel_id=uuid4(), unica=False) is None
+    assert conceptos_ambiguos_por_nivel(reparto, {}) == set()

@@ -1,0 +1,223 @@
+"""El recorrido de una instalación se autotraza desde su salida (fase 3.3, migración 0175) por HTTP de punta a punta contra Postgres real.
+
+El usuario marca dónde está la salida del mueble y el recorrido sale con ella: una línea ortogonal hacia el origen más cercano de su servicio en la hoja. Se rehace solo al mover la
+salida o el origen; si la persona lo ajusta a mano nadie lo toca hasta «volver a trazar».
+"""
+
+# ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
+from __future__ import annotations
+
+from typing import Any
+
+import httpx
+import pytest
+
+from tests.integracion.conftest import Escenario
+from tests.integracion.test_espacios_endtoend import (  # noqa: F401
+    _espacio,
+    _rama_de_espacio,
+)
+from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
+    _trazo,
+    control,
+    costos,
+    residente,
+)
+from tests.integracion.test_plantillas_de_prototipo_endtoend import (  # noqa: F401
+    _medido,
+    arbol,
+)
+from tests.integracion.test_zapata_corrida_endtoend import _calibrar, _zona
+
+API = "/api/v1"
+
+# servicio → (ruta de la zona, ruta de una instalación, salida, cuerpo de la salida, recorridos que trae)
+SERVICIOS = {
+    "hidraulica": ("instalaciones-hidrosanitarias", "instalaciones-hidrosanitarias-de-zona", "SAL-HID", {"aparato": "wc"}, ["REC-HID"]),
+    "sanitaria": ("instalaciones-hidrosanitarias", "instalaciones-hidrosanitarias-de-zona", "SAL-SAN", {"aparato": "wc"}, ["REC-SAN"]),
+    "gas": ("instalaciones-de-gas", "instalaciones-de-gas-de-zona", "SAL-GAS", {"aparato": "estufa"}, ["REC-GAS"]),
+    "electrica": ("instalaciones-electricas", "instalaciones-electricas-de-zona", "SAL-ELE", {"aparato": "contacto"}, ["REC-DUC", "REC-CAB"]),
+}
+
+
+def _zona_url(servicio: str, zona: str) -> str:
+    return f"{API}/zonas-de-losa/{zona}/{SERVICIOS[servicio][0]}"
+
+
+def _una(servicio: str, id_: str) -> str:
+    return f"{API}/{SERVICIOS[servicio][1]}/{id_}"
+
+
+async def _origen(c: httpx.AsyncClient, plano: str, servicio: str, punto: str, nombre: str = "") -> dict[str, Any]:
+    trazo = await _trazo(c, plano, punto)
+    r = await c.post(f"{API}/planos/{plano}/origenes-de-instalacion", json={"servicio": servicio, "trazo_id": trazo, "nombre": nombre})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _salida(c: httpx.AsyncClient, servicio: str, zona: str, plano: str, punto: str) -> dict[str, Any]:
+    _, _, clave, cuerpo, _ = SERVICIOS[servicio]
+    trazo = await _trazo(c, plano, punto)
+    r = await c.post(_zona_url(servicio, zona), json={"elemento_clave": clave, "trazo_id": trazo, **cuerpo})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _instalaciones(c: httpx.AsyncClient, servicio: str, zona: str) -> list[dict[str, Any]]:
+    r = await c.get(_zona_url(servicio, zona))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def _recorridos(c: httpx.AsyncClient, servicio: str, zona: str) -> list[dict[str, Any]]:
+    return [i for i in await _instalaciones(c, servicio, zona) if i["elemento_clave"].startswith("REC-")]
+
+
+async def _geometria(c: httpx.AsyncClient, plano: str, trazo: str) -> list[list[float]]:
+    r = await c.get(f"{API}/planos/{plano}/trazos")
+    assert r.status_code == 200, r.text
+    [f] = [f for f in r.json()["features"] if f["id"] == trazo]
+    return f["geometry"]["coordinates"]
+
+
+async def _largo(c: httpx.AsyncClient, servicio: str, zona: str, recorrido: str) -> float:
+    r = await c.get(f"{_zona_url(servicio, zona)}/calculo")
+    assert r.status_code == 200, r.text
+    [i] = [i for i in r.json()["instalaciones"] if i["id"] == recorrido]
+    return i["longitud_m"]
+
+
+@pytest.mark.parametrize("servicio", list(SERVICIOS))
+async def test_la_salida_trae_su_recorrido_hacia_el_origen_y_se_rehace_al_mover_la_salida_o_el_origen(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)  # 4 unidades = 4 m: 1 m por unidad
+    claves = SERVICIOS[servicio][4]
+    origen = await _origen(control, plano, servicio, "POINT(10 0)", "Origen")
+    assert origen["servicio"] == servicio and origen["nombre"] == "Origen"
+    salida = await _salida(control, servicio, z["id"], plano, "POINT(2 3)")
+    # La salida trae su recorrido (el ducto y el cableado en la eléctrica): lo traza el sistema, ortogonal, de la salida al origen.
+    assert salida["autotrazo"]["aviso"] is None and len(salida["autotrazo"]["recorridos"]) == len(claves)
+    recs = await _recorridos(control, servicio, z["id"])
+    assert sorted(r["elemento_clave"] for r in recs) == sorted(claves)
+    assert all(r["trazado"] == "auto" and r["salidas_conectadas"] == [salida["id"]] for r in recs)
+    assert salida["trazado"] == "manual"
+    rec = recs[0]
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[2.0, 3.0], [10.0, 3.0], [10.0, 0.0]]
+    assert await _largo(control, servicio, z["id"], rec["id"]) == pytest.approx(11.0)
+    # Mover la salida rehace el recorrido (misma línea, otro largo) sin crear otro.
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "0", "dy": "-3"})
+    assert r.status_code == 200, r.text
+    recs = await _recorridos(control, servicio, z["id"])
+    assert sorted(x["id"] for x in recs) == sorted(salida["autotrazo"]["recorridos"]) and all(x["trazado"] == "auto" for x in recs)
+    assert await _geometria(control, plano, recs[0]["trazo_id"]) == [[2.0, 0.0], [10.0, 0.0]]
+    # Un origen más cercano gana: el recorrido se rehace hacia él.
+    cercano = await _origen(control, plano, servicio, "POINT(3 0)", "Más cerca")
+    recs = await _recorridos(control, servicio, z["id"])
+    assert await _geometria(control, plano, recs[0]["trazo_id"]) == [[2.0, 0.0], [3.0, 0.0]]
+    # Quitar ese origen devuelve el recorrido al otro; quitar los dos lo quita (y avisa al volver a trazar).
+    assert (await control.delete(f"{API}/origenes-de-instalacion/{cercano['id']}")).status_code == 204
+    assert await _geometria(control, plano, (await _recorridos(control, servicio, z["id"]))[0]["trazo_id"]) == [[2.0, 0.0], [10.0, 0.0]]
+    assert (await control.delete(f"{API}/origenes-de-instalacion/{origen['id']}")).status_code == 204
+    assert await _recorridos(control, servicio, z["id"]) == []
+    # El origen vuelve y el recorrido regresa solo.
+    await _origen(control, plano, servicio, "POINT(10 0)")
+    assert len(await _recorridos(control, servicio, z["id"])) == len(claves)
+    # Quitar la salida se lleva su recorrido automático.
+    assert (await control.delete(_una(servicio, salida["id"]))).status_code == 204
+    assert await _recorridos(control, servicio, z["id"]) == []
+
+
+@pytest.mark.parametrize("servicio", list(SERVICIOS))
+async def test_sin_origen_en_la_hoja_la_salida_no_trae_recorrido_y_avisa(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    salida = await _salida(control, servicio, z["id"], plano, "POINT(2 3)")
+    assert salida["autotrazo"]["recorridos"] == [] and "origen" in salida["autotrazo"]["aviso"].lower()
+    assert await _recorridos(control, servicio, z["id"]) == []
+    # El origen de otro servicio no sirve: cada servicio tiene el suyo.
+    otro = "gas" if servicio != "gas" else "electrica"
+    await _origen(control, plano, otro, "POINT(9 9)")
+    assert await _recorridos(control, servicio, z["id"]) == []
+    # Pedir que no se autotrace deja la salida sola y sin aviso.
+    trazo = await _trazo(control, plano, "POINT(5 5)")
+    _, _, clave, cuerpo, _ = SERVICIOS[servicio]
+    r = await control.post(_zona_url(servicio, z["id"]), json={"elemento_clave": clave, "trazo_id": trazo, "autotrazar": False, **cuerpo})
+    assert r.status_code == 201 and r.json().get("autotrazo") is None, r.text
+
+
+@pytest.mark.parametrize("servicio", ["hidraulica", "electrica"])
+async def test_ajustar_a_mano_lo_deja_manual_y_volver_a_trazar_lo_rehace(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    await _origen(control, plano, servicio, "POINT(10 0)")
+    salida = await _salida(control, servicio, z["id"], plano, "POINT(2 3)")
+    [rec, *_] = await _recorridos(control, servicio, z["id"])
+    # Vértices a mano: la línea queda como se pidió y pasa a manual.
+    r = await control.put(f"{API}/recorridos-de-instalacion/{rec['id']}/vertices", json={"vertices": [[2, 3], [2, 8], [10, 8], [10, 0]]})
+    assert r.status_code == 200 and r.json()["trazado"] == "manual", r.text
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[2.0, 3.0], [2.0, 8.0], [10.0, 8.0], [10.0, 0.0]]
+    assert await _largo(control, servicio, z["id"], rec["id"]) == pytest.approx(5 + 8 + 8)
+    # Mover la salida ya no toca el recorrido manual.
+    assert (await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "1", "dy": "0"})).status_code == 200
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[2.0, 3.0], [2.0, 8.0], [10.0, 8.0], [10.0, 0.0]]
+    # Volver a trazar lo rehace desde la salida (ya movida) y lo deja automático; el codo se alterna.
+    r = await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={"horizontal_primero": False})
+    assert r.status_code == 200 and r.json()["trazado"] == "auto", r.text
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[3.0, 3.0], [3.0, 0.0], [10.0, 0.0]]
+    r = await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={})
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[3.0, 3.0], [3.0, 0.0], [10.0, 0.0]]  # sin pedir otro codo conserva el que tenía
+    # Mover la línea a mano (no la salida) la deja manual.
+    assert (await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [rec["trazo_id"]], "dx": "0", "dy": "2"})).status_code == 200
+    [rec2, *_] = [x for x in await _recorridos(control, servicio, z["id"]) if x["id"] == rec["id"]]
+    assert rec2["trazado"] == "manual"
+    # Lo que no vale se rechaza.
+    assert (await control.put(f"{API}/recorridos-de-instalacion/{rec['id']}/vertices", json={"vertices": [[1, 1], [1, 1]]})).status_code == 422
+    assert (await control.put(f"{API}/recorridos-de-instalacion/{rec['id']}/vertices", json={"vertices": [[1, 1]]})).status_code == 422
+    assert (await control.put(f"{API}/recorridos-de-instalacion/{salida['id']}/vertices", json={"vertices": [[1, 1], [2, 2]]})).status_code == 422
+
+
+async def test_los_origenes_se_marcan_solo_con_un_punto_libre_de_la_hoja_y_solo_control_de_obra(
+    control: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario
+) -> None:
+    plano, z = await _zona(control, escenario)
+    otro = (await control.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "Otra", "archivo_url": "e2e/o.pdf"})).json()["id"]
+    punto, linea, ajeno = await _trazo(control, plano, "POINT(1 1)"), await _trazo(control, plano, "LINESTRING(0 0, 3 0)"), await _trazo(control, otro, "POINT(1 1)")
+    url = f"{API}/planos/{plano}/origenes-de-instalacion"
+    r = await control.post(url, json={"servicio": "electrica", "trazo_id": punto, "nombre": "Tablero"})
+    assert r.status_code == 201 and r.json()["nombre"] == "Tablero", r.text
+    origen = r.json()
+    assert [o["id"] for o in (await control.get(url)).json()] == [origen["id"]]
+    assert (await residente.get(url)).status_code == 200
+    # Un punto mide una sola cosa; el origen es un punto de ESTA hoja.
+    assert (await control.post(url, json={"servicio": "gas", "trazo_id": punto})).status_code == 422
+    assert (await control.post(url, json={"servicio": "gas", "trazo_id": linea})).status_code == 422
+    assert (await control.post(url, json={"servicio": "gas", "trazo_id": ajeno})).status_code == 422
+    assert (await control.post(url, json={"servicio": "agua", "trazo_id": await _trazo(control, plano, "POINT(5 5)")})).status_code == 422
+    # El punto de una salida tampoco puede ser origen.
+    salida = await _salida(control, "hidraulica", z["id"], plano, "POINT(7 7)")
+    assert (await control.post(url, json={"servicio": "hidraulica", "trazo_id": salida["trazo_id"]})).status_code == 422
+    # Solo Control de obra marca, cambia y quita.
+    libre = await _trazo(control, plano, "POINT(8 8)")
+    assert (await residente.post(url, json={"servicio": "gas", "trazo_id": libre})).status_code == 403
+    assert (await residente.put(f"{API}/origenes-de-instalacion/{origen['id']}", json={"nombre": "x"})).status_code == 403
+    assert (await residente.delete(f"{API}/origenes-de-instalacion/{origen['id']}")).status_code == 403
+    r = await control.put(f"{API}/origenes-de-instalacion/{origen['id']}", json={"servicio": "gas", "nombre": "Tanque"})
+    assert r.status_code == 200 and (r.json()["servicio"], r.json()["nombre"]) == ("gas", "Tanque"), r.text
+    assert (await control.delete(f"{API}/origenes-de-instalacion/{origen['id']}")).status_code == 204
+    assert (await control.delete(f"{API}/origenes-de-instalacion/{origen['id']}")).status_code == 404
+    assert (await control.get(url)).json() == []
+
+
+async def test_la_salida_se_muestra_como_artefacto_de_sus_partes_cada_una_un_elemento_de_un_concepto(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    for servicio, partes in (("electrica", ["salida", "ranura", "cableado", "mecanismo"]), ("hidraulica", ["salida", "ranura", "mueble"]), ("gas", ["salida", "ranura", "mueble"])):
+        s = await _salida(control, servicio, z["id"], plano, f"POINT({len(partes)} {len(servicio)})")
+        calculo = (await control.get(f"{_zona_url(servicio, z['id'])}/calculo")).json()
+        [i] = [i for i in calculo["instalaciones"] if i["id"] == s["id"]]
+        art = i["calculo"]["artefacto"]
+        clave = SERVICIOS[servicio][2]
+        assert art["clave"] == clave and [p["parte"] for p in art["partes"]] == partes
+        assert [p["elemento_clave"] for p in art["partes"]] == [f"{clave}.{p}" for p in partes]
+        # Cada parte con concepto es UN elemento de UN concepto; la que no va (sin mueble, sin cableado) no tiene concepto ni cantidad.
+        assert all((p["concepto"] is not None) == p["incluida"] for p in art["partes"]) and any(p["incluida"] for p in art["partes"])
