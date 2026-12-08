@@ -37,8 +37,10 @@ __all__ = [
     "aportes_de_pieza",
     "avisos_de_tomas_ambiguas",
     "conceptos_ambiguos",
+    "conceptos_ambiguos_por_nivel",
     "lo_medido",
     "repartir_aportes",
+    "resolucion_aporta",
     "toma_para_actividad",
     "total_de_enlaces",
 ]
@@ -111,16 +113,31 @@ def aporte_de_enlace(
     )
 
 
+def resolucion_aporta(res: Mapping[str, object], nivel_id: object = None) -> bool:
+    """La resolución de un concepto de zona sirve para escribir un aporte (hay concepto en el catálogo y su cantidad es positiva):
+
+    - **cuenta** en la partida donde se mide (concepto del catálogo con partida en el árbol en su espacio o una general), o
+    - **sin espacio pero con nivel** (decisión 9, Ola 3): cuenta en el nivel y la escritura decide si hay UNA sola actividad que lo reciba (`repartir_aportes`,
+      `toma_para_actividad`); si no, avisa. Sin nivel no hay dónde ubicarlo y no cuenta."""
+    if res.get("concepto_id") is None:
+        return False
+    if res.get("cuenta") and res.get("partida_id") is not None:
+        return True
+    return res.get("estado") == "sin_espacio" and nivel_id is not None
+
+
 def aporte_de_zona(
     *, zona_id: UUID, espacio_id: object, resolucion: Mapping[str, object], cantidad: object, unidad: object, nivel_id: object = None
 ) -> Aporte:
-    """El aporte de un concepto de una zona que **cuenta** (la resolución trae su partida y su concepto): lo que paga la losa, el relleno, la escalera, el cimiento… de un espacio."""
+    """El aporte de un concepto de una zona (la losa, el relleno, la escalera, el cimiento, la instalación… de un espacio): si **cuenta**, la resolución trae su partida y su concepto;
+    si no tiene espacio (`sin_espacio`), el aporte no trae partida y se ubica por su nivel (decisión 9)."""
+    partida = resolucion.get("partida_id") if resolucion.get("cuenta") else None
     return Aporte(
         fuente=FuenteDeAporte.ZONA,
         concepto_id=UUID(str(resolucion["concepto_id"])),
         cantidad=Decimal(str(cantidad)),
         unidad=str(unidad),
-        partida_id=UUID(str(resolucion["partida_id"])),
+        partida_id=UUID(str(partida)) if partida else None,
         origen_id=zona_id,
         espacio_id=UUID(str(espacio_id)) if espacio_id else None,
         nivel_id=UUID(str(nivel_id)) if nivel_id else None,
@@ -244,6 +261,12 @@ def conceptos_ambiguos(reparto: Reparto, candidatas: Mapping[UUID, Sequence[Cand
     return {cid for cid in reparto.sin_contexto if len(candidatas.get(cid, ())) > 1}
 
 
+def conceptos_ambiguos_por_nivel(reparto: Reparto, candidatas: Mapping[tuple[UUID, UUID], Sequence[Candidata]]) -> set[tuple[UUID, UUID]]:
+    """Los `(nivel, concepto)` con aportes ubicados por nivel (sin partida ni espacio) que tienen MÁS de una actividad candidata en ese nivel: no se escriben en ninguna
+    (decisión 9: un elemento sin espacio cuenta en el nivel solo si su concepto tiene una sola actividad ahí; con varias avisa)."""
+    return {(n, c) for n, por_concepto in reparto.por_nivel.items() for c in por_concepto if len(candidatas.get((n, c), ())) > 1}
+
+
 @dataclass(frozen=True)
 class AvisoDeToma:
     """Un aporte que NO cuenta porque no se sabe en cuál de varias actividades escribirlo. Sale del dominio: la pantalla solo lo muestra."""
@@ -260,30 +283,40 @@ def _lista(nombres: Sequence[str]) -> str:
 
 def avisos_de_tomas_ambiguas(
     aportes: Sequence[Aporte], partidas_de_espacio: set[UUID], candidatas: Mapping[UUID, Sequence[Candidata]],
-    partidas_con_actividad: set[UUID] | None = None,
+    partidas_con_actividad: set[UUID] | None = None, candidatas_por_nivel: Mapping[tuple[UUID, UUID], Sequence[Candidata]] | None = None,
 ) -> list[AvisoDeToma]:
-    """Un aviso por cada (origen, concepto) de los aportes sin contexto cuyo concepto es ambiguo (`conceptos_ambiguos`), en el orden en que se suman."""
+    """Un aviso por cada (origen, concepto) de los aportes que NO cuentan por ambiguos, en el orden en que se suman:
+
+    - los **sin contexto** (ni nivel, ni espacio, ni partida) cuyo concepto está en varias actividades de la obra (`conceptos_ambiguos`), y
+    - los **ubicados por nivel** (con nivel, sin partida ni espacio) cuyo concepto está en varias actividades de ese nivel (`conceptos_ambiguos_por_nivel`, decisión 9)."""
     reparto = repartir_aportes(aportes, partidas_de_espacio, partidas_con_actividad)
     ambiguos = conceptos_ambiguos(reparto, candidatas)
+    ambiguos_por_nivel = conceptos_ambiguos_por_nivel(reparto, candidatas_por_nivel or {})
     vistos: set[tuple[UUID | None, UUID]] = set()
     avisos: list[AvisoDeToma] = []
     for a in aportes:
-        if (
-            a.concepto_id is None or a.unidad is None or a.concepto_id not in ambiguos
-            or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad) or a.nivel_id is not None
-        ):
+        if a.concepto_id is None or a.unidad is None or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
             continue
+        if a.nivel_id is None:
+            if a.concepto_id not in ambiguos:
+                continue
+            cand = tuple(candidatas[a.concepto_id])
+            donde = "el concepto está en {}; asígnale nivel o espacio."
+        else:
+            if (a.nivel_id, a.concepto_id) not in ambiguos_por_nivel:
+                continue
+            cand = tuple((candidatas_por_nivel or {})[(a.nivel_id, a.concepto_id)])
+            donde = "el concepto está en {} de su nivel; asígnale espacio."
         if (a.origen_id, a.concepto_id) in vistos:
             continue
         vistos.add((a.origen_id, a.concepto_id))
-        cand = tuple(candidatas[a.concepto_id])
         quien = a.origen_nombre or "Un elemento colocado"
         clave = f" ({a.concepto_clave})" if a.concepto_clave else ""
         avisos.append(
             AvisoDeToma(
                 origen_id=a.origen_id,
                 concepto_id=a.concepto_id,
-                mensaje=f"{quien}{clave} no cuenta: el concepto está en {_lista([c.etiqueta for c in cand])}; asígnale nivel o espacio.",
+                mensaje=f"{quien}{clave} no cuenta: " + donde.format(_lista([c.etiqueta for c in cand])),
                 candidatas=cand,
             )
         )
@@ -291,17 +324,20 @@ def avisos_de_tomas_ambiguas(
 
 
 def toma_para_actividad(
-    reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID, *, nivel_id: UUID | None = None, unica: bool = True
+    reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID, *, nivel_id: UUID | None = None, unica: bool = True, unica_en_nivel: bool = True
 ) -> Toma | None:
     """Lo que le toca a la actividad que cuelga de `nodo_id` (y está en `nivel_id`) por el concepto: lo de su partida (de espacio o enrutada), lo de su nivel, lo
     general que no tenía a dónde ir y, solo si `unica` (es la única actividad que puede recibir el concepto), lo que no trae contexto. Una actividad en la partida de
-    un espacio no recibe nada que no sea de ella. Si las unidades no coinciden, gana lo general (como siempre)."""
+    un espacio no recibe nada que no sea de ella. Si las unidades no coinciden, gana lo general (como siempre).
+
+    Lo ubicado por **nivel** (un elemento sin espacio ni partida, decisión 9) solo llega si `unica_en_nivel`: el concepto tiene UNA sola actividad en ese nivel; con varias es
+    ambiguo y no cuenta (`conceptos_ambiguos_por_nivel`)."""
     propias = reparto.por_partida.get(nodo_id) if nodo_id is not None else None
     enrutada = reparto.enrutadas.get(nodo_id, {}) if nodo_id is not None else {}
     de_espacio = propias is not None
     general: Toma | None = None
     if not de_espacio:
-        if nivel_id is not None:
+        if nivel_id is not None and unica_en_nivel:
             general = reparto.por_nivel.get(nivel_id, {}).get(concepto_id)
         if unica:
             general = _sumar(general, reparto.sin_contexto.get(concepto_id))

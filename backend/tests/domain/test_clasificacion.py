@@ -1,13 +1,12 @@
 """PRUEBA GUARDIA de la clasificación elemento / artefacto / especial (fase 0.3 del reordenamiento; modelo D-659 §2).
 
 Falla si (a) aparece una familia nueva en la biblioteca de elementos o en los demás registros sin entrar en
-`domain/cuantificacion/clasificacion.py`, o (b) un «elemento» declara o produce más de 2 conceptos (salvo lo marcado pendiente con su fase).
+`domain/cuantificacion/clasificacion.py`, o (b) un «elemento» declara o produce más de 2 conceptos; desde la fase 3.3 ya no hay excepciones: las salidas de instalaciones son artefactos de elementos de un concepto.
 """
 
 from __future__ import annotations
 
 import ast
-import re
 from pathlib import Path
 
 import pytest
@@ -129,15 +128,11 @@ def test_un_elemento_declara_a_lo_mas_dos_conceptos() -> None:
             assert f.max_conceptos <= MAXIMO_DE_CONCEPTOS_DE_UN_ELEMENTO, f"«{f.clave}» es elemento con {f.max_conceptos} conceptos: debe ser artefacto."
 
 
-def test_lo_que_pasa_de_dos_conceptos_es_artefacto_y_el_pendiente_trae_su_fase() -> None:
+def test_lo_que_pasa_de_dos_conceptos_es_artefacto() -> None:
     for f in FAMILIAS:
         if f.max_conceptos > MAXIMO_DE_CONCEPTOS_DE_UN_ELEMENTO:
             assert f.clase == ARTEFACTO, f.clave
-        if f.pendiente:
-            assert re.fullmatch(r"\d+\.\d+", f.pendiente), f.clave
-            assert f.clase == ARTEFACTO, f.clave
-    pendientes = {f.clave for f in FAMILIAS if f.pendiente}
-    assert pendientes == {"salida_hidraulica", "salida_sanitaria", "salida_gas", "salida_electrica"}
+    assert not hasattr(FAMILIAS[0], "pendiente"), "Ya no hay familias pendientes: las salidas se convirtieron en artefactos en la fase 3.3."
 
 
 def test_los_casos_especiales_son_la_losa_y_la_zapata_corrida_con_un_concepto() -> None:
@@ -146,8 +141,17 @@ def test_los_casos_especiales_son_la_losa_y_la_zapata_corrida_con_un_concepto() 
     assert all(f.max_conceptos == 1 for f in especiales.values())
 
 
-def test_el_unico_artefacto_construido_no_pendiente_es_la_plantilla_de_muro() -> None:
-    assert {f.clave for f in FAMILIAS if f.clase == ARTEFACTO and not f.pendiente} == {"plantilla_de_muro"}
+def test_los_artefactos_son_la_plantilla_de_muro_y_las_cuatro_salidas_con_sus_partes() -> None:
+    assert {f.clave for f in FAMILIAS if f.clase == ARTEFACTO} == {"plantilla_de_muro", "salida_hidraulica", "salida_sanitaria", "salida_gas", "salida_electrica"}
+    for clave, partes in {
+        "salida_electrica": ("salida", "ranura", "cableado", "mecanismo"),
+        "salida_hidraulica": ("salida", "ranura", "mueble"),
+        "salida_sanitaria": ("salida", "ranura", "mueble"),
+        "salida_gas": ("salida", "ranura", "mueble"),
+    }.items():
+        f = familia_por_clave(clave)
+        assert f is not None and f.partes == partes and f.max_conceptos == len(partes), clave
+        assert "artefactos_de_instalacion" in f.modulos, clave
 
 
 def test_cada_elemento_de_la_biblioteca_trae_un_solo_concepto_propio() -> None:
@@ -203,7 +207,8 @@ def test_las_salidas_producen_lo_que_declaran(familia: str, medido: object) -> N
     producido = medido()  # type: ignore[operator]
     assert 0 < producido <= f.max_conceptos, f"«{familia}» produce {producido} conceptos y declara {f.max_conceptos}."
     if producido > MAXIMO_DE_CONCEPTOS_DE_UN_ELEMENTO:
-        assert f.pendiente, f"«{familia}» produce más de 2 conceptos y no está marcada pendiente."
+        assert f.clase == ARTEFACTO, f"«{familia}» produce más de 2 conceptos y no es un artefacto."
+        assert producido <= len(f.partes), f"«{familia}» produce {producido} conceptos y declara {len(f.partes)} partes."
 
 
 def test_los_recorridos_y_el_muro_de_concreto_producen_lo_que_declaran() -> None:

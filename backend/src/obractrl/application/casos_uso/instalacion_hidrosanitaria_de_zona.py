@@ -33,7 +33,11 @@ from obractrl.application.puertos.instalacion_hidrosanitaria_de_zona import (
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion import instalacion_hidrosanitaria
-from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_zona
+from obractrl.domain.cuantificacion.aportes import (
+    Aporte,
+    aporte_de_zona,
+    resolucion_aporta,
+)
 from obractrl.domain.cuantificacion.escala import sin_cantidad_por_falta_de_escala
 from obractrl.domain.cuantificacion.espacios import resolver_matriz_por_espacio
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
@@ -385,6 +389,6 @@ class TomasDeInstalaciones:
                     if c["parte"] == "recorrido" and not r.get("escala_definida"):
                         continue
                     res = c["resolucion"]
-                    if res["cuenta"] and res["partida_id"] is not None and res["concepto_id"] is not None:
+                    if resolucion_aporta(res, zona.get("nivel_id")):
                         salida.append(aporte_de_zona(zona_id=UUID(str(zona["id"])), espacio_id=grupo.get("espacio_id"), resolucion=res, cantidad=c["cantidad"], unidad=c["unidad"], nivel_id=zona.get("nivel_id")))
         return salida

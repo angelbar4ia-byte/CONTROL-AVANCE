@@ -156,7 +156,8 @@ def resolver_matriz_por_espacio(
     `resolucion` con el `estado` y, si cuenta, la partida:
 
     - ``cuenta``: el concepto existe en el catálogo y tiene partida en el árbol en ese espacio (o una general): la cantidad se escribe en ella.
-    - ``sin_espacio``: lo que no está asignado a un espacio no se escribe (la losa solo alimenta el presupuesto por espacio; lo ya guardado no cambia).
+    - ``sin_espacio``: lo que no está asignado a un espacio no tiene partida; **cuenta en el nivel** si el concepto está en el catálogo y su concepto tiene una sola actividad en
+      ese nivel (decisión 9, Ola 3; la decide `repartir_aportes` al escribir) y, si no, avisa en el reporte de lo colocado.
     - ``propuesto`` / ``sin_concepto``: el concepto aún no está en el catálogo (un concepto nuevo propuesto no cuenta hasta autorizarse).
     - ``falta_partida``: el concepto existe pero el árbol no lo trae en ese espacio: avisa y no cuenta.
     - ``sin_cantidad``: la cantidad es cero.
@@ -177,7 +178,10 @@ def resolver_matriz_por_espacio(
                 estado, aviso = "sin_cantidad", None
             elif espacio_id is None:
                 estado = "sin_espacio"
-                aviso = "Sin espacio: asigna el polígono o el elemento a un espacio para que su cantidad alimente una partida."
+                aviso = (
+                    "Sin espacio: cuenta en el nivel si su concepto tiene una sola actividad ahí (si no, avisa en el reporte de lo colocado). "
+                    "Asigna el polígono o el elemento a un espacio para que su cantidad alimente la partida de ese espacio."
+                )
             elif concepto_id is None:
                 propuesto = c["concepto"].get("estado") == "propuesto"
                 estado = "propuesto" if propuesto else "sin_concepto"
