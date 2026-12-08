@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any, TypeVar
 
 __all__ = [
@@ -85,7 +86,7 @@ def punto_de_geojson(geojson: Mapping[str, Any] | None) -> Punto | None:
 
 def longitud(puntos: Sequence[Punto]) -> float:
     """El largo de la polilínea en unidades de plano."""
-    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(puntos, puntos[1:], strict=False))
+    return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in pairwise(puntos))
 
 
 def ruta_ortogonal(desde: Punto, hasta: Punto, *, horizontal_primero: bool = True) -> list[Punto]:

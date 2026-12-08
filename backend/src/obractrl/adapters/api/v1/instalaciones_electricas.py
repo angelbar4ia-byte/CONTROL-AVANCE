@@ -31,6 +31,10 @@ from obractrl.adapters.api.v1.elementos_de_estructura import (
 from obractrl.adapters.api.v1.elementos_de_estructura import (
     _a_propuesta as a_propuesta,
 )
+from obractrl.adapters.api.v1.instalaciones_autotrazadas import (
+    ArtefactoDeLaSalida,
+    AutotrazoDeLaSalida,
+)
 from obractrl.adapters.api.v1.instalaciones_hidrosanitarias import (
     ConceptoDeAparato,
     InsumoDeLaInstalacion,
@@ -253,6 +257,7 @@ class InstalacionElectricaCalculada(BaseModel):
     no_incluye: list[NoIncluyeDeLaInstalacion]
     advertencias: list[str]
     pendientes: list[PendienteDeLaLosa]
+    artefacto: ArtefactoDeLaSalida | None = Field(default=None, description="Solo la salida: sus partes como elementos de un concepto (3.3).")
 
 
 class InstalacionElectricaDeLaZonaPeticion(ParametrosDeLaSalidaElectrica, ParametrosDelRecorridoElectrico):
@@ -262,6 +267,7 @@ class InstalacionElectricaDeLaZonaPeticion(ParametrosDeLaSalidaElectrica, Parame
         default_factory=list, description="Solo el recorrido: las salidas de su misma zona que alimenta; una salida alimenta a un recorrido de ducto y a uno de cableado como máximo."
     )
     espacio_id: UUID | None = Field(default=None, description="El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida).")
+    autotrazar: bool = Field(default=True, description="Solo la salida: `true` (por omisión) traza su recorrido hacia el origen más cercano de su servicio en la hoja; `false` la deja sin recorrido.")
 
 
 class InstalacionElectricaDeLaZona(BaseModel):
@@ -282,6 +288,8 @@ class InstalacionElectricaDeLaZona(BaseModel):
     subida_m: float
     espacio_id: UUID | None
     salidas_conectadas: list[UUID]
+    trazado: Literal["manual", "auto"] = Field(description="`auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca.")
+    autotrazo: AutotrazoDeLaSalida | None = Field(default=None, description="Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué.")
 
 
 class InstalacionElectricaDeLaZonaCalculada(BaseModel):
@@ -446,11 +454,11 @@ async def agregar_instalacion_electrica(
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
     responses=_422,
 )
-async def cambiar_instalacion_electrica(instalacion_id: UUID, peticion: InstalacionElectricaDeLaZonaPeticion, caso_uso: GestionarInstalacionesElectricasDep) -> dict[str, Any]:
+async def cambiar_instalacion_electrica(instalacion_id: UUID, peticion: InstalacionElectricaDeLaZonaPeticion, ctx: ContextoActual, caso_uso: GestionarInstalacionesElectricasDep) -> dict[str, Any]:
     datos = peticion.model_dump()
     asignado = datos.pop("espacio_id")
     espacio: dict[str, Any] = {"espacio_id": asignado} if "espacio_id" in peticion.model_fields_set else {}
-    return await caso_uso.cambiar(instalacion_id, **datos, **espacio)
+    return await caso_uso.cambiar(instalacion_id, autor_id=ctx.usuario_id, **datos, **espacio)
 
 
 @router.delete(

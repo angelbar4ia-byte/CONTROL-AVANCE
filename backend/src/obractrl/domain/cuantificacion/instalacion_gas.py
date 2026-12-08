@@ -26,6 +26,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from obractrl.domain.cuantificacion.artefactos_de_instalacion import armar_artefacto
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     Conectada,
     EntradaDeRecorrido,
@@ -208,7 +209,7 @@ def _concepto_de_parte(parte: str, clave: str, nota: str, toma: list[str]) -> di
     return {"parte": parte, "elemento_clave": None, "ref": None, "concepto": _ficha(clave), "toma": toma, "cantidad": 1.0, "unidad": c["unidad"], "nota": nota}
 
 
-def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
+def _calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
     """La salida de un aparato: los conceptos del catálogo que toma (salida, ranura, equipo), cada uno con su cantidad de 1, y el tubo que ya incluye."""
     p = normalizar_salida(i.elemento_clave, aparato=i.aparato, variante=i.variante, con_ranura=i.con_ranura, con_mueble=i.con_mueble)
     ap = _aparato(p["aparato"])
@@ -279,6 +280,13 @@ def normalizar_recorrido(
     if isinstance(s, bool) or not isinstance(s, (int, float)) or not math.isfinite(s) or not 0.0 <= s <= SUBIDA_MAXIMA_M:
         raise ErrorDeInstalacion(f"La subida va de 0 a {SUBIDA_MAXIMA_M:g} m.")
     return {"diametro": d, "servicio_de_agua": None, "subida_m": float(s)}
+
+
+def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
+    """El cálculo de la salida más su **artefacto** (3.3): las partes de la salida, cada una un elemento de un concepto, para mostrarlas."""
+    r = _calcular_salida(i)
+    r["artefacto"] = armar_artefacto(i.elemento_clave, r["conceptos"])
+    return r
 
 
 def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:

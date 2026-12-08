@@ -15,6 +15,9 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.casos_uso.autotrazo_de_instalaciones import (
+    TrazoAutomaticoDeRecorridos,
+)
 from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
@@ -83,7 +86,7 @@ class GestionarPropuestasDeInstalacion(GestionarPropuestasDeLosa):
         return await self.proponer([self._d.concepto_nuevo_de(servicio, d) for d in self._d.DIAMETROS[servicio]], usuario_id=usuario_id, rol=rol)
 
 
-class GestionarInstalacionesHidrosanitarias:
+class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
     # El módulo de dominio de la instalación: la de gas hereda de esta clase y solo cambia el módulo y su repositorio (0155).
     _d: Any = instalacion_hidrosanitaria
     _NOMBRE = "instalación hidrosanitaria"
@@ -98,7 +101,10 @@ class GestionarInstalacionesHidrosanitarias:
         uow: UnidadDeTrabajo,
         parametrico: Any | None = None,
         sincronizador: Any | None = None,
+        origenes: Any | None = None,
     ) -> None:
+        # Con el repositorio de orígenes (0175), la salida que se agrega trae su recorrido autotrazado.
+        self._origenes = origenes
         # Con el sincronizador de tomas, una instalación que se agrega, cambia o quita rehace lo que paga en las partidas (0143).
         self._sincronizador = sincronizador
         # Con el repositorio del Paramétrico (0143), el cálculo dice en qué partida del árbol se mide lo de cada espacio.
@@ -133,7 +139,21 @@ class GestionarInstalacionesHidrosanitarias:
             "id": f["id"], "zona_id": f["zona_id"], "elemento_clave": f["elemento_clave"], "trazo_id": f["trazo_id"], "aparato": f.get("aparato"), "variante": f.get("variante"),
             "con_ranura": f["con_ranura"], "con_mueble": f["con_mueble"], "diametro": f.get("diametro"), "servicio_de_agua": f.get("servicio_de_agua"),
             "subida_m": _numero(f.get("subida_m")) or 0.0, "espacio_id": f.get("espacio_id"), "salidas_conectadas": list(f.get("conectadas") or []),
+            "trazado": f.get("trazado") or "manual",
         }
+
+    def _maneja_salida(self, clave: str) -> bool:
+        return bool(self._d.elemento_de_instalacion(clave)) and self._d.es_salida(clave)
+
+    def _parametros_de_recorrido(self, clave: str, salida: dict[str, Any]) -> dict[str, Any]:
+        """El diámetro del recorrido que sale con la salida: el del tubo que ya trae su APU, si es de los del catálogo; si no, el de omisión."""
+        servicio = self._d.servicio_de(clave)
+        tubos = self._d.tubo_de_salida(salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante"))
+        diametro = next((t["diametro"] for t in tubos if t["diametro"] in self._d.DIAMETROS[servicio]), None)
+        return {"diametro": diametro}
+
+    async def _una_fila(self, instalacion_id: UUID) -> dict[str, Any]:
+        return await self._una(instalacion_id)
 
     async def instalaciones(self, zona_id: UUID) -> list[dict[str, Any]]:
         await self._zona(zona_id)
@@ -190,7 +210,8 @@ class GestionarInstalacionesHidrosanitarias:
             if ocupada is not None and ocupada != propio:
                 raise ErrorDeInstalacion("Una salida ya está conectada a otro recorrido: su tubo se restaría dos veces.")
 
-    async def agregar(self, zona_id: UUID, *, autor_id: UUID, **campos: Any) -> dict[str, Any]:
+    async def agregar(self, zona_id: UUID, *, autor_id: UUID, autotrazar: bool = True, **campos: Any) -> dict[str, Any]:
+        """Agrega una salida o un recorrido. Una salida con `autotrazar` (por omisión) trae su recorrido: sale con ella hacia el origen más cercano de su servicio en la hoja (0175)."""
         zona = await self._zona(zona_id)
         datos = await self._datos(zona, **campos)
         async with self._uow:
@@ -199,7 +220,10 @@ class GestionarInstalacionesHidrosanitarias:
                 await self._instalaciones.conectar(nueva, datos["salidas_conectadas"])
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()
-        return await self._una(nueva)
+        fila = await self._una(nueva)
+        if autotrazar and self._origenes is not None and self._maneja_salida(datos["elemento_clave"]):
+            fila["autotrazo"] = await self.autotrazar(nueva, autor_id=autor_id)
+        return fila
 
     async def _una(self, instalacion_id: UUID) -> dict[str, Any]:
         f = await self._instalaciones.uno(instalacion_id)
@@ -207,7 +231,7 @@ class GestionarInstalacionesHidrosanitarias:
             raise InstalacionNoEncontrada(f"La salida o el recorrido {instalacion_id} no existe o no está en tu alcance.")
         return self._fila(f)
 
-    async def cambiar(self, instalacion_id: UUID, *, espacio_id: Any = CONSERVAR_ESPACIO, **campos: Any) -> dict[str, Any]:
+    async def cambiar(self, instalacion_id: UUID, *, espacio_id: Any = CONSERVAR_ESPACIO, autotrazar: bool = True, autor_id: UUID | None = None, **campos: Any) -> dict[str, Any]:
         f = await self._instalaciones.uno(instalacion_id)
         if f is None:
             raise InstalacionNoEncontrada(f"La salida o el recorrido {instalacion_id} no existe o no está en tu alcance.")
@@ -227,7 +251,10 @@ class GestionarInstalacionesHidrosanitarias:
                 await self._instalaciones.conectar(instalacion_id, datos["salidas_conectadas"])
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()
-        return await self._una(instalacion_id)
+        fila = await self._una(instalacion_id)
+        if autotrazar and autor_id is not None and self._origenes is not None and self._maneja_salida(datos["elemento_clave"]):
+            fila["autotrazo"] = await self.autotrazar(instalacion_id, autor_id=autor_id)
+        return fila
 
     async def quitar(self, instalacion_id: UUID) -> None:
         f = await self._instalaciones.uno(instalacion_id)
@@ -235,6 +262,14 @@ class GestionarInstalacionesHidrosanitarias:
             raise InstalacionNoEncontrada(f"La salida o el recorrido {instalacion_id} no existe o no está en tu alcance.")
         zona = await self._zona(f["zona_id"])
         async with self._uow:
+            if self._origenes is not None:
+                if self._maneja_salida(f["elemento_clave"]):
+                    # Los recorridos que el sistema trazó desde la salida se van con ella (los manuales se quedan, sin salida conectada).
+                    for r in await self._instalaciones.recorridos_de_la_salida(instalacion_id):
+                        if r["trazado"] == "auto":
+                            await self._quitar_recorrido_automatico(r)
+                elif f.get("trazado") == "auto":
+                    await self._origenes.borrar_trazo(f["trazo_id"])
             await self._instalaciones.eliminar(instalacion_id)
             await self._resincronizar(zona["plano_id"])
             await self._uow.commit()

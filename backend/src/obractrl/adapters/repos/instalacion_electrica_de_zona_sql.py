@@ -13,7 +13,7 @@ __all__ = ["RepositorioInstalacionesElectricasDeZonaSQL"]
 
 _SELECCION = """
     select i.id, i.zona_id, i.elemento_clave, i.trazo_id, i.aparato, i.variante, i.tipo, i.con_ranura, i.con_cableado, i.con_mecanismo, i.tipo_de_ducto, i.diametro, i.calibre,
-           i.conductores, i.subida_m, i.espacio_id, i.created_at,
+           i.conductores, i.subida_m, i.espacio_id, i.trazado, i.created_at,
            ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson,
            coalesce((select array_agg(c.salida_id order by c.created_at, c.salida_id) from instalacion_electrica_conexion c where c.recorrido_id = i.id), '{}') as conectadas
       from instalacion_electrica_zona i
@@ -46,13 +46,13 @@ class RepositorioInstalacionesElectricasDeZonaSQL:
                 text(
                     """
                     insert into instalacion_electrica_zona (org_id, zona_id, elemento_clave, trazo_id, aparato, variante, tipo, con_ranura, con_cableado, con_mecanismo, tipo_de_ducto,
-                                                            diametro, calibre, conductores, subida_m, espacio_id, autor_id)
+                                                            diametro, calibre, conductores, subida_m, espacio_id, autor_id, trazado)
                     select app.current_org_id(), :z, :clave, cast(:trazo as uuid), :aparato, :variante, :tipo, :ranura, :cableado, :mecanismo, :ducto, :diametro, :calibre, :conductores,
-                           :subida, cast(:espacio as uuid), :autor
+                           :subida, cast(:espacio as uuid), :autor, :trazado
                     returning id
                     """
                 ),
-                {**self._valores(datos), "z": str(zona_id), "autor": str(autor_id)},
+                {**self._valores(datos), "z": str(zona_id), "autor": str(autor_id), "trazado": datos.get("trazado", "manual")},
             )
         ).scalar_one()
         return UUID(str(nuevo))
@@ -90,6 +90,32 @@ class RepositorioInstalacionesElectricasDeZonaSQL:
             )
         ).first()
         return UUID(str(fila[0])) if fila else None
+
+    async def recorridos_de_la_salida(self, salida_id: UUID) -> list[dict[str, Any]]:
+        """Los recorridos (ducto y cableado) conectados a la salida: `{id, elemento_clave, trazo_id, trazado}`."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select i.id, i.elemento_clave, i.trazo_id, i.trazado from instalacion_electrica_zona i join instalacion_electrica_conexion c on c.recorrido_id = i.id "
+                    "where c.salida_id = :s order by i.created_at, i.id"
+                ),
+                {"s": str(salida_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def salidas_de_la_hoja(self, plano_id: UUID) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(text(_SELECCION + " where t.plano_id = :p and i.elemento_clave like 'SAL-%' order by i.created_at, i.id"), {"p": str(plano_id)})
+        ).mappings().all()
+        return [_fila(f) for f in filas]
+
+    async def fijar_trazado(self, instalacion_id: UUID, trazado: str) -> None:
+        await self._sesion.execute(text("update instalacion_electrica_zona set trazado = :t where id = :i"), {"t": trazado, "i": str(instalacion_id)})
+
+    async def de_trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
+        fila = (await self._sesion.execute(text(_SELECCION + " where i.trazo_id = :t"), {"t": str(trazo_id)})).mappings().first()
+        return _fila(fila) if fila else None
 
     async def espacio_existe(self, obra_id: UUID, espacio_id: UUID) -> bool:
         fila = (await self._sesion.execute(text("select 1 from espacio where id = :e and obra_id = :o"), {"e": str(espacio_id), "o": str(obra_id)})).first()

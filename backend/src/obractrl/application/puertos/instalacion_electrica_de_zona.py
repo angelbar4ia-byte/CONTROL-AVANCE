@@ -39,3 +39,19 @@ class RepositorioInstalacionesElectricasDeZona(Protocol):
     async def espacio_existe(self, obra_id: UUID, espacio_id: UUID) -> bool:
         """El espacio es de esa obra (0143)."""
         ...
+
+    async def recorridos_de_la_salida(self, salida_id: UUID) -> list[dict[str, Any]]:
+        """Los recorridos conectados a la salida: `{id, elemento_clave, trazo_id, trazado}` (0175)."""
+        ...
+
+    async def salidas_de_la_hoja(self, plano_id: UUID) -> list[dict[str, Any]]:
+        """Las salidas (no los recorridos) cuyo punto está en esa hoja, con su geojson (0175)."""
+        ...
+
+    async def fijar_trazado(self, instalacion_id: UUID, trazado: str) -> None:
+        """`auto` si el sistema trazó el recorrido desde su salida, `manual` si lo trazó o ajustó el usuario (0175)."""
+        ...
+
+    async def de_trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
+        """La instalación completa que mide ese punto o línea, o `None` (0175)."""
+        ...
