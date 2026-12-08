@@ -14,9 +14,13 @@ __all__ = ["RepositorioZapatasCorridasDeZonaSQL"]
 _SELECCION = """
     select c.id, c.zona_id, c.elemento_clave, c.trazo_id, c.ancho_cm, c.peralte_cm, c.cota_desplante_m, c.punto_nivel_id, c.cota_terreno_m, c.holgura_zanja_cm,
            c.ancho_de_lo_que_desplanta_cm, c.varilla_transversal, c.separacion_transversal_cm, c.varilla_longitudinal, c.separacion_longitudinal_cm,
-           c.recubrimiento_cm, c.espacio_id, c.created_at, ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson
+           c.recubrimiento_cm, c.espacio_id, c.created_at, ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson,
+           -- Un tramo de la red de cimentación (fase 2.5) mide el eje MENOS lo que recortan sus nodos (la esquina se cuenta una vez); un trazo suelto no recorta nada.
+           case when ct.trazo_id is not null then coalesce(mt.recorte_ini_m, 0) + coalesce(mt.recorte_fin_m, 0) else 0 end as recorte_m
       from zapata_corrida_zona c
       join trazo t on t.id = c.trazo_id
+      left join cimentacion_tramo ct on ct.trazo_id = c.trazo_id
+      left join muro_tramo mt on mt.trazo_id = ct.trazo_id
 """
 
 

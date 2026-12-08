@@ -23,6 +23,7 @@ from obractrl.application.casos_uso.zonas_de_losa import ZonaDeLosaNoEncontrada
 from obractrl.application.puertos.cimiento_de_zona import RepositorioCimientosDeZona
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
+from obractrl.domain.cuantificacion.cimentacion_de_red import corona_de_cimentacion
 from obractrl.domain.cuantificacion.cimiento import (
     EntradaCimiento,
     ErrorDeCimiento,
@@ -98,8 +99,8 @@ class GestionarCimientos:
             raise ErrorDeCimiento(f"«{elemento_clave}» no es un muro de cimentación de la biblioteca (CIM-01010).")
         if caras not in (1, 2):
             raise ErrorDeCimiento("Las caras inclinadas son 1 (cimiento de lindero) o 2 (simétrico).")
-        if cota_desplante_m is None and punto_nivel_id is None:
-            raise ErrorDeCimiento("Falta la cota de desplante: teclea una o elige un punto de nivel exterior del plano.")
+        if cota_desplante_m is None and punto_nivel_id is None and not (zona.get("tipo_de_nivel") == "cimentacion" and zona.get("cota_del_nivel_m") is not None):
+            raise ErrorDeCimiento("Falta la cota de desplante: teclea una o elige un punto de nivel exterior del plano (o ponle cota de piso al nivel de cimentación).")
         for que, cota in (("desplante", cota_desplante_m), ("corona", cota_corona_m)):
             if cota is not None and not -30.0 <= cota <= 100.0:
                 raise ErrorDeCimiento(f"La cota de {que} va de -30 a 100 m.")
@@ -176,16 +177,28 @@ class GestionarCimientos:
         escala, escala_definida, obra_id = await self._escala(plano_id)
         puntos = {UUID(str(p["id"])): float(p["cota_m"]) for p in await self._zonas.puntos_de_nivel(plano_id)}
         filas = await self._cimientos.de_la_zona(zona_id)
+        en_cimentacion = zona.get("tipo_de_nivel") == "cimentacion"
+        # Con losa de cimentación en el nivel 0 (la zona tiene un polígono de losa), el muro de cimentación llega al lecho inferior de la losa: cara superior − espesor (fase 2.5).
+        con_losa = en_cimentacion and not zona.get("sin_losa") and any(lo["zona_id"] == zona_id for lo in await self._zonas.losas(plano_id)) and zona.get("espesor_m") is not None
         calculados: list[dict[str, Any]] = []
         for f in filas:
             if f.get("cota_desplante_m") is not None:
                 desplante, origen_d = float(f["cota_desplante_m"]), "explicita"
             elif f.get("punto_nivel_id") is not None and UUID(str(f["punto_nivel_id"])) in puntos:
                 desplante, origen_d = puntos[UUID(str(f["punto_nivel_id"]))], "punto_de_nivel"
+            elif en_cimentacion and zona.get("cota_del_nivel_m") is not None:
+                desplante, origen_d = float(zona["cota_del_nivel_m"]), "nivel_de_cimentacion"
             else:
                 desplante, origen_d = None, "sin_cota"
-            corona, origen_c = (float(f["cota_corona_m"]), "explicita") if f.get("cota_corona_m") is not None else (corona_por_defecto(float(zona["cota_piso_m"])), "cadena_de_desplante")
-            longitud = _largo_de_linea_m(f["geojson"], escala) if f.get("geojson") else 0.0
+            # En el nivel de cimentación la corona por omisión cuelga del piso de PLANTA BAJA (la altura va del desplante al piso de PB, fase 2.5), no del piso de la zona.
+            piso_de_la_corona = float(zona["cota_piso_pb_m"]) if en_cimentacion and zona.get("cota_piso_pb_m") is not None else float(zona["cota_piso_m"])
+            if f.get("cota_corona_m") is not None:
+                corona, origen_c = float(f["cota_corona_m"]), "explicita"
+            elif con_losa:
+                corona, origen_c = corona_de_cimentacion(piso_de_la_corona, lecho_inferior_de_la_losa_m=float(zona["cota_cara_superior_losa_m"]) - float(zona["espesor_m"])), "losa_de_cimentacion"
+            else:
+                corona, origen_c = corona_por_defecto(piso_de_la_corona), "cadena_de_desplante"
+            longitud = max(_largo_de_linea_m(f["geojson"], escala) - float(f.get("recorte_m") or 0), 0.0) if f.get("geojson") else 0.0
             item: dict[str, Any] = {
                 "id": f["id"], "trazo_id": f["trazo_id"], "punto_nivel_id": f.get("punto_nivel_id"), "espacio_id": f.get("espacio_id"),
                 "origen_de_cotas": {"desplante": origen_d, "corona": origen_c}, "longitud_m": longitud, "error": None, "calculo": None,

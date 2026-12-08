@@ -7,7 +7,7 @@
  */
 
 /**
- * `cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato.
+ * `cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato. `losa_de_cimentacion` (fase 2.5): con losa de cimentación en el nivel 0, el lecho inferior de la losa.
  */
 export type OrigenDeLasCotasDelCimientoCorona =
   (typeof OrigenDeLasCotasDelCimientoCorona)[keyof typeof OrigenDeLasCotasDelCimientoCorona];
@@ -17,4 +17,5 @@ export const OrigenDeLasCotasDelCimientoCorona = {
   explicita: "explicita",
   cadena_de_desplante: "cadena_de_desplante",
   zona: "zona",
+  losa_de_cimentacion: "losa_de_cimentacion",
 } as const;

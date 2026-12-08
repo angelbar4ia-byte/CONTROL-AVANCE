@@ -141,9 +141,9 @@ class CimientoCalculado(BaseModel):
 
 
 class OrigenDeLasCotasDelCimiento(BaseModel):
-    desplante: Literal["explicita", "punto_de_nivel", "sin_cota"]
-    corona: Literal["explicita", "cadena_de_desplante", "zona"] = Field(
-        description="`cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato."
+    desplante: Literal["explicita", "punto_de_nivel", "nivel_de_cimentacion", "sin_cota"]
+    corona: Literal["explicita", "cadena_de_desplante", "zona", "losa_de_cimentacion"] = Field(
+        description="`cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato. `losa_de_cimentacion` (fase 2.5): con losa de cimentación en el nivel 0, el lecho inferior de la losa."
     )
 
 

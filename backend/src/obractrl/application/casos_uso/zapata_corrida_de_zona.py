@@ -131,7 +131,7 @@ class GestionarZapatasCorridas:
         if not elemento_de_zapata_corrida(elemento_clave):
             raise ErrorDeZapataCorrida(f"«{elemento_clave}» no es una zapata corrida de la biblioteca (ZAP-CORRIDA).")
         validados = validar_parametros(parametros)
-        if cota_desplante_m is None and punto_nivel_id is None:
+        if cota_desplante_m is None and punto_nivel_id is None and not (zona.get("tipo_de_nivel") == "cimentacion" and zona.get("cota_del_nivel_m") is not None):
             raise ErrorDeZapataCorrida("Falta la cota de desplante: teclea una o elige un punto de nivel exterior del plano.")
         for que, cota in (("desplante", cota_desplante_m), ("terreno", cota_terreno_m)):
             if cota is not None and not -30.0 <= cota <= 100.0:
@@ -209,15 +209,20 @@ class GestionarZapatasCorridas:
         escala, escala_definida, obra_id = await self._escala(plano_id)
         puntos = {UUID(str(p["id"])): float(p["cota_m"]) for p in await self._zonas.puntos_de_nivel(plano_id)}
         calculados: list[dict[str, Any]] = []
+        en_cimentacion = zona.get("tipo_de_nivel") == "cimentacion"
         for f in await self._zapatas.de_la_zona(zona_id):
             if f.get("cota_desplante_m") is not None:
                 desplante, origen_d = float(f["cota_desplante_m"]), "explicita"
             elif f.get("punto_nivel_id") is not None and UUID(str(f["punto_nivel_id"])) in puntos:
                 desplante, origen_d = puntos[UUID(str(f["punto_nivel_id"]))], "punto_de_nivel"
+            elif en_cimentacion and zona.get("cota_del_nivel_m") is not None:
+                desplante, origen_d = float(zona["cota_del_nivel_m"]), "nivel_de_cimentacion"
             else:
                 desplante, origen_d = None, "sin_cota"
-            terreno, origen_t = (float(f["cota_terreno_m"]), "explicita") if f.get("cota_terreno_m") is not None else (float(zona["cota_piso_m"]), "piso_de_la_zona")
-            longitud = _largo_de_linea_m(f["geojson"], escala) if f.get("geojson") else 0.0
+            # En el nivel de cimentación la excavación arranca, por omisión, en el piso de planta baja (fase 2.5), no en el piso de la zona.
+            piso_del_terreno = float(zona["cota_piso_pb_m"]) if en_cimentacion and zona.get("cota_piso_pb_m") is not None else float(zona["cota_piso_m"])
+            terreno, origen_t = (float(f["cota_terreno_m"]), "explicita") if f.get("cota_terreno_m") is not None else (piso_del_terreno, "piso_de_la_zona")
+            longitud = max(_largo_de_linea_m(f["geojson"], escala) - float(f.get("recorte_m") or 0), 0.0) if f.get("geojson") else 0.0
             item: dict[str, Any] = {
                 "id": f["id"], "trazo_id": f["trazo_id"], "punto_nivel_id": f.get("punto_nivel_id"), "espacio_id": f.get("espacio_id"),
                 "origen_de_cotas": {"desplante": origen_d, "terreno": origen_t}, "longitud_m": longitud, "error": None, "calculo": None,

@@ -18,12 +18,22 @@ __all__ = ["RepositorioZonasDeLosaSQL"]
 # La zona hereda las cotas de su nivel de obra y puede ajustarlas (fase 1.2): lo que sale aquí son las cotas EFECTIVAS (el ajuste de la zona o, si no, el del nivel); las
 # `ajusta_*` dicen cuáles son ajuste propio. `nivel` es el nombre del nivel del catálogo; `nivel_id` es su id (el de las actividades del árbol).
 _DESDE_ZONA = "losa_zona z join nivel_de_obra n on n.id = z.nivel_de_obra_id join nivel nv on nv.id = n.nivel_id"
+_PISO_PB = (
+    "coalesce((select pb.cota_piso_m from nivel_de_obra pb join nivel pn on pn.id = pb.nivel_id where pb.obra_id = n.obra_id and pb.tipo = 'planta' "
+    "order by (pn.numero_de_nivel = 1) desc nulls last, pb.cota_piso_m nulls last, pn.orden limit 1), 0)"
+)
 _COLUMNAS_ZONA = (
     "z.id, z.plano_id, z.nivel_de_obra_id, n.nivel_id, n.tipo as tipo_de_nivel, nv.descripcion as nivel, z.nombre, "
     "coalesce(z.cota_piso_m, n.cota_piso_m, 0) as cota_piso_m, "
     "coalesce(z.altura_libre_m, n.altura_entrepiso_m - n.espesor_losa_m) as altura_libre_m, "
     "coalesce(z.espesor_m, n.espesor_losa_m) as espesor_m, "
     "z.cota_piso_m is not null as ajusta_cota_piso, z.altura_libre_m is not null as ajusta_altura_libre, z.espesor_m is not null as ajusta_espesor, "
+    "n.cota_piso_m as cota_del_nivel_m, "
+    # El piso terminado de planta baja de la obra (el nivel `planta` de número 1 o el más bajo; 0 por la convención de cotas): hasta ahí llega la altura de lo que se
+    # desplanta en la cimentación (fase 2.5).
+    f"{_PISO_PB} as cota_piso_pb_m, "
+    # La cara superior de la losa de cimentación (de ahí arranca el muro de PB): la cota que la zona fije o, sin ella, el piso terminado de planta baja.
+    f"coalesce(z.cota_piso_m, {_PISO_PB}) as cota_cara_superior_losa_m, "
     "z.tipo_de_losa, z.uso_de_losa, z.sin_losa, z.inclinacion, z.created_at, z.updated_at"
 )
 

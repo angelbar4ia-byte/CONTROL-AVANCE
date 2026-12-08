@@ -13,5 +13,6 @@ export type OrigenDeLasCotasDeLaZapataDesplante =
 export const OrigenDeLasCotasDeLaZapataDesplante = {
   explicita: "explicita",
   punto_de_nivel: "punto_de_nivel",
+  nivel_de_cimentacion: "nivel_de_cimentacion",
   sin_cota: "sin_cota",
 } as const;

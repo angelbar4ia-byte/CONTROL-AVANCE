@@ -13,9 +13,13 @@ __all__ = ["RepositorioElementosDeLosaSQL"]
 
 _SELECCION = """
     select e.id, e.zona_id, e.elemento_clave, e.modo, e.cantidad, e.largo_m, e.pago, e.trazo_id, e.espacio_id, e.created_at,
-           case when t.id is null then null else ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) end as geojson
+           case when t.id is null then null else ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) end as geojson,
+           -- Una contratrabe de la red de cimentación (fase 2.5) mide el eje MENOS lo que recortan sus nodos (la esquina se cuenta una vez); el resto no recorta nada.
+           case when ct.trazo_id is not null then coalesce(mt.recorte_ini_m, 0) + coalesce(mt.recorte_fin_m, 0) else 0 end as recorte_m
       from losa_elemento e
       left join trazo t on t.id = e.trazo_id
+      left join cimentacion_tramo ct on ct.trazo_id = e.trazo_id
+      left join muro_tramo mt on mt.trazo_id = ct.trazo_id
 """
 
 

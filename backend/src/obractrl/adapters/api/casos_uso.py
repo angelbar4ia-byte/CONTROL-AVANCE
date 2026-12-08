@@ -41,6 +41,7 @@ from obractrl.adapters.repos.castillos_de_la_red_sql import RepositorioCastillos
 from obractrl.adapters.repos.cierres_frente_sql import RepositorioCierresDeFrenteSQL
 from obractrl.adapters.repos.cierres_obra_sql import RepositorioCierresDeObraSQL
 from obractrl.adapters.repos.cierres_sql import RepositorioCierresSQL
+from obractrl.adapters.repos.cimentacion_de_red_sql import RepositorioCimentacionDeRedSQL
 from obractrl.adapters.repos.cimiento_de_zona_sql import RepositorioCimientosDeZonaSQL
 from obractrl.adapters.repos.clusters_sql import RepositorioClustersSQL
 from obractrl.adapters.repos.comprobacion_sql import RepositorioComprobacionesSQL
@@ -180,6 +181,7 @@ from obractrl.application.casos_uso.calcular_cpu import (
 from obractrl.application.casos_uso.cambio_de_unidad import CambioDeUnidad
 from obractrl.application.casos_uso.capturar_avance import CapturarAvance
 from obractrl.application.casos_uso.castillos_de_la_red import GestionarCastillosDeLaRed
+from obractrl.application.casos_uso.cimentacion_de_red import GestionarCimentacionDeRed
 from obractrl.application.casos_uso.cimiento_de_zona import GestionarCimientos
 from obractrl.application.casos_uso.colocacion_de_muro import ColocarElementosDeMuro
 from obractrl.application.casos_uso.comprobar_excedente import (
@@ -458,6 +460,9 @@ from obractrl.application.casos_uso.relleno_de_zona import (
 )
 from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
 from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonasDeEspacio
+from obractrl.application.casos_uso.tomas_de_cadenas_de_desplante import (
+    TomasDeCadenasDeDesplante,
+)
 from obractrl.application.casos_uso.tomas_de_cimientos import TomasDeCimientos
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
@@ -591,6 +596,7 @@ __all__ = [
     "GenerarEstimacionDep",
     "GenerarObraDesdePrototipoDep",
     "GestionarCastillosDeLaRedDep",
+    "GestionarCimentacionDeRedDep",
     "GestionarCimientosDep",
     "GestionarConceptosDeElementoDep",
     "GestionarCorreccionesDeCatalogoDep",
@@ -1063,6 +1069,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         instalaciones_de_gas=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_de_gas_de_zona(sesion)),
         castillos_de_la_red=RepositorioCastillosDeRedSQL(sesion),
         red=RepositorioRedDeMurosSQL(sesion),
+        cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
     )
 
 
@@ -1255,6 +1262,13 @@ def obtener_gestionar_castillos_de_la_red(sesion: SesionRLS, ctx: ContextoActual
         castillos=RepositorioCastillosDeRedSQL(sesion),
         red_repo=RepositorioRedDeMurosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_gestionar_cimentacion_de_red(sesion: SesionRLS, ctx: ContextoActual) -> GestionarCimentacionDeRed:
+    return GestionarCimentacionDeRed(
+        red=_red_de_muros(sesion, ctx), red_repo=RepositorioRedDeMurosSQL(sesion), cimentacion=RepositorioCimentacionDeRedSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
@@ -1983,6 +1997,7 @@ GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_ge
 GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]
 GestionarSubzonasDeEspacioDep = Annotated[GestionarSubzonasDeEspacio, Depends(obtener_gestionar_subzonas_de_espacio)]
+GestionarCimentacionDeRedDep = Annotated[GestionarCimentacionDeRed, Depends(obtener_gestionar_cimentacion_de_red)]
 GestionarRedDeMurosDep = Annotated[GestionarRedDeMuros, Depends(obtener_gestionar_red_de_muros)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]
 HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]

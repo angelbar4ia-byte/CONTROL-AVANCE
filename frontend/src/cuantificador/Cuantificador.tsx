@@ -207,6 +207,8 @@ import {
   useVerCastillosApiV1PlanosPlanoIdCastillosGet,
 } from '@/api/generado/castillos-de-la-red/castillos-de-la-red';
 import { CastillosDeLaRed } from './CastillosDeLaRed';
+import { CimentacionDeRed } from './CimentacionDeRed';
+import { getVerCimentacionApiV1PlanosPlanoIdCimentacionGetQueryKey, useVerCimentacionApiV1PlanosPlanoIdCimentacionGet } from '@/api/generado/cimentación-en-red/cimentación-en-red';
 import { tramoBajoElClic } from './castillosDeLaRed';
 import { RevestimientosDelMuro } from './RevestimientosDelMuro';
 import { ClasificacionDelMuro } from './ClasificacionDeMuro';
@@ -1006,6 +1008,11 @@ export function EspacioDeTrazo({
   });
   const nodosDeLaRed = useMemo(() => redDeMuros.data?.nodos ?? [], [redDeMuros.data]);
   const tramosDeLaRed = useMemo(() => redDeMuros.data?.tramos ?? [], [redDeMuros.data]);
+  // Cimentación en red (2.5): la hoja del nivel 0 traza la misma red, con tipo por tramo; la herramienta se llama «Trazar cimentación» ahí.
+  const cimentacionDeRed = useVerCimentacionApiV1PlanosPlanoIdCimentacionGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
+    query: { enabled: planoElegido !== '' && plano !== undefined },
+  });
+  const enCimentacion = cimentacionDeRed.data?.es_cimentacion === true;
   // Castillos de la red (2.2): se piden con «Trazar muro», igual que la red.
   const castillosDeLaRed = useVerCastillosApiV1PlanosPlanoIdCastillosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
     query: { enabled: planoElegido !== '' && plano !== undefined && herramienta === 'muro' },
@@ -1381,6 +1388,7 @@ export function EspacioDeTrazo({
     invalidarTrazos();
     void queryClient.invalidateQueries({ queryKey: getVerRedApiV1PlanosPlanoIdRedDeMurosGetQueryKey(plano.id) });
     void queryClient.invalidateQueries({ queryKey: getVerCastillosApiV1PlanosPlanoIdCastillosGetQueryKey(plano.id) });
+    void queryClient.invalidateQueries({ queryKey: getVerCimentacionApiV1PlanosPlanoIdCimentacionGetQueryKey(plano.id) });
   }
 
   /**
@@ -2747,7 +2755,9 @@ export function EspacioDeTrazo({
     <aside className="estacion__detalle" aria-label="Detalle">
       <div className="estacion__titulo">
         {herramienta === 'muro' && plano
-          ? 'Castillos de la red'
+          ? enCimentacion
+            ? 'Cimentación y castillos de la red'
+            : 'Castillos de la red'
           : vanoElegido
           ? 'Elemento colocado'
           : pestana === 'trabajos' && trabajoElegido && puedeVerTrabajos
@@ -2762,6 +2772,21 @@ export function EspacioDeTrazo({
       </div>
       <div className="estacion__detalle-cuerpo col">
         {herramienta === 'muro' && plano ? (
+          <>
+          {enCimentacion && cimentacionDeRed.data && (
+            <CimentacionDeRed
+              obraId={obraId}
+              planoId={plano.id}
+              version={plano.version}
+              datos={cimentacionDeRed.data}
+              otrasHojas={listaDePlanos.filter((p) => p.id !== plano.id).map((p) => ({ id: p.id, nombre: p.nombre }))}
+              onCambio={(mensaje) => {
+                setAviso(mensaje);
+                refrescarLaRed();
+              }}
+              onError={(mensaje) => setAviso(mensaje)}
+            />
+          )}
           <CastillosDeLaRed
             planoId={plano.id}
             version={plano.version}
@@ -2779,6 +2804,7 @@ export function EspacioDeTrazo({
             }}
             onError={(mensaje) => setAviso(mensaje)}
           />
+          </>
         ) : vanoElegido ? (
           <VanoElegido
             vano={vanoElegido}
@@ -3263,6 +3289,7 @@ export function EspacioDeTrazo({
             }}
             interruptores={interruptores}
             bloqueActivo={bloqueActivo}
+            etiquetas={enCimentacion ? { muro: 'Trazar cimentación' } : {}}
             historial={[
               {
                 clave: 'deshacer',
