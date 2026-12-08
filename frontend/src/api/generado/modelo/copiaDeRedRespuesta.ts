@@ -5,8 +5,11 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { CopiaDeRedRespuestaEspacioId } from "./copiaDeRedRespuestaEspacioId";
 
 export interface CopiaDeRedRespuesta {
   nodos: number;
   tramos: string[];
+  espacio_id?: CopiaDeRedRespuestaEspacioId;
+  avisos?: string[];
 }

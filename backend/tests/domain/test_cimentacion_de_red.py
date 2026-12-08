@@ -11,8 +11,10 @@ from obractrl.domain.cuantificacion.cimentacion_de_red import (
     TIPOS,
     ErrorDeCimentacion,
     altura_de_cimentacion,
+    ancho_de_contratrabe_m,
     concepto_del_tipo,
     corona_de_cimentacion,
+    cotas_de_contratrabe,
     plan_de_copia,
     tipo_de_cimentacion,
 )
@@ -34,8 +36,13 @@ def test_los_cinco_tipos_y_su_concepto_salen_del_elemento() -> None:
     assert z is not None and z["clave"] == "EJ-860" and z["provisional"] is True
     assert concepto_del_tipo("contratrabe", "CT1-15x25")["clave"] == "EJ-725"  # type: ignore[index]
     assert concepto_del_tipo("contratrabe", "no-existe") is None
-    assert concepto_del_tipo("cadena_desplante", None) is None
-    assert TIPOS[TIPO_POR_OMISION].escribe and not TIPOS["contratrabe"].escribe
+    assert concepto_del_tipo("contratrabe", None)["clave"] == "EJ-725"  # type: ignore[index]  # la contratrabe por omisión es la CT1-15x25
+    # La cadena de desplante se paga con BAP-01100 y, si es aparente, con BAP-03010 (por metro, del catálogo).
+    assert concepto_del_tipo("cadena_desplante", None)["clave"] == "BAP-01100"  # type: ignore[index]
+    aparente = concepto_del_tipo("cadena_desplante", None, aparente=True)
+    assert aparente is not None and aparente["clave"] == "BAP-03010" and aparente["unidad"] == "m"
+    # Modelo de losa de cimentación: la contratrabe es el tipo por omisión y TODOS los tipos escriben su cantidad.
+    assert TIPO_POR_OMISION == "contratrabe" and all(t.escribe for t in TIPOS.values())
     with pytest.raises(ErrorDeCimentacion):
         tipo_de_cimentacion("columpio")
 
@@ -47,6 +54,26 @@ def test_la_altura_va_del_desplante_al_piso_de_planta_baja_menos_la_cadena() -> 
     assert altura_de_cimentacion(-1.0, 0.3) == pytest.approx(1.1)  # PB no tiene que estar en 0
     with pytest.raises(ErrorDeCimentacion, match="arriba del desplante"):
         altura_de_cimentacion(0.5, 0.0)
+
+
+def test_con_losa_de_cimentacion_la_corona_llega_al_lecho_inferior_de_la_losa_y_sin_ella_a_la_cadena() -> None:
+    assert corona_de_cimentacion(0.0, lecho_inferior_de_la_losa_m=-0.15) == -0.15
+    assert altura_de_cimentacion(-0.6, 0.0, lecho_inferior_de_la_losa_m=-0.15) == pytest.approx(0.45)
+    assert altura_de_cimentacion(-0.6, 0.0) == pytest.approx(0.4)  # sin losa, la regla de siempre (piso de PB - 0.20)
+
+
+def test_las_cotas_de_la_contratrabe_van_del_desplante_a_la_cara_superior_de_la_losa() -> None:
+    assert ancho_de_contratrabe_m("CT1-15x25") == pytest.approx(0.15)
+    c = cotas_de_contratrabe(desplante_m=-0.25, cara_superior_de_la_losa_m=0.0, elemento_clave="CT1-15x25")
+    assert c["lecho_inferior_m"] == -0.25 and c["lecho_superior_m"] == 0.0 and c["arranque_del_muro_de_pb_m"] == 0.0
+    assert c["peralte_disponible_m"] == pytest.approx(0.25) and c["peralte_de_la_seccion_m"] == pytest.approx(0.25) and c["aviso"] is None
+    # Si el peralte disponible no es el de la sección, avisa (no cambia cantidades).
+    assert "revisa las cotas" in cotas_de_contratrabe(desplante_m=-0.6, cara_superior_de_la_losa_m=0.0, elemento_clave="CT1-15x25")["aviso"]
+    assert "arriba del desplante" in cotas_de_contratrabe(desplante_m=0.2, cara_superior_de_la_losa_m=0.0, elemento_clave="CT1-15x25")["aviso"]
+    # Sin cara superior de losa no hay peralte disponible ni aviso.
+    assert cotas_de_contratrabe(desplante_m=-0.25, cara_superior_de_la_losa_m=None, elemento_clave="CT1-15x25")["peralte_disponible_m"] is None
+    with pytest.raises(ErrorDeCimentacion, match="contratrabe"):
+        ancho_de_contratrabe_m("T-1-15x25")
 
 
 def test_la_copia_conserva_nodos_tramos_y_grosores_con_ids_nuevos() -> None:

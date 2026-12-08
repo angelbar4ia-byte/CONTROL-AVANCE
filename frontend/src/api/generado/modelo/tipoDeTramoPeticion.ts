@@ -7,9 +7,14 @@
  */
 import type { TipoDeTramoPeticionTipo } from "./tipoDeTramoPeticionTipo";
 import type { TipoDeTramoPeticionElementoClave } from "./tipoDeTramoPeticionElementoClave";
+import type { TipoDeTramoPeticionEspacioId } from "./tipoDeTramoPeticionEspacioId";
 
 export interface TipoDeTramoPeticion {
   tipo: TipoDeTramoPeticionTipo;
   /** Solo la contratrabe la elige (CT1-15x25…); los demás tipos usan el elemento de su tipo. */
   elemento_clave?: TipoDeTramoPeticionElementoClave;
+  /** Solo la cadena de desplante: aparente = BAP-03010 en vez de BAP-01100. */
+  aparente?: boolean;
+  /** El espacio donde se mide el tramo; sin él, el que ya tenía o el del polígono de la losa de cimentación. */
+  espacio_id?: TipoDeTramoPeticionEspacioId;
 }

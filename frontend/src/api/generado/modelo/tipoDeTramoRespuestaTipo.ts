@@ -11,9 +11,9 @@ export type TipoDeTramoRespuestaTipo =
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const TipoDeTramoRespuestaTipo = {
+  contratrabe: "contratrabe",
   cimiento_mamposteria: "cimiento_mamposteria",
   zapata_corrida: "zapata_corrida",
   cadena_desplante: "cadena_desplante",
-  contratrabe: "contratrabe",
   muro_concreto: "muro_concreto",
 } as const;

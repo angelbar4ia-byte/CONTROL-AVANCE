@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -19,15 +20,36 @@ class RepositorioCimentacionDeRed(Protocol):
         ...
 
     async def tipos_de_la_hoja(self, plano_id: UUID, version_plano: int) -> dict[UUID, dict[str, Any]]:
-        """`{trazo_id: {tipo, elemento_clave}}` de los tramos de cimentación de la hoja."""
+        """`{trazo_id: {tipo, elemento_clave, aparente, espacio_id, zona_id}}` de los tramos de cimentación de la hoja."""
         ...
+
+    async def espacio_existe(self, obra_id: UUID, espacio_id: UUID) -> bool: ...
 
     async def elementos_de_los_trazos(self, trazo_ids: list[UUID]) -> dict[UUID, list[str]]:
         """Qué elementos de zona cuelgan de cada trazo: `cimiento`, `zapata_corrida`, `muro_concreto` o `contratrabe`."""
         ...
 
-    async def fijar_tipo(self, trazo_id: UUID, *, obra_id: UUID, nivel_de_obra_id: UUID, tipo: str, elemento_clave: str | None, autor_id: UUID) -> None: ...
+    async def fijar_tipo(
+        self, trazo_id: UUID, *, obra_id: UUID, nivel_de_obra_id: UUID, tipo: str, elemento_clave: str | None, aparente: bool, espacio_id: UUID | None, zona_id: UUID | None,
+        autor_id: UUID,
+    ) -> None: ...
 
-    async def copiar_trazo_a_tramo(self, *, de_trazo_id: UUID, nuevo_trazo_id: UUID, plano_id: UUID, version_plano: int, wkt: str, autor_id: UUID) -> None:
-        """Crea el trazo del tramo de cimentación (línea con el grosor y la alineación del muro de origen; nada más: sin plantilla, enlaces ni altura de muro)."""
+    async def quitar_elementos(self, trazo_id: UUID) -> None:
+        """Borra los elementos de zona del trazo (al cambiar el tipo, el anterior deja de escribir)."""
+        ...
+
+    async def crear_elemento(self, tipo: str, *, trazo_id: UUID, zona_id: UUID, elemento_clave: str | None, espacio_id: UUID | None, autor_id: UUID) -> None:
+        """Crea el elemento de zona del tipo sobre el trazo (contratrabe en la matriz de la losa con pago propio, cimiento, zapata corrida o muro de concreto)."""
+        ...
+
+    async def fijar_grosor(self, trazo_id: UUID, grosor_m: Decimal) -> None: ...
+
+    async def cadenas_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los tramos de tipo cadena de desplante con su largo neto en metros (sin escala calibrada no salen)."""
+        ...
+
+    async def copiar_trazo_a_tramo(
+        self, *, de_trazo_id: UUID, nuevo_trazo_id: UUID, plano_id: UUID, version_plano: int, wkt: str, autor_id: UUID, grosor_m: Decimal | None = None
+    ) -> None:
+        """Crea el trazo del tramo de cimentación (línea con el grosor —el dado o el del muro de origen— y la alineación del muro de origen; nada más: sin plantilla, enlaces ni altura de muro)."""
         ...

@@ -7,7 +7,10 @@
  */
 import type { TramoDeCimentacionTipo } from "./tramoDeCimentacionTipo";
 import type { TramoDeCimentacionElementoClave } from "./tramoDeCimentacionElementoClave";
+import type { TramoDeCimentacionEspacioId } from "./tramoDeCimentacionEspacioId";
+import type { TramoDeCimentacionZonaId } from "./tramoDeCimentacionZonaId";
 import type { TramoDeCimentacionConcepto } from "./tramoDeCimentacionConcepto";
+import type { TramoDeCimentacionCotas } from "./tramoDeCimentacionCotas";
 
 export interface TramoDeCimentacion {
   /** El id del trazo, estable: de él cuelgan los vanos, los enlaces y, después, los castillos. */
@@ -28,8 +31,16 @@ export interface TramoDeCimentacion {
   /** Sin tipo = un tramo trazado a mano que aún no se tipó. */
   tipo: TramoDeCimentacionTipo;
   elemento_clave?: TramoDeCimentacionElementoClave;
+  /** Solo la cadena de desplante: aparente se paga con BAP-03010 en vez de BAP-01100. */
+  aparente?: boolean;
+  /** El espacio donde se mide el tramo: sin él su cantidad no escribe en ninguna partida. */
+  espacio_id?: TramoDeCimentacionEspacioId;
+  /** La zona de la losa de cimentación a la que pertenece su elemento. */
+  zona_id?: TramoDeCimentacionZonaId;
   /** El concepto con que se paga, tomado del elemento del tipo. */
   concepto?: TramoDeCimentacionConcepto;
+  /** Solo la contratrabe: lecho inferior (desplante), lecho superior (cara superior de la losa) y peralte. */
+  cotas?: TramoDeCimentacionCotas;
   /** Qué elementos de zona (cimiento, zapata_corrida, muro_concreto, contratrabe) cuelgan ya del tramo y escriben su cantidad. */
   elementos: string[];
 }

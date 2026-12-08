@@ -7,6 +7,6 @@
  */
 
 /**
- * La cota de desplante del nivel 0 (la de sus cotas); sin ella el elemento lleva la suya o un punto de nivel.
+ * La cota de desplante del nivel 0 (la de sus cotas): el lecho inferior de la contratrabe.
  */
 export type VerticalesDeCimentacionCotaDesplanteM = number | null;

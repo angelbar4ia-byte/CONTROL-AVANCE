@@ -10,6 +10,6 @@ import type { OrigenDeLasCotasDelCimientoCorona } from "./origenDeLasCotasDelCim
 
 export interface OrigenDeLasCotasDelCimiento {
   desplante: OrigenDeLasCotasDelCimientoDesplante;
-  /** `cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato. */
+  /** `cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato. `losa_de_cimentacion` (fase 2.5): con losa de cimentación en el nivel 0, el lecho inferior de la losa. */
   corona: OrigenDeLasCotasDelCimientoCorona;
 }

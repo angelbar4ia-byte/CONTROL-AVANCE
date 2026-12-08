@@ -2764,6 +2764,7 @@ export function EspacioDeTrazo({
           <>
           {enCimentacion && cimentacionDeRed.data && (
             <CimentacionDeRed
+              obraId={obraId}
               planoId={plano.id}
               version={plano.version}
               datos={cimentacionDeRed.data}

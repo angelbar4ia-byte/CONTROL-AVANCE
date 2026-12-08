@@ -7,6 +7,7 @@
  */
 import type { CimentacionRespuestaNivelDeObraId } from "./cimentacionRespuestaNivelDeObraId";
 import type { VerticalesDeCimentacion } from "./verticalesDeCimentacion";
+import type { CimentacionRespuestaLosa } from "./cimentacionRespuestaLosa";
 import type { NodoDeLaRed } from "./nodoDeLaRed";
 import type { TramoDeCimentacion } from "./tramoDeCimentacion";
 
@@ -17,6 +18,8 @@ export interface CimentacionRespuesta {
   es_cimentacion: boolean;
   nivel_de_obra_id: CimentacionRespuestaNivelDeObraId;
   verticales: VerticalesDeCimentacion;
+  /** La losa de cimentación de la hoja; sin ella no se puede dar tipo a los tramos ni copiar la red. */
+  losa?: CimentacionRespuestaLosa;
   nodos: NodoDeLaRed[];
   tramos: TramoDeCimentacion[];
 }

@@ -7,11 +7,17 @@
  */
 import type { TipoDeTramoRespuestaTipo } from "./tipoDeTramoRespuestaTipo";
 import type { TipoDeTramoRespuestaElementoClave } from "./tipoDeTramoRespuestaElementoClave";
+import type { TipoDeTramoRespuestaEspacioId } from "./tipoDeTramoRespuestaEspacioId";
+import type { TipoDeTramoRespuestaZonaId } from "./tipoDeTramoRespuestaZonaId";
 import type { TipoDeTramoRespuestaConcepto } from "./tipoDeTramoRespuestaConcepto";
 
 export interface TipoDeTramoRespuesta {
   trazo_id: string;
   tipo: TipoDeTramoRespuestaTipo;
   elemento_clave: TipoDeTramoRespuestaElementoClave;
+  aparente?: boolean;
+  espacio_id?: TipoDeTramoRespuestaEspacioId;
+  zona_id?: TipoDeTramoRespuestaZonaId;
   concepto: TipoDeTramoRespuestaConcepto;
+  avisos?: string[];
 }

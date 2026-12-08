@@ -156,7 +156,8 @@ class GestionarMatrizDeLosa:
             "espacio_id": f.get("espacio_id"),
         }
         if f.get("geojson"):
-            largo = _largo_de_linea_m(f["geojson"], escala)
+            # Una contratrabe de la red de cimentación mide el eje menos lo que recortan sus nodos (la esquina se cuenta una vez).
+            largo = max(_largo_de_linea_m(f["geojson"], escala) - float(f.get("recorte_m") or 0), 0.0)
             if f["modo"] == "ml":
                 return {**base, "origen": "trazo", "cantidad": round(largo, 3), "largo_m": None, "longitud_del_trazo_m": round(largo, 3)}
             return {**base, "origen": "trazo", "cantidad": 1.0, "largo_m": round(largo, 3), "longitud_del_trazo_m": round(largo, 3)}

@@ -460,6 +460,9 @@ from obractrl.application.casos_uso.relleno_de_zona import (
 )
 from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
 from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonasDeEspacio
+from obractrl.application.casos_uso.tomas_de_cadenas_de_desplante import (
+    TomasDeCadenasDeDesplante,
+)
 from obractrl.application.casos_uso.tomas_de_cimientos import TomasDeCimientos
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
@@ -1066,6 +1069,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         instalaciones_de_gas=TomasDeInstalaciones(zonas=RepositorioZonasDeLosaSQL(sesion), instalaciones=_instalacion_de_gas_de_zona(sesion)),
         castillos_de_la_red=RepositorioCastillosDeRedSQL(sesion),
         red=RepositorioRedDeMurosSQL(sesion),
+        cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
     )
 
 
@@ -1263,7 +1267,8 @@ def obtener_gestionar_castillos_de_la_red(sesion: SesionRLS, ctx: ContextoActual
 
 def obtener_gestionar_cimentacion_de_red(sesion: SesionRLS, ctx: ContextoActual) -> GestionarCimentacionDeRed:
     return GestionarCimentacionDeRed(
-        red=_red_de_muros(sesion, ctx), red_repo=RepositorioRedDeMurosSQL(sesion), cimentacion=RepositorioCimentacionDeRedSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+        red=_red_de_muros(sesion, ctx), red_repo=RepositorioRedDeMurosSQL(sesion), cimentacion=RepositorioCimentacionDeRedSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion), uow=UnidadDeTrabajoSQL(sesion),
     )
 
 

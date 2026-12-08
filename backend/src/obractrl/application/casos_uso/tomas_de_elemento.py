@@ -151,6 +151,7 @@ class SincronizarTomas:
         instalaciones_de_gas: Any | None = None,
         castillos_de_la_red: Any | None = None,
         red: Any | None = None,
+        cadenas_de_desplante: Any | None = None,
     ) -> None:
         # Con las zonas de losa (0143), lo que paga la matriz de cada espacio se escribe en la partida de ese espacio.
         self._losas = losas
@@ -164,6 +165,8 @@ class SincronizarTomas:
         self._muros_de_concreto = muros_de_concreto
         # Con las zapatas corridas de las zonas (0152), lo que paga cada zapata (concepto propuesto por metro) se escribe en la partida de su espacio.
         self._zapatas_corridas = zapatas_corridas
+        # Con las cadenas de desplante de la cimentación en red (fase 2.5), lo que paga cada tramo de ese tipo (BAP-01100 / BAP-03010, por metro) se escribe en la partida de su espacio.
+        self._cadenas_de_desplante = cadenas_de_desplante
         # Con las salidas y recorridos hidrosanitarios de las zonas (0153), lo que paga cada uno (conceptos del catálogo y exceso de tubería) se escribe en la partida de su espacio.
         self._instalaciones = instalaciones
         # Con las salidas y recorridos eléctricos de las zonas (0156), igual: lo que paga cada uno se escribe en la partida de su espacio.
@@ -201,7 +204,7 @@ class SincronizarTomas:
         1. Los elementos colocados en el plano (sin partida: la toma es general).
         2. Los castillos colocados desde la plantilla de un muro y lo que trae la plantilla sin colocarse (cadenas y castillos estimados): traen su partida
            (la de su nivel y etapa, o la de su espacio).
-        3. Las nueve fuentes por zona: losa, relleno, escalera, cimiento, muro de concreto, zapata corrida e instalaciones (hidrosanitaria, gas y eléctrica).
+        3. Las fuentes por zona: losa, relleno, escalera, cimiento, muro de concreto, zapata corrida, cadena de desplante de la cimentación e instalaciones (hidrosanitaria, gas y eléctrica).
 
         A dónde va cada aporte (partida de espacio, enrutada o general) lo decide `repartir_aportes`, en el dominio."""
         elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
@@ -230,7 +233,7 @@ class SincronizarTomas:
                     )
                 )
         aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_castillos_de_la_red(obra_id), *await self._tomas_de_plantillas(obra_id)])
-        for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
+        for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._cadenas_de_desplante, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
                 aportes.extend(await fuente.aportes_de_la_obra(obra_id))
         return aportes

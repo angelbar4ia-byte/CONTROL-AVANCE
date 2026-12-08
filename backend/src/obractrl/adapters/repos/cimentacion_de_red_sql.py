@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -43,13 +44,23 @@ class RepositorioCimentacionDeRedSQL:
         filas = (
             await self._sesion.execute(
                 text(
-                    "select c.trazo_id, c.tipo, c.elemento_clave from cimentacion_tramo c join muro_tramo mt on mt.trazo_id = c.trazo_id "
+                    "select c.trazo_id, c.tipo, c.elemento_clave, c.aparente, c.espacio_id, c.zona_id from cimentacion_tramo c join muro_tramo mt on mt.trazo_id = c.trazo_id "
                     "join trazo t on t.id = c.trazo_id where mt.plano_id = :p and t.version_plano = :v"
                 ),
                 {"p": str(plano_id), "v": version_plano},
             )
         ).mappings().all()
-        return {UUID(str(f["trazo_id"])): {"tipo": f["tipo"], "elemento_clave": f["elemento_clave"]} for f in filas}
+        return {
+            UUID(str(f["trazo_id"])): {
+                "tipo": f["tipo"], "elemento_clave": f["elemento_clave"], "aparente": bool(f["aparente"]), "espacio_id": f["espacio_id"], "zona_id": f["zona_id"],
+            }
+            for f in filas
+        }
+
+    async def espacio_existe(self, obra_id: UUID, espacio_id: UUID) -> bool:
+        return bool(
+            (await self._sesion.execute(text("select 1 from espacio where id = :e and obra_id = :o"), {"e": str(espacio_id), "o": str(obra_id)})).scalar_one_or_none()
+        )
 
     async def elementos_de_los_trazos(self, trazo_ids: list[UUID]) -> dict[UUID, list[str]]:
         salida: dict[UUID, list[str]] = {}
@@ -67,21 +78,94 @@ class RepositorioCimentacionDeRedSQL:
                 salida.setdefault(UUID(str(t)), []).append(nombre)
         return salida
 
-    async def fijar_tipo(self, trazo_id: UUID, *, obra_id: UUID, nivel_de_obra_id: UUID, tipo: str, elemento_clave: str | None, autor_id: UUID) -> None:
+    async def fijar_tipo(
+        self, trazo_id: UUID, *, obra_id: UUID, nivel_de_obra_id: UUID, tipo: str, elemento_clave: str | None, aparente: bool, espacio_id: UUID | None, zona_id: UUID | None,
+        autor_id: UUID,
+    ) -> None:
         await self._sesion.execute(
             text(
-                "insert into cimentacion_tramo (trazo_id, org_id, obra_id, nivel_de_obra_id, tipo, elemento_clave, autor_id) "
-                "values (:t, cast(current_setting('app.org_id') as uuid), :o, :n, :tipo, :c, :a) "
-                "on conflict (trazo_id) do update set tipo = excluded.tipo, elemento_clave = excluded.elemento_clave, autor_id = excluded.autor_id"
+                "insert into cimentacion_tramo (trazo_id, org_id, obra_id, nivel_de_obra_id, tipo, elemento_clave, aparente, espacio_id, zona_id, autor_id) "
+                "values (:t, cast(current_setting('app.org_id') as uuid), :o, :n, :tipo, :c, :ap, :e, :z, :a) "
+                "on conflict (trazo_id) do update set tipo = excluded.tipo, elemento_clave = excluded.elemento_clave, aparente = excluded.aparente, "
+                "espacio_id = excluded.espacio_id, zona_id = excluded.zona_id, autor_id = excluded.autor_id"
             ),
-            {"t": str(trazo_id), "o": str(obra_id), "n": str(nivel_de_obra_id), "tipo": tipo, "c": elemento_clave, "a": str(autor_id)},
+            {
+                "t": str(trazo_id), "o": str(obra_id), "n": str(nivel_de_obra_id), "tipo": tipo, "c": elemento_clave, "ap": aparente,
+                "e": str(espacio_id) if espacio_id else None, "z": str(zona_id) if zona_id else None, "a": str(autor_id),
+            },
         )
 
-    async def copiar_trazo_a_tramo(self, *, de_trazo_id: UUID, nuevo_trazo_id: UUID, plano_id: UUID, version_plano: int, wkt: str, autor_id: UUID) -> None:
+    async def quitar_elementos(self, trazo_id: UUID) -> None:
+        """Borra los elementos de zona que cuelgan del trazo (los de cualquier tipo): al cambiar el tipo del tramo, el elemento anterior deja de escribir."""
+        for tabla in ("cimiento_zona", "zapata_corrida_zona", "muro_concreto_zona", "losa_elemento"):
+            await self._sesion.execute(text(f"delete from {tabla} where trazo_id = :t"), {"t": str(trazo_id)})  # noqa: S608 (tablas fijas)
+
+    async def crear_elemento(self, tipo: str, *, trazo_id: UUID, zona_id: UUID, elemento_clave: str | None, espacio_id: UUID | None, autor_id: UUID) -> None:
+        """Crea el elemento de zona del tipo sobre el trazo del tramo, con los valores por omisión del elemento (la zona fija las cotas; la sección se edita en su panel).
+        La cadena de desplante no lleva elemento de zona: su cantidad sale del propio tramo (`cadenas_de_la_obra`)."""
+        p = {"z": str(zona_id), "t": str(trazo_id), "c": elemento_clave, "e": str(espacio_id) if espacio_id else None, "a": str(autor_id)}
+        if tipo == "contratrabe":
+            # Colado y cimbra por ml con pago propio (no se paga dos veces con la losa por m²). La cantidad guardada es la instantánea de la línea; la medida real sale del trazo.
+            await self._sesion.execute(
+                text(
+                    "insert into losa_elemento (org_id, zona_id, elemento_clave, modo, cantidad, pago, trazo_id, espacio_id, autor_id) "
+                    "select cast(current_setting('app.org_id') as uuid), :z, :c, 'ml', "
+                    "greatest(round(cast(ST_Length(app.geometria_efectiva(t.id, t.geometria)) * coalesce(p.escala_m_por_unidad, 1) as numeric), 3), 0.001), 'propio', t.id, :e, :a "
+                    "from trazo t join plano p on p.id = t.plano_id where t.id = :t"
+                ),
+                p,
+            )
+        elif tipo == "cimiento_mamposteria":
+            await self._sesion.execute(
+                text(
+                    "insert into cimiento_zona (org_id, zona_id, elemento_clave, trazo_id, espacio_id, autor_id) "
+                    "values (cast(current_setting('app.org_id') as uuid), :z, :c, :t, :e, :a)"
+                ),
+                p,
+            )
+        elif tipo == "zapata_corrida":
+            await self._sesion.execute(
+                text(
+                    "insert into zapata_corrida_zona (org_id, zona_id, elemento_clave, trazo_id, espacio_id, autor_id) "
+                    "values (cast(current_setting('app.org_id') as uuid), :z, :c, :t, :e, :a)"
+                ),
+                p,
+            )
+        elif tipo == "muro_concreto":
+            await self._sesion.execute(
+                text(
+                    "insert into muro_concreto_zona (org_id, zona_id, elemento_clave, trazo_id, espacio_id, autor_id) "
+                    "values (cast(current_setting('app.org_id') as uuid), :z, :c, :t, :e, :a)"
+                ),
+                p,
+            )
+
+    async def fijar_grosor(self, trazo_id: UUID, grosor_m: Decimal) -> None:
+        await self._sesion.execute(text("update trazo set grosor_m = :g where id = :t"), {"g": grosor_m, "t": str(trazo_id)})
+
+    async def cadenas_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los tramos de cimentación de tipo cadena de desplante de la obra con su largo NETO en metros (el del eje menos lo que recortan sus nodos). Sin escala calibrada no hay largo."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select c.trazo_id, c.zona_id, c.espacio_id, c.aparente, n.nivel_id, "
+                    "greatest(ST_Length(app.geometria_efectiva(t.id, t.geometria)) * p.escala_m_por_unidad - mt.recorte_ini_m - mt.recorte_fin_m, 0) as largo_m "
+                    "from cimentacion_tramo c join muro_tramo mt on mt.trazo_id = c.trazo_id join trazo t on t.id = c.trazo_id join plano p on p.id = t.plano_id "
+                    "join nivel_de_obra n on n.id = c.nivel_de_obra_id "
+                    "where c.obra_id = :o and c.tipo = 'cadena_desplante' and p.escala_m_por_unidad is not null order by c.created_at, c.trazo_id"
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def copiar_trazo_a_tramo(
+        self, *, de_trazo_id: UUID, nuevo_trazo_id: UUID, plano_id: UUID, version_plano: int, wkt: str, autor_id: UUID, grosor_m: Decimal | None = None
+    ) -> None:
         await self._sesion.execute(
             text(
                 "insert into trazo (id, org_id, plano_id, version_plano, capa, geometria, fuente, autor_id, grosor_m, alineacion) "
-                "select :n, org_id, :p, :v, capa, ST_GeomFromText(:w, 0), fuente, :a, grosor_m, alineacion from trazo where id = :t"
+                "select :n, org_id, :p, :v, capa, ST_GeomFromText(:w, 0), fuente, :a, coalesce(cast(:g as numeric), grosor_m), alineacion from trazo where id = :t"
             ),
-            {"n": str(nuevo_trazo_id), "p": str(plano_id), "v": version_plano, "w": wkt, "a": str(autor_id), "t": str(de_trazo_id)},
+            {"n": str(nuevo_trazo_id), "p": str(plano_id), "v": version_plano, "w": wkt, "a": str(autor_id), "t": str(de_trazo_id), "g": grosor_m},
         )

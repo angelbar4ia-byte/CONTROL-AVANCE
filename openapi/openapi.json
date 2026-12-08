@@ -23016,7 +23016,7 @@
           "cimentación en red"
         ],
         "summary": "Copiar la red de planta baja a la cimentación",
-        "description": "Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como cimiento de mampostería, con el grosor del muro). Solo con la\nhoja de cimentación vacía. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra.",
+        "description": "Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como contratrabe CT1-15x25, con su ancho como grosor, y su elemento\nescribe su cantidad). Solo con la hoja de cimentación vacía y con su losa dibujada. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra.",
         "operationId": "copiar_planta_baja_api_v1_planos__plano_id__cimentacion_copiar_planta_baja_post",
         "security": [
           {
@@ -23074,7 +23074,7 @@
           "cimentación en red"
         ],
         "summary": "Fijar el tipo de un tramo de cimentación",
-        "description": "El tipo dice de qué elemento sale el concepto del tramo. No escribe cantidades: las escribe la función de aportes desde los elementos que cuelgan del trazo.",
+        "description": "El tipo dice de qué elemento sale el concepto del tramo. **Tipar crea el elemento** sobre el trazo del tramo (reemplaza el anterior) y su cantidad la escribe la función de aportes\nen la misma transacción: una contratrabe es un elemento de la matriz de la losa con pago propio; cimiento, zapata corrida y muro de concreto, su elemento de zona; la cadena de\ndesplante se toma del tramo (BAP-01100 o, aparente, BAP-03010). Requiere la losa de cimentación dibujada; sin espacio el elemento no escribe (el aviso lo dice).",
         "operationId": "fijar_tipo_api_v1_cimentacion_tramos__trazo_id__tipo_put",
         "security": [
           {
@@ -40018,6 +40018,17 @@
           "verticales": {
             "$ref": "#/components/schemas/VerticalesDeCimentacion"
           },
+          "losa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LosaDeCimentacion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La losa de cimentación de la hoja; sin ella no se puede dar tipo a los tramos ni copiar la red."
+          },
           "nodos": {
             "items": {
               "$ref": "#/components/schemas/NodoDeLaRed"
@@ -46062,6 +46073,25 @@
             },
             "type": "array",
             "title": "Tramos"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
           }
         },
         "type": "object",
@@ -46090,6 +46120,19 @@
             "exclusiveMinimum": 0.0,
             "title": "Origen Version",
             "default": 1
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde se miden las contratrabes copiadas; sin él, el del polígono de la losa de cimentación."
           }
         },
         "type": "object",
@@ -46424,6 +46467,85 @@
         "type": "object",
         "title": "CostoDeJornadaPeticion",
         "description": "Lo que cuesta un día de esta cuadrilla (§7.6, migración 0048).\n\n`null` lo quita: dejar de saberlo es un estado real —una cuadrilla nueva sin\nprecio negociado— y un cero diría que es gratis."
+      },
+      "CotasDeContratrabe": {
+        "properties": {
+          "lecho_inferior_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecho Inferior M"
+          },
+          "lecho_superior_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecho Superior M"
+          },
+          "peralte_disponible_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peralte Disponible M"
+          },
+          "peralte_de_la_seccion_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peralte De La Seccion M"
+          },
+          "arranque_del_muro_de_pb_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque Del Muro De Pb M"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lecho_inferior_m",
+          "lecho_superior_m",
+          "peralte_disponible_m",
+          "peralte_de_la_seccion_m",
+          "arranque_del_muro_de_pb_m"
+        ],
+        "title": "CotasDeContratrabe"
       },
       "CotasDeLaEscalera": {
         "properties": {
@@ -64288,6 +64410,71 @@
         ],
         "title": "LosaCalculada"
       },
+      "LosaDeCimentacion": {
+        "properties": {
+          "zona_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zona Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "uso_de_losa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uso De Losa"
+          },
+          "espesor_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor M"
+          },
+          "cara_superior_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara Superior M"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio de su polígono, si es uno solo: el que heredan los tramos nuevos."
+          }
+        },
+        "type": "object",
+        "required": [
+          "zona_id",
+          "nombre"
+        ],
+        "title": "LosaDeCimentacion"
+      },
       "LosaDeZona": {
         "properties": {
           "trazo_id": {
@@ -69152,10 +69339,11 @@
             "enum": [
               "explicita",
               "cadena_de_desplante",
-              "zona"
+              "zona",
+              "losa_de_cimentacion"
             ],
             "title": "Corona",
-            "description": "`cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato."
+            "description": "`cadena_de_desplante` (defecto desde C1): piso de la zona − peralte de la cadena de desplante. `zona` (piso de la zona) ya no se emite; se conserva por compatibilidad del contrato. `losa_de_cimentacion` (fase 2.5): con losa de cimentación en el nivel 0, el lecho inferior de la losa."
           }
         },
         "type": "object",
@@ -80863,10 +81051,10 @@
           "tipo": {
             "type": "string",
             "enum": [
+              "contratrabe",
               "cimiento_mamposteria",
               "zapata_corrida",
               "cadena_desplante",
-              "contratrabe",
               "muro_concreto"
             ],
             "title": "Tipo"
@@ -80882,6 +81070,25 @@
             ],
             "title": "Elemento Clave",
             "description": "Solo la contratrabe la elige (CT1-15x25…); los demás tipos usan el elemento de su tipo."
+          },
+          "aparente": {
+            "type": "boolean",
+            "title": "Aparente",
+            "description": "Solo la cadena de desplante: aparente = BAP-03010 en vez de BAP-01100.",
+            "default": false
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde se mide el tramo; sin él, el que ya tenía o el del polígono de la losa de cimentación."
           }
         },
         "type": "object",
@@ -80900,10 +81107,10 @@
           "tipo": {
             "type": "string",
             "enum": [
+              "contratrabe",
               "cimiento_mamposteria",
               "zapata_corrida",
               "cadena_desplante",
-              "contratrabe",
               "muro_concreto"
             ],
             "title": "Tipo"
@@ -80919,6 +81126,35 @@
             ],
             "title": "Elemento Clave"
           },
+          "aparente": {
+            "type": "boolean",
+            "title": "Aparente",
+            "default": false
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "zona_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zona Id"
+          },
           "concepto": {
             "anyOf": [
               {
@@ -80928,6 +81164,13 @@
                 "type": "null"
               }
             ]
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
           }
         },
         "type": "object",
@@ -81908,10 +82151,10 @@
               {
                 "type": "string",
                 "enum": [
+                  "contratrabe",
                   "cimiento_mamposteria",
                   "zapata_corrida",
                   "cadena_desplante",
-                  "contratrabe",
                   "muro_concreto"
                 ]
               },
@@ -81933,6 +82176,38 @@
             ],
             "title": "Elemento Clave"
           },
+          "aparente": {
+            "type": "boolean",
+            "title": "Aparente",
+            "description": "Solo la cadena de desplante: aparente se paga con BAP-03010 en vez de BAP-01100.",
+            "default": false
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde se mide el tramo: sin él su cantidad no escribe en ninguna partida."
+          },
+          "zona_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zona Id",
+            "description": "La zona de la losa de cimentación a la que pertenece su elemento."
+          },
           "concepto": {
             "anyOf": [
               {
@@ -81943,6 +82218,17 @@
               }
             ],
             "description": "El concepto con que se paga, tomado del elemento del tipo."
+          },
+          "cotas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CotasDeContratrabe"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo la contratrabe: lecho inferior (desplante), lecho superior (cara superior de la losa) y peralte."
           },
           "elementos": {
             "items": {
@@ -86066,7 +86352,7 @@
               }
             ],
             "title": "Cota Desplante M",
-            "description": "La cota de desplante del nivel 0 (la de sus cotas); sin ella el elemento lleva la suya o un punto de nivel."
+            "description": "La cota de desplante del nivel 0 (la de sus cotas): el lecho inferior de la contratrabe."
           },
           "cota_piso_planta_baja_m": {
             "type": "number",
@@ -86083,7 +86369,54 @@
               }
             ],
             "title": "Altura M",
-            "description": "De la cota de desplante a la corona por omisión (el arranque de la cadena de desplante bajo el piso de planta baja)."
+            "description": "Del desplante a la corona por omisión de un muro de cimentación: con losa de cimentación, su lecho inferior; sin ella, el arranque de la cadena de desplante bajo el piso de planta baja."
+          },
+          "cara_superior_de_la_losa_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara Superior De La Losa M",
+            "description": "La cara superior de la losa de cimentación (lecho superior de la contratrabe); sin losa, nulo."
+          },
+          "espesor_de_la_losa_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor De La Losa M"
+          },
+          "lecho_inferior_de_la_losa_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lecho Inferior De La Losa M",
+            "description": "Cara superior − espesor de la losa."
+          },
+          "arranque_del_muro_de_pb_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque Del Muro De Pb M",
+            "description": "De dónde arranca el muro de planta baja: la cara superior de la losa. La altura del muro de PB NO cambia (va de la losa al piso del nivel 1)."
           }
         },
         "type": "object",

@@ -1,17 +1,19 @@
 -- ============================================================
 -- ObraCtrl · 0172 · Cimentación como red por nodos en su nivel (fase 2.5 del reordenamiento del Cuantificador, D-659 §10 y §11)
 --
--- La cimentación (nivel de obra de tipo `cimentacion`, número 0) se traza igual que los muros: una RED de tramos de dos vértices con nodos compartidos, en la hoja que pertenece a
--- ese nivel. NO hay tablas de red nuevas: se reutilizan `muro_nodo` y `muro_tramo` (0165) —un tramo de cimentación es un tramo cuyo plano es del nivel 0—, así que el recorte a ejes
--- y «la esquina se cuenta una vez» son los mismos del dominio (`red_de_muros.py`). Lo único nuevo es:
---   · `cimentacion_tramo`: el TIPO de cada tramo de cimentación (cimiento de mampostería, zapata corrida, cadena de desplante, contratrabe, muro de concreto) y la clave del elemento
---     de la biblioteca de la que sale su concepto. Cuelga del tramo (mismo id que el trazo; se borra con él) y de su nivel de obra. El tipo NO escribe cantidades: las cantidades las
---     sigue escribiendo la función de aportes a partir de los elementos (cimiento, zapata corrida, muro de concreto…) que cuelgan del trazo del tramo.
---   · Un tramo de cimentación solo puede vivir en una hoja cuyo nivel es el de cimentación (se comprueba al escribirlo).
--- La altura de los elementos de cimentación sale del nivel 0: de la cota de desplante al piso de planta baja (lo resuelve la aplicación; sin cambio de esquema).
--- «Copiar la red de planta baja» la hace la API: copia nodos y tramos de la red del nivel 1 a la hoja de cimentación (misma geometría en metros); desde entonces cada red se edita por separado.
+-- MODELO (confirmado por el usuario): las obras usan LOSA DE CIMENTACIÓN, colada sobre el terreno en toda la planta, con CONTRATRABES (peraltadas hacia abajo) bajo los muros. Los muros de
+-- planta baja desplantan directo sobre la losa. El nivel 0 tiene su losa (`losa_zona` en una hoja del nivel 0) y su RED: tramos de dos vértices con nodos compartidos, que por omisión
+-- son contratrabes siguiendo los ejes de los muros de PB. Los otros tipos (cimiento de mampostería, zapata corrida, cadena de desplante, muro de concreto) se quedan para obras con cimiento corrido.
 --
--- NINGUNA cantidad cambia. Los datos actuales son de ejemplo. Aditiva y reversible; se puede volver a correr.
+-- NO hay tablas de red nuevas: se reutilizan `muro_nodo` y `muro_tramo` (0165) —un tramo de cimentación es un tramo cuyo plano es del nivel 0—, así que el recorte a ejes y «la esquina se cuenta
+-- una vez» son los del dominio (`red_de_muros.py`). Lo único nuevo es `cimentacion_tramo`: el TIPO de cada tramo y la clave del elemento de la biblioteca de la que sale su concepto y su sección
+-- (la contratrabe: categoría «contratrabes», subcategoría «cimentacion»). Cuelga del tramo (mismo id que el trazo; se borra con él) y de su nivel de obra, con su espacio, su zona (la losa de
+-- cimentación) y si la cadena de desplante es aparente.
+-- Dar tipo a un tramo crea su elemento (contratrabe en la matriz de la losa con pago propio, cimiento, zapata corrida, muro de concreto) y su cantidad la escribe la función de aportes; la cadena de
+-- desplante (sin elemento de zona) la toma `TomasDeCadenasDeDesplante` de esta tabla. Un tramo solo puede vivir en una hoja cuyo nivel es el de cimentación (se comprueba al escribirlo).
+-- «Copiar la red de planta baja» la hace la API: copia nodos y tramos de la red del nivel 1 a la hoja de cimentación como contratrabes; desde entonces cada red se edita por separado.
+--
+-- NINGUNA cantidad existente cambia. Los datos actuales son de ejemplo. Aditiva y reversible; se puede volver a correr.
 -- ============================================================
 
 create table if not exists cimentacion_tramo (
@@ -21,6 +23,9 @@ create table if not exists cimentacion_tramo (
   nivel_de_obra_id uuid not null,
   tipo             text not null,
   elemento_clave   text,
+  aparente         boolean not null default false,
+  espacio_id       uuid references espacio(id) on delete set null,
+  zona_id          uuid references losa_zona(id) on delete set null,
   autor_id         uuid references usuario(id) on delete set null,
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now(),
@@ -29,6 +34,7 @@ create table if not exists cimentacion_tramo (
   constraint cimentacion_tramo_nivel_fkey foreign key (nivel_de_obra_id, obra_id) references nivel_de_obra(id, obra_id) on delete cascade
 );
 create index if not exists ix_cimentacion_tramo_nivel on cimentacion_tramo (obra_id, nivel_de_obra_id);
+create index if not exists ix_cimentacion_tramo_espacio on cimentacion_tramo (espacio_id) where espacio_id is not null;
 drop trigger if exists trg_cimentacion_tramo_touch on cimentacion_tramo;
 select app.attach_touch('cimentacion_tramo');
 comment on table cimentacion_tramo is

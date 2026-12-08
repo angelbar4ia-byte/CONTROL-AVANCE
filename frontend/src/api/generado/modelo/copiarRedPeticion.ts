@@ -5,6 +5,7 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { CopiarRedPeticionEspacioId } from "./copiarRedPeticionEspacioId";
 
 export interface CopiarRedPeticion {
   /** */
@@ -13,4 +14,6 @@ export interface CopiarRedPeticion {
   origen_plano_id: string;
   /** */
   origen_version?: number;
+  /** El espacio donde se miden las contratrabes copiadas; sin él, el del polígono de la losa de cimentación. */
+  espacio_id?: CopiarRedPeticionEspacioId;
 }

@@ -10,9 +10,9 @@
  * Sin tipo = un tramo trazado a mano que aún no se tipó.
  */
 export type TramoDeCimentacionTipo =
+  | "contratrabe"
   | "cimiento_mamposteria"
   | "zapata_corrida"
   | "cadena_desplante"
-  | "contratrabe"
   | "muro_concreto"
   | null;

@@ -7,12 +7,23 @@
  */
 import type { VerticalesDeCimentacionCotaDesplanteM } from "./verticalesDeCimentacionCotaDesplanteM";
 import type { VerticalesDeCimentacionAlturaM } from "./verticalesDeCimentacionAlturaM";
+import type { VerticalesDeCimentacionCaraSuperiorDeLaLosaM } from "./verticalesDeCimentacionCaraSuperiorDeLaLosaM";
+import type { VerticalesDeCimentacionEspesorDeLaLosaM } from "./verticalesDeCimentacionEspesorDeLaLosaM";
+import type { VerticalesDeCimentacionLechoInferiorDeLaLosaM } from "./verticalesDeCimentacionLechoInferiorDeLaLosaM";
+import type { VerticalesDeCimentacionArranqueDelMuroDePbM } from "./verticalesDeCimentacionArranqueDelMuroDePbM";
 
 export interface VerticalesDeCimentacion {
-  /** La cota de desplante del nivel 0 (la de sus cotas); sin ella el elemento lleva la suya o un punto de nivel. */
+  /** La cota de desplante del nivel 0 (la de sus cotas): el lecho inferior de la contratrabe. */
   cota_desplante_m: VerticalesDeCimentacionCotaDesplanteM;
   /** El piso terminado de planta baja (0 por la convención de cotas). */
   cota_piso_planta_baja_m: number;
-  /** De la cota de desplante a la corona por omisión (el arranque de la cadena de desplante bajo el piso de planta baja). */
+  /** Del desplante a la corona por omisión de un muro de cimentación: con losa de cimentación, su lecho inferior; sin ella, el arranque de la cadena de desplante bajo el piso de planta baja. */
   altura_m: VerticalesDeCimentacionAlturaM;
+  /** La cara superior de la losa de cimentación (lecho superior de la contratrabe); sin losa, nulo. */
+  cara_superior_de_la_losa_m?: VerticalesDeCimentacionCaraSuperiorDeLaLosaM;
+  espesor_de_la_losa_m?: VerticalesDeCimentacionEspesorDeLaLosaM;
+  /** Cara superior − espesor de la losa. */
+  lecho_inferior_de_la_losa_m?: VerticalesDeCimentacionLechoInferiorDeLaLosaM;
+  /** De dónde arranca el muro de planta baja: la cara superior de la losa. La altura del muro de PB NO cambia (va de la losa al piso del nivel 1). */
+  arranque_del_muro_de_pb_m?: VerticalesDeCimentacionArranqueDelMuroDePbM;
 }

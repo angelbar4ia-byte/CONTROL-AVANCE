@@ -20,7 +20,7 @@ from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["cimentación en red"])
 
-TipoDeCimentacionRespuesta = Literal["cimiento_mamposteria", "zapata_corrida", "cadena_desplante", "contratrabe", "muro_concreto"]
+TipoDeCimentacionRespuesta = Literal["contratrabe", "cimiento_mamposteria", "zapata_corrida", "cadena_desplante", "muro_concreto"]
 
 _NO_ENCONTRADO = {404: {"description": "El plano o el tramo no existe o está fuera de tu alcance."}}
 _NO_ES_CIMENTACION = {422: {"description": "La hoja no es del nivel de cimentación, o el tipo o la copia no caben."}}
@@ -36,15 +36,43 @@ class ConceptoDelTipo(BaseModel):
 
 
 class VerticalesDeCimentacion(BaseModel):
-    cota_desplante_m: float | None = Field(description="La cota de desplante del nivel 0 (la de sus cotas); sin ella el elemento lleva la suya o un punto de nivel.")
+    cota_desplante_m: float | None = Field(description="La cota de desplante del nivel 0 (la de sus cotas): el lecho inferior de la contratrabe.")
     cota_piso_planta_baja_m: float = Field(description="El piso terminado de planta baja (0 por la convención de cotas).")
-    altura_m: float | None = Field(description="De la cota de desplante a la corona por omisión (el arranque de la cadena de desplante bajo el piso de planta baja).")
+    altura_m: float | None = Field(
+        description="Del desplante a la corona por omisión de un muro de cimentación: con losa de cimentación, su lecho inferior; sin ella, el arranque de la cadena de desplante bajo el piso de planta baja."
+    )
+    cara_superior_de_la_losa_m: float | None = Field(default=None, description="La cara superior de la losa de cimentación (lecho superior de la contratrabe); sin losa, nulo.")
+    espesor_de_la_losa_m: float | None = None
+    lecho_inferior_de_la_losa_m: float | None = Field(default=None, description="Cara superior − espesor de la losa.")
+    arranque_del_muro_de_pb_m: float | None = Field(default=None, description="De dónde arranca el muro de planta baja: la cara superior de la losa. La altura del muro de PB NO cambia (va de la losa al piso del nivel 1).")
+
+
+class LosaDeCimentacion(BaseModel):
+    zona_id: UUID
+    nombre: str
+    uso_de_losa: str | None = None
+    espesor_m: float | None = None
+    cara_superior_m: float | None = None
+    espacio_id: UUID | None = Field(default=None, description="El espacio de su polígono, si es uno solo: el que heredan los tramos nuevos.")
+
+
+class CotasDeContratrabe(BaseModel):
+    lecho_inferior_m: float | None
+    lecho_superior_m: float | None
+    peralte_disponible_m: float | None
+    peralte_de_la_seccion_m: float | None
+    arranque_del_muro_de_pb_m: float | None
+    aviso: str | None = None
 
 
 class TramoDeCimentacion(TramoDeLaRed):
     tipo: TipoDeCimentacionRespuesta | None = Field(description="Sin tipo = un tramo trazado a mano que aún no se tipó.")
     elemento_clave: str | None = None
+    aparente: bool = Field(default=False, description="Solo la cadena de desplante: aparente se paga con BAP-03010 en vez de BAP-01100.")
+    espacio_id: UUID | None = Field(default=None, description="El espacio donde se mide el tramo: sin él su cantidad no escribe en ninguna partida.")
+    zona_id: UUID | None = Field(default=None, description="La zona de la losa de cimentación a la que pertenece su elemento.")
     concepto: ConceptoDelTipo | None = Field(default=None, description="El concepto con que se paga, tomado del elemento del tipo.")
+    cotas: CotasDeContratrabe | None = Field(default=None, description="Solo la contratrabe: lecho inferior (desplante), lecho superior (cara superior de la losa) y peralte.")
     elementos: list[str] = Field(description="Qué elementos de zona (cimiento, zapata_corrida, muro_concreto, contratrabe) cuelgan ya del tramo y escriben su cantidad.")
 
 
@@ -54,6 +82,7 @@ class CimentacionRespuesta(BaseModel):
     es_cimentacion: bool = Field(description="Falso si la hoja no está asignada al nivel de cimentación.")
     nivel_de_obra_id: UUID | None
     verticales: VerticalesDeCimentacion
+    losa: LosaDeCimentacion | None = Field(default=None, description="La losa de cimentación de la hoja; sin ella no se puede dar tipo a los tramos ni copiar la red.")
     nodos: list[NodoDeLaRed]
     tramos: list[TramoDeCimentacion]
 
@@ -62,23 +91,32 @@ class CopiarRedPeticion(BaseModel):
     version_plano: int = Field(default=1, gt=0)
     origen_plano_id: UUID = Field(description="La hoja de planta baja de la que se copia la red.")
     origen_version: int = Field(default=1, gt=0)
+    espacio_id: UUID | None = Field(default=None, description="El espacio donde se miden las contratrabes copiadas; sin él, el del polígono de la losa de cimentación.")
 
 
 class CopiaDeRedRespuesta(BaseModel):
     nodos: int
     tramos: list[UUID]
+    espacio_id: UUID | None = None
+    avisos: list[str] = Field(default_factory=list)
 
 
 class TipoDeTramoPeticion(BaseModel):
     tipo: TipoDeCimentacionRespuesta
     elemento_clave: str | None = Field(default=None, description="Solo la contratrabe la elige (CT1-15x25…); los demás tipos usan el elemento de su tipo.")
+    aparente: bool = Field(default=False, description="Solo la cadena de desplante: aparente = BAP-03010 en vez de BAP-01100.")
+    espacio_id: UUID | None = Field(default=None, description="El espacio donde se mide el tramo; sin él, el que ya tenía o el del polígono de la losa de cimentación.")
 
 
 class TipoDeTramoRespuesta(BaseModel):
     trazo_id: UUID
     tipo: TipoDeCimentacionRespuesta
     elemento_clave: str | None
+    aparente: bool = False
+    espacio_id: UUID | None = None
+    zona_id: UUID | None = None
     concepto: ConceptoDelTipo | None
+    avisos: list[str] = Field(default_factory=list)
 
 
 def _concepto(c: dict[str, Any] | None) -> ConceptoDelTipo | None:
@@ -105,10 +143,10 @@ async def ver_cimentacion(plano_id: UUID, caso_uso: GestionarCimentacionDeRedDep
     responses={**_NO_ENCONTRADO, **_NO_ES_CIMENTACION, **_SOLO_CONTROL},
 )
 async def copiar_planta_baja(plano_id: UUID, peticion: CopiarRedPeticion, ctx: ContextoActual, caso_uso: GestionarCimentacionDeRedDep) -> CopiaDeRedRespuesta:
-    """Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como cimiento de mampostería, con el grosor del muro). Solo con la
-    hoja de cimentación vacía. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra."""
+    """Copia nodos y tramos de la hoja de planta baja a la de cimentación (misma geometría en metros; cada tramo nace como contratrabe CT1-15x25, con su ancho como grosor, y su elemento
+    escribe su cantidad). Solo con la hoja de cimentación vacía y con su losa dibujada. Después cada red se edita por separado: mover un nodo de una no mueve el de la otra."""
     r = await caso_uso.copiar_de_planta_baja(
-        plano_id, peticion.version_plano, origen_plano_id=peticion.origen_plano_id, origen_version=peticion.origen_version, usuario_id=ctx.usuario_id
+        plano_id, peticion.version_plano, origen_plano_id=peticion.origen_plano_id, origen_version=peticion.origen_version, usuario_id=ctx.usuario_id, espacio_id=peticion.espacio_id
     )
     return CopiaDeRedRespuesta(**r)
 
@@ -121,8 +159,10 @@ async def copiar_planta_baja(plano_id: UUID, peticion: CopiarRedPeticion, ctx: C
     responses={**_NO_ENCONTRADO, **_NO_ES_CIMENTACION, **_SOLO_CONTROL},
 )
 async def fijar_tipo(trazo_id: UUID, peticion: TipoDeTramoPeticion, ctx: ContextoActual, caso_uso: GestionarCimentacionDeRedDep) -> TipoDeTramoRespuesta:
-    """El tipo dice de qué elemento sale el concepto del tramo. No escribe cantidades: las escribe la función de aportes desde los elementos que cuelgan del trazo."""
-    r = await caso_uso.fijar_tipo(trazo_id, peticion.tipo, peticion.elemento_clave, usuario_id=ctx.usuario_id)
+    """El tipo dice de qué elemento sale el concepto del tramo. **Tipar crea el elemento** sobre el trazo del tramo (reemplaza el anterior) y su cantidad la escribe la función de aportes
+    en la misma transacción: una contratrabe es un elemento de la matriz de la losa con pago propio; cimiento, zapata corrida y muro de concreto, su elemento de zona; la cadena de
+    desplante se toma del tramo (BAP-01100 o, aparente, BAP-03010). Requiere la losa de cimentación dibujada; sin espacio el elemento no escribe (el aviso lo dice)."""
+    r = await caso_uso.fijar_tipo(trazo_id, peticion.tipo, peticion.elemento_clave, usuario_id=ctx.usuario_id, aparente=peticion.aparente, espacio_id=peticion.espacio_id)
     return TipoDeTramoRespuesta(**{**r, "concepto": _concepto(r["concepto"])})
 
 

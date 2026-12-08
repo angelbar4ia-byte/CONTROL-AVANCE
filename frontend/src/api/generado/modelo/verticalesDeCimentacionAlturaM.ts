@@ -7,6 +7,6 @@
  */
 
 /**
- * De la cota de desplante a la corona por omisión (el arranque de la cadena de desplante bajo el piso de planta baja).
+ * Del desplante a la corona por omisión de un muro de cimentación: con losa de cimentación, su lecho inferior; sin ella, el arranque de la cadena de desplante bajo el piso de planta baja.
  */
 export type VerticalesDeCimentacionAlturaM = number | null;
