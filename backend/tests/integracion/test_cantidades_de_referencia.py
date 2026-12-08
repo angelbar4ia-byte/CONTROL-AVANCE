@@ -866,6 +866,8 @@ async def test_carpinteria_y_cancelaria(control: httpx.AsyncClient, escenario: E
             await c.execute(
                 text("update actividad set nivel_id = (select nivel_id from nivel_de_obra where id = :n) where id in (:a, :b)"), {"n": nivel, "a": a["CP-DOMO"], "b": a["CP-DOMO-SUB"]}
             )
+            # La clave del nivel nace al azar en cada corrida: se fija para que la referencia sea estable.
+            await c.execute(text("update nivel set clave = 'NIV-AZOTEA' where id = (select nivel_id from nivel_de_obra where id = :n)"), {"n": nivel})
     finally:
         await motor.dispose()
     r = await control.post(f"{API}/planos/{azotea}/domos", json={"x": 5, "y": 5})
