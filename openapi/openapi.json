@@ -20111,6 +20111,314 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/origenes-de-instalacion": {
+      "get": {
+        "tags": [
+          "instalaciones-autotrazadas"
+        ],
+        "summary": "Los orígenes de instalación de una hoja: el punto de donde parte el recorrido de cada servicio",
+        "operationId": "origenes_de_la_hoja_api_v1_planos__plano_id__origenes_de_instalacion_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrigenDeInstalacion"
+                  },
+                  "title": "Response Origenes De La Hoja Api V1 Planos  Plano Id  Origenes De Instalacion Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "instalaciones-autotrazadas"
+        ],
+        "summary": "Marcar el origen de un servicio en la hoja (solo Control de obra); los recorridos de ese servicio se rehacen hacia el origen más cercano. No se cobra",
+        "operationId": "marcar_origen_api_v1_planos__plano_id__origenes_de_instalacion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrigenDeInstalacionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrigenDeInstalacion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El origen, el recorrido o el punto no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "El punto no es de esa hoja, no es un punto, ya mide otra cosa, o la línea no tiene al menos dos vértices con largo."
+          }
+        }
+      }
+    },
+    "/api/v1/origenes-de-instalacion/{origen_id}": {
+      "put": {
+        "tags": [
+          "instalaciones-autotrazadas"
+        ],
+        "summary": "Cambiar el servicio o el nombre de un origen (solo Control de obra); los recorridos se rehacen",
+        "operationId": "cambiar_origen_api_v1_origenes_de_instalacion__origen_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origen_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Origen Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDeOrigenDeInstalacion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrigenDeInstalacion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El origen, el recorrido o el punto no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "El punto no es de esa hoja, no es un punto, ya mide otra cosa, o la línea no tiene al menos dos vértices con largo."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "instalaciones-autotrazadas"
+        ],
+        "summary": "Quitar un origen (solo Control de obra); los recorridos automáticos de su servicio buscan otro origen o se quitan",
+        "operationId": "quitar_origen_api_v1_origenes_de_instalacion__origen_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "origen_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Origen Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "El origen, el recorrido o el punto no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recorridos-de-instalacion/{recorrido_id}/volver-a-trazar": {
+      "post": {
+        "tags": [
+          "instalaciones-autotrazadas"
+        ],
+        "summary": "Volver a trazar el recorrido desde su salida hacia el origen más cercano (aunque esté ajustado a mano); `horizontal_primero` mueve el codo (solo Control de obra)",
+        "operationId": "volver_a_trazar_api_v1_recorridos_de_instalacion__recorrido_id__volver_a_trazar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recorrido_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recorrido Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VolverATrazarPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecorridoAutotrazado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El origen, el recorrido o el punto no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "El punto no es de esa hoja, no es un punto, ya mide otra cosa, o la línea no tiene al menos dos vértices con largo."
+          }
+        }
+      }
+    },
+    "/api/v1/recorridos-de-instalacion/{recorrido_id}/vertices": {
+      "put": {
+        "tags": [
+          "instalaciones-autotrazadas"
+        ],
+        "summary": "Ajustar a mano la línea de un recorrido (sus vértices en coordenadas del plano): pasa a `manual` y nadie la rehace hasta «volver a trazar» (solo Control de obra)",
+        "operationId": "ajustar_a_mano_api_v1_recorridos_de_instalacion__recorrido_id__vertices_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "recorrido_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recorrido Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerticesPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecorridoAutotrazado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El origen, el recorrido o el punto no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "El punto no es de esa hoja, no es un punto, ya mide otra cosa, o la línea no tiene al menos dos vértices con largo."
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}": {
       "get": {
         "tags": [
@@ -34364,6 +34672,32 @@
         ],
         "title": "ArranqueRespuesta"
       },
+      "ArtefactoDeLaSalida": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "partes": {
+            "items": {
+              "$ref": "#/components/schemas/ParteDelArtefacto"
+            },
+            "type": "array",
+            "title": "Partes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "partes"
+        ],
+        "title": "ArtefactoDeLaSalida"
+      },
       "AsignacionCreada": {
         "properties": {
           "id": {
@@ -34743,6 +35077,36 @@
           "versiones"
         ],
         "title": "AutorizacionDelElemento"
+      },
+      "AutotrazoDeLaSalida": {
+        "properties": {
+          "recorridos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Recorridos",
+            "description": "Los recorridos que la salida trae (ya trazados): ducto y cableado en la eléctrica; uno en las demás."
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso",
+            "description": "Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "recorridos"
+        ],
+        "title": "AutotrazoDeLaSalida"
       },
       "AvanceRespuesta": {
         "properties": {
@@ -38929,6 +39293,41 @@
           "despues"
         ],
         "title": "CambioDeLaPropuesta"
+      },
+      "CambioDeOrigenDeInstalacion": {
+        "properties": {
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "electrica",
+                  "hidraulica",
+                  "sanitaria",
+                  "gas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "title": "CambioDeOrigenDeInstalacion"
       },
       "CambioDePlantillaRespuesta": {
         "properties": {
@@ -62053,6 +62452,17 @@
             },
             "type": "array",
             "title": "Pendientes"
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtefactoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo la salida: sus partes como elementos de un concepto (3.3)."
           }
         },
         "type": "object",
@@ -62278,6 +62688,17 @@
             },
             "type": "array",
             "title": "Pendientes"
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtefactoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo la salida: sus partes como elementos de un concepto (3.3)."
           }
         },
         "type": "object",
@@ -62385,6 +62806,26 @@
             },
             "type": "array",
             "title": "Salidas Conectadas"
+          },
+          "trazado": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "title": "Trazado",
+            "description": "`auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca."
+          },
+          "autotrazo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutotrazoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué."
           }
         },
         "type": "object",
@@ -62400,7 +62841,8 @@
           "diametro",
           "subida_m",
           "espacio_id",
-          "salidas_conectadas"
+          "salidas_conectadas",
+          "trazado"
         ],
         "title": "InstalacionDeGasDeLaZona"
       },
@@ -62594,6 +63036,12 @@
             ],
             "title": "Espacio Id",
             "description": "El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          },
+          "autotrazar": {
+            "type": "boolean",
+            "title": "Autotrazar",
+            "description": "Solo la salida: `true` (por omisión) traza su recorrido hacia el origen más cercano de su servicio en la hoja; `false` la deja sin recorrido.",
+            "default": true
           }
         },
         "type": "object",
@@ -62705,6 +63153,26 @@
             },
             "type": "array",
             "title": "Salidas Conectadas"
+          },
+          "trazado": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "title": "Trazado",
+            "description": "`auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca."
+          },
+          "autotrazo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutotrazoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué."
           }
         },
         "type": "object",
@@ -62721,7 +63189,8 @@
           "servicio_de_agua",
           "subida_m",
           "espacio_id",
-          "salidas_conectadas"
+          "salidas_conectadas",
+          "trazado"
         ],
         "title": "InstalacionDeLaZona"
       },
@@ -62935,6 +63404,12 @@
             ],
             "title": "Espacio Id",
             "description": "El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          },
+          "autotrazar": {
+            "type": "boolean",
+            "title": "Autotrazar",
+            "description": "Solo la salida: `true` (por omisión) traza su recorrido hacia el origen más cercano de su servicio en la hoja; `false` la deja sin recorrido.",
+            "default": true
           }
         },
         "type": "object",
@@ -63190,6 +63665,17 @@
             },
             "type": "array",
             "title": "Pendientes"
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtefactoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo la salida: sus partes como elementos de un concepto (3.3)."
           }
         },
         "type": "object",
@@ -63346,6 +63832,26 @@
             },
             "type": "array",
             "title": "Salidas Conectadas"
+          },
+          "trazado": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "title": "Trazado",
+            "description": "`auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca."
+          },
+          "autotrazo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutotrazoDeLaSalida"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué."
           }
         },
         "type": "object",
@@ -63366,7 +63872,8 @@
           "conductores",
           "subida_m",
           "espacio_id",
-          "salidas_conectadas"
+          "salidas_conectadas",
+          "trazado"
         ],
         "title": "InstalacionElectricaDeLaZona"
       },
@@ -63634,6 +64141,12 @@
             ],
             "title": "Espacio Id",
             "description": "El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida)."
+          },
+          "autotrazar": {
+            "type": "boolean",
+            "title": "Autotrazar",
+            "description": "Solo la salida: `true` (por omisión) traza su recorrido hacia el origen más cercano de su servicio en la hoja; `false` la deja sin recorrido.",
+            "default": true
           }
         },
         "type": "object",
@@ -70815,6 +71328,80 @@
         "title": "OrigenCantidadEnsamble",
         "description": "De dónde sale la cantidad de un renglón de ensamble (skill §2).\n\"Heredar es mejor que capturar\": heredada, el ensamble se entera si el\nvolumen de origen cambia; manual se desincroniza en silencio."
       },
+      "OrigenDeInstalacion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "servicio": {
+            "type": "string",
+            "enum": [
+              "electrica",
+              "hidraulica",
+              "sanitaria",
+              "gas"
+            ],
+            "title": "Servicio"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plano_id",
+          "servicio",
+          "trazo_id",
+          "nombre"
+        ],
+        "title": "OrigenDeInstalacion"
+      },
+      "OrigenDeInstalacionPeticion": {
+        "properties": {
+          "servicio": {
+            "type": "string",
+            "enum": [
+              "electrica",
+              "hidraulica",
+              "sanitaria",
+              "gas"
+            ],
+            "title": "Servicio"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id",
+            "description": "Un punto de la misma hoja que no mida otra cosa: el tablero, el medidor, el tinaco, la caja de registro o el tanque."
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Nombre",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "servicio",
+          "trazo_id"
+        ],
+        "title": "OrigenDeInstalacionPeticion"
+      },
       "OrigenDeLasCotas": {
         "properties": {
           "arranque": {
@@ -72499,6 +73086,74 @@
           "detalle"
         ],
         "title": "ParteDelArmado"
+      },
+      "ParteDelArtefacto": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "title": "Parte",
+            "description": "`salida`, `ranura`, `cableado`, `mecanismo`, `mueble`…"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave",
+            "description": "`SAL-ELE.ranura`: el elemento de un concepto que forma esta parte del artefacto (clave de presentación; no se persiste)."
+          },
+          "incluida": {
+            "type": "boolean",
+            "title": "Incluida",
+            "description": "`false` si esta parte no va en esta salida (sin ranura, sin cableado…)."
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "nombre",
+          "elemento_clave",
+          "incluida",
+          "concepto",
+          "cantidad",
+          "unidad"
+        ],
+        "title": "ParteDelArtefacto"
       },
       "ParteDelReparto": {
         "properties": {
@@ -77775,6 +78430,55 @@
           "caras"
         ],
         "title": "RecintosRespuesta"
+      },
+      "RecorridoAutotrazado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "zona_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Zona Id"
+          },
+          "elemento_clave": {
+            "type": "string",
+            "title": "Elemento Clave"
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "trazado": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "title": "Trazado"
+          },
+          "salidas_conectadas": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Salidas Conectadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "zona_id",
+          "elemento_clave",
+          "trazo_id",
+          "trazado",
+          "salidas_conectadas"
+        ],
+        "title": "RecorridoAutotrazado"
       },
       "RedDeMurosRespuesta": {
         "properties": {
@@ -88520,6 +89224,34 @@
         ],
         "title": "VerticalesDeCimentacion"
       },
+      "VerticesPeticion": {
+        "properties": {
+          "vertices": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Vertices",
+            "description": "Los vértices de la línea en coordenadas del plano; la deja a mano y nadie la rehace hasta «volver a trazar»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vertices"
+        ],
+        "title": "VerticesPeticion"
+      },
       "VistaDeLaSemilla": {
         "properties": {
           "elementos": {
@@ -88719,6 +89451,24 @@
           "efecto"
         ],
         "title": "VolverAHeredarRespuesta"
+      },
+      "VolverATrazarPeticion": {
+        "properties": {
+          "horizontal_primero": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizontal Primero",
+            "description": "Del codo: `true` sale en horizontal, `false` en vertical; sin él conserva el que ya tenía."
+          }
+        },
+        "type": "object",
+        "title": "VolverATrazarPeticion"
       },
       "ZapataCorridaCalculada": {
         "properties": {

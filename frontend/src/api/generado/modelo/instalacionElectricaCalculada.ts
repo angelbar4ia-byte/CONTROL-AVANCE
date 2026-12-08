@@ -29,6 +29,7 @@ import type { GrupoDeLaInstalacionElectricaPorEspacio } from "./grupoDeLaInstala
 import type { ManoDeObraDeLaInstalacion } from "./manoDeObraDeLaInstalacion";
 import type { NoIncluyeDeLaInstalacion } from "./noIncluyeDeLaInstalacion";
 import type { PendienteDeLaLosa } from "./pendienteDeLaLosa";
+import type { InstalacionElectricaCalculadaArtefacto } from "./instalacionElectricaCalculadaArtefacto";
 
 export interface InstalacionElectricaCalculada {
   clave: string;
@@ -65,4 +66,6 @@ export interface InstalacionElectricaCalculada {
   no_incluye: NoIncluyeDeLaInstalacion[];
   advertencias: string[];
   pendientes: PendienteDeLaLosa[];
+  /** Solo la salida: sus partes como elementos de un concepto (3.3). */
+  artefacto?: InstalacionElectricaCalculadaArtefacto;
 }

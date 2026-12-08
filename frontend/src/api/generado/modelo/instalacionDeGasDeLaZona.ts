@@ -10,6 +10,8 @@ import type { InstalacionDeGasDeLaZonaAparato } from "./instalacionDeGasDeLaZona
 import type { InstalacionDeGasDeLaZonaVariante } from "./instalacionDeGasDeLaZonaVariante";
 import type { InstalacionDeGasDeLaZonaDiametro } from "./instalacionDeGasDeLaZonaDiametro";
 import type { InstalacionDeGasDeLaZonaEspacioId } from "./instalacionDeGasDeLaZonaEspacioId";
+import type { InstalacionDeGasDeLaZonaTrazado } from "./instalacionDeGasDeLaZonaTrazado";
+import type { InstalacionDeGasDeLaZonaAutotrazo } from "./instalacionDeGasDeLaZonaAutotrazo";
 
 export interface InstalacionDeGasDeLaZona {
   id: string;
@@ -24,4 +26,8 @@ export interface InstalacionDeGasDeLaZona {
   subida_m: number;
   espacio_id: InstalacionDeGasDeLaZonaEspacioId;
   salidas_conectadas: string[];
+  /** `auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca. */
+  trazado: InstalacionDeGasDeLaZonaTrazado;
+  /** Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué. */
+  autotrazo?: InstalacionDeGasDeLaZonaAutotrazo;
 }
