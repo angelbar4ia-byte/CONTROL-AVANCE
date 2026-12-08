@@ -29,11 +29,11 @@ insert into obra (id, org_id, cluster_id, clave, residente_id, es_urba) values
 insert into plano (id, org_id, obra_id, nombre, archivo_url) values
   ('a7000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'P', 'r2://p');
 -- Un tramo de la red (a8…01) y un muro suelto (a8…02).
-insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geometria, grosor_m) values
+insert into trazo (id, org_id, plano_id, version_plano, fuente, autor_id, geometria, grosor_m, alineacion) values
   ('a8000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
-   'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 0, 4 0)', 0), 0.15),
+   'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 0, 4 0)', 0), 0.15, 'centro'),
   ('a8000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, 'pdf',
-   'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 5, 4 5)', 0), 0.15);
+   'aaaaaaaa-0000-0000-0000-000000000001', ST_GeomFromText('LINESTRING(0 5, 4 5)', 0), 0.15, 'centro');
 insert into muro_nodo (id, org_id, plano_id, version_plano, geometria) values
   ('b1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, ST_GeomFromText('POINT(0 0)', 0)),
   ('b1000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'a7000000-0000-0000-0000-000000000001', 1, ST_GeomFromText('POINT(4 0)', 0));
