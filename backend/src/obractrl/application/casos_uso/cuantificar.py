@@ -2734,10 +2734,13 @@ class TransformarTrazos:
         uow: UnidadDeTrabajo,
         tomas: Any | None = None,
         red: Any | None = None,
+        autotrazo: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
         self._uow = uow
+        # Mover o girar la salida o el origen de una instalación acomoda sus recorridos autotrazados (fase 3.3); mover un recorrido automático lo pasa a manual.
+        self._autotrazo = autotrazo
         # Mover o girar un muro con plantilla puede cambiar su zona de losa o su espacio: se rehacen las tomas de la obra (F3).
         self._tomas = tomas
         # Los tramos de la red se mueven por sus nodos (fase 2.1).
@@ -2785,6 +2788,8 @@ class TransformarTrazos:
                 resultado.append(TrazoTransformado(trazo_id=trazo_id, pivote=pivote))
                 if self._tomas is not None:
                     await self._tomas.del_trazo_si_aplica(trazo_id)
+                if self._autotrazo is not None:
+                    await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id)
             await self._uow.commit()
         return resultado
 

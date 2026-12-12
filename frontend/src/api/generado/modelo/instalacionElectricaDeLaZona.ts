@@ -14,6 +14,8 @@ import type { InstalacionElectricaDeLaZonaDiametro } from "./instalacionElectric
 import type { InstalacionElectricaDeLaZonaCalibre } from "./instalacionElectricaDeLaZonaCalibre";
 import type { InstalacionElectricaDeLaZonaConductores } from "./instalacionElectricaDeLaZonaConductores";
 import type { InstalacionElectricaDeLaZonaEspacioId } from "./instalacionElectricaDeLaZonaEspacioId";
+import type { InstalacionElectricaDeLaZonaTrazado } from "./instalacionElectricaDeLaZonaTrazado";
+import type { InstalacionElectricaDeLaZonaAutotrazo } from "./instalacionElectricaDeLaZonaAutotrazo";
 
 export interface InstalacionElectricaDeLaZona {
   id: string;
@@ -33,4 +35,8 @@ export interface InstalacionElectricaDeLaZona {
   subida_m: number;
   espacio_id: InstalacionElectricaDeLaZonaEspacioId;
   salidas_conectadas: string[];
+  /** `auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca. */
+  trazado: InstalacionElectricaDeLaZonaTrazado;
+  /** Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué. */
+  autotrazo?: InstalacionElectricaDeLaZonaAutotrazo;
 }

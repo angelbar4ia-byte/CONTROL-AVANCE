@@ -24,6 +24,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+from obractrl.domain.cuantificacion.artefactos_de_instalacion import armar_artefacto
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
@@ -340,7 +341,7 @@ def _concepto_de_parte(parte: str, clave: str, nota: str, toma: list[str]) -> di
     return {"parte": parte, "elemento_clave": None, "ref": None, "concepto": _ficha(clave), "toma": toma, "cantidad": 1.0, "unidad": c["unidad"], "nota": nota}
 
 
-def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
+def _calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
     """La salida de un aparato: los conceptos del catálogo que toma (salida, ranura, mueble), cada uno con su cantidad de 1, y el tubo que ya incluye."""
     p = normalizar_salida(i.elemento_clave, aparato=i.aparato, variante=i.variante, con_ranura=i.con_ranura, con_mueble=i.con_mueble)
     servicio = servicio_de(i.elemento_clave)
@@ -431,6 +432,13 @@ class EntradaDeRecorrido:
     subida_m: float | None = None
     conectadas: tuple[Conectada, ...] = ()
     espacio_id: str | None = None
+
+
+def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
+    """El cálculo de la salida más su **artefacto** (3.3): las partes de la salida, cada una un elemento de un concepto, para mostrarlas."""
+    r = _calcular_salida(i)
+    r["artefacto"] = armar_artefacto(i.elemento_clave, r["conceptos"])
+    return r
 
 
 def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:

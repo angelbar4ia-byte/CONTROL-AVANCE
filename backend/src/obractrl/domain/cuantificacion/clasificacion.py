@@ -3,14 +3,14 @@
 Es un **registro de solo lectura**: no cambia ningún cálculo ni ningún contrato. Dice, para cada familia que existe hoy en el código:
 
 - **elemento**: un subensamble que toma 1 o 2 conceptos y ES su concepto (castillo, cadena, trabe, relleno, escalera…);
-- **artefacto**: un ensamble de varios elementos (la plantilla de muro; y, cuando se conviertan en la fase 3.3, las salidas de instalaciones);
+- **artefacto**: un ensamble de varios elementos (la plantilla de muro y las salidas de instalaciones, que desde la fase 3.3 listan sus partes, cada una un elemento de un concepto);
 - **especial**: un solo concepto que trae varias cosas adentro (la losa EJ-800 y la zapata corrida EJ-860).
 
-Las salidas de instalaciones hoy son un elemento que toma 3 o 4 conceptos (salida, ranura, cableado o mueble, mecanismo): están clasificadas
-como **artefacto pendiente** (`pendiente="3.3"`) y es la única excepción permitida al tope de 2 conceptos por elemento.
+Las salidas de instalaciones (3 o 4 conceptos: salida, ranura, cableado o mueble, mecanismo) son **artefactos** desde la fase 3.3: cada parte es un elemento de un concepto
+(`domain/cuantificacion/artefactos_de_instalacion.py`) y la familia declara sus `partes`. Ya no hay excepciones al tope de 2 conceptos por elemento.
 
 La **prueba guardia** (`tests/domain/test_clasificacion.py`) falla si aparece una familia nueva en la biblioteca de elementos o en los
-demás registros sin entrar aquí, o si un elemento declara o produce más de 2 conceptos sin estar marcado pendiente con su fase.
+demás registros sin entrar aquí, si un elemento declara o produce más de 2 conceptos, o si un artefacto de instalación produce más conceptos que partes declara.
 Función pura, sin base de datos.
 """
 
@@ -61,8 +61,8 @@ class Familia:
     categorias: tuple[str, ...] = ()
     tipos_parametricos: tuple[str, ...] = ()
     tipos_de_muro: tuple[str, ...] = ()
-    pendiente: str | None = None
-    """Fase del plan en que deja de ser lo que es hoy (p. ej. «3.3»). Solo para lo que hoy rebasa el tope de su clase."""
+    partes: tuple[str, ...] = ()
+    """Solo de los artefactos de instalación: las partes de la salida, cada una un elemento de un concepto (`artefactos_de_instalacion`)."""
 
 
 _EST = "estructura_de_catalogo"
@@ -162,27 +162,27 @@ FAMILIAS: tuple[Familia, ...] = (
     ),
     Familia(
         "salida_hidraulica", "Salida hidráulica (SAL-HID)", ARTEFACTO, 3, "ambos",
-        "Salida, ranura y mueble. Hoy es un elemento de 3 conceptos; se convierte en artefacto en la fase 3.3.",
-        tablas=("instalacion_hidrosanitaria_zona", "instalacion_hidrosanitaria_conexion"), modulos=("instalacion_hidrosanitaria",),
-        biblioteca=(("instalacion_hidraulica", "salida_hidraulica"),), pendiente="3.3",
+        "Salida, ranura y mueble. Artefacto de 3 elementos de un concepto cada uno (fase 3.3).",
+        tablas=("instalacion_hidrosanitaria_zona", "instalacion_hidrosanitaria_conexion"), modulos=("instalacion_hidrosanitaria", "artefactos_de_instalacion"),
+        biblioteca=(("instalacion_hidraulica", "salida_hidraulica"),), partes=("salida", "ranura", "mueble"),
     ),
     Familia(
         "salida_sanitaria", "Salida sanitaria (SAL-SAN)", ARTEFACTO, 3, "ambos",
-        "Salida, ranura y mueble. Hoy es un elemento de 3 conceptos; se convierte en artefacto en la fase 3.3.",
-        tablas=("instalacion_hidrosanitaria_zona", "instalacion_hidrosanitaria_conexion"), modulos=("instalacion_hidrosanitaria",),
-        biblioteca=(("instalacion_sanitaria", "salida_sanitaria"),), pendiente="3.3",
+        "Salida, ranura y mueble. Artefacto de 3 elementos de un concepto cada uno (fase 3.3).",
+        tablas=("instalacion_hidrosanitaria_zona", "instalacion_hidrosanitaria_conexion"), modulos=("instalacion_hidrosanitaria", "artefactos_de_instalacion"),
+        biblioteca=(("instalacion_sanitaria", "salida_sanitaria"),), partes=("salida", "ranura", "mueble"),
     ),
     Familia(
         "salida_gas", "Salida de gas (SAL-GAS)", ARTEFACTO, 3, "ambos",
-        "Salida, ranura y equipo. Hoy es un elemento de 3 conceptos; se convierte en artefacto en la fase 3.3.",
-        tablas=("instalacion_gas_zona", "instalacion_gas_conexion"), modulos=("instalacion_gas",),
-        biblioteca=(("instalacion_gas", "salida_gas"),), pendiente="3.3",
+        "Salida, ranura y equipo. Artefacto de 3 elementos de un concepto cada uno (fase 3.3).",
+        tablas=("instalacion_gas_zona", "instalacion_gas_conexion"), modulos=("instalacion_gas", "artefactos_de_instalacion"),
+        biblioteca=(("instalacion_gas", "salida_gas"),), partes=("salida", "ranura", "mueble"),
     ),
     Familia(
         "salida_electrica", "Salida eléctrica (SAL-ELE)", ARTEFACTO, 4, "ambos",
-        "Salida con ducto, ranura, cableado y mecanismo. Hoy es un elemento de 4 conceptos; se convierte en artefacto en la fase 3.3.",
-        tablas=("instalacion_electrica_zona", "instalacion_electrica_conexion"), modulos=("instalacion_electrica",),
-        biblioteca=(("instalacion_electrica", "salida_electrica"),), pendiente="3.3",
+        "Salida con ducto, ranura, cableado y mecanismo. Artefacto de 4 elementos de un concepto cada uno (fase 3.3).",
+        tablas=("instalacion_electrica_zona", "instalacion_electrica_conexion"), modulos=("instalacion_electrica", "artefactos_de_instalacion"),
+        biblioteca=(("instalacion_electrica", "salida_electrica"),), partes=("salida", "ranura", "cableado", "mecanismo"),
     ),
     Familia(
         "recorrido_hidraulico", "Recorrido hidráulico (REC-HID)", ELEMENTO, 1, "ambos",

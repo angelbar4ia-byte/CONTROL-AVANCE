@@ -18,7 +18,11 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_zona
+from obractrl.domain.cuantificacion.aportes import (
+    Aporte,
+    aporte_de_zona,
+    resolucion_aporta,
+)
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["TomasDeLosas"]
@@ -44,6 +48,6 @@ class TomasDeLosas:
             for grupo in r["por_espacio"]:
                 for c in grupo["conceptos"]:
                     res = c["resolucion"]
-                    if res["cuenta"] and res["partida_id"] is not None and res["concepto_id"] is not None:
+                    if resolucion_aporta(res, zona.get("nivel_id")):
                         salida.append(aporte_de_zona(zona_id=UUID(str(zona["id"])), espacio_id=grupo.get("espacio_id"), resolucion=res, cantidad=c["cantidad"], unidad=c["unidad"], nivel_id=zona.get("nivel_id")))
         return salida

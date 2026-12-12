@@ -49,4 +49,6 @@ export interface InstalacionElectricaDeLaZonaPeticion {
   salidas_conectadas?: string[];
   /** El espacio donde está (0143); `null` = sin espacio (no se escribe en ninguna partida). */
   espacio_id?: InstalacionElectricaDeLaZonaPeticionEspacioId;
+  /** Solo la salida: `true` (por omisión) traza su recorrido hacia el origen más cercano de su servicio en la hoja; `false` la deja sin recorrido. */
+  autotrazar?: boolean;
 }

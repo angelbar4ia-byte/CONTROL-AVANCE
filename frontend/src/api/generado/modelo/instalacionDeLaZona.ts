@@ -11,6 +11,8 @@ import type { InstalacionDeLaZonaVariante } from "./instalacionDeLaZonaVariante"
 import type { InstalacionDeLaZonaDiametro } from "./instalacionDeLaZonaDiametro";
 import type { InstalacionDeLaZonaServicioDeAgua } from "./instalacionDeLaZonaServicioDeAgua";
 import type { InstalacionDeLaZonaEspacioId } from "./instalacionDeLaZonaEspacioId";
+import type { InstalacionDeLaZonaTrazado } from "./instalacionDeLaZonaTrazado";
+import type { InstalacionDeLaZonaAutotrazo } from "./instalacionDeLaZonaAutotrazo";
 
 export interface InstalacionDeLaZona {
   id: string;
@@ -26,4 +28,8 @@ export interface InstalacionDeLaZona {
   subida_m: number;
   espacio_id: InstalacionDeLaZonaEspacioId;
   salidas_conectadas: string[];
+  /** `auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca. */
+  trazado: InstalacionDeLaZonaTrazado;
+  /** Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué. */
+  autotrazo?: InstalacionDeLaZonaAutotrazo;
 }

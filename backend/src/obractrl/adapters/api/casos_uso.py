@@ -114,6 +114,9 @@ from obractrl.adapters.repos.niveles_de_obra_sql import RepositorioNivelesDeObra
 from obractrl.adapters.repos.niveles_etapas_sql import RepositorioNivelesEtapasSQL
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.organizacion_sql import RepositorioOrganizacionSQL
+from obractrl.adapters.repos.origenes_de_instalacion_sql import (
+    RepositorioOrigenesDeInstalacionSQL,
+)
 from obractrl.adapters.repos.parametrico_sql import RepositorioParametricoSQL
 from obractrl.adapters.repos.partes_sql import RepositorioPartesSQL
 from obractrl.adapters.repos.planeacion_sql import RepositorioPlaneacionSQL
@@ -173,6 +176,10 @@ from obractrl.application.casos_uso.arbol import ArmarArbol
 from obractrl.application.casos_uso.arbol_de_obra import ArbolDeObra
 from obractrl.application.casos_uso.autorizacion_de_elementos import (
     AutorizarElementos,
+)
+from obractrl.application.casos_uso.autotrazo_de_instalaciones import (
+    AutotrazoDeInstalaciones,
+    GestionarOrigenesDeInstalacion,
 )
 from obractrl.application.casos_uso.calcular_cpu import (
     ExplotarConcepto,
@@ -524,6 +531,7 @@ __all__ = [
     "AsignarFrenteDeObraDep",
     "AutorizarCierreDep",
     "AutorizarElementosDep",
+    "AutotrazoDeInstalacionesDep",
     "CalibrarEscalaDePlanoDep",
     "CambiarEstadoDePartesDep",
     "CambioDeUnidadDep",
@@ -625,6 +633,7 @@ __all__ = [
     "GestionarMurosDeConcretoDep",
     "GestionarNivelesDeObraDep",
     "GestionarNumeroDeNivelDep",
+    "GestionarOrigenesDeInstalacionDep",
     "GestionarPlantillasDeMuroDep",
     "GestionarPropuestasDeBastonDep",
     "GestionarPropuestasDeEscaleraDep",
@@ -1150,6 +1159,7 @@ def obtener_transformar_trazos(sesion: SesionRLS, ctx: ContextoActual) -> Transf
         uow=UnidadDeTrabajoSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         red=_red_de_muros(sesion, ctx),
+        autotrazo=_autotrazo_de_instalaciones(sesion),
     )
 
 
@@ -1484,6 +1494,7 @@ def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: Sincro
         uow=UnidadDeTrabajoSQL(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
+        origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
     )
 
 
@@ -1501,6 +1512,7 @@ def _instalacion_electrica_de_zona(sesion: SesionRLS, sincronizador: Sincronizar
         uow=UnidadDeTrabajoSQL(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
+        origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
     )
 
 
@@ -1528,7 +1540,25 @@ def _instalacion_de_gas_de_zona(sesion: SesionRLS, sincronizador: SincronizarTom
         uow=UnidadDeTrabajoSQL(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
+        origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
     )
+
+
+def _autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalaciones:
+    """El autotrazo de los recorridos (0175): reparte entre los gestores de cada instalación y oye cuando se mueve un trazo. Las tomas de la obra las rehace él mismo."""
+    return AutotrazoDeInstalaciones(
+        gestores=[_instalacion_electrica_de_zona(sesion), _instalacion_hidrosanitaria_de_zona(sesion), _instalacion_de_gas_de_zona(sesion)],
+        origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
+        sincronizador=_sincronizador_de_tomas(sesion),
+    )
+
+
+def obtener_autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalaciones:
+    return _autotrazo_de_instalaciones(sesion)
+
+
+def obtener_gestionar_origenes_de_instalacion(sesion: SesionRLS) -> GestionarOrigenesDeInstalacion:
+    return GestionarOrigenesDeInstalacion(origenes=RepositorioOrigenesDeInstalacionSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), autotrazo=_autotrazo_de_instalaciones(sesion))
 
 
 def obtener_gestionar_instalaciones_de_gas(sesion: SesionRLS) -> GestionarInstalacionesDeGas:
@@ -1998,6 +2028,8 @@ GestionarPropuestasDeInstalacionElectricaDep = Annotated[
     GestionarPropuestasDeInstalacionElectrica, Depends(obtener_gestionar_propuestas_de_instalacion_electrica)
 ]
 GestionarInstalacionesDeGasDep = Annotated[GestionarInstalacionesDeGas, Depends(obtener_gestionar_instalaciones_de_gas)]
+AutotrazoDeInstalacionesDep = Annotated[AutotrazoDeInstalaciones, Depends(obtener_autotrazo_de_instalaciones)]
+GestionarOrigenesDeInstalacionDep = Annotated[GestionarOrigenesDeInstalacion, Depends(obtener_gestionar_origenes_de_instalacion)]
 GestionarPropuestasDeInstalacionDeGasDep = Annotated[
     GestionarPropuestasDeInstalacionDeGas, Depends(obtener_gestionar_propuestas_de_instalacion_de_gas)
 ]
