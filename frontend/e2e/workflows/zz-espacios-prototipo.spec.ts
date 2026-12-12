@@ -53,7 +53,7 @@ test.describe('Cuantificador · espacios por prototipo', () => {
       await page.setViewportSize({ width: 1280, height: 1000 });
       await entrarComo(page, 'control');
       await page.goto(`/cuantificador?obra=${A.obra.id}&plano=${A.plano.id}&actividad=${A.actividad.id}`);
-      await page.getByRole('tab', { name: /Trazos/ }).click();
+      await page.getByRole('tab', { name: /^Espacios/ }).click();
       const panel = page.getByTestId('herencia-de-espacios');
       await expect(panel).toContainText('Espacios del prototipo CAS-ESP-E2E');
 
@@ -149,7 +149,7 @@ test.describe('Cuantificador · espacios por prototipo', () => {
       await page.setViewportSize({ width: 1280, height: 1000 });
       await entrarComo(page, 'costos');
       await page.goto(`/cuantificador?obra=${A.obra.id}&plano=${A.plano.id}&actividad=${A.actividad.id}`);
-      await page.getByRole('tab', { name: /Trazos/ }).click();
+      await page.getByRole('tab', { name: /^Espacios/ }).click();
       const panel = page.getByTestId('herencia-de-espacios');
       await expect(panel.locator(`[data-espacio="${nombre}"]`)).toContainText('Hereda del prototipo');
       await expect(panel).toContainText('Solo Control de obra lo decide.');

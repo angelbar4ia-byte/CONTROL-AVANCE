@@ -74,6 +74,13 @@ class CaraDeTramoRespuesta(BaseModel):
     espacio_der_id: UUID | None
 
 
+class RecintoDescartadoRespuesta(BaseModel):
+    firma: str
+    area_pano_m2: float
+    area_ejes_m2: float
+    centroide: Punto
+
+
 class RecintosRespuesta(BaseModel):
     plano_id: UUID
     version_plano: int
@@ -81,6 +88,7 @@ class RecintosRespuesta(BaseModel):
     recintos: list[RecintoRespuesta]
     abiertos: list[EspacioAbiertoRespuesta] = Field(description="Espacios confirmados cuyo recinto dejó de cerrarse: conservan nombre y ajustes y quedan por revisar.")
     caras: list[CaraDeTramoRespuesta]
+    descartados: list[RecintoDescartadoRespuesta] = Field(default_factory=list, description="Los recintos que la red cierra pero Control de obra descartó (no son un espacio): se pueden recuperar.")
 
 
 class ConfirmarRecintoPeticion(BaseModel):
@@ -89,6 +97,11 @@ class ConfirmarRecintoPeticion(BaseModel):
     nombre: str | None = Field(default=None, max_length=60, description="Sin nombre: el del texto del plano o el del tipo («Baño», «Baño 2»…).")
     tipo: str | None = Field(default=None, description="Sin tipo: el que dice el texto del plano, o «otro».")
     espacio_id: UUID | None = Field(default=None, description="Ligar el recinto a un espacio que ya existe sin contorno (p. ej. el del prototipo) en lugar de crear uno.")
+
+
+class RecintoPorFirmaPeticion(BaseModel):
+    version_plano: int = Field(default=1, ge=1)
+    firma: str = Field(min_length=1, max_length=40)
 
 
 class PuntoDivisoriaPeticion(BaseModel):
@@ -119,6 +132,10 @@ class DivisoriaRespuesta(BaseModel):
     y2: float
     nodo_ini_id: UUID | None
     nodo_fin_id: UUID | None
+    extremo_ini_suelto: bool = Field(
+        default=False, description="El extremo inicial perdió su nodo (se quitó el muro al que se enganchaba) y ya no toca ningún muro: la línea no cierra nada por ese lado."
+    )
+    extremo_fin_suelto: bool = Field(default=False, description="Lo mismo para el extremo final.")
 
 
 class ContornoPeticion(BaseModel):
@@ -188,6 +205,28 @@ async def confirmar_recinto(plano_id: UUID, peticion: ConfirmarRecintoPeticion, 
     return await caso_uso.confirmar(
         plano_id, peticion.version_plano, peticion.firma, rol=ctx.rol, autor_id=ctx.usuario_id, nombre=peticion.nombre, tipo=peticion.tipo, espacio_id=peticion.espacio_id
     )
+
+
+@router.post(
+    "/planos/{plano_id}/recintos/descartar",
+    response_model=RecintosRespuesta,
+    summary="Descartar la propuesta de un recinto que no es un espacio (ducto, cubo, patinillo): deja de salir",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    responses={**_NO_ENCONTRADO, **_INVALIDO, **_SOLO_CONTROL},
+)
+async def descartar_recinto(plano_id: UUID, peticion: RecintoPorFirmaPeticion, ctx: ContextoActual, caso_uso: GestionarRecintosDep) -> dict:
+    return await caso_uso.descartar(plano_id, peticion.version_plano, peticion.firma, rol=ctx.rol, autor_id=ctx.usuario_id)
+
+
+@router.post(
+    "/planos/{plano_id}/recintos/recuperar",
+    response_model=RecintosRespuesta,
+    summary="Recuperar un recinto descartado: vuelve a proponerse",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    responses={**_NO_ENCONTRADO, **_SOLO_CONTROL},
+)
+async def recuperar_recinto(plano_id: UUID, peticion: RecintoPorFirmaPeticion, ctx: ContextoActual, caso_uso: GestionarRecintosDep) -> dict:
+    return await caso_uso.recuperar(plano_id, peticion.version_plano, peticion.firma, rol=ctx.rol)
 
 
 @router.get(

@@ -49,7 +49,7 @@ test.describe('Cuantificador · recintos y línea divisoria', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('recintos-del-plano');
     const propuesto = panel.getByTestId('recinto-propuesto');
     await expect(propuesto).toHaveCount(1);
@@ -77,7 +77,7 @@ test.describe('Cuantificador · recintos y línea divisoria', () => {
     expect(despues.tramos).toHaveLength(tramosAntes);
     // La divisoria se trazó fuera de la pantalla: al recargar, el panel la lista.
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     await expect(page.getByTestId('recintos-del-plano').getByTestId('linea-divisoria')).toHaveCount(1);
     // El confirmado conserva el nombre en una de las dos mitades; la otra se propone.
     await expect.poll(async () => (await leer()).recintos.filter((r) => r.estado === 'propuesto').length).toBe(1);

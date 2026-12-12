@@ -8,6 +8,7 @@
 import type { RecintoRespuesta } from "./recintoRespuesta";
 import type { EspacioAbiertoRespuesta } from "./espacioAbiertoRespuesta";
 import type { CaraDeTramoRespuesta } from "./caraDeTramoRespuesta";
+import type { RecintoDescartadoRespuesta } from "./recintoDescartadoRespuesta";
 
 export interface RecintosRespuesta {
   plano_id: string;
@@ -17,4 +18,6 @@ export interface RecintosRespuesta {
   /** Espacios confirmados cuyo recinto dejó de cerrarse: conservan nombre y ajustes y quedan por revisar. */
   abiertos: EspacioAbiertoRespuesta[];
   caras: CaraDeTramoRespuesta[];
+  /** Los recintos que la red cierra pero Control de obra descartó (no son un espacio): se pueden recuperar. */
+  descartados?: RecintoDescartadoRespuesta[];
 }

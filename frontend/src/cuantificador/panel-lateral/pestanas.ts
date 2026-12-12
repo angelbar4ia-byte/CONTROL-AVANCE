@@ -1,7 +1,7 @@
 /**
  * Las pestañas del panel lateral del Cuantificador, como datos.
  *
- * Antes eran nueve `<button>` escritos a mano dentro de `Cuantificador.tsx`; ahora una tabla dice cuáles hay,
+ * Antes eran nueve `<button>` (hoy diez, en el orden del modelo: Planos, Árbol, Presupuesto, Trazos, Mediciones, Espacios, Elementos, Artefacto, Paramétrico y Trabajos) escritos a mano dentro de `Cuantificador.tsx`; ahora una tabla dice cuáles hay,
  * en qué orden, con qué etiqueta, quién las ve y qué contador llevan. Los ids (`pestana-*`, `panel-*`), los
  * roles y los textos no cambian: los E2E buscan las pestañas por nombre y por esos ids.
  */
@@ -11,6 +11,7 @@ export type Pestana =
   | 'planos'
   | 'mediciones'
   | 'trazos'
+  | 'espacios'
   | 'elementos'
   | 'trabajos'
   | 'arbol'
@@ -49,15 +50,16 @@ export interface DefinicionDePestana {
 
 /** En el orden en que se muestran. */
 export const PESTANAS: readonly DefinicionDePestana[] = [
-  { clave: 'presupuesto', etiqueta: 'Presupuesto', visible: () => true },
   { clave: 'planos', etiqueta: 'Planos', visible: () => true, contador: (c) => c.planos },
-  { clave: 'mediciones', etiqueta: 'Mediciones', visible: () => true, contador: (c) => c.mediciones },
-  { clave: 'trazos', etiqueta: 'Trazos', visible: () => true, contador: (c) => c.trazos },
-  { clave: 'elementos', etiqueta: 'Elementos', visible: () => true },
-  { clave: 'trabajos', etiqueta: 'Trabajos', visible: (p) => p.puedeVerTrabajos, contador: (c) => c.trabajos },
   { clave: 'arbol', etiqueta: 'Árbol', visible: (p) => p.puedePonerPeso },
+  { clave: 'presupuesto', etiqueta: 'Presupuesto', visible: () => true },
+  { clave: 'trazos', etiqueta: 'Trazos', visible: () => true, contador: (c) => c.trazos },
+  { clave: 'mediciones', etiqueta: 'Mediciones', visible: () => true, contador: (c) => c.mediciones },
+  { clave: 'espacios', etiqueta: 'Espacios', visible: () => true },
+  { clave: 'elementos', etiqueta: 'Elementos', visible: () => true },
   { clave: 'artefacto', etiqueta: 'Artefacto', visible: () => true },
   { clave: 'parametrico', etiqueta: 'Paramétrico', visible: () => true },
+  { clave: 'trabajos', etiqueta: 'Trabajos', visible: (p) => p.puedeVerTrabajos, contador: (c) => c.trabajos },
 ];
 
 /** Las pestañas que ve quien tiene estos permisos, en orden. */

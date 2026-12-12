@@ -65,7 +65,7 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panelEspacios = page.getByTestId('espacios-de-la-obra');
     await expect(panelEspacios).toContainText('Esta obra no tiene espacios.');
 
@@ -99,7 +99,8 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await expect(panelEspacios.locator('[data-espacio="Recámara 1"]')).toContainText('1 losa');
     await expect.poll(async () => (await trazos()).find((t) => t.id === losas[0])!.properties.espacio_id).toBe(recamara.id);
 
-    // La matriz de la zona: un elemento nace en el baño y la matriz se reparte por espacio (la suma es la zona).
+    // La matriz de la zona vive en Trazos: un elemento nace en el baño y la matriz se reparte por espacio (la suma es la zona).
+    await page.getByRole('tab', { name: /^Trazos/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');
@@ -110,7 +111,6 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await matriz.getByRole('button', { name: 'Agregar elemento' }).click();
     await expect(matriz.getByTestId('elemento-de-la-zona')).toHaveCount(1);
     await expect(matriz.getByLabel('Espacio de T-1-15x25')).toHaveValue(bano.id);
-    await expect(panelEspacios.locator('[data-espacio="Baño"]')).toContainText('1 elemento');
 
     const porEspacio = matriz.getByTestId('matriz-por-espacio');
     await expect(porEspacio).toBeVisible({ timeout: 15_000 }); // la matriz se recalcula en el servidor tras agregar el elemento
@@ -125,6 +125,10 @@ test.describe('Cuantificador · capa «espacio»', () => {
     );
     expect(m.por_espacio.reduce((s, g) => s + g.area_m2, 0)).toBeCloseTo(m.area_m2, 6);
     expect(m.por_espacio.some((g) => g.conceptos.some((c) => c.resolucion.cuenta))).toBe(false); // el árbol del E2E no trae esas partidas
+
+    // El panel de espacios (otra pestaña) cuenta el elemento del baño.
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
+    await expect(panelEspacios.locator('[data-espacio="Baño"]')).toContainText('1 elemento');
 
     // 2 · Un muro: se elige en el plano y se asigna a la recámara.
     await pulsarMarca(page, page.locator(`g.visor__trazo[data-trazo-id="${muro}"]`));
@@ -187,7 +191,7 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panelEspacios = page.getByTestId('espacios-de-la-obra');
     await expect(panelEspacios.getByTestId('espacio')).toHaveCount(2);
     await expect(panelEspacios.locator('[data-espacio="Recámara 1"]')).toContainText('1 muro');

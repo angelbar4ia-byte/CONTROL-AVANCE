@@ -33,6 +33,7 @@ import type {
   EspacioConContorno,
   HTTPValidationError,
   PisosDelEspacioRespuesta,
+  RecintoPorFirmaPeticion,
   RecintoRespuesta,
   RecintosRespuesta,
   SubzonaPeticion,
@@ -552,6 +553,246 @@ export const useConfirmarRecintoApiV1PlanosPlanoIdRecintosConfirmarPost = <
 > => {
   const mutationOptions =
     getConfirmarRecintoApiV1PlanosPlanoIdRecintosConfirmarPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Descartar la propuesta de un recinto que no es un espacio (ducto, cubo, patinillo): deja de salir
+ */
+export const descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost = (
+  planoId: string,
+  recintoPorFirmaPeticion: RecintoPorFirmaPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<RecintosRespuesta>(
+    {
+      url: `/api/v1/planos/${planoId}/recintos/descartar`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: recintoPorFirmaPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getDescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost
+        >
+      >,
+      TError,
+      { planoId: string; data: RecintoPorFirmaPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost>
+    >,
+    TError,
+    { planoId: string; data: RecintoPorFirmaPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost
+        >
+      >,
+      { planoId: string; data: RecintoPorFirmaPeticion }
+    > = (props) => {
+      const { planoId, data } = props ?? {};
+
+      return descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost(
+        planoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type DescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost>
+    >
+  >;
+export type DescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPostMutationBody =
+  RecintoPorFirmaPeticion;
+export type DescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPostMutationError =
+  void;
+
+/**
+ * @summary Descartar la propuesta de un recinto que no es un espacio (ducto, cubo, patinillo): deja de salir
+ */
+export const useDescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost
+        >
+      >,
+      TError,
+      { planoId: string; data: RecintoPorFirmaPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof descartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost>
+  >,
+  TError,
+  { planoId: string; data: RecintoPorFirmaPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getDescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Recuperar un recinto descartado: vuelve a proponerse
+ */
+export const recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost = (
+  planoId: string,
+  recintoPorFirmaPeticion: RecintoPorFirmaPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<RecintosRespuesta>(
+    {
+      url: `/api/v1/planos/${planoId}/recintos/recuperar`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: recintoPorFirmaPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getRecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost
+        >
+      >,
+      TError,
+      { planoId: string; data: RecintoPorFirmaPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost>
+    >,
+    TError,
+    { planoId: string; data: RecintoPorFirmaPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost
+        >
+      >,
+      { planoId: string; data: RecintoPorFirmaPeticion }
+    > = (props) => {
+      const { planoId, data } = props ?? {};
+
+      return recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost(
+        planoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type RecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost>
+    >
+  >;
+export type RecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPostMutationBody =
+  RecintoPorFirmaPeticion;
+export type RecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Recuperar un recinto descartado: vuelve a proponerse
+ */
+export const useRecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost
+        >
+      >,
+      TError,
+      { planoId: string; data: RecintoPorFirmaPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof recuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost>
+  >,
+  TError,
+  { planoId: string; data: RecintoPorFirmaPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getRecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPostMutationOptions(
       options,
     );
 

@@ -313,6 +313,34 @@ class RepositorioRecintosSQL:
     async def quitar_divisoria(self, divisoria_id: UUID) -> None:
         await self._sesion.execute(text("delete from linea_divisoria where id = :d"), {"d": str(divisoria_id)})
 
+    # ── Recintos descartados (0176) ─────────────────────────────────────────────────────────────────────
+
+    async def descartados(self, plano_id: UUID, version_plano: int) -> list[str]:
+        filas = (
+            await self._sesion.execute(
+                text("select firma from recinto_descartado where plano_id = :p and version_plano = :v order by created_at, id"), {"p": str(plano_id), "v": version_plano}
+            )
+        ).all()
+        return [str(f[0]) for f in filas]
+
+    async def descartar(self, plano_id: UUID, version_plano: int, firma: str, *, autor_id: UUID) -> None:
+        await self._sesion.execute(
+            text(
+                """
+                insert into recinto_descartado (org_id, plano_id, version_plano, firma, autor_id)
+                values (cast(current_setting('app.org_id') as uuid), :p, :v, :f, :a)
+                on conflict (plano_id, version_plano, firma) do nothing
+                """
+            ),
+            {"p": str(plano_id), "v": version_plano, "f": firma, "a": str(autor_id)},
+        )
+
+    async def recuperar(self, plano_id: UUID, version_plano: int, firma: str) -> bool:
+        r = await self._sesion.execute(
+            text("delete from recinto_descartado where plano_id = :p and version_plano = :v and firma = :f"), {"p": str(plano_id), "v": version_plano, "f": firma}
+        )
+        return (r.rowcount or 0) > 0
+
     # ── Subzonas de piso ────────────────────────────────────────────────────────────────────────────────
 
     _SUBZONA = "select id, espacio_id, obra_id, nombre, acabado, area_m2, ST_AsGeoJSON(geometria) as g from espacio_subzona"

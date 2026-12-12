@@ -39,7 +39,7 @@ test.describe('Cuantificador · biblioteca de elementos y muro MCT-01010', () =>
     await expect(pestanas.getByRole('tab', { name: /^Árbol/ })).toBeVisible();
     await expect(pestanas.getByRole('tab', { name: /^Trabajos/ })).toBeVisible();
     const nombres = await pestanas.getByRole('tab').allInnerTexts();
-    const orden = ['Presupuesto', 'Planos', 'Mediciones', 'Trazos', 'Elementos', 'Trabajos', 'Árbol', 'Artefacto', 'Paramétrico'];
+    const orden = ['Planos', 'Árbol', 'Presupuesto', 'Trazos', 'Mediciones', 'Espacios', 'Elementos', 'Artefacto', 'Paramétrico', 'Trabajos'];
     expect(orden.map((n) => nombres.findIndex((t) => t.startsWith(n)))).toEqual(
       [...orden.map((n) => nombres.findIndex((t) => t.startsWith(n)))].sort((a, b) => a - b),
     );
