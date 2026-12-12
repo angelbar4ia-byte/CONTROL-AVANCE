@@ -106,6 +106,9 @@ test.describe('Cuantificador · paramétrico de muro', () => {
     // Se quita: el revestimiento deja de existir y el muro sigue.
     await revestimientos.getByRole('button', { name: /^Quitar el revestimiento/ }).click();
     await expect.poll(async () => (await trazos()).length).toBe(1);
+    // El servidor ya lo quitó, pero la pantalla aún puede estar recargando los trazos: se espera a que ella también lo muestre quitado antes de tocar el plano (si no, el clic del castillo
+    // puede caer sobre el trazo que se está redibujando y no llega al muro).
+    await expect(revestimientos.locator('[data-revestimiento]')).toHaveCount(0);
 
     // --- Castillos (D-645, tanda 3): solo en un muro «con cadena»; restan de los m² del muro -------------------------------
     const vanos = async () => llamarApi<{ tipo: string; alto_m: string }[]>(request, 'control', 'GET', `/trazos/${muroId}/vanos`);
