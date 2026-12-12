@@ -25,6 +25,7 @@ import type { GrupoDeLaInstalacionPorEspacio } from "./grupoDeLaInstalacionPorEs
 import type { ManoDeObraDeLaInstalacion } from "./manoDeObraDeLaInstalacion";
 import type { NoIncluyeDeLaInstalacion } from "./noIncluyeDeLaInstalacion";
 import type { PendienteDeLaLosa } from "./pendienteDeLaLosa";
+import type { InstalacionDeGasCalculadaArtefacto } from "./instalacionDeGasCalculadaArtefacto";
 
 export interface InstalacionDeGasCalculada {
   clave: string;
@@ -56,4 +57,6 @@ export interface InstalacionDeGasCalculada {
   no_incluye: NoIncluyeDeLaInstalacion[];
   advertencias: string[];
   pendientes: PendienteDeLaLosa[];
+  /** Solo la salida: sus partes como elementos de un concepto (3.3). */
+  artefacto?: InstalacionDeGasCalculadaArtefacto;
 }

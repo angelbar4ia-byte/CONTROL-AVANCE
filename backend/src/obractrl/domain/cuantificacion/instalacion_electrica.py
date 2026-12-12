@@ -33,6 +33,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from obractrl.domain.cuantificacion.artefactos_de_instalacion import armar_artefacto
 from obractrl.domain.cuantificacion.instalacion_hidrosanitaria import (
     ErrorDeInstalacion,
 )
@@ -408,7 +409,7 @@ def _concepto_de_parte(parte: str, clave: str) -> dict[str, Any]:
     return {"parte": parte, "elemento_clave": None, "ref": None, "concepto": _ficha(clave), "toma": list(toma), "cantidad": 1.0, "unidad": c["unidad"], "nota": nota}
 
 
-def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
+def _calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
     """La salida de un aparato: los conceptos del catálogo que toma (salida, ranura, cableado, mecanismo), cada uno con su cantidad de 1, y el ducto y el cable que ya incluye."""
     if not es_salida(i.elemento_clave):
         raise ErrorDeInstalacionElectrica(f"«{i.elemento_clave}» no es una salida eléctrica de la biblioteca (SAL-ELE).")
@@ -517,6 +518,13 @@ class EntradaDeRecorrido:
 
 def _clave_nueva(elemento_clave: str, p: Mapping[str, Any]) -> tuple[str, str]:
     return (elemento_clave, f"{p['tipo_de_ducto']}:{p['diametro']}" if familia_de(elemento_clave) == "ducto" else str(p["calibre"]))
+
+
+def calcular_salida(i: EntradaDeSalida) -> dict[str, Any]:
+    """El cálculo de la salida más su **artefacto** (3.3): las partes de la salida, cada una un elemento de un concepto, para mostrarlas."""
+    r = _calcular_salida(i)
+    r["artefacto"] = armar_artefacto(i.elemento_clave, r["conceptos"])
+    return r
 
 
 def calcular_recorrido(i: EntradaDeRecorrido) -> dict[str, Any]:

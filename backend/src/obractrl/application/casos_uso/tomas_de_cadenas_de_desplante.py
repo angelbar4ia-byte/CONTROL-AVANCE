@@ -11,7 +11,11 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_zona
+from obractrl.domain.cuantificacion.aportes import (
+    Aporte,
+    aporte_de_zona,
+    resolucion_aporta,
+)
 from obractrl.domain.cuantificacion.cimentacion_de_red import concepto_de_la_cadena
 from obractrl.domain.cuantificacion.espacios import Partida, resolver_matriz_por_espacio
 
@@ -56,7 +60,7 @@ class TomasDeCadenasDeDesplante:
             for g in resolver_matriz_por_espacio([grupo], partidas=partidas, concepto_id_de=concepto_id_de):
                 for c in g["conceptos"]:
                     res = c["resolucion"]
-                    if res["cuenta"] and res["partida_id"] is not None and res["concepto_id"] is not None:
+                    if resolucion_aporta(res, nivel_id):
                         salida.append(aporte_de_zona(zona_id=UUID(str(zona_id)), espacio_id=espacio_id, resolucion=res, cantidad=round(metros, 3), unidad="m", nivel_id=nivel_id))
         return salida
 

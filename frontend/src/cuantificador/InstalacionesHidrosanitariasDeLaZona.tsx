@@ -26,6 +26,8 @@ import type { Espacio, InstalacionDeLaZona, InstalacionDeLaZonaCalculada, ZonaDe
 import { queryClient } from '@/app/queryClient';
 
 import { NOMBRE_DEL_ESTADO_DE_PARTIDA } from './espacios';
+import { ArtefactoDeLaSalida } from './salidas/ArtefactoDeLaSalida';
+import { RecorridoAutotrazado } from './salidas/RecorridoAutotrazado';
 
 function mensaje(err: unknown, defecto: string): string {
   return err instanceof Error ? err.message : defecto;
@@ -248,6 +250,10 @@ function FilaDeLaInstalacion({
           </span>
         ))}
       </div>
+      <ArtefactoDeLaSalida artefacto={r?.artefacto} />
+      {!esSalida && fila && fila.salidas_conectadas.length > 0 && (
+        <RecorridoAutotrazado recorridoId={e.id} trazado={fila.trazado} nombre={nombre} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
+      )}
       {e.error && (
         <p className="text-sm" role="alert" data-testid="instalacion-error">
           {e.error}

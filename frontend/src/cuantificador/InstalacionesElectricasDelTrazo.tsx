@@ -13,6 +13,7 @@ import {
 } from '@/api/generado/instalaciones-electricas/instalaciones-electricas';
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 
+import { avisoDelAutotrazo, refrescarAutotrazo } from './salidas/autotrazo';
 import { refrescarInstalacionesElectricas } from './InstalacionesElectricasDeLaZona';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -44,7 +45,7 @@ export function SalidaElectricaDelPunto(p: Props) {
       return;
     }
     try {
-      await agregar.mutateAsync({
+      const nueva = await agregar.mutateAsync({
         zonaId: zona.id,
         data: {
           elemento_clave: 'SAL-ELE',
@@ -55,7 +56,8 @@ export function SalidaElectricaDelPunto(p: Props) {
         },
       });
       refrescarInstalacionesElectricas();
-      p.onCambio(`Salida de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.`);
+      refrescarAutotrazo();
+      p.onCambio(`Salida de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDelAutotrazo(nueva.autotrazo)}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar el punto como salida eléctrica.'));
     }

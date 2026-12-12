@@ -1,0 +1,102 @@
+"""SQL de los orígenes de instalación (migración 0175) y de las líneas que traza el sistema. RLS por organización; solo Control de obra escribe."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+__all__ = ["RepositorioOrigenesDeInstalacionSQL"]
+
+_SELECCION = """
+    select o.id, o.obra_id, o.plano_id, o.servicio, o.trazo_id, o.nombre,
+           ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson
+      from origen_de_instalacion o
+      join trazo t on t.id = o.trazo_id
+"""
+
+
+def _fila(f: Any) -> dict[str, Any]:
+    d = dict(f)
+    d["geojson"] = json.loads(d["geojson"]) if d.get("geojson") else None
+    return d
+
+
+class RepositorioOrigenesDeInstalacionSQL:
+    def __init__(self, sesion: AsyncSession) -> None:
+        self._sesion = sesion
+
+    async def de_la_hoja(self, plano_id: UUID, servicio: str | None = None) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text(_SELECCION + " where o.plano_id = :p and (cast(:s as text) is null or o.servicio = :s) order by o.created_at, o.id"),
+                {"p": str(plano_id), "s": servicio},
+            )
+        ).mappings().all()
+        return [_fila(f) for f in filas]
+
+    async def uno(self, origen_id: UUID) -> dict[str, Any] | None:
+        fila = (await self._sesion.execute(text(_SELECCION + " where o.id = :i"), {"i": str(origen_id)})).mappings().first()
+        return _fila(fila) if fila else None
+
+    async def de_trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
+        fila = (await self._sesion.execute(text(_SELECCION + " where o.trazo_id = :t"), {"t": str(trazo_id)})).mappings().first()
+        return _fila(fila) if fila else None
+
+    async def agregar(self, *, plano_id: UUID, servicio: str, trazo_id: UUID, nombre: str, autor_id: UUID) -> UUID:
+        nuevo = (
+            await self._sesion.execute(
+                text(
+                    """
+                    insert into origen_de_instalacion (org_id, obra_id, plano_id, servicio, trazo_id, nombre, autor_id)
+                    select app.current_org_id(), p.obra_id, p.id, :s, cast(:t as uuid), :n, :a from plano p where p.id = :p
+                    returning id
+                    """
+                ),
+                {"p": str(plano_id), "s": servicio, "t": str(trazo_id), "n": nombre, "a": str(autor_id)},
+            )
+        ).scalar_one()
+        return UUID(str(nuevo))
+
+    async def cambiar(self, origen_id: UUID, *, servicio: str | None, nombre: str | None) -> None:
+        await self._sesion.execute(
+            text("update origen_de_instalacion set servicio = coalesce(:s, servicio), nombre = coalesce(:n, nombre) where id = :i"),
+            {"s": servicio, "n": nombre, "i": str(origen_id)},
+        )
+
+    async def eliminar(self, origen_id: UUID) -> None:
+        await self._sesion.execute(text("delete from origen_de_instalacion where id = :i"), {"i": str(origen_id)})
+
+    async def plano_del_trazo(self, trazo_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text("select t.plano_id, t.version_plano, t.fuente::text as fuente, p.obra_id, geometrytype(t.geometria) as tipo from trazo t join plano p on p.id = t.plano_id where t.id = :t"),
+                {"t": str(trazo_id)},
+            )
+        ).mappings().first()
+        return dict(fila) if fila else None
+
+    async def crear_linea(self, *, plano_id: UUID, version_plano: int, fuente: str, geometria_wkt: str, autor_id: UUID) -> UUID:
+        nuevo = (
+            await self._sesion.execute(
+                text(
+                    "insert into trazo (org_id, plano_id, version_plano, geometria, fuente, autor_id) "
+                    "values (app.current_org_id(), :p, :v, ST_GeomFromText(:g, 0), cast(:f as fuente_trazo), :a) returning id"
+                ),
+                {"p": str(plano_id), "v": version_plano, "g": geometria_wkt, "f": fuente, "a": str(autor_id)},
+            )
+        ).scalar_one()
+        return UUID(str(nuevo))
+
+    async def reemplazar_linea(self, trazo_id: UUID, geometria_wkt: str) -> None:
+        await self._sesion.execute(text("update trazo set geometria = ST_GeomFromText(:g, 0) where id = :t"), {"g": geometria_wkt, "t": str(trazo_id)})
+
+    async def borrar_trazo(self, trazo_id: UUID) -> None:
+        await self._sesion.execute(text("delete from trazo where id = :t"), {"t": str(trazo_id)})
+
+    async def obra_del_plano(self, plano_id: UUID) -> UUID | None:
+        fila = (await self._sesion.execute(text("select obra_id from plano where id = :p"), {"p": str(plano_id)})).first()
+        return UUID(str(fila[0])) if fila else None

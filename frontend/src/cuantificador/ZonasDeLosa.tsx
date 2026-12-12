@@ -48,6 +48,7 @@ import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConc
 import { refrescarZapatasCorridas, ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
 import { InstalacionesElectricasDeLaZona } from './InstalacionesElectricasDeLaZona';
 import { RecorridoElectricoDeLaLinea, SalidaElectricaDelPunto } from './InstalacionesElectricasDelTrazo';
+import { OrigenDelPunto, OrigenesDeInstalacion } from './salidas/OrigenesDeInstalacion';
 import { InstalacionesDeGasDeLaZona } from './InstalacionesDeGasDeLaZona';
 import { InstalacionesHidrosanitariasDeLaZona } from './InstalacionesHidrosanitariasDeLaZona';
 import { RecorridoDeGasDeLaLinea, SalidaDeGasDelPunto } from './InstalacionesDeGasDelTrazo';
@@ -249,6 +250,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
 
   return (
     <>
+    {planoId !== '' && <OrigenesDeInstalacion planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     <section className="zonas-losa" aria-label="Losas" data-testid="zonas-de-losa">
       <div className="estacion__subencabezado">
         <span className="estacion__subtitulo">Losas</span>
@@ -506,6 +508,7 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
             <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
           </ConectarCon>
         )}
+        {p.puedeEditar && p.planoId !== '' && <OrigenDelPunto planoId={p.planoId} trazoId={p.trazoId} onCambio={p.onCambio} onError={p.onError} />}
       </>
     );
   }
