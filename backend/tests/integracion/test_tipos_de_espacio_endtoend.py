@@ -100,3 +100,17 @@ async def test_otra_organizacion_tiene_su_propio_catalogo(control: httpx.AsyncCl
     assert (await control.post("/api/v1/tipos-de-espacio", json={"nombre": "Solo de Alfa"})).status_code == 201
     claves = [t["clave"] for t in (await ajeno.get("/api/v1/tipos-de-espacio")).json()]
     assert "solo_de_alfa" not in claves
+
+
+async def test_el_reinicio_de_la_organizacion_borra_el_catalogo_y_se_resiembra_al_primer_uso(
+    control: httpx.AsyncClient, contexto_control: ContextoSesion
+) -> None:
+    from tests.integracion.test_reiniciar_organizacion import _reiniciar
+
+    assert (await control.post("/api/v1/tipos-de-espacio", json={"nombre": "Propio antes del reinicio"})).status_code == 201
+    await _reiniciar(contexto_control)
+    # La API vuelve a sembrar los 13 base; el tipo propio no regresa.
+    r = await control.get("/api/v1/tipos-de-espacio")
+    assert r.status_code == 200, r.text
+    claves = [t["clave"] for t in r.json()]
+    assert len(claves) == 13 and "propio_antes_del_reinicio" not in claves
