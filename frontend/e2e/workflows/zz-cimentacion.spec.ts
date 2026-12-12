@@ -3,7 +3,7 @@ import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 /**
  * La cimentación de la Fase 4b: el uso «cimentación» de la losa y el muro de cimentación con cotas de desplante, en el panel de zonas del plano.
  *
- *  1. Control de obra pone la zona en uso «cimentación»: la matriz usa el concreto CON-00001 (TD 200) y el concepto nuevo propuesto EJ-802, sin cimbra por m².
+ *  1. Control de obra pone la losa en uso «cimentación»: la matriz usa el concreto CON-00001 (TD 200) y el concepto nuevo propuesto EJ-802, sin cimbra por m².
  *  2. Un cimiento (muro de cimentación de piedra medido con una línea del plano) toma su altura de las cotas: desplante −0.80 m y corona en el arranque de la cadena de desplante (piso 0.00 − 0.20 = −0.20, C1) son 0.60 m
  *     de altura y 3.60 m³ en 10 m (concepto MCT-01011 del catálogo). Se cambia el desplante a un punto de nivel exterior, se corona a mano, se ponen dos caras y dentellón, se
  *     asigna a un espacio y se quita. Nada de esto toca la matriz de la losa.
@@ -45,7 +45,7 @@ type Cimiento = { id: string; cota_desplante_m: number | null; cota_corona_m: nu
 test.describe('Cuantificador · cimentación con cotas de desplante', () => {
   test.setTimeout(240_000);
 
-  test('Control de obra: la zona en uso cimentación usa CON-00001 con su concepto propuesto y su sección de cimientos', async ({ page, request }) => {
+  test('Control de obra: la losa en uso cimentación usa CON-00001 con su concepto propuesto y su sección de cimientos', async ({ page, request }) => {
     const { obra, actividad, plano, zona, nombre } = await prepararCimentacion(request, 'CU');
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
@@ -54,7 +54,7 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');
-    await matriz.getByLabel('Uso de la losa de la zona').selectOption('cimentacion');
+    await matriz.getByLabel('Uso de la losa').selectOption('cimentacion');
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('CON-00001');
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('cimbra 0.00 m²');
     await expect(matriz.getByText(/EJ-802/).first()).toBeVisible();

@@ -6,7 +6,7 @@ import { cajaEstable, crearPlanoSinEscala, entrarComo, expect, llamarApi, pulsar
  *  1. Control de obra, sobre el plano: agrega el relleno de azotea a una zona de 32 m² (escala calibrada), coloca DOS bajadas con la herramienta Punto, ve que el
  *     relleno pasa a dos capas (arenilla por m³ con el concepto propuesto EJ-830 y mortero por m² con ALB-03014), que el visor muestra las bajadas, las líneas de pendiente
  *     generadas y los hilos de nivel PUNTEADOS, traza una línea de pendiente con la herramienta Línea (que reemplaza a la generada), la quita y quita una bajada.
- *  2. Lo que cada bajada drena suma el área (nada se cuenta dos veces) y la pendiente de la zona cambia el volumen.
+ *  2. Lo que cada bajada drena suma el área (nada se cuenta dos veces) y la pendiente de la losa cambia el volumen.
  *  3. Sin escala calibrada no hay cantidades ni guías; al calibrar aparecen.
  *  4. Costos lee sin editar y propone la arenilla (EJ-830, clave provisional, sin precio); Control de obra la autoriza y el catálogo no cambia. El compactado mide
  *     su volumen por el factor de abundamiento.
@@ -103,7 +103,7 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     await expect(fila).toHaveAttribute('data-modo', 'uniforme');
     await expect(panel.getByText(/Sin bajadas: el relleno es parejo/)).toBeVisible();
 
-    // El plano ya enmarcó la zona: se elige el polígono (Seleccionar) y se espera a que su marca no se mueva antes de dibujar sobre el lienzo.
+    // El plano ya enmarcó la losa: se elige el polígono (Seleccionar) y se espera a que su marca no se mueva antes de dibujar sobre el lienzo.
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator(`[data-trazo-id="${poligonos[0]}"]`));
@@ -149,12 +149,12 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     await expect.poll(async () => hilos.count()).toBeGreaterThan(2);
     expect(await hilos.first().locator('polyline').evaluate((e) => getComputedStyle(e).strokeDasharray)).not.toBe('none');
 
-    // La pendiente de la zona cambia el volumen (sin pendiente, 5 cm parejos: 1.600 m³).
-    await fila.getByLabel('Pendiente de la zona del relleno 1').fill('0');
+    // La pendiente de la losa cambia el volumen (sin pendiente, 5 cm parejos: 1.600 m³).
+    await fila.getByLabel('Pendiente de la losa del relleno 1').fill('0');
     await fila.getByRole('button', { name: 'Guardar los parámetros del relleno 1' }).click();
     await expect(fila.getByTestId('relleno-de-la-zona-resumen')).toContainText('1.600 m³ de EJ-830');
     await expect(page.getByTestId('hilo-de-nivel')).toHaveCount(0); // sin pendiente no hay niveles que marcar
-    await fila.getByLabel('Pendiente de la zona del relleno 1').fill('2');
+    await fila.getByLabel('Pendiente de la losa del relleno 1').fill('2');
     await fila.getByRole('button', { name: 'Guardar los parámetros del relleno 1' }).click();
     await expect(fila.getByTestId('relleno-de-la-zona-resumen')).toContainText(`${r1.volumen_m3.toFixed(3)} m³ de EJ-830`);
 
@@ -235,7 +235,7 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     // Costos lee: no coloca ni quita bajadas, no cambia parámetros.
     await expect(panel.getByRole('button', { name: /Colocar bajada pluvial/ })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /Quitar la bajada/ })).toHaveCount(0);
-    await expect(panel.getByLabel('Pendiente de la zona del relleno 1')).toBeDisabled();
+    await expect(panel.getByLabel('Pendiente de la losa del relleno 1')).toBeDisabled();
 
     // Propone los conceptos nuevos (la arenilla EJ-830 y el compactado EJ-810; si otra corrida ya los propuso, el botón no aparece).
     const proponer = panel.getByRole('button', { name: /^Proponer (los conceptos nuevos|el concepto de la arenilla|el concepto del relleno compactado)/ });

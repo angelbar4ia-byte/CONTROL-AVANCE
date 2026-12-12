@@ -3,7 +3,7 @@
  * con **cotas de desplante** (relativas al piso terminado de PB = 0).
  *
  * - La altura sale de la corona menos el desplante; la longitud, de la línea del plano y de la escala del plano (medición derivada). El desplante se teclea o sale de un punto de
- *   nivel exterior del plano (si el punto cambia, el cimiento cambia). La corona vale el arranque de la cadena de desplante (piso de la zona − 20 cm) si no se teclea.
+ *   nivel exterior del plano (si el punto cambia, el cimiento cambia). La corona vale el arranque de la cadena de desplante (piso de la losa − 20 cm) si no se teclea.
  * - Se paga con el concepto que ya existe en el catálogo (MCT-01011, por m³). Cada cimiento dice en qué **espacio** está (0143) y su concepto en qué **partida** del árbol se mide o
  *   por qué no cuenta; la suma de los espacios es el total (sin doble conteo). Solo Control de obra edita. Los cimientos se agregan desde el detalle de una línea del plano.
  *
@@ -42,7 +42,7 @@ function num(n: number | null | undefined, dec = 2): string {
 const NOMBRE_DEL_ORIGEN_DE_COTA: Record<string, string> = {
   explicita: 'tecleada',
   cadena_de_desplante: 'del arranque de la cadena de desplante',
-  zona: 'del piso de la zona',
+  zona: 'del piso de la losa',
   punto_de_nivel: 'de un punto de nivel exterior',
   sin_cota: 'sin cota',
 };
@@ -53,7 +53,7 @@ export function refrescarCimientos() {
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/cuantificacion') });
 }
 
-/** Una cota (puede ser negativa): vacío = la de la zona o el punto (`undefined`); lo que no es un número, `null`. */
+/** Una cota (puede ser negativa): vacío = la de la losa o el punto (`undefined`); lo que no es un número, `null`. */
 export function cotaOpcional(texto: string): number | undefined | null {
   if (texto.trim() === '') return undefined;
   const n = Number(texto.trim().replace(',', '.'));
@@ -92,11 +92,11 @@ function CuerpoDeLosCimientos({ zona, puntos = [], puedeEditar, espacios = [], o
       {consulta.isLoading && <p className="text-mute text-xs">Calculando los cimientos…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular los cimientos de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular los cimientos de la losa.')}
         </p>
       )}
       {c && c.cimientos.length === 0 && (
-        <p className="text-mute text-xs">La zona no tiene cimientos. Elige una línea del plano y úsala como cimiento con su cota de desplante.</p>
+        <p className="text-mute text-xs">La losa no tiene cimientos. Elige una línea del plano y úsala como cimiento con su cota de desplante.</p>
       )}
       {c?.advertencias.map((a) => (
         <p key={a} className="text-xs" role="alert">
@@ -165,7 +165,7 @@ function FilaDelCimiento({
   const cambiar = useCambiarCimientoApiV1CimientosDeZonaCimientoIdPut<ErrorApi>();
   const quitar = useQuitarCimientoApiV1CimientosDeZonaCimientoIdDelete<ErrorApi>();
   const r = e.calculo;
-  // Lo que está vacío sale del punto de nivel o de la zona: solo se manda lo que se tecleó.
+  // Lo que está vacío sale del punto de nivel o de la losa: solo se manda lo que se tecleó.
   const [desplante, setDesplante] = useState(e.origen_de_cotas.desplante === 'explicita' && r ? String(r.cotas.desplante_m) : '');
   const [corona, setCorona] = useState(e.origen_de_cotas.corona === 'explicita' && r ? String(r.cotas.corona_m) : '');
   const [punto, setPunto] = useState(e.punto_nivel_id ?? '');
@@ -206,7 +206,7 @@ function FilaDelCimiento({
     try {
       await quitar.mutateAsync({ cimientoId: e.id });
       refrescarCimientos();
-      onCambio(`Cimiento ${numero} quitado de la zona.`);
+      onCambio(`Cimiento ${numero} quitado de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar el cimiento.'));
     }

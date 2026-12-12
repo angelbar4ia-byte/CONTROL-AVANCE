@@ -158,7 +158,7 @@ export function TarjetaZapataCorrida({ clave, rol }: Props) {
           <span>Cota de desplante (m)</span>
           <input className="input" inputMode="decimal" aria-label="Cota de desplante de la zapata en metros" value={desplante} onChange={(e) => setDesplante(e.target.value)} />
         </label>
-        <label className="mct__campo" title="De dónde arranca la excavación. En el plano, por omisión el piso de la zona.">
+        <label className="mct__campo" title="De dónde arranca la excavación. En el plano, por omisión el piso de la losa.">
           <span>Cota del terreno (m)</span>
           <input className="input" inputMode="decimal" aria-label="Cota del terreno en metros" value={terreno} onChange={(e) => setTerreno(e.target.value)} />
         </label>

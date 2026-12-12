@@ -93,7 +93,7 @@ beforeEach(() => {
 });
 
 describe('TarjetaRelleno', () => {
-  it('calcula con el espesor de la zona y los polígonos, y pinta lo que responde el servidor; la azotea usa un concepto del catálogo', async () => {
+  it('calcula con el espesor de la losa y los polígonos, y pinta lo que responde el servidor; la azotea usa un concepto del catálogo', async () => {
     render(<TarjetaRelleno clave="REL-AZOTEA" rol="costos" />);
     await waitFor(() =>
       expect(m.calcular).toHaveBeenCalledWith({

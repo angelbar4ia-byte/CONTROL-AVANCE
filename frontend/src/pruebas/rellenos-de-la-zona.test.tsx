@@ -1,5 +1,5 @@
 /**
- * Los rellenos de la zona de losa en el panel de zonas (Fase 3): solo se pinta lo que responde el servidor; Control de obra agrega, cambia (parámetros y
+ * Los rellenos de la losa en el panel de zonas (Fase 3): solo se pinta lo que responde el servidor; Control de obra agrega, cambia (parámetros y
  * espacio) y quita rellenos; los demás roles solo leen y Costos propone el concepto del compactado. Cada concepto dice en qué partida se mide.
  */
 
@@ -174,7 +174,7 @@ describe('RellenosDeLaZona', () => {
     expect(screen.getByText('Las subzonas más delgadas reciben la diferencia.')).toBeInTheDocument();
   });
 
-  it('Control de obra agrega un relleno de toda la zona o de un polígono, con su espacio', async () => {
+  it('Control de obra agrega un relleno de toda la losa o de un polígono, con su espacio', async () => {
     const { onCambio } = pintar('control_obra', true);
     fireEvent.click(screen.getByRole('button', { name: 'Agregar el relleno' }));
     await waitFor(() => expect(m.agregar).toHaveBeenCalledWith({ zonaId: 'z1', data: { elemento_clave: 'REL-AZOTEA' } }));
@@ -224,7 +224,7 @@ describe('RellenosDeLaZona', () => {
 
   it('quien no es Control de obra solo lee: no hay formulario ni botones de edición', () => {
     pintar('costos', false);
-    expect(screen.queryByRole('group', { name: 'Agregar un relleno a la zona' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Agregar un relleno a la losa' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Quitar el relleno 1' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Espesor mínimo del relleno 1')).toBeDisabled();
     expect(screen.getByLabelText('Espacio del relleno 1')).toBeDisabled();
@@ -249,7 +249,7 @@ describe('RellenosDeLaZona', () => {
   it('una zona sin rellenos lo dice', () => {
     m.calculo.current = CALCULO({ rellenos: [], por_espacio: [], totales: { area_m2: 0, volumen_m3: 0, conceptos: [] } });
     pintar('control_obra', true);
-    expect(screen.getByText(/La zona no tiene rellenos/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene rellenos/)).toBeInTheDocument();
   });
 
   it('sin bajadas el relleno de azotea se pinta como siempre y ofrece colocar la primera bajada', () => {
@@ -307,7 +307,7 @@ describe('RellenosDeLaZona', () => {
     expect(screen.getAllByTestId('bajada-del-relleno')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: /Colocar bajada pluvial/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Quitar la bajada/ })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Pendiente de la zona del relleno 1')).toBeDisabled();
+    expect(screen.getByLabelText('Pendiente de la losa del relleno 1')).toBeDisabled();
   });
 
   it('sin escala calibrada el relleno con bajadas no da cantidades y lo dice', () => {
@@ -319,9 +319,9 @@ describe('RellenosDeLaZona', () => {
     expect(screen.getByTestId('relleno-dinamico')).toHaveTextContent('calibrar la escala');
   });
 
-  it('guarda la pendiente de la zona, el espesor en la bajada y el mortero de la plantilla', async () => {
+  it('guarda la pendiente de la losa, el espesor en la bajada y el mortero de la plantilla', async () => {
     pintar('control_obra', true);
-    fireEvent.change(screen.getByLabelText('Pendiente de la zona del relleno 1'), { target: { value: '1.5' } });
+    fireEvent.change(screen.getByLabelText('Pendiente de la losa del relleno 1'), { target: { value: '1.5' } });
     fireEvent.change(screen.getByLabelText('Espesor en la bajada del relleno 1'), { target: { value: '0.06' } });
     fireEvent.change(screen.getByLabelText('Mortero de la plantilla del relleno 1'), { target: { value: '0.04' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar los parámetros del relleno 1' }));

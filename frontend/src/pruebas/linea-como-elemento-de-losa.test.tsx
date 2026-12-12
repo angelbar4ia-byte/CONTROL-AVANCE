@@ -138,10 +138,10 @@ describe('Una línea como elemento de la losa', () => {
   });
 
   it('un error del servidor se avisa y quien no edita no ve la acción; un polígono tampoco la trae', async () => {
-    m.agregar.mockRejectedValue(new Error('La línea es de otro plano que la zona.'));
+    m.agregar.mockRejectedValue(new Error('La línea es de otro plano que la losa.'));
     const { onError } = pintar(true);
     fireEvent.click(screen.getByRole('button', { name: 'Medir con esta línea' }));
-    await waitFor(() => expect(onError).toHaveBeenCalledWith('La línea es de otro plano que la zona.'));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith('La línea es de otro plano que la losa.'));
   });
 
   it('la misma línea puede ser el recorrido de una escalera que arranca en una zona: manda la línea', async () => {

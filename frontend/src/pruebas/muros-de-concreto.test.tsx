@@ -1,5 +1,5 @@
 /**
- * El muro de concreto armado (MUR-CONCRETO): la tarjeta de la biblioteca y el panel de la zona solo pintan lo que responde el servidor. Dos conceptos nuevos propuestos
+ * El muro de concreto armado (MUR-CONCRETO): la tarjeta de la biblioteca y el panel de la losa solo pintan lo que responde el servidor. Dos conceptos nuevos propuestos
  * (EJ-850 concreto y EJ-851 acero con cimbra) con clave provisional y sin precios; Control de obra edita (espesor, parrilla, espacio) y los demás roles solo leen.
  */
 
@@ -256,6 +256,6 @@ describe('MurosDeConcretoDeLaZona', () => {
   it('una zona sin muros de concreto lo dice', () => {
     m.calculo.current = CALCULO_ZONA({ muros: [], por_espacio: [], totales: { longitud_m: 0, area_neta_m2: 0, volumen_m3: 0, conceptos: [] } });
     pintar(true);
-    expect(screen.getByText(/La zona no tiene muros de concreto/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene muros de concreto/)).toBeInTheDocument();
   });
 });

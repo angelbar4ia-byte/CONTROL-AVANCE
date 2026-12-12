@@ -1,5 +1,5 @@
 /**
- * La matriz de la zona de losa en el panel de zonas (fase 2): solo se pinta lo que responde el servidor; Control de obra cambia el tipo, el uso y los
+ * La matriz de la losa en el panel de zonas (fase 2): solo se pinta lo que responde el servidor; Control de obra cambia el tipo, el uso y los
  * elementos (a mano o con una línea del plano); Costos y los demás solo leen y Costos propone los conceptos que faltan.
  */
 
@@ -106,9 +106,9 @@ describe('MatrizDeLaZona', () => {
     expect(elemento).toHaveTextContent('10.50 ml');
   });
 
-  it('Control de obra cambia el tipo y el uso sin pisar el resto de la zona', async () => {
+  it('Control de obra cambia el tipo y el uso sin pisar el resto de la losa', async () => {
     pintar('control_obra', true);
-    fireEvent.change(screen.getByLabelText('Tipo de losa de la zona'), { target: { value: 'nervada' } });
+    fireEvent.change(screen.getByLabelText('Tipo de la losa'), { target: { value: 'nervada' } });
     await waitFor(() =>
       expect(m.cambiarZona).toHaveBeenCalledWith({
         zonaId: 'z1',
@@ -117,7 +117,7 @@ describe('MatrizDeLaZona', () => {
         },
       }),
     );
-    fireEvent.change(screen.getByLabelText('Uso de la losa de la zona'), { target: { value: 'azotea' } });
+    fireEvent.change(screen.getByLabelText('Uso de la losa'), { target: { value: 'azotea' } });
     await waitFor(() => expect(m.cambiarZona).toHaveBeenLastCalledWith({ zonaId: 'z1', data: expect.objectContaining({ tipo_de_losa: 'maciza', uso_de_losa: 'azotea' }) }));
   });
 
@@ -162,9 +162,9 @@ describe('MatrizDeLaZona', () => {
 
   it('Costos lee la matriz sin poder editar y propone los conceptos que faltan', async () => {
     const { onCambio } = pintar('costos', false);
-    expect(screen.queryByRole('group', { name: 'Agregar un elemento a la zona' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Agregar un elemento a la losa' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Quitar T-1-15x25 de la matriz' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Tipo de losa de la zona')).toBeDisabled();
+    expect(screen.getByLabelText('Tipo de la losa')).toBeDisabled();
     expect(screen.getByLabelText('Pago de T-1-15x25')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Proponer los conceptos que faltan (1)' }));
     await waitFor(() => expect(m.proponer).toHaveBeenCalledWith({ zonaId: 'z1' }));

@@ -6,7 +6,7 @@ import { adoptarALaRed, entrarComo, expect, llamarApi, test } from '../infraestr
  *
  *  1. La biblioteca trae Muros de concreto › MUR-CONCRETO y su tarjeta calcula con el espesor y la parrilla que se teclean; Costos propone los dos conceptos sin poder
  *     autorizarlos.
- *  2. Un muro de la zona toma su largo de la línea (10 m) y su altura de la cadena de alturas (3.00 m de la herramienta, luego 2.50 m del trazo): 30 m² y 3.600 m³ con 12 cm;
+ *  2. Un muro de la losa toma su largo de la línea (10 m) y su altura de la cadena de alturas (3.00 m de la herramienta, luego 2.50 m del trazo): 30 m² y 3.600 m³ con 12 cm;
  *     los vanos restan y el castillo no. Se cambia el espesor y la parrilla, se asigna a un espacio (su concepto, aún propuesto, no cuenta en ninguna partida) y se quita.
  *  3. Costos lee los muros sin poder editarlos.
  *
@@ -89,7 +89,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     await expect(tarjeta2.getByText('M1')).toBeVisible();
   });
 
-  test('Control de obra: el muro de la zona toma largo y altura de la línea, el vano resta y el castillo no, edita el espesor y la parrilla, se asigna a un espacio y se quita', async ({
+  test('Control de obra: el muro de la losa toma largo y altura de la línea, el vano resta y el castillo no, edita el espesor y la parrilla, se asigna a un espacio y se quita', async ({
     page,
     request,
   }) => {

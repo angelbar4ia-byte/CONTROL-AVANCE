@@ -3,7 +3,7 @@
  * Simple a propósito: los parámetros arriba, lo que sale abajo. **No calcula nada**: cada cambio se manda al servidor
  * (`/biblioteca-de-elementos/relleno/{clave}/calcular`) y se muestra lo que responde.
  *
- * Se capturan el espesor mínimo, la pendiente y su recorrido, si el relleno se adapta a los espesores de losa distintos de la zona (compensar), el
+ * Se capturan el espesor mínimo, la pendiente y su recorrido, si el relleno se adapta a los espesores de losa distintos del de la losa (compensar), el
  * factor de abundamiento (solo el compactado), el mortero por m² (solo la azotea) y los polígonos de losa que cubre (su área y, si es una subzona, su espesor propio).
  * Sale el volumen, el espesor de cada polígono y el **concepto que paga**: el relleno de azotea usa el concepto que YA existe en el catálogo (ALB-03014);
  * el compactado, un concepto nuevo propuesto (clave provisional, sin precio, regla F7) que solo Control de obra autoriza. El relleno no calcula mano de
@@ -164,9 +164,9 @@ export function TarjetaRelleno({ clave, rol }: Props) {
       </header>
 
       <section className="mct__parametros" aria-label="Parámetros del relleno">
-        <label className="mct__campo" title="El espesor de la losa de la zona: vale para el polígono que no trae espesor propio.">
-          <span>Espesor de la losa de la zona (m)</span>
-          <input className="input" inputMode="decimal" aria-label="Espesor de la losa de la zona en metros" value={espesorZona} onChange={(e) => setEspesorZona(e.target.value)} />
+        <label className="mct__campo" title="El espesor de la losa: vale para el polígono que no trae espesor propio.">
+          <span>Espesor de la losa (m)</span>
+          <input className="input" inputMode="decimal" aria-label="Espesor de la losa en metros" value={espesorZona} onChange={(e) => setEspesorZona(e.target.value)} />
         </label>
         <label className="mct__campo" title="El espesor mínimo del relleno; a él se suman la compensación de espesores de losa y la pendiente.">
           <span>Espesor mínimo del relleno (m)</span>
@@ -200,7 +200,7 @@ export function TarjetaRelleno({ clave, rol }: Props) {
         )}
         <label className="mct__campo mct__campo--casilla">
           <input type="checkbox" aria-label="Compensar espesores de losa" checked={compensar} onChange={(e) => setCompensar(e.target.checked)} />
-          <span>Adaptarse a los espesores de losa distintos de la zona</span>
+          <span>Adaptarse a los espesores de losa distintos del de la losa</span>
         </label>
       </section>
 
@@ -217,7 +217,7 @@ export function TarjetaRelleno({ clave, rol }: Props) {
               className="input"
               inputMode="decimal"
               aria-label={`Espesor propio de la losa del polígono ${i + 1} en metros`}
-              placeholder="el de la zona"
+              placeholder="el de la losa"
               value={p.espesorDeLosa}
               onChange={(e) => cambiarPoligono(p.id, { espesorDeLosa: e.target.value })}
             />
@@ -405,7 +405,7 @@ export function TarjetaRelleno({ clave, rol }: Props) {
         <section className="mct__bloque" aria-label="Arenilla del relleno con bajadas" data-concepto-del-relleno={d.concepto_arenilla.clave}>
           <h3>Relleno dinámico con bajadas pluviales</h3>
           <p className="text-xs">
-            Con bajadas pluviales (puntos del plano; el área marca la zona y una línea, trazada o generada, marca hacia dónde van las pendientes) el relleno lleva dos capas:
+            Con bajadas pluviales (puntos del plano; el área marca la losa y una línea, trazada o generada, marca hacia dónde van las pendientes) el relleno lleva dos capas:
             <strong> arenilla</strong> de espesor variable (5 cm en cada bajada + pendiente × distancia a la bajada que drena; por omisión 2 %) y una <strong>plantilla de mortero</strong> de
             5 cm que se paga con <span className="mono">{d.concepto.clave}</span> por m². La arenilla se paga con el concepto nuevo{' '}
             <span className="mono">{d.concepto_arenilla.clave}</span> por m³ ({d.concepto_arenilla.descripcion}), propuesto con clave provisional, sin precio, y solo Control de obra lo autoriza.

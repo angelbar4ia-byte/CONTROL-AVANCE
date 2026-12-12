@@ -1,5 +1,5 @@
 /**
- * La instalación eléctrica (SAL-ELE, REC-DUC, REC-CAB): la tarjeta de la biblioteca, el panel de la zona y el asignación de un trazo de un punto y de una línea solo pintan lo que responde el
+ * La instalación eléctrica (SAL-ELE, REC-DUC, REC-CAB): la tarjeta de la biblioteca, el panel de la losa y el asignación de un trazo de un punto y de una línea solo pintan lo que responde el
  * servidor. Salida con los conceptos del catálogo (salida, ranura, cableado, mecanismo); el recorrido solo cuenta el exceso y muestra la resta; avisa la precedencia D-387/D-388; Control
  * de obra edita y los demás roles solo leen.
  */
@@ -452,7 +452,7 @@ describe('InstalacionesElectricasDeLaZona', () => {
       totales: { salidas: 0, recorridos: 0, ducto: { medido_m: 0, resta_m: 0, exceso_m: 0 }, cable: { medido_m: 0, resta_m: 0, exceso_m: 0 }, conceptos: [] },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Instalación eléctrica de Cimentación' }));
-    expect(screen.getByText(/La zona no tiene salidas ni recorridos/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene salidas ni recorridos/)).toBeInTheDocument();
   });
 });
 

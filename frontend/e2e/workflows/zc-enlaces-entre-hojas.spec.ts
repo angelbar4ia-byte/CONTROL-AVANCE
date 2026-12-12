@@ -4,9 +4,9 @@ import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestruc
  * Enlaces entre hojas (Fase 2): una zona del plano que lleva a otra hoja de la obra.
  *
  *  1. Con «Enlace a otra hoja» se marca una zona con dos clics, se elige la hoja de destino y se etiqueta.
- *  2. La zona queda en el plano y persiste (la API la lista).
- *  3. Un clic en la zona, con Seleccionar, salta a la otra hoja.
- *  4. Con «Borrar», un clic en la zona la quita.
+ *  2. La losa queda en el plano y persiste (la API la lista).
+ *  3. Un clic en la losa, con Seleccionar, salta a la otra hoja.
+ *  4. Con «Borrar», un clic en la losa la quita.
  */
 
 test.describe('Cuantificador · enlaces entre hojas', () => {
@@ -41,7 +41,7 @@ test.describe('Cuantificador · enlaces entre hojas', () => {
     const c = (await cajaEstable(page, lienzo));
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
 
-    // --- 1. Marcar la zona ---------------------------------------------------------------------------------
+    // --- 1. Marcar la losa ---------------------------------------------------------------------------------
     await barra.getByRole('button', { name: 'Enlace a otra hoja', exact: true }).click();
     await clic(0.3, 0.3);
     await clic(0.5, 0.5);
@@ -56,11 +56,11 @@ test.describe('Cuantificador · enlaces entre hojas', () => {
     await expect(zona).toContainText('Ver corte A-A');
     expect((await enlaces()).map((e) => [e.destino_plano_id, e.etiqueta])).toEqual([[corte.id, 'Ver corte A-A']]);
 
-    // --- 3. Un clic en la zona salta a la otra hoja ---------------------------------------------------------
+    // --- 3. Un clic en la losa salta a la otra hoja ---------------------------------------------------------
     await zona.locator('rect').click({ force: true });
     await expect(page.getByLabel('Plano', { exact: true })).toHaveValue(corte.id);
 
-    // --- 4. De vuelta, Borrar quita la zona ------------------------------------------------------------------
+    // --- 4. De vuelta, Borrar quita la losa ------------------------------------------------------------------
     await page.getByLabel('Plano', { exact: true }).selectOption(planta.id);
     await expect(zona).toHaveCount(1);
     await barra.getByRole('button', { name: 'Borrar', exact: true }).click();

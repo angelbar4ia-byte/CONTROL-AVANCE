@@ -26,7 +26,7 @@ test.describe('Cuantificador · zonas de losa', () => {
       archivo_url: 'planos/zonas.dwg',
     });
     const trazos = async () => (await llamarApi<{ features: Trazo[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`)).features;
-    await darNivelAlPlano(request, plano.id); // la zona es subdivisión del nivel (fase 1.2): la hoja necesita el suyo antes de abrir el panel
+    await darNivelAlPlano(request, plano.id); // la losa es subdivisión del nivel (fase 1.2): la hoja necesita el suyo antes de abrir el panel
 
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
@@ -52,7 +52,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     await nuevaZona('Entrepiso 4.20', '4.20', '0.20');
     await expect(panel.getByTestId('zona-de-losa').first()).toContainText('+3.00 m');
 
-    // «Dibujar losa»: el rectángulo que se traza nace como losa de la zona (sin pedir concepto ni cajón).
+    // «Dibujar losa»: el rectángulo que se traza nace como losa de la losa (sin pedir concepto ni cajón).
     const dibujarLosa = async (zona: string, x1: number, x2: number) => {
       await panel.getByTestId('zona-de-losa').filter({ hasText: zona }).getByRole('button', { name: 'Dibujar losa' }).click();
       await clic(x1, 0.2);
@@ -214,7 +214,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     ]);
     // La superficie no cambia (4 m × 4.20 × 2 caras): la altura por cara solo reparte interior y exterior.
     expect(await cantidad()).toBeCloseTo(33.6, 2);
-    // Con la altura ya fijada en el muro, la zona ya no tiene qué aplicar.
+    // Con la altura ya fijada en el muro, la losa ya no tiene qué aplicar.
     await expect(detalle.getByRole('button', { name: 'Aplicar al muro' })).toHaveCount(0);
   });
 

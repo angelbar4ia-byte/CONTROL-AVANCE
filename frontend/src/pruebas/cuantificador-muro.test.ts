@@ -33,7 +33,7 @@ describe('conversión del enlace (D-633)', () => {
 
 describe('altura con la que nace un muro (zonas de losa 1.1)', () => {
   const o = opcionesDeMuroIniciales(3);
-  it('sin teclear la altura no se manda: el servidor toma la de la zona de losa o la estándar de la obra', () => {
+  it('sin teclear la altura no se manda: el servidor toma la de la losa o la estándar de la obra', () => {
     expect('alt' in conversionDeMuro(o, 3, false)).toBe(false);
     expect(conversionDeMuro(o, 3, true).alt).toBe(3);
   });

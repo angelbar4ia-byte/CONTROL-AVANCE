@@ -10,7 +10,7 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  *  1. La biblioteca trae Instalación eléctrica; la tarjeta de la salida calcula con sus cuatro partes; la del recorrido muestra la resta y el exceso del cuarto tipo (apagador + 2
  *     contactos + 1 spot: 15 m de ducto y 30 m de cable cal. 14 ya incluidos; con 12 m medidos de poliducto conectado al apagador y a un contacto: 12 − 8 = 4 ml; cableado de 15 m × 2
  *     conductores − 16 m = 14 ml). Costos propone los conceptos nuevos (EJ-890…898) y no puede autorizarlos.
- *  2. En la zona: el recorrido de 12 m conectado al apagador y a un contacto da 4 ml; se cambia el tipo de ducto, el diámetro y la subida, se desconecta una salida (su ducto vuelve al
+ *  2. En la losa: el recorrido de 12 m conectado al apagador y a un contacto da 4 ml; se cambia el tipo de ducto, el diámetro y la subida, se desconecta una salida (su ducto vuelve al
  *     exceso), el cableado se conecta a las mismas salidas, un trazo no mide dos instalaciones y una salida no alimenta dos recorridos de la misma familia; se asigna a un espacio (el concepto
  *     propuesto no cuenta en ninguna partida) y se quita.
  *  3. Costos lee la instalación sin poder editarla.
@@ -19,7 +19,7 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  * reservado para él por si lo hiciera (infraestructura.ts).
  */
 
-/** Abre el panel de la zona; si la zona se vuelve a pintar justo después del clic (carga alta) y lo cierra, lo vuelve a abrir. */
+/** Abre el panel de la losa; si la losa se vuelve a pintar justo después del clic (carga alta) y lo cierra, lo vuelve a abrir. */
 async function abrirPanel(zonaEl: Locator, nombre: string) {
   const boton = zonaEl.getByRole('button', { name: `Instalación eléctrica de ${nombre}` });
   const cuerpo = zonaEl.getByTestId('cuerpo-de-las-instalaciones-electricas');
@@ -153,7 +153,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await expect(ducto2.getByText('E1', { exact: true })).toBeVisible();
   });
 
-  test('Control de obra: la zona suma el exceso, cambia tipo, diámetro y subida, desconecta una salida, no repite trazo ni conexión, se asigna a un espacio y se quita', async ({ page, request }) => {
+  test('Control de obra: la losa suma el exceso, cambia tipo, diámetro y subida, desconecta una salida, no repite trazo ni conexión, se asigna a un espacio y se quita', async ({ page, request }) => {
     const { obra, actividad, plano, nombre, linea, otra, lineaCable, url, salidas } = await prepararInstalacion(request, 'ED');
     const ducto = await llamarApi<{ id: string }>(request, 'control', 'POST', url, { elemento_clave: 'REC-DUC', trazo_id: linea, salidas_conectadas: [salidas[0], salidas[1]] });
     const lista = async () => llamarApi<Instalacion[]>(request, 'control', 'GET', url);
@@ -250,7 +250,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await expect(panel.getByLabel('Espacio de Salida eléctrica 1')).toBeDisabled();
     await expect(panel.getByRole('button', { name: /^Quitar / })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /^Guardar / })).toHaveCount(0);
-    // Costos puede proponer los conceptos de la zona (el botón sale solo si faltan por proponer), pero no editarla.
+    // Costos puede proponer los conceptos de la losa (el botón sale solo si faltan por proponer), pero no editarla.
     await expect(panel.getByTestId('instalaciones-electricas-resumen')).toBeVisible();
   });
 });

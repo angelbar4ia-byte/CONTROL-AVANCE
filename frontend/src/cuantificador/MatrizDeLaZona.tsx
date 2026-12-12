@@ -1,16 +1,16 @@
 /**
  * La matriz de conceptos de la losa de una zona (fase 2 de las zonas de losa), dentro del panel de zonas de la pestaña Trazos.
  *
- * - El **tipo** (maciza o nervada) y el **uso** (entrepiso, azotea o cimentación) de la losa de la zona; solo Control de obra los cambia.
- * - Los **elementos** de la zona (trabes, contratrabes, nervaduras): a mano (metros o piezas) o medidos de una **línea del plano** (la medida
+ * - El **tipo** (maciza o nervada) y el **uso** (entrepiso, azotea o cimentación) de la losa; solo Control de obra los cambia.
+ * - Los **elementos** de la losa (trabes, contratrabes, nervaduras): a mano (metros o piezas) o medidos de una **línea del plano** (la medida
  *   se deriva de la geometría y de la escala; se agregan desde el detalle de la línea elegida). Cada uno con su pago: «paga la losa» (como el
  *   catálogo) o «paga su concepto por ml» (colado y cimbra por ml, D8).
  * - La **matriz calculada** por el servidor: área, concreto, cimbra, acero, y los **conceptos que paga cada parte** con su cantidad. Los
  *   conceptos nuevos son **propuestos** con clave provisional (sin precio ni destajo con importe); Costos o Control de obra los proponen y solo
  *   Control de obra los autoriza (en la tarjeta del elemento, o con «Proponer los conceptos que faltan»).
- * - La **conciliación** del total de la zona contra un concepto del catálogo vigente (el catálogo no se edita).
+ * - La **conciliación** del total de la losa contra un concepto del catálogo vigente (el catálogo no se edita).
  * - Por **espacio** (0143): cada elemento (y cada polígono de losa, desde su detalle) dice en qué espacio está; la matriz se reparte por espacio (la suma es
- *   el total de la zona) y cada concepto dice en qué partida del árbol se mide, o por qué no cuenta.
+ *   el total de la losa) y cada concepto dice en qué partida del árbol se mide, o por qué no cuenta.
  *
  * No calcula nada: pinta lo que responde el servidor.
  */
@@ -133,7 +133,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
       // para que la respuesta vieja, de antes del cambio, no se quede en pantalla.
       await queryClient.cancelQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('zonas-de-losa') });
       refrescar();
-      onCambio('Losa de la zona actualizada.');
+      onCambio('Losa de la losa actualizada.');
     } catch (err) {
       onError(mensaje(err, 'No se pudo guardar el tipo de losa.'));
     }
@@ -211,7 +211,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
       onCambio(
         r.creadas.length > 0
           ? `Se propusieron ${r.creadas.length} concepto${r.creadas.length === 1 ? '' : 's'} nuevo${r.creadas.length === 1 ? '' : 's'} (clave provisional, sin precio).`
-          : 'Todos los conceptos nuevos de la zona ya estaban propuestos.',
+          : 'Todos los conceptos nuevos de la losa ya estaban propuestos.',
       );
     } catch (err) {
       onError(mensaje(err, 'No se pudieron proponer los conceptos.'));
@@ -228,7 +228,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
           Tipo de losa
           <select
             className="input"
-            aria-label="Tipo de losa de la zona"
+            aria-label="Tipo de la losa"
             value={zona.tipo_de_losa}
             disabled={!puedeEditar || cambiarZona.isPending}
             onChange={(e) => void guardarZona({ tipo_de_losa: e.target.value as 'maciza' | 'nervada' })}
@@ -241,7 +241,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
           Uso
           <select
             className="input"
-            aria-label="Uso de la losa de la zona"
+            aria-label="Uso de la losa"
             value={zona.uso_de_losa}
             disabled={!puedeEditar || cambiarZona.isPending}
             onChange={(e) => void guardarZona({ uso_de_losa: e.target.value as 'entrepiso' | 'azotea' | 'cimentacion' })}
@@ -255,7 +255,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
       {consulta.isLoading && <p className="text-mute text-xs">Calculando la matriz…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular la matriz de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular la matriz de la losa.')}
         </p>
       )}
       {m && (
@@ -267,8 +267,8 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
             Área {num(m.area_m2)} m² · concreto de la losa {num(m.concreto.con_desperdicio_m3, 3)} m³ <span className="mono">{m.concreto.clave}</span> · cimbra{' '}
             {num(m.cimbra.m2)} m²
           </p>
-          <div className="zonas-losa__elementos" aria-label="Elementos de la zona" data-testid="elementos-de-la-zona">
-            {m.elementos.length === 0 && <p className="text-mute text-xs">La zona no tiene trabes, contratrabes ni nervaduras.</p>}
+          <div className="zonas-losa__elementos" aria-label="Elementos de la losa" data-testid="elementos-de-la-zona">
+            {m.elementos.length === 0 && <p className="text-mute text-xs">La losa no tiene trabes, contratrabes ni nervaduras.</p>}
             {m.elementos.map((e) => (
               <div key={e.id ?? e.clave} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }} data-testid="elemento-de-la-zona" data-elemento={e.clave}>
                 <span className="mono">{e.clave}</span>
@@ -311,7 +311,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
             ))}
           </div>
           {puedeEditar && (
-            <div className="zonas-losa__form" role="group" aria-label="Agregar un elemento a la zona">
+            <div className="zonas-losa__form" role="group" aria-label="Agregar un elemento a la losa">
               <select className="input" aria-label="Elemento por agregar" value={elegida} onChange={(e) => setClave(e.target.value)}>
                 {permitidos.map((x) => (
                   <option key={x.clave} value={x.clave}>
@@ -347,7 +347,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
               <p className="text-mute text-xs">También se puede medir con una línea del plano: elige la línea y usa «Medir un elemento de losa» en su detalle.</p>
             </div>
           )}
-          <table className="table" aria-label="Conceptos de la matriz de la zona" data-testid="conceptos-de-la-zona">
+          <table className="table" aria-label="Conceptos de la matriz de la losa" data-testid="conceptos-de-la-zona">
             <thead>
               <tr>
                 <th>Parte</th>
@@ -383,10 +383,10 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
           {(m.por_espacio ?? []).some((g) => g.espacio_id) && (
             <div data-testid="matriz-por-espacio">
               <p className="text-xs">
-                Por espacio: cada polígono y cada elemento está en un solo espacio, así que la suma de los espacios es el total de la zona. Solo cuenta en el
+                Por espacio: cada polígono y cada elemento está en un solo espacio, así que la suma de los espacios es el total de la losa. Solo cuenta en el
                 presupuesto lo asignado a un espacio, con concepto del catálogo y partida en el árbol.
               </p>
-              <table className="table" aria-label="Matriz de la zona por espacio">
+              <table className="table" aria-label="Matriz de la losa por espacio">
                 <thead>
                   <tr>
                     <th>Espacio</th>
@@ -441,7 +441,7 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
             </p>
           ))}
           <div className="zonas-losa__form" role="group" aria-label="Conciliar con el catálogo">
-            <label className="mct__campo" title="Una clave del catálogo vigente, p. ej. EST-21011: se compara el total de la zona con el lote del catálogo.">
+            <label className="mct__campo" title="Una clave del catálogo vigente, p. ej. EST-21011: se compara el total de la losa con el lote del catálogo.">
               Conciliar con un concepto del catálogo
               <input className="input" aria-label="Clave del concepto del catálogo" value={conciliar} onChange={(e) => setConciliar(e.target.value)} />
             </label>
@@ -466,12 +466,12 @@ function CuerpoDeLaMatriz({ zona, puedeEditar, rol, espacios = [], onCambio, onE
               <p className="text-xs">
                 Contra <span className="mono">{m.conciliacion.concepto.clave}</span> {m.conciliacion.concepto.descripcion}. {m.conciliacion.nota}
               </p>
-              <table className="table" aria-label="Conciliación de la zona con el catálogo">
+              <table className="table" aria-label="Conciliación de la losa con el catálogo">
                 <thead>
                   <tr>
                     <th>Insumo</th>
                     <th>Catálogo</th>
-                    <th>Zona</th>
+                    <th>Losa</th>
                     <th>Marca</th>
                   </tr>
                 </thead>

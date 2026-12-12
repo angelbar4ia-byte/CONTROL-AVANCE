@@ -7,7 +7,7 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  *  1. La biblioteca trae Instalación de gas; la tarjeta de la salida calcula con el aparato, la ranura y el equipo; la del recorrido muestra la resta del tubo de las salidas y el exceso
  *     (instalación tipo: estufa 12 m + boiler 8 m de PE-AL-PE de 3/8″ en su APU; 10 m medidos no suman y 30 m medidos − 20 m = 10 ml). Costos propone el concepto nuevo (EJ-880) y no puede
  *     autorizarlo.
- *  2. En la zona: tres salidas y un recorrido de 40 m conectado a ellas dan 8 ml de exceso; se cambia la subida a Planta Alta, se desconecta una salida (su tubo vuelve al exceso), se asigna a
+ *  2. En la losa: tres salidas y un recorrido de 40 m conectado a ellas dan 8 ml de exceso; se cambia la subida a Planta Alta, se desconecta una salida (su tubo vuelve al exceso), se asigna a
  *     un espacio (el concepto propuesto no cuenta en ninguna partida) y se quita. Un punto o una línea mide una sola instalación y una salida alimenta un solo recorrido.
  *  3. Costos lee la instalación sin poder editarla.
  *
@@ -114,7 +114,7 @@ test.describe('Cuantificador · instalación de gas', () => {
     await expect(recorrido2.getByText('G2')).toBeVisible();
   });
 
-  test('Control de obra: la zona suma el exceso del recorrido, cambia la subida, desconecta una salida, no repite trazo ni conexión, se asigna a un espacio y se quita', async ({ page, request }) => {
+  test('Control de obra: la losa suma el exceso del recorrido, cambia la subida, desconecta una salida, no repite trazo ni conexión, se asigna a un espacio y se quita', async ({ page, request }) => {
     const { obra, actividad, plano, zona, nombre, linea, otra, url, salidas } = await prepararInstalacion(request, 'GD');
     const rec = await llamarApi<{ id: string }>(request, 'control', 'POST', url, { elemento_clave: 'REC-GAS', trazo_id: linea, diametro: '3/8', salidas_conectadas: salidas });
     const lista = async () => llamarApi<Instalacion[]>(request, 'control', 'GET', url);

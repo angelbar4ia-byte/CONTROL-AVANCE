@@ -38,7 +38,7 @@ const unidadVisible = (u: string) => (u === 'm3' ? 'm³' : u === 'm2' ? 'm²' : 
 
 const NOMBRE_DEL_ORIGEN_DE_ALTURA: Record<string, string> = {
   trazo: 'del trazo',
-  zona: 'de la zona de losa',
+  zona: 'de la losa',
   artefacto: 'de la plantilla',
   herramienta: 'de la herramienta (3.00 m)',
 };
@@ -99,10 +99,10 @@ function CuerpoDeLosMurosDeConcreto({ zona, puedeEditar, puedeProponer = false, 
       {consulta.isLoading && <p className="text-mute text-xs">Calculando los muros de concreto…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular los muros de concreto de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular los muros de concreto de la losa.')}
         </p>
       )}
-      {c && c.muros.length === 0 && <p className="text-mute text-xs">La zona no tiene muros de concreto. Elige una línea del plano y úsala como muro de concreto.</p>}
+      {c && c.muros.length === 0 && <p className="text-mute text-xs">La losa no tiene muros de concreto. Elige una línea del plano y úsala como muro de concreto.</p>}
       {c?.advertencias.map((a) => (
         <p key={a} className="text-xs" role="alert">
           {a}
@@ -221,7 +221,7 @@ function FilaDelMuroDeConcreto({
     try {
       await quitar.mutateAsync({ muroId: e.id });
       refrescarMurosDeConcreto();
-      onCambio(`Muro de concreto ${numero} quitado de la zona.`);
+      onCambio(`Muro de concreto ${numero} quitado de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar el muro de concreto.'));
     }

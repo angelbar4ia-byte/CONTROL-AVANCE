@@ -98,11 +98,11 @@ function CuerpoDeLasInstalaciones({ zona, puedeEditar, puedeProponer = false, es
       {consulta.isLoading && <p className="text-mute text-xs">Calculando la instalación hidrosanitaria…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular la instalación hidrosanitaria de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular la instalación hidrosanitaria de la losa.')}
         </p>
       )}
       {c && c.instalaciones.length === 0 && (
-        <p className="text-mute text-xs">La zona no tiene salidas ni recorridos. Elige un punto del plano (una salida) o una línea (un recorrido) y úsalos como instalación hidráulica o sanitaria.</p>
+        <p className="text-mute text-xs">La losa no tiene salidas ni recorridos. Elige un punto del plano (una salida) o una línea (un recorrido) y úsalos como instalación hidráulica o sanitaria.</p>
       )}
       {c?.advertencias.map((a) => (
         <p key={a} className="text-xs" role="alert">
@@ -232,7 +232,7 @@ function FilaDeLaInstalacion({
     try {
       await quitar.mutateAsync({ instalacionId: e.id });
       refrescarInstalaciones();
-      onCambio(`${nombre} quitada de la zona.`);
+      onCambio(`${nombre} quitada de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar la instalación.'));
     }
@@ -344,7 +344,7 @@ function FilaDeLaInstalacion({
             </label>
             <fieldset className="mct__campo" aria-label={`Salidas que alimenta ${nombre}`}>
               <legend className="text-xs">Salidas que alimenta (su tubo se resta)</legend>
-              {salidasPosibles.length === 0 && <span className="text-mute text-xs">No hay salidas de esta instalación en la zona.</span>}
+              {salidasPosibles.length === 0 && <span className="text-mute text-xs">No hay salidas de esta instalación en la losa.</span>}
               {salidasPosibles.map((s) => (
                 <label key={s.id} className="text-xs">
                   <input

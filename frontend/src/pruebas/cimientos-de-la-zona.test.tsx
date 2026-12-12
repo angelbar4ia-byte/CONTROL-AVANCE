@@ -1,5 +1,5 @@
 /**
- * Los cimientos de la zona de losa en el panel de zonas (Fase 4b): solo se pinta lo que responde el servidor; Control de obra cambia (cotas, punto de nivel, caras,
+ * Los cimientos de la losa en el panel de zonas (Fase 4b): solo se pinta lo que responde el servidor; Control de obra cambia (cotas, punto de nivel, caras,
  * dentellón y espacio) y quita cimientos; los demás roles solo leen. Cada concepto dice en qué partida se mide.
  */
 
@@ -163,6 +163,6 @@ describe('CimientosDeLaZona', () => {
   it('una zona sin cimientos lo dice', () => {
     m.calculo.current = CALCULO({ cimientos: [], por_espacio: [], totales: { longitud_m: 0, volumen_m3: 0, conceptos: [] } });
     pintar(true);
-    expect(screen.getByText(/La zona no tiene cimientos/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene cimientos/)).toBeInTheDocument();
   });
 });

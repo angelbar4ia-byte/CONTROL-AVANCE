@@ -4,7 +4,7 @@ import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, solicitarApi, 
  * La capa «espacio» (0143): el cuarto o área donde se asignan zonas de losa, muros y elementos.
  *
  *  1. Control de obra crea los espacios de la obra (Recámara 1 y Baño) desde el panel, asigna un polígono de losa a la recámara y un elemento de la
- *     matriz al baño; la matriz de la zona se reparte por espacio (la suma es el total de la zona) y dice por qué cada concepto aún no cuenta.
+ *     matriz al baño; la matriz de la losa se reparte por espacio (la suma es el total de la losa) y dice por qué cada concepto aún no cuenta.
  *  2. Un muro se asigna a un espacio y se COMPARTE entre dos con su reparto (mitad y mitad por omisión, o un %): el muro se traza una vez y el
  *     servidor reparte su cantidad sin contarla dos veces. Quitarle el espacio lo devuelve a como estaba.
  *  3. Costos lee los espacios y las asignaciones sin poder cambiarlos.
@@ -99,7 +99,7 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await expect(panelEspacios.locator('[data-espacio="Recámara 1"]')).toContainText('1 losa');
     await expect.poll(async () => (await trazos()).find((t) => t.id === losas[0])!.properties.espacio_id).toBe(recamara.id);
 
-    // La matriz de la zona vive en Trazos: un elemento nace en el baño y la matriz se reparte por espacio (la suma es la zona).
+    // La matriz de la losa vive en Trazos: un elemento nace en el baño y la matriz se reparte por espacio (la suma es la losa).
     await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();

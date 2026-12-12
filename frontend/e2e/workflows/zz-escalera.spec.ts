@@ -3,10 +3,10 @@ import { entrarComo, expect, llamarApi, test } from '../infraestructura';
 /**
  * La escalera como elemento (Fase 4a: escaleras con cotas), con su tarjeta en la biblioteca y su sección en el panel de zonas del plano.
  *
- *  1. Control de obra agrega a la zona de planta baja (piso en 0, altura libre de 3.00 m y losa de 12 cm) una escalera que llega al piso de la planta alta (3.12 m):
+ *  1. Control de obra agrega a la losa de planta baja (piso en 0, altura libre de 3.00 m y losa de 12 cm) una escalera que llega al piso de la planta alta (3.12 m):
  *     salen 18 peldaños del desnivel; la ensancha a 2.40 m (36 escalones de 1.20 m del concepto EST-01510), le pone dos rampas (aparece el descanso con su concepto
  *     propuesto EJ-820), la sube a una cota tecleada de 4.20 m (24 peldaños), la asigna a un espacio y la quita. Nada de esto toca la matriz de la losa.
- *  2. Si la zona de llegada baja de cota por debajo del arranque, la escalera no se calcula y dice por qué, sin romper el panel; se puede quitar.
+ *  2. Si la losa de llegada baja de cota por debajo del arranque, la escalera no se calcula y dice por qué, sin romper el panel; se puede quitar.
  *  3. Costos lee las escaleras sin poder editarlas y propone el concepto nuevo del descanso (EJ-820, clave provisional, sin precio); Control de obra lo autoriza y el
  *     catálogo no cambia.
  *  4. En la biblioteca (Escaleras) la tarjeta de la escalera forjada (concepto EST-01510 del catálogo) calcula con las cotas y los parámetros que se capturan.
@@ -47,7 +47,7 @@ async function prepararZonas(request: Parameters<typeof llamarApi>[0], prefijo: 
 
 type Escalera = { id: string; zona_llegada_id: string | null; cota_llegada_m: number | null; espacio_id: string | null; ancho_m: number; rampas: number };
 
-test.describe('Cuantificador · escalera de la zona de losa', () => {
+test.describe('Cuantificador · escalera de la losa', () => {
   test.setTimeout(240_000);
 
   test('Control de obra: agrega una escalera que sale de las cotas, la ensancha, le pone rampas con descanso, teclea la cota, la asigna a un espacio y la quita', async ({ page, request }) => {
@@ -61,16 +61,16 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Escaleras de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('escaleras-de-la-zona');
-    await expect(panel.getByText(/La zona no tiene escaleras/)).toBeVisible();
+    await expect(panel.getByText(/La losa no tiene escaleras/)).toBeVisible();
 
     // Una escalera que llega al piso de la planta alta: 3.12 m de desnivel = 18 peldaños = 18 escalones de 1.20 m del concepto que ya existe en el catálogo.
-    await panel.getByLabel('Zona de llegada de la escalera', { exact: true }).selectOption({ label: `Piso de ${nombreArriba} (3.12 m)` });
+    await panel.getByLabel('Losa de llegada de la escalera', { exact: true }).selectOption({ label: `Piso de ${nombreArriba} (3.12 m)` });
     await panel.getByRole('button', { name: 'Agregar la escalera' }).click();
     const escalera = panel.locator('[data-escalera-de-la-zona]').first();
     const resumen = escalera.getByTestId('escalera-de-la-zona-resumen');
     await expect(resumen).toContainText('Desnivel 3.120 m');
     await expect(resumen).toContainText('18 peldaños');
-    await expect(resumen).toContainText('llegada del piso de la zona de llegada');
+    await expect(resumen).toContainText('llegada del piso de la losa de llegada');
     await expect(resumen).toContainText('18.00 pza de EST-01510');
     await expect(escalera.getByText(/EST-01510 · del catálogo/)).toBeVisible();
     await expect(escalera.getByTestId('conciliacion-de-la-escalera')).toBeVisible();
@@ -85,8 +85,8 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     await expect(escalera.getByText(/EJ-820 · propuesto/)).toBeVisible();
     await expect(escalera.getByRole('table', { name: 'Detalle por rampa (escalera 1)' })).toContainText('9');
 
-    // Teclear la cota de llegada (4.20 m) manda sobre la zona: 4.20 ÷ 0.18 = 23.3 → 24 peldaños.
-    await escalera.getByLabel('Zona de llegada de la escalera 1').selectOption('');
+    // Teclear la cota de llegada (4.20 m) manda sobre la losa: 4.20 ÷ 0.18 = 23.3 → 24 peldaños.
+    await escalera.getByLabel('Losa de llegada de la escalera 1').selectOption('');
     await escalera.getByLabel('Cota de llegada de la escalera 1').fill('4.20');
     await escalera.getByRole('button', { name: 'Guardar la escalera 1' }).click();
     await expect(resumen).toContainText('24 peldaños');
@@ -111,7 +111,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     expect(matriz.conceptos.map((c) => c.concepto.clave)).not.toContain('EST-01510');
     expect(arriba.id).not.toBe(abajo.id);
 
-    // Quitarla la saca de la zona.
+    // Quitarla la saca de la losa.
     await panel2.getByRole('button', { name: 'Quitar la escalera 1' }).click();
     await expect(panel2.locator('[data-escalera-de-la-zona]')).toHaveCount(0);
     await expect.poll(async () => (await escaleras()).length).toBe(0);
@@ -150,7 +150,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     await expect(panel.locator('[data-escalera-de-la-zona]')).toHaveCount(1);
 
     // Costos lee: no agrega, no quita, no cambia parámetros ni espacio.
-    await expect(panel.getByRole('group', { name: 'Agregar una escalera a la zona' })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Agregar una escalera a la losa' })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /^Quitar la escalera/ })).toHaveCount(0);
     await expect(panel.getByLabel('Ancho de la escalera 1')).toBeDisabled();
     await expect(panel.getByLabel('Espacio de la escalera 1')).toBeDisabled();

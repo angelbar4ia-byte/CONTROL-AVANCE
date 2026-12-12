@@ -67,7 +67,7 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');
 
-    // La matriz mide los dos polígonos de la zona: 24 m² y la subzona de 8 m² de 20 cm; el plano de prueba nace calibrado 1:1 (1 unidad = 1 m).
+    // La matriz mide los dos polígonos de la losa: 24 m² y la subzona de 8 m² de 20 cm; el plano de prueba nace calibrado 1:1 (1 unidad = 1 m).
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('Área 32.00 m²');
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('CON-00003'); // entrepiso
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('cimbra 32.00 m²');
@@ -88,10 +88,10 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     const colado = matriz.locator('[data-concepto="EJ-703"][data-parte="colado"]');
     await expect(colado).toContainText('10.00 ml');
     await expect(colado).toContainText(/clave provisional|propuesto|autorizado/);
-    await expect(matriz.getByRole('table', { name: 'Conceptos de la matriz de la zona' }).locator('tr[data-concepto]')).toHaveCount(3);
+    await expect(matriz.getByRole('table', { name: 'Conceptos de la matriz de la losa' }).locator('tr[data-concepto]')).toHaveCount(3);
 
     // La losa nervada: solo la capa de compresión de 5 cm; el concepto por m² es el de la nervada.
-    await matriz.getByLabel('Tipo de losa de la zona').selectOption('nervada');
+    await matriz.getByLabel('Tipo de la losa').selectOption('nervada');
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('concreto de la losa 1.680 m³');
     await expect(matriz.locator('[data-concepto="EJ-801"]')).toBeVisible();
     await expect(matriz.locator('[data-concepto="EJ-800"]')).toHaveCount(0);
@@ -157,10 +157,10 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     await expect(matriz.getByTestId('matriz-resumen')).toContainText('Área 32.00 m²');
 
     // Costos lee: no agrega, no quita y no cambia el pago ni el tipo.
-    await expect(matriz.getByRole('group', { name: 'Agregar un elemento a la zona' })).toHaveCount(0);
+    await expect(matriz.getByRole('group', { name: 'Agregar un elemento a la losa' })).toHaveCount(0);
     await expect(matriz.getByRole('button', { name: /^Quitar / })).toHaveCount(0);
     await expect(matriz.getByLabel('Pago de T-22p-12x20')).toBeDisabled();
-    await expect(matriz.getByLabel('Tipo de losa de la zona')).toBeDisabled();
+    await expect(matriz.getByLabel('Tipo de la losa')).toBeDisabled();
     await expect(zonaEl.getByRole('button', { name: 'Editar' })).toHaveCount(0);
 
     // Propone lo que falta (si otra corrida ya lo propuso, no hay nada que proponer: el botón no aparece).

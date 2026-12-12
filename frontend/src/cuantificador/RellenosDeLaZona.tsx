@@ -1,7 +1,7 @@
 /**
  * Los rellenos de una zona de losa (Fase 3), dentro del panel de zonas de la pestaña Trazos: el relleno es un elemento SEPARADO de la losa.
  *
- * - Cada relleno (de azotea con el concepto ALB-03014 del catálogo, o compactado con el concepto nuevo propuesto EJ-810) cubre **toda la zona** o **un
+ * - Cada relleno (de azotea con el concepto ALB-03014 del catálogo, o compactado con el concepto nuevo propuesto EJ-810) cubre **toda la losa** o **un
  *   polígono** de su losa (medición derivada: el área sale del polígono y de la escala del plano). Un elemento no cubre dos veces lo mismo.
  * - Sus parámetros son editables (espesor mínimo, pendiente y recorrido, adaptarse a los espesores de losa distintos, abundamiento o mortero); solo Control
  *   de obra los cambia.
@@ -124,7 +124,7 @@ function CuerpoDeLosRellenos({ zona, puedeEditar, rol, espacios = [], colocando 
       const datos: RellenoDeLaZonaPeticion = { elemento_clave: clave, ...(cubre ? { trazo_id: cubre } : {}), ...(espacio ? { espacio_id: espacio } : {}) };
       await agregar.mutateAsync({ zonaId: zona.id, data: datos });
       refrescar();
-      onCambio(`${NOMBRE_DEL_RELLENO[clave]} agregado a la zona.`);
+      onCambio(`${NOMBRE_DEL_RELLENO[clave]} agregado a la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo agregar el relleno.'));
     }
@@ -146,10 +146,10 @@ function CuerpoDeLosRellenos({ zona, puedeEditar, rol, espacios = [], colocando 
       {consulta.isLoading && <p className="text-mute text-xs">Calculando los rellenos…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular los rellenos de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular los rellenos de la losa.')}
         </p>
       )}
-      {c && c.rellenos.length === 0 && <p className="text-mute text-xs">La zona no tiene rellenos. Agrega uno: la losa no lo incluye.</p>}
+      {c && c.rellenos.length === 0 && <p className="text-mute text-xs">La losa no tiene rellenos. Agrega uno: la losa no lo incluye.</p>}
       {c?.advertencias.map((a) => (
         <p key={a} className="text-xs" role="alert">
           {a}
@@ -212,7 +212,7 @@ function CuerpoDeLosRellenos({ zona, puedeEditar, rol, espacios = [], colocando 
         </button>
       )}
       {puedeEditar && (
-        <div className="zonas-losa__form" role="group" aria-label="Agregar un relleno a la zona">
+        <div className="zonas-losa__form" role="group" aria-label="Agregar un relleno a la losa">
           <label className="mct__campo">
             Relleno
             <select className="input" aria-label="Elemento del relleno" value={clave} onChange={(e) => setClave(e.target.value as (typeof CLAVES)[number])}>
@@ -226,7 +226,7 @@ function CuerpoDeLosRellenos({ zona, puedeEditar, rol, espacios = [], colocando 
           <label className="mct__campo">
             Cubre
             <select className="input" aria-label="Lo que cubre el relleno" value={cubre} onChange={(e) => setCubre(e.target.value)}>
-              <option value="">Toda la zona</option>
+              <option value="">Toda la losa</option>
               {zona.losas.map((lo, n) => (
                 <option key={lo.trazo_id} value={lo.trazo_id}>
                   Polígono {n + 1}
@@ -327,7 +327,7 @@ function FilaDelRelleno({
     try {
       await quitar.mutateAsync({ rellenoId: r.id });
       refrescar();
-      onCambio(`${r.nombre} quitado de la zona.`);
+      onCambio(`${r.nombre} quitado de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar el relleno.'));
     }
@@ -341,7 +341,7 @@ function FilaDelRelleno({
         <strong>
           <span className="mono">{r.clave}</span> · {r.nombre}
         </strong>
-        <span className="badge badge--outline">{r.origen === 'poligono' ? (poligono > 0 ? `polígono ${poligono}` : 'un polígono') : 'toda la zona'}</span>
+        <span className="badge badge--outline">{r.origen === 'poligono' ? (poligono > 0 ? `polígono ${poligono}` : 'un polígono') : 'toda la losa'}</span>
         {r.conceptos.map((k) => (
           <span key={k.concepto.clave} className={k.concepto.estado === 'propuesto' ? 'badge badge--warn' : 'badge badge--ok'} title={k.concepto.descripcion}>
             {k.concepto.clave} · {k.concepto.estado === 'propuesto' ? `propuesto${k.propuesta ? ` (${k.propuesta.estado})` : ''}` : 'del catálogo'}
@@ -384,8 +384,8 @@ function FilaDelRelleno({
             <legend className="text-mute text-xs">Con bajadas pluviales (arenilla + mortero)</legend>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <label className="mct__campo">
-                Pendiente de la zona (%)
-                <input className="input" inputMode="decimal" aria-label={`Pendiente de la zona del relleno ${numero}`} disabled={!puedeEditar} value={pendienteZona} onChange={(e) => setPendienteZona(e.target.value)} />
+                Pendiente de la losa (%)
+                <input className="input" inputMode="decimal" aria-label={`Pendiente de la losa del relleno ${numero}`} disabled={!puedeEditar} value={pendienteZona} onChange={(e) => setPendienteZona(e.target.value)} />
               </label>
               <label className="mct__campo">
                 Espesor en la bajada (m)
@@ -572,7 +572,7 @@ function BajadasDelRelleno({
         <span className="text-mute text-xs">
           {bajadas.length === 0
             ? 'Sin bajadas: el relleno es parejo (espesor mínimo). Coloca un punto por cada bajada y el sistema calcula la arenilla.'
-            : 'El área marca la zona, cada punto es una bajada y la línea marca hacia dónde van las pendientes (si no la trazas, el sistema la genera).'}
+            : 'El área marca la losa, cada punto es una bajada y la línea marca hacia dónde van las pendientes (si no la trazas, el sistema la genera).'}
         </span>
       </div>
       {bajadas.map((b, i) => {
@@ -592,7 +592,7 @@ function BajadasDelRelleno({
             {m && m.area_m2 != null && (
               <span className="text-xs mono" data-testid="bajada-del-relleno-drena">
                 drena {num(m.area_m2)} m² · arenilla hasta {num((m.espesor_maximo_m ?? 0) * 100, 1)} cm
-                {m.fuera_de_la_zona ? ' · fuera de la zona' : ''}
+                {m.fuera_de_la_zona ? ' · fuera de la losa' : ''}
               </span>
             )}
             <span className="badge badge--info">{b.linea ? 'línea trazada' : 'línea generada'}</span>
