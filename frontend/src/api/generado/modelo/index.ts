@@ -2779,6 +2779,8 @@ export type * from "./rechazoDePropuesta";
 export type * from "./rechazoDePropuestaMotivo";
 export type * from "./rechazoPeticion";
 export type * from "./rechazoPeticionMotivo";
+export type * from "./recintoDescartadoRespuesta";
+export type * from "./recintoPorFirmaPeticion";
 export type * from "./recintoRespuesta";
 export type * from "./recintoRespuestaEspacioId";
 export type * from "./recintoRespuestaEspacioNombre";

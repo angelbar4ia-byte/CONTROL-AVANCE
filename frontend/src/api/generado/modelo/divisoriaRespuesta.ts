@@ -18,4 +18,8 @@ export interface DivisoriaRespuesta {
   y2: number;
   nodo_ini_id: DivisoriaRespuestaNodoIniId;
   nodo_fin_id: DivisoriaRespuestaNodoFinId;
+  /** El extremo inicial perdió su nodo (se quitó el muro al que se enganchaba) y ya no toca ningún muro: la línea no cierra nada por ese lado. */
+  extremo_ini_suelto?: boolean;
+  /** Lo mismo para el extremo final. */
+  extremo_fin_suelto?: boolean;
 }

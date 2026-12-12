@@ -233,6 +233,47 @@ async def test_la_divisoria_sigue_al_nodo_cuando_se_mueve(escenario: Escenario, 
     assert (mia["x1"], mia["y1"]) == (9.0, 0.0)
 
 
+async def test_descartar_la_propuesta_de_un_recinto_y_recuperarla(escenario: Escenario, control: httpx.AsyncClient, residente: httpx.AsyncClient, ajeno: httpx.AsyncClient) -> None:
+    plano = await _plano(control, escenario)
+    await _cuarto(control, plano, escenario, 0, 0, 8, 4)
+    firma = (await _recintos(control, plano))["recintos"][0]["firma"]
+    cuerpo = {"version_plano": 1, "firma": firma}
+    # Solo Control de obra descarta.
+    assert (await residente.post(f"/api/v1/planos/{plano}/recintos/descartar", json=cuerpo)).status_code == 403
+    assert (await ajeno.post(f"/api/v1/planos/{plano}/recintos/descartar", json=cuerpo)).status_code in (403, 404)
+    vista = (await control.post(f"/api/v1/planos/{plano}/recintos/descartar", json=cuerpo)).json()
+    assert vista["recintos"] == [] and [d["firma"] for d in vista["descartados"]] == [firma]
+    # Es idempotente y sigue descartado al volver a pedir las propuestas.
+    assert (await control.post(f"/api/v1/planos/{plano}/recintos/descartar", json=cuerpo)).status_code == 200
+    assert (await _recintos(control, plano))["recintos"] == []
+    # Una firma que no existe no se descarta.
+    assert (await control.post(f"/api/v1/planos/{plano}/recintos/descartar", json={"version_plano": 1, "firma": "no-existe"})).status_code == 404
+    # Recuperarlo lo vuelve a proponer; recuperar lo que no estaba descartado avisa.
+    vista = (await control.post(f"/api/v1/planos/{plano}/recintos/recuperar", json=cuerpo)).json()
+    assert [r["firma"] for r in vista["recintos"]] == [firma] and vista["descartados"] == []
+    assert (await control.post(f"/api/v1/planos/{plano}/recintos/recuperar", json=cuerpo)).status_code == 404
+    # Un recinto confirmado no se descarta.
+    assert (await control.post(f"/api/v1/planos/{plano}/recintos/confirmar", json={**cuerpo, "nombre": "Sala"})).status_code == 201
+    assert (await control.post(f"/api/v1/planos/{plano}/recintos/descartar", json=cuerpo)).status_code == 422
+
+
+async def test_una_divisoria_que_pierde_su_muro_avisa_el_extremo_suelto(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    plano = await _plano(control, escenario)
+    tramos = await _cuarto(control, plano, escenario, 0, 0, 8, 4)
+    d = await control.post(f"/api/v1/planos/{plano}/lineas-divisorias", json={"version_plano": 1, "desde": {"x": 4, "y": 0.02}, "hasta": {"x": 4, "y": 3.98}})
+    assert (d.json()["extremo_ini_suelto"], d.json()["extremo_fin_suelto"]) == (False, False)
+    # Un extremo que no toca ningún muro está suelto.
+    suelta = await control.post(f"/api/v1/planos/{plano}/lineas-divisorias", json={"version_plano": 1, "desde": {"x": 4, "y": 1}, "hasta": {"x": 4, "y": 2}})
+    assert suelta.status_code == 201
+    lista = {x["id"]: x for x in (await control.get(f"/api/v1/planos/{plano}/lineas-divisorias")).json()}
+    assert (lista[suelta.json()["id"]]["extremo_ini_suelto"], lista[suelta.json()["id"]]["extremo_fin_suelto"]) == (True, True)
+    assert lista[d.json()["id"]]["extremo_ini_suelto"] is False
+    # Se quita el muro de abajo: el extremo pegado a él queda suelto.
+    assert (await control.delete(f"/api/v1/trazos/{tramos[0].json()['trazo_id']}")).status_code == 200
+    despues = {x["id"]: x for x in (await control.get(f"/api/v1/planos/{plano}/lineas-divisorias")).json()}[d.json()["id"]]
+    assert (despues["extremo_ini_suelto"], despues["extremo_fin_suelto"]) == (True, False)
+
+
 async def test_opcion_a_paño_dibujar_el_contorno_y_las_subzonas_de_piso(escenario: Escenario, control: httpx.AsyncClient) -> None:
     plano = await _plano(control, escenario)
     esp = (await control.post(f"/api/v1/obras/{escenario.obra_id}/espacios", json={"nombre": "Baño 1", "tipo": "bano"})).json()

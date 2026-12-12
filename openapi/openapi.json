@@ -24122,6 +24122,127 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/recintos/descartar": {
+      "post": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Descartar la propuesta de un recinto que no es un espacio (ducto, cubo, patinillo): deja de salir",
+        "operationId": "descartar_recinto_api_v1_planos__plano_id__recintos_descartar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecintoPorFirmaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecintosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El dato no vale: recinto que ya no existe, nombre repetido, subzona fuera del espacio."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/recintos/recuperar": {
+      "post": {
+        "tags": [
+          "recintos"
+        ],
+        "summary": "Recuperar un recinto descartado: vuelve a proponerse",
+        "operationId": "recuperar_recinto_api_v1_planos__plano_id__recintos_recuperar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecintoPorFirmaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecintosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "Solo Control de obra edita los espacios."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/lineas-divisorias": {
       "get": {
         "tags": [
@@ -52809,6 +52930,18 @@
               }
             ],
             "title": "Nodo Fin Id"
+          },
+          "extremo_ini_suelto": {
+            "type": "boolean",
+            "title": "Extremo Ini Suelto",
+            "description": "El extremo inicial perdió su nodo (se quitó el muro al que se enganchaba) y ya no toca ningún muro: la línea no cierra nada por ese lado.",
+            "default": false
+          },
+          "extremo_fin_suelto": {
+            "type": "boolean",
+            "title": "Extremo Fin Suelto",
+            "description": "Lo mismo para el extremo final.",
+            "default": false
           }
         },
         "type": "object",
@@ -78174,6 +78307,65 @@
         "type": "object",
         "title": "RechazoPeticion"
       },
+      "RecintoDescartadoRespuesta": {
+        "properties": {
+          "firma": {
+            "type": "string",
+            "title": "Firma"
+          },
+          "area_pano_m2": {
+            "type": "number",
+            "title": "Area Pano M2"
+          },
+          "area_ejes_m2": {
+            "type": "number",
+            "title": "Area Ejes M2"
+          },
+          "centroide": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Centroide"
+          }
+        },
+        "type": "object",
+        "required": [
+          "firma",
+          "area_pano_m2",
+          "area_ejes_m2",
+          "centroide"
+        ],
+        "title": "RecintoDescartadoRespuesta"
+      },
+      "RecintoPorFirmaPeticion": {
+        "properties": {
+          "version_plano": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version Plano",
+            "default": 1
+          },
+          "firma": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Firma"
+          }
+        },
+        "type": "object",
+        "required": [
+          "firma"
+        ],
+        "title": "RecintoPorFirmaPeticion"
+      },
       "RecintoRespuesta": {
         "properties": {
           "firma": {
@@ -78418,6 +78610,14 @@
             },
             "type": "array",
             "title": "Caras"
+          },
+          "descartados": {
+            "items": {
+              "$ref": "#/components/schemas/RecintoDescartadoRespuesta"
+            },
+            "type": "array",
+            "title": "Descartados",
+            "description": "Los recintos que la red cierra pero Control de obra descartó (no son un espacio): se pueden recuperar."
           }
         },
         "type": "object",

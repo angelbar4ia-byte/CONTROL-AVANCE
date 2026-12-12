@@ -41,9 +41,7 @@ import {
   useAgregarElementoApiV1ZonasDeLosaZonaIdElementosPost,
   useDefinicionDeLaLosaApiV1BibliotecaDeElementosLosaClaveGet,
 } from '@/api/generado/losas/losas';
-import { EspacioDelTrazo, PanelDeEspacios, useEspaciosDeLaObra } from './EspaciosDeLaObra';
-import { HerenciaDeEspacios } from './HerenciaDeEspacios';
-import { PanelDeRecintos } from './PanelDeRecintos';
+import { EspacioDelTrazo, useEspaciosDeLaObra } from './EspaciosDeLaObra';
 import { MatrizDeLaZona } from './MatrizDeLaZona';
 import { CimientosDeLaZona, cotaOpcional, refrescarCimientos } from './CimientosDeLaZona';
 import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConcretoDeLaZona';
@@ -252,10 +250,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
 
   return (
     <>
-    {obraId !== '' && <PanelDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
-    {planoId !== '' && <PanelDeRecintos planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     {planoId !== '' && <OrigenesDeInstalacion planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
-    {obraId !== '' && <HerenciaDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     <section className="zonas-losa" aria-label="Losas" data-testid="zonas-de-losa">
       <div className="estacion__subencabezado">
         <span className="estacion__subtitulo">Losas</span>

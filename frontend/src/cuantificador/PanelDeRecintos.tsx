@@ -12,6 +12,8 @@ import type { ErrorApi } from '@/api/cliente';
 import { queryClient } from '@/app/queryClient';
 import {
   useConfirmarRecintoApiV1PlanosPlanoIdRecintosConfirmarPost,
+  useDescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost,
+  useRecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost,
   useQuitarDivisoriaApiV1LineasDivisoriasDivisoriaIdDelete,
   useVerDivisoriasApiV1PlanosPlanoIdLineasDivisoriasGet,
   useVerRecintosApiV1PlanosPlanoIdRecintosGet,
@@ -41,12 +43,15 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
   const divisorias = useVerDivisoriasApiV1PlanosPlanoIdLineasDivisoriasGet(planoId, undefined, { query: { enabled: planoId !== '' } });
   const confirmar = useConfirmarRecintoApiV1PlanosPlanoIdRecintosConfirmarPost<ErrorApi>();
   const quitar = useQuitarDivisoriaApiV1LineasDivisoriasDivisoriaIdDelete<ErrorApi>();
+  const descartar = useDescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost<ErrorApi>();
+  const recuperar = useRecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost<ErrorApi>();
   const [nombres, setNombres] = useState<Record<string, string>>({});
   const [tipos, setTipos] = useState<Record<string, TipoDeEspacio>>({});
 
   const recintos = consulta.data?.recintos ?? [];
   const abiertos = consulta.data?.abiertos ?? [];
   const lineas = divisorias.data ?? [];
+  const descartados = consulta.data?.descartados ?? [];
   const propuestos = recintos.filter((r) => r.estado === 'propuesto');
   const confirmados = recintos.filter((r) => r.estado === 'confirmado');
 
@@ -62,6 +67,26 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
       onCambio(`Recinto «${nombre !== '' ? nombre : (propuesto ?? 'nuevo')}» confirmado.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo confirmar el recinto.'));
+    }
+  }
+
+  async function descartarPropuesta(firma: string, nombre: string | null | undefined) {
+    try {
+      await descartar.mutateAsync({ planoId, data: { firma } });
+      refrescarRecintos();
+      onCambio(`Propuesta «${nombre ?? 'recinto'}» descartada: no es un espacio. Se puede recuperar.`);
+    } catch (err) {
+      onError(mensaje(err, 'No se pudo descartar la propuesta.'));
+    }
+  }
+
+  async function recuperarPropuesta(firma: string) {
+    try {
+      await recuperar.mutateAsync({ planoId, data: { firma } });
+      refrescarRecintos();
+      onCambio('Recinto recuperado: vuelve a proponerse.');
+    } catch (err) {
+      onError(mensaje(err, 'No se pudo recuperar el recinto.'));
     }
   }
 
@@ -117,6 +142,15 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
               <button type="button" className="btn btn--sm" data-testid="confirmar-recinto" onClick={() => void aceptar(r.firma, r.nombre_propuesto)}>
                 Confirmar
               </button>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                data-testid="descartar-recinto"
+                title="No es un espacio (ducto, cubo de escalera, patinillo): la propuesta deja de salir"
+                onClick={() => void descartarPropuesta(r.firma, r.nombre_propuesto)}
+              >
+                Descartar
+              </button>
             </>
           )}
         </div>
@@ -135,6 +169,17 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
           <span className="text-mute text-xs">Conserva su nombre y ajustes; cierra el muro o traza una línea divisoria.</span>
         </div>
       ))}
+      {descartados.map((d) => (
+        <div key={d.firma} className="row" style={{ gap: 6, alignItems: 'center' }} data-testid="recinto-descartado">
+          <strong>Descartado</strong>
+          <span className="text-mute text-xs">{m2(d.area_pano_m2)} a paño · no es un espacio</span>
+          {puedeEditar && (
+            <button type="button" className="btn btn--sm" data-testid="recuperar-recinto" onClick={() => void recuperarPropuesta(d.firma)}>
+              Recuperar
+            </button>
+          )}
+        </div>
+      ))}
       {lineas.length > 0 && (
         <div className="estacion__subencabezado">
           <span className="estacion__subtitulo">Líneas divisorias</span>
@@ -143,7 +188,13 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
       {lineas.map((l, i) => (
         <div key={l.id} className="row" style={{ gap: 6, alignItems: 'center' }} data-testid="linea-divisoria">
           <span>Línea divisoria {i + 1}</span>
-          <span className="text-mute text-xs">cierra recintos; no genera muro ni cantidad</span>
+          {l.extremo_ini_suelto || l.extremo_fin_suelto ? (
+            <span className="badge badge--warn" data-testid="divisoria-suelta" title="Perdió su muro (o nunca tocó uno): no cierra nada por ese lado">
+              {l.extremo_ini_suelto && l.extremo_fin_suelto ? 'Ningún extremo toca un muro' : 'Un extremo no toca ningún muro'}: quítala o traza el muro de nuevo
+            </span>
+          ) : (
+            <span className="text-mute text-xs">cierra recintos; no genera muro ni cantidad</span>
+          )}
           {puedeEditar && (
             <button type="button" className="btn btn--sm" aria-label={`Quitar la línea divisoria ${i + 1}`} onClick={() => void quitarLinea(l.id)}>
               Quitar

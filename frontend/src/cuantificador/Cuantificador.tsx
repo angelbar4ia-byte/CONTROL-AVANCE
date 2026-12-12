@@ -166,6 +166,7 @@ import { PestanaArbol } from './panel-lateral/PestanaArbol';
 import { PestanaArtefacto } from './panel-lateral/PestanaArtefacto';
 import { PestanaElementos } from './panel-lateral/PestanaElementos';
 import { PestanaMediciones } from './panel-lateral/PestanaMediciones';
+import { PestanaEspacios } from './panel-lateral/PestanaEspacios';
 import { PestanaPlanos } from './panel-lateral/PestanaPlanos';
 import { PestanaPresupuesto } from './panel-lateral/PestanaPresupuesto';
 import { PestanaTrabajos } from './panel-lateral/PestanaTrabajos';
@@ -3310,6 +3311,16 @@ export function EspacioDeTrazo({
                   limpiarDibujo();
                 }}
                 onPedirDestino={() => setPestana('presupuesto')}
+                setAviso={setAviso}
+                invalidarTrazos={invalidarTrazos}
+              />
+            );
+          case 'espacios':
+            return (
+              <PestanaEspacios
+                obraId={obraId}
+                planoElegido={planoElegido}
+                puedeEditar={sesion?.rol === 'control_obra'}
                 setAviso={setAviso}
                 invalidarTrazos={invalidarTrazos}
               />

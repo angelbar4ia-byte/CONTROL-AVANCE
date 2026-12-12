@@ -196,9 +196,14 @@ class GestionarRecintos:
         )
         por_firma = {r.firma: c for c in confirmados if (r := encontrados[str(c["id"])]) is not None}
         notas = [(float(n["x"]), float(n["y"]), str(n["texto"])) for n in await self._recintos.notas(plano_id, version_plano)]
+        descartadas = set(await self._recintos.descartados(plano_id, version_plano))
         recintos = []
+        descartados = []
         for r in deteccion.recintos:
             c = por_firma.get(r.firma)
+            if c is None and r.firma in descartadas:
+                descartados.append({"firma": r.firma, "area_pano_m2": r.area_pano_m2, "area_ejes_m2": r.area_ejes_m2, "centroide": r.centroide})
+                continue
             nombre, tipo = proponer_nombre(r, notas)
             recintos.append(
                 {
@@ -221,7 +226,7 @@ class GestionarRecintos:
                     "espacio_izq_id": espacio_de_firma.get(lados.get("izq", "")), "espacio_der_id": espacio_de_firma.get(lados.get("der", "")),
                 }
             )
-        return {"plano_id": plano_id, "version_plano": version_plano, "escala_m_por_unidad": _escala(plano), "recintos": recintos, "abiertos": abiertos, "caras": caras}
+        return {"plano_id": plano_id, "version_plano": version_plano, "escala_m_por_unidad": _escala(plano), "recintos": recintos, "abiertos": abiertos, "caras": caras, "descartados": descartados}
 
     async def propuestas(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
         return await self._vista(plano_id, version_plano)
@@ -272,12 +277,57 @@ class GestionarRecintos:
         vista = await self._vista(plano_id, version_plano)
         return next(r for r in vista["recintos"] if r["espacio_id"] == nuevo)
 
+    async def descartar(self, plano_id: UUID, version_plano: int, firma: str, *, rol: str, autor_id: UUID) -> dict[str, Any]:
+        """Descarta la propuesta de un recinto que no es un espacio (ducto, cubo, patinillo): deja de salir. Un recinto ya confirmado no se descarta."""
+        validar_que_edita(rol)
+        _, _, deteccion = await self._sincronizar.detectar(plano_id, version_plano)
+        if not any(r.firma == firma for r in deteccion.recintos):
+            raise RecintoNoEncontrado("Ese recinto ya no existe: la red de muros cambió. Vuelve a pedir las propuestas.")
+        vista = await self._vista(plano_id, version_plano)
+        ya = next((r for r in vista["recintos"] if r["firma"] == firma), None)
+        if ya is not None and ya["estado"] == "confirmado":
+            raise ErrorDeRecintos(f"Ese recinto ya está confirmado como «{ya['espacio_nombre']}»: quítale el contorno al espacio en lugar de descartarlo.")
+        async with self._uow:
+            await self._recintos.descartar(plano_id, version_plano, firma, autor_id=autor_id)
+            await self._uow.commit()
+        return await self._vista(plano_id, version_plano)
+
+    async def recuperar(self, plano_id: UUID, version_plano: int, firma: str, *, rol: str) -> dict[str, Any]:
+        """Vuelve a proponer un recinto descartado."""
+        validar_que_edita(rol)
+        async with self._uow:
+            if not await self._recintos.recuperar(plano_id, version_plano, firma):
+                raise RecintoNoEncontrado("Ese recinto no estaba descartado.")
+            await self._uow.commit()
+        return await self._vista(plano_id, version_plano)
+
     # ── Línea divisoria ─────────────────────────────────────────────────────────────────────────────────
 
     async def divisorias(self, plano_id: UUID, version_plano: int) -> list[dict[str, Any]]:
-        if await self._recintos.plano(plano_id) is None:
+        plano = await self._recintos.plano(plano_id)
+        if plano is None:
             raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
-        return await self._recintos.divisorias(plano_id, version_plano)
+        datos = await self._recintos.segmentos(plano_id, version_plano)
+        tol = TOLERANCIA_DE_ENGANCHE_M / _escala(plano)
+        return [self._con_extremos_sueltos(d, datos["tramos"], datos["nodos"], tol) for d in datos["divisorias"]]
+
+    @staticmethod
+    def _con_extremos_sueltos(d: dict[str, Any], tramos: list[dict[str, Any]], nodos: list[dict[str, Any]], tol: float) -> dict[str, Any]:
+        """Marca los extremos de la línea que perdieron su nodo (se quitó el muro al que se enganchaba) y ya no tocan ningún muro: la línea sigue ahí pero no cierra nada."""
+
+        def suelto(nodo_id: Any, x: float, y: float) -> bool:
+            if nodo_id is not None:
+                return False
+            if any(math.hypot(float(n["x"]) - x, float(n["y"]) - y) <= tol for n in nodos):
+                return False
+            return not any(
+                _proyectar((x, y), (float(t["ax"]), float(t["ay"])), (float(t["bx"]), float(t["by"])))[0] <= 2 * tol for t in tramos
+            )
+
+        return d | {
+            "extremo_ini_suelto": suelto(d["nodo_ini_id"], float(d["x1"]), float(d["y1"])),
+            "extremo_fin_suelto": suelto(d["nodo_fin_id"], float(d["x2"]), float(d["y2"])),
+        }
 
     async def _extremo(self, plano_id: UUID, version: int, p: PuntoDeDivisoria, escala: float, tramos: list[dict[str, Any]]) -> tuple[float, float, UUID | None]:
         datos = await self._recintos.segmentos(plano_id, version)

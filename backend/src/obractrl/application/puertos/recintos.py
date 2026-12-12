@@ -93,6 +93,20 @@ class RepositorioRecintos(Protocol):
 
     async def quitar_divisoria(self, divisoria_id: UUID) -> None: ...
 
+    # ── Recintos descartados (0176) ─────────────────────────────────────────────────────────────────────
+
+    async def descartados(self, plano_id: UUID, version_plano: int) -> list[str]:
+        """Las firmas de los recintos que Control de obra descartó en la hoja."""
+        ...
+
+    async def descartar(self, plano_id: UUID, version_plano: int, firma: str, *, autor_id: UUID) -> None:
+        """Descarta el recinto de esa firma (idempotente)."""
+        ...
+
+    async def recuperar(self, plano_id: UUID, version_plano: int, firma: str) -> bool:
+        """Deja de descartarlo; falso si no estaba descartado."""
+        ...
+
     # ── Subzonas de piso ────────────────────────────────────────────────────────────────────────────────
 
     async def subzonas(self, espacio_id: UUID) -> list[dict[str, Any]]:
