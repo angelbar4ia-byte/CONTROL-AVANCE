@@ -10,6 +10,10 @@ __all__ = ["RepositorioEspacios"]
 
 @runtime_checkable
 class RepositorioEspacios(Protocol):
+    async def claves_de_tipos(self) -> list[str]:
+        """Las claves de tipo de espacio que acepta la organización (catálogo, 0177)."""
+        ...
+
     async def obra_visible(self, obra_id: UUID) -> bool:
         """La obra existe y está en el alcance de quien pregunta (RLS)."""
         ...

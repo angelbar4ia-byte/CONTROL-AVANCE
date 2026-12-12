@@ -11,6 +11,10 @@ __all__ = ["RepositorioRecintos"]
 
 @runtime_checkable
 class RepositorioRecintos(Protocol):
+    async def claves_de_tipos(self) -> list[str]:
+        """Las claves de tipo de espacio que acepta la organización (catálogo, 0177)."""
+        ...
+
     # ── Lectura de la hoja ──────────────────────────────────────────────────────────────────────────────
 
     async def plano(self, plano_id: UUID) -> dict[str, Any] | None:

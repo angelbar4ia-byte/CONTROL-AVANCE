@@ -5,7 +5,6 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
-import type { EspacioBaseTipo } from "./espacioBaseTipo";
 import type { EspacioBaseNivelId } from "./espacioBaseNivelId";
 import type { EspacioBaseNivelNumero } from "./espacioBaseNivelNumero";
 import type { EspacioBaseAreaM2 } from "./espacioBaseAreaM2";
@@ -15,7 +14,7 @@ export interface EspacioBase {
   id: string;
   prototipo_id: string;
   nombre: string;
-  tipo: EspacioBaseTipo;
+  tipo: string;
   nivel_id: EspacioBaseNivelId;
   /** Número de nivel resuelto (el explícito `numero_de_nivel`; sin él, `orden` solo si no hay saltos). `null` si no se puede saber. */
   nivel_numero: EspacioBaseNivelNumero;

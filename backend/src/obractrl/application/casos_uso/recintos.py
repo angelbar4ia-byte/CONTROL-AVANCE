@@ -259,8 +259,9 @@ class GestionarRecintos:
                 nuevo = espacio_id
             else:
                 t = tipo or ya["tipo_propuesto"] or "otro"
-                if t not in TIPOS_DE_ESPACIO:
-                    raise ErrorDeEspacio(f"El tipo de espacio debe ser uno de: {', '.join(TIPOS_DE_ESPACIO)}.")
+                validos = await self._recintos.claves_de_tipos() or list(TIPOS_DE_ESPACIO)
+                if t not in validos:
+                    raise ErrorDeEspacio(f"El tipo de espacio debe ser uno de: {', '.join(validos)}.")
                 if nombre is not None and nombre.strip():
                     n = " ".join(nombre.split())
                 else:

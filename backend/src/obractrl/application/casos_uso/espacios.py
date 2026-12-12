@@ -62,7 +62,7 @@ class GestionarEspacios:
     async def crear(self, obra_id: UUID, *, rol: str, autor_id: UUID, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any) -> dict[str, Any]:
         validar_que_edita(rol)
         await self._obra(obra_id)
-        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
+        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._espacios.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             nuevo = await self._espacios.crear(obra_id=obra_id, datos=datos, autor_id=autor_id)
             await self._uow.commit()
@@ -71,7 +71,7 @@ class GestionarEspacios:
     async def cambiar(self, espacio_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any) -> dict[str, Any]:
         validar_que_edita(rol)
         exigir_que_no_herede(await self._espacio(espacio_id))
-        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
+        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._espacios.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             await self._espacios.actualizar(espacio_id, datos)
             await self._uow.commit()

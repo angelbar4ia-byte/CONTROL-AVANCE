@@ -7,20 +7,6 @@
  */
 
 /**
- * Clasifica el espacio; sin él, «otro». No cambia ningún cálculo.
+ * La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». No cambia ningún cálculo.
  */
-export type EspacioPeticionTipo =
-  | "recamara"
-  | "bano"
-  | "cocina"
-  | "sala"
-  | "comedor"
-  | "estancia"
-  | "cochera"
-  | "pasillo"
-  | "escalera"
-  | "patio"
-  | "azotea"
-  | "bodega"
-  | "otro"
-  | null;
+export type EspacioPeticionTipo = string | null;

@@ -10,6 +10,10 @@ __all__ = ["RepositorioEspaciosPrototipo"]
 
 @runtime_checkable
 class RepositorioEspaciosPrototipo(Protocol):
+    async def claves_de_tipos(self) -> list[str]:
+        """Las claves de tipo de espacio que acepta la organización (catálogo, 0177)."""
+        ...
+
     async def prototipo(self, prototipo_id: UUID) -> dict[str, Any] | None:
         """`{id, clave, nombre, de_una_obra}`; `None` si no existe o no es visible."""
         ...

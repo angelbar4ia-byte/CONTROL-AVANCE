@@ -16,7 +16,7 @@ export interface EspacioPeticion {
    * @maxLength 60
    */
   nombre: string;
-  /** Clasifica el espacio; sin él, «otro». No cambia ningún cálculo. */
+  /** La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». No cambia ningún cálculo. */
   tipo?: EspacioPeticionTipo;
   /** El nivel donde está (informativo). */
   nivel_id?: EspacioPeticionNivelId;

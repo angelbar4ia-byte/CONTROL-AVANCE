@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.tipos_de_espacio_sql import claves_de_tipos
 from obractrl.domain.cuantificacion.espacios import ErrorDeEspacio
 
 __all__ = ["RepositorioEspaciosPrototipoSQL"]
@@ -36,6 +37,10 @@ def _conflicto(error: BaseException, nombre: str | None = None) -> ErrorDeEspaci
 class RepositorioEspaciosPrototipoSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    async def claves_de_tipos(self) -> list[str]:
+        """Las claves de tipo de espacio que acepta la organización (catálogo, 0177)."""
+        return await claves_de_tipos(self._sesion)
 
     async def prototipo(self, prototipo_id: UUID) -> dict[str, Any] | None:
         fila = (

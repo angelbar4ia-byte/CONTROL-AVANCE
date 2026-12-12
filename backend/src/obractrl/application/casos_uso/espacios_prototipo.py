@@ -76,7 +76,7 @@ class GestionarEspaciosDePrototipo:
     ) -> dict[str, Any]:
         validar_que_edita(rol)
         await self._prototipo(prototipo_id, base=True)
-        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
+        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._p.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             nuevo = await self._p.crear_plantilla(prototipo_id=prototipo_id, datos=datos, autor_id=autor_id)
             propagacion = await self._p.propagar(nuevo, crear=True)
@@ -88,7 +88,7 @@ class GestionarEspaciosDePrototipo:
     ) -> dict[str, Any]:
         validar_que_edita(rol)
         await self._plantilla(plantilla_id)
-        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2), "nivel_id": nivel_id}
+        datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._p.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             await self._p.actualizar_plantilla(plantilla_id, datos)
             propagacion = await self._p.propagar(plantilla_id, crear=False)
@@ -260,7 +260,7 @@ class HerenciaDeEspacios:
         obra_id = UUID(str(e["obra_id"]))
         datos = None
         if nuevo is not None:
-            datos = {**validar_espacio(nombre=nuevo["nombre"], tipo=nuevo.get("tipo"), area_m2=nuevo.get("area_m2")), "nivel_id": nuevo.get("nivel_id")}
+            datos = {**validar_espacio(nombre=nuevo["nombre"], tipo=nuevo.get("tipo"), area_m2=nuevo.get("area_m2"), tipos_validos=await self._p.claves_de_tipos()), "nivel_id": nuevo.get("nivel_id")}
         creado: UUID | None = None
         async with self._uow:
             await self._p.omitir(obra_id=obra_id, plantilla_id=UUID(str(plantilla["id"])), espacio_id=espacio_id, motivo="decidido")

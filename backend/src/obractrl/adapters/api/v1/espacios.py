@@ -24,16 +24,12 @@ router = APIRouter(tags=["espacios"])
 ROLES_QUE_EDITAN = (Rol.CONTROL_OBRA,)
 ROLES_QUE_LEEN = (Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE, Rol.COSTOS)
 
-TipoDeEspacio = Literal[
-    "recamara", "bano", "cocina", "sala", "comedor", "estancia", "cochera", "pasillo", "escalera", "patio", "azotea", "bodega", "otro"
-]
-
 _ESCRIBE = {403: {"description": "Solo Control de obra edita los espacios."}, 404: {"description": "No existe o está fuera de tu alcance."}}
 
 
 class EspacioPeticion(BaseModel):
     nombre: str = Field(min_length=1, max_length=60, description="Nombre del espacio (único en la obra), p. ej. «Recámara 1».")
-    tipo: TipoDeEspacio | None = Field(default=None, description="Clasifica el espacio; sin él, «otro». No cambia ningún cálculo.")
+    tipo: str | None = Field(default=None, max_length=40, description="La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». No cambia ningún cálculo.")
     nivel_id: UUID | None = Field(default=None, description="El nivel donde está (informativo).")
     area_m2: Decimal | None = Field(default=None, gt=0, le=100000, description="m² del espacio, si se conocen.")
 
@@ -42,7 +38,7 @@ class Espacio(BaseModel):
     id: UUID
     obra_id: UUID
     nombre: str
-    tipo: TipoDeEspacio
+    tipo: str
     nivel_id: UUID | None
     area_m2: Decimal | None
     orden: int
