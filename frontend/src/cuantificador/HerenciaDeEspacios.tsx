@@ -30,7 +30,8 @@ import {
 } from '@/api/generado/espacios-por-prototipo/espacios-por-prototipo';
 import type { EspacioBase, PlantillaEnLaObra } from '@/api/generado/modelo';
 
-import { NOMBRE_DE_TIPO_DE_ESPACIO, TIPOS_DE_ESPACIO, type TipoDeEspacio } from './espacios';
+import { nombreDelTipo, opcionesDeTipo } from './tiposDeEspacio';
+import { useTiposDeEspacio } from './useTiposDeEspacio';
 import {
   AYUDA_DEL_ESTADO,
   NOMBRE_DEL_ESTADO,
@@ -160,13 +161,14 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
   const [editando, setEditando] = useState<string | 'nuevo' | null>(null);
   const [borrando, setBorrando] = useState<EspacioBase | null>(null);
   const [nombre, setNombre] = useState('');
-  const [tipo, setTipo] = useState<TipoDeEspacio>('recamara');
+  const catalogo = useTiposDeEspacio();
+  const [tipo, setTipo] = useState('recamara');
   const [area, setArea] = useState('');
   const bases = lista.data ?? [];
 
   function abrir(b: EspacioBase | null) {
     setNombre(b?.nombre ?? '');
-    setTipo((b?.tipo as TipoDeEspacio | undefined) ?? 'recamara');
+    setTipo(b?.tipo ?? 'recamara');
     setArea(b?.area_m2 ? String(Number(b.area_m2)) : '');
     setEditando(b ? b.id : 'nuevo');
   }
@@ -219,7 +221,7 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
           data-espacio-base={b.nombre}
         >
           <strong>{b.nombre}</strong>
-          <span className="badge badge--outline">{NOMBRE_DE_TIPO_DE_ESPACIO[b.tipo as TipoDeEspacio] ?? b.tipo}</span>
+          <span className="badge badge--outline">{nombreDelTipo(b.tipo, catalogo)}</span>
           <span className="text-mute text-xs">
             v{b.version} · {resumenDeCasas(b)}
           </span>
@@ -264,10 +266,10 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
           </label>
           <label className="mct__campo">
             Tipo
-            <select className="input" aria-label="Tipo del espacio base" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDeEspacio)}>
-              {TIPOS_DE_ESPACIO.map((t) => (
-                <option key={t} value={t}>
-                  {NOMBRE_DE_TIPO_DE_ESPACIO[t]}
+            <select className="input" aria-label="Tipo del espacio base" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              {opcionesDeTipo(catalogo, tipo).map((t) => (
+                <option key={t.clave} value={t.clave}>
+                  {t.nombre}
                 </option>
               ))}
             </select>

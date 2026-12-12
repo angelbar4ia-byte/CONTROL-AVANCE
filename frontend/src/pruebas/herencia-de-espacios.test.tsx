@@ -36,6 +36,7 @@ vi.mock('@/api/generado/espacios-por-prototipo/espacios-por-prototipo', () => ({
   useCambiarEspacioBaseApiV1EspaciosBasePlantillaIdPut: m.mut(m.cambiarBase),
   useBorrarEspacioBaseApiV1EspaciosBasePlantillaIdDelete: m.mut(m.borrarBase),
 }));
+vi.mock('@/cuantificador/useTiposDeEspacio', () => ({ useTiposDeEspacio: () => undefined }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 
 import { HerenciaDeEspacios } from '@/cuantificador/HerenciaDeEspacios';

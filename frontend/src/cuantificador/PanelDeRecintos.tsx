@@ -19,7 +19,8 @@ import {
   useVerRecintosApiV1PlanosPlanoIdRecintosGet,
 } from '@/api/generado/recintos/recintos';
 
-import { NOMBRE_DE_TIPO_DE_ESPACIO, TIPOS_DE_ESPACIO, type TipoDeEspacio } from './espacios';
+import { opcionesDeTipo } from './tiposDeEspacio';
+import { useTiposDeEspacio } from './useTiposDeEspacio';
 
 interface Props {
   readonly planoId: string;
@@ -46,7 +47,8 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
   const descartar = useDescartarRecintoApiV1PlanosPlanoIdRecintosDescartarPost<ErrorApi>();
   const recuperar = useRecuperarRecintoApiV1PlanosPlanoIdRecintosRecuperarPost<ErrorApi>();
   const [nombres, setNombres] = useState<Record<string, string>>({});
-  const [tipos, setTipos] = useState<Record<string, TipoDeEspacio>>({});
+  const catalogo = useTiposDeEspacio();
+  const [tipos, setTipos] = useState<Record<string, string>>({});
 
   const recintos = consulta.data?.recintos ?? [];
   const abiertos = consulta.data?.abiertos ?? [];
@@ -130,12 +132,12 @@ export function PanelDeRecintos({ planoId, puedeEditar, onCambio, onError }: Pro
               <select
                 className="input"
                 aria-label="Tipo de recinto"
-                value={tipos[r.firma] ?? (r.tipo_propuesto as TipoDeEspacio | null | undefined) ?? 'otro'}
-                onChange={(ev) => setTipos((a) => ({ ...a, [r.firma]: ev.target.value as TipoDeEspacio }))}
+                value={tipos[r.firma] ?? (r.tipo_propuesto as string | null | undefined) ?? 'otro'}
+                onChange={(ev) => setTipos((a) => ({ ...a, [r.firma]: ev.target.value }))}
               >
-                {TIPOS_DE_ESPACIO.map((t) => (
-                  <option key={t} value={t}>
-                    {NOMBRE_DE_TIPO_DE_ESPACIO[t]}
+                {opcionesDeTipo(catalogo, tipos[r.firma] ?? r.tipo_propuesto).map((t) => (
+                  <option key={t.clave} value={t.clave}>
+                    {t.nombre}
                   </option>
                 ))}
               </select>

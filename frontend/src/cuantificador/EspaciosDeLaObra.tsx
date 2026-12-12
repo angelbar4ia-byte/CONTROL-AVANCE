@@ -23,13 +23,9 @@ import {
 import type { Espacio } from '@/api/generado/modelo';
 
 import { NOMBRE_DE_LA_HERENCIA, herenciaDe } from './herenciaDeEspacios';
-import {
-  NOMBRE_DE_TIPO_DE_ESPACIO,
-  TIPOS_DE_ESPACIO,
-  type TipoDeEspacio,
-  repartoTecleado,
-  textoDelReparto,
-} from './espacios';
+import { repartoTecleado, textoDelReparto } from './espacios';
+import { nombreDelTipo, opcionesDeTipo } from './tiposDeEspacio';
+import { useTiposDeEspacio } from './useTiposDeEspacio';
 
 function mensaje(err: unknown, defecto: string): string {
   return err instanceof Error ? err.message : defecto;
@@ -37,6 +33,7 @@ function mensaje(err: unknown, defecto: string): string {
 
 /** Lo que cambia al tocar un espacio o una asignación: los espacios, los trazos del plano, las zonas y sus matrices, y lo medido. */
 function refrescarTodo() {
+  void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('tipos-de-espacio') }); // «en uso» del catálogo
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/espacios') });
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/trazos') });
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('zonas-de-losa') });
@@ -61,7 +58,8 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
   const crear = useCrearEspacioApiV1ObrasObraIdEspaciosPost<ErrorApi>();
   const borrar = useBorrarEspacioApiV1EspaciosEspacioIdDelete<ErrorApi>();
   const [nombre, setNombre] = useState('');
-  const [tipo, setTipo] = useState<TipoDeEspacio>('recamara');
+  const catalogo = useTiposDeEspacio();
+  const [tipo, setTipo] = useState('recamara');
 
   async function agregar() {
     const limpio = nombre.trim();
@@ -102,7 +100,7 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
       {espacios.map((e) => (
         <div key={e.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }} data-testid="espacio" data-espacio={e.nombre}>
           <strong>{e.nombre}</strong>
-          <span className="badge badge--outline">{NOMBRE_DE_TIPO_DE_ESPACIO[e.tipo as TipoDeEspacio] ?? e.tipo}</span>
+          <span className="badge badge--outline">{nombreDelTipo(e.tipo, catalogo)}</span>
           <span className="text-mute text-xs">
             {e.muros} {e.muros === 1 ? 'muro' : 'muros'} · {e.losas} {e.losas === 1 ? 'losa' : 'losas'} · {e.elementos}{' '}
             {e.elementos === 1 ? 'elemento' : 'elementos'}
@@ -125,10 +123,10 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
           </label>
           <label className="mct__campo">
             Tipo
-            <select className="input" aria-label="Tipo de espacio" value={tipo} onChange={(ev) => setTipo(ev.target.value as TipoDeEspacio)}>
-              {TIPOS_DE_ESPACIO.map((t) => (
-                <option key={t} value={t}>
-                  {NOMBRE_DE_TIPO_DE_ESPACIO[t]}
+            <select className="input" aria-label="Tipo de espacio" value={tipo} onChange={(ev) => setTipo(ev.target.value)}>
+              {opcionesDeTipo(catalogo, tipo).map((t) => (
+                <option key={t.clave} value={t.clave}>
+                  {t.nombre}
                 </option>
               ))}
             </select>

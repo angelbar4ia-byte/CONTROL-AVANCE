@@ -1,8 +1,9 @@
 /**
- * Pestaña «Espacios» (fase 3.2; MODELO-DEL-CUANTIFICADOR §7 y §14): los espacios de la obra con su tipo, los recintos que salen de la red de muros del plano
+ * Pestaña «Espacios» (fase 3.2; MODELO-DEL-CUANTIFICADOR §7 y §14): los espacios de la obra con su tipo, el catálogo de tipos (acabado típico del cuarto), los recintos que salen de la red de muros del plano
  * (confirmar uno, descartar la propuesta, línea divisoria) y la herencia de espacios del prototipo. Antes vivían al principio del panel de losas, dentro de Trazos.
  */
 
+import { CatalogoDeTiposDeEspacio } from '../CatalogoDeTiposDeEspacio';
 import { PanelDeEspacios } from '../EspaciosDeLaObra';
 import { HerenciaDeEspacios } from '../HerenciaDeEspacios';
 import { PanelDeRecintos } from '../PanelDeRecintos';
@@ -24,6 +25,7 @@ export function PestanaEspacios({ obraId, planoElegido, puedeEditar, setAviso, i
   return (
     <>
       {obraId !== '' && <PanelDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
+      {obraId !== '' && <CatalogoDeTiposDeEspacio obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
       {planoElegido !== '' && <PanelDeRecintos planoId={planoElegido} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
       {obraId !== '' && <HerenciaDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     </>

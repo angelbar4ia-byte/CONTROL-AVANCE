@@ -21,6 +21,7 @@ vi.mock('@/api/generado/espacios/espacios', () => ({
   useBorrarEspacioApiV1EspaciosEspacioIdDelete: () => ({ mutateAsync: m.borrar, isPending: false }),
   useAsignarEspacioAlTrazoApiV1TrazosTrazoIdEspacioPut: () => ({ mutateAsync: m.asignar, isPending: false }),
 }));
+vi.mock('@/cuantificador/useTiposDeEspacio', () => ({ useTiposDeEspacio: () => undefined }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 
 import { EspacioDelTrazo, PanelDeEspacios } from '@/cuantificador/EspaciosDeLaObra';
