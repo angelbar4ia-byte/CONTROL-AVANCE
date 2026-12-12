@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TrabajoDeObraRespuesta } from '@/api/generado/modelo';
-import { agruparTrabajos, calcularTrabajo, cantidadDelConcepto } from '@/cuantificador/trabajos';
+import { agruparTrabajos, arbolDeTrabajos, calcularTrabajo, cantidadDelConcepto } from '@/cuantificador/trabajos';
 
 function trabajo(extra: Partial<TrabajoDeObraRespuesta> = {}): TrabajoDeObraRespuesta {
   return {
@@ -98,5 +98,38 @@ describe('agrupado por concepto', () => {
     expect(agruparTrabajos(lista, { medidaPorActividad: medidas, busqueda: 'zapata' }).map((g) => g.conceptoClave)).toEqual(['CIM-01']);
     expect(agruparTrabajos(lista, { medidaPorActividad: medidas, busqueda: 'albañilería' }).flatMap((g) => g.trabajos.map((t) => t.trabajo.clave))).toContain('MOA-01');
     expect(agruparTrabajos(lista, { medidaPorActividad: medidas, busqueda: 'no existe' })).toEqual([]);
+  });
+});
+
+describe('árbol de la mano de obra', () => {
+  const lista = [
+    trabajo(),
+    trabajo({ actividad_id: 'act2', concepto_clave: 'CIM-01', concepto_descripcion: 'Zapata', insumo_id: 'ins3', clave: 'MOC-01', descripcion: 'Colado' }),
+    trabajo({ actividad_id: 'act3', concepto_clave: 'SUELTO', concepto_descripcion: 'Suelto', insumo_id: 'ins4', clave: 'MOS-01', descripcion: 'Suelto' }),
+  ];
+  const grupos = agruparTrabajos(lista, { medidaPorActividad: new Map() });
+  const actividades = [
+    { id: 'act1', nivel_clave: 'N1', nivel_descripcion: 'Planta baja', etapa_clave: 'E2', etapa_descripcion: 'Muros' },
+    { id: 'act2', nivel_clave: 'CIM', nivel_descripcion: 'Cimentación', etapa_clave: 'E1', etapa_descripcion: 'Zapatas' },
+  ];
+
+  it('ubica cada concepto en su nivel y etapa, y lo que no se conoce va al final en «Sin nivel»', () => {
+    const arbol = arbolDeTrabajos(grupos, actividades);
+    expect(arbol.map((n) => n.etiqueta)).toEqual(['CIM · Cimentación', 'N1 · Planta baja', 'Sin nivel']);
+    expect(arbol[0]?.etapas[0]?.etiqueta).toBe('E1 · Zapatas');
+    expect(arbol[0]?.etapas[0]?.grupos.map((g) => g.conceptoClave)).toEqual(['CIM-01']);
+  });
+
+  it('suma el importe de los destajos por etapa y por nivel', () => {
+    const arbol = arbolDeTrabajos(grupos, actividades);
+    const importeDe = (clave: string) => grupos.find((g) => g.actividadId === clave)!.trabajos.reduce((s, t) => s + t.calculo.importe, 0);
+    expect(arbol[1]?.importe).toBeCloseTo(importeDe('act1'));
+    expect(arbol[1]?.etapas[0]?.importe).toBeCloseTo(importeDe('act1'));
+  });
+
+  it('sin actividades todo queda en «Sin nivel»', () => {
+    const arbol = arbolDeTrabajos(grupos, []);
+    expect(arbol).toHaveLength(1);
+    expect(arbol[0]?.clave).toBe('~sin-nivel');
   });
 });

@@ -3246,6 +3246,7 @@ export function EspacioDeTrazo({
                 cargando={trabajosConsulta.isLoading}
                 onElegir={setTrabajoElegido}
                 cuadrillasDelCatalogo={cuadrillasDelCatalogo}
+                actividades={actividades}
                 alta={
                   puedeEditarTrabajos ? (
                     <AltaDeTrabajo

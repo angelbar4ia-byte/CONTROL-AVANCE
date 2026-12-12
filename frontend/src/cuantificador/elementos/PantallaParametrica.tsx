@@ -1,10 +1,12 @@
 /**
- * El área de trabajo de la pestaña «Paramétrico» (Ola 4B): los drivers de la obra (global, por obra o mixto) y la semilla del muro
- * confinado. El concepto vive en el elemento: ya no se cambia por obra desde aquí. Todo lo calcula y valida el servidor.
+ * El área de trabajo de la pestaña «Paramétrico» en sus tres papeles: (1) los drivers de la obra (global, por obra o mixto) y la semilla del muro
+ * confinado, (2) las tasas y ensambles aprendidos (lectura) y (3) el crecimiento por espacios (aún solo el lugar). El concepto vive en el elemento: ya no se cambia por obra desde aquí. Todo lo calcula y valida el servidor.
  */
 
+import { CrecimientoPorEspacios } from './CrecimientoPorEspacios';
 import { SemillaDeConfinado } from './SemillaDeConfinado';
 import { TablaDeDrivers } from './TablaDeDrivers';
+import { TasasAprendidas } from './TasasAprendidas';
 
 interface Props {
   readonly obraId: string;
@@ -28,7 +30,7 @@ export function PantallaParametrica({ obraId, obraClave, rol }: Props) {
             <div>
               <h2 className="mct__titulo">Paramétrico</h2>
               <p className="text-mute text-sm">
-                Aquí viven los drivers de la obra. El concepto de cada elemento y de cada cadena vive en el propio elemento; el Paramétrico no lo cambia
+                Tres papeles: los drivers de la obra, las tasas que los ensambles aprendieron y, más adelante, el crecimiento por espacios. El concepto de cada elemento y de cada cadena vive en el propio elemento; el Paramétrico no lo cambia
                 por obra.
               </p>
             </div>
@@ -41,6 +43,8 @@ export function PantallaParametrica({ obraId, obraClave, rol }: Props) {
             <>
               <TablaDeDrivers obraId={obraId} obraClave={obraClave} puedeEditar={puedeEditar} puedeAutorizar={puedeAutorizarDrivers(rol)} />
               <SemillaDeConfinado puedeEditar={puedeEditar} />
+              <TasasAprendidas rol={rol} />
+              <CrecimientoPorEspacios />
             </>
           )}
         </div>

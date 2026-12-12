@@ -9,9 +9,9 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 
-import type { CuadrillaRespuesta, TrabajoDeObraRespuesta } from '@/api/generado/modelo';
+import type { ActividadRespuesta, CuadrillaRespuesta, TrabajoDeObraRespuesta } from '@/api/generado/modelo';
 import { fmtMXN, fmtNum } from '@/lib/formato';
-import { agruparTrabajos } from './trabajos';
+import { agruparTrabajos, arbolDeTrabajos, type GrupoDeTrabajos } from './trabajos';
 
 export type TrabajoElegido =
   | { readonly tipo: 'destajo'; readonly actividadId: string; readonly insumoId: string }
@@ -62,16 +62,31 @@ interface Props {
   readonly cuadrillasDelCatalogo?: readonly CuadrillaRespuesta[];
   /** El alta de destajos y cuadrillas (solo Control de obra). */
   readonly alta?: ReactNode;
+  /** Las actividades de la obra: dicen en qué nivel y etapa del presupuesto cae cada concepto. Sin ellas, la lista va plana. */
+  readonly actividades?: readonly ActividadRespuesta[];
 }
 
-export function PanelDeTrabajos({ trabajos, medidaPorActividad, elegido, cargando, onElegir, cuadrillasDelCatalogo = [], alta }: Props) {
+export function PanelDeTrabajos({ trabajos, medidaPorActividad, elegido, cargando, onElegir, cuadrillasDelCatalogo = [], alta, actividades = [] }: Props) {
   const [busqueda, setBusqueda] = useState('');
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
+  const [plegadas, setPlegadas] = useState<ReadonlySet<string>>(new Set());
   const grupos = useMemo(
     () => agruparTrabajos(trabajos, { medidaPorActividad, busqueda }),
     [trabajos, medidaPorActividad, busqueda],
   );
+  const arbol = useMemo(() => arbolDeTrabajos(grupos, actividades), [grupos, actividades]);
+  // Sin ningún nivel ni etapa conocidos no hay árbol que mostrar: la lista de conceptos va como siempre.
+  const conArbol = arbol.some((n) => !n.clave.startsWith('~') || n.etapas.some((e) => !e.clave.startsWith('~')));
   const cuadrillas = useMemo(() => cuadrillasDeLosTrabajos(trabajos, cuadrillasDelCatalogo), [trabajos, cuadrillasDelCatalogo]);
+
+  function plegar(clave: string) {
+    setPlegadas((actual) => {
+      const siguiente = new Set(actual);
+      if (siguiente.has(clave)) siguiente.delete(clave);
+      else siguiente.add(clave);
+      return siguiente;
+    });
+  }
 
   function alternar(clave: string) {
     setAbiertos((actual) => {
@@ -82,34 +97,8 @@ export function PanelDeTrabajos({ trabajos, medidaPorActividad, elegido, cargand
     });
   }
 
-  return (
-    <div className="trabajos-panel">
-      <p className="text-mute text-xs" style={{ margin: '6px 8px' }}>
-        Aquí van los <b>trabajos</b>: los destajos de cada concepto y, en cada uno, su cuadrilla con su
-        rendimiento. La cantidad sale del concepto: lo medido en el plano o, si aún no hay, lo
-        presupuestado.
-      </p>
-      {alta}
-      <input
-        className="input"
-        type="search"
-        placeholder="Buscar destajo, concepto o cuadrilla…"
-        aria-label="Buscar destajo"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-        style={{ margin: '4px 8px 8px', width: 'calc(100% - 16px)' }}
-      />
-      <div className="trabajos-panel__lista" role="list" aria-label="Destajos y cuadrillas">
-        {cargando ? (
-          <div className="text-mute text-sm" style={{ padding: 10 }}>Cargando…</div>
-        ) : grupos.length === 0 ? (
-          <div className="text-mute text-sm" style={{ padding: 10 }}>
-            {trabajos.length === 0
-              ? 'Los conceptos de esta obra no traen destajos en su receta.'
-              : 'Ningún destajo coincide.'}
-          </div>
-        ) : (
-          grupos.map((grupo) => (
+  function pintarConcepto(grupo: GrupoDeTrabajos) {
+    return (
             <div key={grupo.actividadId}>
               <div className="trazos-plano__grupo">
                 <span title={grupo.conceptoNombre}>
@@ -163,7 +152,63 @@ export function PanelDeTrabajos({ trabajos, medidaPorActividad, elegido, cargand
                 );
               })}
             </div>
-          ))
+    );
+  }
+
+  return (
+    <div className="trabajos-panel">
+      <p className="text-mute text-xs" style={{ margin: '6px 8px' }}>
+        Aquí van los <b>trabajos</b>: los destajos de cada concepto y, en cada uno, su cuadrilla con su
+        rendimiento. La cantidad sale del concepto: lo medido en el plano o, si aún no hay, lo
+        presupuestado.
+      </p>
+      {alta}
+      <input
+        className="input"
+        type="search"
+        placeholder="Buscar destajo, concepto o cuadrilla…"
+        aria-label="Buscar destajo"
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+        style={{ margin: '4px 8px 8px', width: 'calc(100% - 16px)' }}
+      />
+      <div className="trabajos-panel__lista" role="list" aria-label="Destajos y cuadrillas">
+        {cargando ? (
+          <div className="text-mute text-sm" style={{ padding: 10 }}>Cargando…</div>
+        ) : grupos.length === 0 ? (
+          <div className="text-mute text-sm" style={{ padding: 10 }}>
+            {trabajos.length === 0
+              ? 'Los conceptos de esta obra no traen destajos en su receta.'
+              : 'Ningún destajo coincide.'}
+          </div>
+        ) : (
+          conArbol ? (
+            arbol.map((nivel) => {
+              const plegado = plegadas.has(nivel.clave);
+              return (
+                <div key={nivel.clave} data-testid="trabajos-nivel" data-nivel={nivel.clave}>
+                  <button type="button" className="trazos-plano__grupo" style={{ width: '100%' }} aria-expanded={!plegado} onClick={() => plegar(nivel.clave)}>
+                    <span>
+                      <span aria-hidden>{plegado ? '▸' : '▾'}</span> {nivel.etiqueta}
+                    </span>
+                    <span className="text-mute mono">{fmtMXN(nivel.importe)}</span>
+                  </button>
+                  {!plegado &&
+                    nivel.etapas.map((etapa) => (
+                      <div key={etapa.clave} data-testid="trabajos-etapa" data-etapa={etapa.clave} style={{ paddingLeft: 8 }}>
+                        <div className="trazos-plano__grupo">
+                          <span>{etapa.etiqueta}</span>
+                          <span className="text-mute mono">{fmtMXN(etapa.importe)}</span>
+                        </div>
+                        {etapa.grupos.map((grupo) => pintarConcepto(grupo))}
+                      </div>
+                    ))}
+                </div>
+              );
+            })
+          ) : (
+            grupos.map((grupo) => pintarConcepto(grupo))
+          )
         )}
 
         {cuadrillas.length > 0 && (

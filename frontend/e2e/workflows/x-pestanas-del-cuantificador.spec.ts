@@ -130,6 +130,9 @@ test.describe('Cuantificador · pestañas Trazos y Elementos', () => {
     await expect(lista.getByText('SUB-E2E-01').first()).toBeVisible();
     // 100 m² medidos × 1 = 100 m²; × $100 = $10,000; a 16 por día son 6.25 días.
     await expect(lista).toContainText('$10,000.00');
+    // Trabajos se ve como el árbol del presupuesto: nivel → etapa → concepto → destajo, con el importe de la mano de obra en cada rama.
+    await expect(lista.getByTestId('trabajos-nivel').first()).toContainText('$');
+    await expect(lista.getByTestId('trabajos-etapa').first()).toContainText('E2E-CIM');
     await expect(lista).toContainText('6.25 días');
     await expect(lista.getByText('Cuadrilla de mampostería').first()).toBeVisible();
 
