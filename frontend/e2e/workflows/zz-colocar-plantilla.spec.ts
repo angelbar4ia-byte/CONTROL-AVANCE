@@ -55,7 +55,7 @@ test.describe('Cuantificador · colocar la plantilla de un muro', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = await cajaEstable(page, lienzo);
 

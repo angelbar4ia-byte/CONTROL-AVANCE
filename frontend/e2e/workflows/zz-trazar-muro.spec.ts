@@ -31,7 +31,7 @@ test.describe('Cuantificador · trazar muro (red de nodos)', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Trazar muro', exact: true }).click();
     const opciones = page.getByRole('region', { name: 'Opciones de la línea' });
     await opciones.getByRole('button', { name: '0.15 m' }).click();
@@ -59,7 +59,7 @@ test.describe('Cuantificador · trazar muro (red de nodos)', () => {
     await page.keyboard.press('Escape');
     await barra.getByRole('button', { name: 'Trazar muro', exact: true }).click();
     await clic(0.8, 0.8);
-    await clic(0.95, 0.8);
+    await clic(0.86, 0.8);
     await expect.poll(async () => (await red()).tramos.length).toBe(3);
     actual = await red();
     expect(actual.nodos).toHaveLength(4);

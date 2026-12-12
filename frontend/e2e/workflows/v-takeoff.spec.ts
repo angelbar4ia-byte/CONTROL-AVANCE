@@ -53,7 +53,7 @@ test.describe('Cuantificador · herramientas de takeoff', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await expect(lienzo).toBeVisible();
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
 
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();
     const opciones = page.getByRole('region', { name: 'Opciones de la línea' });
@@ -122,14 +122,14 @@ test.describe('Cuantificador · herramientas de takeoff', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await expect(page.locator('.visor__trazo')).toHaveCount(2);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
 
     // Sin pieza elegida no se puede copiar.
     await expect(barra.getByRole('button', { name: 'Copiar en lote', exact: true })).toBeDisabled();
 
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator(`[data-trazo-id="${castillo.trazo_id}"]`));
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
     await expect(barra.getByRole('button', { name: 'Copiar en lote', exact: true })).toBeEnabled();
     await barra.getByRole('button', { name: 'Copiar en lote', exact: true }).click();
 
@@ -242,7 +242,7 @@ test.describe('Cuantificador · herramientas de takeoff', () => {
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const girado = page.getByTestId('plano-girado');
     await expect(girado).toHaveAttribute('data-rotacion', '0');
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
 
     await funciones(page).getByRole('button', { name: 'Girar el plano a la derecha' }).click();
     await expect(girado).toHaveAttribute('data-rotacion', '90');
@@ -267,7 +267,7 @@ test.describe('Cuantificador · herramientas de takeoff', () => {
     // Elegir un trazo sobre el plano girado: el clic cae en lo que se ve.
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator(`[data-trazo-id="${sala.trazo_id}"]`));
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
 
     // Un punto puesto en el centro de la sala, tal como se ve, cae dentro de la sala en el plano.
     await barra.getByRole('button', { name: 'Punto', exact: true }).click();

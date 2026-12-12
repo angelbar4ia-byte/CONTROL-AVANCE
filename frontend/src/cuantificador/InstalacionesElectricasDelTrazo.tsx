@@ -1,5 +1,5 @@
 /**
- * «Usar como…» de la instalación eléctrica en el detalle de un trazo: un **punto** se mide como la **salida** de un contacto, un apagador, una luminaria, la TV, la acometida o el centro de
+ * Asignación de un trazo a la instalación eléctrica en el detalle de un trazo: un **punto** se mide como la **salida** de un contacto, un apagador, una luminaria, la TV, la acometida o el centro de
  * carga; una **línea** como el **recorrido** de ducto (poliducto o poliflex, con diámetro) o de cableado (por calibre). La longitud del recorrido sale de la línea y de la escala; las
  * salidas que alimenta se conectan después en el panel de la zona. Un punto o una línea mide una sola instalación. No calcula nada: manda lo capturado al servidor.
  */
@@ -62,7 +62,7 @@ export function SalidaElectricaDelPunto(p: Props) {
   }
   return (
     <div className="zonas-losa__trazo" data-testid="salida-electrica-del-punto">
-      <div className="opciones__titulo">Usar como salida eléctrica</div>
+      <div className="opciones__titulo">Salida eléctrica</div>
       <p className="text-mute text-xs">
         Cada salida toma del catálogo vigente su salida con ducto, su ranura en muro, su cableado y su placa o luminaria, cada uno en la partida de su espacio. Un punto mide una sola instalación.
       </p>
@@ -162,7 +162,7 @@ export function RecorridoElectricoDeLaLinea(p: Props) {
   }
   return (
     <div className="zonas-losa__trazo" data-testid="recorrido-electrico-de-la-linea">
-      <div className="opciones__titulo">Usar como recorrido de ducto o de cableado</div>
+      <div className="opciones__titulo">Recorrido de ducto o de cableado</div>
       <p className="text-mute text-xs">
         La longitud de esta línea (con la escala del plano) es el largo medido; solo cuenta el exceso sobre el ducto o el cable que ya trae cada salida conectada (las salidas se conectan en el
         panel de la zona). Sin mano de obra por ml. Un trazo mide una sola instalación.

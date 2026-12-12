@@ -54,7 +54,7 @@ test.describe('Cuantificador · carpintería y cancelería', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await expect(barra.getByRole('button', { name: 'Cancel de baño', exact: true })).toBeVisible();
     await barra.getByRole('button', { name: 'Domo', exact: true }).click();
 
@@ -118,7 +118,7 @@ test.describe('Cuantificador · carpintería y cancelería', () => {
 
     // El panel del cancel de baño elige el baño y muestra los tipos con su concepto propuesto.
     await page.reload();
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Cancel de baño', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Cancel de baño', exact: true }).click();
     const panelCancel = page.getByTestId('opciones-cancel_bano');
     await expect(panelCancel).toBeVisible();
     await expect(panelCancel.getByLabel('Baño del cancel')).toContainText(`Baño ${sufijo}`);

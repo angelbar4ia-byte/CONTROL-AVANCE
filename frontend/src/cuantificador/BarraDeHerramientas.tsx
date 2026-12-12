@@ -48,6 +48,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import type { ReactNode } from 'react';
+
 import type { Herramienta } from './geometria';
 
 function IconoElipse({ size = 24, strokeWidth = 2 }: { size?: number | string; strokeWidth?: number | string }) {
@@ -175,15 +177,23 @@ export const ATAJOS: Record<Herramienta, string> = {
  * recorridos cerrados que miden su longitud) y **Conteo**. El resto —moverse, anotar, borrar,
  * calibrar— no mide nada y no depende del tipo.
  */
-export type BloqueDeBarra = 'vista' | 'area' | 'lineal' | 'conteo' | 'otros';
+export type BloqueDeBarra = 'vista' | 'area' | 'lineal' | 'conteo' | 'otros' | 'construir';
 
-const BLOQUES: readonly { readonly clave: BloqueDeBarra; readonly titulo?: string; readonly herramientas: readonly Herramienta[] }[] = [
-  { clave: 'vista', herramientas: ['seleccionar', 'mano', 'zoom'] },
+type Bloque = { readonly clave: BloqueDeBarra; readonly titulo?: string; readonly herramientas: readonly Herramienta[] };
+
+/** La paleta **Medir**: arriba lo común (seleccionar, mano, zoom, mover, borrar) y luego el trazo simple por tipo. */
+const BLOQUES_DE_MEDIR: readonly Bloque[] = [
+  { clave: 'vista', herramientas: ['seleccionar', 'mano', 'zoom', 'mover', 'borrar'] },
   { clave: 'area', titulo: 'Área', herramientas: ['poligono', 'rectangulo', 'circulo', 'elipse', 'contorno', 'hueco'] },
-  { clave: 'lineal', titulo: 'Lineal', herramientas: ['linea', 'polilinea', 'muro', 'arco', 'rectangulo_l', 'circulo_l', 'elipse_l'] },
+  { clave: 'lineal', titulo: 'Lineal', herramientas: ['linea', 'polilinea', 'arco', 'rectangulo_l', 'circulo_l', 'elipse_l'] },
   { clave: 'conteo', titulo: 'Conteo', herramientas: ['punto', 'copiar', 'conteo_auto'] },
-  { clave: 'otros', herramientas: ['mover', 'vano', 'cancel_bano', 'domo', 'nota', 'enlace', 'borrar'] },
+  { clave: 'otros', herramientas: ['nota', 'enlace'] },
 ];
+
+/** La paleta **Construir**: lo que se traza como elemento (el muro) o se coloca sobre uno (vano, cancel, domo). */
+const BLOQUES_DE_CONSTRUIR: readonly Bloque[] = [{ clave: 'construir', herramientas: ['muro', 'vano', 'cancel_bano', 'domo'] }];
+
+export type Paleta = 'medir' | 'construir';
 
 export interface Accion {
   readonly clave: 'deshacer' | 'rehacer' | 'eliminar';
@@ -252,6 +262,10 @@ interface Props {
   readonly bloqueActivo?: 'area' | 'lineal' | 'conteo' | null;
   /** Nombres que cambian según el nivel de la hoja (en la cimentación, «Trazar muro» es «Trazar cimentación»). */
   readonly etiquetas?: Readonly<Partial<Record<Herramienta, string>>>;
+  /** Cuál de las dos paletas es (la barra de trazo se parte en Medir y Construir). */
+  readonly paleta?: Paleta;
+  /** Lo que va debajo de las herramientas dentro de la paleta (los elementos de la biblioteca, en Construir). */
+  readonly pie?: ReactNode;
 }
 
 function Boton({
@@ -296,16 +310,18 @@ export function BarraDeTrazo({
   orientacion = 'vertical',
   bloqueActivo = null,
   etiquetas = {},
+  paleta = 'medir',
+  pie = null,
 }: Props) {
   const nombre = (h: Herramienta) => etiquetas[h] ?? ETIQUETAS[h];
-  const grupos = BLOQUES.map((b) => ({ ...b, herramientas: b.herramientas.filter((h) => herramientas.includes(h)) })).filter(
+  const grupos = (paleta === 'medir' ? BLOQUES_DE_MEDIR : BLOQUES_DE_CONSTRUIR).map((b) => ({ ...b, herramientas: b.herramientas.filter((h) => herramientas.includes(h)) })).filter(
     (b) => b.herramientas.length > 0,
   );
   return (
     <div
-      className={`barra-iconos barra-iconos--${orientacion}`}
+      className={`barra-iconos barra-iconos--${orientacion} barra-iconos--paleta`}
       role="toolbar"
-      aria-label="Herramientas de trazo"
+      aria-label={paleta === 'medir' ? 'Medir' : 'Construir'}
       aria-orientation={orientacion}
     >
       {grupos.map((grupo, i) => {
@@ -340,6 +356,7 @@ export function BarraDeTrazo({
           </div>
         );
       })}
+      {pie}
     </div>
   );
 }

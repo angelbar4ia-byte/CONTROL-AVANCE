@@ -147,7 +147,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
     // --- 5. Elegirlo con un clic y que sobreviva a recargar -------------
     await page.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await page.mouse.click(en(0.5, 0.5).x, en(0.5, 0.5).y);
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
     await expect(page.getByRole('cell', { name: /Área × 1/ })).toBeVisible();
 
     await page.reload();
@@ -295,7 +295,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
     await expect(page.locator('.visor__trazo')).toHaveCount(2);
     const caja = (await cajaEstable(page, lienzo));
     await page.mouse.click(caja.x + caja.width * 0.18, caja.y + caja.height * 0.5);
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
 
     await page.getByRole('button', { name: 'Reemplazar', exact: true }).click();
     const dialogo = page.getByRole('dialog', { name: 'Reemplazar enlace' });
@@ -436,7 +436,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
       await expect(pagina.locator('.visor__trazo')).toHaveCount(1);
       const caja = (await cajaEstable(pagina, pagina.getByRole('img', { name: 'Plano con sus trazos' })));
       await pagina.mouse.click(caja.x + caja.width * 0.5, caja.y + caja.height * 0.5);
-      await expect(pagina.getByText('Trazo elegido')).toBeVisible();
+      await expect(pagina.getByText('Objeto elegido')).toBeVisible();
       return pagina;
     }
 
@@ -603,12 +603,12 @@ test.describe('Cuantificador · trazar un polígono', () => {
     await expect(page.getByRole('status')).toContainText('Trazo guardado');
 
     // Sin un área elegida la herramienta Hueco no se puede usar: primero se elige el área.
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await expect(barra.getByRole('button', { name: 'Hueco', exact: true })).toBeDisabled();
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const muroGuardado = (await page.locator('.visor__trazo path').first().boundingBox())!;
     await page.mouse.click(muroGuardado.x + muroGuardado.width * 0.05, muroGuardado.y + muroGuardado.height * 0.5);
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
     await expect(barra.getByRole('button', { name: 'Hueco', exact: true })).toBeEnabled();
 
     // Abrir el hueco: la ventana. Enter lo cierra y el servidor lo resta del área.
@@ -669,8 +669,8 @@ test.describe('Cuantificador · trazar un polígono', () => {
       muro.x + muro.width * ((hx - minX) / (maxX - minX)),
       muro.y + muro.height * ((hy - minY) / (maxY - minY)),
     );
-    await expect(page.getByText('Trazo elegido')).toHaveCount(0);
+    await expect(page.getByText('Objeto elegido')).toHaveCount(0);
     await page.mouse.click(muro.x + muro.width * 0.05, muro.y + muro.height * 0.5);
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
   });
 });

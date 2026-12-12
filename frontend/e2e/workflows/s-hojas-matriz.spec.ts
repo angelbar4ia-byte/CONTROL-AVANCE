@@ -97,7 +97,7 @@ test.describe('Hojas matriz · medir la matriz dentro del concepto', () => {
     await despues.getByRole('button', { name: /^MTZ-BAST · / }).click();
     await expect(control.getByTestId('tipo-del-concepto')).toContainText('MTZ-BAST');
     await expect(control.getByTestId('tipo-del-concepto')).toContainText('Lineal (ml)');
-    await expect(control.getByRole('toolbar', { name: 'Herramientas de trazo' }).locator('[data-bloque="lineal"]')).toHaveClass(
+    await expect(control.getByRole('region', { name: 'Paletas de herramientas' }).locator('[data-bloque="lineal"]')).toHaveClass(
       /is-resaltado/,
     );
     await despues.getByRole('button', { name: /^MTZ-BAST · / }).click(); // otro clic la suelta: se vuelve a medir la losa
@@ -107,7 +107,7 @@ test.describe('Hojas matriz · medir la matriz dentro del concepto', () => {
     // La matriz que se está midiendo llega elegida al cajón de guardar.
     const bast = conceptos.find((c) => c.clave === 'MTZ-BAST')!;
     await despues.getByRole('button', { name: /^MTZ-BAST · / }).click();
-    await control.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Línea', exact: true }).click();
+    await control.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Línea', exact: true }).click();
     // Aunque en las opciones haya quedado un grosor, los bastones (ml) miden largo: no es un muro.
     await control.getByRole('button', { name: /^0[.,]15/ }).first().click();
     const cabeza = control.locator('.opciones__cabeza[aria-expanded="true"]');

@@ -61,7 +61,7 @@ test.describe('Cuantificador · elementos con peso', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${acero.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const panel = page.getByRole('region', { name: 'Mediciones del plano' });
     const guardado = page.getByTestId('autoguardado');
 
@@ -123,7 +123,7 @@ test.describe('Cuantificador · elementos con peso', () => {
     // Los puntos son diminutos: se elige el último con un clic sobre su marca.
     const marcas = page.locator('.visor__trazo');
     await pulsarMarca(page, marcas.nth(3));
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
     await page.getByLabel('Medición', { exact: true }).selectOption({ label: 'Castillos K1' });
     await expect(page.getByRole('status')).toContainText('Trazo metido en la medición');
     await expect.poll(cantidad).toBe(160); // 4 × 40 kg

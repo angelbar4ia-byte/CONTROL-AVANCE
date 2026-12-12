@@ -104,10 +104,10 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     await expect(panel.getByText(/Sin bajadas: el relleno es parejo/)).toBeVisible();
 
     // El plano ya enmarcó la zona: se elige el polígono (Seleccionar) y se espera a que su marca no se mueva antes de dibujar sobre el lienzo.
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator(`[data-trazo-id="${poligonos[0]}"]`));
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
 
     // Dos bajadas con la herramienta Punto (el relleno la activa): cada clic en el plano es una bajada pluvial.
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });

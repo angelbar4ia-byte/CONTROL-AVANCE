@@ -69,7 +69,7 @@ test.describe('Cuantificador · pantalla de trabajo', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
 
     // --- 1. Herramientas como iconos, con nombre accesible --------------------------------------------
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     for (const nombre of ['Seleccionar', 'Polígono', 'Línea', 'Punto']) {
       await expect(barra.getByRole('button', { name: nombre, exact: true })).toBeVisible();
     }
@@ -400,7 +400,7 @@ test.describe('Cuantificador · pantalla de trabajo', () => {
     expect((await ancho()) / w0).toBeGreaterThan(0.9);
 
     // --- Eliminar selección está apagado sin selección ------------------------------------------------------
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await expect(funciones(page).getByRole('button', { name: 'Eliminar selección' })).toBeDisabled();
 
     // --- La herramienta Borrar: un clic sobre un trazo pide confirmar -------------------------------------
@@ -421,7 +421,7 @@ test.describe('Cuantificador · pantalla de trabajo', () => {
     // --- Seleccionar + Supr (o el botón de la barra) --------------------------------------------------------
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator('.visor__trazo path').first());
-    await expect(page.getByText('Trazo elegido')).toBeVisible();
+    await expect(page.getByText('Objeto elegido')).toBeVisible();
     await page.keyboard.press('Delete');
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole('button', { name: 'Borrar trazo' }).click();

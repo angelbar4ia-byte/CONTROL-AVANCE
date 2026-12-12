@@ -25,7 +25,7 @@ test.describe('Cuantificador · vanos con un clic', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = (await cajaEstable(page, lienzo));
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
@@ -33,7 +33,7 @@ test.describe('Cuantificador · vanos con un clic', () => {
     // Una línea suelta no admite vano: el aviso dice que va sobre un tramo.
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();
     await clic(0.62, 0.3);
-    await clic(0.9, 0.3);
+    await clic(0.8, 0.3);
     await expect(page.locator('.visor__trazo')).toHaveCount(1);
     await page.keyboard.press('Escape');
 

@@ -60,7 +60,7 @@ test.describe('Cuantificador · recintos y línea divisoria', () => {
     await expect.poll(async () => (await leer()).recintos[0]!.estado).toBe('confirmado');
 
     // La línea divisoria: de un nodo del lado largo a otro (nodos 0,0 → 4,0 no sirve; se traza de pared a pared por la mitad).
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Trazar muro', exact: true }).click();
     await page.getByTestId('trazar-muro-divisoria').click();
     const tramosAntes = (await llamarApi<{ tramos: unknown[] }>(request, 'control', 'GET', `/planos/${plano.id}/red-de-muros?version_plano=1`)).tramos.length;

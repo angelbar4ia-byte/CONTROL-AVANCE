@@ -50,7 +50,7 @@ test.describe('Cuantificador · cimentación en red', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${cim.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await expect(barra.getByRole('button', { name: 'Trazar muro', exact: true })).toHaveCount(0);
     await barra.getByRole('button', { name: 'Trazar cimentación', exact: true }).click();
 
@@ -71,7 +71,7 @@ test.describe('Cuantificador · cimentación en red', () => {
     expect((await ver()).losa?.nombre).toBe('Losa de cimentación');
 
     await page.reload();
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Trazar cimentación', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Trazar cimentación', exact: true }).click();
     await expect(panel.getByTestId('cimentacion-losa')).toContainText('Losa de cimentación');
     // Cotas: desplante = lecho inferior de la contratrabe; cara superior de la losa = lecho superior y arranque del muro de PB.
     await expect(panel.getByTestId('cimentacion-verticales')).toContainText('Desplante -0.25 m');
@@ -99,7 +99,7 @@ test.describe('Cuantificador · cimentación en red', () => {
 
     // La hoja de planta baja no cambió y no es de cimentación: conserva «Trazar muro».
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${pb.id}`);
-    await expect(page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Trazar muro', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Trazar muro', exact: true })).toBeVisible();
     const redPb = await llamarApi<{ tramos: unknown[] }>(request, 'control', 'GET', `/planos/${pb.id}/red-de-muros?version_plano=1`);
     expect(redPb.tramos).toHaveLength(2);
   });
