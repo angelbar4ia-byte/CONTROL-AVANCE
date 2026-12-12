@@ -457,3 +457,19 @@ export async function cajaEstable(
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */
 export const altoPropio = (base: number): number => base + (Date.now() % 1_000_000) / 1e7;
+
+/** Pliega la paleta Construir: queda solo su asa y deja libre el borde derecho del plano para los clics. */
+export async function plegarPaletaConstruir(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Plegar la paleta Construir' }).click();
+}
+
+/**
+ * Aparta la paleta Construir del camino de los clics en el plano: la pliega y la baja con el teclado (el asa enfocada y
+ * Mayús + flecha abajo). Las paletas flotan sobre el plano; un spec que hace clic cerca de su borde derecho la aparta antes.
+ */
+export async function apartarPaletaConstruir(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Plegar la paleta Construir' }).click();
+  const asa = page.getByRole('group', { name: 'Mover la paleta Construir' });
+  await asa.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
+}

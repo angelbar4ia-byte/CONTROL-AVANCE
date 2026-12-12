@@ -82,7 +82,7 @@ test.describe('Cuantificador · muros y cadena', () => {
     await page.setViewportSize({ width: 1400, height: 1100 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await cajaEstable(page, lienzo);

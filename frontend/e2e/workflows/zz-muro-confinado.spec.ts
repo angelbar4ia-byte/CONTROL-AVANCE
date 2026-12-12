@@ -136,7 +136,7 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     const pestanas = page.getByRole('tablist', { name: 'Panel lateral' });
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
     await pulsarMarca(page, page.locator('.visor__trazo').first());

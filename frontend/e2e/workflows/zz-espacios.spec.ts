@@ -88,7 +88,7 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await expect(panelEspacios.getByTestId('espacio')).toHaveCount(2);
 
     // El polígono de 24 m² es la losa de la recámara: se elige en el plano y se asigna en su detalle.
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator(`g.visor__trazo[data-trazo-id="${losas[0]}"]`), { fx: 0.3, fy: 0.5 });
     const detalleLosa = page.getByTestId('espacio-del-trazo');
@@ -195,7 +195,7 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await expect(panelEspacios.getByRole('group', { name: 'Nuevo espacio' })).toHaveCount(0);
     await expect(panelEspacios.getByRole('button', { name: /^Borrar el espacio/ })).toHaveCount(0);
 
-    await page.getByRole('toolbar', { name: 'Herramientas de trazo' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
+    await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator(`g.visor__trazo[data-trazo-id="${muro}"]`));
     const detalle = page.getByTestId('espacio-del-trazo');
     await expect(detalle.getByTestId('reparto-del-trazo')).toContainText('Cuenta en: Recámara 1 50 % · Baño 50 %.');

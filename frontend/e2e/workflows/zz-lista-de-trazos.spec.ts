@@ -43,6 +43,6 @@ test.describe('Cuantificador · lista de Trazos', () => {
     expect(m.desplaza).toBe(true);
     // La fila de arriba recibe el clic (no otro panel) y elige el trazo.
     await lista.getByRole('listitem').first().click();
-    await expect(page.getByText('Trazo elegido', { exact: true })).toBeVisible();
+    await expect(page.getByText('Objeto elegido', { exact: true })).toBeVisible();
   });
 });

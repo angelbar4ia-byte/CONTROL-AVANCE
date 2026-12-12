@@ -29,7 +29,7 @@ test.describe('Cuantificador · clics de las herramientas', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    const barra = page.getByRole('toolbar', { name: 'Herramientas de trazo' });
+    const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = (await cajaEstable(page, lienzo));
     const punto = (fx: number, fy: number) => [c.x + c.width * fx, c.y + c.height * fy] as const;
@@ -44,9 +44,9 @@ test.describe('Cuantificador · clics de las herramientas', () => {
     if ((await cabeza.count()) > 0) await cabeza.first().click();
     await clic(0.68, 0.3);
     await clic(0.8, 0.45);
-    await clic(0.9, 0.3);
+    await clic(0.78, 0.3);
     expect(await trazos()).toBe(0);
-    await clic(0.9, 0.3, 'right');
+    await clic(0.78, 0.3, 'right');
     await expect.poll(trazos).toBe(1);
 
     // --- 2. Rectángulo: un clic y el derecho cancela; no queda nada a medias --------------------------------------

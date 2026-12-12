@@ -60,6 +60,9 @@ test.describe('Cuantificador · ventana flotante', () => {
     await lienzo.scrollIntoViewIfNeeded();
     const caja = (await cajaEstable(page, lienzo));
     await ventana.getByRole('button', { name: 'Polígono', exact: true }).click();
+    // En una ventana chica las paletas tapan el plano: se pliegan una vez elegida la herramienta.
+    await ventana.getByRole('button', { name: 'Plegar la paleta Medir' }).click();
+    await ventana.getByRole('button', { name: 'Plegar la paleta Construir' }).click();
     for (const [fx, fy] of [
       [0.3, 0.2],
       [0.7, 0.2],
