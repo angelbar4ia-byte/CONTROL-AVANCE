@@ -32,7 +32,7 @@ test.describe('Cuantificador · colocar un elemento', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Colocar ${clave} en el plano` }).click();
     await expect(page.getByRole('status')).toContainText(`Colocar ${clave}`);
 

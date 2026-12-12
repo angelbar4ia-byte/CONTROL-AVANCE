@@ -95,7 +95,7 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('rellenos-de-la-zona');
@@ -195,7 +195,7 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const fila = zonaEl.getByTestId('rellenos-de-la-zona').locator('[data-relleno-de-la-zona="REL-AZOTEA"]');
@@ -209,7 +209,7 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
 
     await llamarApi(request, 'control', 'PUT', `/planos/${plano.id}/escala`, { punto_a: [0, 0], punto_b: [4, 0], distancia_m: '4' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const filaDeNuevo = zonaDeNuevo.getByTestId('rellenos-de-la-zona').locator('[data-relleno-de-la-zona="REL-AZOTEA"]');
@@ -225,7 +225,7 @@ test.describe('Cuantificador · relleno dinámico de azotea', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('rellenos-de-la-zona');

@@ -76,3 +76,35 @@ describe('lista de trazos del plano', () => {
     expect(agruparTrazos(trazos, OPCIONES)[0]?.trazos[0]?.color).toBe('#123456');
   });
 });
+
+describe('lista de trazos: otras agrupaciones (fase 3.2)', () => {
+  const trazos = [
+    trazo('t1', 'Polygon', { enlaces: [enlace('a1', '12.5')], espacio_id: 'e1' }),
+    trazo('t2', 'Polygon', { enlaces: [enlace('a1', '7')], espacio_id: 'e2' }),
+    trazo('t3', 'LineString', { enlaces: [enlace('a2', '4')], grosor_m: '0.15', espacio_id: 'e1' }),
+    trazo('t4', 'Point', {}),
+  ];
+  const opciones = { ...OPCIONES, nombreDeEspacio: (id: string) => (id === 'e1' ? 'Recámara 1' : id === 'e2' ? 'Baño' : undefined) };
+
+  it('por tipo: Área, Muro y Punto en orden alfabético', () => {
+    const grupos = agruparTrazos(trazos, { ...opciones, agruparPor: 'tipo' });
+    expect(grupos.map((g) => g.nombre)).toEqual(['Área', 'Muro', 'Punto']);
+    expect(grupos.find((g) => g.nombre === 'Área')?.trazos.map((t) => t.id)).toEqual(['t1', 't2']);
+  });
+
+  it('por espacio: lo que no tiene espacio va al final', () => {
+    const grupos = agruparTrazos(trazos, { ...opciones, agruparPor: 'espacio' });
+    expect(grupos.map((g) => g.nombre)).toEqual(['Recámara 1', 'Baño', 'Sin espacio']);
+    expect(grupos[0]?.trazos.map((t) => t.id)).toEqual(['t1', 't3']);
+    expect(grupos[2]?.claveDeGrupo).toBeNull();
+  });
+
+  it('el espacio se ve en el subtítulo salvo cuando es el grupo, y se puede buscar por él', () => {
+    const porConcepto = agruparTrazos(trazos, opciones);
+    expect(porConcepto[0]?.trazos[0]?.subtitulo).toContain('Recámara 1');
+    const porEspacio = agruparTrazos(trazos, { ...opciones, agruparPor: 'espacio' });
+    expect(porEspacio[0]?.trazos[0]?.subtitulo).not.toContain('Recámara 1');
+    const buscado = agruparTrazos(trazos, { ...opciones, busqueda: 'baño' });
+    expect(buscado.flatMap((g) => g.trazos.map((t) => t.id))).toEqual(['t2']);
+  });
+});

@@ -65,7 +65,7 @@ test.describe('Cuantificador · fachada por bandas de altura', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.locator('[data-fachada-por-bandas]');
     const neto = (banda: string) => panel.locator(`[data-fachada-banda="${banda}"] [data-neto]`);
     await expect(neto('baja')).toHaveText('18.00');
@@ -114,7 +114,7 @@ test.describe('Cuantificador · fachada por bandas de altura', () => {
 
     await entrarComo(page, 'costos'); // todos los roles que ven el plano leen
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.locator('[data-fachada-por-bandas]');
     await expect(panel.locator('[data-fachada-banda="baja"] [data-neto]')).toHaveText('15.00');
     await expect(panel.locator('[data-fachada-banda="media"] [data-neto]')).toHaveText('6.00');

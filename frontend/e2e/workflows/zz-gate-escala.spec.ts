@@ -134,7 +134,7 @@ type Fila = { descansos: { posicion: number; trazo_id: string | null }[] };
 async function abrirEscalera(page: Parameters<typeof entrarComo>[0], z: Awaited<ReturnType<typeof prepararDescanso>>) {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.goto(`/cuantificador?obra=${z.obra.id}&plano=${z.plano.id}&actividad=${z.actividad.id}`);
-  await page.getByRole('tab', { name: /Trazos/ }).click();
+  await page.getByRole('tab', { name: /^Espacios/ }).click();
   const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: z.nombre });
   await zonaEl.getByRole('button', { name: `Escaleras de ${z.nombre}` }).click();
   return zonaEl.getByTestId('escaleras-de-la-zona').locator('[data-escalera-de-la-zona]').first();

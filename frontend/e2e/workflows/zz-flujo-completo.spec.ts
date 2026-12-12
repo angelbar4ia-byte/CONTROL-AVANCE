@@ -92,7 +92,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
 
     // --- 1. Las zonas y sus losas, desde el panel -----------------------------------------------------------------------------------
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const nuevaZona = async (nombre: string, altura: string, espesor: string) => {
       await panel.getByRole('button', { name: 'Nueva losa' }).click();
@@ -125,6 +125,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await clic(0.85, 0.27);
     await expect.poll(async () => (await trazos()).filter((t) => t.geometry.type === 'LineString').length).toBe(1);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
+    await page.getByRole('tab', { name: /^Trazos/ }).click(); // la lista de trazos vive en Trazos; las losas, en Espacios
     await page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem').filter({ hasText: /Muro/ }).click();
     const detalle = page.getByTestId('zona-del-muro');
     await expect(detalle.getByTestId('tramo-de-zona')).toHaveCount(2);
@@ -181,7 +182,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     expect(Number(fachada.vanos_m2)).toBe(0);
 
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${dos.plano.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const bandas = page.locator('[data-fachada-por-bandas]');
     await expect(bandas.locator('[data-fachada-banda="baja"] [data-neto]')).toHaveText('33.00');
     await expect(bandas.locator('[data-fachada-banda="media"] [data-neto]')).toHaveText('13.20');
@@ -193,7 +194,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     const costos = await browser.newPage();
     await entrarComo(costos, 'costos');
     await costos.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await costos.getByRole('tab', { name: /Trazos/ }).click();
+    await costos.getByRole('tab', { name: /^Espacios/ }).click();
     await expect(costos.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').first()).toBeVisible();
     await expect(costos.getByTestId('zonas-de-losa').getByRole('button', { name: 'Nueva losa' })).toHaveCount(0);
     await costos.close();
@@ -367,7 +368,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     const costos = await browser.newPage();
     await entrarComo(costos, 'costos');
     await costos.goto(url);
-    await costos.getByRole('tab', { name: /^Trazos/ }).click();
+    await costos.getByRole('tab', { name: /^Elementos/ }).click();
     await costos.getByRole('button', { name: `Ver ${clave}` }).click();
     const tarjetaCostos = costos.locator(`[data-autorizacion-del-elemento="${clave}"]`);
     await expect(tarjetaCostos.locator('[data-estado-de-autorizacion]')).toHaveAttribute('data-estado-de-autorizacion', 'pendiente');
@@ -375,7 +376,8 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await costos.close();
     expect((await solicitarApi(request, 'costos', 'POST', `/elementos-parametricos/${elemento.id}/autorizar`, {})).ok()).toBe(false);
 
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.reload(); // el elemento se creó por la API con la pestaña Elementos ya consultada: se recarga para ver la lista al día
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const tarjeta = page.locator(`[data-autorizacion-del-elemento="${clave}"]`);
     await tarjeta.getByRole('button', { name: 'Autorizar y crear v1' }).click();
@@ -387,7 +389,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     const delConcepto = bandeja.find((b) => b.concepto_clave === claveNueva)!;
     await llamarApi(request, 'control', 'POST', `/propuestas-de-estructura/${delConcepto.id}/autorizar`, { prefijo: 'EST' });
     await page.reload();
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     await expect(page.locator(`[data-concepto-por-contexto]`).first()).toHaveAttribute('data-estado', 'autorizado');
     expect(await llamarApi<unknown[]>(request, 'control', 'GET', `/elementos-parametricos/${elemento.id}/conceptos`)).toHaveLength(1);

@@ -34,7 +34,7 @@ test.describe('Cuantificador · autorización de elementos', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const tarjeta = page.locator(`[data-autorizacion-del-elemento="${clave}"]`);
 
@@ -50,7 +50,7 @@ test.describe('Cuantificador · autorización de elementos', () => {
     const lista = () => llamarApi<{ id: string; clave: string; nombre: string; version_autorizada: number }[]>(request, 'control', 'GET', '/elementos-parametricos');
     expect((await lista()).find((e) => e.clave === clave)?.nombre).toBe('Castillo propuesto');
     await page.reload();
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const pendiente = page.locator(`[data-autorizacion-del-elemento="${clave}"] [data-propuesta-pendiente="elemento"]`);
     await expect(pendiente).toContainText('Nombre: Castillo propuesto → Castillo reforzado');
@@ -66,7 +66,7 @@ test.describe('Cuantificador · autorización de elementos', () => {
     });
     expect(await llamarApi<unknown[]>(request, 'control', 'GET', `/elementos-parametricos/${elemento.id}/conceptos`)).toHaveLength(0);
     await page.reload();
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const fila = page.locator(`[data-concepto-por-contexto="${claveNueva}"]`);
     await expect(fila).toContainText('Pendiente en la bandeja de autorización de Control de obra');
@@ -75,7 +75,7 @@ test.describe('Cuantificador · autorización de elementos', () => {
     const delConcepto = bandeja.find((b) => b.concepto_clave === claveNueva)!;
     await llamarApi(request, 'control', 'POST', `/propuestas-de-estructura/${delConcepto.id}/autorizar`, { prefijo: 'EST' });
     await page.reload();
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     await expect(page.locator(`[data-concepto-por-contexto]`).first()).toHaveAttribute('data-estado', 'autorizado');
     expect(await llamarApi<unknown[]>(request, 'control', 'GET', `/elementos-parametricos/${elemento.id}/conceptos`)).toHaveLength(1);

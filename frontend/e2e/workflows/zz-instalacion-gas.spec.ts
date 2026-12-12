@@ -122,7 +122,7 @@ test.describe('Cuantificador · instalación de gas', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Instalación de gas de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('instalaciones-de-gas-de-la-zona');
@@ -160,7 +160,7 @@ test.describe('Cuantificador · instalación de gas', () => {
     // Asignar el recorrido a un espacio: su concepto sigue siendo una propuesta y no cuenta en ninguna partida.
     const espacio = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/espacios`, { nombre: 'Cocina norte', tipo: 'otro' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaFinal = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaFinal.getByRole('button', { name: `Instalación de gas de ${nombre}` }).click();
     const panel2 = zonaFinal.getByTestId('instalaciones-de-gas-de-la-zona');
@@ -173,7 +173,7 @@ test.describe('Cuantificador · instalación de gas', () => {
     // El concepto propuesto se ve en el recorrido (el ciclo es idempotente: se propone por la API si falta) y se quitan las instalaciones.
     await llamarApi(request, 'control', 'POST', '/biblioteca-de-elementos/instalacion-de-gas/REC-GAS/propuestas/concepto');
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaConConcepto = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaConConcepto.getByRole('button', { name: `Instalación de gas de ${nombre}` }).click();
     const panel3 = zonaConConcepto.getByTestId('instalaciones-de-gas-de-la-zona');
@@ -198,7 +198,7 @@ test.describe('Cuantificador · instalación de gas', () => {
     expect(propuesta.ok(), `Costos propone: ${propuesta.status()} ${await propuesta.text()}`).toBeTruthy();
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Instalación de gas de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('instalaciones-de-gas-de-la-zona');

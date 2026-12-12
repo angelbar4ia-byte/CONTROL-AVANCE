@@ -50,7 +50,7 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');
@@ -69,7 +69,7 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Cimientos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('cimientos-de-la-zona');
@@ -99,7 +99,7 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     // Asignarlo a un espacio: su concepto se resuelve en ese espacio.
     const espacio = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/espacios`, { nombre: 'Cimiento norte', tipo: 'otro' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Cimientos de ${nombre}` }).click();
     const panel2 = zonaDeNuevo.getByTestId('cimientos-de-la-zona');
@@ -125,7 +125,7 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Cimientos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('cimientos-de-la-zona');
@@ -137,7 +137,7 @@ test.describe('Cuantificador · cimentación con cotas de desplante', () => {
     // Control de obra baja la corona por debajo del desplante (por la API): el cimiento no se calcula y lo dice.
     await llamarApi(request, 'control', 'PUT', `/cimientos-de-zona/${c.id}`, { trazo_id: linea, cota_desplante_m: -0.8, cota_corona_m: -1.5 });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Cimientos de ${nombre}` }).click();
     await expect(zonaDeNuevo.locator('[data-cimiento-de-la-zona]')).toHaveAttribute('data-con-error', 'si');

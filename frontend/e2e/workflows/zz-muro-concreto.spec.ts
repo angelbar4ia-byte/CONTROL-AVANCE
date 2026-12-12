@@ -100,7 +100,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Muros de concreto de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('muros-de-concreto-de-la-zona');
@@ -117,7 +117,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     await adoptarALaRed(request, plano.id);
     await llamarApi(request, 'control', 'POST', `/trazos/${linea}/vanos`, { clave: 'P-1', tipo: 'puerta', ancho_m: '1', alto_m: '2', posicion_m: '1.5' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Muros de concreto de ${nombre}` }).click();
     const panel2 = zonaDeNuevo.getByTestId('muros-de-concreto-de-la-zona');
@@ -138,7 +138,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     // Asignarlo a un espacio: su concepto sigue siendo una propuesta y no cuenta en ninguna partida.
     const espacio = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/espacios`, { nombre: 'Muro norte', tipo: 'otro' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaFinal = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaFinal.getByRole('button', { name: `Muros de concreto de ${nombre}` }).click();
     const panel3 = zonaFinal.getByTestId('muros-de-concreto-de-la-zona');
@@ -151,7 +151,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     // Los dos conceptos propuestos se ven en el muro (el ciclo es idempotente: se proponen por la API si faltan) y se quita el muro.
     await llamarApi(request, 'control', 'POST', '/biblioteca-de-elementos/muro-de-concreto/MUR-CONCRETO/propuestas/concepto');
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaConConceptos = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaConConceptos.getByRole('button', { name: `Muros de concreto de ${nombre}` }).click();
     const panel4 = zonaConConceptos.getByTestId('muros-de-concreto-de-la-zona');
@@ -168,7 +168,7 @@ test.describe('Cuantificador · muro de concreto', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Muros de concreto de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('muros-de-concreto-de-la-zona');

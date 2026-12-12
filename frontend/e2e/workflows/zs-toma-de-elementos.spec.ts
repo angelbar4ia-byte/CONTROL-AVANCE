@@ -61,7 +61,7 @@ test.describe('Cuantificador · lo que toma un concepto de un elemento', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Colocar ${clave} en el plano` }).click();
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = (await cajaEstable(page, lienzo));
@@ -81,7 +81,7 @@ test.describe('Cuantificador · lo que toma un concepto de un elemento', () => {
     await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator('.visor__trazo').nth(1));
     await page.getByRole('button', { name: 'Ver el elemento' }).click();
-    await expect(page.getByRole('tab', { name: /^Trazos/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /^Elementos/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('button', { name: `Ocultar ${clave}` })).toBeVisible();
   });
 });

@@ -4,24 +4,30 @@
  * detalle de la derecha muestra sus enlaces.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { TrazoFeature } from '@/api/generado/modelo';
-import { agruparTrazos, type OpcionesDeLista } from './listaDeTrazos';
+import { agruparTrazos, NOMBRE_DE_AGRUPACION, type AgruparPor, type OpcionesDeLista } from './listaDeTrazos';
 
 interface Props {
   readonly trazos: readonly TrazoFeature[];
   readonly elegidoId: string | null;
-  readonly opciones: Omit<OpcionesDeLista, 'busqueda'>;
+  readonly opciones: Omit<OpcionesDeLista, 'busqueda' | 'agruparPor'>;
   readonly onElegir: (trazoId: string) => void;
 }
 
 export function TrazosDelPlano({ trazos, elegidoId, opciones, onElegir }: Props) {
   const [busqueda, setBusqueda] = useState('');
+  const [agruparPor, setAgruparPor] = useState<AgruparPor>('concepto');
   const grupos = useMemo(
-    () => agruparTrazos(trazos, { ...opciones, busqueda }),
-    [trazos, opciones, busqueda],
+    () => agruparTrazos(trazos, { ...opciones, busqueda, agruparPor }),
+    [trazos, opciones, busqueda, agruparPor],
   );
+  // Elegir en el plano también se ve aquí: la fila del trazo elegido se acerca a la vista.
+  const filaActiva = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    filaActiva.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [elegidoId, agruparPor]);
 
   return (
     <div className="trazos-plano">
@@ -34,6 +40,16 @@ export function TrazosDelPlano({ trazos, elegidoId, opciones, onElegir }: Props)
         onChange={(e) => setBusqueda(e.target.value)}
         style={{ margin: 8, width: 'calc(100% - 16px)' }}
       />
+      <label className="text-xs text-mute" style={{ display: 'flex', gap: 6, alignItems: 'center', margin: '0 8px 6px' }}>
+        Agrupar por
+        <select className="input" aria-label="Agrupar trazos por" value={agruparPor} onChange={(e) => setAgruparPor(e.target.value as AgruparPor)}>
+          {(Object.keys(NOMBRE_DE_AGRUPACION) as AgruparPor[]).map((k) => (
+            <option key={k} value={k}>
+              {NOMBRE_DE_AGRUPACION[k]}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="trazos-plano__lista" role="list" aria-label="Todos los trazos del plano">
         {grupos.length === 0 ? (
           <div className="text-mute text-sm" style={{ padding: 10 }}>
@@ -41,7 +57,7 @@ export function TrazosDelPlano({ trazos, elegidoId, opciones, onElegir }: Props)
           </div>
         ) : (
           grupos.map((grupo) => (
-            <div key={grupo.claveDeGrupo ?? 'sin-enlace'}>
+            <div key={grupo.claveDeGrupo ?? 'sin-grupo'}>
               <div className="trazos-plano__grupo">
                 <span>{grupo.nombre}</span>
                 <span className="text-mute">{grupo.trazos.length}</span>
@@ -49,6 +65,7 @@ export function TrazosDelPlano({ trazos, elegidoId, opciones, onElegir }: Props)
               {grupo.trazos.map((fila) => (
                 <button
                   key={fila.id}
+                  ref={fila.id === elegidoId ? filaActiva : undefined}
                   type="button"
                   role="listitem"
                   className={`trazos-plano__fila${fila.id === elegidoId ? ' is-activa' : ''}`}

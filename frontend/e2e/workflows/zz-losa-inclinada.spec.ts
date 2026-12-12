@@ -50,7 +50,7 @@ test.describe('Cuantificador · losa inclinada', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const zonaEl = panel.getByTestId('zona-de-losa').filter({ hasText: nombre });
     await expect(zonaEl.getByTestId('losa-inclinada')).toContainText('15.0 %');

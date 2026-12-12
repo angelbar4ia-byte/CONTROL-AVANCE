@@ -25,7 +25,22 @@ export interface GrupoDeTrazos {
   readonly trazos: readonly FilaDeTrazo[];
 }
 
+/** Cómo se agrupa la lista: por concepto al que alimenta (por omisión), por tipo de trazo o por espacio donde cae. */
+export type AgruparPor = 'concepto' | 'tipo' | 'espacio';
+
+export const NOMBRE_DE_AGRUPACION: Readonly<Record<AgruparPor, string>> = {
+  concepto: 'Concepto',
+  tipo: 'Tipo de trazo',
+  espacio: 'Espacio',
+};
+
+export const SIN_ESPACIO = 'Sin espacio';
+
 export interface OpcionesDeLista {
+  /** Por qué se agrupa (por omisión, por concepto). */
+  readonly agruparPor?: AgruparPor;
+  /** Nombre de un espacio por su id, o `undefined` si no se conoce. */
+  readonly nombreDeEspacio?: (id: string) => string | undefined;
   /** Nombre legible del nodo de un enlace (actividad o nodo de prototipo). */
   readonly nombreDeNodo: (tipo: string, id: string) => string;
   /** Nombre de una medición por su id, o `undefined` si no se conoce. */
@@ -70,6 +85,7 @@ export function agruparTrazos(
   opciones: OpcionesDeLista,
 ): readonly GrupoDeTrazos[] {
   const consulta = (opciones.busqueda ?? '').trim().toLowerCase();
+  const agruparPor = opciones.agruparPor ?? 'concepto';
   const grupos = new Map<string | null, { nombre: string; trazos: FilaDeTrazo[] }>();
 
   for (const trazo of trazos) {
@@ -79,12 +95,14 @@ export function agruparTrazos(
     const medicion = medicionId ? opciones.nombreDeMedicion(medicionId) : undefined;
     const tipo = tipoDeTrazo(trazo);
     const titulo = tituloDe(trazo);
+    const espacioId = trazo.properties.espacio_id ?? null;
+    const espacio = espacioId ? (opciones.nombreDeEspacio?.(espacioId) ?? 'Espacio') : null;
 
-    const textoBuscable = [titulo, tipo, concepto, medicion].filter(Boolean).join(' ').toLowerCase();
+    const textoBuscable = [titulo, tipo, concepto, medicion, espacio].filter(Boolean).join(' ').toLowerCase();
     if (consulta !== '' && !textoBuscable.includes(consulta)) continue;
 
     const nHuecos = trazo.properties.n_huecos ?? 0;
-    const subtitulo = [tipo, medicion, nHuecos > 0 ? `${nHuecos} ${nHuecos === 1 ? 'hueco' : 'huecos'}` : null]
+    const subtitulo = [tipo, medicion, agruparPor === 'espacio' ? null : espacio, nHuecos > 0 ? `${nHuecos} ${nHuecos === 1 ? 'hueco' : 'huecos'}` : null]
       .filter(Boolean)
       .join(' · ');
 
@@ -96,14 +114,25 @@ export function agruparTrazos(
       color: opciones.colorDe(trazo),
     };
 
-    const clave = enlace ? `${enlace.tipo_nodo}:${enlace.nodo_id}` : null;
-    const grupo = grupos.get(clave) ?? { nombre: concepto, trazos: [] };
+    let clave: string | null;
+    let nombreDelGrupo: string;
+    if (agruparPor === 'tipo') {
+      clave = `tipo:${tipo}`;
+      nombreDelGrupo = tipo;
+    } else if (agruparPor === 'espacio') {
+      clave = espacioId ? `espacio:${espacioId}` : null;
+      nombreDelGrupo = espacio ?? SIN_ESPACIO;
+    } else {
+      clave = enlace ? `${enlace.tipo_nodo}:${enlace.nodo_id}` : null;
+      nombreDelGrupo = concepto;
+    }
+    const grupo = grupos.get(clave) ?? { nombre: nombreDelGrupo, trazos: [] };
     grupo.trazos.push(fila);
     grupos.set(clave, grupo);
   }
 
-  // «Sin enlace» al final: lo que ya suma va primero.
-  return [...grupos.entries()]
-    .map(([claveDeGrupo, g]) => ({ claveDeGrupo, nombre: g.nombre, trazos: g.trazos }))
-    .sort((a, b) => (a.claveDeGrupo === null ? 1 : 0) - (b.claveDeGrupo === null ? 1 : 0));
+  // «Sin enlace» (o «Sin espacio») al final: lo que ya suma va primero. Por tipo, en orden alfabético.
+  const lista = [...grupos.entries()].map(([claveDeGrupo, g]) => ({ claveDeGrupo, nombre: g.nombre, trazos: g.trazos }));
+  if (agruparPor === 'tipo') return lista.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return lista.sort((a, b) => (a.claveDeGrupo === null ? 1 : 0) - (b.claveDeGrupo === null ? 1 : 0));
 }

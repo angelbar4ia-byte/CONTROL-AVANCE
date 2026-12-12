@@ -57,7 +57,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Escaleras de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('escaleras-de-la-zona');
@@ -96,7 +96,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     // Asignarla a un espacio: su concepto se resuelve en ese espacio.
     const espacio = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/espacios`, { nombre: 'Caja de escalera', tipo: 'otro' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Escaleras de ${nombre}` }).click();
     const panel2 = zonaDeNuevo.getByTestId('escaleras-de-la-zona');
@@ -126,7 +126,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Escaleras de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('escaleras-de-la-zona');
@@ -143,7 +143,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.first().getByRole('button', { name: `Escaleras de ${nombre}` }).click();
     const panel = zonaEl.first().getByTestId('escaleras-de-la-zona');
@@ -167,7 +167,7 @@ test.describe('Cuantificador · escalera de la zona de losa', () => {
       await llamarApi(request, 'control', 'POST', `/propuestas-de-estructura/${p.id}/autorizar`);
     }
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre }).first();
     await zonaDeNuevo.getByRole('button', { name: `Escaleras de ${nombre}` }).click();
     await expect(zonaDeNuevo.getByText('EJ-820 · propuesto (autorizada)')).toBeVisible();

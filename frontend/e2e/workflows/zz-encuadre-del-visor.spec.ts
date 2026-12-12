@@ -45,7 +45,7 @@ test.describe('Cuantificador · encuadre del visor', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${vacio.id}`);
     await expect(visor).toHaveAttribute('data-encuadre', 'pendiente');
     const antes = await vista();
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Colocar ${clave} en el plano` }).click();
     const c = (await visor.boundingBox())!;
     await page.mouse.click(c.x + c.width * 0.7, c.y + c.height * 0.4);

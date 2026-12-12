@@ -104,7 +104,7 @@ test.describe('Cuantificador · zapata corrida', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Zapatas corridas de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('zapatas-corridas-de-la-zona');
@@ -140,7 +140,7 @@ test.describe('Cuantificador · zapata corrida', () => {
     // Asignarla a un espacio: su concepto sigue siendo una propuesta y no cuenta en ninguna partida.
     const espacio = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/espacios`, { nombre: 'Zapata norte', tipo: 'otro' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaFinal = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaFinal.getByRole('button', { name: `Zapatas corridas de ${nombre}` }).click();
     const panel2 = zonaFinal.getByTestId('zapatas-corridas-de-la-zona');
@@ -153,7 +153,7 @@ test.describe('Cuantificador · zapata corrida', () => {
     // El concepto propuesto se ve en la zapata (el ciclo es idempotente: se propone por la API si falta) y se quita la zapata.
     await llamarApi(request, 'control', 'POST', '/biblioteca-de-elementos/zapata-corrida/ZAP-CORRIDA/propuestas/concepto');
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaConConcepto = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaConConcepto.getByRole('button', { name: `Zapatas corridas de ${nombre}` }).click();
     const panel3 = zonaConConcepto.getByTestId('zapatas-corridas-de-la-zona');
@@ -169,7 +169,7 @@ test.describe('Cuantificador · zapata corrida', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Zapatas corridas de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('zapatas-corridas-de-la-zona');
@@ -181,7 +181,7 @@ test.describe('Cuantificador · zapata corrida', () => {
     // Control de obra sube el terreno por debajo del desplante (por la API): la zapata no se calcula y lo dice.
     await llamarApi(request, 'control', 'PUT', `/zapatas-corridas-de-zona/${z.id}`, { trazo_id: linea, cota_desplante_m: -0.8, cota_terreno_m: -1.5 });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Zapatas corridas de ${nombre}` }).click();
     await expect(zonaDeNuevo.locator('[data-zapata-corrida-de-la-zona]')).toHaveAttribute('data-con-error', 'si');

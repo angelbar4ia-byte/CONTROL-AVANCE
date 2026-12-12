@@ -32,7 +32,7 @@ test.describe('Cuantificador · zona sin losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
 
     // El vacío se crea con la marca «sin losa» y se ve como tal.
@@ -55,7 +55,7 @@ test.describe('Cuantificador · zona sin losa', () => {
 
     // Quitar la marca desde el panel devuelve el polígono a la losa.
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     await panel.getByTestId('zona-de-losa').filter({ hasText: 'Cubo de escalera' }).getByRole('button', { name: 'Editar' }).click();
     // Una losa con losa sí necesita sus cotas (aquí el nivel no las trae): se las ajusta antes de quitar la marca.
     await panel.getByLabel('Altura libre (m)').fill('3');

@@ -71,7 +71,7 @@ test.describe('Cuantificador · insumos del elemento', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const tarjeta = page.locator(`[data-insumos-del-elemento="${clave}"]`);
 

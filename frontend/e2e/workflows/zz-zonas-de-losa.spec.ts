@@ -38,7 +38,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
 
     // Las zonas se crean en el panel de la pestaña Trazos.
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const nuevaZona = async (nombre: string, altura: string, espesor: string) => {
       await panel.getByRole('button', { name: 'Nueva losa' }).click();
@@ -75,6 +75,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     await expect.poll(async () => (await trazos()).filter((t) => t.geometry.type === 'LineString').length).toBe(1);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     // El muro queda dentro de las losas (un clic ahí elegiría la losa): se elige desde la lista de trazos.
+    await page.getByRole('tab', { name: /^Trazos/ }).click(); // la lista de trazos vive en Trazos; las losas, en Espacios
     await page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem').filter({ hasText: /Muro/ }).click();
     const detalle = page.getByTestId('zona-del-muro');
     await expect(detalle).toBeVisible();
@@ -106,6 +107,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     expect([t.lado_a.altura_m, t.lado_b.altura_m].map(Number).sort()).toEqual([3, 4.2]);
 
     // Punto de nivel exterior: con su cota y su rótulo, colocado con la herramienta Punto.
+    await page.getByRole('tab', { name: /^Espacios/ }).click(); // el panel de losas vive en Espacios (la lista de trazos, en Trazos)
     await panel.getByLabel('Cota del punto de nivel').fill('-0.30');
     await panel.getByLabel('Rótulo del punto de nivel').fill('Banqueta');
     await panel.getByRole('button', { name: 'Colocar punto de nivel exterior' }).click();
@@ -267,7 +269,7 @@ test.describe('Cuantificador · zonas de losa', () => {
 
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     await expect(panel.getByTestId('zona-de-losa')).toContainText('Solo lectura');
     await expect(panel.getByRole('button', { name: 'Nueva losa' })).toHaveCount(0);
