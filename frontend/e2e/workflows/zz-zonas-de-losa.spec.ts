@@ -75,6 +75,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     await expect.poll(async () => (await trazos()).filter((t) => t.geometry.type === 'LineString').length).toBe(1);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     // El muro queda dentro de las losas (un clic ahí elegiría la losa): se elige desde la lista de trazos.
+    await page.getByRole('tab', { name: /^Trazos/ }).click(); // la lista de trazos vive en Trazos; las losas, en Espacios
     await page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem').filter({ hasText: /Muro/ }).click();
     const detalle = page.getByTestId('zona-del-muro');
     await expect(detalle).toBeVisible();
@@ -106,6 +107,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     expect([t.lado_a.altura_m, t.lado_b.altura_m].map(Number).sort()).toEqual([3, 4.2]);
 
     // Punto de nivel exterior: con su cota y su rótulo, colocado con la herramienta Punto.
+    await page.getByRole('tab', { name: /^Espacios/ }).click(); // el panel de losas vive en Espacios (la lista de trazos, en Trazos)
     await panel.getByLabel('Cota del punto de nivel').fill('-0.30');
     await panel.getByLabel('Rótulo del punto de nivel').fill('Banqueta');
     await panel.getByRole('button', { name: 'Colocar punto de nivel exterior' }).click();

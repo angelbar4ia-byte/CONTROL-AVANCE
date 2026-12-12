@@ -117,6 +117,7 @@ test.describe('Cuantificador · elementos con peso', () => {
     // --- 3. Un trazo suelto entra a la medición desde su detalle, sin botón -----------------------------------------
     await punto(30);
     await page.reload();
+    await page.getByRole('tab', { name: /^Trazos/ }).click(); // la pestaña Elementos muestra la biblioteca en el área de trabajo, no el plano
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     await expect(page.locator('.visor__trazo')).toHaveCount(4);

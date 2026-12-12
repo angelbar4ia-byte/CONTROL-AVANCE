@@ -125,6 +125,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await clic(0.85, 0.27);
     await expect.poll(async () => (await trazos()).filter((t) => t.geometry.type === 'LineString').length).toBe(1);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
+    await page.getByRole('tab', { name: /^Trazos/ }).click(); // la lista de trazos vive en Trazos; las losas, en Espacios
     await page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem').filter({ hasText: /Muro/ }).click();
     const detalle = page.getByTestId('zona-del-muro');
     await expect(detalle.getByTestId('tramo-de-zona')).toHaveCount(2);
@@ -375,6 +376,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await costos.close();
     expect((await solicitarApi(request, 'costos', 'POST', `/elementos-parametricos/${elemento.id}/autorizar`, {})).ok()).toBe(false);
 
+    await page.reload(); // el elemento se creó por la API con la pestaña Elementos ya consultada: se recarga para ver la lista al día
     await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
     const tarjeta = page.locator(`[data-autorizacion-del-elemento="${clave}"]`);
