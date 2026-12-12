@@ -26,12 +26,15 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AcabadoDelTipo,
   AsignacionDeEspacio,
   AsignacionDeEspacioPeticion,
   Espacio,
   EspacioPeticion,
   HTTPValidationError,
   NodosDelEspacioPeticion,
+  TipoDeEspacioDelCatalogo,
+  TipoDeEspacioPeticion,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -1313,3 +1316,1221 @@ export const useAsignarEspacioAlTrazoApiV1TrazosTrazoIdEspacioPut = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * @summary El catálogo de tipos de espacio de la organización
+ */
+export const tiposDeEspacioApiV1TiposDeEspacioGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<TipoDeEspacioDelCatalogo[]>(
+    { url: `/api/v1/tipos-de-espacio`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getTiposDeEspacioApiV1TiposDeEspacioGetInfiniteQueryKey = () => {
+  return ["infinite", `/api/v1/tipos-de-espacio`] as const;
+};
+
+export const getTiposDeEspacioApiV1TiposDeEspacioGetQueryKey = () => {
+  return [`/api/v1/tipos-de-espacio`] as const;
+};
+
+export const getTiposDeEspacioApiV1TiposDeEspacioGetInfiniteQueryOptions = <
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  >,
+  TError = unknown,
+>(options?: {
+  query?: Partial<
+    UseInfiniteQueryOptions<
+      Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof peticion>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getTiposDeEspacioApiV1TiposDeEspacioGetInfiniteQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  > = ({ signal }) =>
+    tiposDeEspacioApiV1TiposDeEspacioGet(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type TiposDeEspacioApiV1TiposDeEspacioGetInfiniteQueryResult =
+  NonNullable<Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>>;
+export type TiposDeEspacioApiV1TiposDeEspacioGetInfiniteQueryError = unknown;
+
+export function useTiposDeEspacioApiV1TiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+          TError,
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioApiV1TiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+          TError,
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioApiV1TiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El catálogo de tipos de espacio de la organización
+ */
+
+export function useTiposDeEspacioApiV1TiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getTiposDeEspacioApiV1TiposDeEspacioGetInfiniteQueryOptions(options);
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getTiposDeEspacioApiV1TiposDeEspacioGetQueryOptions = <
+  TData = Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof peticion>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getTiposDeEspacioApiV1TiposDeEspacioGetQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+  > = ({ signal }) =>
+    tiposDeEspacioApiV1TiposDeEspacioGet(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type TiposDeEspacioApiV1TiposDeEspacioGetQueryResult = NonNullable<
+  Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+>;
+export type TiposDeEspacioApiV1TiposDeEspacioGetQueryError = unknown;
+
+export function useTiposDeEspacioApiV1TiposDeEspacioGet<
+  TData = Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+          TError,
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioApiV1TiposDeEspacioGet<
+  TData = Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+          TError,
+          Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioApiV1TiposDeEspacioGet<
+  TData = Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El catálogo de tipos de espacio de la organización
+ */
+
+export function useTiposDeEspacioApiV1TiposDeEspacioGet<
+  TData = Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof tiposDeEspacioApiV1TiposDeEspacioGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getTiposDeEspacioApiV1TiposDeEspacioGetQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Agregar un tipo de espacio al catálogo (solo Control de obra)
+ */
+export const crearTipoDeEspacioApiV1TiposDeEspacioPost = (
+  tipoDeEspacioPeticion: TipoDeEspacioPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<TipoDeEspacioDelCatalogo>(
+    {
+      url: `/api/v1/tipos-de-espacio`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: tipoDeEspacioPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCrearTipoDeEspacioApiV1TiposDeEspacioPostMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof crearTipoDeEspacioApiV1TiposDeEspacioPost>>,
+    TError,
+    { data: TipoDeEspacioPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof crearTipoDeEspacioApiV1TiposDeEspacioPost>>,
+  TError,
+  { data: TipoDeEspacioPeticion },
+  TContext
+> => {
+  const mutationKey = ["crearTipoDeEspacioApiV1TiposDeEspacioPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof crearTipoDeEspacioApiV1TiposDeEspacioPost>>,
+    { data: TipoDeEspacioPeticion }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return crearTipoDeEspacioApiV1TiposDeEspacioPost(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CrearTipoDeEspacioApiV1TiposDeEspacioPostMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof crearTipoDeEspacioApiV1TiposDeEspacioPost>>
+  >;
+export type CrearTipoDeEspacioApiV1TiposDeEspacioPostMutationBody =
+  TipoDeEspacioPeticion;
+export type CrearTipoDeEspacioApiV1TiposDeEspacioPostMutationError = void;
+
+/**
+ * @summary Agregar un tipo de espacio al catálogo (solo Control de obra)
+ */
+export const useCrearTipoDeEspacioApiV1TiposDeEspacioPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof crearTipoDeEspacioApiV1TiposDeEspacioPost>>,
+      TError,
+      { data: TipoDeEspacioPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof crearTipoDeEspacioApiV1TiposDeEspacioPost>>,
+  TError,
+  { data: TipoDeEspacioPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCrearTipoDeEspacioApiV1TiposDeEspacioPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Cambiar el nombre o el acabado de un tipo de espacio (solo Control de obra)
+ */
+export const cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut = (
+  tipoId: string,
+  tipoDeEspacioPeticion: TipoDeEspacioPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<TipoDeEspacioDelCatalogo>(
+    {
+      url: `/api/v1/tipos-de-espacio/${tipoId}`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: tipoDeEspacioPeticion,
+    },
+    options,
+  );
+};
+
+export const getCambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPutMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut>
+      >,
+      TError,
+      { tipoId: string; data: TipoDeEspacioPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut>
+    >,
+    TError,
+    { tipoId: string; data: TipoDeEspacioPeticion },
+    TContext
+  > => {
+    const mutationKey = ["cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut>
+      >,
+      { tipoId: string; data: TipoDeEspacioPeticion }
+    > = (props) => {
+      const { tipoId, data } = props ?? {};
+
+      return cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut(
+        tipoId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPutMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut>>
+  >;
+export type CambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPutMutationBody =
+  TipoDeEspacioPeticion;
+export type CambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPutMutationError =
+  void;
+
+/**
+ * @summary Cambiar el nombre o el acabado de un tipo de espacio (solo Control de obra)
+ */
+export const useCambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut>
+      >,
+      TError,
+      { tipoId: string; data: TipoDeEspacioPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut>>,
+  TError,
+  { tipoId: string; data: TipoDeEspacioPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getCambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPutMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Borrar un tipo propio sin espacios (solo Control de obra); los base no se borran
+ */
+export const borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete = (
+  tipoId: string,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<void>(
+    { url: `/api/v1/tipos-de-espacio/${tipoId}`, method: "DELETE" },
+    options,
+  );
+};
+
+export const getBorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDeleteMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete>
+      >,
+      TError,
+      { tipoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete>
+    >,
+    TError,
+    { tipoId: string },
+    TContext
+  > => {
+    const mutationKey = ["borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete>
+      >,
+      { tipoId: string }
+    > = (props) => {
+      const { tipoId } = props ?? {};
+
+      return borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete(
+        tipoId,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type BorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDeleteMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete>
+    >
+  >;
+
+export type BorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDeleteMutationError =
+  void;
+
+/**
+ * @summary Borrar un tipo propio sin espacios (solo Control de obra); los base no se borran
+ */
+export const useBorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete>
+      >,
+      TError,
+      { tipoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof borrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete>
+  >,
+  TError,
+  { tipoId: string },
+  TContext
+> => {
+  const mutationOptions =
+    getBorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDeleteMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Los tipos de espacio tal como rigen en la obra (el catálogo con los ajustes de la obra encima)
+ */
+export const tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<TipoDeEspacioDelCatalogo[]>(
+    { url: `/api/v1/obras/${obraId}/tipos-de-espacio`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return ["infinite", `/api/v1/obras/${obraId}/tipos-de-espacio`] as const;
+  };
+
+export const getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetQueryKey =
+  (obraId?: string) => {
+    return [`/api/v1/obras/${obraId}/tipos-de-espacio`] as const;
+  };
+
+export const getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+        >
+      >
+    > = ({ signal }) =>
+      tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type TiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >
+  >;
+export type TiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los tipos de espacio tal como rigen en la obra (el catálogo con los ajustes de la obra encima)
+ */
+
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+        >
+      >
+    > = ({ signal }) =>
+      tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type TiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+    >
+  >;
+export type TiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetQueryError =
+  void | HTTPValidationError;
+
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los tipos de espacio tal como rigen en la obra (el catálogo con los ajustes de la obra encima)
+ */
+
+export function useTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof tiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getTiposDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Ajustar un tipo de espacio solo en esta obra (solo Control de obra); todo vacío quita el ajuste
+ */
+export const ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut =
+  (
+    obraId: string,
+    clave: string,
+    acabadoDelTipo: AcabadoDelTipo,
+    options?: SecondParameter<typeof peticion>,
+  ) => {
+    return peticion<TipoDeEspacioDelCatalogo[]>(
+      {
+        url: `/api/v1/obras/${obraId}/tipos-de-espacio/${clave}`,
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        data: acabadoDelTipo,
+      },
+      options,
+    );
+  };
+
+export const getAjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePutMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut
+        >
+      >,
+      TError,
+      { obraId: string; clave: string; data: AcabadoDelTipo },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut
+      >
+    >,
+    TError,
+    { obraId: string; clave: string; data: AcabadoDelTipo },
+    TContext
+  > => {
+    const mutationKey = [
+      "ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut
+        >
+      >,
+      { obraId: string; clave: string; data: AcabadoDelTipo }
+    > = (props) => {
+      const { obraId, clave, data } = props ?? {};
+
+      return ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut(
+        obraId,
+        clave,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type AjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut
+      >
+    >
+  >;
+export type AjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePutMutationBody =
+  AcabadoDelTipo;
+export type AjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePutMutationError =
+  void;
+
+/**
+ * @summary Ajustar un tipo de espacio solo en esta obra (solo Control de obra); todo vacío quita el ajuste
+ */
+export const useAjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut
+          >
+        >,
+        TError,
+        { obraId: string; clave: string; data: AcabadoDelTipo },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof ajustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut
+      >
+    >,
+    TError,
+    { obraId: string; clave: string; data: AcabadoDelTipo },
+    TContext
+  > => {
+    const mutationOptions =
+      getAjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePutMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };

@@ -136,6 +136,7 @@ from obractrl.adapters.repos.red_de_muros_sql import RepositorioRedDeMurosSQL
 from obractrl.adapters.repos.relleno_de_zona_sql import RepositorioRellenosDeZonaSQL
 from obractrl.adapters.repos.reprogramaciones_sql import RepositorioReprogramacionesSQL
 from obractrl.adapters.repos.revisiones_sql import RepositorioRevisionesSQL
+from obractrl.adapters.repos.tipos_de_espacio_sql import RepositorioTiposDeEspacioSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
 from obractrl.adapters.repos.usuarios_sql import RepositorioUsuariosSQL
@@ -472,6 +473,7 @@ from obractrl.application.casos_uso.relleno_de_zona import (
 )
 from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
 from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonasDeEspacio
+from obractrl.application.casos_uso.tipos_de_espacio import GestionarTiposDeEspacio
 from obractrl.application.casos_uso.tomas_de_cadenas_de_desplante import (
     TomasDeCadenasDeDesplante,
 )
@@ -651,6 +653,7 @@ __all__ = [
     "GestionarRedDeMurosDep",
     "GestionarRellenosDep",
     "GestionarSubzonasDeEspacioDep",
+    "GestionarTiposDeEspacioDep",
     "GestionarVanosDep",
     "GestionarZapatasCorridasDep",
     "GestionarZonasDeLosaDep",
@@ -1593,6 +1596,10 @@ def obtener_gestionar_espacios(sesion: SesionRLS) -> GestionarEspacios:
     )
 
 
+def obtener_gestionar_tipos_de_espacio(sesion: SesionRLS) -> GestionarTiposDeEspacio:
+    return GestionarTiposDeEspacio(tipos=RepositorioTiposDeEspacioSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
 def obtener_gestionar_recintos(sesion: SesionRLS) -> GestionarRecintos:
     repo = RepositorioRecintosSQL(sesion)
     return GestionarRecintos(recintos=repo, sincronizar=SincronizarRecintos(recintos=repo), uow=UnidadDeTrabajoSQL(sesion))
@@ -2042,6 +2049,7 @@ GestionarPropuestasDeMuroDeConcretoDep = Annotated[
 ]
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
+GestionarTiposDeEspacioDep = Annotated[GestionarTiposDeEspacio, Depends(obtener_gestionar_tipos_de_espacio)]
 GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
 GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]

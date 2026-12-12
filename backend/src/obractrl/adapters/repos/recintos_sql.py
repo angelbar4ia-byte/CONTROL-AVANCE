@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.tipos_de_espacio_sql import claves_de_tipos
 from obractrl.domain.cuantificacion.espacios import ErrorDeEspacio
 from obractrl.domain.cuantificacion.subzonas_de_espacio import ErrorDeSubzona
 
@@ -34,6 +35,10 @@ def _conflicto_de_espacio(error: IntegrityError, nombre: str) -> ErrorDeEspacio:
 class RepositorioRecintosSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    async def claves_de_tipos(self) -> list[str]:
+        """Las claves de tipo de espacio que acepta la organización (catálogo, 0177)."""
+        return await claves_de_tipos(self._sesion)
 
     # ── Lectura de la hoja ──────────────────────────────────────────────────────────────────────────────
 

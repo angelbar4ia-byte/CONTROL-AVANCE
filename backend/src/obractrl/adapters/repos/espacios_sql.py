@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.tipos_de_espacio_sql import claves_de_tipos
 from obractrl.domain.cuantificacion.espacios import ErrorDeEspacio
 
 __all__ = ["RepositorioEspaciosSQL"]
@@ -31,6 +32,10 @@ _SELECCION = """
 class RepositorioEspaciosSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    async def claves_de_tipos(self) -> list[str]:
+        """Las claves de tipo de espacio que acepta la organización (catálogo, 0177)."""
+        return await claves_de_tipos(self._sesion)
 
     async def obra_visible(self, obra_id: UUID) -> bool:
         fila = (await self._sesion.execute(text("select 1 from obra where id = :o"), {"o": str(obra_id)})).first()

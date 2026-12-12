@@ -25,7 +25,6 @@ from obractrl.adapters.api.v1.espacios import (
     ROLES_QUE_EDITAN,
     ROLES_QUE_LEEN,
     Espacio,
-    TipoDeEspacio,
 )
 
 router = APIRouter(tags=["espacios por prototipo"])
@@ -36,7 +35,7 @@ _CONFIRMA = {422: {"description": "Un dato no vale, o la acción es destructiva 
 
 class EspacioBasePeticion(BaseModel):
     nombre: str = Field(min_length=1, max_length=60, description="Nombre del espacio base (único en el prototipo), p. ej. «Recámara 1».")
-    tipo: TipoDeEspacio | None = Field(default=None, description="Clasifica el espacio; sin él, «otro». No cambia ningún cálculo.")
+    tipo: str | None = Field(default=None, max_length=40, description="La clave de un tipo del catálogo (`/tipos-de-espacio`); sin él, «otro». No cambia ningún cálculo.")
     nivel_id: UUID | None = Field(default=None, description="El nivel del catálogo donde está; su número (`numero_de_nivel` explícito) se resuelve aparte.")
     area_m2: Decimal | None = Field(default=None, gt=0, le=100000, description="m² del espacio, si se conocen.")
 
@@ -52,7 +51,7 @@ class EspacioBase(BaseModel):
     id: UUID
     prototipo_id: UUID
     nombre: str
-    tipo: TipoDeEspacio
+    tipo: str
     nivel_id: UUID | None
     nivel_numero: int | None = Field(description="Número de nivel resuelto (el explícito `numero_de_nivel`; sin él, `orden` solo si no hay saltos). `null` si no se puede saber.")
     area_m2: Decimal | None
@@ -87,7 +86,7 @@ class BorradoDelEspacioBase(BaseModel):
 class PlantillaEnLaObra(BaseModel):
     plantilla_id: UUID
     nombre: str
-    tipo: TipoDeEspacio
+    tipo: str
     nivel_id: UUID | None
     nivel_numero: int | None
     area_m2: Decimal | None

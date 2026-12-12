@@ -155,7 +155,7 @@ do $$
 begin
   insert into espacio (org_id, obra_id, nombre, tipo) values ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'Sótano', 'sotano');
   raise exception 'FALLA [un tipo que no existe]';
-exception when check_violation then
+exception when foreign_key_violation then
   raise notice 'OK  [el tipo de espacio es uno conocido]';
 end $$;
 do $$

@@ -3,6 +3,7 @@
  * (confirmar uno, descartar la propuesta, línea divisoria) y la herencia de espacios del prototipo. Antes vivían al principio del panel de losas, dentro de Trazos.
  */
 
+import { CatalogoDeTiposDeEspacio } from '../CatalogoDeTiposDeEspacio';
 import { PanelDeEspacios } from '../EspaciosDeLaObra';
 import { HerenciaDeEspacios } from '../HerenciaDeEspacios';
 import { PanelDeRecintos } from '../PanelDeRecintos';
@@ -24,6 +25,7 @@ export function PestanaEspacios({ obraId, planoElegido, puedeEditar, setAviso, i
   return (
     <>
       {obraId !== '' && <PanelDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
+      {obraId !== '' && <CatalogoDeTiposDeEspacio obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
       {planoElegido !== '' && <PanelDeRecintos planoId={planoElegido} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
       {obraId !== '' && <HerenciaDeEspacios obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
     </>

@@ -125,6 +125,7 @@ from obractrl.adapters.api.v1.revisiones import router as router_revisiones
 from obractrl.adapters.api.v1.semilla_de_confinado import (
     router as router_semilla_de_confinado,
 )
+from obractrl.adapters.api.v1.tipos_de_espacio import router as router_tipos_de_espacio
 from obractrl.adapters.api.v1.torre import router as router_torre
 from obractrl.adapters.api.v1.usuarios import router as router_usuarios
 from obractrl.adapters.api.v1.vanos_catalogo import router as router_vanos_catalogo
@@ -189,6 +190,7 @@ api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
 api_v1.include_router(router_zonas_de_losa)
 api_v1.include_router(router_espacios)
+api_v1.include_router(router_tipos_de_espacio)
 api_v1.include_router(router_niveles_de_obra)
 api_v1.include_router(router_red_de_muros)
 api_v1.include_router(router_cimentacion_de_red)

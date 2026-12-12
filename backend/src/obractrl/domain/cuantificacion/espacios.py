@@ -65,14 +65,17 @@ def validar_que_edita(rol: str) -> None:
         raise ErrorDeEspacio("Solo Control de obra edita los espacios.")
 
 
-def validar_espacio(*, nombre: str, tipo: str | None, area_m2: Any) -> dict[str, Any]:
-    """El espacio normalizado: nombre sin espacios sobrantes (1 a 60), tipo conocido (por omisión «otro») y m² positivos si vienen."""
+def validar_espacio(*, nombre: str, tipo: str | None, area_m2: Any, tipos_validos: Sequence[str] | None = None) -> dict[str, Any]:
+    """El espacio normalizado: nombre sin espacios sobrantes (1 a 60), tipo conocido (por omisión «otro») y m² positivos si vienen.
+
+    `tipos_validos` son las claves del catálogo de la organización (0177); sin ellas valen los 13 tipos base."""
     limpio = " ".join((nombre or "").split())
     if not 1 <= len(limpio) <= 60:
         raise ErrorDeEspacio("El nombre del espacio va de 1 a 60 caracteres.")
     t = tipo or "otro"
-    if t not in TIPOS_DE_ESPACIO:
-        raise ErrorDeEspacio(f"El tipo de espacio debe ser uno de: {', '.join(TIPOS_DE_ESPACIO)}.")
+    validos = tuple(tipos_validos) if tipos_validos else TIPOS_DE_ESPACIO
+    if t not in validos:
+        raise ErrorDeEspacio(f"El tipo de espacio debe ser uno de: {', '.join(validos)}.")
     area: Decimal | None = None
     if area_m2 is not None:
         area = Decimal(str(area_m2))
