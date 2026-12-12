@@ -6,11 +6,12 @@
  * planos que comparten nombre son versiones del mismo plano: se agrupan, con la más nueva arriba.
  */
 
-import { Ruler, Upload } from 'lucide-react';
+import { Ruler, Settings, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import type { PlanoDetalleRespuesta } from '@/api/generado/modelo';
 import { fmtFecha } from '@/lib/formato';
+import { nivelesDadosDeAlta, type FilaDeNivel } from './niveles';
 
 interface Props {
   readonly planos: readonly PlanoDetalleRespuesta[];
@@ -18,11 +19,20 @@ interface Props {
   readonly activoId: string;
   readonly onElegir: (planoId: string) => void;
   readonly onSubir: () => void;
+  /** Los niveles del árbol de la obra con su alta (fase 3.2): cada hoja pertenece a un nivel y las cotas son del nivel. */
+  readonly niveles?: readonly FilaDeNivel[];
+  /** Solo Control de obra asigna hojas a un nivel. */
+  readonly puedeAsignarNivel?: boolean;
+  /** Asigna la hoja a un nivel de la obra (`null` la deja sin nivel). */
+  readonly onAsignarNivel?: (planoId: string, nivelDeObraId: string | null) => void;
+  /** Abre las cotas del nivel (el mismo engrane de la barra de niveles). */
+  readonly onCotas?: (fila: FilaDeNivel) => void;
 }
 
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubir }: Props) {
+export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubir, niveles = [], puedeAsignarNivel = false, onAsignarNivel, onCotas }: Props) {
+  const dados = nivelesDadosDeAlta(niveles);
   const [busqueda, setBusqueda] = useState('');
 
   const grupos = useMemo(() => {
@@ -116,6 +126,42 @@ export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubi
                           <span className="arbol__cuenta">{fmtFecha(p.created_at)}</span>
                         </span>
                       </button>
+                      {onAsignarNivel && (dados.length > 0 || p.nivel_de_obra_id != null) && (
+                        <div className="planos__nivel">
+                          <label className="text-xs text-mute" htmlFor={`nivel-de-${p.id}`}>
+                            Nivel
+                          </label>
+                          <select
+                            id={`nivel-de-${p.id}`}
+                            className="select"
+                            aria-label={`Nivel de la hoja ${p.nombre}${g.versiones.length > 1 ? ` v${p.version}` : ''}`}
+                            value={p.nivel_de_obra_id ?? ''}
+                            disabled={!puedeAsignarNivel}
+                            onChange={(e) => onAsignarNivel(p.id, e.target.value === '' ? null : e.target.value)}
+                          >
+                            <option value="">Sin nivel</option>
+                            {dados.map((n) => (
+                              <option key={n.deObra.id} value={n.deObra.id}>
+                                {n.clave} · {n.descripcion}
+                              </option>
+                            ))}
+                          </select>
+                          {onCotas && p.nivel_de_obra_id != null && (
+                            <button
+                              type="button"
+                              className="btn-icono"
+                              aria-label={`Cotas del nivel de la hoja ${p.nombre}${g.versiones.length > 1 ? ` v${p.version}` : ''}`}
+                              title="Cotas del nivel de esta hoja"
+                              onClick={() => {
+                                const fila = dados.find((n) => n.deObra.id === p.nivel_de_obra_id);
+                                if (fila) onCotas(fila);
+                              }}
+                            >
+                              <Settings size={13} aria-hidden />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </li>
                   );
                 })}

@@ -3,6 +3,7 @@
 import type { PlanoDetalleRespuesta } from '@/api/generado/modelo';
 
 import { NavegadorDePlanos } from '../NavegadorDePlanos';
+import type { FilaDeNivel } from '../niveles';
 
 interface Props {
   readonly planos: readonly PlanoDetalleRespuesta[];
@@ -11,9 +12,13 @@ interface Props {
   /** Elegir otro plano: el llamador suelta el borrador y la selección. */
   readonly onElegirPlano: (planoId: string) => void;
   readonly onSubir: () => void;
+  readonly niveles: readonly FilaDeNivel[];
+  readonly puedeAsignarNivel: boolean;
+  readonly onAsignarNivel: (planoId: string, nivelDeObraId: string | null) => void;
+  readonly onCotas: (fila: FilaDeNivel) => void;
 }
 
-export function PestanaPlanos({ planos, cargando, planoElegido, onElegirPlano, onSubir }: Props) {
+export function PestanaPlanos({ planos, cargando, planoElegido, onElegirPlano, onSubir, niveles, puedeAsignarNivel, onAsignarNivel, onCotas }: Props) {
   return (
     <NavegadorDePlanos
       planos={planos}
@@ -21,6 +26,10 @@ export function PestanaPlanos({ planos, cargando, planoElegido, onElegirPlano, o
       activoId={planoElegido}
       onElegir={onElegirPlano}
       onSubir={onSubir}
+      niveles={niveles}
+      puedeAsignarNivel={puedeAsignarNivel}
+      onAsignarNivel={onAsignarNivel}
+      onCotas={onCotas}
     />
   );
 }
