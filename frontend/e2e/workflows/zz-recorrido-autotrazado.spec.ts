@@ -54,7 +54,7 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     await expect(page.getByTestId('origenes-de-instalacion').getByTestId('origen-de-instalacion')).toHaveAttribute('data-servicio', 'electrica');
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Instalación eléctrica de ${nombre}` }).click();
@@ -109,7 +109,7 @@ test.describe('Cuantificador · recorrido autotrazado de las instalaciones', () 
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const origenes = page.getByTestId('origenes-de-instalacion');
     await expect(origenes.getByTestId('origen-de-instalacion')).toHaveCount(1);
     await expect(origenes.getByRole('button', { name: /^Quitar el origen/ })).toHaveCount(0);

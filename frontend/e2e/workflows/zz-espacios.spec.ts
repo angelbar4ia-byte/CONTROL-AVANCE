@@ -100,7 +100,7 @@ test.describe('Cuantificador · capa «espacio»', () => {
     await expect.poll(async () => (await trazos()).find((t) => t.id === losas[0])!.properties.espacio_id).toBe(recamara.id);
 
     // La matriz de la zona vive en Trazos: un elemento nace en el baño y la matriz se reparte por espacio (la suma es la zona).
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');

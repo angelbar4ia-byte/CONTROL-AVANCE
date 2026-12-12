@@ -162,7 +162,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await abrirPanel(zonaEl, nombre);
     const panel = zonaEl.getByTestId('instalaciones-electricas-de-la-zona');
@@ -193,7 +193,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     // La misma salida también alimenta un recorrido de cableado (otra familia): 15 m × 2 − 12 m del apagador = 18 ml de cable cal. 14.
     const cable = await llamarApi<{ id: string }>(request, 'control', 'POST', url, { elemento_clave: 'REC-CAB', trazo_id: lineaCable, calibre: '14', salidas_conectadas: [salidas[0]] });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaCable = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await abrirPanel(zonaCable, nombre);
     const panelCable = zonaCable.getByTestId('instalaciones-electricas-de-la-zona');
@@ -220,7 +220,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     // El concepto propuesto se ve en el recorrido (el ciclo es idempotente: se propone por la API si falta) y se quitan las instalaciones.
     await llamarApi(request, 'control', 'POST', '/biblioteca-de-elementos/instalacion-electrica/REC-DUC/propuestas/concepto');
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaFinal = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await abrirPanel(zonaFinal, nombre);
     const panelFinal = zonaFinal.getByTestId('instalaciones-electricas-de-la-zona');
@@ -240,7 +240,7 @@ test.describe('Cuantificador · instalación eléctrica', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await abrirPanel(zonaEl, nombre);
     const panel = zonaEl.getByTestId('instalaciones-electricas-de-la-zona');

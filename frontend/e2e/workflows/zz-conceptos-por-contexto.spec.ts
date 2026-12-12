@@ -57,7 +57,7 @@ test.describe('Cuantificador · conceptos del elemento por contexto', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave}` }).click();
 
     const tarjeta = page.locator(`[data-conceptos-por-contexto="${clave}"]`);
@@ -89,7 +89,7 @@ test.describe('Cuantificador · conceptos del elemento por contexto', () => {
       concepto_id: acero.id, unidad: 'pza', toma: { acero: true }, alto_hasta_m: 6,
     });
     await page.reload();
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await page.getByRole('button', { name: `Ver ${clave2}` }).click();
     await expect(page.locator(`[data-conceptos-por-contexto="${clave2}"] [data-aviso-de-concepto]`)).toContainText('no tiene escalón');
   });

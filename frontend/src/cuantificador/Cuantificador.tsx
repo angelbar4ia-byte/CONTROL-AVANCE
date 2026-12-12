@@ -3009,7 +3009,7 @@ export function EspacioDeTrazo({
               onError={(m) => setAviso(m)}
               onVerElemento={(id) => {
                 setElementoAVer(id);
-                setPestana('trazos');
+                setPestana('elementos');
               }}
             />
             {['LineString', 'Polygon', 'Point'].includes(String(seleccionado.geometry.type)) &&

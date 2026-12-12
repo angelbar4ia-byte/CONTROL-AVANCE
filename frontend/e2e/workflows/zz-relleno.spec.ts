@@ -63,7 +63,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('rellenos-de-la-zona');
@@ -115,7 +115,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     // Asignar el relleno de azotea a un espacio (el espacio manda sobre el de sus polígonos): su concepto se resuelve en ese espacio.
     const espacio = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/espacios`, { nombre: 'Azotea general', tipo: 'azotea' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const panel2 = zonaDeNuevo.getByTestId('rellenos-de-la-zona');
@@ -146,7 +146,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('rellenos-de-la-zona');
@@ -171,7 +171,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
       await llamarApi(request, 'control', 'POST', `/propuestas-de-estructura/${p.id}/autorizar`);
     }
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     await expect(zonaDeNuevo.locator('[data-relleno-de-la-zona="REL-COMPACTADO"]').getByText('EJ-810 · propuesto (autorizada)')).toBeVisible();

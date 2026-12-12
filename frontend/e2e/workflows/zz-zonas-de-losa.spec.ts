@@ -38,7 +38,7 @@ test.describe('Cuantificador · zonas de losa', () => {
     const clic = (fx: number, fy: number) => page.mouse.click(c.x + c.width * fx, c.y + c.height * fy);
 
     // Las zonas se crean en el panel de la pestaña Trazos.
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const nuevaZona = async (nombre: string, altura: string, espesor: string) => {
       await panel.getByRole('button', { name: 'Nueva losa' }).click();
@@ -267,7 +267,7 @@ test.describe('Cuantificador · zonas de losa', () => {
 
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     await expect(panel.getByTestId('zona-de-losa')).toContainText('Solo lectura');
     await expect(panel.getByRole('button', { name: 'Nueva losa' })).toHaveCount(0);

@@ -61,7 +61,7 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const panel = page.getByTestId('zonas-de-losa');
     const zonaEl = panel.getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
@@ -128,7 +128,7 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     // Al calibrar la escala (2 m por unidad de plano) el área escala con el cuadrado y la línea mide el doble, sin tocar el elemento.
     await llamarApi(request, 'control', 'PUT', `/planos/${plano.id}/escala`, { punto_a: [0, 0], punto_b: [4, 0], distancia_m: '8' });
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz2 = zonaDeNuevo.getByTestId('matriz-de-la-zona');
@@ -150,7 +150,7 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'costos');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     const matriz = zonaEl.getByTestId('matriz-de-la-zona');
@@ -178,7 +178,7 @@ test.describe('Cuantificador · matriz de conceptos de la losa', () => {
       await llamarApi(request, 'control', 'POST', `/propuestas-de-estructura/${p.id}/autorizar`);
     }
     await page.reload();
-    await page.getByRole('tab', { name: /Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
     const zonaDeNuevo = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaDeNuevo.getByRole('button', { name: `Matriz de conceptos de ${nombre}` }).click();
     await expect(zonaDeNuevo.locator('tr[data-concepto="EJ-769"]')).toHaveAttribute('data-estado', 'autorizada');

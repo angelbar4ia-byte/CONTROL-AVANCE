@@ -33,7 +33,7 @@ async function prepararZona(request: Parameters<typeof llamarApi>[0], prefijo: s
 async function abrirPanel(page: Parameters<typeof entrarComo>[0], ids: { obra: { id: string }; actividad: { id: string }; plano: { id: string } }, nombre: string) {
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.goto(`/cuantificador?obra=${ids.obra.id}&plano=${ids.plano.id}&actividad=${ids.actividad.id}`);
-  await page.getByRole('tab', { name: /Trazos/ }).click();
+  await page.getByRole('tab', { name: /^Espacios/ }).click();
   const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
   await zonaEl.getByRole('button', { name: `Escaleras de ${nombre}` }).click();
   return zonaEl.getByTestId('escaleras-de-la-zona');

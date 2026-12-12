@@ -48,7 +48,7 @@ test.describe('Cuantificador · clasificación de los elementos', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
-    await page.getByRole('tab', { name: /^Trazos/ }).click();
+    await page.getByRole('tab', { name: /^Elementos/ }).click();
     await expect(page.locator(`[data-uso-del-elemento="${ce}"]`)).toHaveText('Cadenas › Cadenas de cerramiento');
     await expect(page.locator(`[data-uso-del-elemento="${cd}"]`)).toHaveText('Cadenas › Cadenas de desplante (barda)');
     await expect(page.locator(`[data-parametrico="${otra}"]`)).toHaveCount(0); // el rechazado no se guardó

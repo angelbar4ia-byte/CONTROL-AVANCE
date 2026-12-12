@@ -83,7 +83,7 @@ test.describe('Cuantificador · pestañas Trazos y Elementos', () => {
     await expect(page.getByRole('tabpanel', { name: /Mediciones/ }).getByText('Elementos con peso')).toHaveCount(0);
     await pestanas.getByRole('tab', { name: /^Elementos/ }).click();
     await expect(page.getByRole('tabpanel', { name: /Elementos/ }).getByRole('navigation', { name: 'Biblioteca de elementos' })).toBeVisible();
-    await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
+    await pestanas.getByRole('tab', { name: /^Elementos/ }).click();
     await expect(page.getByRole('list', { name: 'Elementos con peso' })).toBeVisible();
   });
 
