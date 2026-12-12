@@ -224,7 +224,11 @@ import {
   usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
   useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
-import { useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
+import { useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut, useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
+import { useListarNivelesApiV1NivelesGet } from '@/api/generado/catalogos/catalogos';
+import { BarraDeNiveles } from './BarraDeNiveles';
+import { CotasDelNivel, refrescarNiveles } from './CotasDelNivel';
+import { filasDeNiveles, hojaDelNivel } from './niveles';
 import { PaletaFlotante } from './PaletaFlotante';
 import { PieDeConstruir } from './PieDeConstruir';
 import { nombreDelObjeto, ResumenDelObjeto } from './ResumenDelObjeto';
@@ -2538,6 +2542,16 @@ export function EspacioDeTrazo({
 
   // El nivel de la hoja (fase 3.1): la paleta Construir se filtra por él. Una hoja sin nivel no filtra nada.
   const nivelesDeLaObra = useNivelesDeLaObraApiV1ObrasObraIdNivelesGet(obraId, { query: { enabled: obraId !== '' } });
+  // Las cotas del nivel (fase 3.2): el engrane de la barra de niveles y el de la pestaña Planos abren el mismo editor.
+  const nivelesDelCatalogo = useListarNivelesApiV1NivelesGet({ query: { enabled: obraId !== '' } });
+  const filasDeLosNiveles = useMemo(
+    () => filasDeNiveles(nivelesDelCatalogo.data ?? [], nivelesDeLaObra.data?.niveles ?? []),
+    [nivelesDelCatalogo.data, nivelesDeLaObra.data],
+  );
+  const [nivelEnEdicionId, setNivelEnEdicion] = useState<string | null>(null);
+  // La fila viva, no una copia del clic: al guardar, el editor que se abra enseguida no debe mostrar las cotas de antes de que llegue la lectura nueva.
+  const nivelEnEdicion = filasDeLosNiveles.find((f) => f.nivelId === nivelEnEdicionId) ?? null;
+  const asignarNivelAlPlano = useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut<ErrorApi>();
   const tipoDeNivelDeLaHoja: TipoDeNivel | null =
     enCimentacion
       ? 'cimentacion'
@@ -3312,6 +3326,18 @@ export function EspacioDeTrazo({
                   setSeleccion(null);
                 }}
                 onSubir={() => setSubiendoPlano(true)}
+                niveles={filasDeLosNiveles}
+                puedeAsignarNivel={puedeAprobar}
+                onAsignarNivel={(planoId, nivelId) =>
+                  void asignarNivelAlPlano
+                    .mutateAsync({ planoId, data: { nivel_de_obra_id: nivelId } })
+                    .then(() => {
+                      refrescarNiveles();
+                      setAviso(nivelId === null ? 'La hoja quedó sin nivel.' : 'La hoja quedó asignada al nivel.');
+                    })
+                    .catch((err: unknown) => setAviso(err instanceof Error ? err.message : 'No se pudo asignar la hoja al nivel.'))
+                }
+                onCotas={(f) => setNivelEnEdicion(f.nivelId)}
               />
             );
           default:
@@ -3502,6 +3528,24 @@ export function EspacioDeTrazo({
           <Upload size={16} aria-hidden />
         </button>
         {plano !== undefined && barra('funciones')}
+        <BarraDeNiveles
+          filas={filasDeLosNiveles}
+          nivelDeLaHoja={plano?.nivel_de_obra_id ?? null}
+          puedeEditar={puedeAprobar}
+          onCotas={(f) => setNivelEnEdicion(f.nivelId)}
+          onElegir={(fila) => {
+            const hoja = fila.deObra ? hojaDelNivel(listaDePlanos, fila.deObra.id, planoElegido) : null;
+            if (hoja === null) {
+              setAviso(`Ninguna hoja está asignada al nivel ${fila.clave}: asígnala en la pestaña Planos.`);
+              return;
+            }
+            if (hoja !== planoElegido) {
+              setPlanoElegido(hoja);
+              setBorrador([]);
+              setSeleccion(null);
+            }
+          }}
+        />
         <span className="estacion__relleno" />
         <button
           type="button"
@@ -4504,6 +4548,17 @@ export function EspacioDeTrazo({
               queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
             });
           }}
+        />
+      )}
+
+      {nivelEnEdicion && (
+        <CotasDelNivel
+          key={`${nivelEnEdicion.nivelId}-${nivelEnEdicion.deObra?.updated_at ?? 'sin-alta'}`}
+          obraId={obraId}
+          fila={nivelEnEdicion}
+          puedeEditar={puedeAprobar}
+          onCerrar={() => setNivelEnEdicion(null)}
+          onGuardado={setAviso}
         />
       )}
 
