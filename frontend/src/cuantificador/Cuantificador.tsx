@@ -20,6 +20,7 @@
  * escribir «0.5» en un factor no debe borrar vértices.
  */
 
+import { useEspaciosDeLaObra } from './EspaciosDeLaObra';
 import { PanelLeft, PanelRight, Upload } from 'lucide-react';
 import { useIsMutating, useQueries } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -661,6 +662,7 @@ export function EspacioDeTrazo({
   const esImagen = plano !== undefined && ES_IMAGEN.test(plano.archivo_url);
   const esPdf = plano !== undefined && ES_PDF.test(plano.archivo_url);
 
+  const espaciosDeLaObra = useEspaciosDeLaObra(obraId);
   const trazosConsulta = useTrazosDePlanoApiV1PlanosPlanoIdTrazosGet<
     TrazosDePlanoRespuesta,
     ErrorApi
@@ -2490,6 +2492,7 @@ export function EspacioDeTrazo({
   const opcionesDeLaListaDeTrazos = {
     nombreDeNodo,
     nombreDeMedicion: (id: string) => listaDeMediciones.find((m) => m.id === id)?.nombre,
+    nombreDeEspacio: (id: string) => espaciosDeLaObra.find((e) => e.id === id)?.nombre,
     colorDe: (f: (typeof features)[number]) => {
       const deMedicion = f.properties.medicion_id ? coloresDeMedicion.get(f.properties.medicion_id) : undefined;
       const concepto = f.properties.enlaces.find((e) => e.vigente && e.tipo_nodo !== 'prototipo_nodo')?.nodo_id;
@@ -3223,30 +3226,15 @@ export function EspacioDeTrazo({
           case 'trazos':
             return (
               <PestanaTrazos
-                planoElegido={planoElegido}
-                obraId={obraId}
-                rol={sesion?.rol ?? null}
-                puedePonerPeso={puedePonerPeso}
                 trazos={features}
                 trazoElegidoId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
                 opcionesDeLaLista={opcionesDeLaListaDeTrazos}
                 onElegirTrazo={(trazoId) => setSeleccion({ tipo: 'trazo', id: trazoId })}
-                elementos={listaDeElementos}
-                onRecargarElementos={() => void elementosConsulta.refetch()}
-                zonaPorColocar={zonaPorColocar}
-                setZonaPorColocar={setZonaPorColocar}
-                setElementoPorColocar={setElementoPorColocar}
                 cambiarHerramienta={cambiarHerramienta}
-                elementoPorColocarId={elementoPorColocar?.id ?? null}
-                elementoAVer={elementoAVer}
-                onColocarElemento={colocarElemento}
-                huellaDeLaFachada={`${trazosConsulta.dataUpdatedAt}:${vanosConsulta.dataUpdatedAt}`}
                 vanos={vanosConsulta.data ?? []}
                 vanoElegidoId={vanoElegidoId}
                 nombreDeTrazoPorId={nombreDeTrazoPorId}
                 elegirVano={elegirVano}
-                setAviso={setAviso}
-                invalidarTrazos={invalidarTrazos}
               />
             );
           case 'trabajos':
@@ -3290,7 +3278,21 @@ export function EspacioDeTrazo({
               />
             );
           case 'elementos':
-            return <PestanaElementos elegido={elementoDeBiblioteca} onElegir={setElementoDeBiblioteca} rol={sesion?.rol ?? null} />;
+            return (
+              <PestanaElementos
+                elegido={elementoDeBiblioteca}
+                onElegir={setElementoDeBiblioteca}
+                rol={sesion?.rol ?? null}
+                planoElegido={planoElegido}
+                puedePonerPeso={puedePonerPeso}
+                elementos={listaDeElementos}
+                onRecargarElementos={() => void elementosConsulta.refetch()}
+                elementoPorColocarId={elementoPorColocar?.id ?? null}
+                elementoAVer={elementoAVer}
+                onColocarElemento={colocarElemento}
+                setAviso={setAviso}
+              />
+            );
           case 'mediciones':
             return (
               <PestanaMediciones
@@ -3323,6 +3325,12 @@ export function EspacioDeTrazo({
                 puedeEditar={sesion?.rol === 'control_obra'}
                 setAviso={setAviso}
                 invalidarTrazos={invalidarTrazos}
+                rol={sesion?.rol ?? null}
+                zonaPorColocar={zonaPorColocar}
+                setZonaPorColocar={setZonaPorColocar}
+                setElementoPorColocar={setElementoPorColocar}
+                cambiarHerramienta={cambiarHerramienta}
+                huellaDeLaFachada={`${trazosConsulta.dataUpdatedAt}:${vanosConsulta.dataUpdatedAt}`}
               />
             );
           case 'planos':
