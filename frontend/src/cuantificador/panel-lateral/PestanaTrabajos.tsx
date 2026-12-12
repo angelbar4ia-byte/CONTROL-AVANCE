@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 
-import type { CuadrillaRespuesta, TrabajoDeObraRespuesta } from '@/api/generado/modelo';
+import type { ActividadRespuesta, CuadrillaRespuesta, TrabajoDeObraRespuesta } from '@/api/generado/modelo';
 
 import { PanelDeTrabajos, type TrabajoElegido } from '../PanelDeTrabajos';
 
@@ -15,9 +15,11 @@ interface Props {
   readonly cuadrillasDelCatalogo: readonly CuadrillaRespuesta[];
   /** El alta de destajos y cuadrillas (solo Control de obra); `undefined` si no se puede editar. */
   readonly alta: ReactNode;
+  /** Dónde cae cada concepto en el árbol del presupuesto (nivel y etapa). */
+  readonly actividades?: readonly ActividadRespuesta[];
 }
 
-export function PestanaTrabajos({ trabajos, medidaPorActividad, elegido, cargando, onElegir, cuadrillasDelCatalogo, alta }: Props) {
+export function PestanaTrabajos({ trabajos, medidaPorActividad, elegido, cargando, onElegir, cuadrillasDelCatalogo, alta, actividades }: Props) {
   return (
     <PanelDeTrabajos
       trabajos={trabajos}
@@ -27,6 +29,7 @@ export function PestanaTrabajos({ trabajos, medidaPorActividad, elegido, cargand
       onElegir={onElegir}
       cuadrillasDelCatalogo={cuadrillasDelCatalogo}
       alta={alta}
+      actividades={actividades}
     />
   );
 }

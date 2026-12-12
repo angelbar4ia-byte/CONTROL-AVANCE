@@ -3,6 +3,7 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
 /**
  * La pestaña Paramétrico: drivers (global, por obra, mixto). El enlace de ranuras por obra se retiró (fase 1.3): el concepto vive en el elemento.
  *
+ *  0. Las tres secciones: drivers, tasas y ensambles aprendidos, crecimiento por espacios.
  *  1. La tabla trae los 14 drivers; un driver fijo no se ajusta por obra.
  *  2. Control de obra ajusta la altura estándar de SU obra: el vigente y el origen cambian, el global no; vaciar el campo la devuelve al global.
  *  3. Cambiar un driver global lo guarda (y se restaura al final: la organización es compartida por todos los specs).
@@ -43,6 +44,11 @@ test.describe('Cuantificador · pestaña Paramétrico', () => {
     await page.getByRole('tablist', { name: 'Panel lateral' }).getByRole('tab', { name: /^Paramétrico/ }).click();
     const area = page.locator('#area-parametrico');
     const tabla = area.getByRole('table', { name: 'Drivers del Paramétrico' });
+
+    // --- 0. Los tres papeles: drivers, tasas aprendidas (lectura) y crecimiento por espacios (aún no) ---------------------
+    await expect(area.getByRole('heading', { name: 'Drivers' })).toBeVisible();
+    await expect(area.getByRole('heading', { name: 'Tasas y ensambles aprendidos' })).toBeVisible();
+    await expect(area.getByTestId('parametrico-crecimiento')).toContainText('Aún no disponible');
 
     // --- 1. Los drivers -------------------------------------------------------------------------------------------------
     await expect(tabla.locator('tr[data-driver]')).toHaveCount(14);

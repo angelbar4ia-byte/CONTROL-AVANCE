@@ -1,4 +1,8 @@
-/** Pestaña «Árbol»: los conceptos de la obra (alta, peso, cambio de unidad). Solo quien pone peso. */
+/**
+ * Pestaña «Árbol»: la estructura del presupuesto de la obra (nivel → etapa → partida). Ya no lleva cotas ni número de nivel (viven en el
+ * engrane del nivel, en Planos), ni trazos, espacios ni elementos. Se queda con el alta de conceptos y el cambio de unidad mientras no se
+ * decida dónde van (pregunta P1 del plan). Solo quien pone peso.
+ */
 
 import { getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey } from '@/api/generado/cuantificacion/cuantificacion';
 import { getActividadesDeObraApiV1ObrasObraIdActividadesGetQueryKey } from '@/api/generado/torre/torre';

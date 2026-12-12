@@ -40,6 +40,9 @@ vi.mock('@/api/generado/biblioteca-de-elementos/biblioteca-de-elementos', () => 
     data: [{ clave: 'castillos', nombre: 'Castillos', subcategorias: [{ clave: 'muro', nombre: 'Muro', elementos: [{ clave: 'K-1', nombre: 'Castillo K-1', tipo: 'estructura_de_catalogo' }] }] }],
   }),
 }));
+vi.mock('@/api/generado/ensambles/ensambles', () => ({
+  useListarEnsamblesApiV1EnsamblesGet: () => ({ data: [{ id: 'e1', clave: 'REC-A', nombre: 'Recámara tipo A', divisor_nombre: 'Muro', tasa: '120.5', dispersion: '8', estatus: 'activo' }], isLoading: false }),
+}));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 
 import { PantallaParametrica } from '@/cuantificador/elementos/PantallaParametrica';
@@ -252,5 +255,28 @@ describe('Paramétrico · muro confinado', () => {
   it('quien no edita no ve el botón de cargar', () => {
     pintar('residente');
     expect(screen.queryByRole('button', { name: 'Cargar elementos y conceptos del muro confinado' })).toBeNull();
+  });
+});
+
+describe('Paramétrico · tres papeles', () => {
+  it('pinta las tres secciones: drivers, tasas aprendidas y crecimiento por espacios', () => {
+    pintar('control_obra');
+    expect(screen.getByRole('heading', { name: 'Drivers' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Tasas y ensambles aprendidos' })).toBeTruthy();
+    expect(screen.getByTestId('parametrico-crecimiento')).toBeTruthy();
+  });
+
+  it('Control de obra ve la tasa publicada del ensamble y su dispersión, solo lectura', () => {
+    pintar('control_obra');
+    const fila = screen.getByTestId('parametrico-tasa');
+    expect(within(fila).getByText('REC-A')).toBeTruthy();
+    expect(within(fila).getByText(/^8([.,]0+)?%$/)).toBeTruthy();
+    expect(within(fila).queryByRole('button')).toBeNull();
+  });
+
+  it('Costos no consulta ensambles: ve el aviso en lugar de la tabla', () => {
+    pintar('costos');
+    expect(screen.getByTestId('parametrico-tasas-sin-permiso')).toBeTruthy();
+    expect(screen.queryByTestId('parametrico-tasa')).toBeNull();
   });
 });
