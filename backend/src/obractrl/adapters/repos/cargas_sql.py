@@ -170,6 +170,13 @@ _REFERENCIAS_EXTERNAS: tuple[tuple[str, str, str], ...] = (
     ("cierre_frente", "nivel_id", "nivel"),
     ("nivel_de_obra", "nivel_id", "nivel"),
     ("prototipo_nodo", "etapa_id", "etapa_constructiva"),
+    # Las versiones de prototipo (0185) son copias inmutables de sus cantidades: apuntan al catálogo sin cascada para no perderse en silencio.
+    ("prototipo_nivel", "nivel_id", "nivel"),
+    ("prototipo_version_nivel", "nivel_id", "nivel"),
+    ("prototipo_version_espacio", "nivel_id", "nivel"),
+    ("prototipo_version_nodo", "nivel_id", "nivel"),
+    ("prototipo_version_nodo", "etapa_id", "etapa_constructiva"),
+    ("prototipo_version_nodo", "concepto_id", "concepto"),
     ("actividad", "etapa_id", "etapa_constructiva"),
     ("programa_base_item", "etapa_id", "etapa_constructiva"),
     ("control_cambio", "etapa_id", "etapa_constructiva"),

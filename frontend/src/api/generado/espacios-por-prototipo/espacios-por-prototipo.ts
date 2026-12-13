@@ -550,7 +550,7 @@ export function useEspaciosDelPrototipoApiV1PrototiposPrototipoIdEspaciosGet<
 }
 
 /**
- * @summary Crear un espacio base del prototipo: las obras del prototipo lo heredan (solo Control de obra)
+ * @summary Crear un espacio base del prototipo (borrador: llega a las casas con la siguiente versión publicada y su actualización a mano) (solo Control de obra)
  */
 export const crearEspacioBaseApiV1PrototiposPrototipoIdEspaciosPost = (
   prototipoId: string,
@@ -634,7 +634,7 @@ export type CrearEspacioBaseApiV1PrototiposPrototipoIdEspaciosPostMutationError 
   void;
 
 /**
- * @summary Crear un espacio base del prototipo: las obras del prototipo lo heredan (solo Control de obra)
+ * @summary Crear un espacio base del prototipo (borrador: llega a las casas con la siguiente versión publicada y su actualización a mano) (solo Control de obra)
  */
 export const useCrearEspacioBaseApiV1PrototiposPrototipoIdEspaciosPost = <
   TError = void,
@@ -1180,7 +1180,7 @@ export function useObrasDeLosEspaciosBaseApiV1PrototiposPrototipoIdEspaciosObras
 }
 
 /**
- * @summary Cambiar un espacio base: las copias que heredan se actualizan y avisan; las desvinculadas no se tocan (solo Control de obra)
+ * @summary Cambiar un espacio base (borrador): las casas no cambian hasta que se publique una versión y se actualicen a mano (solo Control de obra)
  */
 export const cambiarEspacioBaseApiV1EspaciosBasePlantillaIdPut = (
   plantillaId: string,
@@ -1256,7 +1256,7 @@ export type CambiarEspacioBaseApiV1EspaciosBasePlantillaIdPutMutationError =
   void;
 
 /**
- * @summary Cambiar un espacio base: las copias que heredan se actualizan y avisan; las desvinculadas no se tocan (solo Control de obra)
+ * @summary Cambiar un espacio base (borrador): las casas no cambian hasta que se publique una versión y se actualicen a mano (solo Control de obra)
  */
 export const useCambiarEspacioBaseApiV1EspaciosBasePlantillaIdPut = <
   TError = void,
@@ -1288,7 +1288,7 @@ export const useCambiarEspacioBaseApiV1EspaciosBasePlantillaIdPut = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * @summary Borrar un espacio base: las copias que lo seguían quedan como espacios propios de sus obras, con lo asignado (solo Control de obra)
+ * @summary Borrar un espacio base vivo: las casas no cambian; al actualizarlas a una versión que ya no lo traiga lo conservarán como espacio propio, con lo asignado (solo Control de obra)
  */
 export const borrarEspacioBaseApiV1EspaciosBasePlantillaIdDelete = (
   plantillaId: string,
@@ -1356,7 +1356,7 @@ export type BorrarEspacioBaseApiV1EspaciosBasePlantillaIdDeleteMutationError =
   void | HTTPValidationError;
 
 /**
- * @summary Borrar un espacio base: las copias que lo seguían quedan como espacios propios de sus obras, con lo asignado (solo Control de obra)
+ * @summary Borrar un espacio base vivo: las casas no cambian; al actualizarlas a una versión que ya no lo traiga lo conservarán como espacio propio, con lo asignado (solo Control de obra)
  */
 export const useBorrarEspacioBaseApiV1EspaciosBasePlantillaIdDelete = <
   TError = void | HTTPValidationError,
@@ -1390,7 +1390,7 @@ export const useBorrarEspacioBaseApiV1EspaciosBasePlantillaIdDelete = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * @summary Fijar las ramas del árbol del prototipo del espacio base; cada obra que hereda las lleva a su árbol (solo Control de obra)
+ * @summary Fijar las ramas del árbol del prototipo del espacio base (borrador); cada casa que actualice a la versión que las traiga las lleva a su árbol (solo Control de obra)
  */
 export const fijarNodosDelEspacioBaseApiV1EspaciosBasePlantillaIdNodosPut = (
   plantillaId: string,
@@ -1476,7 +1476,7 @@ export type FijarNodosDelEspacioBaseApiV1EspaciosBasePlantillaIdNodosPutMutation
   void;
 
 /**
- * @summary Fijar las ramas del árbol del prototipo del espacio base; cada obra que hereda las lleva a su árbol (solo Control de obra)
+ * @summary Fijar las ramas del árbol del prototipo del espacio base (borrador); cada casa que actualice a la versión que las traiga las lleva a su árbol (solo Control de obra)
  */
 export const useFijarNodosDelEspacioBaseApiV1EspaciosBasePlantillaIdNodosPut = <
   TError = void,
@@ -1514,7 +1514,7 @@ export const useFijarNodosDelEspacioBaseApiV1EspaciosBasePlantillaIdNodosPut = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * @summary El panel de herencia de la obra: por cada espacio base del prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene
+ * @summary El panel de herencia de la obra: por cada espacio base de SU versión de prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene
  */
 export const herenciaDeLaObraApiV1ObrasObraIdEspaciosHerenciaGet = (
   obraId: string,
@@ -1713,7 +1713,7 @@ export function useHerenciaDeLaObraApiV1ObrasObraIdEspaciosHerenciaGetInfinite<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary El panel de herencia de la obra: por cada espacio base del prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene
+ * @summary El panel de herencia de la obra: por cada espacio base de SU versión de prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene
  */
 
 export function useHerenciaDeLaObraApiV1ObrasObraIdEspaciosHerenciaGetInfinite<
@@ -1924,7 +1924,7 @@ export function useHerenciaDeLaObraApiV1ObrasObraIdEspaciosHerenciaGet<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary El panel de herencia de la obra: por cada espacio base del prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene
+ * @summary El panel de herencia de la obra: por cada espacio base de SU versión de prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene
  */
 
 export function useHerenciaDeLaObraApiV1ObrasObraIdEspaciosHerenciaGet<

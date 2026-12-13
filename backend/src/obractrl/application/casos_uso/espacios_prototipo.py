@@ -1,9 +1,10 @@
-"""Espacios por prototipo (0149): la plantilla de espacios de la casa tipo y la herencia de cada obra.
+"""Espacios por prototipo (0149) con versiones de prototipo (0185): la plantilla de espacios de la casa tipo y la herencia de cada obra.
 
-**Plantilla** (`GestionarEspaciosDePrototipo`, solo Control de obra): el espacio base de un prototipo base. Al crearlo, cambiarlo, cambiar sus ramas o borrarlo, la base propaga
-a las obras del prototipo (las que heredan se actualizan y avisan; las desvinculadas no se tocan). **Herencia** (`HerenciaDeEspacios`): lo que decide cada casa por
-espacio: heredar, desvincular (ajustar), volver a heredar (destructivo: pide confirmación y dice qué se pierde) o no heredar y crear uno nuevo. Lo asignado a un espacio
-(muros, polígonos, elementos) vive en el espacio de la obra: la plantilla no mide nada, así que no hay doble conteo. Cada cambio rehace las tomas de las obras alcanzadas.
+**Plantilla** (`GestionarEspaciosDePrototipo`, solo Control de obra): el espacio base «vivo» de un prototipo base. Es un BORRADOR: crearlo, cambiarlo, cambiar sus ramas o borrarlo NO
+llega a las casas (cambio de la fase 4.2; antes se propagaba al instante a todas las obras del prototipo). Las casas heredan de la VERSIÓN que tomaron, y la versión no cambia:
+lo nuevo llega al publicar una versión y actualizar la casa a mano (`versiones_de_prototipo`). **Herencia** (`HerenciaDeEspacios`): lo que decide cada casa por espacio de su versión:
+heredar, desvincular, volver a heredar (destructivo: pide confirmación y dice qué se pierde) o no heredar y crear uno nuevo. Lo asignado a un espacio (muros, polígonos, elementos)
+vive en el espacio de la obra: la plantilla no mide nada, así que no hay doble conteo. Cada cambio de la herencia rehace las tomas de la obra.
 """
 
 from __future__ import annotations
@@ -34,10 +35,9 @@ class PlantillaNoEncontrada(LookupError):
 
 
 class GestionarEspaciosDePrototipo:
-    def __init__(self, *, plantillas: RepositorioEspaciosPrototipo, uow: UnidadDeTrabajo, tomas: Any | None = None) -> None:
+    def __init__(self, *, plantillas: RepositorioEspaciosPrototipo, uow: UnidadDeTrabajo) -> None:
         self._p = plantillas
         self._uow = uow
-        self._tomas = tomas
 
     async def _prototipo(self, prototipo_id: UUID, *, base: bool = False) -> dict[str, Any]:
         proto = await self._p.prototipo(prototipo_id)
@@ -52,16 +52,6 @@ class GestionarEspaciosDePrototipo:
         if p is None:
             raise PlantillaNoEncontrada(f"La plantilla de espacio {plantilla_id} no existe o no está en tu alcance.")
         return p
-
-    async def _resincronizar(self, prototipo_id: UUID, plantillas: list[UUID]) -> None:
-        """Rehace las tomas de las obras que heredan esas plantillas (y que el rol ve): solo un cambio de RAMAS mueve la partida donde se mide algo. Crear, renombrar o
-        cambiar los m² no toca ninguna toma, así que no se recorren las obras del prototipo (pueden ser cientos)."""
-        if self._tomas is None or not plantillas:
-            return
-        afectadas = {str(p) for p in plantillas}
-        filas = await self._p.obras_del_prototipo(prototipo_id)
-        for obra_id in dict.fromkeys(f["obra_id"] for f in filas if str(f["plantilla_id"]) in afectadas and f["estado"] == "hereda"):
-            await self._tomas.de_la_obra(UUID(str(obra_id)))
 
     async def listar(self, prototipo_id: UUID) -> list[dict[str, Any]]:
         await self._prototipo(prototipo_id)
@@ -79,9 +69,8 @@ class GestionarEspaciosDePrototipo:
         datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._p.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             nuevo = await self._p.crear_plantilla(prototipo_id=prototipo_id, datos=datos, autor_id=autor_id)
-            propagacion = await self._p.propagar(nuevo, crear=True)
             await self._uow.commit()
-        return {**await self._plantilla(nuevo), "propagacion": propagacion}
+        return await self._plantilla(nuevo)
 
     async def cambiar(
         self, plantilla_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any
@@ -91,12 +80,11 @@ class GestionarEspaciosDePrototipo:
         datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._p.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             await self._p.actualizar_plantilla(plantilla_id, datos)
-            propagacion = await self._p.propagar(plantilla_id, crear=False)
             await self._uow.commit()
-        return {**await self._plantilla(plantilla_id), "propagacion": propagacion}
+        return await self._plantilla(plantilla_id)
 
     async def fijar_nodos(self, plantilla_id: UUID, *, rol: str, nodo_ids: list[UUID]) -> dict[str, Any]:
-        """Las ramas del árbol del prototipo base que pertenecen al espacio base: cada obra que hereda las lleva a su árbol (compartido o propio) por posición."""
+        """Las ramas del árbol del prototipo base que pertenecen al espacio base (borrador): cada casa que actualice a la versión que las traiga las llevará a su árbol por posición."""
         validar_que_edita(rol)
         actual = await self._plantilla(plantilla_id)
         prototipo_id = UUID(str(actual["prototipo_id"]))
@@ -104,17 +92,13 @@ class GestionarEspaciosDePrototipo:
         if len(set(await self._p.nodos_del_prototipo(prototipo_id, unicos))) != len(unicos):
             raise ErrorDeEspacio("Un nodo no es del árbol de este prototipo.")
         async with self._uow:
-            cambiadas = await self._p.fijar_nodos(prototipo_id=prototipo_id, plantilla_id=plantilla_id, nodo_ids=unicos)
-            propagacion = {"obras": 0, "creados": 0, "actualizados": 0, "omitidos": 0}
-            # Primero las que perdieron ramas (para que la rama quede libre en las obras) y al final ésta.
-            for cambiada in cambiadas:
-                propagacion = await self._p.propagar(cambiada, crear=False)
-            await self._resincronizar(prototipo_id, cambiadas)
+            await self._p.fijar_nodos(prototipo_id=prototipo_id, plantilla_id=plantilla_id, nodo_ids=unicos)
             await self._uow.commit()
-        return {**await self._plantilla(plantilla_id), "propagacion": propagacion}
+        return await self._plantilla(plantilla_id)
 
     async def borrar(self, plantilla_id: UUID, *, rol: str) -> dict[str, int]:
-        """Las casas que la heredaban la conservan como espacio propio (con todo lo asignado) y reciben su aviso."""
+        """Borra el espacio base vivo: las casas que lo heredan NO cambian (siguen con la versión que tomaron); en la siguiente versión ya no estará y, al actualizar una casa a ella,
+        lo conservará como espacio propio con todo lo asignado y recibirá su aviso."""
         validar_que_edita(rol)
         actual = await self._plantilla(plantilla_id)
         async with self._uow:
@@ -153,6 +137,7 @@ class HerenciaDeEspacios:
         obra = await self._obra(obra_id)
         base = obra["prototipo_base_id"]
         proto = await self._p.prototipo(UUID(str(base))) if base else None
+        version = await self._p.version_de_la_obra(obra_id) if base else None
         plantillas: list[dict[str, Any]] = []
         if proto is not None:
             for f in await self._p.herencia_de_obra(obra_id, UUID(str(base))):
@@ -173,6 +158,8 @@ class HerenciaDeEspacios:
             "prototipo_clave": proto["clave"] if proto else None,
             "prototipo_nombre": proto["nombre"] if proto else None,
             "arbol_propio": bool(obra["arbol_propio"]),
+            "version_de_prototipo": version["numero"] if version else None,
+            "version_de_prototipo_etiqueta": version["etiqueta"] if version else None,
             "plantillas": plantillas,
             "avisos_sin_leer": len(sin_leer),
         }
@@ -192,9 +179,10 @@ class HerenciaDeEspacios:
         e = await self._espacio(espacio_id)
         if e["herencia"] == "propio" or e["origen_id"] is None:
             raise ErrorDeEspacio("Este espacio nació en la obra: no hereda de ningún prototipo.")
-        plantilla = await self._p.plantilla(UUID(str(e["origen_id"])))
-        if plantilla is None:  # pragma: no cover  (el disparador de la 0149 lo deja propio si se borra la plantilla)
-            raise PlantillaNoEncontrada("El espacio base ya no existe.")
+        # El espacio base se lee de la VERSIÓN de la obra (la que tomó), no del espacio base vivo.
+        plantilla = await self._p.plantilla_de_la_obra(UUID(str(e["obra_id"])), UUID(str(e["origen_id"])))
+        if plantilla is None:  # pragma: no cover  (al actualizar a una versión sin el espacio, la copia queda propia: ver `app.obra_actualizar_version`)
+            raise PlantillaNoEncontrada("La versión de prototipo de esta obra ya no trae el espacio base.")
         return e, plantilla
 
     async def impacto(self, espacio_id: UUID, accion: str) -> dict[str, Any]:
@@ -239,9 +227,9 @@ class HerenciaDeEspacios:
         validar_que_edita(rol)
         obra = await self._obra(obra_id)
         base = obra["prototipo_base_id"]
-        plantilla = await self._p.plantilla(plantilla_id)
+        plantilla = await self._p.plantilla_de_la_obra(obra_id, plantilla_id)
         if plantilla is None or base is None or str(plantilla["prototipo_id"]) != str(base):
-            raise PlantillaNoEncontrada(f"La plantilla {plantilla_id} no es del prototipo de esta obra.")
+            raise PlantillaNoEncontrada(f"El espacio base {plantilla_id} no está en la versión de prototipo de esta obra.")
         async with self._uow:
             resultado = await self._p.heredar_plantilla(obra_id, plantilla_id)
             await self._resincronizar(obra_id)

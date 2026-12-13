@@ -20,7 +20,7 @@ export const NOMBRE_DEL_ESTADO: Record<EstadoDeHerencia, string> = {
 };
 
 export const AYUDA_DEL_ESTADO: Record<EstadoDeHerencia, string> = {
-  hereda: 'Sigue al prototipo: si el prototipo cambia, esta casa se actualiza y avisa.',
+  hereda: 'Sigue a la versión del prototipo que tomó: se actualiza (y avisa) solo cuando Control de obra actualiza la casa a una versión nueva.',
   desvinculado: 'Copia propia: se ajusta aquí y ya no sigue al prototipo.',
   omitido: 'Esta casa usa otro espacio propio; el prototipo no se lo vuelve a crear.',
   sin_heredar: 'El prototipo lo tiene y esta casa todavía no.',

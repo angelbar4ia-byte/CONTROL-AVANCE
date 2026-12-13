@@ -41,20 +41,24 @@ class RepositorioEspaciosPrototipo(Protocol):
         subieron de versión (las que perdieron ramas primero y ésta al final); vacío si no cambió nada."""
         ...
 
-    async def propagar(self, plantilla_id: UUID, *, crear: bool) -> dict[str, int]:
-        """Lleva la plantilla a todas las obras del prototipo: `{obras, creados, actualizados, omitidos}`."""
-        ...
-
     async def obras_del_prototipo(self, prototipo_id: UUID) -> list[dict[str, Any]]:
-        """Las obras (visibles) del prototipo base, con el estado de cada plantilla: `{obra_id, clave, plantilla_id, estado, espacio_id, desfasado}`."""
+        """Las obras (visibles) del prototipo base, con el estado de cada espacio base de SU versión: `{obra_id, clave, plantilla_id, estado, espacio_id, desfasado}`."""
         ...
 
     async def obra(self, obra_id: UUID) -> dict[str, Any] | None:
-        """`{id, clave, prototipo_id, prototipo_base_id, arbol_propio}`; `None` si no es visible."""
+        """`{id, clave, prototipo_id, prototipo_version_id, prototipo_base_id, arbol_propio}`; `None` si no es visible."""
         ...
 
     async def herencia_de_obra(self, obra_id: UUID, prototipo_base_id: UUID) -> list[dict[str, Any]]:
-        """Por cada plantilla del prototipo base: la plantilla, la copia de la obra (si hay) y si la obra la omitió (y por qué)."""
+        """Por cada espacio base de la VERSIÓN de la obra: el espacio base, la copia de la obra (si hay) y si la obra lo omitió (y por qué)."""
+        ...
+
+    async def version_de_la_obra(self, obra_id: UUID) -> dict[str, Any] | None:
+        """`{id, numero, etiqueta}` de la versión de prototipo de la obra; `None` si no tiene."""
+        ...
+
+    async def plantilla_de_la_obra(self, obra_id: UUID, plantilla_id: UUID) -> dict[str, Any] | None:
+        """El espacio base tal como está en la versión de prototipo de la obra (`nodos` = las ramas copiadas); `None` si esa versión no lo trae."""
         ...
 
     async def espacio(self, espacio_id: UUID) -> dict[str, Any] | None:

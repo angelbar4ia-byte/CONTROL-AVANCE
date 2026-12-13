@@ -1,7 +1,8 @@
-"""Endpoints de los espacios por prototipo (migración 0149; D-565, B-113): el espacio base de la casa tipo y la herencia de cada obra.
+"""Endpoints de los espacios por prototipo (migración 0149; D-565, B-113; versiones de prototipo, 0185): el espacio base de la casa tipo y la herencia de cada obra.
 
-Un espacio se dibuja **una vez** en el prototipo y se replica a sus obras. Cada casa decide por espacio: **hereda** (sigue al prototipo; si éste cambia, se actualiza y avisa),
-**desvincula** (copia propia ajustable que ya no sigue), **vuelve a heredar** (descarta sus ajustes: pide confirmación y dice qué se pierde) o **no hereda** y crea uno nuevo.
+Un espacio se dibuja **una vez** en el prototipo (el espacio base «vivo» es un borrador) y llega a las casas con la VERSIÓN que publica Control de obra: una casa hereda de la versión que
+tomó y **no recibe lo que el prototipo cambie después** hasta que se actualice a mano (`/obras/{id}/version-de-prototipo`). Cada casa decide por espacio: **hereda** (sigue a su versión; al
+actualizarla se actualiza y avisa), **desvincula** (copia propia ajustable que ya no sigue), **vuelve a heredar** (descarta sus ajustes: pide confirmación y dice qué se pierde) o **no hereda** y crea uno nuevo.
 **Solo Control de obra escribe; todos los roles que ven la obra o el prototipo leen.** Controladores delgados: las reglas viven en el dominio (`espacios_prototipo`).
 """
 
@@ -41,10 +42,10 @@ class EspacioBasePeticion(BaseModel):
 
 
 class Propagacion(BaseModel):
-    obras: int = Field(description="Obras del prototipo alcanzadas (incluidas las que el rol no ve).")
-    creados: int = Field(description="Copias nuevas creadas (obras que no tenían el espacio).")
-    actualizados: int = Field(description="Copias que heredan y se actualizaron con el prototipo.")
-    omitidos: int = Field(description="Obras donde NO se creó (su nombre ya existía o decidieron no heredarlo).")
+    obras: int = Field(description="Obras del prototipo alcanzadas. Sin uso desde la 0185: ya no se propaga.")
+    creados: int = Field(description="Copias nuevas creadas. Sin uso desde la 0185: ya no se propaga.")
+    actualizados: int = Field(description="Copias actualizadas. Sin uso desde la 0185: ya no se propaga.")
+    omitidos: int = Field(description="Obras donde no se creó. Sin uso desde la 0185: ya no se propaga.")
 
 
 class EspacioBase(BaseModel):
@@ -56,12 +57,12 @@ class EspacioBase(BaseModel):
     nivel_numero: int | None = Field(description="Número de nivel resuelto (el explícito `numero_de_nivel`; sin él, `orden` solo si no hay saltos). `null` si no se puede saber.")
     area_m2: Decimal | None
     orden: int
-    version: int = Field(description="Sube con cada cambio de la definición o de las ramas: las copias comparan contra ella.")
+    version: int = Field(description="Sube con cada cambio de la definición o de las ramas del espacio base vivo; cada versión de prototipo copia el valor que tenía al publicarse.")
     nodos: list[UUID] = Field(description="Las ramas del árbol del prototipo base (nivel, etapa, agrupador) del espacio base; sus partidas lo heredan en cada obra.")
-    hereda: int = Field(description="Obras cuya copia sigue al prototipo.")
+    hereda: int = Field(description="Obras cuya copia sigue al espacio base (según la versión que tomaron).")
     desvinculadas: int = Field(description="Obras con copia propia (ya no sigue al prototipo).")
     omitidas: int = Field(description="Obras que decidieron no heredar este espacio.")
-    propagacion: Propagacion | None = Field(default=None, description="Solo al crear o cambiar: lo que la propagación hizo en las obras.")
+    propagacion: Propagacion | None = Field(default=None, description="Siempre nulo desde la 0185: el espacio base vivo ya no se propaga a las obras; llega con la versión.")
 
 
 class NodosDelEspacioBasePeticion(BaseModel):
@@ -79,7 +80,7 @@ class ObraDelEspacioBase(BaseModel):
 
 
 class BorradoDelEspacioBase(BaseModel):
-    hereda: int = Field(description="Copias que lo seguían y quedan como espacios propios de sus obras (con su aviso).")
+    hereda: int = Field(description="Copias que lo siguen: no cambian ahora; quedarán como espacios propios al actualizar su obra a una versión sin él (con su aviso).")
     desvinculadas: int = Field(description="Copias propias que ya no lo seguían: sin cambio.")
 
 
@@ -93,7 +94,7 @@ class PlantillaEnLaObra(BaseModel):
     version: int
     ramas: int
     estado: Literal["hereda", "desvinculado", "omitido", "sin_heredar"]
-    desfasado: bool = Field(description="La copia quedó atrás de la versión actual del espacio base (una desvinculada no se actualiza sola).")
+    desfasado: bool = Field(description="La copia quedó atrás del espacio base de la versión de la obra (una desvinculada no se actualiza sola).")
     espacio_id: UUID | None
     espacio_nombre: str | None
     motivo_omitido: Literal["decidido", "nombre_repetido"] | None
@@ -105,6 +106,8 @@ class HerenciaDeLaObra(BaseModel):
     prototipo_clave: str | None
     prototipo_nombre: str | None
     arbol_propio: bool = Field(description="La obra usa su copia del árbol: las ramas del espacio base se llevan a ella por posición.")
+    version_de_prototipo: int | None = Field(default=None, description="Número de la versión de prototipo de la que salió la obra (de ella hereda sus espacios).")
+    version_de_prototipo_etiqueta: str | None = Field(default=None, description="Su etiqueta («1.0», «1.1»…).")
     plantillas: list[PlantillaEnLaObra]
     avisos_sin_leer: int
 
@@ -188,7 +191,7 @@ async def espacios_del_prototipo(prototipo_id: UUID, caso_uso: GestionarEspacios
     "/prototipos/{prototipo_id}/espacios",
     response_model=EspacioBase,
     status_code=status.HTTP_201_CREATED,
-    summary="Crear un espacio base del prototipo: las obras del prototipo lo heredan (solo Control de obra)",
+    summary="Crear un espacio base del prototipo (borrador: llega a las casas con la siguiente versión publicada y su actualización a mano) (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
     responses={**_ESCRIBE, **_CONFIRMA},
 )
@@ -210,7 +213,7 @@ async def obras_de_los_espacios_base(prototipo_id: UUID, caso_uso: GestionarEspa
 @router.put(
     "/espacios-base/{plantilla_id}",
     response_model=EspacioBase,
-    summary="Cambiar un espacio base: las copias que heredan se actualizan y avisan; las desvinculadas no se tocan (solo Control de obra)",
+    summary="Cambiar un espacio base (borrador): las casas no cambian hasta que se publique una versión y se actualicen a mano (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
     responses={**_ESCRIBE, **_CONFIRMA},
 )
@@ -223,7 +226,7 @@ async def cambiar_espacio_base(
 @router.put(
     "/espacios-base/{plantilla_id}/nodos",
     response_model=EspacioBase,
-    summary="Fijar las ramas del árbol del prototipo del espacio base; cada obra que hereda las lleva a su árbol (solo Control de obra)",
+    summary="Fijar las ramas del árbol del prototipo del espacio base (borrador); cada casa que actualice a la versión que las traiga las lleva a su árbol (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
     responses={**_ESCRIBE, **_CONFIRMA},
 )
@@ -236,7 +239,7 @@ async def fijar_nodos_del_espacio_base(
 @router.delete(
     "/espacios-base/{plantilla_id}",
     response_model=BorradoDelEspacioBase,
-    summary="Borrar un espacio base: las copias que lo seguían quedan como espacios propios de sus obras, con lo asignado (solo Control de obra)",
+    summary="Borrar un espacio base vivo: las casas no cambian; al actualizarlas a una versión que ya no lo traiga lo conservarán como espacio propio, con lo asignado (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
     responses=_ESCRIBE,
 )
@@ -250,7 +253,7 @@ async def borrar_espacio_base(plantilla_id: UUID, ctx: ContextoActual, caso_uso:
 @router.get(
     "/obras/{obra_id}/espacios/herencia",
     response_model=HerenciaDeLaObra,
-    summary="El panel de herencia de la obra: por cada espacio base del prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene",
+    summary="El panel de herencia de la obra: por cada espacio base de SU versión de prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_LEEN))],
     responses={404: _ESCRIBE[404]},
 )
