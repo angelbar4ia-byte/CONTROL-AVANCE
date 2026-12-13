@@ -161,7 +161,11 @@ class EspacioConContorno(BaseModel):
 
 class SubzonaPeticion(BaseModel):
     nombre: str = Field(min_length=1, max_length=60)
-    acabado: str | None = Field(default=None, max_length=80, description="Etiqueta del acabado de piso de la subzona (el catálogo de acabados es posterior).")
+    acabado: str | None = Field(default=None, max_length=80, description="Etiqueta del acabado de piso de la subzona.")
+    concepto_id: UUID | None = Field(
+        default=None,
+        description="Concepto del catálogo (en m²) con que se cobra el piso de la subzona (0188): su área sale del piso base del espacio y cuenta con este concepto. Sin él, la subzona avisa y no cuenta.",
+    )
     vertices: list[Punto] = Field(min_length=3, max_length=200)
 
 
@@ -170,6 +174,7 @@ class SubzonaRespuesta(BaseModel):
     espacio_id: UUID
     nombre: str
     acabado: str | None
+    concepto_id: UUID | None = None
     area_m2: Decimal
     vertices: list[Punto]
     dentro_del_espacio: bool = Field(description="Falso si el espacio cambió de forma y la subzona ya no cabe: hay que ajustarla.")
@@ -308,7 +313,7 @@ async def ver_pisos(espacio_id: UUID, caso_uso: GestionarSubzonasDeEspacioDep) -
     responses={**_NO_ENCONTRADO, **_INVALIDO, **_SOLO_CONTROL},
 )
 async def crear_subzona(espacio_id: UUID, peticion: SubzonaPeticion, ctx: ContextoActual, caso_uso: GestionarSubzonasDeEspacioDep) -> dict:
-    return await caso_uso.crear(espacio_id, rol=ctx.rol, autor_id=ctx.usuario_id, nombre=peticion.nombre, acabado=peticion.acabado, vertices=peticion.vertices)
+    return await caso_uso.crear(espacio_id, rol=ctx.rol, autor_id=ctx.usuario_id, nombre=peticion.nombre, acabado=peticion.acabado, vertices=peticion.vertices, concepto_id=peticion.concepto_id)
 
 
 @router.put(
@@ -319,7 +324,7 @@ async def crear_subzona(espacio_id: UUID, peticion: SubzonaPeticion, ctx: Contex
     responses={**_NO_ENCONTRADO, **_INVALIDO, **_SOLO_CONTROL},
 )
 async def cambiar_subzona(subzona_id: UUID, peticion: SubzonaPeticion, ctx: ContextoActual, caso_uso: GestionarSubzonasDeEspacioDep) -> dict:
-    return await caso_uso.cambiar(subzona_id, rol=ctx.rol, nombre=peticion.nombre, acabado=peticion.acabado, vertices=peticion.vertices)
+    return await caso_uso.cambiar(subzona_id, rol=ctx.rol, nombre=peticion.nombre, acabado=peticion.acabado, vertices=peticion.vertices, concepto_id=peticion.concepto_id)
 
 
 @router.delete(

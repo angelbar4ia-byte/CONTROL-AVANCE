@@ -1,0 +1,155 @@
+"""Los acabados de un tipo de espacio como partidas (migración 0188; decisión del usuario del 2026-12-13).
+
+`MedidorDeAcabados` junta lo que el dominio necesita (`domain.cuantificacion.acabados_de_espacio`): por cada espacio con acabados que apuntan a un concepto, su área, las subzonas de
+su piso y las caras de muro que le dan, medidas a paño con la altura y los vanos de cada tramo. El dominio dice qué cantidad es cada acabado y aquí se resuelve en qué partida del árbol
+cae. `TomasDeAcabados` las vuelve `Aporte`s: la escritura sigue siendo solo de la función de aportes (`SincronizarTomas` → `aplicar_aportes`); nada se escribe aquí.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from obractrl.application.casos_uso.cuantificar import altura_del_muro
+from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
+from obractrl.application.casos_uso.parametrico import _a_partida
+from obractrl.application.puertos.acabados_de_espacio import RepositorioAcabadosDeEspacio
+from obractrl.domain.cuantificacion.acabados_de_espacio import (
+    CaraDeMuro,
+    LineaDeAcabado,
+    Vano,
+    largo_de_cara_m,
+    lineas_de_acabado,
+)
+from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_acabado
+from obractrl.domain.cuantificacion.partidas_de_obra import Contexto, partida_en_capa
+from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
+
+__all__ = ["GestionarAcabadosDeEspacio", "MedidorDeAcabados", "TomasDeAcabados"]
+
+_LARGO_MINIMO_M = Decimal("0.10")
+"""Un tramo más corto que esto no avisa si su cara no coincide con el contorno: es un resto, no un muro."""
+
+
+def _con_acabados(espacio: dict[str, Any], subzonas: list[dict[str, Any]]) -> bool:
+    t = espacio["tipo_efectivo"]
+    return any(t.get(a) is not None for a in ("piso", "plafon", "muro", "azulejo")) or any(s["concepto"] is not None for s in subzonas)
+
+
+class MedidorDeAcabados:
+    def __init__(self, *, repo: RepositorioAcabadosDeEspacio, trazos: Any, parametrico: Any | None) -> None:
+        self._repo = repo
+        self._trazos = trazos
+        self._parametrico = parametrico
+
+    async def _caras(self, obra_id: UUID, pedidos: dict[UUID, dict[str, Any]]) -> dict[UUID, list[CaraDeMuro]]:
+        """Las caras de tramo que dan a cada espacio de `pedidos` (los que tienen concepto de muro o de azulejo), medidas a paño."""
+        caras: dict[UUID, list[CaraDeMuro]] = {e: [] for e in pedidos}
+        for t in await self._repo.tramos_con_caras(obra_id):
+            trazo_id = UUID(str(t["trazo_id"]))
+            lados: dict[UUID, list[str]] = {}
+            for lado, cual in (("izq", t["espacio_izq_id"]), ("der", t["espacio_der_id"])):
+                if cual is not None and UUID(str(cual)) in pedidos:
+                    lados.setdefault(UUID(str(cual)), []).append(lado)
+            for espacio_id, de_lados in lados.items():
+                caras[espacio_id].append(await self._cara(trazo_id, t, pedidos[espacio_id], de_lados))
+        return caras
+
+    async def _cara(self, trazo_id: UUID, t: dict[str, Any], espacio: dict[str, Any], lados: list[str]) -> CaraDeMuro:
+        escala = t["escala"]
+        if escala is None or float(escala) <= 0:
+            return CaraDeMuro(trazo_id, None, None, error="el plano de uno de sus muros no tiene escala calibrada")
+        if espacio["pano"] is None:
+            return CaraDeMuro(trazo_id, None, None, error="el espacio no tiene contorno a paño")
+        escala_f = float(escala)
+        g = float(t["grosor_m"] or 0) / escala_f
+        izq, der = {"izquierda": (g, 0.0), "derecha": (0.0, g)}.get(str(t["alineacion"]), (g / 2.0, g / 2.0))
+        distancias = [izq if lado == "izq" else der for lado in lados]
+        a, b = (float(t["ax"]), float(t["ay"])), (float(t["bx"]), float(t["by"]))
+        largo = largo_de_cara_m([espacio["pano"], *espacio["huecos_pano"]], a, b, distancias, escala_f)
+        if largo <= 0:
+            largo_eje = Decimal(str(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 * escala_f))
+            if largo_eje < _LARGO_MINIMO_M:
+                return CaraDeMuro(trazo_id, Decimal(0), Decimal(0))
+            return CaraDeMuro(trazo_id, None, None, error="la cara de uno de sus muros no coincide con el contorno del espacio (vuelve a confirmar el recinto)")
+        try:
+            altura = await altura_del_muro(self._trazos, trazo_id)
+        except ErrorDeCuantificacion as e:
+            return CaraDeMuro(trazo_id, None, None, error=f"no se pudo medir la altura de uno de sus muros ({e})")
+        vanos = tuple(
+            Vano(Decimal(str(v["ancho_m"])), Decimal(str(v["alto_m"])), Decimal(str(v.get("antepecho_m") or 0)), int(v["piezas"]))
+            for v in await self._trazos.vanos_de_trazo(trazo_id)
+            if v["tipo"] != "castillo"
+        )
+        return CaraDeMuro(trazo_id, largo, altura, vanos)
+
+    async def lineas(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Todas las líneas de acabado de la obra, cada una con su partida del árbol y si cuenta. Una línea que no cuenta trae su aviso."""
+        espacios = await self._repo.espacios(obra_id)
+        subzonas = await self._repo.subzonas(obra_id)
+        con_acabados = [e for e in espacios if _con_acabados(e, subzonas.get(UUID(str(e["id"])), []))]
+        if not con_acabados:
+            return []
+        pedidos = {UUID(str(e["id"])): e for e in con_acabados if e["tipo_efectivo"]["muro"] is not None or e["tipo_efectivo"]["azulejo"] is not None}
+        caras = await self._caras(obra_id, pedidos) if pedidos else {}
+        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)] if self._parametrico is not None else []
+        salida: list[dict[str, Any]] = []
+        for e in con_acabados:
+            espacio_id = UUID(str(e["id"]))
+            lineas = lineas_de_acabado(
+                espacio_id=espacio_id, nombre=e["nombre"], tipo=e["tipo_efectivo"], area_m2=Decimal(str(e["area_m2"])) if e["area_m2"] is not None else None,
+                subzonas=subzonas.get(espacio_id, []), caras=caras.get(espacio_id, []),
+            )
+            for ln in lineas:
+                salida.append(self._resolver(ln, e, partidas))
+        return salida
+
+    @staticmethod
+    def _resolver(ln: LineaDeAcabado, espacio: dict[str, Any], partidas: list[Any]) -> dict[str, Any]:
+        partida = partida_en_capa(partidas, ln.concepto_id, Contexto(espacio_id=ln.espacio_id)) if ln.concepto_id is not None else None
+        estado, aviso = ln.estado, ln.aviso
+        if estado == "cuenta" and partida is None:
+            estado = "falta_partida"
+            aviso = f"{ln.rotulo} de {espacio['nombre']}: el concepto {ln.concepto_clave} no está en el árbol de la obra en este espacio: agrégalo al árbol; mientras tanto no cuenta."
+        return {
+            "espacio_id": ln.espacio_id, "espacio_nombre": espacio["nombre"], "nivel_id": espacio["nivel_id"], "acabado": ln.acabado.value, "rotulo": ln.rotulo,
+            "origen_id": ln.origen_id, "concepto_id": ln.concepto_id, "concepto_clave": ln.concepto_clave, "cantidad": ln.cantidad, "unidad": ln.unidad,
+            "estado": estado, "cuenta": estado == "cuenta", "aviso": aviso,
+            "partida_id": partida.id if estado == "cuenta" and partida is not None else None,
+            "partida_nombre": partida.nombre if estado == "cuenta" and partida is not None else None,
+        }
+
+
+class TomasDeAcabados:
+    """Lo que pagan los acabados de los espacios, como `Aporte`s: cada línea que cuenta suma sus m² a su concepto en la partida de su espacio."""
+
+    def __init__(self, *, medidor: MedidorDeAcabados) -> None:
+        self._medidor = medidor
+
+    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+        salida: list[Aporte] = []
+        for ln in await self._medidor.lineas(obra_id):
+            if not ln["cuenta"]:
+                continue
+            salida.append(
+                aporte_de_acabado(
+                    origen_id=UUID(str(ln["origen_id"])), espacio_id=UUID(str(ln["espacio_id"])), concepto_id=UUID(str(ln["concepto_id"])), concepto_clave=ln["concepto_clave"],
+                    cantidad=ln["cantidad"], partida_id=ln["partida_id"], nombre=f"{ln['rotulo']} de {ln['espacio_nombre']}",
+                    nivel_id=UUID(str(ln["nivel_id"])) if ln["nivel_id"] else None,
+                )
+            )
+        return salida
+
+
+class GestionarAcabadosDeEspacio:
+    """Lee lo que generan los acabados de los espacios de una obra: qué cuenta, en qué partida y qué no cuenta y por qué."""
+
+    def __init__(self, *, repo: RepositorioAcabadosDeEspacio, medidor: MedidorDeAcabados) -> None:
+        self._repo = repo
+        self._medidor = medidor
+
+    async def de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+        if not await self._repo.obra_visible(obra_id):
+            raise ObraNoEncontrada(f"La obra {obra_id} no existe o está fuera de tu alcance.")
+        return await self._medidor.lineas(obra_id)

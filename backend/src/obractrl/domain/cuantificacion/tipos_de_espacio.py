@@ -1,7 +1,8 @@
 """El catálogo de tipos de espacio (migración 0177): los 13 base de la organización más los que Control de obra agregue, con el acabado típico del cuarto.
 
-Los datos de acabado (acabado de muro por cara, altura del azulejo, piso, plafón y altura libre) DESCRIBEN el cuarto: no cambian ninguna cantidad. Cada obra puede
-ajustar un tipo; lo que el ajuste deja vacío se hereda del catálogo (`tipo_efectivo`). Funciones puras, sin base de datos.
+Los datos de acabado (acabado de muro por cara, altura del azulejo, piso, plafón y altura libre) describen el cuarto. Desde la 0188 cada acabado (piso, plafón, muro interior y
+azulejo) puede además apuntar a un CONCEPTO del catálogo (`piso_concepto_id`…): con él elegido genera una partida con cantidad por el espacio (`acabados_de_espacio`); vacío, solo describe,
+como siempre. Cada obra puede ajustar un tipo; lo que el ajuste deja vacío se hereda del catálogo (`tipo_efectivo`). Funciones puras, sin base de datos.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import unicodedata
 from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+from uuid import UUID
 
 from obractrl.domain.cuantificacion.espacios import (
     TIPOS_DE_ESPACIO,
@@ -20,6 +22,7 @@ from obractrl.domain.cuantificacion.espacios import (
 
 __all__ = [
     "CAMPOS_DE_ACABADO",
+    "CAMPOS_DE_CONCEPTO",
     "clave_desde_nombre",
     "tipo_efectivo",
     "validar_ajuste",
@@ -27,7 +30,11 @@ __all__ = [
     "validar_tipo",
 ]
 
-CAMPOS_DE_ACABADO: tuple[str, ...] = ("muro_cara_interior", "muro_cara_exterior", "azulejo_altura_m", "piso", "plafon", "altura_libre_m")
+CAMPOS_DE_CONCEPTO: tuple[str, ...] = ("piso_concepto_id", "plafon_concepto_id", "muro_concepto_id", "azulejo_concepto_id")
+"""El concepto del catálogo con que se cobra cada acabado (0188). Vacío = el acabado solo describe el cuarto."""
+CAMPOS_DE_ACABADO: tuple[str, ...] = (
+    "muro_cara_interior", "muro_cara_exterior", "azulejo_altura_m", "piso", "plafon", "altura_libre_m", *CAMPOS_DE_CONCEPTO,
+)
 _TEXTOS = ("muro_cara_interior", "muro_cara_exterior", "piso", "plafon")
 _ALTURAS = ("azulejo_altura_m", "altura_libre_m")
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
@@ -59,6 +66,15 @@ def _acabado(datos: Mapping[str, Any]) -> dict[str, Any]:
         if not Decimal(0) < d <= Decimal(9):
             raise ErrorDeEspacio("Las alturas van de más de 0 a 9 m.")
         salida[campo] = d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    for campo in CAMPOS_DE_CONCEPTO:
+        v = datos.get(campo)
+        if v is None or str(v).strip() == "":
+            salida[campo] = None
+            continue
+        try:
+            salida[campo] = UUID(str(v))
+        except ValueError as e:
+            raise ErrorDeEspacio("El concepto de un acabado debe ser un concepto del catálogo.") from e
     return salida
 
 

@@ -63,9 +63,11 @@ class RepositorioTiposDeEspacioSQL:
                 fila = (
                     await self._sesion.execute(
                         text(
-                            "insert into tipo_de_espacio (org_id, clave, nombre, orden, muro_cara_interior, muro_cara_exterior, azulejo_altura_m, piso, plafon, altura_libre_m) "
+                            "insert into tipo_de_espacio (org_id, clave, nombre, orden, muro_cara_interior, muro_cara_exterior, azulejo_altura_m, piso, plafon, altura_libre_m, "
+                            "piso_concepto_id, plafon_concepto_id, muro_concepto_id, azulejo_concepto_id) "
                             "select app.current_org_id(), :clave, :nombre, coalesce((select max(orden) from tipo_de_espacio), 0) + 1, "
-                            ":muro_cara_interior, :muro_cara_exterior, :azulejo_altura_m, :piso, :plafon, :altura_libre_m returning id"
+                            ":muro_cara_interior, :muro_cara_exterior, :azulejo_altura_m, :piso, :plafon, :altura_libre_m, "
+                            "cast(:piso_concepto_id as uuid), cast(:plafon_concepto_id as uuid), cast(:muro_concepto_id as uuid), cast(:azulejo_concepto_id as uuid) returning id"
                         ),
                         datos,
                     )
@@ -81,7 +83,9 @@ class RepositorioTiposDeEspacioSQL:
                 await self._sesion.execute(
                     text(
                         "update tipo_de_espacio set nombre = :nombre, muro_cara_interior = :muro_cara_interior, muro_cara_exterior = :muro_cara_exterior, "
-                        "azulejo_altura_m = :azulejo_altura_m, piso = :piso, plafon = :plafon, altura_libre_m = :altura_libre_m where id = :id"
+                        "azulejo_altura_m = :azulejo_altura_m, piso = :piso, plafon = :plafon, altura_libre_m = :altura_libre_m, "
+                        "piso_concepto_id = cast(:piso_concepto_id as uuid), plafon_concepto_id = cast(:plafon_concepto_id as uuid), "
+                        "muro_concepto_id = cast(:muro_concepto_id as uuid), azulejo_concepto_id = cast(:azulejo_concepto_id as uuid) where id = :id"
                     ),
                     {**{k: v for k, v in datos.items() if k != "clave"}, "id": str(tipo_id)},
                 )
@@ -103,10 +107,14 @@ class RepositorioTiposDeEspacioSQL:
     async def fijar_ajuste(self, obra_id: UUID, clave: str, datos: dict[str, Any]) -> None:
         await self._sesion.execute(
             text(
-                "insert into obra_tipo_de_espacio (org_id, obra_id, clave, muro_cara_interior, muro_cara_exterior, azulejo_altura_m, piso, plafon, altura_libre_m) "
-                "values (app.current_org_id(), :o, :c, :muro_cara_interior, :muro_cara_exterior, :azulejo_altura_m, :piso, :plafon, :altura_libre_m) "
+                "insert into obra_tipo_de_espacio (org_id, obra_id, clave, muro_cara_interior, muro_cara_exterior, azulejo_altura_m, piso, plafon, altura_libre_m, "
+                "piso_concepto_id, plafon_concepto_id, muro_concepto_id, azulejo_concepto_id) "
+                "values (app.current_org_id(), :o, :c, :muro_cara_interior, :muro_cara_exterior, :azulejo_altura_m, :piso, :plafon, :altura_libre_m, "
+                "cast(:piso_concepto_id as uuid), cast(:plafon_concepto_id as uuid), cast(:muro_concepto_id as uuid), cast(:azulejo_concepto_id as uuid)) "
                 "on conflict (obra_id, clave) do update set muro_cara_interior = excluded.muro_cara_interior, muro_cara_exterior = excluded.muro_cara_exterior, "
-                "azulejo_altura_m = excluded.azulejo_altura_m, piso = excluded.piso, plafon = excluded.plafon, altura_libre_m = excluded.altura_libre_m"
+                "azulejo_altura_m = excluded.azulejo_altura_m, piso = excluded.piso, plafon = excluded.plafon, altura_libre_m = excluded.altura_libre_m, "
+                "piso_concepto_id = excluded.piso_concepto_id, plafon_concepto_id = excluded.plafon_concepto_id, "
+                "muro_concepto_id = excluded.muro_concepto_id, azulejo_concepto_id = excluded.azulejo_concepto_id"
             ),
             {**datos, "o": str(obra_id), "c": clave},
         )

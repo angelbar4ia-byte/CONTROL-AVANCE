@@ -348,7 +348,7 @@ class RepositorioRecintosSQL:
 
     # ── Subzonas de piso ────────────────────────────────────────────────────────────────────────────────
 
-    _SUBZONA = "select id, espacio_id, obra_id, nombre, acabado, area_m2, ST_AsGeoJSON(geometria) as g from espacio_subzona"
+    _SUBZONA = "select id, espacio_id, obra_id, nombre, acabado, concepto_id, area_m2, ST_AsGeoJSON(geometria) as g from espacio_subzona"
 
     @staticmethod
     def _subzona(f: Any) -> dict[str, Any]:
@@ -365,28 +365,37 @@ class RepositorioRecintosSQL:
         fila = (await self._sesion.execute(text(self._SUBZONA + " where id = :s"), {"s": str(subzona_id)})).mappings().one_or_none()
         return self._subzona(fila) if fila else None
 
-    async def crear_subzona(self, *, espacio_id: UUID, obra_id: UUID, nombre: str, acabado: str | None, poligono: str, area_m2: Any, autor_id: UUID) -> UUID:
+    async def crear_subzona(
+        self, *, espacio_id: UUID, obra_id: UUID, nombre: str, acabado: str | None, poligono: str, area_m2: Any, autor_id: UUID, concepto_id: UUID | None = None
+    ) -> UUID:
         try:
             async with self._sesion.begin_nested():
                 nuevo = (
                     await self._sesion.execute(
                         text(
-                            "insert into espacio_subzona (org_id, obra_id, espacio_id, nombre, acabado, geometria, area_m2, autor_id) "
-                            "values (app.current_org_id(), :o, :e, :n, :a, ST_GeomFromText(:g, 0), :area, :autor) returning id"
+                            "insert into espacio_subzona (org_id, obra_id, espacio_id, nombre, acabado, concepto_id, geometria, area_m2, autor_id) "
+                            "values (app.current_org_id(), :o, :e, :n, :a, cast(:c as uuid), ST_GeomFromText(:g, 0), :area, :autor) returning id"
                         ),
-                        {"o": str(obra_id), "e": str(espacio_id), "n": nombre, "a": acabado, "g": poligono, "area": area_m2, "autor": str(autor_id)},
+                        {
+                            "o": str(obra_id), "e": str(espacio_id), "n": nombre, "a": acabado, "c": str(concepto_id) if concepto_id else None, "g": poligono, "area": area_m2,
+                            "autor": str(autor_id),
+                        },
                     )
                 ).scalar_one()
         except IntegrityError as e:
             raise ErrorDeSubzona(f"Ya hay una subzona llamada «{nombre}» en este espacio.") from e
         return UUID(str(nuevo))
 
-    async def cambiar_subzona(self, subzona_id: UUID, *, nombre: str, acabado: str | None, poligono: str, area_m2: Any) -> None:
+    async def cambiar_subzona(
+        self, subzona_id: UUID, *, nombre: str, acabado: str | None, poligono: str, area_m2: Any, concepto_id: UUID | None = None
+    ) -> None:
         try:
             async with self._sesion.begin_nested():
                 await self._sesion.execute(
-                    text("update espacio_subzona set nombre = :n, acabado = :a, geometria = ST_GeomFromText(:g, 0), area_m2 = :area where id = :s"),
-                    {"s": str(subzona_id), "n": nombre, "a": acabado, "g": poligono, "area": area_m2},
+                    text(
+                        "update espacio_subzona set nombre = :n, acabado = :a, concepto_id = cast(:c as uuid), geometria = ST_GeomFromText(:g, 0), area_m2 = :area where id = :s"
+                    ),
+                    {"s": str(subzona_id), "n": nombre, "a": acabado, "c": str(concepto_id) if concepto_id else None, "g": poligono, "area": area_m2},
                 )
         except IntegrityError as e:
             raise ErrorDeSubzona(f"Ya hay una subzona llamada «{nombre}» en este espacio.") from e
