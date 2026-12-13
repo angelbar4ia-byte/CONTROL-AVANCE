@@ -139,6 +139,46 @@ async def test_publicar_un_prototipo_nuevo_nace_con_lo_aceptado_y_su_1_0_y_el_or
     assert [float(a["cant_base"]) for a in (await control.get(f"{API}/obras/{nueva['id']}/actividades")).json()] == [300.0]
 
 
+async def test_un_prototipo_nuevo_solo_lleva_lo_aceptado_y_lo_no_aceptado_no_pasa_ni_al_presupuesto_v1(
+    escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
+) -> None:
+    obra = (await _crear(control, escenario, prototipos_base["p1"], clave="DIS-A")).json()["obra_id"]
+    actividad = (await control.get(f"{API}/obras/{obra}/actividades")).json()[0]["id"]
+    await _medir(control, obra, actividad, 300.0)
+    await _autorizar_todo(control, obra)
+    # La parte quedó autorizada pero sin su aceptación de 4.1 (p. ej. un estado puesto por fuera del flujo): lo que no se aceptó no pasa al prototipo.
+    assert await _sql("select count(*) from parte_aceptacion where obra_id = :o", o=obra) == [(1,)]
+    await _sql("delete from parte_aceptacion where obra_id = :o returning 1", o=obra)
+
+    r = await control.post(f"{API}/obras/{obra}/diseno/publicar", json={})
+    assert r.status_code == 201, r.text
+    p = r.json()
+    assert (p["destino"], p["etiqueta"], p["nodos_nuevos"]) == ("nuevo", "1.0", 1)  # solo el nodo que no es concepto
+    assert await _sql("select count(*) from prototipo_nodo where prototipo_id = :p and tipo = 'concepto'", p=p["prototipo_id"]) == [(0,)]
+    assert await _sql(
+        "select count(*), coalesce(sum(pr.monto_total), 0) from presupuesto pr left join partida_presupuesto pp on pp.presupuesto_id = pr.id where pr.prototipo_id = :p and pr.vigente",
+        p=p["prototipo_id"],
+    ) == [(1, 0)]
+    assert await _sql("select count(*) from partida_presupuesto pp join presupuesto pr on pr.id = pp.presupuesto_id where pr.prototipo_id = :p", p=p["prototipo_id"]) == [(0,)]
+    # La versión 1.0 nace con lo mismo: nada de lo no aceptado.
+    assert await _sql("select count(*) from prototipo_version_nodo where version_id = :v and tipo = 'concepto'", v=p["version_id"]) == [(0,)]
+    # El original no cambia.
+    assert await _sql("select cantidad from prototipo_nodo where prototipo_id = :p and tipo = 'concepto'", p=prototipos_base["p1"]) == [(250,)]
+
+
+async def test_una_version_nueva_no_cambia_aunque_falte_la_aceptacion(escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient) -> None:
+    obra = (await _crear(control, escenario, prototipos_base["p1"], clave="DIS-VA", destino="version")).json()["obra_id"]
+    actividad = (await control.get(f"{API}/obras/{obra}/actividades")).json()[0]["id"]
+    await _medir(control, obra, actividad, 180.0)
+    await _autorizar_todo(control, obra)
+    await _sql("delete from parte_aceptacion where obra_id = :o returning 1", o=obra)
+
+    p = (await control.post(f"{API}/obras/{obra}/diseno/publicar", json={})).json()
+    # La versión nueva sigue tomando la cantidad de la partida del prototipo de origen (no se quita ninguna partida).
+    assert (p["destino"], p["etiqueta"], p["partidas_con_otra_cantidad"], p["nodos_nuevos"]) == ("version", "1.1", 1, 0)
+    assert await _sql("select cantidad from prototipo_nodo where prototipo_id = :p and tipo = 'concepto'", p=prototipos_base["p1"]) == [(180,)]
+
+
 async def test_publicar_una_version_nueva_deja_intacta_la_anterior_y_a_las_casas_en_ella(
     escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
 ) -> None:

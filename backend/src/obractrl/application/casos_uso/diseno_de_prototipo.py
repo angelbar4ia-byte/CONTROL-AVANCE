@@ -6,7 +6,7 @@
 2. **Ver** (`ConsultarDisenoDePrototipo`): a dónde va, cuántas partes faltan por autorizar, qué se sustituyó, qué sube y baja, y lo que NO cuenta por ambiguo (las tomas ambiguas
    avisan, no se escriben).
 3. **Publicar** (`PublicarDisenoDePrototipo`): **solo cuando todas las partes están autorizadas** por Control de obra. La cantidad de cada partida es la aceptada
-   (`aportes.cantidades_a_publicar`, única regla de qué cantidad se publica); la base copia árbol, presupuesto base, espacios y cotas al prototipo destino y publica su versión
+   (`aportes.cantidades_a_publicar`, única regla de qué cantidad se publica; `aportes.partidas_aceptadas`, qué partidas pasan a un prototipo NUEVO: solo lo aceptado, migración 0195); la base copia árbol, presupuesto base, espacios y cotas al prototipo destino y publica su versión
    (`app.diseno_publicar`). Una versión nueva deja intactas las anteriores y a las casas que las tomaron.
 
 Solo Control de obra crea y publica; todos los roles que ven la obra leen.
@@ -30,7 +30,10 @@ from obractrl.application.puertos.repositorios import (
     RepositorioObras,
     UnidadDeTrabajo,
 )
-from obractrl.domain.cuantificacion.aportes import cantidades_a_publicar
+from obractrl.domain.cuantificacion.aportes import (
+    cantidades_a_publicar,
+    partidas_aceptadas,
+)
 from obractrl.domain.cuantificacion.diseno_de_prototipo import (
     ErrorDeDiseno,
     exigir_que_disena,
@@ -256,9 +259,11 @@ class PublicarDisenoDePrototipo:
                 + ("…" if len(pendientes) > 5 else "")
                 + ")."
             )
+        renglones = await self._diseno.renglones(obra_id)
+        aceptadas = partidas_aceptadas(renglones)
         cantidades = [
-            {"nodo": str(nodo), "cantidad": str(cantidad), "modo": modo}
-            for nodo, (cantidad, modo) in cantidades_a_publicar(await self._diseno.renglones(obra_id)).items()
+            {"nodo": str(nodo), "cantidad": str(cantidad), "modo": modo, "aceptada": nodo in aceptadas}
+            for nodo, (cantidad, modo) in cantidades_a_publicar(renglones).items()
         ]
         async with self._uow:
             publicado = await self._diseno.publicar(obra_id, limpia, cantidades)

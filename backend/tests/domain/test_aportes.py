@@ -167,3 +167,21 @@ def test_lo_que_se_publica_de_una_partida_es_lo_aceptado_de_sus_actividades_y_su
     ]
     assert cantidades_a_publicar(filas) == {a: (D("15.0"), "medida"), b: (D("7"), "heredada"), c: (D(0), "capturada")}
     assert cantidades_a_publicar([]) == {}
+
+
+def test_solo_lo_aceptado_pasa_a_un_prototipo_nuevo() -> None:
+    from obractrl.domain.cuantificacion.aportes import partidas_aceptadas
+
+    a, b, c, d = uuid4(), uuid4(), uuid4(), uuid4()
+    filas = [
+        {"prototipo_nodo_id": a, "aceptada": True},
+        {"prototipo_nodo_id": a, "aceptada": True},
+        {"prototipo_nodo_id": b, "aceptada": False},
+        # una partida con una actividad aceptada y otra en una parte sin aceptar no está aceptada
+        {"prototipo_nodo_id": c, "aceptada": True},
+        {"prototipo_nodo_id": c, "aceptada": False},
+        {"prototipo_nodo_id": None, "aceptada": True},
+        {"prototipo_nodo_id": d},
+    ]
+    assert partidas_aceptadas(filas) == {a}
+    assert partidas_aceptadas([]) == set()
