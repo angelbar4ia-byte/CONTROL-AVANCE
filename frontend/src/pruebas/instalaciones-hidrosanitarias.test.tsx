@@ -1,5 +1,5 @@
 /**
- * La instalación hidrosanitaria (SAL-HID, SAL-SAN, REC-HID, REC-SAN): la tarjeta de la biblioteca, el panel de la zona y el asignación de un trazo de un punto y de una línea solo pintan lo que
+ * La instalación hidrosanitaria (SAL-HID, SAL-SAN, REC-HID, REC-SAN): la tarjeta de la biblioteca, el panel de la losa y el asignación de un trazo de un punto y de una línea solo pintan lo que
  * responde el servidor. Salida por aparato con los conceptos del catálogo; el recorrido solo cuenta el exceso y muestra la resta; Control de obra edita y los demás roles solo leen.
  */
 
@@ -374,7 +374,7 @@ describe('InstalacionesHidrosanitariasDeLaZona', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Instalación hidrosanitaria de Cimentación' }));
     m.calculo.current = CALCULO_ZONA({ instalaciones: [], por_espacio: [], totales: { salidas: 0, recorridos: 0, medido_m: 0, resta_m: 0, exceso_m: 0, conceptos: [] } });
     fireEvent.click(screen.getByRole('button', { name: 'Instalación hidrosanitaria de Cimentación' }));
-    expect(screen.getByText(/La zona no tiene salidas ni recorridos/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene salidas ni recorridos/)).toBeInTheDocument();
   });
 });
 

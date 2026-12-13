@@ -6,7 +6,7 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  *
  *  1. La biblioteca trae Instalación hidráulica e Instalación sanitaria; la tarjeta de la salida calcula con el aparato, la ranura y el mueble; la del recorrido muestra la resta del tubo de
  *     las salidas y el exceso (baño tipo: WC 1 m + lavamanos 2 m + regadera 3 m de CPVC; 10 m medidos − 6 m = 4 ml). Costos propone los conceptos nuevos (EJ-870…) y no puede autorizarlos.
- *  2. En la zona: tres salidas y un recorrido de 10 m conectado a ellas dan 4 ml de exceso; se cambia el diámetro y la subida a Planta Alta, se desconecta una salida (su tubo vuelve al
+ *  2. En la losa: tres salidas y un recorrido de 10 m conectado a ellas dan 4 ml de exceso; se cambia el diámetro y la subida a Planta Alta, se desconecta una salida (su tubo vuelve al
  *     exceso), se asigna a un espacio (el concepto propuesto no cuenta en ninguna partida) y se quita. Un punto o una línea mide una sola instalación y una salida alimenta un solo recorrido.
  *  3. Costos lee la instalación sin poder editarla.
  *
@@ -112,7 +112,7 @@ test.describe('Cuantificador · instalación hidrosanitaria', () => {
     await expect(recorrido2.getByText('H2')).toBeVisible();
   });
 
-  test('Control de obra: la zona suma el exceso del recorrido, cambia diámetro y subida, desconecta una salida, no repite trazo ni conexión, se asigna a un espacio y se quita', async ({ page, request }) => {
+  test('Control de obra: la losa suma el exceso del recorrido, cambia diámetro y subida, desconecta una salida, no repite trazo ni conexión, se asigna a un espacio y se quita', async ({ page, request }) => {
     const { obra, actividad, plano, zona, nombre, linea, otra, url, salidas } = await prepararInstalacion(request, 'HD');
     const rec = await llamarApi<{ id: string }>(request, 'control', 'POST', url, { elemento_clave: 'REC-HID', trazo_id: linea, diametro: '1/2', salidas_conectadas: salidas });
     const lista = async () => llamarApi<Instalacion[]>(request, 'control', 'GET', url);

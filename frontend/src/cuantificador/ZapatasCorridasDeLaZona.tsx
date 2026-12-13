@@ -3,7 +3,7 @@
  * desplante** (cotas, relativas al piso terminado de PB = 0).
  *
  * - La longitud sale de la línea del plano y de la escala del plano (medición derivada). El desplante (el fondo de la zapata) se teclea o sale de un punto de nivel exterior del plano (si
- *   el punto cambia, la zapata cambia), igual que el cimiento; el terreno arranca en el piso de la zona salvo que se teclee. Concreto, acero y cimbra salen por geometría y la
+ *   el punto cambia, la zapata cambia), igual que el cimiento; el terreno arranca en el piso de la losa salvo que se teclee. Concreto, acero y cimbra salen por geometría y la
  *   **excavación y el relleno de la zanja van incluidos en el elemento** (sin concepto aparte).
  * - Se paga con UN concepto nuevo propuesto (EJ-860, por metro): hasta que Control de obra lo autorice y esté en el catálogo se informa pero no se escribe en ninguna partida. Cada zapata
  *   dice en qué **espacio** está (0143) y su concepto en qué **partida** del árbol se mide o por qué no cuenta; la suma de los espacios es el total (sin doble conteo). Una línea mide un
@@ -41,7 +41,7 @@ const NOMBRE_DEL_ORIGEN_DE_COTA: Record<string, string> = {
   explicita: 'tecleada',
   punto_de_nivel: 'de un punto de nivel exterior',
   sin_cota: 'sin cota',
-  piso_de_la_zona: 'del piso de la zona',
+  piso_de_la_zona: 'del piso de la losa',
 };
 
 export function refrescarZapatasCorridas() {
@@ -101,10 +101,10 @@ function CuerpoDeLasZapatas({ zona, puntos = [], puedeEditar, puedeProponer = fa
       {consulta.isLoading && <p className="text-mute text-xs">Calculando las zapatas corridas…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular las zapatas corridas de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular las zapatas corridas de la losa.')}
         </p>
       )}
-      {c && c.zapatas.length === 0 && <p className="text-mute text-xs">La zona no tiene zapatas corridas. Elige una línea del plano y úsala como zapata corrida con su cota de desplante.</p>}
+      {c && c.zapatas.length === 0 && <p className="text-mute text-xs">La losa no tiene zapatas corridas. Elige una línea del plano y úsala como zapata corrida con su cota de desplante.</p>}
       {c?.advertencias.map((a) => (
         <p key={a} className="text-xs" role="alert">
           {a}
@@ -182,7 +182,7 @@ function FilaDeLaZapata({
   const quitar = useQuitarZapataCorridaApiV1ZapatasCorridasDeZonaZapataIdDelete<ErrorApi>();
   const r = e.calculo;
   const p = r?.parametros;
-  // Lo que está vacío sale del punto de nivel o de la zona: solo se manda lo que se tecleó.
+  // Lo que está vacío sale del punto de nivel o de la losa: solo se manda lo que se tecleó.
   const [desplante, setDesplante] = useState(e.origen_de_cotas.desplante === 'explicita' && r ? String(r.cotas.desplante_m) : '');
   const [terreno, setTerreno] = useState(e.origen_de_cotas.terreno === 'explicita' && r ? String(r.cotas.terreno_m) : '');
   const [punto, setPunto] = useState(e.punto_nivel_id ?? '');
@@ -244,7 +244,7 @@ function FilaDeLaZapata({
     try {
       await quitar.mutateAsync({ zapataId: e.id });
       refrescarZapatasCorridas();
-      onCambio(`Zapata corrida ${numero} quitada de la zona.`);
+      onCambio(`Zapata corrida ${numero} quitada de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar la zapata corrida.'));
     }
@@ -303,7 +303,7 @@ function FilaDeLaZapata({
             ))}
           </select>
         </label>
-        {campo('Cota del terreno (m)', terreno, setTerreno, 'Cota del terreno de la zapata corrida', { placeholder: 'el piso de la zona' })}
+        {campo('Cota del terreno (m)', terreno, setTerreno, 'Cota del terreno de la zapata corrida', { placeholder: 'el piso de la losa' })}
         {campo('Ancho (cm)', ancho, setAncho, 'Ancho de la zapata corrida')}
         {campo('Peralte (cm)', peralte, setPeralte, 'Peralte de la zapata corrida')}
         {campo('Holgura de la zanja (cm)', holgura, setHolgura, 'Holgura de la zanja de la zapata corrida')}

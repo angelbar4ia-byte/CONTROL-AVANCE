@@ -151,7 +151,7 @@ test.describe('Cuantificador · polígono de un descanso desde el visor', () => 
 
     await escalera.getByRole('button', { name: 'Agregar un descanso a la escalera 1' }).click();
     const elegir = escalera.getByLabel('Polígono del plano del descanso 1 de la escalera 1');
-    // Solo el polígono libre: el que es losa de la zona no se ofrece (contaría su área dos veces).
+    // Solo el polígono libre: el que es losa de la losa no se ofrece (contaría su área dos veces).
     await expect(elegir.locator('option')).toHaveCount(2); // «Elegir un polígono…» + el libre
     await elegir.selectOption({ index: 1 });
     await expect(escalera.getByText('área de un polígono del plano')).toBeVisible();

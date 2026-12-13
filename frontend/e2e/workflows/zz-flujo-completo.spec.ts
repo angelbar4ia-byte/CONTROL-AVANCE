@@ -80,7 +80,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
   test('zonas de losa, muro por tramos y por cara, y fachada por bandas', async ({ page, browser, request }) => {
     const { obra, actividad, nuevoPlano, cantidad } = await nuevaObra(request, 'FZ');
     const { plano, trazo, trazos } = await nuevoPlano('PB con desniveles');
-    await darNivelAlPlano(request, plano.id); // la zona es subdivisión del nivel (fase 1.2): la hoja necesita el suyo antes de abrir el panel
+    await darNivelAlPlano(request, plano.id); // la losa es subdivisión del nivel (fase 1.2): la hoja necesita el suyo antes de abrir el panel
 
     await page.setViewportSize({ width: 1280, height: 1000 });
     await entrarComo(page, 'control');
@@ -178,7 +178,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
       await llamarApi(request, 'control', 'POST', `/trazos/${fachadaA.trazo_id}/vanos`, { clave, tipo: 'castillo', ancho_m: '0.15', alto_m: '3', posicion_m: posicion });
     }
     const fachada = await llamarApi<Fachada>(request, 'control', 'GET', `/planos/${dos.plano.id}/fachada-por-bandas`);
-    expect(netos(fachada)).toEqual({ baja: 18 + 15, media: 7.2 + 6, resto: 1.5 }); // 3.00 + 4.20 de la zona, y la fachada A por su altura real
+    expect(netos(fachada)).toEqual({ baja: 18 + 15, media: 7.2 + 6, resto: 1.5 }); // 3.00 + 4.20 de la losa, y la fachada A por su altura real
     expect(Number(fachada.vanos_m2)).toBe(0);
 
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${dos.plano.id}`);

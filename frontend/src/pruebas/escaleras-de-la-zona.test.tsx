@@ -1,5 +1,5 @@
 /**
- * Las escaleras de la zona de losa en el panel de zonas (Fase 4a): solo se pinta lo que responde el servidor; Control de obra agrega, cambia (cotas, parámetros y
+ * Las escaleras de la losa en el panel de zonas (Fase 4a): solo se pinta lo que responde el servidor; Control de obra agrega, cambia (cotas, parámetros y
  * espacio) y quita escaleras; los demás roles solo leen y Costos propone el concepto del descanso. Cada concepto dice en qué partida se mide.
  */
 
@@ -136,7 +136,7 @@ describe('EscalerasDeLaZona', () => {
     expect(screen.getByTestId('escaleras-resumen')).toHaveTextContent('EST-01510 18.00 pza');
     const resumen = screen.getByTestId('escalera-de-la-zona-resumen');
     expect(resumen).toHaveTextContent('Desnivel 3.120 m');
-    expect(resumen).toHaveTextContent('arranque del piso de la zona, llegada de la cara alta de la losa');
+    expect(resumen).toHaveTextContent('arranque del piso de la losa, llegada de la cara alta de la losa');
     expect(resumen).toHaveTextContent('18.00 pza de EST-01510');
   });
 
@@ -159,7 +159,7 @@ describe('EscalerasDeLaZona', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Agregar la escalera' }));
     await waitFor(() => expect(m.agregar).toHaveBeenCalledWith({ zonaId: 'z1', data: {} }));
     await waitFor(() => expect(onCambio).toHaveBeenCalled());
-    fireEvent.change(screen.getByLabelText('Zona de llegada de la escalera', { selector: 'select[aria-label="Zona de llegada de la escalera"]' }), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa de llegada de la escalera', { selector: 'select[aria-label="Losa de llegada de la escalera"]' }), { target: { value: 'z2' } });
     fireEvent.change(screen.getByLabelText('Espacio de la escalera nueva'), { target: { value: 'esp2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Agregar la escalera' }));
     await waitFor(() => expect(m.agregar).toHaveBeenLastCalledWith({ zonaId: 'z1', data: { zona_llegada_id: 'z2', espacio_id: 'esp2' } }));
@@ -167,7 +167,7 @@ describe('EscalerasDeLaZona', () => {
 
   it('guarda lo tecleado (las cotas y los peldaños vacíos salen de las zonas), asigna el espacio con todos los parámetros y quita la escalera', async () => {
     pintar('control_obra', true);
-    fireEvent.change(screen.getByLabelText('Zona de llegada de la escalera 1'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa de llegada de la escalera 1'), { target: { value: 'z2' } });
     fireEvent.change(screen.getByLabelText('Ancho de la escalera 1'), { target: { value: '2.4' } });
     fireEvent.change(screen.getByLabelText('Rampas de la escalera 1'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Largo del descanso de la escalera 1'), { target: { value: '1.5' } });
@@ -184,13 +184,13 @@ describe('EscalerasDeLaZona', () => {
     await waitFor(() => expect(m.quitar).toHaveBeenCalledWith({ escaleraId: 'e1' }));
   });
 
-  it('una cota tecleada y la zona de llegada no se mandan juntas', () => {
+  it('una cota tecleada y la losa de llegada no se mandan juntas', () => {
     pintar('control_obra', true);
     expect(screen.getByLabelText('Cota de llegada de la escalera 1')).not.toBeDisabled();
     fireEvent.change(screen.getByLabelText('Cota de llegada de la escalera 1'), { target: { value: '3.6' } });
-    expect(screen.getByLabelText('Zona de llegada de la escalera 1')).toBeDisabled();
+    expect(screen.getByLabelText('Losa de llegada de la escalera 1')).toBeDisabled();
     fireEvent.change(screen.getByLabelText('Cota de llegada de la escalera 1'), { target: { value: '' } });
-    fireEvent.change(screen.getByLabelText('Zona de llegada de la escalera 1'), { target: { value: 'z2' } });
+    fireEvent.change(screen.getByLabelText('Losa de llegada de la escalera 1'), { target: { value: 'z2' } });
     expect(screen.getByLabelText('Cota de llegada de la escalera 1')).toBeDisabled();
   });
 
@@ -209,7 +209,7 @@ describe('EscalerasDeLaZona', () => {
     });
     pintar('control_obra', true);
     expect(screen.getByTestId('escalera-error')).toHaveTextContent('la escalera sube');
-    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2); // el motivo de la escalera y el aviso de la zona
+    expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2); // el motivo de la escalera y el aviso de la losa
     fireEvent.click(screen.getByRole('button', { name: 'Quitar la escalera 1' }));
     await waitFor(() => expect(m.quitar).toHaveBeenCalledWith({ escaleraId: 'e1' }));
   });
@@ -232,7 +232,7 @@ describe('EscalerasDeLaZona', () => {
 
   it('quien no es Control de obra solo lee: no hay formulario ni botones de edición', () => {
     pintar('costos', false);
-    expect(screen.queryByRole('group', { name: 'Agregar una escalera a la zona' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Agregar una escalera a la losa' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Quitar la escalera 1' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Ancho de la escalera 1')).toBeDisabled();
     expect(screen.getByLabelText('Espacio de la escalera 1')).toBeDisabled();
@@ -265,7 +265,7 @@ describe('EscalerasDeLaZona', () => {
   it('una zona sin escaleras lo dice', () => {
     m.calculo.current = CALCULO({ escaleras: [], por_espacio: [], totales: { peldanos: 0, escalones_de_catalogo: 0, area_de_descanso_m2: 0, conceptos: [] } });
     pintar('control_obra', true);
-    expect(screen.getByText(/La zona no tiene escaleras/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene escaleras/)).toBeInTheDocument();
   });
 
   describe('descansos y escalones de abanico (Fase 4d)', () => {

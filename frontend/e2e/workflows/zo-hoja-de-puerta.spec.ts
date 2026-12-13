@@ -42,7 +42,7 @@ test.describe('Cuantificador · hoja de la puerta', () => {
 
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad!.id}`);
-    // La zona de la puerta existe antes de que el visor encuadre el plano: al principio mide 0.5 px de ancho y en otro
+    // La losa de la puerta existe antes de que el visor encuadre el plano: al principio mide 0.5 px de ancho y en otro
     // sitio (con la máquina cargada el clic caía ahí y el detalle no abría). Se espera a que tenga su tamaño y su lugar
     // finales, y el clic de Playwright vuelve a medir justo antes de pulsar.
     const zona = page.locator('[data-vano-id] .visor__vano-zona').first();
@@ -100,7 +100,7 @@ test.describe('Cuantificador · hoja de la puerta', () => {
     };
 
     // --- 1. Seleccionar la puerta y pulsar Supr ---------------------------------------------------------------------
-    // El plano y los vanos cargan aparte: se espera la zona de la puerta y, si el clic cayó antes de que la pantalla
+    // El plano y los vanos cargan aparte: se espera la losa de la puerta y, si el clic cayó antes de que la pantalla
     // estuviera lista, se repite hasta que el detalle abre.
     await expect(page.locator('[data-vano-id] .visor__vano-zona').first()).toBeVisible();
     await expect(async () => {

@@ -233,7 +233,7 @@ export async function llamarApi<T = unknown>(
 const obraDelPlano = new Map<string, string>();
 
 /**
- * Fase 1.2: la zona de losa es una subdivisión del nivel y no se crea en una hoja sin nivel. Los planos que arman los specs nacen en la planta baja de su obra
+ * Fase 1.2: la losa es una subdivisión del nivel y no se crea en una hoja sin nivel. Los planos que arman los specs nacen en la planta baja de su obra
  * (cota 0, sin entrepiso ni espesor: el nivel no aporta altura y cada zona trae la suya), así sus cantidades siguen siendo las de siempre. Si la obra ya tiene
  * su planta baja no se toca. Para probar «hoja sin nivel», `crearPlanoSinEscala` o quitar el nivel de la hoja.
  */

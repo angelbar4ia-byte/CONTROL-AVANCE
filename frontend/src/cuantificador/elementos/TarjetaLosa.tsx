@@ -180,14 +180,14 @@ export function TarjetaLosa({ clave, rol, obraId = '' }: Props) {
             <input className="input" inputMode="decimal" aria-label="Capa de compresión en centímetros" value={capa} onChange={(e) => setCapa(e.target.value)} />
           </label>
         )}
-        <label className="mct__campo" title="Un área por polígono de losa, separadas por coma. Una subzona con espesor propio se captura en la zona del plano.">
+        <label className="mct__campo" title="Un área por polígono de losa, separadas por coma. Una subzona con espesor propio se captura en la losa del plano.">
           <span>Áreas de los polígonos de losa (m²)</span>
           <input className="input" aria-label="Áreas de los polígonos de losa en metros cuadrados" value={areas} onChange={(e) => setAreas(e.target.value)} />
         </label>
       </section>
 
-      <section className="mct__bloque" aria-label="Elementos de la zona" data-elementos-de-la-losa>
-        <h3>Elementos de la zona</h3>
+      <section className="mct__bloque" aria-label="Elementos de la losa" data-elementos-de-la-losa>
+        <h3>Elementos de la losa</h3>
         <p className="text-mute text-xs">
           Trabes, contratrabes y nervaduras de la biblioteca. Con pago «en la losa» (lo que hace el catálogo) la losa paga su concreto y su cimbra por m²; con
           pago «propio» los paga su concepto de colado y cimbra por ml. Su acero lo paga siempre su auxiliar del catálogo.
@@ -232,7 +232,7 @@ export function TarjetaLosa({ clave, rol, obraId = '' }: Props) {
       {calculo && (
         <>
           <section className="mct__bloque" aria-label="Resumen de la losa" data-resumen-de-la-losa>
-            <h3>Resumen de la zona</h3>
+            <h3>Resumen de la losa</h3>
             <p className="text-sm" data-testid="losa-area">
               Área {num(calculo.area_m2)} m² en {calculo.losas.length} {calculo.losas.length === 1 ? 'polígono' : 'polígonos'}
             </p>
@@ -248,7 +248,7 @@ export function TarjetaLosa({ clave, rol, obraId = '' }: Props) {
                 Parrilla del catálogo <span className="mono">{calculo.parrilla.clave}</span>: {calculo.parrilla.insumos.map((i) => `${num(i.total ?? 0, 2)} ${unidadVisible(i.unidad)} de ${i.clave}`).join(' · ')}
               </p>
             )}
-            <table className="mct__tabla" aria-label="Totales de la zona">
+            <table className="mct__tabla" aria-label="Totales de la losa">
               <tbody>
                 <tr>
                   <td>Metros de elementos</td>

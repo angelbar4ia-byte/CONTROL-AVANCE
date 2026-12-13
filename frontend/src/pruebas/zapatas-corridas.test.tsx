@@ -1,5 +1,5 @@
 /**
- * La zapata corrida (ZAP-CORRIDA): la tarjeta de la biblioteca y el panel de la zona solo pintan lo que responde el servidor. Un concepto nuevo propuesto (EJ-860, por metro) con la
+ * La zapata corrida (ZAP-CORRIDA): la tarjeta de la biblioteca y el panel de la losa solo pintan lo que responde el servidor. Un concepto nuevo propuesto (EJ-860, por metro) con la
  * excavación y el relleno incluidos; Control de obra edita (sección, cotas, zanja, acero, espacio) y los demás roles solo leen.
  */
 
@@ -190,7 +190,7 @@ describe('ZapatasCorridasDeLaZona', () => {
     expect(screen.queryByTestId('cuerpo-de-las-zapatas-corridas')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Zapatas corridas de Cimentación' }));
     const resumen = screen.getByTestId('zapata-corrida-de-la-zona-resumen');
-    expect(resumen).toHaveTextContent('Desplante -0.80 m (tecleada) · terreno 0.00 m (del piso de la zona)');
+    expect(resumen).toHaveTextContent('Desplante -0.80 m (tecleada) · terreno 0.00 m (del piso de la losa)');
     expect(resumen).toHaveTextContent('zanja de 80 cm por 0.80 m · sección 60 × 20 cm');
     expect(resumen).toHaveTextContent('1.200 m³ de concreto · 6.400 m³ de excavación · 5.200 m³ de relleno');
     expect(screen.getByTestId('zapatas-corridas-resumen')).toHaveTextContent('EJ-860 10.00 m');
@@ -273,6 +273,6 @@ describe('ZapatasCorridasDeLaZona', () => {
   it('una zona sin zapatas corridas lo dice', () => {
     m.calculo.current = CALCULO_ZONA({ zapatas: [], por_espacio: [], totales: { longitud_m: 0, concreto_m3: 0, excavacion_m3: 0, relleno_m3: 0, cimbra_m2: 0, conceptos: [] } });
     pintar(true);
-    expect(screen.getByText(/La zona no tiene zapatas corridas/)).toBeInTheDocument();
+    expect(screen.getByText(/La losa no tiene zapatas corridas/)).toBeInTheDocument();
   });
 });

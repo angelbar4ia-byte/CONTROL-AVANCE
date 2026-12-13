@@ -1,7 +1,7 @@
 /**
  * Las escaleras de una zona de losa (Fase 4a), dentro del panel de zonas de la pestaña Trazos: la escalera sale de la **diferencia de cotas** de las zonas.
  *
- * - Cada escalera arranca en el piso de esta zona y llega al piso de otra zona (o a la cara alta de la losa de esta); se pueden teclear las dos cotas. Los
+ * - Cada escalera arranca en el piso de esta losa y llega al piso de otra zona (o a la cara alta de la losa de esta); se pueden teclear las dos cotas. Los
  *   peldaños salen del desnivel y de la contrahuella máxima. Si una zona cambia de cota, la escalera se recalcula sola.
  * - El escalón se paga con el concepto que ya existe en el catálogo (EST-01510, un escalón de 1.20 m); el descanso entre rampas, con el concepto nuevo propuesto
  *   EJ-820 (clave provisional, sin precio). Solo Control de obra edita; los demás roles leen.
@@ -51,8 +51,8 @@ const MARCA: Record<string, { texto: string; clase: string }> = {
 };
 const NOMBRE_DEL_ORIGEN_DE_COTA: Record<string, string> = {
   explicita: 'tecleada',
-  zona: 'del piso de la zona',
-  zona_de_llegada: 'del piso de la zona de llegada',
+  zona: 'del piso de la losa',
+  zona_de_llegada: 'del piso de la losa de llegada',
   losa_de_la_zona: 'de la cara alta de la losa',
 };
 
@@ -71,7 +71,7 @@ function opcional(texto: string, minimo = 0): number | undefined | null {
   return Number.isFinite(n) && n >= minimo ? n : null;
 }
 
-/** Una cota (puede ser negativa): vacío = la de la zona. */
+/** Una cota (puede ser negativa): vacío = la de la losa. */
 function cotaOpcional(texto: string): number | undefined | null {
   if (texto.trim() === '') return undefined;
   const n = Number(texto.trim().replace(',', '.'));
@@ -122,7 +122,7 @@ function CuerpoDeLasEscaleras({ zona, zonas = [], puedeEditar, rol, espacios = [
       const datos: EscaleraDeLaZonaPeticion = { ...(llegada ? { zona_llegada_id: llegada } : {}), ...(espacio ? { espacio_id: espacio } : {}) };
       await agregar.mutateAsync({ zonaId: zona.id, data: datos });
       refrescar();
-      onCambio('Escalera agregada a la zona.');
+      onCambio('Escalera agregada a la losa.');
     } catch (err) {
       onError(mensaje(err, 'No se pudo agregar la escalera.'));
     }
@@ -144,10 +144,10 @@ function CuerpoDeLasEscaleras({ zona, zonas = [], puedeEditar, rol, espacios = [
       {consulta.isLoading && <p className="text-mute text-xs">Calculando las escaleras…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular las escaleras de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular las escaleras de la losa.')}
         </p>
       )}
-      {c && c.escaleras.length === 0 && <p className="text-mute text-xs">La zona no tiene escaleras. Agrega una: sube de la cota del piso de la zona a la de llegada.</p>}
+      {c && c.escaleras.length === 0 && <p className="text-mute text-xs">La losa no tiene escaleras. Agrega una: sube de la cota del piso de la losa a la de llegada.</p>}
       {c?.advertencias.map((a) => (
         <p key={a} className="text-xs" role="alert">
           {a}
@@ -207,11 +207,11 @@ function CuerpoDeLasEscaleras({ zona, zonas = [], puedeEditar, rol, espacios = [
         </button>
       )}
       {puedeEditar && (
-        <div className="zonas-losa__form" role="group" aria-label="Agregar una escalera a la zona">
+        <div className="zonas-losa__form" role="group" aria-label="Agregar una escalera a la losa">
           <label className="mct__campo">
             Llega a
-            <select className="input" aria-label="Zona de llegada de la escalera" value={llegada} onChange={(e) => setLlegada(e.target.value)}>
-              <option value="">La cara alta de la losa de esta zona</option>
+            <select className="input" aria-label="Losa de llegada de la escalera" value={llegada} onChange={(e) => setLlegada(e.target.value)}>
+              <option value="">La cara alta de la losa de esta losa</option>
               {otras.map((z) => (
                 <option key={z.id} value={z.id}>
                   Piso de {z.nombre} ({num(Number(z.cota_piso_m), 2)} m)
@@ -307,7 +307,7 @@ function FilaDeLaEscalera({
     try {
       await quitar.mutateAsync({ escaleraId: e.id });
       refrescar();
-      onCambio(`Escalera ${numero} quitada de la zona.`);
+      onCambio(`Escalera ${numero} quitada de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar la escalera.'));
     }
@@ -343,7 +343,7 @@ function FilaDeLaEscalera({
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <label className="mct__campo">
           Llega a
-          <select className="input" aria-label={`Zona de llegada de la escalera ${numero}`} disabled={!puedeEditar || cotaLlegada.trim() !== ''} value={zonaLlegada} onChange={(x) => setZonaLlegada(x.target.value)}>
+          <select className="input" aria-label={`Losa de llegada de la escalera ${numero}`} disabled={!puedeEditar || cotaLlegada.trim() !== ''} value={zonaLlegada} onChange={(x) => setZonaLlegada(x.target.value)}>
             <option value="">La cara alta de la losa de {zona.nombre}</option>
             {otras.map((z) => (
               <option key={z.id} value={z.id}>
@@ -354,11 +354,11 @@ function FilaDeLaEscalera({
         </label>
         <label className="mct__campo">
           Cota de arranque (m)
-          <input className="input" inputMode="decimal" aria-label={`Cota de arranque de la escalera ${numero}`} disabled={!puedeEditar} placeholder="la de la zona" value={arranque} onChange={(x) => setArranque(x.target.value)} />
+          <input className="input" inputMode="decimal" aria-label={`Cota de arranque de la escalera ${numero}`} disabled={!puedeEditar} placeholder="la de la losa" value={arranque} onChange={(x) => setArranque(x.target.value)} />
         </label>
         <label className="mct__campo">
           Cota de llegada (m)
-          <input className="input" inputMode="decimal" aria-label={`Cota de llegada de la escalera ${numero}`} disabled={!puedeEditar || zonaLlegada !== ''} placeholder="la de la zona" value={cotaLlegada} onChange={(x) => setCotaLlegada(x.target.value)} />
+          <input className="input" inputMode="decimal" aria-label={`Cota de llegada de la escalera ${numero}`} disabled={!puedeEditar || zonaLlegada !== ''} placeholder="la de la losa" value={cotaLlegada} onChange={(x) => setCotaLlegada(x.target.value)} />
         </label>
         <label className="mct__campo">
           Peldaños

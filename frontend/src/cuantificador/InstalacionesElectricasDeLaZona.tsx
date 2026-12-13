@@ -99,11 +99,11 @@ function CuerpoDeLasInstalacionesElectricas({ zona, puedeEditar, puedeProponer =
       {consulta.isLoading && <p className="text-mute text-xs">Calculando la instalación eléctrica…</p>}
       {consulta.isError && (
         <p className="text-xs" role="alert">
-          {mensaje(consulta.error, 'No se pudo calcular la instalación eléctrica de la zona.')}
+          {mensaje(consulta.error, 'No se pudo calcular la instalación eléctrica de la losa.')}
         </p>
       )}
       {c && c.instalaciones.length === 0 && (
-        <p className="text-mute text-xs">La zona no tiene salidas ni recorridos. Elige un punto del plano (una salida) o una línea (un recorrido) y úsalos como instalación eléctrica.</p>
+        <p className="text-mute text-xs">La losa no tiene salidas ni recorridos. Elige un punto del plano (una salida) o una línea (un recorrido) y úsalos como instalación eléctrica.</p>
       )}
       {c && c.precedencias.length > 0 && (
         <div role="alert" className="text-xs" data-testid="precedencias-de-muro" aria-label="Precedencia de la instalación eléctrica en muro">
@@ -269,7 +269,7 @@ function FilaDeLaInstalacionElectrica({
     try {
       await quitar.mutateAsync({ instalacionId: e.id });
       refrescarInstalacionesElectricas();
-      onCambio(`${nombre} quitada de la zona.`);
+      onCambio(`${nombre} quitada de la losa.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo quitar la instalación.'));
     }
@@ -416,7 +416,7 @@ function FilaDeLaInstalacionElectrica({
             </label>
             <fieldset className="mct__campo" aria-label={`Salidas que alimenta ${nombre}`}>
               <legend className="text-xs">Salidas que alimenta (su {esCable ? 'cable' : 'ducto'} se resta)</legend>
-              {salidasPosibles.length === 0 && <span className="text-mute text-xs">No hay salidas eléctricas en la zona.</span>}
+              {salidasPosibles.length === 0 && <span className="text-mute text-xs">No hay salidas eléctricas en la losa.</span>}
               {salidasPosibles.map((s) => (
                 <label key={s.id} className="text-xs">
                   <input

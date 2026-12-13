@@ -45,7 +45,7 @@ describe('Zonas cerradas (áreas)', () => {
     expect(regionesCerradas(lineas, { areaMin: 50, areaMax: 10_000 })).toHaveLength(0);
     const cerradas = regionesCerradas(lineas, { cierre: 4, areaMin: 50, areaMax: 10_000 });
     expect(cerradas).toHaveLength(1);
-    // La zona recuperada vuelve a casi todo su interior (la puerta se cuenta dentro del hueco).
+    // La losa recuperada vuelve a casi todo su interior (la puerta se cuenta dentro del hueco).
     expect(cerradas[0]!.pixeles).toBeGreaterThanOrEqual(40 * 30);
   });
 

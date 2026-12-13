@@ -4,7 +4,7 @@ import { entrarComo, expect, llamarApi, test } from '../infraestructura';
  * El relleno como elemento (Fase 3 de las zonas de losa): un elemento SEPARADO de la losa, con su tarjeta en la biblioteca y su sección en el panel de
  * zonas del plano.
  *
- *  1. Control de obra agrega a una zona (dos polígonos: 24 m² de 12 cm y una subzona de 8 m² de 20 cm) un relleno de azotea de toda la zona: el relleno
+ *  1. Control de obra agrega a una zona (dos polígonos: 24 m² de 12 cm y una subzona de 8 m² de 20 cm) un relleno de azotea de toda la losa: el relleno
  *     se adapta a la subzona más gruesa (el cuarto de 12 cm recibe 8 cm más), cambia su espesor mínimo, agrega uno compactado de un solo polígono, no deja
  *     cubrir dos veces lo mismo, lo asigna a un espacio y lo quita. Nada de esto toca la matriz de la losa.
  *  2. Costos lee los rellenos sin poder editarlos y propone el concepto nuevo del compactado (EJ-810, clave provisional, sin precio); Control de obra lo
@@ -53,10 +53,10 @@ async function prepararZona(request: Parameters<typeof llamarApi>[0], prefijo: s
 
 type Relleno = { id: string; elemento_clave: string; trazo_id: string | null; espacio_id: string | null; espesor_m: number };
 
-test.describe('Cuantificador · relleno de la zona de losa', () => {
+test.describe('Cuantificador · relleno de la losa', () => {
   test.setTimeout(240_000);
 
-  test('Control de obra: rellena la zona adaptándose a la subzona, cambia el espesor, cubre un polígono, no cubre dos veces lo mismo y lo asigna a un espacio', async ({ page, request }) => {
+  test('Control de obra: rellena la losa adaptándose a la subzona, cambia el espesor, cubre un polígono, no cubre dos veces lo mismo y lo asigna a un espacio', async ({ page, request }) => {
     const { obra, actividad, plano, zona, nombre, poligonos } = await prepararZona(request, 'RE');
     const rellenos = async () => llamarApi<Relleno[]>(request, 'control', 'GET', `/zonas-de-losa/${zona.id}/rellenos`);
 
@@ -67,9 +67,9 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     const zonaEl = page.getByTestId('zonas-de-losa').getByTestId('zona-de-losa').filter({ hasText: nombre });
     await zonaEl.getByRole('button', { name: `Rellenos de ${nombre}` }).click();
     const panel = zonaEl.getByTestId('rellenos-de-la-zona');
-    await expect(panel.getByText(/La zona no tiene rellenos/)).toBeVisible();
+    await expect(panel.getByText(/La losa no tiene rellenos/)).toBeVisible();
 
-    // Un relleno de azotea de toda la zona: 24 m² con el cuarto de 12 cm (recibe 8 cm más que el mínimo) y la subzona de 20 cm en el mínimo de 9 cm.
+    // Un relleno de azotea de toda la losa: 24 m² con el cuarto de 12 cm (recibe 8 cm más que el mínimo) y la subzona de 20 cm en el mínimo de 9 cm.
     await panel.getByLabel('Elemento del relleno', { exact: true }).selectOption('REL-AZOTEA');
     await panel.getByRole('button', { name: 'Agregar el relleno' }).click();
     const azotea = panel.locator('[data-relleno-de-la-zona="REL-AZOTEA"]');
@@ -105,7 +105,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     await expect(compactado.getByTestId('relleno-de-la-zona-resumen')).toContainText('suelto 1.000 m³');
     await expect.poll(async () => (await rellenos()).length).toBe(2);
 
-    // Un elemento no cubre dos veces lo mismo: otro relleno de azotea sobre un polígono junto al de toda la zona se rechaza y no se guarda.
+    // Un elemento no cubre dos veces lo mismo: otro relleno de azotea sobre un polígono junto al de toda la losa se rechaza y no se guarda.
     await panel.getByLabel('Elemento del relleno', { exact: true }).selectOption('REL-AZOTEA');
     await panel.getByLabel('Lo que cubre el relleno').selectOption({ index: 1 });
     await panel.getByRole('button', { name: 'Agregar el relleno' }).click();
@@ -132,7 +132,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     expect(matriz.conceptos.map((c) => c.concepto.clave)).not.toContain('ALB-03014');
     expect(poligonos).toHaveLength(2);
 
-    // Quitar un relleno lo saca de la zona.
+    // Quitar un relleno lo saca de la losa.
     await azotea2.getByRole('button', { name: 'Quitar el relleno 1' }).click();
     await expect(panel2.locator('[data-relleno-de-la-zona="REL-AZOTEA"]')).toHaveCount(0);
     await expect.poll(async () => (await rellenos()).length).toBe(1);
@@ -153,7 +153,7 @@ test.describe('Cuantificador · relleno de la zona de losa', () => {
     await expect(panel.locator('[data-relleno-de-la-zona]')).toHaveCount(2);
 
     // Costos lee: no agrega, no quita, no cambia parámetros ni espacio.
-    await expect(panel.getByRole('group', { name: 'Agregar un relleno a la zona' })).toHaveCount(0);
+    await expect(panel.getByRole('group', { name: 'Agregar un relleno a la losa' })).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /^Quitar el relleno/ })).toHaveCount(0);
     await expect(panel.getByLabel('Espesor mínimo del relleno 1')).toBeDisabled();
     await expect(panel.getByLabel('Espacio del relleno 2')).toBeDisabled();

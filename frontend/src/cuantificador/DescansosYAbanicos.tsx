@@ -53,7 +53,7 @@ const NOMBRE_DEL_ORIGEN_DEL_DESCANSO: Record<string, string> = {
 };
 
 interface Comun {
-  /** El plano de la zona: de él salen los polígonos que pueden dar el área de un descanso. */
+  /** El plano de la losa: de él salen los polígonos que pueden dar el área de un descanso. */
   readonly planoId?: string;
   /** Las zonas del plano: una losa de ellas no puede ser además un descanso (se contaría dos veces). */
   readonly zonas?: readonly ZonaDeLosa[];

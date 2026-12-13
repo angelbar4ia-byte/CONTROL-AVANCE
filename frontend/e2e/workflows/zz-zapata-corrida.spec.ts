@@ -6,7 +6,7 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  *
  *  1. La biblioteca trae Zapatas › ZAP-CORRIDA y su tarjeta calcula con la sección, las cotas y la holgura que se teclean; el concepto se propone con clave provisional y Costos no
  *     puede autorizarlo.
- *  2. Una zapata de la zona toma su longitud de la línea (10 m) y su zanja de las cotas: desplante −0.80 m y terreno en el piso de la zona (0.00) con 60 × 20 cm son 1.200 m³ de
+ *  2. Una zapata de la losa toma su longitud de la línea (10 m) y su zanja de las cotas: desplante −0.80 m y terreno en el piso de la losa (0.00) con 60 × 20 cm son 1.200 m³ de
  *     concreto, 6.400 m³ de excavación (zanja de 80 cm) y 5.200 m³ de relleno. Se cambia el desplante a un punto de nivel exterior, la sección y la holgura, se asigna a un espacio
  *     (su concepto, aún propuesto, no cuenta en ninguna partida) y se quita. La misma línea no admite además un muro de cimentación (un solo cimiento por línea).
  *  3. Costos lee las zapatas sin poder editarlas.
@@ -110,7 +110,7 @@ test.describe('Cuantificador · zapata corrida', () => {
     const panel = zonaEl.getByTestId('zapatas-corridas-de-la-zona');
     const zapata = panel.locator('[data-zapata-corrida-de-la-zona]').first();
     const resumen = zapata.getByTestId('zapata-corrida-de-la-zona-resumen');
-    await expect(resumen).toContainText('Desplante -0.80 m (tecleada) · terreno 0.00 m (del piso de la zona)');
+    await expect(resumen).toContainText('Desplante -0.80 m (tecleada) · terreno 0.00 m (del piso de la losa)');
     await expect(resumen).toContainText('zanja de 80 cm por 0.80 m · sección 60 × 20 cm');
     await expect(resumen).toContainText('1.200 m³ de concreto · 6.400 m³ de excavación · 5.200 m³ de relleno');
     await expect(panel.getByTestId('zapatas-corridas-resumen')).toContainText('EJ-860 10.00 m');
