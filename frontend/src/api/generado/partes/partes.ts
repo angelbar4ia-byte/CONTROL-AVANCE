@@ -4195,7 +4195,7 @@ export function useCatalogosBaseApiV1CatalogosBaseGet<
 /**
  * Escenario «Nuevo» (D-571): una obra cuyo proyecto es diferente de todos los prototipos.
 Se crea la obra y se forma su catálogo con la estructura y los conceptos del prototipo de 1 o
-de 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto.
+de 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto cuando cada parte se acepta al enviarla.
  * @summary Crear una obra «Nueva» desde el cuantificador, con su catálogo base
  */
 export const crearObraDesdeCatalogoBaseApiV1ObrasDesdeCatalogoBasePost = (

@@ -31195,7 +31195,7 @@
           "partes"
         ],
         "summary": "Crear una obra «Nueva» desde el cuantificador, con su catálogo base",
-        "description": "Escenario «Nuevo» (D-571): una obra cuyo proyecto es diferente de todos los prototipos.\nSe crea la obra y se forma su catálogo con la estructura y los conceptos del prototipo de 1 o\nde 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto.",
+        "description": "Escenario «Nuevo» (D-571): una obra cuyo proyecto es diferente de todos los prototipos.\nSe crea la obra y se forma su catálogo con la estructura y los conceptos del prototipo de 1 o\nde 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto cuando cada parte se acepta al enviarla.",
         "operationId": "crear_obra_desde_catalogo_base_api_v1_obras_desde_catalogo_base_post",
         "security": [
           {
