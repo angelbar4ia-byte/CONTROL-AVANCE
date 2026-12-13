@@ -311,7 +311,7 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
           )}
           <div className="text-mute text-xs">
             {z.losas.length} {z.losas.length === 1 ? 'losa' : 'losas'}
-            {z.losas.some((l) => l.espesor_propio_m != null) && ` · subzonas: ${z.losas.filter((l) => l.espesor_propio_m != null).length}`}
+            {z.losas.some((l) => l.espesor_propio_m != null) && ` · con espesor propio: ${z.losas.filter((l) => l.espesor_propio_m != null).length}`}
           </div>
           {!z.sin_losa && <MatrizDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} onCambio={onCambio} onError={onError} />}
           <RellenosDeLaZona zona={z} puedeEditar={puedeEditar} rol={rol ?? (puedeEditar ? 'control_obra' : null)} espacios={espacios} colocando={colocando} onColocar={onColocar} onCambio={onCambio} onError={onError} />
@@ -579,7 +579,7 @@ function RolDeLosa(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
     <div className="zonas-losa__trazo" data-testid="losa-del-trazo">
       <div className="opciones__titulo">Losa del polígono</div>
       <label className="mct__campo">
-        Zona
+        Losa
         <select className="input" aria-label="Losa del polígono" value={p.losaZonaId ?? ''} disabled={!p.puedeEditar || fijar.isPending} onChange={(e) => void poner(e.target.value || null, null)}>
           <option value="">No es una losa</option>
           {p.zonas.map((z) => (
@@ -591,7 +591,7 @@ function RolDeLosa(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
       </label>
       {zona && (
         <>
-          <label className="mct__campo" title="Subzona: espesor estructural propio dentro de la zona">
+          <label className="mct__campo" title="Espesor estructural propio de este polígono dentro de la losa">
             Espesor propio de esta losa (m)
             <input className="input" aria-label="Espesor propio de la losa" placeholder={`el de la losa: ${zona.espesor_m ?? ''}`} value={espesor} disabled={!p.puedeEditar} onChange={(e) => setEspesor(e.target.value)} />
           </label>
@@ -602,7 +602,7 @@ function RolDeLosa(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
           )}
           <p className="text-mute text-xs">
             Espesor que aplica: {textoDeMetros(p.losaEspesorM ?? zona.espesor_m)}
-            {p.losaEspesorM ? ' (subzona, por razón estructural)' : ' (el de la losa)'}.
+            {p.losaEspesorM ? ' (espesor propio, por razón estructural)' : ' (el de la losa)'}.
           </p>
         </>
       )}
@@ -681,10 +681,10 @@ function ZonaDelMuro(p: TrazoProps) {
       <p className="text-mute text-xs">Lo que sigue es lo que la losa sugiere; no cambia el muro hasta que lo apliques.</p>
       {r.parte_el_muro && (
         <span className="badge badge--warn" data-testid="muro-por-partir">
-          Cruza zonas de distinta altura: cuenta por {r.tramos.length} tramos dentro del mismo trazo (no se parte; los vanos van al tramo donde caen).
+          Cruza losas de distinta altura: cuenta por {r.tramos.length} tramos dentro del mismo trazo (no se parte; los vanos van al tramo donde caen).
         </span>
       )}
-      <table className="table" aria-label="Tramos del muro por zona de losa">
+      <table className="table" aria-label="Tramos del muro por losa">
         <thead>
           <tr>
             <th>Tramo</th>
@@ -780,7 +780,7 @@ function ElementoDeLosaDeLaLinea(p: TrazoProps & { readonly zonas: readonly Zona
       <div className="opciones__titulo">Medir un elemento de losa</div>
       <p className="text-mute text-xs">La longitud de esta línea (con la escala del plano) es la medida del elemento: si la línea cambia, la matriz cambia.</p>
       <label className="mct__campo">
-        Zona
+        Losa
         <select className="input" aria-label="Losa del elemento de losa" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
           {p.zonas.map((z) => (
             <option key={z.id} value={z.id}>
@@ -984,7 +984,7 @@ function CimientoDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa
         La longitud de esta línea (con la escala del plano) es la del muro de cimentación de piedra; su altura es la cota de la corona (el piso de la losa) menos la cota de desplante. Una línea mide un solo cimiento.
       </p>
       <label className="mct__campo">
-        Zona
+        Losa
         <select className="input" aria-label="Losa del cimiento de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
           {p.zonas.map((z) => (
             <option key={z.id} value={z.id}>
@@ -1042,11 +1042,11 @@ function MuroDeConcretoDeLaLinea(p: TrazoProps & { readonly zonas: readonly Zona
     <div className="zonas-losa__trazo" data-testid="muro-de-concreto-de-la-linea">
       <div className="opciones__titulo">Muro de concreto</div>
       <p className="text-mute text-xs">
-        El largo de esta línea (con la escala del plano) y su altura (trazo, zona de losa, plantilla o 3.00 m) miden el muro de concreto armado; los vanos restan. El espesor y la parrilla se editan en el
-        panel de la zona. Una línea mide un solo muro de concreto.
+        El largo de esta línea (con la escala del plano) y su altura (trazo, losa, plantilla o 3.00 m) miden el muro de concreto armado; los vanos restan. El espesor y la parrilla se editan en el
+        panel de la losa. Una línea mide un solo muro de concreto.
       </p>
       <label className="mct__campo">
-        Zona
+        Losa
         <select className="input" aria-label="Losa del muro de concreto de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
           {p.zonas.map((z) => (
             <option key={z.id} value={z.id}>
@@ -1114,7 +1114,7 @@ function ZapataCorridaDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaD
         excavación y el relleno van incluidos. Una línea mide un solo cimiento: o una zapata corrida o un muro de cimentación.
       </p>
       <label className="mct__campo">
-        Zona
+        Losa
         <select className="input" aria-label="Losa de la zapata corrida de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
           {p.zonas.map((z) => (
             <option key={z.id} value={z.id}>
