@@ -8,9 +8,10 @@ import { entrarComo, expect, llamarApi, test } from '../infraestructura';
  *     (cada uno con su plazo base: 28 y 30 semanas). Crear la obra y su presupuesto es un solo acto.
  *  2. El catálogo trae la estructura y los conceptos **sin cantidades**: el árbol del cuantificador
  *     es el del presupuesto —nivel, etapa, concepto— y dice qué falta medir.
- *  3. **Se mide un concepto** y lo medido **es** el presupuesto: sustituye a la cantidad base.
- *  4. Terminada la medición se **envía a presupuesto**, se autoriza, y todo sigue el camino de
- *     siempre (el estado por parte).
+ *  3. **Se mide un concepto**: lo medido es el siguiente presupuesto, pero medir NO lo mueve.
+ *  4. Terminada la medición se **envía a presupuesto**: cada parte se acepta por separado con su
+ *     resumen de diferencias (qué sube, qué baja, cuánto cambia el importe), y al aceptar lo medido
+ *     pasa a la cantidad base. Después todo sigue el camino de siempre (el estado por parte).
  *
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
@@ -54,7 +55,7 @@ test.describe('Escenario nuevo · entrar por el cuantificador', () => {
     expect(actividades).toHaveLength(3);
     expect(actividades.every((a) => Number(a.cant_base) === 0)).toBe(true);
 
-    // --- 3. Se mide un concepto y lo medido es el presupuesto -----------------------------------------
+    // --- 3. Se mide un concepto: el presupuesto no se mueve hasta aceptar -----------------------------------------
     const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Planta baja',
       archivo_url: 'planos/pb.dwg',
@@ -71,14 +72,30 @@ test.describe('Escenario nuevo · entrar por el cuantificador', () => {
     await expect(fila).toContainText('120');
     await expect(fila.getByText('Sin medir')).toHaveCount(0);
     const despues = await llamarApi<{ cant_base: string }[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);
-    expect(despues.map((a) => Number(a.cant_base)).sort((a, b) => b - a)).toEqual([120, 0, 0]);
+    expect(despues.map((a) => Number(a.cant_base))).toEqual([0, 0, 0]); // medir no mueve el presupuesto
+    // Lo medido ya se ve por parte en la pestaña Presupuesto del cuantificador, con lo que cambiaría.
+    const partesDelPresupuesto = control.getByRole('region', { name: 'Partes del presupuesto' });
+    await expect(partesDelPresupuesto).toContainText('1 tiene diferencias por aceptar');
+    await expect(partesDelPresupuesto).toContainText('1 sube');
 
     // --- 4. Se envía a presupuesto y sigue el camino de siempre -----------------------------------------
     await control.goto('/partes');
     await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
     await control.getByRole('button', { name: 'Enviar a presupuesto: todas las que toquen' }).click();
+    const aceptacion = control.getByRole('dialog', { name: 'Aceptar lo medido y enviar a presupuesto' });
+    // La parte medida dice qué sube y cuánto cambia su importe; las demás no traen cambios.
+    const medida = aceptacion.getByRole('region').filter({ hasText: '1 sube' });
+    await expect(medida).toHaveCount(1);
+    await medida.getByRole('button', { name: 'Ver el renglón que cambia' }).click();
+    await expect(medida.getByRole('table')).toContainText('120');
+    await aceptacion.getByRole('textbox', { name: 'Anotación (queda en la bitácora)' }).fill('Primera medición');
+    await aceptacion.getByRole('button', { name: /^Aceptar y enviar/ }).last().click(); // la de «todas», o la única parte
+    await expect(aceptacion.getByRole('status')).toContainText(/se acept/);
+    await aceptacion.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
     await expect(control.getByRole('row').filter({ has: control.getByRole('checkbox') }).first()).toContainText(
       'En presupuesto',
     );
+    const aceptado = await llamarApi<{ cant_base: string }[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);
+    expect(aceptado.map((a) => Number(a.cant_base)).sort((a, b) => b - a)).toEqual([120, 0, 0]);
   });
 });

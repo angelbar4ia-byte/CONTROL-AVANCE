@@ -5,6 +5,7 @@ import type { ComponentProps, Dispatch, SetStateAction } from 'react';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 
 import { ArbolPresupuesto } from '../ArbolPresupuesto';
+import { PartesDelPresupuesto } from './PartesDelPresupuesto';
 import type { MatrizActiva } from './pestanas';
 
 interface Props {
@@ -54,6 +55,7 @@ export function PestanaPresupuesto({
           </button>
         )}
       </div>
+      <PartesDelPresupuesto obraId={obraId} />
       {errorDelEstado ? (
         <div style={{ padding: 8 }}>
           <ErrorBanner mensaje={errorDelEstado.message} />

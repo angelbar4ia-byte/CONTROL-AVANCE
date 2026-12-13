@@ -29,8 +29,8 @@ class RepositorioArbolDeObraSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select o.id, o.clave, o.prototipo_id, o.prototipo_origen_id, p.clave as prototipo_clave, p.nombre as prototipo_nombre,
-                           p.de_una_obra
+                    select o.id, o.clave, o.prototipo_id, o.prototipo_origen_id, o.prototipo_version_id, p.clave as prototipo_clave,
+                           p.nombre as prototipo_nombre, p.de_una_obra
                       from obra o join prototipo p on p.id = o.prototipo_id where o.id = :id
                     """
                 ),
@@ -41,8 +41,14 @@ class RepositorioArbolDeObraSQL:
 
     # --- el clon ---------------------------------------------------------------------------------------------
 
-    async def clonar(self, prototipo_id: UUID, clave: str) -> tuple[UUID, dict[UUID, UUID]]:
-        """Un prototipo de un solo uso con el mismo árbol (cantidades incluidas) y el presupuesto vigente como versión 1."""
+    async def clonar(
+        self, prototipo_id: UUID, clave: str, version_id: UUID | None = None
+    ) -> tuple[UUID, dict[UUID, UUID]]:
+        """Un prototipo de un solo uso con el mismo árbol (cantidades incluidas) y el presupuesto vigente como versión 1.
+
+        Con `version_id` (fase 4.2: la versión de prototipo que la obra tomó) el árbol sale de esa versión inmutable
+        (`prototipo_version_nodo`) y no del prototipo vivo, que pudo cambiar después. El mapa que se devuelve va del nodo
+        vivo del que salió cada nodo de la versión (`nodo_origen_id`, al que apuntan las actividades de la obra) al nodo copiado."""
         s = self._sesion
         nuevo = UUID(
             str(
@@ -60,13 +66,26 @@ class RepositorioArbolDeObraSQL:
                 ).scalar_one()
             )
         )
-        origen = (
-            await s.execute(
-                text(f"select id, {_COLUMNAS_NODO} from prototipo_nodo where prototipo_id = :id"), {"id": str(prototipo_id)}
-            )
-        ).mappings().all()
+        if version_id is None:
+            origen = (
+                await s.execute(
+                    text(f"select id, id as origen_id, {_COLUMNAS_NODO} from prototipo_nodo where prototipo_id = :id"),
+                    {"id": str(prototipo_id)},
+                )
+            ).mappings().all()
+        else:
+            origen = (
+                await s.execute(
+                    text(
+                        f"select id, coalesce(nodo_origen_id, id) as origen_id, {_COLUMNAS_NODO} "
+                        "from prototipo_version_nodo where version_id = :v"
+                    ),
+                    {"v": str(version_id)},
+                )
+            ).mappings().all()
         por_id = {f["id"]: dict(f) for f in origen}
         mapa: dict[Any, Any] = {}
+        de_origen: dict[Any, Any] = {}
         pendientes = set(por_id)
         while pendientes:
             listos = [n for n in pendientes if por_id[n]["parent_id"] is None or por_id[n]["parent_id"] in mapa]
@@ -95,6 +114,7 @@ class RepositorioArbolDeObraSQL:
                     )
                 ).scalar_one()
                 mapa[n] = UUID(str(nid))
+                de_origen[f["origen_id"]] = mapa[n]
                 pendientes.discard(n)
         # El presupuesto vigente pasa como la versión 1 del clon, ya confirmada y activa.
         vigente = (
@@ -114,7 +134,7 @@ class RepositorioArbolDeObraSQL:
                     {"p": str(nuevo), "m": vigente["monto_total"]},
                 )
             ).scalar_one()
-            for viejo, nodo_nuevo in mapa.items():
+            for viejo, nodo_nuevo in de_origen.items():
                 await s.execute(
                     text(
                         """
@@ -126,7 +146,7 @@ class RepositorioArbolDeObraSQL:
                     ),
                     {"np": str(nuevo_p), "nn": str(nodo_nuevo), "pv": str(vigente["id"]), "nv": str(viejo)},
                 )
-        return nuevo, {UUID(str(k)): v for k, v in mapa.items()}
+        return nuevo, {UUID(str(k)): v for k, v in de_origen.items()}
 
     async def clave_libre(self, base: str) -> str:
         clave, n = base, 1

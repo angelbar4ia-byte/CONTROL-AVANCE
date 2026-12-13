@@ -100,14 +100,6 @@ class RepositorioActividades(Protocol):
         peticiones que recalculan el mismo concepto se hacen turno en vez de abrazarse (deadlock)."""
         ...
 
-    async def fijar_cantidad_medida(self, actividad_id: UUID, cantidad: Decimal) -> dict | None:
-        """En una obra «Nueva» (prototipo de un solo uso, 0081) **la cantidad medida es el
-        presupuesto**: sustituye a `cant_base` mientras la parte no esté asignada, y si la parte
-        ya iba validada o más allá la devuelve a cuantificarse. `None` si no aplica (la obra
-        tiene el presupuesto de un prototipo compartido, o la parte ya está asignada): entonces
-        el cuantificador solo compara. Si aplica: `{obra_id, clave, reabierta, tenia_programa}`."""
-        ...
-
     async def obtener_para_captura(self, actividad_id: UUID) -> dict | None:
         """Como `obtener`, pero bloqueando la fila hasta el commit.
 

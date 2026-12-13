@@ -84,10 +84,31 @@ class ArbolDeObra:
         if any(e == EstadoDeParte.ASIGNADA.value for e in estados.values()):
             raise ErrorDeParte("La obra ya tiene partes asignadas: no se clona el árbol, eso es control de cambio.")
         async with self._uow:
-            clave = await self._arbol.clave_libre(str(obra["clave"]))
-            nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave)
-            ligadas = await self._arbol.apuntar_obra(obra_id, nuevo, mapa)
+            resultado = await self._clonar(obra_id, obra)
             await self._uow.commit()
+        return resultado
+
+    async def asegurar_propio_al_aceptar(self, obra_id: UUID) -> UUID | None:
+        """La primera aceptación de una parte en una obra con el árbol compartido del prototipo le crea su árbol propio (fase 4.1; decisión del usuario, 2026-12-13).
+        Dentro de la transacción de quien llama (no confirma). Devuelve el prototipo del que se clonó; `None` si ya lo tenía o si la obra tiene partes asignadas, que no se
+        clonan (eso es control de cambio): la obra sigue con el árbol que tomó, y sus actividades llevan sus propias cantidades.
+
+        El árbol sale de la VERSIÓN de prototipo que la obra tomó (`obra.prototipo_version_id`, fase 4.2), no del prototipo vivo: una casa no hereda lo que el prototipo
+        cambie después. El prototipo devuelto es el base; la versión queda en `obra.prototipo_version_id` y el clon en `prototipo_origen_id`."""
+        obra = await self._obra(obra_id)
+        if obra["de_una_obra"]:
+            return None
+        estados = await self._partes.estados_de_obra(obra_id)
+        if any(e == EstadoDeParte.ASIGNADA.value for e in estados.values()):
+            return None
+        origen = UUID(str(obra["prototipo_id"]))
+        await self._clonar(obra_id, obra)
+        return origen
+
+    async def _clonar(self, obra_id: UUID, obra: dict[str, Any]) -> dict[str, Any]:
+        clave = await self._arbol.clave_libre(str(obra["clave"]))
+        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave, obra.get("prototipo_version_id"))
+        ligadas = await self._arbol.apuntar_obra(obra_id, nuevo, mapa)
         return {"prototipo_id": nuevo, "clave": clave, "nodos": len(mapa), "partidas_religadas": ligadas}
 
     async def crear_nodo(
@@ -206,7 +227,7 @@ class ArbolDeObra:
         if obra["de_una_obra"] or dry_run:
             return UUID(str(obra["prototipo_id"]))
         clave = await self._arbol.clave_libre(str(obra["clave"]))
-        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave)
+        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave, obra.get("prototipo_version_id"))
         await self._arbol.apuntar_obra(obra_id, nuevo, mapa)
         return UUID(str(nuevo))
 

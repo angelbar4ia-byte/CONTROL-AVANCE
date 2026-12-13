@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 from uuid import UUID
 
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
@@ -495,6 +495,15 @@ class FijarPlantasDePrototipo:
             await self._uow.commit()
 
 
+class _Aceptador(Protocol):
+    """Lo que `CambiarEstadoDePartes` necesita de la aceptación por parte (`AceptacionDeLasPartes`, fase 4.1): aceptar lo medido de las partes que se envían a presupuesto,
+    dentro de la misma transacción y sin confirmarla."""
+
+    async def aceptar(
+        self, obra_id: UUID, claves: Any, *, usuario_id: UUID, rol: str, nota: str | None
+    ) -> dict[str, Any]: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ComandoCambiarEstadoDePartes:
     obra_id: UUID
@@ -523,13 +532,15 @@ class CambiarEstadoDePartes:
         obras: RepositorioObras,
         uow: UnidadDeTrabajo,
         eventos: PublicadorEventos,
+        aceptacion: _Aceptador | None = None,
     ) -> None:
         self._partes = partes
         self._obras = obras
         self._uow = uow
         self._eventos = eventos
+        self._aceptacion = aceptacion
 
-    async def ejecutar(self, cmd: ComandoCambiarEstadoDePartes) -> list[dict[str, str]]:
+    async def ejecutar(self, cmd: ComandoCambiarEstadoDePartes) -> list[dict[str, Any]]:
         if not cmd.todas and not cmd.claves:
             raise ErrorDeParte("Dime qué partes, o pide todas.")
         # El permiso va primero: quien no puede no se entera de cómo está la obra.
@@ -591,6 +602,12 @@ class CambiarEstadoDePartes:
         ]
 
         async with self._uow:
+            # Enviar a presupuesto ES aceptar lo medido (D-659 §4): cada parte se acepta por separado, con su registro de lo que cambió, y solo si TODAS pueden darlo se escribe algo.
+            aceptadas: dict[str, Any] = {}
+            if cmd.accion is Accion.ENVIAR_A_PRESUPUESTO and self._aceptacion is not None:
+                aceptadas = await self._aceptacion.aceptar(
+                    cmd.obra_id, [c for c, _, _ in pasos], usuario_id=cmd.usuario_id, rol=cmd.rol.value, nota=cmd.nota
+                )
             for clave, de, a in pasos:
                 # Devolver una parte que ya tenía programa lo deja «por revisar»; volver a
                 # programarla (programar) lo quita.
@@ -649,6 +666,11 @@ class CambiarEstadoDePartes:
                     if c in estimadas
                     else None
                 ),
+                "aceptacion_id": aceptadas[c].aceptacion_id if c in aceptadas else None,
+                "n_cambios": aceptadas[c].n_cambios if c in aceptadas else None,
+                "importe_antes": aceptadas[c].importe_antes if c in aceptadas else None,
+                "importe_despues": aceptadas[c].importe_despues if c in aceptadas else None,
+                "arbol_propio_creado": bool(c in aceptadas and aceptadas[c].arbol_propio_creado),
             }
             for c, de, a in pasos
         ]

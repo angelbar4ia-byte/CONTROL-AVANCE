@@ -46,6 +46,7 @@ import {
   type AccionDeParte,
   type EstadoDeParte,
 } from './reglas';
+import AceptacionDeLasPartes from './AceptacionDeLasPartes';
 import ArranqueYAlertas from './ArranqueYAlertas';
 import Modificaciones from './Modificaciones';
 import Rediseno from './Rediseno';
@@ -79,6 +80,8 @@ export default function Partes() {
   });
   const valuacionDe = new Map((valuacion.data?.partes ?? []).map((v) => [v.clave, v]));
   const [redisenando, setRedisenando] = useState(false);
+  // Enviar a presupuesto es ACEPTAR lo medido (D-659 §4): se abre el resumen de diferencias de las partes que se van a enviar.
+  const [aceptando, setAceptando] = useState<readonly string[] | null>(null);
   const cargaDe = new Map((carga.data?.partes ?? []).map((c) => [c.clave, c]));
 
   const mutacion = useCambiarEstadoDePartesApiV1ObrasObraIdPartesTransicionPost<ErrorApi>({
@@ -226,7 +229,9 @@ export default function Partes() {
                 type="button"
                 className="btn btn--primary btn--sm"
                 disabled={mutacion.isPending}
-                onClick={() => dar(accionComun)}
+                onClick={() =>
+                  accionComun === 'enviar_a_presupuesto' ? setAceptando(marcadas.map((p) => p.clave)) : dar(accionComun)
+                }
               >
                 {ETIQUETA_ACCION[accionComun]} ({marcadas.length})
               </button>
@@ -249,7 +254,11 @@ export default function Partes() {
                   type="button"
                   className="btn btn--sm"
                   disabled={mutacion.isPending}
-                  onClick={() => dar(a, { todas: true })}
+                  onClick={() =>
+                    a === 'enviar_a_presupuesto'
+                      ? setAceptando(partes.filter((p) => accionSiguiente(p.estado) === a).map((p) => p.clave))
+                      : dar(a, { todas: true })
+                  }
                 >
                   {ETIQUETA_ACCION[a]}: todas las que toquen
                 </button>
@@ -372,6 +381,18 @@ export default function Partes() {
             )}
           </section>
         </>
+      )}
+
+      {aceptando && (
+        <AceptacionDeLasPartes
+          obraId={obraId}
+          claves={aceptando}
+          onCerrar={() => setAceptando(null)}
+          onAceptadas={(n) => {
+            setElegidas(new Set());
+            setAviso(`${n} ${n === 1 ? 'parte se aceptó y se envió' : 'partes se aceptaron y se enviaron'} a presupuesto.`);
+          }}
+        />
       )}
 
       {redisenando && marcadas.length === 1 && (

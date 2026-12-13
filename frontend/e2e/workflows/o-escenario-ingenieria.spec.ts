@@ -71,6 +71,7 @@ test.describe('Escenario ingeniería · entrar por Presupuesto', () => {
     await expect(control.getByRole('columnheader', { name: 'Ingeniería cargada' })).toBeVisible();
     await control.getByRole('checkbox', { name: `Elegir ${primera.nombre}` }).check();
     await control.getByRole('button', { name: 'Enviar a presupuesto (1)' }).click();
+    await control.getByRole('dialog', { name: 'Aceptar lo medido y enviar a presupuesto' }).getByRole('button', { name: `Aceptar y enviar ${primera.nombre}` }).click();
     await expect(
       control.getByRole('row').filter({ has: control.getByRole('checkbox', { name: `Elegir ${primera.nombre}` }) }),
     ).toContainText('En presupuesto');

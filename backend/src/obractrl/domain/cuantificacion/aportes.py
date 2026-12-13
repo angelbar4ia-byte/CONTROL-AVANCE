@@ -36,6 +36,7 @@ __all__ = [
     "aporte_de_zona",
     "aportes_de_pieza",
     "avisos_de_tomas_ambiguas",
+    "cantidad_de_la_actividad",
     "conceptos_ambiguos",
     "conceptos_ambiguos_por_nivel",
     "lo_medido",
@@ -185,6 +186,29 @@ def total_de_enlaces(aportes: Iterable[Aporte]) -> Decimal:
     """La suma de lo que aportan los enlaces **vigentes** de un mismo nodo (MODELO.md §1b: todos suman entre sí). Los no vigentes se ignoran aquí: una sola lista,
     vigentes y reemplazados mezclados, basta para auditar qué sumó y qué se reemplazó."""
     return sum((a.cantidad for a in aportes if a.vigente), start=Decimal(0))
+
+
+def cantidad_de_la_actividad(
+    total_de_los_enlaces: Decimal,
+    *,
+    hay_enlaces_vigentes: bool,
+    hay_matriz_que_cuenta: bool = False,
+    de_la_matriz_que_cuenta: Decimal | None = None,
+    propia: Decimal | None = None,
+) -> tuple[Decimal, bool]:
+    """Lo que mide una actividad y si de verdad se midió: `(cantidad, con_medida)`. Es LA regla de qué cantidad cuenta (D-636, D-639) y la usan por igual el recálculo
+    al medir y la lectura del estado de cuantificación; la aceptación por parte (fase 4.1) lee de ahí la cantidad que pasa al presupuesto.
+
+    Con una matriz que cuenta (D-636) la actividad toma la cantidad de esa matriz (`0` si la matriz aún no tiene medida). Sin ella cuentan los enlaces vigentes y, si no
+    hay ninguno, lo que el concepto toma de un elemento colocado (`propia`, D-639). Sin nada de eso la actividad no se ha medido (`con_medida` falso, cantidad la suma de
+    los enlaces, es decir, cero): no es una medida en cero, y aceptar no debe llevarla al presupuesto."""
+    if hay_matriz_que_cuenta:
+        return (de_la_matriz_que_cuenta if de_la_matriz_que_cuenta is not None else Decimal(0)), de_la_matriz_que_cuenta is not None
+    if hay_enlaces_vigentes:
+        return total_de_los_enlaces, True
+    if propia is not None:
+        return propia, True
+    return total_de_los_enlaces, False
 
 
 def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unidad: str) -> None:

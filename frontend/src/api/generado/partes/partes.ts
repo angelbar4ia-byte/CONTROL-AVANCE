@@ -26,6 +26,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AceptacionDeParteRespuesta,
   ActividadNuevaPeticion,
   ActividadNuevaRespuesta,
   AlertasDePartesRespuesta,
@@ -38,6 +39,8 @@ import type {
   CotizacionRespuesta,
   DesfaseDePartesPeticion,
   DesfaseDePartesRespuesta,
+  DiferenciasDeParteRespuesta,
+  DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
   HTTPValidationError,
   ModificacionPeticion,
   ModificacionRespuesta,
@@ -884,6 +887,1026 @@ export const useCambiarEstadoDePartesApiV1ObrasObraIdPartesTransicionPost = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * Medir no mueve el presupuesto: aquí se ve, por parte, qué sube, qué baja y cuánto cambia el importe si se aceptara lo medido. Aceptar es **enviar la parte a presupuesto**
+(`POST /obras/{id}/partes/transicion`, acción `enviar_a_presupuesto`). Solo lee.
+ * @summary Resumen de diferencias de cada parte: lo medido contra lo presupuestado
+ */
+export const diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet = (
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<DiferenciasDeParteRespuesta[]>(
+    {
+      url: `/api/v1/obras/${obraId}/partes/diferencias`,
+      method: "GET",
+      params,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfiniteQueryKey =
+  (
+    obraId?: string,
+    params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/obras/${obraId}/partes/diferencias`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey =
+  (
+    obraId?: string,
+    params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  ) => {
+    return [
+      `/api/v1/obras/${obraId}/partes/diferencias`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfiniteQueryKey(
+        obraId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+        >
+      >
+    > = ({ signal }) =>
+      diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet(
+        obraId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >
+  >;
+export type DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params:
+    | undefined
+    | DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Resumen de diferencias de cada parte: lo medido contra lo presupuestado
+ */
+
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetInfiniteQueryOptions(
+      obraId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey(
+        obraId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+        >
+      >
+    > = ({ signal }) =>
+      diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet(
+        obraId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+    >
+  >;
+export type DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryError =
+  void | HTTPValidationError;
+
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet<
+  TData = Awaited<
+    ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params:
+    | undefined
+    | DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet<
+  TData = Awaited<
+    ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet<
+  TData = Awaited<
+    ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Resumen de diferencias de cada parte: lo medido contra lo presupuestado
+ */
+
+export function useDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet<
+  TData = Awaited<
+    ReturnType<typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  params?: DiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof diferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryOptions(
+      obraId,
+      params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * La bitácora de aceptaciones, la más reciente primero: quién aceptó qué parte, cuándo, y los renglones que cambiaron (cantidad antes y después). No se edita.
+ * @summary Aceptaciones por parte ya hechas, con lo que cambió en cada una
+ */
+export const aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<AceptacionDeParteRespuesta[]>(
+    {
+      url: `/api/v1/obras/${obraId}/partes/aceptaciones`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return ["infinite", `/api/v1/obras/${obraId}/partes/aceptaciones`] as const;
+  };
+
+export const getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetQueryKey =
+  (obraId?: string) => {
+    return [`/api/v1/obras/${obraId}/partes/aceptaciones`] as const;
+  };
+
+export const getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+        >
+      >
+    > = ({ signal }) =>
+      aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >
+  >;
+export type AceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Aceptaciones por parte ya hechas, con lo que cambió en cada una
+ */
+
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+        >
+      >
+    > = ({ signal }) =>
+      aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+      >
+    >
+  >;
+export type AceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetQueryError =
+  void | HTTPValidationError;
+
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet<
+  TData = Awaited<
+    ReturnType<typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet<
+  TData = Awaited<
+    ReturnType<typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet<
+  TData = Awaited<
+    ReturnType<typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Aceptaciones por parte ya hechas, con lo que cambió en cada una
+ */
+
+export function useAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet<
+  TData = Awaited<
+    ReturnType<typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof aceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAceptacionesDePartesApiV1ObrasObraIdPartesAceptacionesGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * Todos los roles, cada uno con su alcance. Lo más reciente, primero. No se edita.
  * @summary Bitácora de las partes: quién mandó, autorizó o devolvió qué
@@ -3172,7 +4195,7 @@ export function useCatalogosBaseApiV1CatalogosBaseGet<
 /**
  * Escenario «Nuevo» (D-571): una obra cuyo proyecto es diferente de todos los prototipos.
 Se crea la obra y se forma su catálogo con la estructura y los conceptos del prototipo de 1 o
-de 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto.
+de 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto cuando cada parte se acepta al enviarla.
  * @summary Crear una obra «Nueva» desde el cuantificador, con su catálogo base
  */
 export const crearObraDesdeCatalogoBaseApiV1ObrasDesdeCatalogoBasePost = (
