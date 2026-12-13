@@ -251,9 +251,11 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
   return (
     <>
     {planoId !== '' && <OrigenesDeInstalacion planoId={planoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />}
-    <section className="zonas-losa" aria-label="Losas" data-testid="zonas-de-losa">
+    <section aria-label="Losas del nivel" data-testid="zonas-de-losa">
+    <details className="losas-del-nivel" open data-testid="losas-del-nivel">
+      <summary>Losas del nivel{zonas.length > 0 ? ` (${zonas.length})` : ''}</summary>
+    <div className="zonas-losa">
       <div className="estacion__subencabezado">
-        <span className="estacion__subtitulo">Losas</span>
         {puedeEditar && (
           <button
             type="button"
@@ -453,6 +455,8 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
                 : 'Haz clic en el plano para poner el punto (herramienta Punto). Esc termina.'}
         </p>
       )}
+    </div>
+    </details>
     </section>
     </>
   );

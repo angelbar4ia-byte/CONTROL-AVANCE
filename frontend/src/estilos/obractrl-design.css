@@ -3068,6 +3068,8 @@ a { color: inherit; text-decoration: none; }
 .clasificacion-muro__acabado { border-collapse: collapse; font-size: var(--fs-sm); width: 100%; }
 .clasificacion-muro__acabado th, .clasificacion-muro__acabado td { padding: 3px 6px; text-align: center; border-bottom: 1px solid var(--c-line); }
 .zonas-losa { display: grid; gap: 6px; padding: 6px 0; }
+.losas-del-nivel > summary { cursor: pointer; padding: 6px 8px; font-weight: 600; }
+.losas-del-nivel > summary:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 .zonas-losa__zona { display: grid; gap: 3px; padding: 6px 0; border-bottom: 1px solid var(--c-line); }
 .zonas-losa__form, .zonas-losa__trazo { display: grid; gap: 6px; padding: 6px 0; }
 .zonas-losa__matriz, .zonas-losa__rellenos, .zonas-losa__escaleras, .zonas-losa__cimientos, .zonas-losa__muros-de-concreto, .zonas-losa__zapatas-corridas, .zonas-losa__instalaciones, .zonas-losa__cuerpo, .zonas-losa__elementos { display: grid; gap: 6px; padding: 4px 0; }
