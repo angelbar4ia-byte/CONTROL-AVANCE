@@ -16,7 +16,7 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import { Rol } from '@/api/generado/modelo';
-import type { ClusterRespuesta, ProyectoRespuesta, UsuarioRespuesta } from '@/api/generado/modelo';
+import type { ClusterRespuesta, PrototipoRespuesta, ProyectoRespuesta, UsuarioRespuesta } from '@/api/generado/modelo';
 import { useGenerarObraApiV1ObrasObraIdGenerarPost } from '@/api/generado/obras/obras';
 import { useListarEnsamblesApiV1EnsamblesGet, useGenerarDesdeEnsambleApiV1EnsamblesEnsambleIdGenerarPost } from '@/api/generado/ensambles/ensambles';
 import {
@@ -24,8 +24,10 @@ import {
   useCrearObraDesdeCatalogoBaseApiV1ObrasDesdeCatalogoBasePost,
   useCrearObraDesdeCeroApiV1ObrasDesdeCeroPost,
 } from '@/api/generado/partes/partes';
+import { useCrearDisenoDePrototipoApiV1ObrasDisenoDePrototipoPost } from '@/api/generado/prototipo-nuevo-desde-una-obra/prototipo-nuevo-desde-una-obra';
 import {
   useListarClustersApiV1ClustersGet,
+  useListarPrototiposApiV1PrototiposGet,
   useListarProyectosApiV1ProyectosGet,
 } from '@/api/generado/proyectos/proyectos';
 import { useListarUsuariosApiV1UsuariosGet } from '@/api/generado/usuarios/usuarios';
@@ -44,12 +46,19 @@ interface Props {
   readonly origen?: ReactNode;
 }
 
+type Arranque = 'catalogo' | 'cero' | 'diseno';
+
 export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
   const [clusterId, setClusterId] = useState('');
   const [clave, setClave] = useState('');
   const [plantas, setPlantas] = useState<1 | 2>(1);
   const [residenteId, setResidenteId] = useState('');
-  const [arranque, setArranque] = useState<'catalogo' | 'cero'>('catalogo');
+  const [arranque, setArranque] = useState<Arranque>('catalogo');
+  // Escenario 5: prototipo nuevo o versión nueva (solo Control de obra).
+  const [baseId, setBaseId] = useState('');
+  const [destino, setDestino] = useState<'nuevo' | 'version'>('nuevo');
+  const [claveNuevo, setClaveNuevo] = useState('');
+  const [nombreNuevo, setNombreNuevo] = useState('');
   // Por tipo de espacio: el ensamble elegido y cuántas veces entra.
   const [espacios, setEspacios] = useState<Readonly<Record<string, string>>>({});
   const [trabajando, setTrabajando] = useState(false);
@@ -66,6 +75,13 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
     [usuarios.data],
   );
 
+  const prototipos = useListarPrototiposApiV1PrototiposGet<PrototipoRespuesta[], ErrorApi>(
+    {},
+    { query: { enabled: arranque === 'diseno' } },
+  );
+  const diseno = useCrearDisenoDePrototipoApiV1ObrasDisenoDePrototipoPost<ErrorApi>({
+    request: { headers: { 'Idempotency-Key': idem } },
+  });
   const ensambles = useListarEnsamblesApiV1EnsamblesGet(undefined, { query: { enabled: arranque === 'cero' } });
   const desdeCero = useCrearObraDesdeCeroApiV1ObrasDesdeCeroPost<ErrorApi>({
     request: { headers: { 'Idempotency-Key': idem } },
@@ -94,7 +110,12 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
     !crear.isPending &&
     !generar.isPending &&
     !trabajando &&
-    (arranque === 'catalogo' ? elegido?.disponible === true : elegidos.length > 0);
+    !diseno.isPending &&
+    (arranque === 'catalogo'
+      ? elegido?.disponible === true
+      : arranque === 'cero'
+        ? elegidos.length > 0
+        : baseId !== '' && (destino === 'version' || (claveNuevo.trim() !== '' && nombreNuevo.trim() !== '')));
 
   /** Desde cero: la obra vacía, un ensamble por tipo de espacio y la generación. */
   async function crearDesdeCero() {
@@ -129,10 +150,34 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
     }
   }
 
+  /** Escenario 5: la obra de diseño parte de un prototipo con sus cantidades heredadas. */
+  async function crearDiseno() {
+    try {
+      const r = await diseno.mutateAsync({
+        data: {
+          cluster_id: clusterId,
+          clave: clave.trim(),
+          prototipo_id: baseId,
+          destino,
+          clave_nuevo: destino === 'nuevo' ? claveNuevo.trim() : undefined,
+          nombre_nuevo: destino === 'nuevo' ? nombreNuevo.trim() : undefined,
+          residente_id: textoOpcional(residenteId),
+        },
+      });
+      onCreada(r.obra_id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo crear la obra de diseño.');
+    }
+  }
+
   function alEnviar(evento: FormEvent) {
     evento.preventDefault();
     if (!puedeEnviar) return;
     setError(null);
+    if (arranque === 'diseno') {
+      void crearDiseno();
+      return;
+    }
     if (arranque === 'cero') {
       void crearDesdeCero();
       return;
@@ -185,10 +230,11 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
               id="nueva-arranque"
               className="select"
               value={arranque}
-              onChange={(e) => setArranque(e.target.value as 'catalogo' | 'cero')}
+              onChange={(e) => setArranque(e.target.value as Arranque)}
             >
               <option value="catalogo">Midiendo sobre el catálogo base de 1 o 2 plantas</option>
               <option value="cero">Desde cero: el paramétrico primero y luego se mide</option>
+              <option value="diseno">Prototipo nuevo o versión nueva: se parte de un prototipo y se mide</option>
             </select>
           </div>
           {arranque === 'cero' && (
@@ -231,9 +277,43 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
               </div>
             </fieldset>
           )}
+          {arranque === 'diseno' && (
+            <div className="col gap-8" data-testid="nueva-diseno">
+              <p className="text-xs text-mute">
+                La obra parte de la versión vigente del prototipo, con sus cantidades como «heredadas». Lo que midas las
+                sustituye al enviar cada parte; el prototipo se publica cuando todas las partes están autorizadas.
+              </p>
+              <CampoSelect
+                id="nueva-base"
+                etiqueta="Prototipo de partida"
+                valor={baseId}
+                onCambio={setBaseId}
+                opciones={(prototipos.data ?? []).map((p) => ({ valor: p.id, etiqueta: `${p.clave} · ${p.nombre}` }))}
+                vacio="Selecciona un prototipo"
+                requerido
+              />
+              <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend className="field__label">Qué se publica</legend>
+                <label className="row gap-4">
+                  <input type="radio" name="nueva-destino" checked={destino === 'nuevo'} onChange={() => setDestino('nuevo')} />
+                  <span className="text-sm">Un prototipo nuevo, con nombre propio</span>
+                </label>
+                <label className="row gap-4">
+                  <input type="radio" name="nueva-destino" checked={destino === 'version'} onChange={() => setDestino('version')} />
+                  <span className="text-sm">Una versión nueva del prototipo de partida</span>
+                </label>
+              </fieldset>
+              {destino === 'nuevo' && (
+                <>
+                  <CampoTexto id="nueva-clave-proto" etiqueta="Clave del prototipo nuevo" valor={claveNuevo} onCambio={setClaveNuevo} mono requerido />
+                  <CampoTexto id="nueva-nombre-proto" etiqueta="Nombre del prototipo nuevo" valor={nombreNuevo} onCambio={setNombreNuevo} requerido />
+                </>
+              )}
+            </div>
+          )}
           <fieldset
             className="field"
-            style={{ border: 0, padding: 0, margin: 0, display: arranque === 'cero' ? 'none' : undefined }}
+            style={{ border: 0, padding: 0, margin: 0, display: arranque !== 'catalogo' ? 'none' : undefined }}
           >
             <legend className="field__label">Catálogo base de cuantificación</legend>
             <div className="row gap-12" style={{ flexWrap: 'wrap' }}>
@@ -272,7 +352,7 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
             Cancelar
           </button>
           <button type="submit" className="btn btn--primary" disabled={!puedeEnviar}>
-            {crear.isPending || generar.isPending || trabajando ? 'Creando…' : arranque === 'cero' ? 'Crear y componer' : 'Crear y empezar a medir'}
+            {crear.isPending || generar.isPending || trabajando || diseno.isPending ? 'Creando…' : arranque === 'cero' ? 'Crear y componer' : arranque === 'diseno' ? 'Crear y empezar a medir' : 'Crear y empezar a medir'}
           </button>
         </div>
       </form>

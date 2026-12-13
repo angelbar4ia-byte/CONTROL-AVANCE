@@ -73,6 +73,7 @@ const ETIQUETA_FORMA: Record<string, string> = {
   catalogo_base: 'Catálogo base',
   ingenieria: 'Carga de ingeniería',
   desde_cero: 'Desde cero',
+  prototipo_nuevo: 'Prototipo nuevo o versión nueva',
 };
 
 export function PanelObra({ obra, rol, cluster, prototipo, onCerrar, onCambiada }: Props) {
