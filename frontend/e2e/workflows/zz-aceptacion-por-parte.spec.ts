@@ -68,7 +68,7 @@ test.describe('Aceptación por parte · resumen de diferencias', () => {
     await dialogo.getByRole('textbox', { name: 'Anotación (queda en la bitácora)' }).fill('Comprobado en plano');
     await dialogo.getByRole('button', { name: `Aceptar y enviar ${parte.nombre}` }).click();
     await expect(dialogo.getByRole('status')).toContainText('se aceptó y se envió');
-    await dialogo.getByRole('button', { name: 'Cerrar' }).click();
+    await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
 
     expect(Number((await actividades()).find((a) => a.id === medida.id)!.cant_base)).toBe(200);
     expect((await llamarApi<{ propio: boolean }>(request, 'control', 'GET', `/obras/${obra.id}/arbol`)).propio).toBe(true);

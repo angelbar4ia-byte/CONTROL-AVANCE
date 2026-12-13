@@ -102,7 +102,7 @@ test.describe('Desde cero y rediseño · el paramétrico primero', () => {
     await expect(aceptacion).toContainText('1 sube'); // 12 estimados → 16 medidos
     await aceptacion.getByRole('button', { name: /^Aceptar y enviar/ }).last().click();
     await expect(aceptacion.getByRole('status')).toContainText(/se acept/);
-    await aceptacion.getByRole('button', { name: 'Cerrar' }).click();
+    await aceptacion.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
     await expect(fila).toContainText('Por PU'); // ya no es estimada
     await expect(fila).toContainText('En presupuesto');
     const medida = await llamarApi<{ cant_base: string }[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);

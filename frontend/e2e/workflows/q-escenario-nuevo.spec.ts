@@ -91,7 +91,7 @@ test.describe('Escenario nuevo · entrar por el cuantificador', () => {
     await aceptacion.getByRole('textbox', { name: 'Anotación (queda en la bitácora)' }).fill('Primera medición');
     await aceptacion.getByRole('button', { name: /^Aceptar y enviar/ }).last().click(); // la de «todas», o la única parte
     await expect(aceptacion.getByRole('status')).toContainText(/se acept/);
-    await aceptacion.getByRole('button', { name: 'Cerrar' }).click();
+    await aceptacion.getByRole('button', { name: 'Cerrar', exact: true }).last().click();
     await expect(control.getByRole('row').filter({ has: control.getByRole('checkbox') }).first()).toContainText(
       'En presupuesto',
     );
