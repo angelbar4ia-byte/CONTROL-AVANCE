@@ -116,6 +116,17 @@ test.describe('Cuantificador · zonas de losa', () => {
     await page.keyboard.press('Escape');
     await expect(panel.getByTestId('punto-de-nivel')).toContainText('Banqueta');
     await expect(panel.getByTestId('punto-de-nivel')).toContainText('−0.30 m');
+
+    // «Losas del nivel» es una sección plegable: abierta de entrada, se pliega y vuelve a abrirse sin perder lo capturado.
+    const plegable = panel.getByTestId('losas-del-nivel');
+    const titulo = plegable.getByText(/^Losas del nivel/);
+    await expect(plegable).toHaveAttribute('open', '');
+    await titulo.click();
+    await expect(plegable).not.toHaveAttribute('open', '');
+    await expect(panel.getByTestId('zona-de-losa').first()).toBeHidden();
+    await titulo.click();
+    await expect(panel.getByTestId('zona-de-losa').first()).toBeVisible();
+    await expect(panel.getByTestId('punto-de-nivel')).toContainText('Banqueta');
   });
 
   test('un muro bajo una sola losa muestra su altura y caras, y «Aplicar al muro» la fija sin tocar lo demás', async ({ page, request }) => {
