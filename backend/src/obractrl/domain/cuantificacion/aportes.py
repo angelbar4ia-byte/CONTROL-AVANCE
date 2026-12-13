@@ -13,6 +13,7 @@ conteo estaban repartidas entre el orquestador y el SQL. Ahora toda fuente devue
 - **`LoMedido`** (y `lo_medido`): R1, «lo medido manda» (D-584 regla 2).
 - **`cantidades_a_publicar`** (fase 4.3, escenario 5): qué cantidad lleva cada partida cuando una obra de diseño se publica como prototipo: la ACEPTADA (`cant_base`), no lo que se
   esté midiendo después de aceptar. La base copia estas cantidades tal cual (`app.diseno_publicar`); no las calcula.
+- **`partidas_aceptadas`**: qué partidas cuentan como aceptadas al publicar un prototipo NUEVO (solo lo aceptado pasa al prototipo y a su presupuesto v1).
 
 Función pura, sin base de datos: la escritura vive en el adaptador (`RepositorioMatricesSQL.aplicar_aportes`) y en `_recalcular_nodo`.
 """
@@ -44,6 +45,7 @@ __all__ = [
     "conceptos_ambiguos",
     "conceptos_ambiguos_por_nivel",
     "lo_medido",
+    "partidas_aceptadas",
     "repartir_aportes",
     "resolucion_aporta",
     "toma_para_actividad",
@@ -448,3 +450,17 @@ def cantidades_a_publicar(actividades: Iterable[Mapping[str, object]]) -> dict[U
         actual = str(f.get("modo_cantidad") or "capturada")
         modo[nodo] = "medida" if "medida" in (modo.get(nodo), actual) else modo.get(nodo, actual)
     return {n: (cantidad[n], modo[n]) for n in cantidad}
+
+
+def partidas_aceptadas(actividades: Iterable[Mapping[str, object]]) -> set[UUID]:
+    """Las partidas (nodos del árbol) cuyo contenido está ACEPTADO: todas sus actividades están en una parte que se aceptó al enviarla a presupuesto (fase 4.1; `aceptada`).
+
+    Es lo único que pasa al prototipo NUEVO y a su presupuesto v1 (decisión del usuario, 2026-12-13: lo no autorizado no pasa). Una partida sin actividades en la obra, o con
+    alguna actividad en una parte sin aceptar, no cuenta; una actividad sin partida (extra-catálogo) tampoco aporta una."""
+    aceptada: dict[UUID, bool] = {}
+    for f in actividades:
+        if f.get("prototipo_nodo_id") is None:
+            continue
+        nodo = UUID(str(f["prototipo_nodo_id"]))
+        aceptada[nodo] = aceptada.get(nodo, True) and bool(f.get("aceptada"))
+    return {n for n, ok in aceptada.items() if ok}

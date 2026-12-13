@@ -41,7 +41,7 @@ class RepositorioDisenoDePrototipo(Protocol):
         ...
 
     async def renglones(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Las actividades de la obra de diseño: `{id, prototipo_nodo_id, concepto_clave, descripcion, modo_cantidad, cant_base, cant_heredada, precio_unitario, clave_de_parte}`."""
+        """Las actividades de la obra de diseño: `{id, prototipo_nodo_id, concepto_clave, descripcion, modo_cantidad, cant_base, cant_heredada, precio_unitario, clave_de_parte, aceptada}`."""
         ...
 
     async def publicar(self, obra_id: UUID, nota: str | None, cantidades: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
