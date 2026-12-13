@@ -1,4 +1,5 @@
-"""SQL de los espacios por prototipo (migración 0149). RLS por organización; solo Control de obra escribe; la propagación a las obras va por funciones `app.espacio_*`."""
+"""SQL de los espacios por prototipo (migración 0149). RLS por organización; solo Control de obra escribe. Desde la 0185 el espacio base «vivo» es un borrador: las casas heredan de la
+VERSIÓN que tomaron (`prototipo_version_espacio`), no se propaga nada; lo que llega a una casa lo decide su actualización a mano (`app.obra_actualizar_version`)."""
 
 from __future__ import annotations
 
@@ -105,7 +106,7 @@ class RepositorioEspaciosPrototipoSQL:
             raise _conflicto(e, datos["nombre"]) from e
 
     async def eliminar_plantilla(self, plantilla_id: UUID) -> None:
-        # El disparador de la 0149 deja las copias que la seguían como espacios propios de sus obras (con aviso).
+        # Desde la 0185 borrar el espacio base vivo no toca a las casas: siguen con la versión que tomaron.
         await self._sesion.execute(text("delete from espacio_prototipo where id = :i"), {"i": str(plantilla_id)})
 
     async def nodos_del_prototipo(self, prototipo_id: UUID, nodo_ids: list[UUID]) -> list[UUID]:
@@ -151,25 +152,22 @@ class RepositorioEspaciosPrototipoSQL:
         await self._sesion.execute(text("update espacio_prototipo set version = version + 1 where id = :i"), {"i": str(plantilla_id)})
         return [*tocadas, plantilla_id]
 
-    async def propagar(self, plantilla_id: UUID, *, crear: bool) -> dict[str, int]:
-        fila = (await self._sesion.execute(text("select app.espacio_propagar_prototipo(:i, :c)"), {"i": str(plantilla_id), "c": crear})).scalar_one()
-        return {k: int(v) for k, v in dict(fila).items()}
-
     async def obras_del_prototipo(self, prototipo_id: UUID) -> list[dict[str, Any]]:
+        """Por obra (visible) del prototipo base y espacio base de SU versión: si lo hereda, lo desvinculó, lo omitió o aún no lo tiene."""
         filas = (
             await self._sesion.execute(
                 text(
                     """
-                    select o.id as obra_id, o.clave, p.id as plantilla_id, p.nombre as plantilla,
+                    select o.id as obra_id, o.clave, v.plantilla_id, v.nombre as plantilla,
                            case when e.id is not null then e.herencia
                                 when m.id is not null then 'omitido' else 'sin_heredar' end as estado,
-                           e.id as espacio_id, coalesce(e.version_origen < p.version, false) as desfasado
+                           e.id as espacio_id, coalesce(e.version_origen < v.version_plantilla, false) as desfasado
                       from obra o
-                      join espacio_prototipo p on p.prototipo_id = :p
-                      left join espacio e on e.obra_id = o.id and e.origen_id = p.id
-                      left join espacio_prototipo_omitido m on m.obra_id = o.id and m.espacio_prototipo_id = p.id
+                      join prototipo_version_espacio v on v.version_id = o.prototipo_version_id
+                      left join espacio e on e.obra_id = o.id and e.origen_id = v.plantilla_id
+                      left join espacio_prototipo_omitido m on m.obra_id = o.id and m.espacio_prototipo_id = v.plantilla_id
                      where not o.es_urba and (o.prototipo_id = :p or o.prototipo_origen_id = :p)
-                     order by o.clave, p.orden, p.id
+                     order by o.clave, v.orden, v.plantilla_id
                     """
                 ),
                 {"p": str(prototipo_id)},
@@ -182,7 +180,7 @@ class RepositorioEspaciosPrototipoSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select o.id, o.clave, o.prototipo_id,
+                    select o.id, o.clave, o.prototipo_id, o.prototipo_version_id,
                            case when p.de_una_obra then o.prototipo_origen_id else p.id end as prototipo_base_id,
                            coalesce(p.de_una_obra, false) as arbol_propio
                       from obra o left join prototipo p on p.id = o.prototipo_id where o.id = :o
@@ -194,25 +192,56 @@ class RepositorioEspaciosPrototipoSQL:
         return dict(fila) if fila else None
 
     async def herencia_de_obra(self, obra_id: UUID, prototipo_base_id: UUID) -> list[dict[str, Any]]:
+        """Por cada espacio base de la VERSIÓN de la obra: el espacio base, la copia de la obra (si hay) y si la obra lo omitió (y por qué)."""
         filas = (
             await self._sesion.execute(
                 text(
                     """
-                    select p.id as plantilla_id, p.nombre, p.tipo, p.nivel_id, app.numero_de_nivel(p.nivel_id) as nivel_numero, p.area_m2, p.orden, p.version,
-                           (select count(*) from espacio_prototipo_nodo n where n.espacio_prototipo_id = p.id) as ramas,
+                    select v.plantilla_id, v.nombre, v.tipo, v.nivel_id, app.numero_de_nivel(v.nivel_id) as nivel_numero, v.area_m2, v.orden, v.version_plantilla as version,
+                           (select count(*) from prototipo_version_espacio_nodo n where n.version_espacio_id = v.id) as ramas,
                            e.id as espacio_id, e.nombre as espacio_nombre, e.herencia, e.version_origen,
                            m.motivo as motivo_omitido
-                      from espacio_prototipo p
-                      left join espacio e on e.obra_id = :o and e.origen_id = p.id
-                      left join espacio_prototipo_omitido m on m.obra_id = :o and m.espacio_prototipo_id = p.id
-                     where p.prototipo_id = :b
-                     order by p.orden, lower(p.nombre), p.id
+                      from obra o
+                      join prototipo_version_espacio v on v.version_id = o.prototipo_version_id
+                      left join espacio e on e.obra_id = o.id and e.origen_id = v.plantilla_id
+                      left join espacio_prototipo_omitido m on m.obra_id = o.id and m.espacio_prototipo_id = v.plantilla_id
+                     where o.id = :o and exists (select 1 from prototipo_version pv where pv.id = v.version_id and pv.prototipo_id = :b)
+                     order by v.orden, lower(v.nombre), v.plantilla_id
                     """
                 ),
                 {"o": str(obra_id), "b": str(prototipo_base_id)},
             )
         ).mappings().all()
         return [dict(f) for f in filas]
+
+    async def version_de_la_obra(self, obra_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text("select v.id, v.numero, v.etiqueta from obra o join prototipo_version v on v.id = o.prototipo_version_id where o.id = :o"),
+                {"o": str(obra_id)},
+            )
+        ).mappings().first()
+        return dict(fila) if fila else None
+
+    async def plantilla_de_la_obra(self, obra_id: UUID, plantilla_id: UUID) -> dict[str, Any] | None:
+        """El espacio base tal como está en la VERSIÓN de la obra (con las ramas copiadas); `None` si esa versión no lo trae."""
+        fila = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select v.plantilla_id as id, pv.prototipo_id, v.nombre, v.tipo, v.nivel_id, v.area_m2, v.orden, v.version_plantilla as version,
+                           app.numero_de_nivel(v.nivel_id) as nivel_numero,
+                           coalesce((select array_agg(n.version_nodo_id order by n.id) from prototipo_version_espacio_nodo n where n.version_espacio_id = v.id), '{}') as nodos
+                      from obra o
+                      join prototipo_version_espacio v on v.version_id = o.prototipo_version_id
+                      join prototipo_version pv on pv.id = v.version_id
+                     where o.id = :o and v.plantilla_id = :p
+                    """
+                ),
+                {"o": str(obra_id), "p": str(plantilla_id)},
+            )
+        ).mappings().first()
+        return dict(fila) if fila else None
 
     async def espacio(self, espacio_id: UUID) -> dict[str, Any] | None:
         fila = (

@@ -19,6 +19,11 @@ const m = vi.hoisted(() => ({
   crearBase: vi.fn(),
   cambiarBase: vi.fn(),
   borrarBase: vi.fn(),
+  actualizar: vi.fn(),
+  publicar: vi.fn(),
+  versionDeLaObra: { current: undefined as unknown },
+  versiones: { current: undefined as unknown },
+  sinPublicar: { current: undefined as unknown },
   mut: (f: unknown) => () => ({ mutateAsync: f, isPending: false }),
 }));
 
@@ -35,6 +40,13 @@ vi.mock('@/api/generado/espacios-por-prototipo/espacios-por-prototipo', () => ({
   useCrearEspacioBaseApiV1PrototiposPrototipoIdEspaciosPost: m.mut(m.crearBase),
   useCambiarEspacioBaseApiV1EspaciosBasePlantillaIdPut: m.mut(m.cambiarBase),
   useBorrarEspacioBaseApiV1EspaciosBasePlantillaIdDelete: m.mut(m.borrarBase),
+}));
+vi.mock('@/api/generado/versiones-de-prototipo/versiones-de-prototipo', () => ({
+  useVersionDeLaObraApiV1ObrasObraIdVersionDePrototipoGet: () => ({ data: m.versionDeLaObra.current }),
+  useActualizarVersionDeLaObraApiV1ObrasObraIdVersionDePrototipoActualizarPost: m.mut(m.actualizar),
+  useVersionesDelPrototipoApiV1PrototiposPrototipoIdVersionesGet: () => ({ data: m.versiones.current }),
+  useDiferenciasDeVersionesApiV1PrototiposPrototipoIdVersionesDiferenciasGet: () => ({ data: m.sinPublicar.current }),
+  usePublicarVersionApiV1PrototiposPrototipoIdVersionesPost: m.mut(m.publicar),
 }));
 vi.mock('@/cuantificador/useTiposDeEspacio', () => ({ useTiposDeEspacio: () => undefined }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
@@ -55,7 +67,7 @@ function pintar(puedeEditar = true) {
 }
 
 beforeEach(() => {
-  for (const f of [m.desvincular, m.volver, m.noHeredar, m.heredar, m.marcar, m.crearBase, m.cambiarBase, m.borrarBase]) f.mockReset().mockResolvedValue({});
+  for (const f of [m.desvincular, m.volver, m.noHeredar, m.heredar, m.marcar, m.crearBase, m.cambiarBase, m.borrarBase, m.actualizar, m.publicar]) f.mockReset().mockResolvedValue({});
   m.borrarBase.mockResolvedValue({ hereda: 2, desvinculadas: 1 });
   m.herencia.current = {
     obra_id: 'o1', prototipo_id: 'pr', prototipo_clave: 'CAS-1', prototipo_nombre: 'Casa', arbol_propio: false, avisos_sin_leer: 0,
@@ -64,6 +76,9 @@ beforeEach(() => {
   m.avisos.current = [];
   m.bases.current = [];
   m.impacto.current = undefined;
+  m.versionDeLaObra.current = undefined;
+  m.versiones.current = undefined;
+  m.sinPublicar.current = undefined;
 });
 
 describe('helpers', () => {
@@ -164,14 +179,14 @@ describe('HerenciaDeEspacios', () => {
   });
 
   it('Control de obra crea el espacio base del prototipo', async () => {
-    m.crearBase.mockResolvedValue({ propagacion: { obras: 3, creados: 3, actualizados: 0, omitidos: 0 } });
+    m.crearBase.mockResolvedValue({ propagacion: null });
     const { onCambio } = pintar();
     fireEvent.click(screen.getByRole('button', { name: 'Agregar espacio base' }));
     fireEvent.change(screen.getByLabelText('Nombre del espacio base'), { target: { value: ' Cocina ' } });
     fireEvent.change(screen.getByLabelText('m² del espacio base'), { target: { value: '9,5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar espacio base' }));
     await waitFor(() => expect(m.crearBase).toHaveBeenCalledWith({ prototipoId: 'pr', data: { nombre: 'Cocina', tipo: 'recamara', area_m2: '9.5' } }));
-    expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('3 casa(s) lo heredaron'));
+    expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('como borrador'));
   });
 
   it('rechaza unos m² que no valen sin llamar al servidor', () => {
@@ -193,5 +208,64 @@ describe('HerenciaDeEspacios', () => {
     expect(m.borrarBase).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar: borrar el espacio base' }));
     await waitFor(() => expect(m.borrarBase).toHaveBeenCalledWith({ plantillaId: 'b1' }));
+  });
+});
+
+describe('versiones de prototipo', () => {
+  const V = (numero: number, etiqueta: string, extra: Record<string, unknown> = {}) => ({ id: `v${numero}`, numero, etiqueta, nota: null, obras: 1, ...extra });
+  const RESUMEN = {
+    partidas_nuevas: 2, partidas_quitadas: 0, cantidades_que_suben: 1, cantidades_que_bajan: 0, otros_cambios_del_arbol: 0,
+    espacios_nuevos: 1, espacios_quitados: 0, espacios_cambiados: 0, niveles_con_cambio: 0, hay_cambios: true,
+  };
+
+  it('una casa en la vigente muestra su versión y no ofrece actualizar', () => {
+    m.versionDeLaObra.current = { desfasada: false, versiones_atras: 0, version: V(2, '1.1'), vigente: V(2, '1.1'), diferencias: null, resumen: null };
+    pintar();
+    expect(screen.getByTestId('version-de-la-obra-etiqueta')).toHaveTextContent('1.1');
+    expect(screen.queryByTestId('version-nueva-disponible')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Actualizar a la versión/ })).toBeNull();
+  });
+
+  it('una casa atrasada avisa, muestra diferencias y se actualiza a mano, nunca sola', async () => {
+    m.versionDeLaObra.current = {
+      desfasada: true, versiones_atras: 1, version: V(1, '1.0'), vigente: V(2, '1.1'), resumen: RESUMEN,
+      diferencias: { nodos: [{ ruta: 'a', nombre: 'Muro', clave: 'M', tipo: 'concepto', antes: '10', ahora: '12', cambio: 'cantidad' }], espacios: [], niveles: [] },
+    };
+    m.actualizar.mockResolvedValue({ efecto: { creados: 1, actualizados: 0, omitidos: 0 } });
+    const { onCambio } = pintar();
+    expect(screen.getByTestId('version-nueva-disponible')).toHaveTextContent('1.1');
+    expect(screen.getByTestId('resumen-de-diferencias')).toHaveTextContent('2 partidas nuevas');
+    expect(m.actualizar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver diferencias' }));
+    expect(screen.getByTestId('diferencias-de-la-obra')).toHaveTextContent('Muro: cantidad (10 → 12)');
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar a la versión 1.1' }));
+    await waitFor(() => expect(m.actualizar).toHaveBeenCalledWith({ obraId: 'o1', data: { numero: null } }));
+    expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('1.1'));
+  });
+
+  it('quien no es Control de obra ve el aviso pero no puede actualizar', () => {
+    m.versionDeLaObra.current = { desfasada: true, versiones_atras: 1, version: V(1, '1.0'), vigente: V(2, '1.1'), resumen: RESUMEN, diferencias: { nodos: [], espacios: [], niveles: [] } };
+    pintar(false);
+    expect(screen.getByTestId('version-nueva-disponible')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Actualizar a la versión/ })).toBeNull();
+  });
+
+  it('Control de obra publica una versión con nota cuando hay cambios sin publicar', async () => {
+    m.versiones.current = { versiones: [V(1, '1.0')], vigente: V(1, '1.0'), hay_cambios_sin_publicar: true };
+    m.sinPublicar.current = { resumen: RESUMEN };
+    m.publicar.mockResolvedValue({ etiqueta: '1.1' });
+    const { onCambio } = pintar();
+    expect(screen.getByTestId('cambios-sin-publicar')).toHaveTextContent('Sin publicar: 2 partidas nuevas');
+    fireEvent.change(screen.getByLabelText('Nota de la versión'), { target: { value: ' con cocina ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publicar versión nueva' }));
+    await waitFor(() => expect(m.publicar).toHaveBeenCalledWith({ prototipoId: 'pr', data: { nota: 'con cocina' } }));
+    expect(onCambio).toHaveBeenCalledWith(expect.stringContaining('1.1'));
+  });
+
+  it('sin cambios sin publicar no se ofrece publicar', () => {
+    m.versiones.current = { versiones: [V(1, '1.0')], vigente: V(1, '1.0'), hay_cambios_sin_publicar: false };
+    pintar();
+    expect(screen.getByTestId('cambios-sin-publicar')).toHaveTextContent('No hay cambios sin publicar');
+    expect(screen.queryByRole('button', { name: 'Publicar versión nueva' })).toBeNull();
   });
 });

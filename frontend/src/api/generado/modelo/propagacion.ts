@@ -7,12 +7,12 @@
  */
 
 export interface Propagacion {
-  /** Obras del prototipo alcanzadas (incluidas las que el rol no ve). */
+  /** Obras del prototipo alcanzadas. Sin uso desde la 0185: ya no se propaga. */
   obras: number;
-  /** Copias nuevas creadas (obras que no tenían el espacio). */
+  /** Copias nuevas creadas. Sin uso desde la 0185: ya no se propaga. */
   creados: number;
-  /** Copias que heredan y se actualizaron con el prototipo. */
+  /** Copias actualizadas. Sin uso desde la 0185: ya no se propaga. */
   actualizados: number;
-  /** Obras donde NO se creó (su nombre ya existía o decidieron no heredarlo). */
+  /** Obras donde no se creó. Sin uso desde la 0185: ya no se propaga. */
   omitidos: number;
 }

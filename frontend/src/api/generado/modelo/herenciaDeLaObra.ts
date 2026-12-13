@@ -8,6 +8,8 @@
 import type { HerenciaDeLaObraPrototipoId } from "./herenciaDeLaObraPrototipoId";
 import type { HerenciaDeLaObraPrototipoClave } from "./herenciaDeLaObraPrototipoClave";
 import type { HerenciaDeLaObraPrototipoNombre } from "./herenciaDeLaObraPrototipoNombre";
+import type { HerenciaDeLaObraVersionDePrototipo } from "./herenciaDeLaObraVersionDePrototipo";
+import type { HerenciaDeLaObraVersionDePrototipoEtiqueta } from "./herenciaDeLaObraVersionDePrototipoEtiqueta";
 import type { PlantillaEnLaObra } from "./plantillaEnLaObra";
 
 export interface HerenciaDeLaObra {
@@ -17,6 +19,10 @@ export interface HerenciaDeLaObra {
   prototipo_nombre: HerenciaDeLaObraPrototipoNombre;
   /** La obra usa su copia del árbol: las ramas del espacio base se llevan a ella por posición. */
   arbol_propio: boolean;
+  /** Número de la versión de prototipo de la que salió la obra (de ella hereda sus espacios). */
+  version_de_prototipo?: HerenciaDeLaObraVersionDePrototipo;
+  /** Su etiqueta («1.0», «1.1»…). */
+  version_de_prototipo_etiqueta?: HerenciaDeLaObraVersionDePrototipoEtiqueta;
   plantillas: PlantillaEnLaObra[];
   avisos_sin_leer: number;
 }
