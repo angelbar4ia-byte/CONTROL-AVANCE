@@ -88,7 +88,7 @@ test.describe('Cuantificador · tipos de espacio', () => {
 
     // 5 · Editarlo para toda la organización.
     await fila.getByRole('button', { name: `Editar el tipo ${nombreDelTipo}` }).click();
-    await fila.getByLabel('Plafón').fill('Yeso');
+    await fila.getByLabel('Plafón', { exact: true }).fill('Yeso');
     await fila.getByRole('button', { name: 'Guardar tipo' }).click();
     await expect(fila).toContainText('plafón Yeso');
     expect((await delCatalogo())?.piso).toBe('Loseta');
