@@ -4,6 +4,7 @@
  * - Una versión es una copia completa e inmutable de las cantidades del prototipo (árbol, espacios base y cotas por nivel): «1.0», «1.1»…
  * - La casa guarda de qué versión salió y se queda en ella: lo que el prototipo cambie después NO le llega solo. Si hay una versión más nueva se avisa, se ven las
  *   diferencias y Control de obra la actualiza a mano (también puede volver a una anterior).
+ * - Las cotas por nivel del prototipo se editan en `CotasDelPrototipo`, dentro de este panel: viajan en la versión y la casa las toma solo si le faltan.
  * - Los precios tienen su propio eje (la versión del catálogo) y no viajan aquí.
  *
  * No calcula nada: pinta lo que responde el servidor.
@@ -20,6 +21,7 @@ import {
   useVersionDeLaObraApiV1ObrasObraIdVersionDePrototipoGet,
   useVersionesDelPrototipoApiV1PrototiposPrototipoIdVersionesGet,
 } from '@/api/generado/versiones-de-prototipo/versiones-de-prototipo';
+import { CotasDelPrototipo } from './CotasDelPrototipo';
 
 interface Comunes {
   readonly puedeEditar: boolean;
@@ -194,6 +196,7 @@ export function VersionesDelPrototipo({ prototipoId, puedeEditar, onCambio, onEr
           ? `Sin publicar: ${textoDelResumen(sinPublicar.data?.resumen)}`
           : 'No hay cambios sin publicar.'}
       </div>
+      <CotasDelPrototipo prototipoId={prototipoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
       {puedeEditar && datos.hay_cambios_sin_publicar && (
         <div className="zonas-losa__form" role="group" aria-label="Publicar versión">
           <label className="mct__campo">

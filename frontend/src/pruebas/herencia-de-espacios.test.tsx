@@ -47,7 +47,11 @@ vi.mock('@/api/generado/versiones-de-prototipo/versiones-de-prototipo', () => ({
   useVersionesDelPrototipoApiV1PrototiposPrototipoIdVersionesGet: () => ({ data: m.versiones.current }),
   useDiferenciasDeVersionesApiV1PrototiposPrototipoIdVersionesDiferenciasGet: () => ({ data: m.sinPublicar.current }),
   usePublicarVersionApiV1PrototiposPrototipoIdVersionesPost: m.mut(m.publicar),
+  useCotasDelPrototipoApiV1PrototiposPrototipoIdCotasGet: () => ({ data: [] }),
+  useGuardarCotaDelPrototipoApiV1PrototiposPrototipoIdCotasNivelIdPut: m.mut(vi.fn()),
+  useQuitarCotaDelPrototipoApiV1PrototiposPrototipoIdCotasNivelIdDelete: m.mut(vi.fn()),
 }));
+vi.mock('@/api/generado/catalogos/catalogos', () => ({ useListarNivelesApiV1NivelesGet: () => ({ data: [] }) }));
 vi.mock('@/cuantificador/useTiposDeEspacio', () => ({ useTiposDeEspacio: () => undefined }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 
