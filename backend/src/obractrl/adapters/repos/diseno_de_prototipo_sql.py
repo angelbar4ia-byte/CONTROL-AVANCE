@@ -115,7 +115,15 @@ class RepositorioDisenoDePrototipoSQL:
                            a.modo_cantidad::text as modo_cantidad, a.cant_base, a.cant_heredada, a.precio_unitario,
                            case when a.parte_independiente then 'concepto:' || a.id::text
                                 when a.etapa_id is not null then 'etapa:' || a.etapa_id::text
-                                else 'sin_etapa:-' end as clave_de_parte
+                                else 'sin_etapa:-' end as clave_de_parte,
+                           -- 4.1: la parte de la actividad ya se aceptó al enviarla a presupuesto (quedó su `parte_aceptacion`).
+                           exists (
+                             select 1 from parte_aceptacion pa
+                              where pa.obra_id = a.obra_id
+                                and pa.clave = case when a.parte_independiente then 'concepto:' || a.id::text
+                                                    when a.etapa_id is not null then 'etapa:' || a.etapa_id::text
+                                                    else 'sin_etapa:-' end
+                           ) as aceptada
                       from actividad a left join concepto c on c.id = a.concepto_id
                      where a.obra_id = :o
                      order by a.orden nulls last, a.created_at, a.id
