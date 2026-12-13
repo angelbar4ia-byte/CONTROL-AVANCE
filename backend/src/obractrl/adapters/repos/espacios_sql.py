@@ -17,15 +17,20 @@ __all__ = ["RepositorioEspaciosSQL"]
 _SELECCION = """
     select e.id, e.obra_id, e.nombre, e.tipo, e.nivel_id, e.area_m2, e.orden,
            e.herencia, e.origen_id, e.version_origen,
-           (select o.nombre from espacio_prototipo o where o.id = e.origen_id) as origen_nombre,
-           (select o.version from espacio_prototipo o where o.id = e.origen_id) as version_prototipo,
-           coalesce(e.version_origen < (select o.version from espacio_prototipo o where o.id = e.origen_id), false) as desfasado,
+           ov.nombre as origen_nombre,
+           ov.version_plantilla as version_prototipo,
+           coalesce(e.version_origen < ov.version_plantilla, false) as desfasado,
            (select count(*) from trazo t where (t.espacio_id = e.id or t.espacio_comparte_id = e.id)
                and geometrytype(t.geometria) = 'LINESTRING' and t.hueco_de is null) as muros,
            (select count(*) from trazo t where t.espacio_id = e.id and t.losa_zona_id is not null) as losas,
            (select count(*) from losa_elemento l where l.espacio_id = e.id) as elementos,
            coalesce((select array_agg(n.prototipo_nodo_id order by n.created_at, n.id) from espacio_nodo n where n.espacio_id = e.id), '{}') as nodos
       from espacio e
+      left join lateral (
+        select v.nombre, v.version_plantilla
+          from prototipo_version_espacio v join obra ob on ob.prototipo_version_id = v.version_id
+         where ob.id = e.obra_id and v.plantilla_id = e.origen_id
+      ) ov on true
 """
 
 

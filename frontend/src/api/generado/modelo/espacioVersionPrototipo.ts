@@ -7,6 +7,6 @@
  */
 
 /**
- * La versión actual del espacio base.
+ * La versión del espacio base en la versión de prototipo de la obra.
  */
 export type EspacioVersionPrototipo = number | null;

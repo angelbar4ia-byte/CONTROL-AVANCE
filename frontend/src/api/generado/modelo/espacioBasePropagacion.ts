@@ -8,6 +8,6 @@
 import type { Propagacion } from "./propagacion";
 
 /**
- * Solo al crear o cambiar: lo que la propagación hizo en las obras.
+ * Siempre nulo desde la 0185: el espacio base vivo ya no se propaga a las obras; llega con la versión.
  */
 export type EspacioBasePropagacion = Propagacion | null;

@@ -129,6 +129,9 @@ from obractrl.adapters.api.v1.tipos_de_espacio import router as router_tipos_de_
 from obractrl.adapters.api.v1.torre import router as router_torre
 from obractrl.adapters.api.v1.usuarios import router as router_usuarios
 from obractrl.adapters.api.v1.vanos_catalogo import router as router_vanos_catalogo
+from obractrl.adapters.api.v1.versiones_de_prototipo import (
+    router as router_versiones_de_prototipo,
+)
 from obractrl.adapters.api.v1.zapatas_corridas import router as router_zapatas_corridas
 from obractrl.adapters.api.v1.zonas_de_losa import router as router_zonas_de_losa
 
@@ -197,6 +200,7 @@ api_v1.include_router(router_cimentacion_de_red)
 api_v1.include_router(router_castillos_de_la_red)
 api_v1.include_router(router_recintos)
 api_v1.include_router(router_espacios_prototipo)
+api_v1.include_router(router_versiones_de_prototipo)
 api_v1.include_router(router_fachada_por_bandas)
 api_v1.include_router(router_correcciones_de_catalogo)
 api_v1.include_router(router_parametrico)

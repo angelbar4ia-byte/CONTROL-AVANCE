@@ -126,6 +126,7 @@ from obractrl.application.casos_uso.red_de_muros import NodoNoEncontrado
 from obractrl.application.casos_uso.registrar_salida_almacen import (
     MotivoAlmacenNoEncontrado,
 )
+from obractrl.application.casos_uso.versiones_de_prototipo import VersionNoEncontrada
 from obractrl.application.casos_uso.zonas_de_losa import ZonaDeLosaNoEncontrada
 from obractrl.application.puertos.auth import ErrorDelProveedorDeAuth
 from obractrl.application.puertos.repositorios import (
@@ -1753,6 +1754,16 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             status=404,
             tipo="plantilla-de-espacio-no-encontrada",
             titulo="Espacio base no encontrado",
+            detalle=str(exc),
+        )
+
+    @app.exception_handler(VersionNoEncontrada)
+    async def _version_de_prototipo_no_encontrada(request: Request, exc: VersionNoEncontrada) -> JSONResponse:
+        return _problema(
+            request,
+            status=404,
+            tipo="version-de-prototipo-no-encontrada",
+            titulo="Versión de prototipo no encontrada",
             detalle=str(exc),
         )
 

@@ -25075,7 +25075,7 @@
         "tags": [
           "espacios por prototipo"
         ],
-        "summary": "Crear un espacio base del prototipo: las obras del prototipo lo heredan (solo Control de obra)",
+        "summary": "Crear un espacio base del prototipo (borrador: llega a las casas con la siguiente versión publicada y su actualización a mano) (solo Control de obra)",
         "operationId": "crear_espacio_base_api_v1_prototipos__prototipo_id__espacios_post",
         "security": [
           {
@@ -25187,7 +25187,7 @@
         "tags": [
           "espacios por prototipo"
         ],
-        "summary": "Cambiar un espacio base: las copias que heredan se actualizan y avisan; las desvinculadas no se tocan (solo Control de obra)",
+        "summary": "Cambiar un espacio base (borrador): las casas no cambian hasta que se publique una versión y se actualicen a mano (solo Control de obra)",
         "operationId": "cambiar_espacio_base_api_v1_espacios_base__plantilla_id__put",
         "security": [
           {
@@ -25242,7 +25242,7 @@
         "tags": [
           "espacios por prototipo"
         ],
-        "summary": "Borrar un espacio base: las copias que lo seguían quedan como espacios propios de sus obras, con lo asignado (solo Control de obra)",
+        "summary": "Borrar un espacio base vivo: las casas no cambian; al actualizarlas a una versión que ya no lo traiga lo conservarán como espacio propio, con lo asignado (solo Control de obra)",
         "operationId": "borrar_espacio_base_api_v1_espacios_base__plantilla_id__delete",
         "security": [
           {
@@ -25296,7 +25296,7 @@
         "tags": [
           "espacios por prototipo"
         ],
-        "summary": "Fijar las ramas del árbol del prototipo del espacio base; cada obra que hereda las lleva a su árbol (solo Control de obra)",
+        "summary": "Fijar las ramas del árbol del prototipo del espacio base (borrador); cada casa que actualice a la versión que las traiga las lleva a su árbol (solo Control de obra)",
         "operationId": "fijar_nodos_del_espacio_base_api_v1_espacios_base__plantilla_id__nodos_put",
         "security": [
           {
@@ -25353,7 +25353,7 @@
         "tags": [
           "espacios por prototipo"
         ],
-        "summary": "El panel de herencia de la obra: por cada espacio base del prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene",
+        "summary": "El panel de herencia de la obra: por cada espacio base de SU versión de prototipo, si lo hereda, lo desvinculó, lo omitió o aún no lo tiene",
         "operationId": "herencia_de_la_obra_api_v1_obras__obra_id__espacios_herencia_get",
         "security": [
           {
@@ -25800,6 +25800,610 @@
           },
           "422": {
             "description": "Un dato no vale, o la acción es destructiva y falta `confirmar`."
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/versiones": {
+      "get": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Las versiones del prototipo (la más nueva primero), la vigente y si el prototipo vivo tiene cambios sin publicar",
+        "operationId": "versiones_del_prototipo_api_v1_prototipos__prototipo_id__versiones_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionesDelPrototipo"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Publicar una versión nueva: copia completa e inmutable de las cantidades del prototipo; se rechaza si no cambió nada desde la última (solo Control de obra)",
+        "operationId": "publicar_version_api_v1_prototipos__prototipo_id__versiones_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicarVersionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDePrototipoConCotas"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra publica versiones y actualiza las casas."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o no hay nada nuevo que publicar."
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/versiones/diferencias": {
+      "get": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Qué cambió entre dos versiones; sin número es el prototipo vivo. Sin ningún parámetro: la última versión contra lo que aún no se publica",
+        "operationId": "diferencias_de_versiones_api_v1_prototipos__prototipo_id__versiones_diferencias_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "De"
+            }
+          },
+          {
+            "name": "a",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "A"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiferenciasDeVersiones"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/versiones/obras": {
+      "get": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Las obras del prototipo (las que el rol ve) y la versión en la que está cada una",
+        "operationId": "obras_por_version_api_v1_prototipos__prototipo_id__versiones_obras_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ObraDeLaVersion"
+                  },
+                  "title": "Response Obras Por Version Api V1 Prototipos  Prototipo Id  Versiones Obras Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/versiones/{numero}": {
+      "get": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Una versión del prototipo con sus cotas por nivel",
+        "operationId": "version_del_prototipo_api_v1_prototipos__prototipo_id__versiones__numero__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          },
+          {
+            "name": "numero",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Numero"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDePrototipoConCotas"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/cotas": {
+      "get": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Las cotas por nivel del prototipo vivo (se copian a la versión al publicar)",
+        "operationId": "cotas_del_prototipo_api_v1_prototipos__prototipo_id__cotas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CotaDeNivel"
+                  },
+                  "title": "Response Cotas Del Prototipo Api V1 Prototipos  Prototipo Id  Cotas Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/prototipos/{prototipo_id}/cotas/{nivel_id}": {
+      "put": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Dar de alta o cambiar las cotas de un nivel del prototipo; no llegan a las casas hasta publicar y actualizar (solo Control de obra)",
+        "operationId": "guardar_cota_del_prototipo_api_v1_prototipos__prototipo_id__cotas__nivel_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          },
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CotaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CotaDeNivel"
+                  },
+                  "title": "Response Guardar Cota Del Prototipo Api V1 Prototipos  Prototipo Id  Cotas  Nivel Id  Put"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra publica versiones y actualiza las casas."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o no hay nada nuevo que publicar."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Quitar las cotas de un nivel del prototipo vivo (las versiones ya publicadas las conservan) (solo Control de obra)",
+        "operationId": "quitar_cota_del_prototipo_api_v1_prototipos__prototipo_id__cotas__nivel_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          },
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CotaDeNivel"
+                  },
+                  "title": "Response Quitar Cota Del Prototipo Api V1 Prototipos  Prototipo Id  Cotas  Nivel Id  Delete"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra publica versiones y actualiza las casas."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/version-de-prototipo": {
+      "get": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "De qué versión de su prototipo salió la obra, cuál es la vigente y, si va atrás, qué cambió entre las dos",
+        "operationId": "version_de_la_obra_api_v1_obras__obra_id__version_de_prototipo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDeLaObraRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/version-de-prototipo/actualizar": {
+      "post": {
+        "tags": [
+          "versiones de prototipo"
+        ],
+        "summary": "Actualizar la obra a otra versión de su prototipo, a mano: los espacios que heredan se actualizan y avisan; los desvinculados, los propios y las actividades no se tocan (solo Control de obra)",
+        "operationId": "actualizar_version_de_la_obra_api_v1_obras__obra_id__version_de_prototipo_actualizar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarVersionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActualizarVersionRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra publica versiones y actualiza las casas."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Un dato no vale, o no hay nada nuevo que publicar."
           }
         }
       }
@@ -33697,6 +34301,51 @@
         "title": "ActualizarUsuarioPeticion",
         "description": "Todo opcional: lo que no viene, no se toca.\n\n`rol` y `activo` no son campos de perfil como los demás — el trigger de la\n0025 los vigila y el dominio los valida—, pero viajan en el mismo PATCH\nporque desde la pantalla son la misma acción: editar a alguien."
       },
+      "ActualizarVersionPeticion": {
+        "properties": {
+          "numero": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero",
+            "description": "El número de la versión a la que se pasa la obra; sin él, la vigente. También sirve para volver a una anterior."
+          }
+        },
+        "type": "object",
+        "title": "ActualizarVersionPeticion"
+      },
+      "ActualizarVersionRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "version": {
+            "$ref": "#/components/schemas/VersionDePrototipo"
+          },
+          "efecto": {
+            "$ref": "#/components/schemas/EfectoDeActualizar"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/VersionDeLaObraRespuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "version",
+          "efecto",
+          "estado"
+        ],
+        "title": "ActualizarVersionRespuesta"
+      },
       "AdoptarMurosPeticion": {
         "properties": {
           "version_plano": {
@@ -36275,7 +36924,7 @@
           "hereda": {
             "type": "integer",
             "title": "Hereda",
-            "description": "Copias que lo seguían y quedan como espacios propios de sus obras (con su aviso)."
+            "description": "Copias que lo siguen: no cambian ahora; quedarán como espacios propios al actualizar su obra a una versión sin él (con su aviso)."
           },
           "desvinculadas": {
             "type": "integer",
@@ -39746,6 +40395,73 @@
         ],
         "title": "CambioDeCastillosRespuesta"
       },
+      "CambioDeEspacio": {
+        "properties": {
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "antes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antes"
+          },
+          "area_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Antes"
+          },
+          "area_ahora": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Ahora"
+          },
+          "cambio": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "quitado",
+              "cambiado"
+            ],
+            "title": "Cambio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plantilla_id",
+          "nombre",
+          "antes",
+          "area_antes",
+          "area_ahora",
+          "cambio"
+        ],
+        "title": "CambioDeEspacio"
+      },
       "CambioDeFabrica": {
         "properties": {
           "insumo": {
@@ -39801,6 +40517,193 @@
           "despues"
         ],
         "title": "CambioDeLaPropuesta"
+      },
+      "CambioDeNivel": {
+        "properties": {
+          "nivel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nivel Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "cota_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Antes"
+          },
+          "cota_ahora": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Ahora"
+          },
+          "entrepiso_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrepiso Antes"
+          },
+          "entrepiso_ahora": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entrepiso Ahora"
+          },
+          "espesor_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor Antes"
+          },
+          "espesor_ahora": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor Ahora"
+          },
+          "cambio": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "quitado",
+              "cambiado"
+            ],
+            "title": "Cambio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel_id",
+          "clave",
+          "cota_antes",
+          "cota_ahora",
+          "entrepiso_antes",
+          "entrepiso_ahora",
+          "espesor_antes",
+          "espesor_ahora",
+          "cambio"
+        ],
+        "title": "CambioDeNivel"
+      },
+      "CambioDeNodo": {
+        "properties": {
+          "ruta": {
+            "type": "string",
+            "title": "Ruta",
+            "description": "El camino del nodo en el árbol (clave y ocurrencia): identifica el mismo nodo entre versiones."
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antes"
+          },
+          "ahora": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ahora"
+          },
+          "cambio": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "quitado",
+              "cantidad",
+              "otro"
+            ],
+            "title": "Cambio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ruta",
+          "nombre",
+          "clave",
+          "tipo",
+          "antes",
+          "ahora",
+          "cambio"
+        ],
+        "title": "CambioDeNodo"
       },
       "CambioDeOrigenDeInstalacion": {
         "properties": {
@@ -48585,6 +49488,175 @@
         "title": "CostoDeJornadaPeticion",
         "description": "Lo que cuesta un día de esta cuadrilla (§7.6, migración 0048).\n\n`null` lo quita: dejar de saberlo es un estado real —una cuadrilla nueva sin\nprecio negociado— y un cero diría que es gratis."
       },
+      "CotaDeNivel": {
+        "properties": {
+          "nivel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nivel Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "numero_de_nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero De Nivel"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo"
+          },
+          "cota_piso_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Piso M"
+          },
+          "altura_entrepiso_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Entrepiso M"
+          },
+          "espesor_losa_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor Losa M"
+          },
+          "altura_libre_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Libre M",
+            "description": "Entrepiso menos espesor de losa (la altura del muro bajo losa); nulo si falta alguno."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel_id",
+          "clave",
+          "numero_de_nivel",
+          "tipo",
+          "cota_piso_m",
+          "altura_entrepiso_m",
+          "espesor_losa_m",
+          "altura_libre_m"
+        ],
+        "title": "CotaDeNivel"
+      },
+      "CotaPeticion": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo",
+            "default": "planta"
+          },
+          "cota_piso_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Piso M",
+            "description": "Cota del piso terminado respecto a PB (= 0); `null` la borra."
+          },
+          "altura_entrepiso_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Entrepiso M",
+            "description": "De su piso al piso del nivel de arriba; `null` la borra."
+          },
+          "espesor_losa_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor Losa M",
+            "description": "Espesor de la losa del nivel; `null` lo borra."
+          }
+        },
+        "type": "object",
+        "title": "CotaPeticion"
+      },
       "CotasDeContratrabe": {
         "properties": {
           "lecho_inferior_m": {
@@ -53054,6 +54126,100 @@
         ],
         "title": "DesviacionRespuesta"
       },
+      "DiferenciasDeLaObra": {
+        "properties": {
+          "nodos": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeNodo"
+            },
+            "type": "array",
+            "title": "Nodos"
+          },
+          "espacios": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeEspacio"
+            },
+            "type": "array",
+            "title": "Espacios"
+          },
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeNivel"
+            },
+            "type": "array",
+            "title": "Niveles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodos",
+          "espacios",
+          "niveles"
+        ],
+        "title": "DiferenciasDeLaObra"
+      },
+      "DiferenciasDeVersiones": {
+        "properties": {
+          "de": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "De",
+            "description": "Número de la versión de partida; nulo = el prototipo vivo."
+          },
+          "a": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "A",
+            "description": "Número de la versión de llegada; nulo = el prototipo vivo."
+          },
+          "nodos": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeNodo"
+            },
+            "type": "array",
+            "title": "Nodos"
+          },
+          "espacios": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeEspacio"
+            },
+            "type": "array",
+            "title": "Espacios"
+          },
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeNivel"
+            },
+            "type": "array",
+            "title": "Niveles"
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/ResumenDeDiferencias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "de",
+          "a",
+          "nodos",
+          "espacios",
+          "niveles",
+          "resumen"
+        ],
+        "title": "DiferenciasDeVersiones"
+      },
       "DinamicoDelRelleno": {
         "properties": {
           "estado": {
@@ -54332,6 +55498,63 @@
         "type": "object",
         "title": "EditarPrototipoPeticion",
         "description": "Solo viaja lo que cambia: lo que no viene no se toca; `null` lo deja sin decir."
+      },
+      "EfectoDeActualizar": {
+        "properties": {
+          "creados": {
+            "type": "integer",
+            "title": "Creados",
+            "description": "Espacios nuevos que la versión trae y la obra heredó."
+          },
+          "actualizados": {
+            "type": "integer",
+            "title": "Actualizados",
+            "description": "Espacios que heredaba y se actualizaron (con aviso)."
+          },
+          "omitidos": {
+            "type": "integer",
+            "title": "Omitidos",
+            "description": "Espacios que no se heredaron (la obra los omitió o su nombre ya existía)."
+          },
+          "propios": {
+            "type": "integer",
+            "title": "Propios",
+            "description": "Espacios que la versión ya no trae: quedan como propios de la obra, con todo lo asignado."
+          },
+          "niveles": {
+            "type": "integer",
+            "title": "Niveles",
+            "description": "Niveles a los que se llevaron las cotas de la versión (las cotas que la obra ya tenía no se pisan)."
+          },
+          "version_anterior": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Anterior"
+          },
+          "version": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creados",
+          "actualizados",
+          "omitidos",
+          "propios",
+          "niveles",
+          "version_anterior",
+          "version"
+        ],
+        "title": "EfectoDeActualizar"
       },
       "EfectoDelCambio": {
         "properties": {
@@ -57480,12 +58703,12 @@
               }
             ],
             "title": "Version Prototipo",
-            "description": "La versión actual del espacio base."
+            "description": "La versión del espacio base en la versión de prototipo de la obra."
           },
           "desfasado": {
             "type": "boolean",
             "title": "Desfasado",
-            "description": "El espacio base cambió después de esta copia (una desvinculada no lo sigue; una que hereda se actualiza sola).",
+            "description": "El espacio base de la versión de la obra es más nuevo que esta copia (una desvinculada no lo sigue; una que hereda se actualiza al actualizar la obra a mano).",
             "default": false
           }
         },
@@ -57592,7 +58815,7 @@
           "version": {
             "type": "integer",
             "title": "Version",
-            "description": "Sube con cada cambio de la definición o de las ramas: las copias comparan contra ella."
+            "description": "Sube con cada cambio de la definición o de las ramas del espacio base vivo; cada versión de prototipo copia el valor que tenía al publicarse."
           },
           "nodos": {
             "items": {
@@ -57606,7 +58829,7 @@
           "hereda": {
             "type": "integer",
             "title": "Hereda",
-            "description": "Obras cuya copia sigue al prototipo."
+            "description": "Obras cuya copia sigue al espacio base (según la versión que tomaron)."
           },
           "desvinculadas": {
             "type": "integer",
@@ -57627,7 +58850,7 @@
                 "type": "null"
               }
             ],
-            "description": "Solo al crear o cambiar: lo que la propagación hizo en las obras."
+            "description": "Siempre nulo desde la 0185: el espacio base vivo ya no se propaga a las obras; llega con la versión."
           }
         },
         "type": "object",
@@ -62028,6 +63251,30 @@
             "type": "boolean",
             "title": "Arbol Propio",
             "description": "La obra usa su copia del árbol: las ramas del espacio base se llevan a ella por posición."
+          },
+          "version_de_prototipo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version De Prototipo",
+            "description": "Número de la versión de prototipo de la que salió la obra (de ella hereda sus espacios)."
+          },
+          "version_de_prototipo_etiqueta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version De Prototipo Etiqueta",
+            "description": "Su etiqueta («1.0», «1.1»…)."
           },
           "plantillas": {
             "items": {
@@ -71224,6 +72471,67 @@
         "title": "ObraCreadaRespuesta",
         "description": "La obra recién creada y lo que se hizo por ella: sus partidas se generan solas (D-626)."
       },
+      "ObraDeLaVersion": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero"
+          },
+          "etiqueta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "clave",
+          "estatus",
+          "version_id",
+          "numero",
+          "etiqueta"
+        ],
+        "title": "ObraDeLaVersion"
+      },
       "ObraDelEspacioBase": {
         "properties": {
           "obra_id": {
@@ -75767,7 +77075,7 @@
           "desfasado": {
             "type": "boolean",
             "title": "Desfasado",
-            "description": "La copia quedó atrás de la versión actual del espacio base (una desvinculada no se actualiza sola)."
+            "description": "La copia quedó atrás del espacio base de la versión de la obra (una desvinculada no se actualiza sola)."
           },
           "espacio_id": {
             "anyOf": [
@@ -76801,22 +78109,22 @@
           "obras": {
             "type": "integer",
             "title": "Obras",
-            "description": "Obras del prototipo alcanzadas (incluidas las que el rol no ve)."
+            "description": "Obras del prototipo alcanzadas. Sin uso desde la 0185: ya no se propaga."
           },
           "creados": {
             "type": "integer",
             "title": "Creados",
-            "description": "Copias nuevas creadas (obras que no tenían el espacio)."
+            "description": "Copias nuevas creadas. Sin uso desde la 0185: ya no se propaga."
           },
           "actualizados": {
             "type": "integer",
             "title": "Actualizados",
-            "description": "Copias que heredan y se actualizaron con el prototipo."
+            "description": "Copias actualizadas. Sin uso desde la 0185: ya no se propaga."
           },
           "omitidos": {
             "type": "integer",
             "title": "Omitidos",
-            "description": "Obras donde NO se creó (su nombre ya existía o decidieron no heredarlo)."
+            "description": "Obras donde no se creó. Sin uso desde la 0185: ya no se propaga."
           }
         },
         "type": "object",
@@ -77963,6 +79271,25 @@
         },
         "type": "object",
         "title": "PublicarCPUPeticion"
+      },
+      "PublicarVersionPeticion": {
+        "properties": {
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Qué cambió, en palabras («se agregó la cocina»)."
+          }
+        },
+        "type": "object",
+        "title": "PublicarVersionPeticion"
       },
       "PuntoDeNivelDelPlano": {
         "properties": {
@@ -82139,6 +83466,64 @@
           "solo_elemento"
         ],
         "title": "ResumenDeComparacion"
+      },
+      "ResumenDeDiferencias": {
+        "properties": {
+          "partidas_nuevas": {
+            "type": "integer",
+            "title": "Partidas Nuevas"
+          },
+          "partidas_quitadas": {
+            "type": "integer",
+            "title": "Partidas Quitadas"
+          },
+          "cantidades_que_suben": {
+            "type": "integer",
+            "title": "Cantidades Que Suben"
+          },
+          "cantidades_que_bajan": {
+            "type": "integer",
+            "title": "Cantidades Que Bajan"
+          },
+          "otros_cambios_del_arbol": {
+            "type": "integer",
+            "title": "Otros Cambios Del Arbol"
+          },
+          "espacios_nuevos": {
+            "type": "integer",
+            "title": "Espacios Nuevos"
+          },
+          "espacios_quitados": {
+            "type": "integer",
+            "title": "Espacios Quitados"
+          },
+          "espacios_cambiados": {
+            "type": "integer",
+            "title": "Espacios Cambiados"
+          },
+          "niveles_con_cambio": {
+            "type": "integer",
+            "title": "Niveles Con Cambio"
+          },
+          "hay_cambios": {
+            "type": "boolean",
+            "title": "Hay Cambios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "partidas_nuevas",
+          "partidas_quitadas",
+          "cantidades_que_suben",
+          "cantidades_que_bajan",
+          "otros_cambios_del_arbol",
+          "espacios_nuevos",
+          "espacios_quitados",
+          "espacios_cambiados",
+          "niveles_con_cambio",
+          "hay_cambios"
+        ],
+        "title": "ResumenDeDiferencias"
       },
       "ResumenDeObraRespuesta": {
         "properties": {
@@ -89354,6 +90739,115 @@
         ],
         "title": "VersionDeLaCorreccion"
       },
+      "VersionDeLaObraRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "prototipo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Id"
+          },
+          "prototipo_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Clave"
+          },
+          "prototipo_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototipo Nombre"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionDePrototipo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La versión de la que salió la obra y en la que sigue."
+          },
+          "vigente": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionDePrototipo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La última versión del prototipo: la que toman las obras nuevas."
+          },
+          "desfasada": {
+            "type": "boolean",
+            "title": "Desfasada",
+            "description": "La obra va atrás de la vigente. Nunca se actualiza sola."
+          },
+          "versiones_atras": {
+            "type": "integer",
+            "title": "Versiones Atras"
+          },
+          "diferencias": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiferenciasDeLaObra"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Qué cambió entre la versión de la obra y la vigente (solo si va atrás)."
+          },
+          "resumen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResumenDeDiferencias"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "prototipo_id",
+          "prototipo_clave",
+          "prototipo_nombre",
+          "version",
+          "vigente",
+          "desfasada",
+          "versiones_atras",
+          "diferencias",
+          "resumen"
+        ],
+        "title": "VersionDeLaObraRespuesta"
+      },
       "VersionDeLaPropuesta": {
         "properties": {
           "version": {
@@ -89390,6 +90884,217 @@
           "version"
         ],
         "title": "VersionDeLaPropuesta"
+      },
+      "VersionDePrototipo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero",
+            "description": "1, 2, 3… en orden de publicación."
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta",
+            "description": "Cómo se nombra: «1.0» la primera, «1.1» la siguiente…"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Lo que dijo quien la publicó («se agregó la cocina»)."
+          },
+          "autor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autor Id",
+            "description": "Quien la publicó; nulo si nació al crear una obra o al pasar a versiones."
+          },
+          "autor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autor"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "nodos": {
+            "type": "integer",
+            "title": "Nodos",
+            "description": "Nodos del árbol copiados."
+          },
+          "espacios": {
+            "type": "integer",
+            "title": "Espacios",
+            "description": "Espacios base copiados."
+          },
+          "niveles": {
+            "type": "integer",
+            "title": "Niveles",
+            "description": "Niveles con cotas copiados."
+          },
+          "obras": {
+            "type": "integer",
+            "title": "Obras",
+            "description": "Obras (visibles) que salieron de esta versión y siguen en ella."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prototipo_id",
+          "numero",
+          "etiqueta",
+          "nota",
+          "autor_id",
+          "autor",
+          "created_at",
+          "nodos",
+          "espacios",
+          "niveles",
+          "obras"
+        ],
+        "title": "VersionDePrototipo"
+      },
+      "VersionDePrototipoConCotas": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero",
+            "description": "1, 2, 3… en orden de publicación."
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta",
+            "description": "Cómo se nombra: «1.0» la primera, «1.1» la siguiente…"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Lo que dijo quien la publicó («se agregó la cocina»)."
+          },
+          "autor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autor Id",
+            "description": "Quien la publicó; nulo si nació al crear una obra o al pasar a versiones."
+          },
+          "autor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autor"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "nodos": {
+            "type": "integer",
+            "title": "Nodos",
+            "description": "Nodos del árbol copiados."
+          },
+          "espacios": {
+            "type": "integer",
+            "title": "Espacios",
+            "description": "Espacios base copiados."
+          },
+          "niveles": {
+            "type": "integer",
+            "title": "Niveles",
+            "description": "Niveles con cotas copiados."
+          },
+          "obras": {
+            "type": "integer",
+            "title": "Obras",
+            "description": "Obras (visibles) que salieron de esta versión y siguen en ella."
+          },
+          "cotas": {
+            "items": {
+              "$ref": "#/components/schemas/CotaDeNivel"
+            },
+            "type": "array",
+            "title": "Cotas",
+            "description": "Las cotas por nivel copiadas en la versión."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prototipo_id",
+          "numero",
+          "etiqueta",
+          "nota",
+          "autor_id",
+          "autor",
+          "created_at",
+          "nodos",
+          "espacios",
+          "niveles",
+          "obras",
+          "cotas"
+        ],
+        "title": "VersionDePrototipoConCotas"
       },
       "VersionDeVanoRespuesta": {
         "properties": {
@@ -89878,6 +91583,56 @@
           "hay_version_nueva"
         ],
         "title": "VersionVigenteRespuesta"
+      },
+      "VersionesDelPrototipo": {
+        "properties": {
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id"
+          },
+          "prototipo_clave": {
+            "type": "string",
+            "title": "Prototipo Clave"
+          },
+          "prototipo_nombre": {
+            "type": "string",
+            "title": "Prototipo Nombre"
+          },
+          "vigente": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionDePrototipo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La última versión: la que toman las obras nuevas."
+          },
+          "hay_cambios_sin_publicar": {
+            "type": "boolean",
+            "title": "Hay Cambios Sin Publicar",
+            "description": "El prototipo vivo (árbol, espacios base o cotas) difiere de la última versión."
+          },
+          "versiones": {
+            "items": {
+              "$ref": "#/components/schemas/VersionDePrototipo"
+            },
+            "type": "array",
+            "title": "Versiones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prototipo_id",
+          "prototipo_clave",
+          "prototipo_nombre",
+          "vigente",
+          "hay_cambios_sin_publicar",
+          "versiones"
+        ],
+        "title": "VersionesDelPrototipo"
       },
       "VerticalesDeCimentacion": {
         "properties": {

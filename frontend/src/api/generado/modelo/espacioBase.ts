@@ -20,16 +20,16 @@ export interface EspacioBase {
   nivel_numero: EspacioBaseNivelNumero;
   area_m2: EspacioBaseAreaM2;
   orden: number;
-  /** Sube con cada cambio de la definición o de las ramas: las copias comparan contra ella. */
+  /** Sube con cada cambio de la definición o de las ramas del espacio base vivo; cada versión de prototipo copia el valor que tenía al publicarse. */
   version: number;
   /** Las ramas del árbol del prototipo base (nivel, etapa, agrupador) del espacio base; sus partidas lo heredan en cada obra. */
   nodos: string[];
-  /** Obras cuya copia sigue al prototipo. */
+  /** Obras cuya copia sigue al espacio base (según la versión que tomaron). */
   hereda: number;
   /** Obras con copia propia (ya no sigue al prototipo). */
   desvinculadas: number;
   /** Obras que decidieron no heredar este espacio. */
   omitidas: number;
-  /** Solo al crear o cambiar: lo que la propagación hizo en las obras. */
+  /** Siempre nulo desde la 0185: el espacio base vivo ya no se propaga a las obras; llega con la versión. */
   propagacion?: EspacioBasePropagacion;
 }

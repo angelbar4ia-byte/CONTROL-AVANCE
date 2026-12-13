@@ -23,7 +23,7 @@ export interface PlantillaEnLaObra {
   version: number;
   ramas: number;
   estado: PlantillaEnLaObraEstado;
-  /** La copia quedó atrás de la versión actual del espacio base (una desvinculada no se actualiza sola). */
+  /** La copia quedó atrás del espacio base de la versión de la obra (una desvinculada no se actualiza sola). */
   desfasado: boolean;
   espacio_id: PlantillaEnLaObraEspacioId;
   espacio_nombre: PlantillaEnLaObraEspacioNombre;

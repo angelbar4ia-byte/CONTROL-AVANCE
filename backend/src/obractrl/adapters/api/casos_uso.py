@@ -143,6 +143,9 @@ from obractrl.adapters.repos.usuarios_sql import RepositorioUsuariosSQL
 from obractrl.adapters.repos.versiones_de_elemento_sql import (
     RepositorioVersionesDeElementoSQL,
 )
+from obractrl.adapters.repos.versiones_de_prototipo_sql import (
+    RepositorioVersionesDePrototipoSQL,
+)
 from obractrl.adapters.repos.zapata_corrida_de_zona_sql import (
     RepositorioZapatasCorridasDeZonaSQL,
 )
@@ -487,6 +490,10 @@ from obractrl.application.casos_uso.valuacion_de_partes import (
     ConsultarValuacion,
     RedisenarParte,
 )
+from obractrl.application.casos_uso.versiones_de_prototipo import (
+    GestionarVersionesDePrototipo,
+    VersionDeLaObra,
+)
 from obractrl.application.casos_uso.zapata_corrida_de_zona import (
     GestionarPropuestasDeZapataCorrida,
     GestionarZapatasCorridas,
@@ -655,6 +662,7 @@ __all__ = [
     "GestionarSubzonasDeEspacioDep",
     "GestionarTiposDeEspacioDep",
     "GestionarVanosDep",
+    "GestionarVersionesDePrototipoDep",
     "GestionarZapatasCorridasDep",
     "GestionarZonasDeLosaDep",
     "HerenciaDeEspaciosDep",
@@ -706,6 +714,7 @@ __all__ = [
     "ValidarEstimacionDep",
     "ValidarExcedenteDep",
     "ValidarReprogramacionDep",
+    "VersionDeLaObraDep",
 ]
 
 
@@ -1610,9 +1619,15 @@ def obtener_gestionar_subzonas_de_espacio(sesion: SesionRLS) -> GestionarSubzona
 
 
 def obtener_gestionar_espacios_de_prototipo(sesion: SesionRLS) -> GestionarEspaciosDePrototipo:
-    return GestionarEspaciosDePrototipo(
-        plantillas=RepositorioEspaciosPrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
-    )
+    return GestionarEspaciosDePrototipo(plantillas=RepositorioEspaciosPrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_gestionar_versiones_de_prototipo(sesion: SesionRLS) -> GestionarVersionesDePrototipo:
+    return GestionarVersionesDePrototipo(versiones=RepositorioVersionesDePrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_version_de_la_obra(sesion: SesionRLS) -> VersionDeLaObra:
+    return VersionDeLaObra(versiones=RepositorioVersionesDePrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion))
 
 
 def obtener_herencia_de_espacios(sesion: SesionRLS) -> HerenciaDeEspacios:
@@ -2060,6 +2075,8 @@ GestionarCimentacionDeRedDep = Annotated[GestionarCimentacionDeRed, Depends(obte
 GestionarRedDeMurosDep = Annotated[GestionarRedDeMuros, Depends(obtener_gestionar_red_de_muros)]
 GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depends(obtener_gestionar_espacios_de_prototipo)]
 HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]
+GestionarVersionesDePrototipoDep = Annotated[GestionarVersionesDePrototipo, Depends(obtener_gestionar_versiones_de_prototipo)]
+VersionDeLaObraDep = Annotated[VersionDeLaObra, Depends(obtener_version_de_la_obra)]
 ConsultarFachadaPorBandasDep = Annotated[ConsultarFachadaPorBandas, Depends(obtener_consultar_fachada_por_bandas)]
 AplicarZonaAlMuroDep = Annotated[AplicarZonaAlMuro, Depends(obtener_aplicar_zona_al_muro)]
 MatrizQueCuentaDep = Annotated[MatrizQueCuenta, Depends(obtener_matriz_que_cuenta)]

@@ -7,7 +7,7 @@
  */
 
 export interface BorradoDelEspacioBase {
-  /** Copias que lo seguían y quedan como espacios propios de sus obras (con su aviso). */
+  /** Copias que lo siguen: no cambian ahora; quedarán como espacios propios al actualizar su obra a una versión sin él (con su aviso). */
   hereda: number;
   /** Copias propias que ya no lo seguían: sin cambio. */
   desvinculadas: number;

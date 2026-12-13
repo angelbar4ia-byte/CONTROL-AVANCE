@@ -481,6 +481,13 @@ begin
    where o.id = p_obra
   on conflict do nothing;
   get diagnostics v_n = row_count;
+  -- La azotea es siempre la última planta + 1 (el recorrido de siempre del nivel de obra).
+  update nivel set numero_de_nivel = sub.numero
+    from (
+      select a.nivel_id, (select max(app.numero_de_nivel(p.nivel_id)) + 1 from nivel_de_obra p where p.obra_id = p_obra and p.tipo = 'planta') as numero
+        from nivel_de_obra a where a.obra_id = p_obra and a.tipo = 'azotea'
+    ) sub
+   where nivel.id = sub.nivel_id and sub.numero is not null and sub.numero <= 100 and nivel.numero_de_nivel is distinct from sub.numero;
   return v_n;
 end;
 $$;

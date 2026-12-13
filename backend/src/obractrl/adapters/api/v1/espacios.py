@@ -53,8 +53,8 @@ class Espacio(BaseModel):
     origen_id: UUID | None = Field(default=None, description="El espacio base del prototipo del que viene (heredado o desvinculado).")
     origen_nombre: str | None = Field(default=None, description="El nombre del espacio base de origen.")
     version_origen: int | None = Field(default=None, description="La versión del espacio base con la que esta copia quedó al día.")
-    version_prototipo: int | None = Field(default=None, description="La versión actual del espacio base.")
-    desfasado: bool = Field(default=False, description="El espacio base cambió después de esta copia (una desvinculada no lo sigue; una que hereda se actualiza sola).")
+    version_prototipo: int | None = Field(default=None, description="La versión del espacio base en la versión de prototipo de la obra.")
+    desfasado: bool = Field(default=False, description="El espacio base de la versión de la obra es más nuevo que esta copia (una desvinculada no lo sigue; una que hereda se actualiza al actualizar la obra a mano).")
 
 
 class NodosDelEspacioPeticion(BaseModel):

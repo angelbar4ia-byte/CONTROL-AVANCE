@@ -37,8 +37,8 @@ export interface Espacio {
   origen_nombre?: EspacioOrigenNombre;
   /** La versión del espacio base con la que esta copia quedó al día. */
   version_origen?: EspacioVersionOrigen;
-  /** La versión actual del espacio base. */
+  /** La versión del espacio base en la versión de prototipo de la obra. */
   version_prototipo?: EspacioVersionPrototipo;
-  /** El espacio base cambió después de esta copia (una desvinculada no lo sigue; una que hereda se actualiza sola). */
+  /** El espacio base de la versión de la obra es más nuevo que esta copia (una desvinculada no lo sigue; una que hereda se actualiza al actualizar la obra a mano). */
   desfasado?: boolean;
 }
