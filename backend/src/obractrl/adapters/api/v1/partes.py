@@ -194,6 +194,7 @@ class AceptacionDeParteRespuesta(BaseModel):
     importe_despues: Decimal
     n_cambios: int
     arbol_clonado_de: UUID | None = None
+    version_clonada_de: UUID | None = None
     aceptada_en: datetime
     lineas: list[LineaDeAceptacionRespuesta]
 

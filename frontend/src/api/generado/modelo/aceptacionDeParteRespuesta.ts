@@ -7,6 +7,7 @@
  */
 import type { AceptacionDeParteRespuestaNota } from "./aceptacionDeParteRespuestaNota";
 import type { AceptacionDeParteRespuestaArbolClonadoDe } from "./aceptacionDeParteRespuestaArbolClonadoDe";
+import type { AceptacionDeParteRespuestaVersionClonadaDe } from "./aceptacionDeParteRespuestaVersionClonadaDe";
 import type { LineaDeAceptacionRespuesta } from "./lineaDeAceptacionRespuesta";
 
 export interface AceptacionDeParteRespuesta {
@@ -21,6 +22,7 @@ export interface AceptacionDeParteRespuesta {
   importe_despues: string;
   n_cambios: number;
   arbol_clonado_de?: AceptacionDeParteRespuestaArbolClonadoDe;
+  version_clonada_de?: AceptacionDeParteRespuestaVersionClonadaDe;
   aceptada_en: string;
   lineas: LineaDeAceptacionRespuesta[];
 }

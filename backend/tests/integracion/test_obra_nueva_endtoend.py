@@ -402,3 +402,37 @@ async def test_medir_una_parte_programada_no_la_devuelve_pero_aceptar_lo_medido_
     assert aviso.para  # a quien lleva el programa, no a quien midió
     assert (await _paso(control, obra_id, "enviar_a_presupuesto", clave)).status_code == 200
     assert await _cant_base(control, obra_id) == 125.0
+
+
+async def test_el_arbol_propio_se_clona_de_la_version_que_la_obra_tomo_y_no_del_prototipo_vivo(
+    escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
+) -> None:
+    """Fase 4.2 sobre la 4.1: una casa no hereda lo que el prototipo cambie después; al crearle su árbol propio sale de SU versión."""
+    obra = str(uuid.uuid4())
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("insert into obra (id, org_id, cluster_id, prototipo_id, clave) values (:i, :o, :c, :p, 'VER-1')"),
+            {"i": obra, "o": str(escenario.org_id), "c": str(escenario.cluster_id), "p": prototipos_base["p1"]},
+        )
+        version = (await conn.execute(text("select prototipo_version_id::text from obra where id = :o"), {"o": obra})).scalar_one()
+        assert version is not None
+        # El prototipo vivo cambia después de que la casa tomó su versión.
+        await conn.execute(text("update prototipo_nodo set cantidad = 999 where prototipo_id = :p and tipo = 'concepto'"), {"p": prototipos_base["p1"]})
+    await engine.dispose()
+
+    r = await control.post(f"/api/v1/obras/{obra}/arbol/propio")
+    assert r.status_code in (200, 201), r.text
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        propio = (await conn.execute(text("select prototipo_id::text, prototipo_version_id::text from obra where id = :o"), {"o": obra})).one()
+        cantidades = (
+            await conn.execute(text("select cantidad from prototipo_nodo where prototipo_id = :p and tipo = 'concepto'"), {"p": propio[0]})
+        ).scalars().all()
+        vivo = (
+            await conn.execute(text("select cantidad from prototipo_nodo where prototipo_id = :p and tipo = 'concepto'"), {"p": prototipos_base["p1"]})
+        ).scalars().all()
+    await engine.dispose()
+    assert [float(c) for c in cantidades] == [250.0]  # lo de la versión
+    assert [float(c) for c in vivo] == [999.0]  # el vivo siguió su camino
+    assert propio[1] == version  # la obra conserva de qué versión salió

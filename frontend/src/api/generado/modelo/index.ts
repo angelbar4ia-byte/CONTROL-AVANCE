@@ -30,6 +30,7 @@ export * from "./accion";
 export type * from "./aceptacionDeParteRespuesta";
 export type * from "./aceptacionDeParteRespuestaArbolClonadoDe";
 export type * from "./aceptacionDeParteRespuestaNota";
+export type * from "./aceptacionDeParteRespuestaVersionClonadaDe";
 export type * from "./aceroDeLaZapata";
 export type * from "./aceroDelMuroDeConcreto";
 export type * from "./actividadCandidataRespuesta";

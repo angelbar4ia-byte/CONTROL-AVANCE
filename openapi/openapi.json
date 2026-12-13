@@ -32967,6 +32967,18 @@
             ],
             "title": "Arbol Clonado De"
           },
+          "version_clonada_de": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Clonada De"
+          },
           "aceptada_en": {
             "type": "string",
             "format": "date-time",

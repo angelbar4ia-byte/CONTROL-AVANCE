@@ -73,8 +73,10 @@ class RepositorioAceptacionSQL:
                         text(
                             """
                             insert into parte_aceptacion
-                                (org_id, obra_id, clave, usuario_id, rol, nota, importe_antes, importe_despues, n_cambios, arbol_clonado_de)
-                            values (app.current_org_id(), :o, :c, :u, :r, :n, :ia, :id, :nc, cast(:arbol as uuid))
+                                (org_id, obra_id, clave, usuario_id, rol, nota, importe_antes, importe_despues, n_cambios, arbol_clonado_de, version_clonada_de)
+                            values (app.current_org_id(), :o, :c, :u, :r, :n, :ia, :id, :nc, cast(:arbol as uuid),
+                                    case when cast(:arbol as uuid) is null then null
+                                         else (select prototipo_version_id from obra where id = :o) end)
                             returning id
                             """
                         ),
@@ -107,7 +109,7 @@ class RepositorioAceptacionSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select id, clave, usuario_id, rol, nota, importe_antes, importe_despues, n_cambios, arbol_clonado_de, aceptada_en
+                    select id, clave, usuario_id, rol, nota, importe_antes, importe_despues, n_cambios, arbol_clonado_de, version_clonada_de, aceptada_en
                       from parte_aceptacion where obra_id = :o order by aceptada_en desc, id limit :l
                     """
                 ),

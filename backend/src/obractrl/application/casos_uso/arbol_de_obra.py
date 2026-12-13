@@ -93,7 +93,8 @@ class ArbolDeObra:
         Dentro de la transacción de quien llama (no confirma). Devuelve el prototipo del que se clonó; `None` si ya lo tenía o si la obra tiene partes asignadas, que no se
         clonan (eso es control de cambio): la obra sigue con el árbol que tomó, y sus actividades llevan sus propias cantidades.
 
-        Punto de enganche de la fase 4.2: `obra["prototipo_id"]` es hoy el árbol del que se clona; con versiones de prototipo, ahí se pasa a la versión que la obra tomó."""
+        El árbol sale de la VERSIÓN de prototipo que la obra tomó (`obra.prototipo_version_id`, fase 4.2), no del prototipo vivo: una casa no hereda lo que el prototipo
+        cambie después. El prototipo devuelto es el base; la versión queda en `obra.prototipo_version_id` y el clon en `prototipo_origen_id`."""
         obra = await self._obra(obra_id)
         if obra["de_una_obra"]:
             return None
@@ -106,7 +107,7 @@ class ArbolDeObra:
 
     async def _clonar(self, obra_id: UUID, obra: dict[str, Any]) -> dict[str, Any]:
         clave = await self._arbol.clave_libre(str(obra["clave"]))
-        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave)
+        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave, obra.get("prototipo_version_id"))
         ligadas = await self._arbol.apuntar_obra(obra_id, nuevo, mapa)
         return {"prototipo_id": nuevo, "clave": clave, "nodos": len(mapa), "partidas_religadas": ligadas}
 
@@ -226,7 +227,7 @@ class ArbolDeObra:
         if obra["de_una_obra"] or dry_run:
             return UUID(str(obra["prototipo_id"]))
         clave = await self._arbol.clave_libre(str(obra["clave"]))
-        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave)
+        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave, obra.get("prototipo_version_id"))
         await self._arbol.apuntar_obra(obra_id, nuevo, mapa)
         return UUID(str(nuevo))
 
