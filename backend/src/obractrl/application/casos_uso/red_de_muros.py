@@ -33,10 +33,8 @@ from obractrl.application.casos_uso.cuantificar import (
     PlanoNoEncontrado,
     ResultadoDeRecalculo,
     TrazoNoEncontrado,
-    _avisar_reaperturas,
     _recalcular_nodo,
 )
-from obractrl.application.eventos import PublicadorEventos
 from obractrl.application.puertos.castillos_de_la_red import RepositorioCastillosDeRed
 from obractrl.application.puertos.cuantificacion import (
     RepositorioEnlacesCuantificacion,
@@ -167,7 +165,6 @@ class GestionarRedDeMuros:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
         reevaluar_altura: Callable[[UUID, Rol, UUID, datetime], Awaitable[bool]] | None = None,
@@ -181,7 +178,6 @@ class GestionarRedDeMuros:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
         self._tomas = tomas
         # Re-aplica la cadena de alturas (losa, nivel, artefacto) a un tramo que cambió de lugar; devuelve si cambió algo.
@@ -426,7 +422,6 @@ class GestionarRedDeMuros:
             await self.exigir_gobierno_de_vecinos(afectados, rol)
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         reevaluadas = await self._reevaluar_alturas(ids, rol, usuario_id, detectada_en)
         return ResultadoDeRed(tramos=afectados, recalculos=recalculos, alturas_reevaluadas=reevaluadas, nodo_id=nodo_id)
 
@@ -464,7 +459,6 @@ class GestionarRedDeMuros:
             afectados = list(dict.fromkeys([*ids, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         reevaluadas = await self._reevaluar_alturas(ids, rol, usuario_id, detectada_en)
         return ResultadoDeRed(tramos=afectados, recalculos=recalculos, alturas_reevaluadas=reevaluadas, nodo_id=conservado)
 
@@ -531,7 +525,6 @@ class GestionarRedDeMuros:
             afectados = list(dict.fromkeys([trazo_id, nuevo_id, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return ResultadoDeRed(tramos=afectados, recalculos=recalculos, nodo_id=nodo_id, nuevo_trazo_id=nuevo_id, castillo_id=castillo_id)
 
     async def adoptar(self, plano_id: UUID, version_plano: int, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> ResultadoDeRed:
@@ -586,7 +579,6 @@ class GestionarRedDeMuros:
             afectados = list(dict.fromkeys([*adoptados, *cambiados]))
             recalculos = await self.recalcular(await self.nodos_de_cuantificacion(afectados), detectada_en, tomas_de_obra=UUID(str(plano["obra_id"])))
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return ResultadoDeRed(tramos=afectados, recalculos=recalculos, omitidos=omitidos)
 
     async def mover_grupo(

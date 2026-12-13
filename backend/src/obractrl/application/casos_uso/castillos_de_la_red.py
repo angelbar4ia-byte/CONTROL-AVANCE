@@ -30,7 +30,6 @@ from obractrl.application.casos_uso.cuantificar import (
     GobiernoDeCuantificacionInvalido,
     PlanoNoEncontrado,
     ResultadoDeRecalculo,
-    _avisar_reaperturas,
 )
 from obractrl.application.casos_uso.red_de_muros import (
     GestionarRedDeMuros,
@@ -175,7 +174,6 @@ class GestionarCastillosDeLaRed:
             cambiados = await rehacer_castillos(self._castillos, plano_id, version_plano, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version_plano, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en)
             await self._uow.commit()
-        await _avisar_reaperturas(self._gestion._eventos, r.recalculos, usuario_id)
         if await self._castillos.elemento(reglas.elemento_ref) is None:
             r.avisos.append(f"El castillo {reglas.elemento_ref} no está en la biblioteca de elementos: las reglas no colocan nada.")
         return r
@@ -242,7 +240,6 @@ class GestionarCastillosDeLaRed:
             cambiados = await rehacer_castillos(self._castillos, plano_id, version_plano, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version_plano, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=nuevo)
             await self._uow.commit()
-        await _avisar_reaperturas(self._gestion._eventos, r.recalculos, usuario_id)
         return r
 
     async def _del_castillo(self, castillo_id: UUID) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -288,7 +285,6 @@ class GestionarCastillosDeLaRed:
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=castillo_id)
             await self._uow.commit()
-        await _avisar_reaperturas(self._gestion._eventos, r.recalculos, usuario_id)
         return r
 
     async def quitar(self, castillo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> ResultadoDeCastillos:
@@ -305,7 +301,6 @@ class GestionarCastillosDeLaRed:
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=castillo_id)
             await self._uow.commit()
-        await _avisar_reaperturas(self._gestion._eventos, r.recalculos, usuario_id)
         return r
 
     async def restaurar(self, castillo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> ResultadoDeCastillos:
@@ -321,5 +316,4 @@ class GestionarCastillosDeLaRed:
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=castillo_id)
             await self._uow.commit()
-        await _avisar_reaperturas(self._gestion._eventos, r.recalculos, usuario_id)
         return r

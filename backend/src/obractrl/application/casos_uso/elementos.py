@@ -16,14 +16,12 @@ from uuid import UUID
 
 from obractrl.application.casos_uso.cuantificar import (
     MedicionNoEncontrada,
-    _avisar_reaperturas,
     _recalcular_nodo,
 )
 from obractrl.application.casos_uso.mediciones import (
     NodoActividad,
     rehacer_factores_por_peso,
 )
-from obractrl.application.eventos import PublicadorEventos
 from obractrl.application.puertos.cuantificacion import (
     RepositorioElementos,
     RepositorioEnlacesCuantificacion,
@@ -77,7 +75,6 @@ class GestionarElementos:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
     ) -> None:
         self._elementos = elementos
@@ -87,7 +84,6 @@ class GestionarElementos:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def listar(self) -> list[dict]:
@@ -150,7 +146,6 @@ class GestionarElementos:
                 ]
             )
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return recalculos
 
     async def eliminar(self, elemento_id: UUID) -> None:

@@ -20,11 +20,9 @@ from obractrl.application.casos_uso.cuantificar import (
     NodoActividad,
     PlanoNoEncontrado,
     TrazoNoEncontrado,
-    _avisar_reaperturas,
     _recalcular_nodo,
     aplicar_asignaciones_a_trazo,
 )
-from obractrl.application.eventos import PublicadorEventos
 from obractrl.application.puertos.cuantificacion import (
     RepositorioElementos,
     RepositorioEnlacesCuantificacion,
@@ -145,7 +143,6 @@ class GestionarMediciones:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         elementos: RepositorioElementos | None = None,
     ) -> None:
@@ -157,7 +154,6 @@ class GestionarMediciones:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def listar(self, plano_id: UUID) -> list[dict]:
@@ -231,7 +227,6 @@ class GestionarMediciones:
             await self._mediciones.eliminar(medicion_id)
             recalculos = await self._recalcular(tocados, detectada_en)
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return recalculos
 
     async def poner_elemento(
@@ -275,7 +270,6 @@ class GestionarMediciones:
                 )
             recalculos = await self._recalcular(tocados, detectada_en)
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return recalculos
 
     # --- trazos dentro de la medición ------------------------------------------------------------
@@ -322,7 +316,6 @@ class GestionarMediciones:
                 )
             recalculos = await self._recalcular(tocados, detectada_en)
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return recalculos
 
     async def _desenlazar(self, trazo_id: UUID, medicion_id: UUID) -> set[NodoActividad]:
@@ -435,7 +428,6 @@ class GestionarMediciones:
                 )
             recalculos = await self._recalcular({(cmd.actividad_id, cmd.matriz_concepto_id)}, detectada_en)
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, cmd.autor_id)
         return ResultadoDeAsignacion(asignacion_id=asignacion_id, trazos_enlazados=len(trazos), recalculos=recalculos)
 
     async def quitar_asignacion(
@@ -452,7 +444,6 @@ class GestionarMediciones:
             await self._mediciones.eliminar_asignacion(asignacion_id)
             recalculos = await self._recalcular({(a["actividad_id"], a["matriz_concepto_id"])}, detectada_en)
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return ResultadoDeAsignacion(asignacion_id=None, trazos_enlazados=len(enlaces), recalculos=recalculos)
 
     async def _recalcular(self, nodos: set[NodoActividad], detectada_en: datetime) -> tuple:
