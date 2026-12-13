@@ -108,6 +108,7 @@ test.describe('Cuantificador · espacios por prototipo', () => {
       await panel.getByRole('button', { name: `Editar el espacio base ${nombre}` }).click();
       await panel.getByLabel('m² del espacio base').fill('14');
       await panel.getByRole('button', { name: 'Guardar espacio base' }).click();
+      await expect(panel.getByTestId('espacio-base').filter({ hasText: nombre })).toContainText('v2', { timeout: 15_000 }); // el cambio ya se guardó
       await publicar(request, A.prototipoId, `${nombre} a 14 m²`);
       // Hasta que la actualicen a mano, ni B ni A se enteran.
       expect((await espaciosDe(request, B.obra.id, sufijo)).find((e) => e.nombre === nombre)!.area_m2).toBe('12.50');
