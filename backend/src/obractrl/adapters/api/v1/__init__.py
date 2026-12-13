@@ -52,6 +52,9 @@ from obractrl.adapters.api.v1.correcciones_de_catalogo import (
 )
 from obractrl.adapters.api.v1.cuantificacion import router as router_cuantificacion
 from obractrl.adapters.api.v1.desviaciones import router as router_desviaciones
+from obractrl.adapters.api.v1.diseno_de_prototipo import (
+    router as router_diseno_de_prototipo,
+)
 from obractrl.adapters.api.v1.dispositivos import router as router_dispositivos
 from obractrl.adapters.api.v1.elementos_de_estructura import (
     router as router_elementos_de_estructura,
@@ -201,6 +204,7 @@ api_v1.include_router(router_castillos_de_la_red)
 api_v1.include_router(router_recintos)
 api_v1.include_router(router_espacios_prototipo)
 api_v1.include_router(router_versiones_de_prototipo)
+api_v1.include_router(router_diseno_de_prototipo)
 api_v1.include_router(router_fachada_por_bandas)
 api_v1.include_router(router_correcciones_de_catalogo)
 api_v1.include_router(router_parametrico)

@@ -45,6 +45,10 @@ class RepositorioAceptacionSQL:
                 """
                 update actividad
                    set cant_estimada = case when modo_cantidad = 'estimada' then cant_base else cant_estimada end,
+                       -- Escenario 5 (0187): en una obra de diseño, lo que decía el prototipo se guarda la primera vez que lo medido lo sustituye.
+                       cant_heredada = case when modo_cantidad = 'heredada' and cant_heredada is null
+                                             and exists (select 1 from diseno_de_prototipo d where d.obra_id = actividad.obra_id)
+                                            then cant_base else cant_heredada end,
                        cant_base = :c, cant_programada = least(cant_programada, :c),
                        modo_cantidad = 'medida'
                  where id = :id

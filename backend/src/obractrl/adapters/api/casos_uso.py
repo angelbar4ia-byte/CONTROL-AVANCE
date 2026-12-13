@@ -67,6 +67,9 @@ from obractrl.adapters.repos.cuantificacion_sql import (
     RepositorioTrazosSQL,
 )
 from obractrl.adapters.repos.desviaciones_sql import RepositorioDesviacionesSQL
+from obractrl.adapters.repos.diseno_de_prototipo_sql import (
+    RepositorioDisenoDePrototipoSQL,
+)
 from obractrl.adapters.repos.ediciones_de_programa_sql import (
     RepositorioEdicionesDeProgramaSQL,
 )
@@ -258,6 +261,11 @@ from obractrl.application.casos_uso.cuantificar import (
     TransformarTrazos,
 )
 from obractrl.application.casos_uso.dar_de_alta_extra import DarDeAltaExtra
+from obractrl.application.casos_uso.diseno_de_prototipo import (
+    ConsultarDisenoDePrototipo,
+    CrearDisenoDePrototipo,
+    PublicarDisenoDePrototipo,
+)
 from obractrl.application.casos_uso.elementos import GestionarElementos
 from obractrl.application.casos_uso.elementos_parametricos import (
     GestionarElementosParametricos,
@@ -573,6 +581,7 @@ __all__ = [
     "ConsultarDesfaseDePartesDep",
     "ConsultarDesviacionesDep",
     "ConsultarDiferenciasDePartesDep",
+    "ConsultarDisenoDePrototipoDep",
     "ConsultarEdicionesDeProgramaDep",
     "ConsultarExpedienteDep",
     "ConsultarFachadaPorBandasDep",
@@ -591,6 +600,7 @@ __all__ = [
     "CrearConceptoDep",
     "CrearContratistaDep",
     "CrearCuadrillaDep",
+    "CrearDisenoDePrototipoDep",
     "CrearEvaluacionDep",
     "CrearFamiliaDep",
     "CrearInsumoDep",
@@ -688,6 +698,7 @@ __all__ = [
     "ProgramarNodoDelArbolDep",
     "ProponerReprogramacionDep",
     "ProponerTrazosDep",
+    "PublicarDisenoDePrototipoDep",
     "PublicarVersionCPUDep",
     "QuitarHuecoDep",
     "RecalcularRutaCriticaDep",
@@ -1634,6 +1645,27 @@ def obtener_gestionar_versiones_de_prototipo(sesion: SesionRLS) -> GestionarVers
     return GestionarVersionesDePrototipo(versiones=RepositorioVersionesDePrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
+def obtener_crear_diseno_de_prototipo(sesion: SesionRLS) -> CrearDisenoDePrototipo:
+    return CrearDisenoDePrototipo(
+        obras=RepositorioObrasSQL(sesion),
+        clusters=RepositorioClustersSQL(sesion),
+        diseno=RepositorioDisenoDePrototipoSQL(sesion),
+        arbol=obtener_arbol_de_obra(sesion),
+        preparar=obtener_preparar_obra_nueva(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_consultar_diseno_de_prototipo(sesion: SesionRLS) -> ConsultarDisenoDePrototipo:
+    return ConsultarDisenoDePrototipo(
+        diseno=RepositorioDisenoDePrototipoSQL(sesion), partes=RepositorioPartesSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
+
+
+def obtener_publicar_diseno_de_prototipo(sesion: SesionRLS) -> PublicarDisenoDePrototipo:
+    return PublicarDisenoDePrototipo(diseno=RepositorioDisenoDePrototipoSQL(sesion), partes=RepositorioPartesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
 def obtener_version_de_la_obra(sesion: SesionRLS) -> VersionDeLaObra:
     return VersionDeLaObra(versiones=RepositorioVersionesDePrototipoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion))
 
@@ -2085,6 +2117,9 @@ GestionarEspaciosDePrototipoDep = Annotated[GestionarEspaciosDePrototipo, Depend
 HerenciaDeEspaciosDep = Annotated[HerenciaDeEspacios, Depends(obtener_herencia_de_espacios)]
 GestionarVersionesDePrototipoDep = Annotated[GestionarVersionesDePrototipo, Depends(obtener_gestionar_versiones_de_prototipo)]
 VersionDeLaObraDep = Annotated[VersionDeLaObra, Depends(obtener_version_de_la_obra)]
+CrearDisenoDePrototipoDep = Annotated[CrearDisenoDePrototipo, Depends(obtener_crear_diseno_de_prototipo)]
+ConsultarDisenoDePrototipoDep = Annotated[ConsultarDisenoDePrototipo, Depends(obtener_consultar_diseno_de_prototipo)]
+PublicarDisenoDePrototipoDep = Annotated[PublicarDisenoDePrototipo, Depends(obtener_publicar_diseno_de_prototipo)]
 ConsultarFachadaPorBandasDep = Annotated[ConsultarFachadaPorBandas, Depends(obtener_consultar_fachada_por_bandas)]
 AplicarZonaAlMuroDep = Annotated[AplicarZonaAlMuro, Depends(obtener_aplicar_zona_al_muro)]
 MatrizQueCuentaDep = Annotated[MatrizQueCuenta, Depends(obtener_matriz_que_cuenta)]
