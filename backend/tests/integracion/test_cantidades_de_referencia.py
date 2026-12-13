@@ -57,6 +57,18 @@ from tests.integracion.conftest import (
     quitar_escala,
 )
 from tests.integracion.red_de_prueba import a_la_red
+from tests.integracion.test_acabados_de_espacio_endtoend import (
+    _catalogo_y_arbol as _arbol_de_acabados,
+)
+from tests.integracion.test_acabados_de_espacio_endtoend import (
+    _elegir as _elegir_acabados,
+)
+from tests.integracion.test_acabados_de_espacio_endtoend import (
+    _recamara as _recamara_con_acabados,
+)
+from tests.integracion.test_acabados_de_espacio_endtoend import (
+    concepto_de_la_actividad_de_la_red,
+)
 from tests.integracion.test_elementos_parametricos_endtoend import _plano_con_trazos
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _con_la_plantilla_de_cadena,
@@ -115,6 +127,7 @@ ESCENARIOS = (
     "18_red_de_muros_por_nodos",
     "19_castillos_en_la_red",
     "20_carpinteria_y_cancelaria",
+    "21_acabados_de_espacio",
 )
 
 
@@ -876,3 +889,33 @@ async def test_carpinteria_y_cancelaria(control: httpx.AsyncClient, escenario: E
     assert (await control.delete(f"{API}/domos/{r.json()['id']}")).status_code == 204
     pasos["sin_el_domo"] = await ref.observar(control, escenario)
     ref.verificar("20_carpinteria_y_cancelaria", pasos)
+
+
+# ── 21. Acabados de un tipo de espacio como partidas (decisión del 2026-12-13, migración 0188) ───────────────
+
+
+async def test_acabados_de_un_tipo_de_espacio_como_partidas(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """Un cuarto de 4 × 3 m (a paño 3.85 × 2.85, muros de 3.00 m) confirmado como «Recámara 1». El tipo «recámara» trae sus acabados SIN concepto (solo describen): no se mide nada. Al elegir
+    el concepto del piso y del plafón cada uno suma el área del espacio (10.97 m²) en la partida de ese espacio; con el muro y el azulejo (1.20 m), cada cara a paño × altura − vanos; una puerta
+    de 0.90 × 2.10 resta de las dos; una subzona de 1 m² sale del piso base y cuenta con su concepto. Es el escenario NUEVO de la fase: los 20 anteriores no cambian."""
+    await concepto_de_la_actividad_de_la_red(escenario)
+    ids = await _arbol_de_acabados(escenario, ("PISO", "PLAFON", "MURO", "AZULEJO", "SUBZONA"))
+    plano, espacio = await _recamara_con_acabados(control, escenario, ids)
+    pasos = {"sin_conceptos_en_el_tipo": await ref.observar(control, escenario)}
+    assert (await _elegir_acabados(control, "recamara", piso_concepto_id=ids["PISO"], plafon_concepto_id=ids["PLAFON"])).status_code == 200
+    pasos["piso_y_plafon"] = await ref.observar(control, escenario)
+    cuerpo = {"piso_concepto_id": ids["PISO"], "plafon_concepto_id": ids["PLAFON"], "muro_concepto_id": ids["MURO"], "azulejo_concepto_id": ids["AZULEJO"], "azulejo_altura_m": "1.2"}
+    assert (await _elegir_acabados(control, "recamara", **cuerpo)).status_code == 200
+    pasos["con_muro_y_azulejo"] = await ref.observar(control, escenario)
+    tramo = (await control.get(f"{API}/planos/{plano}/red-de-muros", params={"version_plano": 1})).json()["tramos"][0]["trazo_id"]
+    assert (await control.post(f"{API}/trazos/{tramo}/vanos", json={"clave": "P-01", "tipo": "puerta", "ancho_m": "0.9", "alto_m": "2.1"})).status_code == 201
+    pasos["con_una_puerta"] = await ref.observar(control, escenario)
+    cuadro = [[1, 1], [2, 1], [2, 2], [1, 2]]
+    s = await control.post(f"{API}/espacios/{espacio['id']}/subzonas", json={"nombre": "Charola", "vertices": cuadro, "concepto_id": ids["SUBZONA"]})
+    assert s.status_code == 201, s.text
+    pasos["con_una_subzona_de_piso"] = await ref.observar(control, escenario)
+    lineas = (await control.get(f"{API}/obras/{escenario.obra_id}/acabados-de-espacio")).json()
+    pasos["lineas_de_acabado"] = {
+        f"{ln['rotulo']} | {ln['concepto_clave']}": {"cantidad": ref.n(ln["cantidad"]), "estado": ln["estado"], "unidad": ln["unidad"]} for ln in lineas
+    }
+    ref.verificar("21_acabados_de_espacio", pasos)
