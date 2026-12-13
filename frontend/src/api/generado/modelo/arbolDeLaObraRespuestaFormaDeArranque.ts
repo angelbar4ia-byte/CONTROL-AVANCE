@@ -14,4 +14,5 @@ export type ArbolDeLaObraRespuestaFormaDeArranque =
   | "catalogo_base"
   | "ingenieria"
   | "desde_cero"
+  | "prototipo_nuevo"
   | null;

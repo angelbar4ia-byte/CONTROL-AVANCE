@@ -26408,6 +26408,197 @@
         }
       }
     },
+    "/api/v1/obras/diseno-de-prototipo": {
+      "post": {
+        "tags": [
+          "prototipo nuevo desde una obra"
+        ],
+        "summary": "Crear una obra de diseño (escenario 5): parte de un prototipo con sus cantidades heredadas y termina en un prototipo nuevo o en una versión nueva",
+        "description": "El árbol propio de la obra sale de la versión vigente del prototipo (la que la obra tomó); el original no cambia. Las partidas se generan solas y se miden como en cualquier obra.",
+        "operationId": "crear_diseno_de_prototipo_api_v1_obras_diseno_de_prototipo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisenoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisenoCreadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Destino, clave o prototipo de partida inválidos."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/diseno": {
+      "get": {
+        "tags": [
+          "prototipo nuevo desde una obra"
+        ],
+        "summary": "Cómo va el diseño de prototipo de la obra: partes por autorizar, lo heredado contra lo aceptado y si ya se puede publicar",
+        "description": "Una obra que no es de diseño responde `es_diseno = false`. Todos los roles que ven la obra leen.",
+        "operationId": "ver_diseno_de_prototipo_api_v1_obras__obra_id__diseno_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisenoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/diseno/publicar": {
+      "post": {
+        "tags": [
+          "prototipo nuevo desde una obra"
+        ],
+        "summary": "Publicar el prototipo (nuevo o versión nueva): solo cuando todas las partes están autorizadas (solo Control de obra)",
+        "description": "La cantidad de cada partida es la aceptada. Un prototipo nuevo nace con su versión 1.0; una versión nueva deja intactas las anteriores y a las casas que las tomaron.",
+        "operationId": "publicar_diseno_de_prototipo_api_v1_obras__obra_id__diseno_publicar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicarDisenoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisenoPublicadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "Faltan partes por autorizar."
+          },
+          "422": {
+            "description": "Ya se publicó, la clave ya existe o no hay nada nuevo que publicar."
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/fachada-por-bandas": {
       "get": {
         "tags": [
@@ -35663,7 +35854,8 @@
                   "prototipo",
                   "catalogo_base",
                   "ingenieria",
-                  "desde_cero"
+                  "desde_cero",
+                  "prototipo_nuevo"
                 ]
               },
               {
@@ -54355,6 +54547,51 @@
         ],
         "title": "DesviacionRespuesta"
       },
+      "DiferenciaDelDiseno": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "heredada": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Heredada",
+            "description": "Lo que decía el prototipo."
+          },
+          "aceptada": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Aceptada",
+            "description": "Lo medido y aceptado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "concepto_clave",
+          "descripcion",
+          "heredada",
+          "aceptada"
+        ],
+        "title": "DiferenciaDelDiseno"
+      },
       "DiferenciasDeLaObra": {
         "properties": {
           "nodos": {
@@ -54718,6 +54955,451 @@
           "bajadas"
         ],
         "title": "DinamicoDelRelleno"
+      },
+      "DisenoCreadoRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "diseno_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Diseno Id"
+          },
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id",
+            "description": "El árbol propio de la obra de diseño (de un solo uso)."
+          },
+          "prototipo_origen_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Origen Id",
+            "description": "El prototipo del que se partió; no cambia."
+          },
+          "destino": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "version"
+            ],
+            "title": "Destino"
+          },
+          "partidas_heredadas": {
+            "type": "integer",
+            "title": "Partidas Heredadas",
+            "description": "Partidas cuya cantidad pasó a «heredada»."
+          },
+          "actividades_generadas": {
+            "type": "integer",
+            "title": "Actividades Generadas"
+          },
+          "motivo_sin_generar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Sin Generar",
+            "description": "Por qué no se generaron las partidas (p. ej. falta el costo vigente de un concepto); la obra queda creada."
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "diseno_id",
+          "prototipo_id",
+          "prototipo_origen_id",
+          "destino",
+          "partidas_heredadas",
+          "actividades_generadas",
+          "motivo_sin_generar"
+        ],
+        "title": "DisenoCreadoRespuesta"
+      },
+      "DisenoPeticion": {
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Cluster Id"
+          },
+          "clave": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Clave",
+            "description": "La clave de la obra de diseño."
+          },
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id",
+            "description": "El prototipo de partida: su versión vigente se copia como árbol propio, con las cantidades heredadas."
+          },
+          "destino": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "version"
+            ],
+            "title": "Destino",
+            "description": "`nuevo`: un prototipo con nombre propio. `version`: una versión nueva del prototipo de partida."
+          },
+          "clave_nuevo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Nuevo",
+            "description": "La clave del prototipo nuevo (solo con `destino = nuevo`)."
+          },
+          "nombre_nuevo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Nuevo",
+            "description": "El nombre del prototipo nuevo (solo con `destino = nuevo`)."
+          },
+          "residente_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residente Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cluster_id",
+          "clave",
+          "prototipo_id",
+          "destino"
+        ],
+        "title": "DisenoPeticion"
+      },
+      "DisenoPublicadoRespuesta": {
+        "properties": {
+          "prototipo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Id"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Version Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "destino": {
+            "type": "string",
+            "enum": [
+              "nuevo",
+              "version"
+            ],
+            "title": "Destino"
+          },
+          "nodos_nuevos": {
+            "type": "integer",
+            "title": "Nodos Nuevos",
+            "description": "Nodos que nacieron en el prototipo destino (todos, en un prototipo nuevo; solo los agregados, en una versión nueva)."
+          },
+          "partidas_con_otra_cantidad": {
+            "type": "integer",
+            "title": "Partidas Con Otra Cantidad",
+            "description": "Partidas del prototipo de origen cuya cantidad cambió (solo en una versión nueva)."
+          },
+          "espacios": {
+            "type": "integer",
+            "title": "Espacios"
+          },
+          "niveles": {
+            "type": "integer",
+            "title": "Niveles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prototipo_id",
+          "version_id",
+          "numero",
+          "etiqueta",
+          "destino",
+          "nodos_nuevos",
+          "partidas_con_otra_cantidad",
+          "espacios",
+          "niveles"
+        ],
+        "title": "DisenoPublicadoRespuesta"
+      },
+      "DisenoRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "es_diseno": {
+            "type": "boolean",
+            "title": "Es Diseno",
+            "description": "La obra es un diseño de prototipo (escenario 5). Si no, el resto va vacío."
+          },
+          "destino": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "nuevo",
+                  "version"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destino"
+          },
+          "clave_nuevo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Nuevo"
+          },
+          "nombre_nuevo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre Nuevo"
+          },
+          "estado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "en_diseno",
+                  "publicado"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estado"
+          },
+          "origen_prototipo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Prototipo Id"
+          },
+          "origen_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Clave"
+          },
+          "origen_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Nombre"
+          },
+          "origen_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Version",
+            "description": "La versión de la que se copió el árbol («1.0»)."
+          },
+          "publicado_prototipo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Prototipo Id"
+          },
+          "publicado_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Clave"
+          },
+          "publicado_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Nombre"
+          },
+          "publicado_version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Version Id"
+          },
+          "publicado_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado Version"
+          },
+          "publicado_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publicado En"
+          },
+          "partes": {
+            "items": {
+              "$ref": "#/components/schemas/ParteDelDiseno"
+            },
+            "type": "array",
+            "title": "Partes"
+          },
+          "partes_sin_autorizar": {
+            "type": "integer",
+            "title": "Partes Sin Autorizar",
+            "default": 0
+          },
+          "sustitucion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SustitucionDelDiseno"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diferencias": {
+            "items": {
+              "$ref": "#/components/schemas/DiferenciaDelDiseno"
+            },
+            "type": "array",
+            "title": "Diferencias",
+            "description": "Lo sustituido cuya cantidad cambió: heredada contra aceptada."
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos",
+            "description": "Lo que NO cuenta por ambiguo (una toma que cae en varias actividades): se avisa, no se escribe."
+          },
+          "puede_publicar": {
+            "type": "boolean",
+            "title": "Puede Publicar",
+            "description": "Todas las partes están autorizadas y el diseño aún no se publica.",
+            "default": false
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué todavía no se puede publicar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "es_diseno"
+        ],
+        "title": "DisenoRespuesta"
       },
       "DispositivoRespuesta": {
         "properties": {
@@ -75407,6 +76089,35 @@
         ],
         "title": "ParteDelArtefacto"
       },
+      "ParteDelDiseno": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "autorizada": {
+            "type": "boolean",
+            "title": "Autorizada",
+            "description": "Ya está autorizada (o más adelante en el camino): cuenta para publicar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "estado",
+          "autorizada"
+        ],
+        "title": "ParteDelDiseno"
+      },
       "ParteDelReparto": {
         "properties": {
           "espacio_id": {
@@ -79824,6 +80535,25 @@
         },
         "type": "object",
         "title": "PublicarCPUPeticion"
+      },
+      "PublicarDisenoPeticion": {
+        "properties": {
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Qué trae la versión, en palabras."
+          }
+        },
+        "type": "object",
+        "title": "PublicarDisenoPeticion"
       },
       "PublicarVersionPeticion": {
         "properties": {
@@ -85550,6 +86280,47 @@
           "contratista"
         ],
         "title": "SujetoEvaluacion"
+      },
+      "SustitucionDelDiseno": {
+        "properties": {
+          "renglones": {
+            "type": "integer",
+            "title": "Renglones"
+          },
+          "heredados": {
+            "type": "integer",
+            "title": "Heredados",
+            "description": "Siguen con la cantidad que traían del prototipo: nadie los ha medido y aceptado."
+          },
+          "sustituidos": {
+            "type": "integer",
+            "title": "Sustituidos",
+            "description": "Ya los sustituyó lo medido (aceptado)."
+          },
+          "suben": {
+            "type": "integer",
+            "title": "Suben"
+          },
+          "bajan": {
+            "type": "integer",
+            "title": "Bajan"
+          },
+          "iguales": {
+            "type": "integer",
+            "title": "Iguales",
+            "description": "Sustituidos cuya cantidad medida coincide con la heredada."
+          }
+        },
+        "type": "object",
+        "required": [
+          "renglones",
+          "heredados",
+          "sustituidos",
+          "suben",
+          "bajan",
+          "iguales"
+        ],
+        "title": "SustitucionDelDiseno"
       },
       "TipoCarga": {
         "type": "string",
