@@ -11,6 +11,8 @@ conteo estaban repartidas entre el orquestador y el SQL. Ahora toda fuente devue
   esa partida, el aporte se ubica por su nivel y, si no tiene, queda sin contexto —no se repite en todas las actividades del concepto—).
 - **`toma_para_actividad`**: lo que le toca a una actividad de un concepto dado, a partir del reparto.
 - **`LoMedido`** (y `lo_medido`): R1, «lo medido manda» (D-584 regla 2).
+- **`cantidades_a_publicar`** (fase 4.3, escenario 5): qué cantidad lleva cada partida cuando una obra de diseño se publica como prototipo: la ACEPTADA (`cant_base`), no lo que se
+  esté midiendo después de aceptar. La base copia estas cantidades tal cual (`app.diseno_publicar`); no las calcula.
 
 Función pura, sin base de datos: la escritura vive en el adaptador (`RepositorioMatricesSQL.aplicar_aportes`) y en `_recalcular_nodo`.
 """
@@ -37,6 +39,7 @@ __all__ = [
     "aportes_de_pieza",
     "avisos_de_tomas_ambiguas",
     "cantidad_de_la_actividad",
+    "cantidades_a_publicar",
     "conceptos_ambiguos",
     "conceptos_ambiguos_por_nivel",
     "lo_medido",
@@ -413,3 +416,21 @@ def lo_medido(enlaces: Iterable[Mapping[str, object]]) -> LoMedido:
         else:
             directas.add(actividad)
     return LoMedido(frozenset(matrices), frozenset(directas))
+
+
+def cantidades_a_publicar(actividades: Iterable[Mapping[str, object]]) -> dict[UUID, tuple[Decimal, str]]:
+    """`partida (nodo del árbol) → (cantidad, modo)` de lo que una obra de diseño publica como prototipo (fase 4.3, escenario 5).
+
+    La cantidad de una partida es la suma de `cant_base` de sus actividades: lo ACEPTADO al enviar cada parte a presupuesto (fase 4.1), no lo medido después ni lo que el trazo
+    sume hoy. El modo es `medida` si alguna de sus actividades ya se sustituyó por lo medido; si ninguna, conserva el de la primera (lo que traía del prototipo: `heredada`).
+    Una actividad sin partida (extra-catálogo) no se publica: no hay nodo donde ponerla."""
+    cantidad: dict[UUID, Decimal] = {}
+    modo: dict[UUID, str] = {}
+    for f in actividades:
+        if f.get("prototipo_nodo_id") is None:
+            continue
+        nodo = UUID(str(f["prototipo_nodo_id"]))
+        cantidad[nodo] = cantidad.get(nodo, Decimal(0)) + Decimal(str(f.get("cant_base") or 0))
+        actual = str(f.get("modo_cantidad") or "capturada")
+        modo[nodo] = "medida" if "medida" in (modo.get(nodo), actual) else modo.get(nodo, actual)
+    return {n: (cantidad[n], modo[n]) for n in cantidad}

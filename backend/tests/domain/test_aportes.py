@@ -152,3 +152,18 @@ def test_un_elemento_sin_espacio_ni_nivel_no_cuenta_en_ninguna_parte() -> None:
     reparto = repartir_aportes([_sin_espacio(k, None)], set())
     assert not reparto.por_nivel and toma_para_actividad(reparto, None, k, nivel_id=uuid4(), unica=False) is None
     assert conceptos_ambiguos_por_nivel(reparto, {}) == set()
+
+
+def test_lo_que_se_publica_de_una_partida_es_lo_aceptado_de_sus_actividades_y_su_modo() -> None:
+    from obractrl.domain.cuantificacion.aportes import cantidades_a_publicar
+
+    a, b, c = uuid4(), uuid4(), uuid4()
+    filas = [
+        {"prototipo_nodo_id": a, "cant_base": "10.5", "modo_cantidad": "heredada"},
+        {"prototipo_nodo_id": a, "cant_base": "4.5", "modo_cantidad": "medida"},
+        {"prototipo_nodo_id": b, "cant_base": "7", "modo_cantidad": "heredada"},
+        {"prototipo_nodo_id": None, "cant_base": "99", "modo_cantidad": "medida"},
+        {"prototipo_nodo_id": c, "cant_base": None, "modo_cantidad": None},
+    ]
+    assert cantidades_a_publicar(filas) == {a: (D("15.0"), "medida"), b: (D("7"), "heredada"), c: (D(0), "capturada")}
+    assert cantidades_a_publicar([]) == {}

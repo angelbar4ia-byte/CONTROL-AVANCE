@@ -105,6 +105,20 @@ class ArbolDeObra:
         await self._clonar(obra_id, obra)
         return origen
 
+    async def clonar_para_diseno(self, obra_id: UUID) -> tuple[dict[str, Any], dict[UUID, UUID]]:
+        """El árbol propio de una obra de diseño (fase 4.3, escenario 5): la copia de la VERSIÓN de prototipo que la obra tomó, que además queda anotada como la forma de arranque
+        `prototipo_nuevo`. Devuelve la copia (`prototipo_id`, `version_id`, `origen_id`) y el mapa nodo vivo del origen → nodo copiado. Dentro de la transacción de quien llama (no confirma)."""
+        obra = await self._obra(obra_id)
+        if obra["de_una_obra"]:
+            raise ErrorDeCatalogo("Esta obra ya tiene su árbol propio.")
+        origen = UUID(str(obra["prototipo_id"]))
+        clave = await self._arbol.clave_libre(str(obra["clave"]))
+        nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave, obra.get("prototipo_version_id"))
+        await self._arbol.apuntar_obra(obra_id, nuevo, mapa)
+        await self._arbol.fijar_forma_de_arranque(obra_id, "prototipo_nuevo")
+        version = obra.get("prototipo_version_id")
+        return {"prototipo_id": nuevo, "version_id": UUID(str(version)) if version else None, "origen_id": origen, "clave": clave}, mapa
+
     async def _clonar(self, obra_id: UUID, obra: dict[str, Any]) -> dict[str, Any]:
         clave = await self._arbol.clave_libre(str(obra["clave"]))
         nuevo, mapa = await self._arbol.clonar(obra["prototipo_id"], clave, obra.get("prototipo_version_id"))
