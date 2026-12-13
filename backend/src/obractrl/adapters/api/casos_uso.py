@@ -30,6 +30,7 @@ from obractrl.adapters.api.dependencias import (
     sesion_rls,
 )
 from obractrl.adapters.excel.cargadores import TipoDeCargaSinCargador, cargador_para
+from obractrl.adapters.repos.aceptacion_sql import RepositorioAceptacionSQL
 from obractrl.adapters.repos.actividades_sql import RepositorioActividadesSQL
 from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
 from obractrl.adapters.repos.arbol_sql import RepositorioArbolSQL
@@ -147,6 +148,11 @@ from obractrl.adapters.repos.zapata_corrida_de_zona_sql import (
     RepositorioZapatasCorridasDeZonaSQL,
 )
 from obractrl.adapters.repos.zonas_de_losa_sql import RepositorioZonasDeLosaSQL
+from obractrl.application.casos_uso.aceptacion_de_partes import (
+    AceptacionDeLasPartes,
+    ConsultarAceptacionesDePartes,
+    ConsultarDiferenciasDePartes,
+)
 from obractrl.application.casos_uso.aplicar_carga import (
     AplicadorAlmacen,
     AplicadorConceptosBase,
@@ -544,6 +550,7 @@ __all__ = [
     "ColaDeTrabajosDep",
     "ColocarElementosDeMuroDep",
     "ConfirmarAvanceDep",
+    "ConsultarAceptacionesDePartesDep",
     "ConsultarAlertasDePartesDep",
     "ConsultarArbolProgramaDep",
     "ConsultarArranqueDep",
@@ -558,6 +565,7 @@ __all__ = [
     "ConsultarCuantificacionDep",
     "ConsultarDesfaseDePartesDep",
     "ConsultarDesviacionesDep",
+    "ConsultarDiferenciasDePartesDep",
     "ConsultarEdicionesDeProgramaDep",
     "ConsultarExpedienteDep",
     "ConsultarFachadaPorBandasDep",
@@ -2702,7 +2710,25 @@ def obtener_cambiar_estado_de_partes(
         obras=RepositorioObrasSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         eventos=_bus_de_partes(sesion, ctx),
+        aceptacion=_aceptacion_de_las_partes(sesion),
     )
+
+
+def _aceptacion_de_las_partes(sesion: SesionRLS) -> AceptacionDeLasPartes:
+    return AceptacionDeLasPartes(
+        partes=RepositorioPartesSQL(sesion),
+        aceptacion=RepositorioAceptacionSQL(sesion),
+        cuantificacion=obtener_consultar_cuantificacion(sesion),
+        arbol=obtener_arbol_de_obra(sesion),
+    )
+
+
+def obtener_consultar_diferencias_de_partes(sesion: SesionRLS) -> ConsultarDiferenciasDePartes:
+    return ConsultarDiferenciasDePartes(aceptacion=_aceptacion_de_las_partes(sesion))
+
+
+def obtener_consultar_aceptaciones_de_partes(sesion: SesionRLS) -> ConsultarAceptacionesDePartes:
+    return ConsultarAceptacionesDePartes(aceptacion=RepositorioAceptacionSQL(sesion))
 
 
 def obtener_consultar_bitacora_de_partes(sesion: SesionRLS) -> ConsultarBitacoraDePartes:
@@ -2752,6 +2778,12 @@ FijarDesfaseDePartesDep = Annotated[
 ]
 CambiarEstadoDePartesDep = Annotated[
     CambiarEstadoDePartes, Depends(obtener_cambiar_estado_de_partes)
+]
+ConsultarDiferenciasDePartesDep = Annotated[
+    ConsultarDiferenciasDePartes, Depends(obtener_consultar_diferencias_de_partes)
+]
+ConsultarAceptacionesDePartesDep = Annotated[
+    ConsultarAceptacionesDePartes, Depends(obtener_consultar_aceptaciones_de_partes)
 ]
 ConsultarBitacoraDePartesDep = Annotated[
     ConsultarBitacoraDePartes, Depends(obtener_consultar_bitacora_de_partes)

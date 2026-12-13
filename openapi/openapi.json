@@ -30659,6 +30659,139 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/partes/diferencias": {
+      "get": {
+        "tags": [
+          "partes"
+        ],
+        "summary": "Resumen de diferencias de cada parte: lo medido contra lo presupuestado",
+        "description": "Medir no mueve el presupuesto: aquí se ve, por parte, qué sube, qué baja y cuánto cambia el importe si se aceptara lo medido. Aceptar es **enviar la parte a presupuesto**\n(`POST /obras/{id}/partes/transicion`, acción `enviar_a_presupuesto`). Solo lee.",
+        "operationId": "diferencias_de_partes_api_v1_obras__obra_id__partes_diferencias_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "claves",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo estas partes (por `clave`).",
+              "title": "Claves"
+            },
+            "description": "Solo estas partes (por `clave`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DiferenciasDeParteRespuesta"
+                  },
+                  "title": "Response Diferencias De Partes Api V1 Obras  Obra Id  Partes Diferencias Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/partes/aceptaciones": {
+      "get": {
+        "tags": [
+          "partes"
+        ],
+        "summary": "Aceptaciones por parte ya hechas, con lo que cambió en cada una",
+        "description": "La bitácora de aceptaciones, la más reciente primero: quién aceptó qué parte, cuándo, y los renglones que cambiaron (cantidad antes y después). No se edita.",
+        "operationId": "aceptaciones_de_partes_api_v1_obras__obra_id__partes_aceptaciones_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AceptacionDeParteRespuesta"
+                  },
+                  "title": "Response Aceptaciones De Partes Api V1 Obras  Obra Id  Partes Aceptaciones Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/partes/bitacora": {
       "get": {
         "tags": [
@@ -32172,6 +32305,90 @@
           "devolver"
         ],
         "title": "Accion"
+      },
+      "AceptacionDeParteRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "usuario_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Usuario Id"
+          },
+          "rol": {
+            "type": "string",
+            "title": "Rol"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "importe_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Antes"
+          },
+          "importe_despues": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Despues"
+          },
+          "n_cambios": {
+            "type": "integer",
+            "title": "N Cambios"
+          },
+          "arbol_clonado_de": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arbol Clonado De"
+          },
+          "aceptada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Aceptada En"
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaDeAceptacionRespuesta"
+            },
+            "type": "array",
+            "title": "Lineas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "usuario_id",
+          "rol",
+          "importe_antes",
+          "importe_despues",
+          "n_cambios",
+          "aceptada_en",
+          "lineas"
+        ],
+        "title": "AceptacionDeParteRespuesta"
       },
       "AceroDeLaZapata": {
         "properties": {
@@ -53054,6 +53271,108 @@
         ],
         "title": "DesviacionRespuesta"
       },
+      "DiferenciasDeParteRespuesta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "aceptable": {
+            "type": "boolean",
+            "title": "Aceptable",
+            "description": "Está en cuantificando: es el único paso desde el que se envía (y se acepta) a presupuesto."
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no se puede aceptar ahora (parte ya enviada o asignada)."
+          },
+          "arbol_propio": {
+            "type": "boolean",
+            "title": "Arbol Propio",
+            "description": "La obra ya usa un árbol propio."
+          },
+          "crearia_arbol_propio": {
+            "type": "boolean",
+            "title": "Crearia Arbol Propio",
+            "description": "Aceptar crearía el árbol propio de la obra (hay cambios y aún usa el árbol compartido del prototipo)."
+          },
+          "importe_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Antes"
+          },
+          "importe_despues": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Despues"
+          },
+          "delta_importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delta Importe"
+          },
+          "n_suben": {
+            "type": "integer",
+            "title": "N Suben"
+          },
+          "n_bajan": {
+            "type": "integer",
+            "title": "N Bajan"
+          },
+          "n_iguales": {
+            "type": "integer",
+            "title": "N Iguales",
+            "description": "Renglones medidos que coinciden con lo presupuestado."
+          },
+          "n_sin_medir": {
+            "type": "integer",
+            "title": "N Sin Medir",
+            "description": "Renglones que nadie ha medido: no cambian al aceptar."
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaDeDiferenciaRespuesta"
+            },
+            "type": "array",
+            "title": "Lineas",
+            "description": "Solo los renglones que cambian (suben o bajan), por concepto."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre",
+          "estado",
+          "aceptable",
+          "arbol_propio",
+          "crearia_arbol_propio",
+          "importe_antes",
+          "importe_despues",
+          "delta_importe",
+          "n_suben",
+          "n_bajan",
+          "n_iguales",
+          "n_sin_medir",
+          "lineas"
+        ],
+        "title": "DiferenciasDeParteRespuesta"
+      },
       "DinamicoDelRelleno": {
         "properties": {
           "estado": {
@@ -66350,6 +66669,66 @@
         ],
         "title": "LadoDelTramo"
       },
+      "LineaDeAceptacionRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "cant_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cant Antes"
+          },
+          "cant_despues": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cant Despues"
+          },
+          "precio": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio"
+          },
+          "delta_importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delta Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "descripcion",
+          "cant_antes",
+          "cant_despues",
+          "precio",
+          "delta_importe"
+        ],
+        "title": "LineaDeAceptacionRespuesta"
+      },
       "LineaDeControlRespuesta": {
         "properties": {
           "id": {
@@ -66603,6 +66982,111 @@
           "dias"
         ],
         "title": "LineaDeCuadrillaPeticion"
+      },
+      "LineaDeDiferenciaRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "modo_cantidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modo Cantidad"
+          },
+          "cant_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cant Antes",
+            "description": "Lo presupuestado (`cant_base`)."
+          },
+          "cant_despues": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cant Despues",
+            "description": "Lo medido, que pasaría al presupuesto al aceptar."
+          },
+          "delta": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delta"
+          },
+          "precio_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Unitario"
+          },
+          "importe_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Antes"
+          },
+          "importe_despues": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Despues"
+          },
+          "delta_importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Delta Importe"
+          },
+          "sentido": {
+            "type": "string",
+            "enum": [
+              "sube",
+              "baja"
+            ],
+            "title": "Sentido"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "descripcion",
+          "cant_antes",
+          "cant_despues",
+          "delta",
+          "precio_unitario",
+          "importe_antes",
+          "importe_despues",
+          "delta_importe",
+          "sentido"
+        ],
+        "title": "LineaDeDiferenciaRespuesta"
       },
       "LineaDeMaterialPeticion": {
         "properties": {
@@ -74055,6 +74539,63 @@
             ],
             "title": "Aviso",
             "description": "Se puede seguir, pero hay algo que ver: cantidad solo estimada (D-579)."
+          },
+          "aceptacion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aceptacion Id",
+            "description": "Solo `enviar_a_presupuesto`: la aceptación que quedó registrada (lo medido pasó al presupuesto de esa parte)."
+          },
+          "n_cambios": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Cambios",
+            "description": "Solo `enviar_a_presupuesto`: cuántos renglones cambiaron de cantidad."
+          },
+          "importe_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe Antes",
+            "description": "Solo `enviar_a_presupuesto`: importe de la parte antes de aceptar."
+          },
+          "importe_despues": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe Despues",
+            "description": "Solo `enviar_a_presupuesto`: importe de la parte ya aceptada."
+          },
+          "arbol_propio_creado": {
+            "type": "boolean",
+            "title": "Arbol Propio Creado",
+            "description": "Esta aceptación creó el árbol propio de la obra (la primera que cambia una cantidad en una obra con el árbol compartido del prototipo).",
+            "default": false
           }
         },
         "type": "object",

@@ -6,6 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PasoDeParteRespuestaAviso } from "./pasoDeParteRespuestaAviso";
+import type { PasoDeParteRespuestaAceptacionId } from "./pasoDeParteRespuestaAceptacionId";
+import type { PasoDeParteRespuestaNCambios } from "./pasoDeParteRespuestaNCambios";
+import type { PasoDeParteRespuestaImporteAntes } from "./pasoDeParteRespuestaImporteAntes";
+import type { PasoDeParteRespuestaImporteDespues } from "./pasoDeParteRespuestaImporteDespues";
 
 export interface PasoDeParteRespuesta {
   clave: string;
@@ -13,4 +17,14 @@ export interface PasoDeParteRespuesta {
   a: string;
   /** Se puede seguir, pero hay algo que ver: cantidad solo estimada (D-579). */
   aviso?: PasoDeParteRespuestaAviso;
+  /** Solo `enviar_a_presupuesto`: la aceptación que quedó registrada (lo medido pasó al presupuesto de esa parte). */
+  aceptacion_id?: PasoDeParteRespuestaAceptacionId;
+  /** Solo `enviar_a_presupuesto`: cuántos renglones cambiaron de cantidad. */
+  n_cambios?: PasoDeParteRespuestaNCambios;
+  /** Solo `enviar_a_presupuesto`: importe de la parte antes de aceptar. */
+  importe_antes?: PasoDeParteRespuestaImporteAntes;
+  /** Solo `enviar_a_presupuesto`: importe de la parte ya aceptada. */
+  importe_despues?: PasoDeParteRespuestaImporteDespues;
+  /** Esta aceptación creó el árbol propio de la obra (la primera que cambia una cantidad en una obra con el árbol compartido del prototipo). */
+  arbol_propio_creado?: boolean;
 }

@@ -7,7 +7,8 @@ import { entrarComo, expect, llamarApi, test } from '../infraestructura';
  *  1. Se crea la obra **sin prototipo de dónde copiar**: un ensamble por tipo de espacio compone
  *     la estructura con cantidades **estimadas**; la parte se valúa **paramétrica**.
  *  2. Se puede programar con lo estimado, **avisando** (no impide).
- *  3. Se mide, por partes: lo medido sustituye a lo estimado y la parte vuelve a cuantificarse.
+ *  3. Se mide, por partes: medir no mueve el presupuesto; al aceptar la parte (con su resumen de
+ *     diferencias) lo medido sustituye a lo estimado.
  *  4. **Rediseño** (escenario «Nuevo», paso 5): una parte ya cuantificada se rediseña a paramétrico y
  *     queda **mixta** —*mixto no se guarda, se reporta en porcentaje*—; primero se propone.
  *
@@ -26,7 +27,7 @@ async function ensamble(request: Parameters<typeof llamarApi>[0], sufijo: string
 test.describe('Desde cero y rediseño · el paramétrico primero', () => {
   test.setTimeout(120_000);
 
-  test('el ensamble compone lo estimado, se programa avisando y medir lo sustituye', async ({ browser, request }) => {
+  test('el ensamble compone lo estimado, se programa avisando y lo medido lo sustituye al aceptar la parte', async ({ browser, request }) => {
     const sufijo = Date.now().toString(36).toUpperCase();
     const clave = `CER-${sufijo}`;
     const e = await ensamble(request, sufijo);
@@ -70,7 +71,7 @@ test.describe('Desde cero y rediseño · el paramétrico primero', () => {
     await expect(control.getByRole('status').filter({ hasText: 'cantidad solo estimada' })).toBeVisible();
     await expect(fila).toContainText('En programa'); // avisa, no impide
 
-    // --- 3. Se mide y lo medido sustituye a lo estimado ---------------------------------------------------
+    // --- 3. Se mide: el presupuesto no se mueve hasta aceptar la parte -------------------------------------
     const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Recámara',
       archivo_url: 'planos/rec.dwg',
@@ -83,8 +84,27 @@ test.describe('Desde cero y rediseño · el paramétrico primero', () => {
     });
     await control.reload();
     await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
+    await expect(fila).toContainText('Paramétrico'); // medir no cambia lo estimado: sigue estimada hasta aceptar
+    await expect(fila).toContainText('En programa'); // y la parte no se devuelve
+    const sinAceptar = await llamarApi<{ cant_base: string }[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);
+    expect(Math.round(Number(sinAceptar[0]!.cant_base))).toBe(12);
+
+    // --- 4. Para aceptar lo medido se devuelve la parte y se envía con su resumen de diferencias ------------
+    await fila.getByRole('checkbox').check();
+    await control.getByRole('button', { name: 'Devolver (1)' }).click();
+    const devolucion = control.getByRole('dialog', { name: 'Devolver las partes a un paso anterior' });
+    await devolucion.getByLabel('Volver a').selectOption({ label: 'Cuantificando' });
+    await devolucion.getByRole('button', { name: 'Devolver', exact: true }).click();
+    await expect(fila).toContainText('Cuantificando');
+    await fila.getByRole('checkbox').check();
+    await control.getByRole('button', { name: 'Enviar a presupuesto (1)' }).click();
+    const aceptacion = control.getByRole('dialog', { name: 'Aceptar lo medido y enviar a presupuesto' });
+    await expect(aceptacion).toContainText('1 sube'); // 12 estimados → 16 medidos
+    await aceptacion.getByRole('button', { name: /^Aceptar y enviar/ }).last().click();
+    await expect(aceptacion.getByRole('status')).toContainText(/se acept/);
+    await aceptacion.getByRole('button', { name: 'Cerrar' }).click();
     await expect(fila).toContainText('Por PU'); // ya no es estimada
-    await expect(fila).toContainText('Cuantificando'); // medir devolvió la parte
+    await expect(fila).toContainText('En presupuesto');
     const medida = await llamarApi<{ cant_base: string }[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);
     expect(Math.round(Number(medida[0]!.cant_base))).toBe(16);
     void e;

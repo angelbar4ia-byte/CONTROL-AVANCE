@@ -75,7 +75,11 @@ from obractrl.application.puertos.repositorios import (
     RepositorioPrototipoNodo,
     UnidadDeTrabajo,
 )
-from obractrl.domain.cuantificacion.aportes import aporte_de_enlace, total_de_enlaces
+from obractrl.domain.cuantificacion.aportes import (
+    aporte_de_enlace,
+    cantidad_de_la_actividad,
+    total_de_enlaces,
+)
 from obractrl.domain.cuantificacion.carpinteria import (
     alto_de_cancel_de_acceso,
     cadena_intermedia_z_m,
@@ -351,7 +355,8 @@ class ResultadoDeRecalculo:
     desviacion_id: UUID | None = None
     prototipo_nodo_actualizado: UUID | None = None
     reapertura: tuple[UUID, str, bool] | None = None
-    """`(obra, parte, tenía_programa)`: medir devolvió a cuantificarse una parte ya validada."""
+    """`(obra, parte, tenía_programa)`: medir devolvió a cuantificarse una parte ya validada. Desde la 4.1 medir ya no cambia `cant_base` (la aceptación por parte sí), así que
+    ningún recálculo lo llena; el gancho y `_avisar_reaperturas` se quedan para no tocar los ~30 sitios que lo llaman en este PR."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -455,6 +460,24 @@ async def _avisar_reaperturas(
         )
 
 
+async def _cantidad_de_la_actividad(
+    matrices: RepositorioMatrices, actividad_id: UUID, total_de_los_enlaces: Decimal, *, hay_enlaces_vigentes: bool
+) -> tuple[Decimal, bool]:
+    """La cantidad que cuenta de una actividad y si de verdad se midió: lee su matriz que cuenta y lo que su concepto toma de un elemento, y deja la decisión a
+    `domain.cuantificacion.aportes.cantidad_de_la_actividad`."""
+    cuenta = await matrices.la_que_cuenta(actividad_id)
+    propia = None
+    if cuenta is None and not hay_enlaces_vigentes:
+        propia = await matrices.de_si_misma(actividad_id)
+    return cantidad_de_la_actividad(
+        total_de_los_enlaces,
+        hay_enlaces_vigentes=hay_enlaces_vigentes,
+        hay_matriz_que_cuenta=cuenta is not None,
+        de_la_matriz_que_cuenta=(Decimal(str(cuenta["cantidad"])) if cuenta is not None and cuenta["cantidad"] is not None else None),
+        propia=propia,
+    )
+
+
 async def _recalcular_nodo(
     *,
     tipo_nodo: TipoNodoCuantificacion,
@@ -529,42 +552,24 @@ async def _recalcular_nodo(
         return ResultadoDeRecalculo(cantidad_total=cantidad_total)
 
     if tipo_nodo is TipoNodoCuantificacion.ACTIVIDAD and matrices is not None:
-        # Con una matriz que cuenta (D-636) la actividad toma su cantidad, no la suma de sus trazos propios.
-        cuenta = await matrices.la_que_cuenta(actividad_id)  # type: ignore[arg-type]
-        if cuenta is not None:
-            cantidad_total = Decimal(str(cuenta["cantidad"])) if cuenta["cantidad"] is not None else Decimal(0)
-        elif not any(a.vigente for a in aportes):
-            # Sin trazos directos, el concepto puede tomar su cantidad de un elemento colocado (D-639).
-            propia = await matrices.de_si_misma(actividad_id)  # type: ignore[arg-type]
-            if propia is not None:
-                cantidad_total = propia
+        # Con una matriz que cuenta (D-636) la actividad toma su cantidad, no la suma de sus trazos propios; sin trazos directos, el concepto puede tomar su cantidad de un
+        # elemento colocado (D-639). La regla es una sola (`cantidad_de_la_actividad`), la misma con la que se lee el estado de cuantificación.
+        cantidad_total, _ = await _cantidad_de_la_actividad(
+            matrices, actividad_id, cantidad_total, hay_enlaces_vigentes=any(a.vigente for a in aportes)  # type: ignore[arg-type]
+        )
 
     if tipo_nodo is TipoNodoCuantificacion.ACTIVIDAD:
         actividad = await actividades.obtener(actividad_id)  # type: ignore[arg-type]
-        # En una obra «Nueva» lo que se mide es el presupuesto: sustituye a la cantidad base
-        # (0081). En las demás solo se compara.
-        sustituida = (
-            await actividades.fijar_cantidad_medida(
-                actividad_id,  # type: ignore[arg-type]
-                cantidad_total,
-            )
-            if actividad is not None
-            else None
-        )
-        if sustituida is not None:
-            return ResultadoDeRecalculo(
-                cantidad_total=cantidad_total,
-                reapertura=(
-                    (UUID(str(sustituida["obra_id"])), sustituida["clave"], sustituida["tenia_programa"])
-                    if sustituida["reabierta"]
-                    else None
-                ),
-            )
+        # Medir NO mueve el presupuesto (fase 4.1, D-659 §4): `cant_base` solo cambia cuando la parte se acepta al enviarla a presupuesto, con su resumen de diferencias
+        # (`AceptacionDeLasPartes`). Aquí solo se compara, y solo en una obra que aún usa el árbol compartido del prototipo («Comprobar»): ahí la diferencia que pasa del
+        # umbral se propone como desviación. En una obra con árbol propio (la que se genera o ya aceptó una parte) lo medido es el siguiente presupuesto y se ve en el resumen.
+        if actividad is None or actividad.get("arbol_propio"):
+            return ResultadoDeRecalculo(cantidad_total=cantidad_total)
         # Sin fila o sin concepto de catálogo (actividad extra-catálogo,
         # §5.1) no hay con qué construir una `Desviacion` válida —exige
         # `concepto_id`, §3.3 lo resuelve el borde— así que no se levanta
         # ningún error: simplemente no hay nada que proponer todavía.
-        if actividad is None or actividad.get("concepto_id") is None:
+        if actividad.get("concepto_id") is None:
             return ResultadoDeRecalculo(cantidad_total=cantidad_total)
 
         # Al borrar el último trazo del nodo la cantidad vuelve a «sin medir»: eso no es una
@@ -2457,7 +2462,8 @@ class NodoCuantificado:
     `cant_base` es lo que el presupuesto trae para ese nodo y `cantidad_medida`
     lo que suman sus enlaces vigentes; la diferencia **informa**, no corrige:
     sobre una actividad la medida se compara y nunca reemplaza a `cant_base`
-    (migración 0057, hueco 2).
+    (migración 0057, hueco 2) hasta que su parte se acepta al enviarla a presupuesto
+    (fase 4.1, `AceptacionDeLasPartes`).
     """
 
     tipo_nodo: str
@@ -2470,6 +2476,8 @@ class NodoCuantificado:
     trazos_por_revisar: int
     """Enlaces vigentes cuyo trazo se hizo sobre una versión anterior del
     plano: su cantidad **no** se recalculó sola (MODELO.md §1b)."""
+    con_medida: bool = True
+    """Falso si la actividad aparece solo por enlaces reemplazados, sin matriz que cuente ni elemento: no se ha medido, y aceptar la parte no la lleva al presupuesto."""
 
     @property
     def diferencia(self) -> Decimal | None:
@@ -2547,15 +2555,12 @@ class ConsultarCuantificacion:
                 )
                 for e in enlaces
             )
+            con_medida = True
             if self._matrices is not None and tipo_nodo == TipoNodoCuantificacion.ACTIVIDAD.value:
-                # Con una matriz que cuenta (D-636) la cantidad del concepto es la de esa matriz.
-                cuenta = await self._matrices.la_que_cuenta(nodo_id)
-                if cuenta is not None:
-                    medida_del_nodo = Decimal(str(cuenta["cantidad"])) if cuenta["cantidad"] is not None else Decimal(0)
-                elif not vigentes:
-                    propia = await self._matrices.de_si_misma(nodo_id)
-                    if propia is not None:
-                        medida_del_nodo = propia
+                # Con una matriz que cuenta (D-636) la cantidad del concepto es la de esa matriz; sin ella, y sin enlaces vigentes, lo que toma de un elemento (D-639).
+                medida_del_nodo, con_medida = await _cantidad_de_la_actividad(
+                    self._matrices, nodo_id, medida_del_nodo, hay_enlaces_vigentes=bool(vigentes)
+                )
             nodos.append(
                 NodoCuantificado(
                     tipo_nodo=tipo_nodo,
@@ -2571,6 +2576,7 @@ class ConsultarCuantificacion:
                     enlaces_vigentes=len(vigentes),
                     enlaces_reemplazados=len(enlaces) - len(vigentes),
                     trazos_por_revisar=sum(1 for e in vigentes if e["por_revisar"]),
+                    con_medida=con_medida,
                 )
             )
         if self._matrices is not None:

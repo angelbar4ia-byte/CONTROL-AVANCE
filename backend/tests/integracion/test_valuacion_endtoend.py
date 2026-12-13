@@ -248,7 +248,7 @@ async def test_desde_cero_el_parametrico_va_primero_y_luego_se_mide(
     assert avisos[:3] == [None, None, None]  # antes de ir a programa no hay nada que avisar
     assert "estimada" in avisos[3] and "estimada" in avisos[4]
 
-    # Luego se mide, por partes: lo medido sustituye a lo estimado y la parte vuelve a cuantificarse.
+    # Luego se mide, por partes: medir NO mueve lo estimado (ni devuelve la parte); lo medido lo sustituye al ACEPTAR la parte (fase 4.1).
     plano = (await control.post(f"/api/v1/obras/{cero['obra_id']}/planos", json={"nombre": "P", "archivo_url": "r2://p"})).json()
     r = await control.post(
         f"/api/v1/planos/{plano['id']}/trazos",
@@ -261,9 +261,22 @@ async def test_desde_cero_el_parametrico_va_primero_y_luego_se_mide(
     )
     assert r.status_code == 201, r.text
     fila = await _modo(actividad["id"])
+    assert (round(float(fila["cant_base"]), 2), fila["cant_estimada"], fila["modo"]) == (12.0, None, "estimada")
+    parte = (await control.get(f"/api/v1/obras/{cero['obra_id']}/partes")).json()["partes"][0]
+    assert parte["estado"] == "programada"
+    val = (await control.get(f"/api/v1/obras/{cero['obra_id']}/partes/valuacion")).json()
+    assert val["obra"]["forma"] == "parametrico"
+
+    # Se devuelve la parte y se acepta: ahora lo medido sustituye a lo estimado, y lo estimado no se pierde.
+    r = await control.post(f"/api/v1/obras/{cero['obra_id']}/partes/transicion", json={"accion": "devolver", "claves": [clave], "a": "cuantificando"})
+    assert r.status_code == 200, r.text
+    r = await control.post(f"/api/v1/obras/{cero['obra_id']}/partes/transicion", json={"accion": "enviar_a_presupuesto", "claves": [clave]})
+    assert r.status_code == 200, r.text
+    assert r.json()[0]["n_cambios"] == 1
+    fila = await _modo(actividad["id"])
     assert (round(float(fila["cant_base"]), 2), float(fila["cant_estimada"]), fila["modo"]) == (16.0, 12.0, "medida")
     parte = (await control.get(f"/api/v1/obras/{cero['obra_id']}/partes")).json()["partes"][0]
-    assert parte["estado"] == "cuantificando"
+    assert parte["estado"] == "enviada_presupuesto"
 
     # Lo medido vuelve al paramétrico: se quedó corto 33.33 % (12 estimados contra 16 medidos).
     val = (await control.get(f"/api/v1/obras/{cero['obra_id']}/partes/valuacion")).json()

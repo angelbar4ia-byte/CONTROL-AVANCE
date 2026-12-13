@@ -6,9 +6,11 @@ Por HTTP de punta a punta contra Postgres real:
  1. los catálogos base son los de 1 y de 2 plantas, formados de la estructura y los conceptos de
     un prototipo, **sin cantidades**;
  2. crear la obra y su catálogo es un solo acto (de un solo uso, con su número de plantas);
- 3. en esa obra **lo que se mide es el presupuesto**: la cantidad medida sustituye a la base
-    mientras la parte no esté asignada, y una parte ya validada vuelve a cuantificarse;
- 4. en una obra con presupuesto de un prototipo compartido el cuantificador solo compara;
+ 3. en esa obra **lo medido es el siguiente presupuesto**, pero no lo mueve al medir: la parte se
+    ACEPTA al enviarla a presupuesto, con su resumen de diferencias (fase 4.1); una parte asignada
+    no se acepta (es control de cambio);
+ 4. en una obra con presupuesto de un prototipo compartido el cuantificador solo compara, y la
+    primera aceptación que cambia algo le crea su árbol propio;
  5. solo Control crea la obra; otra organización no ve nada.
 """
 
@@ -201,67 +203,153 @@ async def test_solo_control_crea_la_obra_y_otra_organizacion_no_ve_nada(
         assert all(not x["disponible"] for x in (await c.get("/api/v1/catalogos-base")).json())
 
 
-async def test_en_la_obra_nueva_lo_medido_es_el_presupuesto_y_en_las_demas_solo_se_compara(
-    escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
-) -> None:
-    nueva = (await _crear(control, escenario, "NUE-M", plantas=1)).json()
+async def _preparar_obra_nueva(control: httpx.AsyncClient, escenario: Escenario, clave: str) -> tuple[str, str, str]:
+    nueva = (await _crear(control, escenario, clave, plantas=1)).json()
     obra_id = nueva["obra_id"]
     r = await control.post(f"/api/v1/obras/{obra_id}/generar", json={"modo_pago": "destajo"})
     assert r.status_code in (200, 201), r.text
     actividades = (await control.get(f"/api/v1/obras/{obra_id}/actividades")).json()
     assert len(actividades) == 1 and float(actividades[0]["cant_base"]) == 0.0
-    actividad = actividades[0]["id"]
-
-    async def medir(cantidad: float) -> dict:
-        lado = cantidad**0.5
-        plano = (
-            await control.post(
-                f"/api/v1/obras/{obra_id}/planos",
-                json={"nombre": f"P{cantidad}", "archivo_url": "r2://p"},
-            )
-        ).json()
-        r = await control.post(
-            f"/api/v1/planos/{plano['id']}/trazos",
-            json={
-                "version_plano": 1,
-                "geometria_wkt": f"POLYGON((0 0, {lado} 0, {lado} {lado}, 0 {lado}, 0 0))",
-                "fuente": "pdf",
-                "enlaces": [{"actividad_id": actividad, "medida": "area", "factor": "1"}],
-            },
-        )
-        assert r.status_code == 201, r.text
-        return r.json()
-
-    await medir(120.0)
-    a = (await control.get(f"/api/v1/obras/{obra_id}/actividades")).json()[0]
-    assert round(float(a["cant_base"]), 2) == 120.0  # lo medido ES el presupuesto
-
-    # Validada la parte, volver a medir la devuelve a cuantificarse.
     clave_parte = (await control.get(f"/api/v1/obras/{obra_id}/partes")).json()["partes"][0]["clave"]
-    for accion in ("enviar_a_presupuesto", "autorizar", "validar"):
-        r = await control.post(
-            f"/api/v1/obras/{obra_id}/partes/transicion", json={"accion": accion, "claves": [clave_parte]}
-        )
-        assert r.status_code == 200, r.text
-    await medir(30.0)  # suma 30 a lo ya medido: la cantidad vigente cambia
+    return obra_id, actividades[0]["id"], clave_parte
+
+
+async def _medir(control: httpx.AsyncClient, obra_id: str, actividad: str, cantidad: float) -> None:
+    lado = cantidad**0.5
+    plano = (await control.post(f"/api/v1/obras/{obra_id}/planos", json={"nombre": f"P{cantidad}", "archivo_url": "r2://p"})).json()
+    r = await control.post(
+        f"/api/v1/planos/{plano['id']}/trazos",
+        json={
+            "version_plano": 1,
+            "geometria_wkt": f"POLYGON((0 0, {lado} 0, {lado} {lado}, 0 {lado}, 0 0))",
+            "fuente": "pdf",
+            "enlaces": [{"actividad_id": actividad, "medida": "area", "factor": "1"}],
+        },
+    )
+    assert r.status_code == 201, r.text
+
+
+async def _paso(control: httpx.AsyncClient, obra_id: str, accion: str, clave: str, **extra: object) -> httpx.Response:
+    return await control.post(f"/api/v1/obras/{obra_id}/partes/transicion", json={"accion": accion, "claves": [clave], **extra})
+
+
+async def _cant_base(control: httpx.AsyncClient, obra_id: str) -> float:
+    return round(float((await control.get(f"/api/v1/obras/{obra_id}/actividades")).json()[0]["cant_base"]), 2)
+
+
+async def _diferencias(control: httpx.AsyncClient, obra_id: str, clave: str) -> dict:
+    [d] = (await control.get(f"/api/v1/obras/{obra_id}/partes/diferencias", params={"claves": [clave]})).json()
+    return d
+
+
+async def test_en_la_obra_nueva_lo_medido_no_mueve_el_presupuesto_hasta_aceptar_la_parte(
+    escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
+) -> None:
+    obra_id, actividad, clave = await _preparar_obra_nueva(control, escenario, "NUE-M")
+
+    await _medir(control, obra_id, actividad, 120.0)
+    assert await _cant_base(control, obra_id) == 0.0  # medir NO mueve el presupuesto
+    d = await _diferencias(control, obra_id, clave)
+    assert (d["estado"], d["aceptable"], d["arbol_propio"], d["crearia_arbol_propio"]) == ("cuantificando", True, True, False)
+    assert (d["n_suben"], d["n_bajan"]) == (1, 0)
+    [linea] = d["lineas"]
+    assert (float(linea["cant_antes"]), float(linea["cant_despues"]), linea["sentido"]) == (0.0, 120.0, "sube")
+
+    # Aceptar es enviar la parte a presupuesto: lo medido pasa a ser la cantidad base y queda registrado.
+    r = await _paso(control, obra_id, "enviar_a_presupuesto", clave, nota="Primera medición")
+    assert r.status_code == 200, r.text
+    [paso] = r.json()
+    assert paso["aceptacion_id"] and paso["n_cambios"] == 1 and paso["arbol_propio_creado"] is False
+    assert await _cant_base(control, obra_id) == 120.0
+    assert (await _diferencias(control, obra_id, clave))["lineas"] == []  # ya no hay nada que aceptar
+
+    # Medir más con la parte ya enviada no la devuelve ni mueve su presupuesto: queda por aceptar.
+    for accion in ("autorizar", "validar"):
+        assert (await _paso(control, obra_id, accion, clave)).status_code == 200
+    await _medir(control, obra_id, actividad, 30.0)  # suma 30 a lo ya medido
     ver = (await control.get(f"/api/v1/obras/{obra_id}/partes")).json()["partes"][0]
-    assert ver["estado"] == "cuantificando"
-    bit = (await control.get(f"/api/v1/obras/{obra_id}/partes/bitacora")).json()
-    assert bit[0]["accion"] == "devolver" and "Medición" in bit[0]["nota"]
+    assert ver["estado"] == "autorizada"
+    assert await _cant_base(control, obra_id) == 120.0
+    d = await _diferencias(control, obra_id, clave)
+    assert (d["aceptable"], float(d["lineas"][0]["cant_despues"])) == (False, 150.0) and "devuélvela" in d["motivo"]
+    assert (await _paso(control, obra_id, "enviar_a_presupuesto", clave)).status_code == 409  # primero se devuelve
 
-    # Asignada, la cantidad ya no se sustituye: otro trazo no la mueve (cambiarla es control de cambio).
-    antes = round(float((await control.get(f"/api/v1/obras/{obra_id}/actividades")).json()[0]["cant_base"]), 2)
-    for accion in ("enviar_a_presupuesto", "autorizar", "validar", "enviar_a_programa", "programar", "asignar"):
-        r = await control.post(
-            f"/api/v1/obras/{obra_id}/partes/transicion", json={"accion": accion, "claves": [clave_parte]}
+    assert (await _paso(control, obra_id, "devolver", clave, a="cuantificando")).status_code == 200
+    assert (await _paso(control, obra_id, "enviar_a_presupuesto", clave)).status_code == 200
+    assert await _cant_base(control, obra_id) == 150.0
+    historial = (await control.get(f"/api/v1/obras/{obra_id}/partes/aceptaciones")).json()
+    assert [(float(h["lineas"][0]["cant_antes"]), float(h["lineas"][0]["cant_despues"])) for h in historial] == [(120.0, 150.0), (0.0, 120.0)]
+    assert historial[1]["nota"] == "Primera medición"
+
+    # Asignada, la parte ya no se acepta: cambiarla es control de cambio.
+    for accion in ("autorizar", "validar", "enviar_a_programa", "programar", "asignar"):
+        assert (await _paso(control, obra_id, accion, clave)).status_code == 200
+    await _medir(control, obra_id, actividad, 10.0)
+    assert await _cant_base(control, obra_id) == 150.0
+    d = await _diferencias(control, obra_id, clave)
+    assert d["aceptable"] is False and "control de cambio" in d["motivo"]
+    assert (await _paso(control, obra_id, "enviar_a_presupuesto", clave)).status_code == 409
+    assert await _cant_base(control, obra_id) == 150.0
+
+
+async def test_aceptar_una_parte_con_el_presupuesto_de_un_prototipo_compartido_crea_el_arbol_propio_en_la_primera_aceptacion(
+    escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
+) -> None:
+    # Una obra «Nueva» ya nace con árbol propio: se vuelve a compartir el del prototipo base para ver el caso de «Comprobar».
+    obra_id, actividad, clave = await _preparar_obra_nueva(control, escenario, "NUE-C")
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("update obra set prototipo_id = :base where id = :o"), {"base": prototipos_base["p1"], "o": obra_id}
         )
-        assert r.status_code == 200, r.text
-    await medir(10.0)
-    despues = round(float((await control.get(f"/api/v1/obras/{obra_id}/actividades")).json()[0]["cant_base"]), 2)
-    assert despues == antes
+        base = (await conn.execute(text("select clave from prototipo where id = :p"), {"p": prototipos_base["p1"]})).scalar_one()
+    await engine.dispose()
+
+    await _medir(control, obra_id, actividad, 60.0)
+    assert await _cant_base(control, obra_id) == 0.0
+    d = await _diferencias(control, obra_id, clave)
+    assert (d["arbol_propio"], d["crearia_arbol_propio"], d["n_suben"]) == (False, True, 1)
+
+    r = await _paso(control, obra_id, "enviar_a_presupuesto", clave)
+    assert r.status_code == 200, r.text
+    assert r.json()[0]["arbol_propio_creado"] is True
+    assert await _cant_base(control, obra_id) == 60.0
+    assert (await _diferencias(control, obra_id, clave))["arbol_propio"] is True
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        propio = (
+            await conn.execute(
+                text("select p.de_una_obra, p.id::text, o.prototipo_origen_id::text from obra o join prototipo p on p.id = o.prototipo_id where o.id = :o"),
+                {"o": obra_id},
+            )
+        ).one()
+        de = (await conn.execute(text("select arbol_clonado_de::text from parte_aceptacion where obra_id = :o"), {"o": obra_id})).scalar_one()
+        intacto = (await conn.execute(text("select clave from prototipo where id = :p"), {"p": prototipos_base["p1"]})).scalar_one()
+    await engine.dispose()
+    assert propio[0] is True and propio[1] != str(prototipos_base["p1"])
+    assert de == str(prototipos_base["p1"]) and intacto == base  # el prototipo compartido no se tocó
 
 
-async def test_medir_una_parte_programada_la_devuelve_y_avisa_a_quien_lleva_el_programa(
+async def test_con_el_arbol_compartido_la_desviacion_con_umbral_al_medir_se_conserva(
+    escenario: Escenario, prototipos_base: dict, control: httpx.AsyncClient
+) -> None:
+    obra_id, actividad, clave = await _preparar_obra_nueva(control, escenario, "NUE-D")
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(text("update obra set prototipo_id = :base where id = :o"), {"base": prototipos_base["p1"], "o": obra_id})
+        await conn.execute(
+            text("update actividad set cant_base = 100, precio_unitario = 10 where id = :a"), {"a": actividad}
+        )
+    await engine.dispose()
+    await _medir(control, obra_id, actividad, 200.0)
+    desviaciones = (await control.get(f"/api/v1/obras/{obra_id}/desviaciones")).json()
+    assert len(desviaciones) == 1  # el excedente sobre el umbral se propone igual que antes, además del resumen
+    assert await _cant_base(control, obra_id) == 100.0
+    d = await _diferencias(control, obra_id, clave)
+    assert (float(d["importe_antes"]), float(d["importe_despues"]), float(d["delta_importe"])) == (1000.0, 2000.0, 1000.0)
+
+
+async def test_medir_una_parte_programada_no_la_devuelve_pero_aceptar_lo_medido_si_deja_el_programa_por_revisar_y_avisa(
     escenario: Escenario,
     prototipos_base: dict,
     control: httpx.AsyncClient,
@@ -295,28 +383,22 @@ async def test_medir_una_parte_programada_la_devuelve_y_avisa_a_quien_lleva_el_p
     await control.post(f"/api/v1/obras/{obra_id}/generar", json={"modo_pago": "destajo"})
     actividad = (await control.get(f"/api/v1/obras/{obra_id}/actividades")).json()[0]["id"]
     clave = (await control.get(f"/api/v1/obras/{obra_id}/partes")).json()["partes"][0]["clave"]
-    plano = (await control.post(f"/api/v1/obras/{obra_id}/planos", json={"nombre": "P", "archivo_url": "r2://p"})).json()
 
-    async def medir(lado: int) -> None:
-        r = await control.post(
-            f"/api/v1/planos/{plano['id']}/trazos",
-            json={
-                "version_plano": 1,
-                "geometria_wkt": f"POLYGON((0 0, {lado} 0, {lado} {lado}, 0 {lado}, 0 0))",
-                "fuente": "pdf",
-                "enlaces": [{"actividad_id": actividad, "medida": "area", "factor": "1"}],
-            },
-        )
-        assert r.status_code == 201, r.text
-
-    await medir(10)
+    await _medir(control, obra_id, actividad, 100.0)
     for accion in ("enviar_a_presupuesto", "autorizar", "validar", "enviar_a_programa", "programar"):
-        r = await control.post(f"/api/v1/obras/{obra_id}/partes/transicion", json={"accion": accion, "claves": [clave]})
-        assert r.status_code == 200, r.text
+        assert (await _paso(control, obra_id, accion, clave)).status_code == 200
     enviados.clear()
 
-    await medir(5)  # suma otra medida: cambia la cantidad vigente
+    await _medir(control, obra_id, actividad, 25.0)  # suma otra medida: queda por aceptar, el presupuesto y el programa siguen igual
+    ver = (await control.get(f"/api/v1/obras/{obra_id}/partes")).json()["partes"][0]
+    assert (ver["estado"], ver["programa_por_revisar"]) == ("programada", False)
+    assert not [c for c in enviados if c.etiquetas == {"tipo": "programa_por_revisar"}]
+
+    # Para aceptarlo se devuelve la parte: ahí el programa queda por revisar y se avisa a quien lo lleva.
+    assert (await _paso(control, obra_id, "devolver", clave, a="cuantificando")).status_code == 200
     ver = (await control.get(f"/api/v1/obras/{obra_id}/partes")).json()["partes"][0]
     assert (ver["estado"], ver["programa_por_revisar"]) == ("cuantificando", True)
     [aviso] = [c for c in enviados if c.etiquetas == {"tipo": "programa_por_revisar"}]
     assert aviso.para  # a quien lleva el programa, no a quien midió
+    assert (await _paso(control, obra_id, "enviar_a_presupuesto", clave)).status_code == 200
+    assert await _cant_base(control, obra_id) == 125.0

@@ -3,8 +3,8 @@ se crea la obra desde ahí, sin prototipo de dónde copiar.
 
 Se elige el **catálogo base de 1 o de 2 plantas** —los dos tipos de prototipo— y se forma
 tomando la estructura y los conceptos de ese prototipo, **sin cantidades**: llegan midiendo. Es
-un prototipo de un solo uso (`de_una_obra`): exclusivo de su obra, y ahí lo que se mide es el
-presupuesto. Crear la obra y su presupuesto es un solo acto.
+un prototipo de un solo uso (`de_una_obra`): exclusivo de su obra, y ahí lo medido es el siguiente
+presupuesto: pasa a la cantidad base cuando cada parte se acepta al enviarla a presupuesto (fase 4.1). Crear la obra y su presupuesto es un solo acto.
 """
 
 from __future__ import annotations
@@ -165,7 +165,7 @@ class CrearObraDesdeCero:
     *«El paramétrico primero y luego se mide.»* Es el único caso en que no hay obra anterior de
     dónde copiar: nace con un prototipo de un solo uso **vacío** y su presupuesto, donde los
     ensambles —uno por tipo de espacio, D-579— componen la estructura con cantidades estimadas.
-    Después se mide por partes y lo medido sustituye a lo estimado.
+    Después se mide por partes y, al aceptar cada parte, lo medido sustituye a lo estimado.
     """
 
     def __init__(

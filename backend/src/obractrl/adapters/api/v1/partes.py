@@ -9,15 +9,16 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
     AgregarActividadNuevaDep,
     CambiarEstadoDePartesDep,
+    ConsultarAceptacionesDePartesDep,
     ConsultarAlertasDePartesDep,
     ConsultarArranqueDep,
     ConsultarBitacoraDePartesDep,
@@ -25,6 +26,7 @@ from obractrl.adapters.api.casos_uso import (
     ConsultarCatalogosBaseDep,
     ConsultarCotizacionesDep,
     ConsultarDesfaseDePartesDep,
+    ConsultarDiferenciasDePartesDep,
     ConsultarModificacionesDep,
     ConsultarPartesDep,
     ConsultarValuacionDep,
@@ -55,6 +57,7 @@ from obractrl.application.casos_uso.gestionar_partes import (
 )
 from obractrl.application.casos_uso.valuacion_de_partes import ComandoRedisenarParte
 from obractrl.domain.partes.cotizacion import MetodoDePrecio
+from obractrl.domain.partes.diferencias import Sentido
 from obractrl.domain.partes.estado import Accion, EstadoDeParte
 from obractrl.domain.partes.modificacion import TipoDeModificacion
 from obractrl.domain.shared.diccionario import Rol
@@ -124,6 +127,75 @@ class PasoDeParteRespuesta(BaseModel):
         default=None,
         description="Se puede seguir, pero hay algo que ver: cantidad solo estimada (D-579).",
     )
+    aceptacion_id: UUID | None = Field(
+        default=None,
+        description="Solo `enviar_a_presupuesto`: la aceptación que quedó registrada (lo medido pasó al presupuesto de esa parte).",
+    )
+    n_cambios: int | None = Field(default=None, description="Solo `enviar_a_presupuesto`: cuántos renglones cambiaron de cantidad.")
+    importe_antes: Decimal | None = Field(default=None, description="Solo `enviar_a_presupuesto`: importe de la parte antes de aceptar.")
+    importe_despues: Decimal | None = Field(default=None, description="Solo `enviar_a_presupuesto`: importe de la parte ya aceptada.")
+    arbol_propio_creado: bool = Field(
+        default=False,
+        description="Esta aceptación creó el árbol propio de la obra (la primera que cambia una cantidad en una obra con el árbol compartido del prototipo).",
+    )
+
+
+class LineaDeDiferenciaRespuesta(BaseModel):
+    actividad_id: UUID
+    concepto_clave: str | None = None
+    descripcion: str
+    unidad: str | None = None
+    modo_cantidad: str | None = None
+    cant_antes: Decimal = Field(description="Lo presupuestado (`cant_base`).")
+    cant_despues: Decimal = Field(description="Lo medido, que pasaría al presupuesto al aceptar.")
+    delta: Decimal
+    precio_unitario: Decimal
+    importe_antes: Decimal
+    importe_despues: Decimal
+    delta_importe: Decimal
+    sentido: Literal["sube", "baja"]
+
+
+class DiferenciasDeParteRespuesta(BaseModel):
+    clave: str
+    nombre: str
+    estado: str
+    aceptable: bool = Field(description="Está en cuantificando: es el único paso desde el que se envía (y se acepta) a presupuesto.")
+    motivo: str | None = Field(default=None, description="Por qué no se puede aceptar ahora (parte ya enviada o asignada).")
+    arbol_propio: bool = Field(description="La obra ya usa un árbol propio.")
+    crearia_arbol_propio: bool = Field(description="Aceptar crearía el árbol propio de la obra (hay cambios y aún usa el árbol compartido del prototipo).")
+    importe_antes: Decimal
+    importe_despues: Decimal
+    delta_importe: Decimal
+    n_suben: int
+    n_bajan: int
+    n_iguales: int = Field(description="Renglones medidos que coinciden con lo presupuestado.")
+    n_sin_medir: int = Field(description="Renglones que nadie ha medido: no cambian al aceptar.")
+    lineas: list[LineaDeDiferenciaRespuesta] = Field(description="Solo los renglones que cambian (suben o bajan), por concepto.")
+
+
+class LineaDeAceptacionRespuesta(BaseModel):
+    actividad_id: UUID | None = None
+    concepto_clave: str | None = None
+    descripcion: str
+    cant_antes: Decimal
+    cant_despues: Decimal
+    precio: Decimal
+    delta_importe: Decimal
+
+
+class AceptacionDeParteRespuesta(BaseModel):
+    id: UUID
+    clave: str
+    usuario_id: UUID
+    rol: str
+    nota: str | None = None
+    importe_antes: Decimal
+    importe_despues: Decimal
+    n_cambios: int
+    arbol_clonado_de: UUID | None = None
+    aceptada_en: datetime
+    lineas: list[LineaDeAceptacionRespuesta]
 
 
 class TransicionDeParteRespuesta(BaseModel):
@@ -502,6 +574,67 @@ async def cambiar_estado_de_partes(
 
 
 @router.get(
+    "/obras/{obra_id}/partes/diferencias",
+    response_model=list[DiferenciasDeParteRespuesta],
+    summary="Resumen de diferencias de cada parte: lo medido contra lo presupuestado",
+    responses=_NO_ENCONTRADO,
+)
+async def diferencias_de_partes(
+    obra_id: UUID, caso_uso: ConsultarDiferenciasDePartesDep, claves: Annotated[list[str] | None, Query(description="Solo estas partes (por `clave`).")] = None
+) -> list[DiferenciasDeParteRespuesta]:
+    """Medir no mueve el presupuesto: aquí se ve, por parte, qué sube, qué baja y cuánto cambia el importe si se aceptara lo medido. Aceptar es **enviar la parte a presupuesto**
+    (`POST /obras/{id}/partes/transicion`, acción `enviar_a_presupuesto`). Solo lee."""
+    return [
+        DiferenciasDeParteRespuesta(
+            clave=d.clave,
+            nombre=d.nombre,
+            estado=d.estado,
+            aceptable=d.aceptable,
+            motivo=d.motivo,
+            arbol_propio=d.arbol_propio,
+            crearia_arbol_propio=d.crearia_arbol_propio,
+            importe_antes=d.resumen.importe_antes,
+            importe_despues=d.resumen.importe_despues,
+            delta_importe=d.resumen.delta_importe,
+            n_suben=d.resumen.n_suben,
+            n_bajan=d.resumen.n_bajan,
+            n_iguales=d.resumen.n_iguales,
+            n_sin_medir=d.resumen.n_sin_medir,
+            lineas=[
+                LineaDeDiferenciaRespuesta(
+                    actividad_id=x.actividad_id,
+                    concepto_clave=x.concepto_clave,
+                    descripcion=x.descripcion,
+                    unidad=x.unidad,
+                    modo_cantidad=x.modo_cantidad,
+                    cant_antes=x.cant_base,
+                    cant_despues=x.cant_despues,
+                    delta=x.delta,
+                    precio_unitario=x.precio_unitario,
+                    importe_antes=x.importe_antes.quantize(Decimal("0.01")),
+                    importe_despues=x.importe_despues.quantize(Decimal("0.01")),
+                    delta_importe=x.delta_importe.quantize(Decimal("0.01")),
+                    sentido="sube" if x.sentido is Sentido.SUBE else "baja",
+                )
+                for x in d.resumen.lineas
+            ],
+        )
+        for d in await caso_uso.ejecutar(obra_id, claves)
+    ]
+
+
+@router.get(
+    "/obras/{obra_id}/partes/aceptaciones",
+    response_model=list[AceptacionDeParteRespuesta],
+    summary="Aceptaciones por parte ya hechas, con lo que cambió en cada una",
+    responses=_NO_ENCONTRADO,
+)
+async def aceptaciones_de_partes(obra_id: UUID, caso_uso: ConsultarAceptacionesDePartesDep) -> list[AceptacionDeParteRespuesta]:
+    """La bitácora de aceptaciones, la más reciente primero: quién aceptó qué parte, cuándo, y los renglones que cambiaron (cantidad antes y después). No se edita."""
+    return [AceptacionDeParteRespuesta(**f) for f in await caso_uso.ejecutar(obra_id)]
+
+
+@router.get(
     "/obras/{obra_id}/partes/bitacora",
     response_model=list[TransicionDeParteRespuesta],
     summary="Bitácora de las partes: quién mandó, autorizó o devolvió qué",
@@ -650,7 +783,7 @@ async def crear_obra_desde_catalogo_base(
 ) -> ObraNuevaRespuesta:
     """Escenario «Nuevo» (D-571): una obra cuyo proyecto es diferente de todos los prototipos.
     Se crea la obra y se forma su catálogo con la estructura y los conceptos del prototipo de 1 o
-    de 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto."""
+    de 2 plantas, **sin cantidades**: llegan midiendo, y lo medido es el presupuesto cuando cada parte se acepta al enviarla."""
     creada = await caso_uso.ejecutar(
         ComandoCrearObraDesdeCatalogoBase(
             cluster_id=peticion.cluster_id,

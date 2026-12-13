@@ -50,7 +50,11 @@ test.describe('Partes · cada una a su paso', () => {
     await expect(filasCostos.first()).toContainText('Cuantificando');
 
     // --- 1. Costos manda todas, con un clic -------------------------------------------------
+    // Enviar a presupuesto es aceptar lo medido: abre el resumen de diferencias de las partes (aquí nada se ha medido).
     await costos.getByRole('button', { name: /Enviar a presupuesto: todas/ }).click();
+    const aceptacion = costos.getByRole('dialog', { name: 'Aceptar lo medido y enviar a presupuesto' });
+    await expect(aceptacion.getByText('Sin cambios').first()).toBeVisible();
+    await aceptacion.getByRole('button', { name: /^Aceptar y enviar/ }).last().click();
     for (let i = 0; i < partes.length; i++) await expect(filasCostos.nth(i)).toContainText('En presupuesto');
 
     // --- 2. Costos autoriza; Control valida; las demás partes no se mueven ---------------------
