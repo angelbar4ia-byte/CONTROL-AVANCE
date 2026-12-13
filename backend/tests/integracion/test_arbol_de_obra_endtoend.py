@@ -82,6 +82,8 @@ async def base(escenario: Escenario) -> AsyncIterator[dict[str, uuid.UUID]]:
             text("update actividad set prototipo_nodo_id = :n, concepto_id = :c where id = :a"),
             {"n": str(ids["nodo"]), "c": str(ids["c1"]), "a": str(escenario.actividad_id)},
         )
+        # La casa nace antes que su árbol: su versión de prototipo (0185) se toma de nuevo, ya con los nodos.
+        await c.execute(text("update obra set prototipo_version_id = app._prototipo_tomar_version(prototipo_id, null, null) where id = :o"), {"o": str(escenario.obra_id)})
     yield ids
     await motor.dispose()
 

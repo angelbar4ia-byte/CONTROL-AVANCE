@@ -65,6 +65,10 @@ async def _rama_de_espacio(escenario: Escenario, arbol: dict[str, str], nombre: 
                 ),
                 {"i": ids["actividad"], "o": org, "ob": obra, "c": concepto, "pn": ids["partida"], "a": arbol["a_cadena"]},
             )
+            # La casa tomó su versión de prototipo (0185) antes de esta rama: se vuelve a tomar para que la incluya.
+            await c.execute(
+                text("update obra set prototipo_version_id = app._prototipo_tomar_version(prototipo_id, null, null) where id = :o"), {"o": obra}
+            )
     finally:
         await motor.dispose()
     return ids

@@ -193,6 +193,12 @@ async def arbol(escenario: Escenario) -> dict[str, str]:
                     ),
                     {"i": str(ids[k]), "o": org, "ob": obra, "c": str(ids[concepto]), "n": str(ids["n1"]), "e": str(ids["etapa"])},
                 )
+        async with motor.begin() as c:
+            # La casa nace antes que su árbol: su versión de prototipo (0185) se toma de nuevo, ya con los nodos.
+            await c.execute(
+                text("update obra set prototipo_version_id = app._prototipo_tomar_version(prototipo_id, null, null) where id = :o"),
+                {"o": str(escenario.obra_id)},
+            )
     finally:
         await motor.dispose()
     return {k: str(v) for k, v in ids.items()}
