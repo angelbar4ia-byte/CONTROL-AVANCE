@@ -239,7 +239,7 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
       {borrando && (
         <div className="zonas-losa__form" role="alertdialog" aria-label={`Borrar el espacio base ${borrando.nombre}`} data-testid="confirmar-borrar-base">
           <p className="text-sm">
-            ⚠ Borrar «{borrando.nombre}» del prototipo: las {borrando.hereda} casa(s) que lo heredan lo conservan en su versión como espacio propio, con todo lo asignado, y reciben un
+            ⚠ Borrar «{borrando.nombre}» del prototipo: las {borrando.hereda} casa(s) que lo heredan lo siguen teniendo en su versión y, al actualizarse a una versión sin él, lo conservan como espacio propio, con todo lo asignado, y reciben un
             aviso. Las {borrando.desvinculadas} desvinculadas no cambian.
           </p>
           <div className="row" style={{ gap: 6 }}>
