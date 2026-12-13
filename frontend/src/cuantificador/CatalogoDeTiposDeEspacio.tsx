@@ -1,14 +1,17 @@
 /**
  * El catálogo de tipos de espacio (0177, fase 3.2): los 13 tipos base de la organización más los que Control de obra agregue, cada uno con el acabado típico del cuarto
  * (acabado de muro por cara, altura del azulejo, piso, plafón y altura libre). Un tipo se edita para TODA la organización o se ajusta SOLO en esta obra (lo que el ajuste
- * deja vacío se hereda del catálogo). Describe el cuarto: no cambia ninguna cantidad. Los demás roles leen.
+ * deja vacío se hereda del catálogo). Desde la 0188 cada acabado (piso, plafón, muro interior y azulejo) puede apuntar a un CONCEPTO del catálogo en m²: con él elegido genera
+ * una partida con cantidad por el espacio; sin él, solo describe el cuarto. Abajo se lista lo que genera cada espacio y lo que no cuenta con su aviso. Los demás roles leen.
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import { queryClient } from '@/app/queryClient';
+import { useListarConceptosApiV1ConceptosGet, useListarUnidadesApiV1UnidadesGet } from '@/api/generado/catalogos/catalogos';
 import {
+  useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet,
   useAjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut,
   useBorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete,
   useCambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut,
@@ -19,9 +22,11 @@ import {
 import type { TipoDeEspacioDelCatalogo } from '@/api/generado/modelo';
 
 import {
+  ACABADOS_CON_CONCEPTO,
   BORRADOR_DE_TIPO_VACIO,
   type BorradorDeTipo,
   borradorDeTipo,
+  esUnidadDeSuperficie,
   peticionDeAcabado,
   peticionDeTipo,
   resumenDeAcabado,
@@ -39,6 +44,7 @@ type Alcance = 'organizacion' | 'obra';
 function refrescar() {
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('tipos-de-espacio') });
   void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/espacios') });
+  void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('acabados-de-espacio') });
 }
 
 const mensaje = (err: unknown, defecto: string): string => (err instanceof Error ? err.message : defecto);
@@ -62,6 +68,14 @@ export function CatalogoDeTiposDeEspacio({ obraId, puedeEditar, onCambio, onErro
   const cambiar = useCambiarTipoDeEspacioApiV1TiposDeEspacioTipoIdPut<ErrorApi>();
   const borrar = useBorrarTipoDeEspacioApiV1TiposDeEspacioTipoIdDelete<ErrorApi>();
   const ajustar = useAjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClavePut<ErrorApi>();
+  const conceptos = useListarConceptosApiV1ConceptosGet(undefined, { query: { staleTime: 60_000 } });
+  const unidades = useListarUnidadesApiV1UnidadesGet(undefined, { query: { staleTime: 60_000 } });
+  const acabados = useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet(obraId, { query: { enabled: obraId !== '' } });
+  // Solo se ofrecen los conceptos que se miden en m²: un acabado se cobra por superficie.
+  const conceptosDeSuperficie = useMemo(() => {
+    const deSuperficie = new Set((unidades.data ?? []).filter((u) => esUnidadDeSuperficie(u.clave)).map((u) => u.id));
+    return (conceptos.data ?? []).filter((c) => c.unidad_id !== undefined && c.unidad_id !== null && deSuperficie.has(c.unidad_id));
+  }, [conceptos.data, unidades.data]);
   const [editando, setEditando] = useState<string | 'nuevo' | null>(null);
   const [alcance, setAlcance] = useState<Alcance>('organizacion');
   const [borrador, setBorrador] = useState<BorradorDeTipo>(BORRADOR_DE_TIPO_VACIO);
@@ -118,7 +132,18 @@ export function CatalogoDeTiposDeEspacio({ obraId, puedeEditar, onCambio, onErro
       await ajustar.mutateAsync({
         obraId,
         clave: t.clave,
-        data: { muro_cara_interior: null, muro_cara_exterior: null, azulejo_altura_m: null, piso: null, plafon: null, altura_libre_m: null },
+        data: {
+          muro_cara_interior: null,
+          muro_cara_exterior: null,
+          azulejo_altura_m: null,
+          piso: null,
+          plafon: null,
+          altura_libre_m: null,
+          piso_concepto_id: null,
+          plafon_concepto_id: null,
+          muro_concepto_id: null,
+          azulejo_concepto_id: null,
+        },
       });
       refrescar();
       onCambio(`«${t.nombre}» vuelve al catálogo en esta obra.`);
@@ -181,6 +206,27 @@ export function CatalogoDeTiposDeEspacio({ obraId, puedeEditar, onCambio, onErro
           onChange={(e) => setBorrador({ ...borrador, altura_libre_m: e.target.value })}
         />
       </label>
+      <fieldset className="mct__campo" aria-label="Conceptos de los acabados" data-testid="conceptos-de-acabado">
+        <legend className="text-xs">Concepto con que se cobra cada acabado (genera una partida con cantidad por el espacio)</legend>
+        {ACABADOS_CON_CONCEPTO.map(({ campo, rotulo, ayuda }) => (
+          <label key={campo} className="mct__campo">
+            {`Concepto de ${rotulo.toLowerCase()}`}
+            <select className="input" aria-label={`Concepto de ${rotulo.toLowerCase()}`} value={borrador[campo]} onChange={(e) => setBorrador({ ...borrador, [campo]: e.target.value })}>
+              <option value="">Sin concepto (solo describe)</option>
+              {conceptosDeSuperficie.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.clave} · {c.descripcion}
+                </option>
+              ))}
+              {borrador[campo] !== '' && !conceptosDeSuperficie.some((c) => c.id === borrador[campo]) && <option value={borrador[campo]}>Concepto elegido</option>}
+            </select>
+            <span className="text-mute text-xs">{ayuda}</span>
+          </label>
+        ))}
+        <p className="text-mute text-xs">
+          Solo conceptos en m². ¿No está el concepto? Propónlo desde el Árbol («Agregar concepto»): Control de obra lo autoriza por la bandeja y le asigna su clave.
+        </p>
+      </fieldset>
       {t !== null && alcance === 'obra' && <p className="text-mute text-xs">Lo que dejes vacío se hereda del catálogo de la organización.</p>}
       <div className="row" style={{ gap: 6 }}>
         <button type="button" className="btn btn--sm btn--primary" onClick={() => void guardar(t)}>
@@ -204,7 +250,7 @@ export function CatalogoDeTiposDeEspacio({ obraId, puedeEditar, onCambio, onErro
         )}
       </div>
       <p className="text-mute text-xs">
-        Cada tipo trae el acabado típico del cuarto. Se cambia para toda la organización o solo en esta obra. Solo describe el cuarto: no cambia ninguna cantidad.
+        Cada tipo trae el acabado típico del cuarto. Se cambia para toda la organización o solo en esta obra. Un acabado con concepto elegido genera una partida con cantidad por el espacio; sin concepto solo describe el cuarto.
         {!puedeEditar && ' Solo Control de obra lo edita.'}
       </p>
       {error !== null && (
@@ -241,6 +287,31 @@ export function CatalogoDeTiposDeEspacio({ obraId, puedeEditar, onCambio, onErro
           {editando === t.clave && formulario(t)}
         </div>
       ))}
+      {(acabados.data ?? []).length > 0 && (
+        <div data-testid="acabados-de-los-espacios" role="group" aria-label="Lo que generan los acabados de los espacios">
+          <div className="estacion__subencabezado">
+            <span className="estacion__subtitulo">Lo que generan los acabados</span>
+          </div>
+          {(acabados.data ?? []).map((l) => (
+            <div key={`${l.espacio_id}|${l.acabado}|${l.origen_id}`} className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-testid="acabado-de-espacio" data-cuenta={l.cuenta ? 'si' : 'no'}>
+              <strong>{l.espacio_nombre}</strong>
+              <span className="text-xs">{l.rotulo}</span>
+              {l.concepto_clave !== null && l.concepto_clave !== undefined && <span className="mono text-xs">{l.concepto_clave}</span>}
+              {l.cuenta ? (
+                <span className="text-xs">
+                  {Number(l.cantidad).toFixed(2)} {l.unidad}
+                  {l.partida_nombre ? ` · ${l.partida_nombre}` : ''}
+                </span>
+              ) : (
+                <span className="badge badge--warn" role="status">
+                  No cuenta
+                </span>
+              )}
+              {l.aviso !== null && l.aviso !== undefined && <span className="text-mute text-xs">{l.aviso}</span>}
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

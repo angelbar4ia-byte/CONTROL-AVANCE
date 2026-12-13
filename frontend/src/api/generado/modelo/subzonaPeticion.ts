@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SubzonaPeticionAcabado } from "./subzonaPeticionAcabado";
+import type { SubzonaPeticionConceptoId } from "./subzonaPeticionConceptoId";
 
 export interface SubzonaPeticion {
   /**
@@ -13,8 +14,10 @@ export interface SubzonaPeticion {
    * @maxLength 60
    */
   nombre: string;
-  /** Etiqueta del acabado de piso de la subzona (el catálogo de acabados es posterior). */
+  /** Etiqueta del acabado de piso de la subzona. */
   acabado?: SubzonaPeticionAcabado;
+  /** Concepto del catálogo (en m²) con que se cobra el piso de la subzona (0188): su área sale del piso base del espacio y cuenta con este concepto. Sin él, la subzona avisa y no cuenta. */
+  concepto_id?: SubzonaPeticionConceptoId;
   /**
    * @minItems 3
    * @maxItems 200

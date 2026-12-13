@@ -6,12 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SubzonaRespuestaAcabado } from "./subzonaRespuestaAcabado";
+import type { SubzonaRespuestaConceptoId } from "./subzonaRespuestaConceptoId";
 
 export interface SubzonaRespuesta {
   id: string;
   espacio_id: string;
   nombre: string;
   acabado: SubzonaRespuestaAcabado;
+  concepto_id?: SubzonaRespuestaConceptoId;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   area_m2: string;
   vertices: [number, number][];

@@ -32,6 +32,7 @@ import type {
   Espacio,
   EspacioPeticion,
   HTTPValidationError,
+  LineaDeAcabadoRespuesta,
   NodosDelEspacioPeticion,
   TipoDeEspacioDelCatalogo,
   TipoDeEspacioPeticion,
@@ -2534,3 +2535,500 @@ export const useAjustarTipoDeEspacioDeLaObraApiV1ObrasObraIdTiposDeEspacioClaveP
 
     return useMutation(mutationOptions, queryClient);
   };
+/**
+ * @summary Lo que generan los acabados de los espacios de la obra: cantidad, partida y lo que no cuenta con su aviso
+ */
+export const acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<LineaDeAcabadoRespuesta[]>(
+    {
+      url: `/api/v1/obras/${obraId}/acabados-de-espacio`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return ["infinite", `/api/v1/obras/${obraId}/acabados-de-espacio`] as const;
+  };
+
+export const getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetQueryKey =
+  (obraId?: string) => {
+    return [`/api/v1/obras/${obraId}/acabados-de-espacio`] as const;
+  };
+
+export const getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+        >
+      >
+    > = ({ signal }) =>
+      acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >
+  >;
+export type AcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Lo que generan los acabados de los espacios de la obra: cantidad, partida y lo que no cuenta con su aviso
+ */
+
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+        >
+      >
+    > = ({ signal }) =>
+      acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+      >
+    >
+  >;
+export type AcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetQueryError =
+  void | HTTPValidationError;
+
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Lo que generan los acabados de los espacios de la obra: cantidad, partida y lo que no cuenta con su aviso
+ */
+
+export function useAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet<
+  TData = Awaited<
+    ReturnType<typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof acabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAcabadosDeLosEspaciosApiV1ObrasObraIdAcabadosDeEspacioGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}

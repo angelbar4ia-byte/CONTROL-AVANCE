@@ -11,6 +11,10 @@ import type { TipoDeEspacioDelCatalogoAzulejoAlturaM } from "./tipoDeEspacioDelC
 import type { TipoDeEspacioDelCatalogoPiso } from "./tipoDeEspacioDelCatalogoPiso";
 import type { TipoDeEspacioDelCatalogoPlafon } from "./tipoDeEspacioDelCatalogoPlafon";
 import type { TipoDeEspacioDelCatalogoAlturaLibreM } from "./tipoDeEspacioDelCatalogoAlturaLibreM";
+import type { TipoDeEspacioDelCatalogoPisoConceptoId } from "./tipoDeEspacioDelCatalogoPisoConceptoId";
+import type { TipoDeEspacioDelCatalogoPlafonConceptoId } from "./tipoDeEspacioDelCatalogoPlafonConceptoId";
+import type { TipoDeEspacioDelCatalogoMuroConceptoId } from "./tipoDeEspacioDelCatalogoMuroConceptoId";
+import type { TipoDeEspacioDelCatalogoAzulejoConceptoId } from "./tipoDeEspacioDelCatalogoAzulejoConceptoId";
 
 export interface TipoDeEspacioDelCatalogo {
   /** Acabado de la cara interior del muro (p. ej. «Pintura vinílica»). */
@@ -25,6 +29,14 @@ export interface TipoDeEspacioDelCatalogo {
   plafon?: TipoDeEspacioDelCatalogoPlafon;
   /** Altura libre del cuarto, en metros. */
   altura_libre_m?: TipoDeEspacioDelCatalogoAlturaLibreM;
+  /** Concepto del catálogo (en m²) con que se cobra el piso: el área del espacio menos sus subzonas. Vacío = solo describe. */
+  piso_concepto_id?: TipoDeEspacioDelCatalogoPisoConceptoId;
+  /** Concepto del catálogo (en m²) con que se cobra el plafón: el área del espacio. */
+  plafon_concepto_id?: TipoDeEspacioDelCatalogoPlafonConceptoId;
+  /** Concepto del catálogo (en m²) del acabado de la cara interior del muro: largo a paño × altura − vanos, por cada cara que da al espacio. */
+  muro_concepto_id?: TipoDeEspacioDelCatalogoMuroConceptoId;
+  /** Concepto del catálogo (en m²) del azulejo del muro, hasta `azulejo_altura_m`; el muro se mide desde esa altura. */
+  azulejo_concepto_id?: TipoDeEspacioDelCatalogoAzulejoConceptoId;
   id: string;
   clave: string;
   nombre: string;

@@ -11,6 +11,10 @@ import type { AcabadoDelTipoAzulejoAlturaM } from "./acabadoDelTipoAzulejoAltura
 import type { AcabadoDelTipoPiso } from "./acabadoDelTipoPiso";
 import type { AcabadoDelTipoPlafon } from "./acabadoDelTipoPlafon";
 import type { AcabadoDelTipoAlturaLibreM } from "./acabadoDelTipoAlturaLibreM";
+import type { AcabadoDelTipoPisoConceptoId } from "./acabadoDelTipoPisoConceptoId";
+import type { AcabadoDelTipoPlafonConceptoId } from "./acabadoDelTipoPlafonConceptoId";
+import type { AcabadoDelTipoMuroConceptoId } from "./acabadoDelTipoMuroConceptoId";
+import type { AcabadoDelTipoAzulejoConceptoId } from "./acabadoDelTipoAzulejoConceptoId";
 
 export interface AcabadoDelTipo {
   /** Acabado de la cara interior del muro (p. ej. «Pintura vinílica»). */
@@ -25,4 +29,12 @@ export interface AcabadoDelTipo {
   plafon?: AcabadoDelTipoPlafon;
   /** Altura libre del cuarto, en metros. */
   altura_libre_m?: AcabadoDelTipoAlturaLibreM;
+  /** Concepto del catálogo (en m²) con que se cobra el piso: el área del espacio menos sus subzonas. Vacío = solo describe. */
+  piso_concepto_id?: AcabadoDelTipoPisoConceptoId;
+  /** Concepto del catálogo (en m²) con que se cobra el plafón: el área del espacio. */
+  plafon_concepto_id?: AcabadoDelTipoPlafonConceptoId;
+  /** Concepto del catálogo (en m²) del acabado de la cara interior del muro: largo a paño × altura − vanos, por cada cara que da al espacio. */
+  muro_concepto_id?: AcabadoDelTipoMuroConceptoId;
+  /** Concepto del catálogo (en m²) del azulejo del muro, hasta `azulejo_altura_m`; el muro se mide desde esa altura. */
+  azulejo_concepto_id?: AcabadoDelTipoAzulejoConceptoId;
 }
