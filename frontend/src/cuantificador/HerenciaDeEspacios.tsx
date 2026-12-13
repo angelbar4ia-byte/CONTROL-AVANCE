@@ -5,7 +5,7 @@
  * - Control de obra puede **desvincular** (copia propia ajustable que ya no sigue al prototipo), **volver a heredar** (descarta los ajustes) o **no heredar** y, si quiere,
  *   crear un espacio nuevo en su lugar. Las dos últimas descartan algo de la obra: antes se muestra lo que se pierde y se pide confirmar.
  * - Los avisos de la herencia (el prototipo cambió, se heredó un espacio, una rama no tiene equivalente…) se leen y se marcan como leídos.
- * - Control de obra también dibuja aquí el espacio base del prototipo: crea, cambia o borra; las casas que lo heredan se actualizan solas.
+ * - Control de obra también dibuja aquí el espacio base del prototipo: crea, cambia o borra; las casas lo reciben con la versión que se publica y se actualizan a mano.
  *
  * No calcula nada: pinta lo que responde el servidor.
  */
@@ -30,6 +30,7 @@ import {
 } from '@/api/generado/espacios-por-prototipo/espacios-por-prototipo';
 import type { EspacioBase, PlantillaEnLaObra } from '@/api/generado/modelo';
 
+import { VersionDeLaObra, VersionesDelPrototipo } from './VersionesDePrototipo';
 import { nombreDelTipo, opcionesDeTipo } from './tiposDeEspacio';
 import { useTiposDeEspacio } from './useTiposDeEspacio';
 import {
@@ -152,7 +153,7 @@ function AvisosDeLaHerencia({ obraId, onError }: { readonly obraId: string; read
   );
 }
 
-/** Dibujar el espacio base del prototipo: Control de obra crea, cambia o borra; las casas que lo heredan se actualizan solas. */
+/** Dibujar el espacio base del prototipo: Control de obra crea, cambia o borra; es un borrador hasta publicar una versión. */
 function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError }: Comunes & { readonly prototipoId: string }) {
   const lista = useEspaciosDelPrototipoApiV1PrototiposPrototipoIdEspaciosGet(prototipoId);
   const crear = useCrearEspacioBaseApiV1PrototiposPrototipoIdEspaciosPost<ErrorApi>();
@@ -186,10 +187,8 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
           : await cambiar.mutateAsync({ plantillaId: editando ?? '', data: datos });
       setEditando(null);
       refrescar();
-      const p = r.propagacion;
-      onCambio(
-        `Espacio base «${limpio}» guardado${p ? `: ${p.creados} casa(s) lo heredaron, ${p.actualizados} se actualizaron y ${p.omitidos} no.` : '.'}`,
-      );
+      void r;
+      onCambio(`Espacio base «${limpio}» guardado como borrador: llega a las casas al publicar una versión y actualizarlas.`);
     } catch (err) {
       onError(mensaje(err, 'No se pudo guardar el espacio base.'));
     }
@@ -210,7 +209,7 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
     <details data-testid="espacios-base-del-prototipo">
       <summary className="text-sm">Espacios base del prototipo ({bases.length})</summary>
       {bases.length === 0 && (
-        <div className="text-mute text-sm">El prototipo no tiene espacios base: lo que dibujes aquí lo heredan todas sus casas.</div>
+        <div className="text-mute text-sm">El prototipo no tiene espacios base: lo que dibujes aquí llega a las casas con la próxima versión.</div>
       )}
       {bases.map((b) => (
         <div
@@ -240,7 +239,7 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
       {borrando && (
         <div className="zonas-losa__form" role="alertdialog" aria-label={`Borrar el espacio base ${borrando.nombre}`} data-testid="confirmar-borrar-base">
           <p className="text-sm">
-            ⚠ Borrar «{borrando.nombre}» del prototipo: las {borrando.hereda} casa(s) que lo heredan lo conservan como espacio propio, con todo lo asignado, y reciben un
+            ⚠ Borrar «{borrando.nombre}» del prototipo: las {borrando.hereda} casa(s) que lo heredan lo conservan en su versión como espacio propio, con todo lo asignado, y reciben un
             aviso. Las {borrando.desvinculadas} desvinculadas no cambian.
           </p>
           <div className="row" style={{ gap: 6 }}>
@@ -279,7 +278,7 @@ function EspaciosBaseDelPrototipo({ prototipoId, puedeEditar, onCambio, onError 
             <input className="input" inputMode="decimal" aria-label="m² del espacio base" value={area} onChange={(e) => setArea(e.target.value)} />
           </label>
           <p className="text-mute text-xs">
-            Se replica a todas las casas de este prototipo; las que lo heredan se actualizan y avisan, las desvinculadas no se tocan.
+            Es un borrador: llega a las casas con la próxima versión que publiques, y cada casa se actualiza a mano. Las ya asignadas no cambian solas.
           </p>
           <div className="row" style={{ gap: 6 }}>
             <button type="button" className="btn btn--sm btn--primary" disabled={crear.isPending || cambiar.isPending} onClick={() => void guardar()}>
@@ -348,10 +347,11 @@ export function HerenciaDeEspacios({ obraId, puedeEditar, onCambio, onError }: P
         <span className="estacion__subtitulo">Espacios del prototipo {datos.prototipo_clave}</span>
       </div>
       <p className="text-mute text-xs">
-        Cada espacio del prototipo se replica a esta casa. Puedes dejarlo que la siga (hereda), ajustarlo por tu cuenta (desvincular) o no tenerlo y crear uno nuevo.
+        Cada espacio del prototipo llega a esta casa con la versión que tomó. Puedes dejarlo que la siga (hereda), ajustarlo por tu cuenta (desvincular) o no tenerlo y crear uno nuevo.
         {datos.arbol_propio && ' Esta obra usa su propio árbol: las ramas del espacio se llevan a él por posición.'}
         {!puedeEditar && ' Solo Control de obra lo decide.'}
       </p>
+      <VersionDeLaObra obraId={obraId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
       <AvisosDeLaHerencia obraId={obraId} onError={onError} />
       {datos.plantillas.length === 0 && <div className="text-mute text-sm">El prototipo no tiene espacios base.</div>}
       {datos.plantillas.map((p) => (
@@ -444,6 +444,7 @@ export function HerenciaDeEspacios({ obraId, puedeEditar, onCambio, onError }: P
       ))}
       {pendiente && <Confirmacion pendiente={pendiente} ocupado={ocupado} onCancelar={() => setPendiente(null)} onConfirmar={confirmar} />}
       <EspaciosBaseDelPrototipo prototipoId={prototipoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
+      <VersionesDelPrototipo prototipoId={prototipoId} puedeEditar={puedeEditar} onCambio={onCambio} onError={onError} />
     </section>
   );
 }
