@@ -148,7 +148,7 @@ async def test_el_catalogo_de_clasificacion_trae_los_limites_de_posicion(
     assert cats["trabes"]["subcategorias"][0]["en_muro"] is False
 
 
-async def test_la_firma_de_la_base_es_la_misma_que_la_del_dominio(control: httpx.AsyncClient) -> None:
+async def test_la_firma_de_la_base_es_la_misma_que_la_del_dominio(escenario, control: httpx.AsyncClient) -> None:
     """`app.firma_elemento` (migración 0127) y `firma_de_elemento` arman la misma cadena: el índice único y la
     comparación del servidor no se contradicen."""
     for clave, tipo in (("K-1", "castillo"), ("CE-1", "lineal"), ("Z-1", "zapata"), ("L-1", "losa")):
@@ -163,8 +163,9 @@ async def test_la_firma_de_la_base_es_la_misma_que_la_del_dominio(control: httpx
                     text(
                         "select clave, tipo, categoria, subcategoria, parametros, firma, "
                         "app.firma_elemento(categoria, subcategoria, tipo, parametros) as de_la_base "
-                        "from elemento_parametrico where clave in ('K-1','CE-1','Z-1','L-1','CE-9')"
-                    )
+                        "from elemento_parametrico where org_id = :o and clave in ('K-1','CE-1','Z-1','L-1','CE-9')"
+                    ),
+                    {"o": str(escenario.org_id)},
                 )
             ).mappings().all()
     finally:

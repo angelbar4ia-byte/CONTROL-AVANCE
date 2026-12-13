@@ -29,20 +29,14 @@ async function elegirObra(pagina: Page, clave: string) {
  * depende de R2 (en CI no hay). Los fondos de imagen y de PDF se prueban
  * aparte, simulando la URL firmada.
  *
- * Usa `OBRA-G` de `e2e/soporte/semilla.sql`; es de un solo uso (cada prueba
- * registra su propio plano y lo elige por nombre, así no dependen del orden).
+ * Cada prueba da de alta SU PROPIA obra (`obraPropia`), no usa la `OBRA-G` de la semilla: así no depende
+ * de la base, del orden de las pruebas ni de corridas anteriores (antes, repetir el spec sobre una base ya
+ * usada duplicaba los planos de OBRA-G y fallaba).
  */
 
+/** La obra de cada prueba: propia y nueva (ver `obraPropia`), no la `OBRA-G` compartida de la semilla. */
 async function obraG(request: APIRequestContext) {
-  const obras = await llamarApi<{ id: string; clave: string }[]>(
-    request,
-    'residente',
-    'GET',
-    '/obras',
-  );
-  const obra = obras.find((o) => o.clave === 'OBRA-G');
-  expect(obra, 'OBRA-G existe (¿se sembró?)').toBeDefined();
-  return obra!;
+  return obraPropia(request, 'GCU');
 }
 
 /**
@@ -51,7 +45,7 @@ async function obraG(request: APIRequestContext) {
  * depende de lo que midan las demás en paralelo.
  */
 async function obraPropia(request: APIRequestContext, prefijo: string) {
-  const clave = `${prefijo}-${Date.now().toString(36).toUpperCase()}`;
+  const clave = `${prefijo}-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`;
   const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
   const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
   const usuarios = await llamarApi<{ id: string; nombre: string }[]>(request, 'control', 'GET', '/usuarios');
@@ -71,15 +65,8 @@ test.describe('Cuantificador · trazar un polígono', () => {
     page,
     request,
   }) => {
-    const obras = await llamarApi<{ id: string; clave: string }[]>(
-      request,
-      'residente',
-      'GET',
-      '/obras',
-    );
-    const obra = obras.find((o) => o.clave === 'OBRA-G');
-    expect(obra, 'OBRA-G existe (¿se sembró?)').toBeDefined();
-    await llamarApi(request, 'residente', 'POST', `/obras/${obra!.id}/planos`, {
+    const obra = await obraG(request);
+    await llamarApi(request, 'residente', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Planta baja E2E',
       archivo_url: 'e2e/planta-baja.dwg',
     });
@@ -87,7 +74,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
     // --- 1. Abrir el cuantificador -------------------------------------
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Planta baja E2E · v1' });
 
     // --- 2. Dibujar -----------------------------------------------------
@@ -134,9 +121,9 @@ test.describe('Cuantificador · trazar un polígono', () => {
       request,
       'residente',
       'GET',
-      `/obras/${obra!.id}/cuantificacion`,
+      `/obras/${obra.id}/cuantificacion`,
     );
-    const actividadId = await actividadDe(request, 'residente', 'OBRA-G', 'E2E-EXC');
+    const actividadId = await actividadDe(request, 'residente', obra.clave, 'E2E-EXC');
     const nodo = filas.find((n) => n.nodo_id === actividadId);
     expect(nodo, 'la actividad enlazada aparece en la cuantificación').toBeDefined();
     expect(Number(nodo!.cantidad_medida)).toBeGreaterThan(0);
@@ -151,7 +138,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
     await expect(page.getByRole('cell', { name: /Área × 1/ })).toBeVisible();
 
     await page.reload();
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     // Al recargar se abre el primer plano de la lista, que depende de los que
     // hayan registrado las demás pruebas: se elige el de ésta por nombre.
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Planta baja E2E · v1' });
@@ -162,13 +149,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
     page,
     request,
   }) => {
-    const obras = await llamarApi<{ id: string; clave: string }[]>(
-      request,
-      'residente',
-      'GET',
-      '/obras',
-    );
-    const obra = obras.find((o) => o.clave === 'OBRA-G')!;
+    const obra = await obraG(request);
     await llamarApi(request, 'residente', 'POST', `/obras/${obra.id}/planos`, {
       nombre: 'Plano con imagen',
       archivo_url: 'e2e/fachada.png',
@@ -194,7 +175,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
 
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano con imagen · v1' });
 
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
@@ -214,7 +195,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
 
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano con notas · v1' });
 
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
@@ -237,10 +218,13 @@ test.describe('Cuantificador · trazar un polígono', () => {
     await expect(page.getByText('Una nota no suma cantidad.')).toBeVisible();
   });
 
-  test('Control de obra no anota: la herramienta Nota no se le ofrece', async ({ page }) => {
+  test('Control de obra no anota: la herramienta Nota no se le ofrece', async ({ page, request }) => {
+    const obra = await obraG(request);
+    await llamarApi(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: 'Plano sin notas', archivo_url: 'e2e/sin-notas.dwg' });
     await entrarComo(page, 'control');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
+    await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano sin notas · v1' });
     await expect(page.getByRole('button', { name: 'Polígono', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nota', exact: true })).toHaveCount(0);
   });
@@ -250,7 +234,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
     request,
   }) => {
     const obra = await obraG(request);
-    const actividadId = await actividadDe(request, 'residente', 'OBRA-G', 'E2E-PLA');
+    const actividadId = await actividadDe(request, 'residente', obra.clave, 'E2E-PLA');
     const plano = await llamarApi<{ id: string }>(
       request,
       'residente',
@@ -287,7 +271,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
 
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano para reemplazar · v1' });
 
     // El visor encuadra los dos trazos (x de 0 a 160); A queda a la izquierda.
@@ -345,7 +329,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
 
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano en PDF · v1' });
 
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
@@ -371,7 +355,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
       const pagina = await (await browser.newContext()).newPage();
       await entrarComo(pagina, rol);
       await pagina.goto('/cuantificador');
-      await elegirObra(pagina, 'OBRA-G');
+      await elegirObra(pagina, obra.clave);
       await pagina.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano de gobierno · v1' });
       const caja = (await cajaEstable(pagina, pagina.getByRole('img', { name: 'Plano con sus trazos' })));
       await pagina.getByRole('button', { name: 'Polígono', exact: true }).click();
@@ -409,7 +393,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
       `/obras/${obra.id}/planos`,
       { nombre: 'Plano para aprobar', archivo_url: 'e2e/aprobar.dwg' },
     );
-    const actividadId = await actividadDe(request, 'residente', 'OBRA-G', 'E2E-PLA');
+    const actividadId = await actividadDe(request, 'residente', obra.clave, 'E2E-PLA');
     await llamarApi(request, 'residente', 'POST', `/planos/${plano.id}/trazos`, {
       version_plano: 1,
       fuente: 'pdf',
@@ -431,7 +415,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
       const pagina = await (await browser.newContext()).newPage();
       await entrarComo(pagina, rol);
       await pagina.goto('/cuantificador');
-      await elegirObra(pagina, 'OBRA-G');
+      await elegirObra(pagina, obra.clave);
       await pagina.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano para aprobar · v1' });
       await expect(pagina.locator('.visor__trazo')).toHaveCount(1);
       const caja = (await cajaEstable(pagina, pagina.getByRole('img', { name: 'Plano con sus trazos' })));
@@ -469,7 +453,7 @@ test.describe('Cuantificador · trazar un polígono', () => {
 
     await entrarComo(page, 'residente');
     await page.goto('/cuantificador');
-    await elegirObra(page, 'OBRA-G');
+    await elegirObra(page, obra.clave);
     await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano de la corbata · v1' });
 
     const caja = (await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' })));
