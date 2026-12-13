@@ -60,7 +60,6 @@ from obractrl.application.casos_uso.capturar_avance import ActividadNoEncontrada
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import (
     ObraNoEncontrada,
 )
-from obractrl.application.eventos import PartesCambiaronDeEstado, PublicadorEventos
 from obractrl.application.puertos.cuantificacion import (
     RepositorioEnlacesCuantificacion,
     RepositorioMatrices,
@@ -354,9 +353,6 @@ class ResultadoDeRecalculo:
     cantidad_total: Decimal
     desviacion_id: UUID | None = None
     prototipo_nodo_actualizado: UUID | None = None
-    reapertura: tuple[UUID, str, bool] | None = None
-    """`(obra, parte, tenía_programa)`: medir devolvió a cuantificarse una parte ya validada. Desde la 4.1 medir ya no cambia `cant_base` (la aceptación por parte sí), así que
-    ningún recálculo lo llena; el gancho y `_avisar_reaperturas` se quedan para no tocar los ~30 sitios que lo llaman en este PR."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -433,31 +429,6 @@ def _desviacion_a_datos(d: Desviacion) -> dict[str, object]:
         "precio_real": d.precio_real,
         "detectada_en": d.detectada_en,
     }
-
-
-async def _avisar_reaperturas(
-    eventos: PublicadorEventos | None,
-    recalculos: Sequence[ResultadoDeRecalculo],
-    usuario_id: UUID | None,
-) -> None:
-    """Medir puede devolver a cuantificarse una parte ya validada: se avisa igual que cuando la
-    devuelve una modificación (D-571), a quien lleva el programa."""
-    if eventos is None:
-        return
-    for r in recalculos:
-        if r.reapertura is None:
-            continue
-        obra_id, clave, tenia_programa = r.reapertura
-        await eventos.publicar(
-            PartesCambiaronDeEstado(
-                obra_id=obra_id,
-                accion="devolver",
-                claves=(clave,),
-                estados=("cuantificando",),
-                usuario_id=usuario_id,
-                programa_por_revisar=(clave,) if tenia_programa else (),
-            )
-        )
 
 
 async def _cantidad_de_la_actividad(
@@ -547,7 +518,6 @@ async def _recalcular_nodo(
                 return ResultadoDeRecalculo(
                     cantidad_total=cantidad_total,
                     desviacion_id=de_la_actividad.desviacion_id,
-                    reapertura=de_la_actividad.reapertura,
                 )
         return ResultadoDeRecalculo(cantidad_total=cantidad_total)
 
@@ -705,7 +675,6 @@ class RegistrarTrazoConEnlaces:
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
         planos: RepositorioPlanos,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         mediciones: RepositorioMediciones | None = None,
         tramos_de_zona: Callable[[UUID], Awaitable[list[dict[str, Any]] | None]] | None = None,
@@ -725,7 +694,6 @@ class RegistrarTrazoConEnlaces:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
         self._mediciones = mediciones
         self._tramos_de_zona = tramos_de_zona
@@ -959,7 +927,6 @@ class RegistrarTrazoConEnlaces:
 
             await self._uow.commit()
 
-        await _avisar_reaperturas(self._eventos, recalculos, cmd.autor_id)
         return TrazoRegistrado(
             trazo_id=trazo_id, enlace_ids=tuple(enlace_ids), recalculos=recalculos
         )
@@ -979,7 +946,6 @@ class ReemplazarEnlace:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
     ) -> None:
@@ -988,7 +954,6 @@ class ReemplazarEnlace:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
         # Reemplazar un enlace (aplicar una conversión o altura, cambiar de nivel) cambia lo que un muro con plantilla toma: se rehace (F3).
         self._tomas = tomas
@@ -1061,7 +1026,6 @@ class ReemplazarEnlace:
 
             await self._uow.commit()
 
-        await _avisar_reaperturas(self._eventos, (resultado,), cmd.usuario_id)
         return resultado
 
 
@@ -1106,7 +1070,6 @@ class TraerTrazoAOtraVersion:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
     ) -> None:
         self._trazos = trazos
@@ -1116,7 +1079,6 @@ class TraerTrazoAOtraVersion:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def ejecutar(self, cmd: ComandoTraerTrazo, *, detectada_en: datetime) -> TrazoTraido:
@@ -1217,7 +1179,6 @@ class TraerTrazoAOtraVersion:
             )
             await self._uow.commit()
 
-        await _avisar_reaperturas(self._eventos, recalculos, cmd.usuario_id)
         return TrazoTraido(
             trazo_id=nuevo_id,
             enlace_ids=tuple(enlace_ids),
@@ -1270,7 +1231,6 @@ class CalibrarEscalaDePlano:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
     ) -> None:
         self._planos = planos
@@ -1279,7 +1239,6 @@ class CalibrarEscalaDePlano:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def ejecutar(
@@ -1333,7 +1292,6 @@ class CalibrarEscalaDePlano:
             )
             await self._uow.commit()
 
-        await _avisar_reaperturas(self._eventos, recalculos, cmd.usuario_id)
         return EscalaCalibrada(escala_m_por_unidad=escala, recalculos=recalculos)
 
 
@@ -1408,7 +1366,6 @@ class AgregarHuecoATrazo:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
     ) -> None:
         self._trazos = trazos
@@ -1417,7 +1374,6 @@ class AgregarHuecoATrazo:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def ejecutar(
@@ -1467,7 +1423,6 @@ class AgregarHuecoATrazo:
             )
             await self._uow.commit()
 
-        await _avisar_reaperturas(self._eventos, recalculos, cmd.autor_id)
         return HuecoAgregado(hueco_id=hueco_id, recalculos=recalculos)
 
 
@@ -1592,7 +1547,6 @@ class GestionarVanos(AgregarHuecoATrazo):
             )
             await self._rehacer_tomas(trazo_id)
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, autor_id)
         return VanoCambiado(vano_id=vano_id, recalculos=recalculos)
 
     async def agregar(self, cmd: ComandoAgregarVano, *, detectada_en: datetime) -> VanoCambiado:
@@ -2168,7 +2122,6 @@ class EliminarTrazo:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
         red: Any | None = None,
@@ -2179,7 +2132,6 @@ class EliminarTrazo:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
         # Borrar un elemento colocado cambia lo que las matrices toman de él (D-639).
         self._tomas = tomas
@@ -2252,7 +2204,6 @@ class EliminarTrazo:
             await self._uow.commit()
 
         resultado = tuple(recalculos)
-        await _avisar_reaperturas(self._eventos, resultado, cmd.usuario_id)
         return TrazoEliminado(trazo_id=cmd.trazo_id, recalculos=resultado)
 
 
@@ -2269,7 +2220,6 @@ class QuitarHueco:
         prototipo_nodos: RepositorioPrototipoNodo,
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
-        eventos: PublicadorEventos | None = None,
         matrices: RepositorioMatrices | None = None,
     ) -> None:
         self._trazos = trazos
@@ -2278,7 +2228,6 @@ class QuitarHueco:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def ejecutar(
@@ -2325,7 +2274,6 @@ class QuitarHueco:
                 ]
             )
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return TrazoEliminado(trazo_id=trazo_id, recalculos=recalculos)
 
 

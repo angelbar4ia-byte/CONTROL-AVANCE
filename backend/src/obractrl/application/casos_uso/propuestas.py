@@ -19,7 +19,6 @@ from obractrl.application.casos_uso.cuantificar import (
     PlanoNoEncontrado,
     PlanoSinEscala,
     ResultadoDeRecalculo,
-    _avisar_reaperturas,
     _recalcular_nodo,
 )
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
@@ -162,7 +161,6 @@ class AceptarPropuestas:
         prototipo_nodos: Any,
         desviaciones: Any,
         uow: UnidadDeTrabajo,
-        eventos: Any = None,
         matrices: Any = None,
     ) -> None:
         self._trazos = trazos
@@ -171,7 +169,6 @@ class AceptarPropuestas:
         self._prototipo_nodos = prototipo_nodos
         self._desviaciones = desviaciones
         self._uow = uow
-        self._eventos = eventos
         self._matrices = matrices
 
     async def ejecutar(
@@ -224,7 +221,6 @@ class AceptarPropuestas:
                 ]
             )
             await self._uow.commit()
-        await _avisar_reaperturas(self._eventos, recalculos, usuario_id)
         return PropuestasAceptadas(
             trazo_ids=tuple(p["id"] for p in pendientes), recalculos=recalculos
         )
