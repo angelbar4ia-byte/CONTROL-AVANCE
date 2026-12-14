@@ -2591,6 +2591,8 @@ export type * from "./opcionDeCatalogo";
 export type * from "./opcionDeCatalogoDescripcion";
 export type * from "./opcionDeCatalogoNombre";
 export type * from "./opcionDeCatalogoUnidadClave";
+export type * from "./opcionDeSolicitud";
+export type * from "./opcionesDeSolicitudRespuesta";
 export * from "./origenCantidadEnsamble";
 export type * from "./origenDeInstalacion";
 export type * from "./origenDeInstalacionPeticion";

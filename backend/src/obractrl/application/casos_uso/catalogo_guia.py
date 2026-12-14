@@ -50,6 +50,10 @@ class CatalogoGuia:
         tope = min(max(limite or LIMITE_POR_DEFECTO, 1), LIMITE_MAXIMO)
         return list(await self._repo.buscar(" ".join((texto or "").split()), obra_id, tope))
 
+    async def opciones_de_solicitud(self) -> dict[str, list[dict[str, Any]]]:
+        """Las unidades y las familias de conceptos con que se llena la solicitud (lectura para quien pide el concepto)."""
+        return {"unidades": list(await self._repo.unidades()), "familias": list(await self._repo.familias_de_conceptos())}
+
     async def poner_en_la_obra(self, obra_id: UUID, concepto_id: UUID) -> dict[str, Any]:
         """La actividad con que se mide el concepto en la obra; si no existía, nace sin cantidad de presupuesto."""
         if not await self._repo.obra_existe(obra_id):

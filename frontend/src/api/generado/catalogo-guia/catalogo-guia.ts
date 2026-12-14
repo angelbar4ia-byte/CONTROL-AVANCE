@@ -30,6 +30,7 @@ import type {
   BuscarConceptosApiV1CuantificadorCatalogoDeConceptosGetParams,
   ConceptoDelCatalogoRespuesta,
   HTTPValidationError,
+  OpcionesDeSolicitudRespuesta,
   SolicitudDeConceptoPeticion,
   SolicitudDeConceptoRespuesta,
 } from ".././modelo";
@@ -511,6 +512,479 @@ export function useBuscarConceptosApiV1CuantificadorCatalogoDeConceptosGet<
   const queryOptions =
     getBuscarConceptosApiV1CuantificadorCatalogoDeConceptosGetQueryOptions(
       params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Las unidades y familias de conceptos con que se llena una solicitud de concepto
+ */
+export const opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<OpcionesDeSolicitudRespuesta>(
+    {
+      url: `/api/v1/cuantificador/opciones-de-solicitud`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfiniteQueryKey =
+  () => {
+    return ["infinite", `/api/v1/cuantificador/opciones-de-solicitud`] as const;
+  };
+
+export const getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetQueryKey =
+  () => {
+    return [`/api/v1/cuantificador/opciones-de-solicitud`] as const;
+  };
+
+export const getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+        >
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+        >
+      >
+    > = ({ signal }) =>
+      opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type OpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >
+  >;
+export type OpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfiniteQueryError =
+  unknown;
+
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Las unidades y familias de conceptos con que se llena una solicitud de concepto
+ */
+
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+        >
+      >
+    > = ({ signal }) =>
+      opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type OpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+      >
+    >
+  >;
+export type OpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetQueryError =
+  unknown;
+
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet<
+  TData = Awaited<
+    ReturnType<
+      typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet<
+  TData = Awaited<
+    ReturnType<
+      typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet<
+  TData = Awaited<
+    ReturnType<
+      typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Las unidades y familias de conceptos con que se llena una solicitud de concepto
+ */
+
+export function useOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet<
+  TData = Awaited<
+    ReturnType<
+      typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof opcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getOpcionesDeSolicitudApiV1CuantificadorOpcionesDeSolicitudGetQueryOptions(
       options,
     );
 

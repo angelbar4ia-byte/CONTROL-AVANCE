@@ -46,6 +46,18 @@ class RepositorioCatalogoGuiaSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    async def unidades(self) -> list[dict[str, Any]]:
+        filas = (await self._sesion.execute(text("select id, clave, nombre from unidad where estatus = 'activo' order by clave"))).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def familias_de_conceptos(self) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text("select id, clave, nombre from familia where aplica_a = 'concepto' and estatus = 'activo' order by clave")
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
     async def obra_existe(self, obra_id: UUID) -> bool:
         return (
             await self._sesion.execute(text("select exists (select 1 from obra where id = :id)"), {"id": str(obra_id)})

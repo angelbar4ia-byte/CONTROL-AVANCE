@@ -53,6 +53,17 @@ class ActividadDelConceptoRespuesta(BaseModel):
     creada: bool = Field(description="`false` si la obra ya tenía el concepto: no se duplica.")
 
 
+class OpcionDeSolicitud(BaseModel):
+    id: UUID
+    clave: str
+    nombre: str
+
+
+class OpcionesDeSolicitudRespuesta(BaseModel):
+    unidades: list[OpcionDeSolicitud]
+    familias: list[OpcionDeSolicitud]
+
+
 class SolicitudDeConceptoPeticion(BaseModel):
     clave: str = Field(min_length=1, max_length=60, description="La clave propuesta: la captura quien pide el concepto; no se inventa ni se completa sola.")
     descripcion: str = Field(min_length=1)
@@ -88,6 +99,16 @@ async def buscar_conceptos(
     limite: Annotated[int | None, Query(ge=1, le=100)] = None,
 ) -> list[ConceptoDelCatalogoRespuesta]:
     return [ConceptoDelCatalogoRespuesta(**f) for f in await caso_uso.buscar(texto=q, obra_id=obra_id, limite=limite)]
+
+
+@router.get(
+    "/cuantificador/opciones-de-solicitud",
+    response_model=OpcionesDeSolicitudRespuesta,
+    summary="Las unidades y familias de conceptos con que se llena una solicitud de concepto",
+    dependencies=[_LEE],
+)
+async def opciones_de_solicitud(caso_uso: CatalogoGuiaDep) -> OpcionesDeSolicitudRespuesta:
+    return OpcionesDeSolicitudRespuesta(**await caso_uso.opciones_de_solicitud())
 
 
 @router.post(

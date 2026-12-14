@@ -23083,6 +23083,32 @@
         }
       }
     },
+    "/api/v1/cuantificador/opciones-de-solicitud": {
+      "get": {
+        "tags": [
+          "catalogo-guia"
+        ],
+        "summary": "Las unidades y familias de conceptos con que se llena una solicitud de concepto",
+        "operationId": "opciones_de_solicitud_api_v1_cuantificador_opciones_de_solicitud_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpcionesDeSolicitudRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/obras/{obra_id}/cuantificador/conceptos/{concepto_id}/actividad": {
       "post": {
         "tags": [
@@ -77540,6 +77566,54 @@
           "clave"
         ],
         "title": "OpcionDeCatalogo"
+      },
+      "OpcionDeSolicitud": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "nombre"
+        ],
+        "title": "OpcionDeSolicitud"
+      },
+      "OpcionesDeSolicitudRespuesta": {
+        "properties": {
+          "unidades": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeSolicitud"
+            },
+            "type": "array",
+            "title": "Unidades"
+          },
+          "familias": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeSolicitud"
+            },
+            "type": "array",
+            "title": "Familias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unidades",
+          "familias"
+        ],
+        "title": "OpcionesDeSolicitudRespuesta"
       },
       "OrigenCantidadEnsamble": {
         "type": "string",
