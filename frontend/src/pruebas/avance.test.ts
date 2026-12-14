@@ -17,32 +17,32 @@ import {
 
 describe('advertenciasAvance (§6, reflejo de UX)', () => {
   it('sin cant_base conocida, no advierte sobre el límite de programada', () => {
-    const r = advertenciasAvance({ cantBase: null, cantProgramada: 1000, cantEjecutada: 10 });
-    expect(r.cantProgramadaExcedeBase).toBe(false);
+    const r = advertenciasAvance({ techo: null, cantProgramada: 1000, cantEjecutada: 10 });
+    expect(r.cantProgramadaExcedeTecho).toBe(false);
   });
 
-  it('advierte cuando cant_programada excede cant_base × 1.2', () => {
-    const r = advertenciasAvance({ cantBase: 100, cantProgramada: 121, cantEjecutada: 0 });
-    expect(r.cantProgramadaExcedeBase).toBe(true);
+  it('advierte cuando cant_programada pasa de lo autorizado o del proyecto', () => {
+    const r = advertenciasAvance({ techo: 100, cantProgramada: 101, cantEjecutada: 0 });
+    expect(r.cantProgramadaExcedeTecho).toBe(true);
   });
 
-  it('no advierte cuando cant_programada está justo en el límite', () => {
-    const r = advertenciasAvance({ cantBase: 100, cantProgramada: 120, cantEjecutada: 0 });
-    expect(r.cantProgramadaExcedeBase).toBe(false);
+  it('no advierte cuando cant_programada está justo en el techo', () => {
+    const r = advertenciasAvance({ techo: 100, cantProgramada: 100, cantEjecutada: 0 });
+    expect(r.cantProgramadaExcedeTecho).toBe(false);
   });
 
   it('lo ejecutado de más no es un error: se avisa cuánto va a comprobación', () => {
-    const r = advertenciasAvance({ cantBase: null, cantProgramada: 50, cantEjecutada: 51 });
+    const r = advertenciasAvance({ techo: null, cantProgramada: 50, cantEjecutada: 51 });
     expect(r.excedente).toBe(1);
   });
 
   it('sin excedente, el aviso dice cero', () => {
-    expect(advertenciasAvance({ cantBase: null, cantProgramada: 50, cantEjecutada: 50 }).excedente).toBe(0);
-    expect(advertenciasAvance({ cantBase: null, cantProgramada: 50, cantEjecutada: 10 }).excedente).toBe(0);
+    expect(advertenciasAvance({ techo: null, cantProgramada: 50, cantEjecutada: 50 }).excedente).toBe(0);
+    expect(advertenciasAvance({ techo: null, cantProgramada: 50, cantEjecutada: 10 }).excedente).toBe(0);
   });
 
   it('sin cant_programada capturada, no avisa de excedente', () => {
-    const r = advertenciasAvance({ cantBase: null, cantProgramada: null, cantEjecutada: 999 });
+    const r = advertenciasAvance({ techo: null, cantProgramada: null, cantEjecutada: 999 });
     expect(r.excedente).toBe(0);
   });
 });

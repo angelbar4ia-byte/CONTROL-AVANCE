@@ -34513,8 +34513,9 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tolerancia Pct",
-            "description": "Cuánto puede exceder la programada a la base sin control de cambio (§6, migración 0049). Copia del umbral de la obra.",
-            "default": "20"
+            "description": "RETIRADA (0203, D-660): siempre 0. Ya no hay tolerancia libre; el techo de lo programable es `cant_autorizada` o, si no hay, `cant_base` (más `cant_programada_respetada`). Se quita del contrato cuando se publique la versión que ya no la devuelve.",
+            "default": "0",
+            "deprecated": true
           },
           "cant_autorizada": {
             "anyOf": [
@@ -34527,7 +34528,20 @@
               }
             ],
             "title": "Cant Autorizada",
-            "description": "Techo que un control de cambio ya autorizó. Cuando existe manda sobre la tolerancia: es la cantidad que Control firmó."
+            "description": "Techo que un control de cambio ya autorizó. Cuando existe manda sobre el proyecto: es la cantidad que Control firmó."
+          },
+          "cant_programada_respetada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Programada Respetada",
+            "description": "Lo que ya estaba programado por encima del proyecto cuando se retiró la tolerancia libre (0203). Se respeta como techo, no crece y no es una autorización: se regulariza con una solicitud de cambio."
           },
           "avance_pct": {
             "type": "string",
@@ -35375,8 +35389,9 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Tolerancia Pct",
-            "description": "Cuánto puede exceder la programada a la base sin control de cambio (§6, migración 0049). Copia del umbral de la obra.",
-            "default": "20"
+            "description": "RETIRADA (0203, D-660): siempre 0. Ya no hay tolerancia libre; el techo de lo programable es `cant_autorizada` o, si no hay, `cant_base` (más `cant_programada_respetada`). Se quita del contrato cuando se publique la versión que ya no la devuelve.",
+            "default": "0",
+            "deprecated": true
           },
           "cant_autorizada": {
             "anyOf": [
@@ -35389,7 +35404,20 @@
               }
             ],
             "title": "Cant Autorizada",
-            "description": "Techo que un control de cambio ya autorizó. Cuando existe manda sobre la tolerancia: es la cantidad que Control firmó."
+            "description": "Techo que un control de cambio ya autorizó. Cuando existe manda sobre el proyecto: es la cantidad que Control firmó."
+          },
+          "cant_programada_respetada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Programada Respetada",
+            "description": "Lo que ya estaba programado por encima del proyecto cuando se retiró la tolerancia libre (0203). Se respeta como techo, no crece y no es una autorización: se regulariza con una solicitud de cambio."
           },
           "avance_pct": {
             "type": "string",
@@ -70568,6 +70596,18 @@
               }
             ],
             "title": "Cant Autorizada"
+          },
+          "cant_programada_respetada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Programada Respetada"
           }
         },
         "type": "object",
@@ -71183,6 +71223,18 @@
               }
             ],
             "title": "Cant Autorizada"
+          },
+          "cant_programada_respetada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Programada Respetada"
           }
         },
         "type": "object",

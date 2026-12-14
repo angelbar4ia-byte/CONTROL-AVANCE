@@ -103,6 +103,7 @@ class RepositorioControlCambioSQL:
                            l.cantidad, l.precio_unitario, l.sustituye_a,
                            act.cant_base, act.cant_programada, act.cant_ejecutada,
                            act.tolerancia_pct, act.cant_autorizada,
+                           act.cant_programada_respetada,
                            coalesce(act.descripcion, con.descripcion)
                                as actividad_descripcion,
                            con.clave as concepto_clave
@@ -244,8 +245,15 @@ class RepositorioControlCambioSQL:
                 update actividad
                    set cant_ejecutada = case when :descuenta then 0
                                              else cant_ejecutada end,
+                       -- Se congela en lo ejecutado, sin pasar del techo: lo ejecutado de
+                       -- más no es lo programado, es un excedente que Control decide.
                        cant_programada = case when :descuenta then 0
-                                              else cant_ejecutada end,
+                                              else least(
+                                                cant_ejecutada,
+                                                greatest(
+                                                  coalesce(cant_autorizada, cant_base),
+                                                  coalesce(cant_programada_respetada, 0))
+                                              ) end,
                        estatus = 'concluida'
                  where id = :id
                 """

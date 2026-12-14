@@ -16,12 +16,17 @@ la tecleaba él mismo al dar de alta un extra: eso funciona para trabajo que él
 ve aparecer y afirma —está parado ahí—, pero una orden tecleada por quien pide
 no autoriza nada.
 
-## El umbral
+## El techo
 
-`cant_programada ≤ cant_base × (1 + tolerancia/100)` es el §6 de siempre, ahora
-con la tolerancia por obra. Pasarlo **no** es un error de captura: es la señal
-de que hace falta un control de cambio, y la diferencia importa porque una la
-corrige el residente solo y la otra necesita a Control.
+`cant_programada ≤ cant_autorizada ?? cant_base`. Desde D-660 no hay tolerancia
+libre: toda diferencia con el proyecto pasa por una solicitud de cambio. Pasar
+el techo **no** es un error de captura del residente que él corrija solo: es la
+señal de que hace falta una solicitud que autorice Control de obra (pantalla
+«Solicitud de cambio»).
+
+Lo que ya estaba programado por encima del proyecto antes de D-660 se respeta
+en `cant_programada_respetada` (migración 0203): un techo congelado que nunca
+crece. No es una autorización; se regulariza con una solicitud.
 
 Módulo puro (§12.11): sin BD, sin reloj.
 """
@@ -40,7 +45,7 @@ __all__ = [
     "LineaDeCambio",
     "SolicitudDeCambio",
     "TipoControlCambio",
-    "excede_el_umbral",
+    "excede_el_techo",
     "puede_autorizar",
     "puede_solicitar",
     "techo_de",
@@ -51,7 +56,7 @@ _CERO = Decimal(0)
 
 class TipoControlCambio(StrEnum):
     EXTRA_CATALOGO = "extra_catalogo"
-    """Más cantidad de algo que ya está en la obra, agotado el umbral."""
+    """Más cantidad de algo que ya está en la obra, por encima de lo autorizado."""
     FUERA_CATALOGO = "fuera_catalogo"
     """Trabajo que no existe en el catálogo. El residente arma su precio."""
     SUSTITUCION = "sustitucion"
@@ -97,42 +102,47 @@ def puede_autorizar(rol: Rol) -> bool:
 def techo_de(
     *,
     cant_base: Decimal,
-    tolerancia_pct: Decimal,
     cant_autorizada: Decimal | None = None,
+    cant_programada_respetada: Decimal | None = None,
 ) -> Decimal:
-    """Hasta cuánto se puede programar esta actividad (§6).
+    """Hasta cuánto se puede programar esta actividad sin pedirle nada a nadie.
 
-    Manda `cant_autorizada` cuando existe: es la cantidad concreta que Control
-    firmó, y una vez firmada el margen porcentual ya no decide.
+    Es el proyecto, o lo que Control firmó si ya firmó algo: `cant_autorizada`
+    manda cuando existe. Sin tolerancia libre (D-660).
 
-    Espejo exacto de `ck_actividad_programada_vs_base` (migración 0049). Vive
+    `cant_programada_respetada` es lo que ya estaba programado por encima del
+    proyecto el día que se retiró la tolerancia (0203): se respeta, y solo
+    cuenta mientras sea mayor que el techo normal.
+
+    Espejo exacto de `ck_actividad_programada_vs_base` (migración 0203). Vive
     dos veces a propósito: aquí para dar un mensaje en español antes de tocar la
     base, y allá para que la ruta offline —que no pasa por el backend (§12.5)—
     tenga la misma frontera.
     """
-    if cant_autorizada is not None:
-        return cant_autorizada
-    return cant_base * (1 + tolerancia_pct / 100)
+    techo = cant_autorizada if cant_autorizada is not None else cant_base
+    if cant_programada_respetada is not None and cant_programada_respetada > techo:
+        return cant_programada_respetada
+    return techo
 
 
-def excede_el_umbral(
+def excede_el_techo(
     *,
     cant_programada: Decimal,
     cant_base: Decimal,
-    tolerancia_pct: Decimal,
     cant_autorizada: Decimal | None = None,
+    cant_programada_respetada: Decimal | None = None,
 ) -> bool:
-    """¿Esta cantidad ya necesita autorización?
+    """¿Esta cantidad ya necesita una solicitud de cambio?
 
-    Es una **pregunta**, no una validación: pasar el umbral no es un error de
-    captura sino la señal de que hace falta un control de cambio. La diferencia
-    importa porque un error lo corrige el residente solo y esto necesita a
-    Control.
+    Es una **pregunta**, no una validación: pasar el techo no es un error de
+    captura sino la señal de que hace falta una solicitud de cambio. La
+    diferencia importa porque un error lo corrige el residente solo y esto
+    necesita a Control.
     """
     return cant_programada > techo_de(
         cant_base=cant_base,
-        tolerancia_pct=tolerancia_pct,
         cant_autorizada=cant_autorizada,
+        cant_programada_respetada=cant_programada_respetada,
     )
 
 

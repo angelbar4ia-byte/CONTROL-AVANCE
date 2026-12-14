@@ -16,6 +16,7 @@ import type { LineaDeControlRespuestaCantProgramada } from "./lineaDeControlResp
 import type { LineaDeControlRespuestaCantEjecutada } from "./lineaDeControlRespuestaCantEjecutada";
 import type { LineaDeControlRespuestaToleranciaPct } from "./lineaDeControlRespuestaToleranciaPct";
 import type { LineaDeControlRespuestaCantAutorizada } from "./lineaDeControlRespuestaCantAutorizada";
+import type { LineaDeControlRespuestaCantProgramadaRespetada } from "./lineaDeControlRespuestaCantProgramadaRespetada";
 
 /**
  * Un renglón, con la actividad afectada ya resuelta (§11.3).
@@ -41,4 +42,5 @@ export interface LineaDeControlRespuesta {
   cant_ejecutada?: LineaDeControlRespuestaCantEjecutada;
   tolerancia_pct?: LineaDeControlRespuestaToleranciaPct;
   cant_autorizada?: LineaDeControlRespuestaCantAutorizada;
+  cant_programada_respetada?: LineaDeControlRespuestaCantProgramadaRespetada;
 }

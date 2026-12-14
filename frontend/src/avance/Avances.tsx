@@ -28,6 +28,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import {
   useCapturarAvanceApiV1ActividadesActividadIdAvancePatch,
@@ -44,6 +45,7 @@ import { colorAvance, fmtFecha, fmtNum, fmtPct } from '@/lib/formato';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Modal } from '@/lib/Modal';
 import { SelectorObra } from '@/lib/SelectorObra';
+import { techoDe } from '@/extras/reglas';
 import {
   advertenciasAvance,
   contarPorVista,
@@ -484,7 +486,7 @@ function FormularioDeCaptura({
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
 
   const advertencias = advertenciasAvance({
-    cantBase: Number(actividad.cant_base),
+    techo: techoDe(actividad),
     cantProgramada: programada.trim() === '' ? null : Number(programada),
     cantEjecutada: ejecutada.trim() === '' ? null : Number(ejecutada),
   });
@@ -492,7 +494,7 @@ function FormularioDeCaptura({
   const valido =
     ejecutada.trim() !== '' &&
     !Number.isNaN(Number(ejecutada)) &&
-    !advertencias.cantProgramadaExcedeBase;
+    !advertencias.cantProgramadaExcedeTecho;
 
   return (
     <Modal
@@ -548,11 +550,13 @@ function FormularioDeCaptura({
           </div>
         </div>
 
-        {advertencias.cantProgramadaExcedeBase && (
+        {advertencias.cantProgramadaExcedeTecho && (
           <div className="mt-8" role="status">
-            <span className="badge badge--warn">Ojo</span> La programada pasa el
-            tope de 20% sobre la base ({fmtNum(actividad.cant_base)}). Eso es un
-            control de cambio: pídelo a Control de obra.
+            <span className="badge badge--warn">Ojo</span> La programada pasa de
+            lo autorizado ({fmtNum(techoDe(actividad))}). Todo lo que pasa del
+            proyecto se pide en{' '}
+            <Link to="/solicitudes-cambio">Solicitud de cambio</Link> y lo
+            autoriza Control de obra.
           </div>
         )}
         {advertencias.excedente > 0 && (

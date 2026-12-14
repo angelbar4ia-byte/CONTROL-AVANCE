@@ -15,11 +15,14 @@
  * sigue siendo la fuente autoritativa cuando el registro sincroniza.
  */
 
-export const TOPE_SOBREPROGRAMA = 1.2;
 /**
- * `cant_programada ≤ cant_base × 1.2` (§6). Valor fijo, no configurable vía
- * §8.7 — ver la nota extensa en `reglas.py` sobre por qué.
+ * Sin tolerancia libre (D-660): `cant_programada ≤ cant_autorizada ?? cant_base`
+ * (más lo programado antes de D-660, que se respeta). El móvil no sincroniza
+ * `cant_autorizada`, así que no conoce el techo: lo valida el servidor y el CHECK
+ * `ck_actividad_programada_vs_base`, y aquí solo se valida si quien llama lo trae.
  */
+export const MENSAJE_SOLICITUD_DE_CAMBIO =
+  'Todo lo que pasa del proyecto se pide en «Solicitud de cambio» y lo autoriza Control de obra.';
 
 export const UMBRAL_CASI_PCT = 90;
 /** Umbral fijo del auto-estatus `casi` (§6). */
@@ -59,21 +62,16 @@ export class ErrorDeCaptura extends Error {
   }
 }
 
-/** `cant_programada ≤ cant_base × tope` (§6). */
-export function validarProgramacion(
-  cantProgramada: number,
-  cantBase: number,
-  tope: number = TOPE_SOBREPROGRAMA,
-): void {
+/** `cant_programada ≤ techo` (§6, D-660): lo autorizado o, si no hay, el proyecto. */
+export function validarProgramacion(cantProgramada: number, techo: number): void {
   if (cantProgramada < 0) {
     throw new ErrorDeCaptura('La cantidad programada no puede ser negativa.', 'cant_programada');
   }
 
-  const maximo = cantBase * tope;
-  if (cantProgramada > maximo) {
+  if (cantProgramada > techo) {
     throw new ErrorDeCaptura(
-      `La cantidad programada (${cantProgramada}) excede el tope de ${Math.round(tope * 100)}% ` +
-        `sobre la cantidad base (${cantBase}): máximo ${maximo}.`,
+      `La cantidad programada (${cantProgramada}) pasa de lo autorizado para esta actividad (${techo}). ` +
+        MENSAJE_SOLICITUD_DE_CAMBIO,
       'cant_programada',
     );
   }
@@ -142,7 +140,8 @@ export interface ParametrosCaptura {
   readonly cantProgramada: number;
   readonly cantEjecutada: number;
   readonly estatusActual?: EstatusActividad;
-  readonly tope?: number;
+  /** Lo autorizado o el proyecto. Sin él no se valida la programada (el servidor la valida). */
+  readonly techo?: number;
   readonly umbralCasi?: number;
 }
 
@@ -157,11 +156,15 @@ export function aplicarCaptura(params: ParametrosCaptura): ResultadoCaptura {
     cantProgramada,
     cantEjecutada,
     estatusActual = 'programada',
-    tope = TOPE_SOBREPROGRAMA,
+    techo,
     umbralCasi = UMBRAL_CASI_PCT,
   } = params;
 
-  validarProgramacion(cantProgramada, cantBase, tope);
+  if (techo !== undefined) {
+    validarProgramacion(cantProgramada, techo);
+  } else if (cantProgramada < 0) {
+    throw new ErrorDeCaptura('La cantidad programada no puede ser negativa.', 'cant_programada');
+  }
   validarEjecucion(cantEjecutada);
 
   const avancePct = calcularAvance(cantEjecutada, cantBase);

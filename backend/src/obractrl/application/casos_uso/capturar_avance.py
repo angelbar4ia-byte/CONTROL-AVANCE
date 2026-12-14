@@ -72,6 +72,10 @@ class FrenteCerrado(RuntimeError):
     solo el residente captura avance, así que es él a quien la regla alcanza—."""
 
 
+def _decimal_o_nulo(valor: object) -> Decimal | None:
+    return None if valor is None else Decimal(str(valor))
+
+
 class CapturarAvance:
     """Aplica una captura de avance sobre una actividad."""
 
@@ -130,6 +134,10 @@ class CapturarAvance:
             cant_ejecutada=cmd.cant_ejecutada,
             cant_perdida=Decimal(str(actividad.get("cant_perdida") or 0)),
             estatus_actual=estatus_actual,
+            cant_autorizada=_decimal_o_nulo(actividad.get("cant_autorizada")),
+            cant_programada_respetada=_decimal_o_nulo(
+                actividad.get("cant_programada_respetada")
+            ),
         )
 
         # El delta sale de lo que el dominio VALIDÓ, no de lo que pidió el

@@ -23,6 +23,7 @@ import type { LineaDeSolicitudRespuestaCantProgramada } from "./lineaDeSolicitud
 import type { LineaDeSolicitudRespuestaCantEjecutada } from "./lineaDeSolicitudRespuestaCantEjecutada";
 import type { LineaDeSolicitudRespuestaToleranciaPct } from "./lineaDeSolicitudRespuestaToleranciaPct";
 import type { LineaDeSolicitudRespuestaCantAutorizada } from "./lineaDeSolicitudRespuestaCantAutorizada";
+import type { LineaDeSolicitudRespuestaCantProgramadaRespetada } from "./lineaDeSolicitudRespuestaCantProgramadaRespetada";
 
 export interface LineaDeSolicitudRespuesta {
   id: string;
@@ -57,4 +58,5 @@ export interface LineaDeSolicitudRespuesta {
   cant_ejecutada?: LineaDeSolicitudRespuestaCantEjecutada;
   tolerancia_pct?: LineaDeSolicitudRespuestaToleranciaPct;
   cant_autorizada?: LineaDeSolicitudRespuestaCantAutorizada;
+  cant_programada_respetada?: LineaDeSolicitudRespuestaCantProgramadaRespetada;
 }

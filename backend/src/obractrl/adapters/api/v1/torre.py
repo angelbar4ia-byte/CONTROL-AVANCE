@@ -137,17 +137,29 @@ class ActividadRespuesta(BaseModel):
         default=None, description="Desde cuándo hay excedente pendiente: su antigüedad."
     )
     tolerancia_pct: Decimal = Field(
-        default=Decimal(20),
+        default=Decimal(0),
+        deprecated=True,
         description=(
-            "Cuánto puede exceder la programada a la base sin control de "
-            "cambio (§6, migración 0049). Copia del umbral de la obra."
+            "RETIRADA (0203, D-660): siempre 0. Ya no hay tolerancia libre; "
+            "el techo de lo programable es `cant_autorizada` o, si no hay, "
+            "`cant_base` (más `cant_programada_respetada`). Se quita del "
+            "contrato cuando se publique la versión que ya no la devuelve."
         ),
     )
     cant_autorizada: Decimal | None = Field(
         default=None,
         description=(
             "Techo que un control de cambio ya autorizó. Cuando existe manda "
-            "sobre la tolerancia: es la cantidad que Control firmó."
+            "sobre el proyecto: es la cantidad que Control firmó."
+        ),
+    )
+    cant_programada_respetada: Decimal | None = Field(
+        default=None,
+        description=(
+            "Lo que ya estaba programado por encima del proyecto cuando se "
+            "retiró la tolerancia libre (0203). Se respeta como techo, no "
+            "crece y no es una autorización: se regulariza con una solicitud "
+            "de cambio."
         ),
     )
     avance_pct: Decimal
