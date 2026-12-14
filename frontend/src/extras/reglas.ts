@@ -93,7 +93,7 @@ export const PESTANAS_EXTRA: readonly {
   {
     clave: 'extra',
     etiqueta: 'Extra de catálogo',
-    ayuda: 'Más cantidad de algo que ya está, cuando se agota el umbral.',
+    ayuda: 'Más cantidad de algo que ya está, cuando necesitas más de lo que dice el proyecto.',
   },
   {
     clave: 'solicitudes',
@@ -103,7 +103,12 @@ export const PESTANAS_EXTRA: readonly {
 ];
 
 /**
- * ¿Cuánto le queda a esta actividad antes de necesitar autorización? (§6)
+ * ¿Hasta cuánto se puede programar esta actividad sin pedir nada? (§6, D-660)
+ *
+ * Es lo que Control autorizó (`cant_autorizada`) o, si no hay nada autorizado,
+ * el proyecto (`cant_base`). **No hay tolerancia libre**: toda diferencia con el
+ * proyecto pasa por una solicitud de cambio. Lo que ya estaba programado por
+ * encima del proyecto antes de D-660 se respeta (`cant_programada_respetada`).
  *
  * Espejo de `techo_de` en `domain.obras.control_cambio` y del CHECK
  * `ck_actividad_programada_vs_base`. Vive aquí solo para avisar **mientras el
@@ -111,9 +116,29 @@ export const PESTANAS_EXTRA: readonly {
  */
 export function techoDe(actividad: ActividadRespuesta): number {
   const autorizada = actividad.cant_autorizada;
-  if (autorizada !== null && autorizada !== undefined) return Number(autorizada);
-  const tolerancia = Number(actividad.tolerancia_pct ?? 20);
-  return Number(actividad.cant_base) * (1 + tolerancia / 100);
+  const techo =
+    autorizada !== null && autorizada !== undefined
+      ? Number(autorizada)
+      : Number(actividad.cant_base);
+  const respetada = actividad.cant_programada_respetada;
+  if (respetada !== null && respetada !== undefined && Number(respetada) > techo) {
+    return Number(respetada);
+  }
+  return techo;
+}
+
+/**
+ * ¿Está programada por encima de lo que el proyecto o Control autorizaron?
+ * Solo pasa con lo programado antes de D-660: se respeta, pero se debe
+ * regularizar con una solicitud de cambio.
+ */
+export function programadaSobreElProyecto(actividad: ActividadRespuesta): boolean {
+  const autorizada = actividad.cant_autorizada;
+  const tope =
+    autorizada !== null && autorizada !== undefined
+      ? Number(autorizada)
+      : Number(actividad.cant_base);
+  return Number(actividad.cant_programada) > tope;
 }
 
 /** Lo que todavía se puede programar sin pedirle nada a nadie. */
@@ -122,11 +147,10 @@ export function margenDe(actividad: ActividadRespuesta): number {
 }
 
 /**
- * ¿Esta actividad ya agotó su umbral?
+ * ¿Esta actividad ya no tiene margen?
  *
- * Es la lista de "por esto tengo que pedir": sin margen, subir la cantidad
- * pasa por Control. Se muestran también las que están cerca —el umbral no
- * avisa antes de agotarse y descubrirlo el día que se necesita es tarde.
+ * Desde D-660 casi todas: sin margen, subir la cantidad es una solicitud de
+ * cambio que autoriza Control de obra.
  */
 export function sinMargen(actividad: ActividadRespuesta): boolean {
   return margenDe(actividad) <= 0;

@@ -7,6 +7,6 @@
  */
 
 /**
- * Techo que un control de cambio ya autorizó. Cuando existe manda sobre la tolerancia: es la cantidad que Control firmó.
+ * Techo que un control de cambio ya autorizó. Cuando existe manda sobre el proyecto: es la cantidad que Control firmó.
  */
 export type ActividadRespuestaCantAutorizada = string | null;

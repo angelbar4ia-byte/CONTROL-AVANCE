@@ -28,6 +28,7 @@ import type { ActividadRespuestaCuadrillaId } from "./actividadRespuestaCuadrill
 import type { ActividadRespuestaCuadrillaNombre } from "./actividadRespuestaCuadrillaNombre";
 import type { ActividadRespuestaExcedenteDesde } from "./actividadRespuestaExcedenteDesde";
 import type { ActividadRespuestaCantAutorizada } from "./actividadRespuestaCantAutorizada";
+import type { ActividadRespuestaCantProgramadaRespetada } from "./actividadRespuestaCantProgramadaRespetada";
 import type { ActividadRespuestaHolgura } from "./actividadRespuestaHolgura";
 import type { ActividadRespuestaDesfase } from "./actividadRespuestaDesfase";
 import type { ActividadRespuestaFechaInicio } from "./actividadRespuestaFechaInicio";
@@ -80,12 +81,15 @@ export interface ActividadRespuesta {
   /** Desde cuándo hay excedente pendiente: su antigüedad. */
   excedente_desde?: ActividadRespuestaExcedenteDesde;
   /**
-   * Cuánto puede exceder la programada a la base sin control de cambio (§6, migración 0049). Copia del umbral de la obra.
+   * RETIRADA (0203, D-660): siempre 0. Ya no hay tolerancia libre; el techo de lo programable es `cant_autorizada` o, si no hay, `cant_base` (más `cant_programada_respetada`). Se quita del contrato cuando se publique la versión que ya no la devuelve.
+   * @deprecated
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   tolerancia_pct?: string;
-  /** Techo que un control de cambio ya autorizó. Cuando existe manda sobre la tolerancia: es la cantidad que Control firmó. */
+  /** Techo que un control de cambio ya autorizó. Cuando existe manda sobre el proyecto: es la cantidad que Control firmó. */
   cant_autorizada?: ActividadRespuestaCantAutorizada;
+  /** Lo que ya estaba programado por encima del proyecto cuando se retiró la tolerancia libre (0203). Se respeta como techo, no crece y no es una autorización: se regulariza con una solicitud de cambio. */
+  cant_programada_respetada?: ActividadRespuestaCantProgramadaRespetada;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   avance_pct: string;
   estatus: string;

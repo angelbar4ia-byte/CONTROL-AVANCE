@@ -18,20 +18,34 @@ import {
   calcularAvance,
   ErrorDeCaptura,
   resolverEstatus,
-  TOPE_SOBREPROGRAMA,
+  MENSAJE_SOLICITUD_DE_CAMBIO,
   UMBRAL_CASI_PCT,
   excedenteDe,
   validarEjecucion,
   validarProgramacion,
 } from '@/lib/reglasAvance';
 
-describe('validarProgramacion', () => {
-  it('acepta justo el tope de 120% sobre la base', () => {
-    expect(() => validarProgramacion(120, 100)).not.toThrow();
+describe('validarProgramacion (D-660: sin tolerancia libre)', () => {
+  it('acepta justo el techo', () => {
+    expect(() => validarProgramacion(100, 100)).not.toThrow();
   });
 
-  it('rechaza un milímetro por encima del tope', () => {
-    expect(() => validarProgramacion(120.1, 100)).toThrow(ErrorDeCaptura);
+  it('rechaza un milímetro por encima del techo', () => {
+    expect(() => validarProgramacion(100.1, 100)).toThrow(ErrorDeCaptura);
+  });
+
+  it('el 120% de antes ya no cabe', () => {
+    expect(() => validarProgramacion(120, 100)).toThrow(ErrorDeCaptura);
+  });
+
+  it('el rechazo manda a la solicitud de cambio', () => {
+    try {
+      validarProgramacion(101, 100);
+      throw new Error('debió rechazar');
+    } catch (e) {
+      expect((e as ErrorDeCaptura).message).toContain(MENSAJE_SOLICITUD_DE_CAMBIO);
+      expect((e as ErrorDeCaptura).message).toContain('Solicitud de cambio');
+    }
   });
 
   it('señala el campo, no solo el mensaje', () => {
@@ -43,10 +57,6 @@ describe('validarProgramacion', () => {
     } catch (e) {
       expect((e as ErrorDeCaptura).campo).toBe('cant_programada');
     }
-  });
-
-  it('usa el tope canónico del §6', () => {
-    expect(TOPE_SOBREPROGRAMA).toBe(1.2);
   });
 });
 
@@ -123,8 +133,15 @@ describe('aplicarCaptura', () => {
 
   it('valida antes de derivar: programar de más sigue siendo un error', () => {
     expect(() =>
-      aplicarCaptura({ cantBase: 100, cantProgramada: 130, cantEjecutada: 10 }),
+      aplicarCaptura({ cantBase: 100, cantProgramada: 130, cantEjecutada: 10, techo: 100 }),
     ).toThrow(ErrorDeCaptura);
+  });
+
+  it('sin techo conocido (offline) no valida la programada contra la base: capturar avance no la toca', () => {
+    // Una fila programada antes de D-660 (118 sobre 100) debe poder capturar
+    // avance; el servidor y el CHECK de la base son la frontera.
+    const r = aplicarCaptura({ cantBase: 100, cantProgramada: 118, cantEjecutada: 50 });
+    expect(r.cantProgramada).toBe(118);
   });
 
   it('ejecutar de más ya no lo es: se registra y queda como excedente', () => {

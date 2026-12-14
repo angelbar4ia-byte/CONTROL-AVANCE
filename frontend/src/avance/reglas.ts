@@ -10,8 +10,11 @@
  */
 
 export interface AdvertenciasAvance {
-  /** `cant_programada` excede `cant_base × 1.2` (§6). */
-  readonly cantProgramadaExcedeBase: boolean;
+  /**
+   * `cant_programada` pasa de lo que el proyecto o Control autorizaron (§6,
+   * D-660): eso se pide en «Solicitud de cambio», no se captura.
+   */
+  readonly cantProgramadaExcedeTecho: boolean;
   /**
    * Lo ejecutado de más: `cant_ejecutada − cant_programada`, o 0. **No es un
    * error**: registrar nunca se bloquea y el excedente va a comprobación y
@@ -22,14 +25,15 @@ export interface AdvertenciasAvance {
 }
 
 export function advertenciasAvance(params: {
-  readonly cantBase: number | null;
+  /** `techoDe(actividad)`: lo autorizado o el proyecto (más lo respetado). */
+  readonly techo: number | null;
   readonly cantProgramada: number | null;
   readonly cantEjecutada: number | null;
 }): AdvertenciasAvance {
-  const { cantBase, cantProgramada, cantEjecutada } = params;
+  const { techo, cantProgramada, cantEjecutada } = params;
   return {
-    cantProgramadaExcedeBase:
-      cantBase !== null && cantProgramada !== null && cantProgramada > cantBase * 1.2,
+    cantProgramadaExcedeTecho:
+      techo !== null && cantProgramada !== null && cantProgramada > techo,
     excedente:
       cantProgramada !== null && cantEjecutada !== null
         ? Math.max(cantEjecutada - cantProgramada, 0)

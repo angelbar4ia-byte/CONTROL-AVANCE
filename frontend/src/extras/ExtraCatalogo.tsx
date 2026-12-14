@@ -54,6 +54,7 @@ import { tonoEstatusActividad } from '@/avance/reglas';
 import {
   etiquetaTipoCambio,
   margenDe,
+  programadaSobreElProyecto,
   PESTANAS_EXTRA,
   sinMargen,
   techoDe,
@@ -109,9 +110,10 @@ export default function ExtraCatalogo() {
           <h1 className="page__title">Fuera de catálogo</h1>
           <div className="page__subtitle">
             Trabajo que no está en el catálogo lo das de alta con su precio. Más
-            cantidad de algo que ya está —cuando se agota el umbral— se{' '}
+            cantidad de algo que ya está —más de lo que dice el proyecto— se{' '}
             <strong>pide</strong> a Control de obra: no son lo mismo y no se
-            resuelven igual.
+            resuelven igual. No hay margen libre: toda diferencia con
+            el proyecto pasa por «Solicitud de cambio».
           </div>
         </div>
         <div className="page__actions">
@@ -368,6 +370,14 @@ function TablaDelUmbral({
                     <span className={`badge badge--${agotada ? 'danger' : 'ok'}`}>
                       {agotada ? 'Agotado' : fmtNum(margen)}
                     </span>
+                    {programadaSobreElProyecto(a) && (
+                      <span
+                        className="badge badge--warn"
+                        title="Se programó antes de retirar la tolerancia libre. Se respeta, pero no puede crecer: regularízala con una solicitud de cambio."
+                      >
+                        Por regularizar
+                      </span>
+                    )}
                     {a.cant_autorizada !== null && a.cant_autorizada !== undefined && (
                       <span
                         className="badge badge--info"
