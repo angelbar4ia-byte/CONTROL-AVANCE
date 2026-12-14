@@ -106,7 +106,7 @@ test.describe('Cuantificador · alineación de dos hojas del mismo nivel', () =>
     await expect(modal.getByTestId('alinear-hoja-base')).toHaveValue(base.id);
     const visorBase = modal.getByTestId('alinear-base').locator('svg.visor');
 
-    // Hoja de instalaciones: los dos puntos tecleados. Hoja base: un punto MAL marcado (a 11 m del otro en vez de 10) con clics sobre las esquinas del cuarto.
+    // Hoja de instalaciones: los dos puntos tecleados. Hoja base: un punto MAL marcado (a 4 m del otro en vez de 10) con clics sobre las esquinas del cuarto.
     const hoja = modal.getByTestId('alinear-hoja');
     await hoja.getByText('Teclear las coordenadas').click();
     const [a1, a2] = [aLaHoja(0, 0), aLaHoja(1000, 0)];
@@ -115,7 +115,7 @@ test.describe('Cuantificador · alineación de dos hojas del mismo nivel', () =>
     await expect(modal.getByTestId('alinear-hoja-puntos')).toContainText('Punto 2');
 
     await clicEnElPlano(page, visorBase, 0, 0);
-    await clicEnElPlano(page, visorBase, 1000, 600); // la esquina de enfrente: 11.66 m, no 10
+    await clicEnElPlano(page, visorBase, 400, 0); // el cruce del muro interior: 4 m, no 10
     await expect(modal.getByTestId('alinear-base-puntos')).toContainText('Punto 2');
     const resultado = modal.getByTestId('alinear-resultado');
     await expect(resultado).toHaveAttribute('data-aceptable', 'false');
@@ -188,6 +188,8 @@ test.describe('Cuantificador · alineación de dos hojas del mismo nivel', () =>
     await expect(seccion).toHaveAttribute('data-estado', 'vigente');
 
     // Control de obra quita la alineación desde la pantalla: la sección vuelve a «sin alineación» y los recorridos automáticos se rehacen (la hoja no tiene muros: codo).
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.context().clearCookies();
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
     await page.getByRole('tab', { name: /^Espacios/ }).click();
