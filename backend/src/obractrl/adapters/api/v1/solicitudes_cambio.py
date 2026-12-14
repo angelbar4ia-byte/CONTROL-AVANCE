@@ -156,6 +156,10 @@ class LineaDeSolicitudRespuesta(BaseModel):
     sustituye_a: UUID | None = None
     justificacion: str
     adjunto_url: str | None = None
+    origen: str = Field(default="tecleada", description="`tecleada` (S1) o `plano` (S2: se armó con marcas sobre el plano).")
+    cantidad_medida: Decimal | None = Field(
+        default=None, description="En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide."
+    )
 
     actividad_descripcion: str | None = None
     concepto_clave: str | None = None

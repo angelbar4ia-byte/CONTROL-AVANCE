@@ -20,6 +20,7 @@ from obractrl.application.casos_uso.gestionar_control_cambio import (
     ControlDeCambioNoResoluble,
     ResolverControlDeCambio,
 )
+from obractrl.domain.cuantificacion.solicitud_en_plano import total_pedido
 from obractrl.domain.obras.control_cambio import TipoControlCambio
 from obractrl.domain.obras.solicitud_de_cambio import (
     LineaDeSolicitud,
@@ -143,6 +144,10 @@ class ResolverSolicitudDeCambio:
                 f"La solicitud {cmd.solicitud_id} no existe o está fuera de tu "
                 f"alcance."
             )
+        if str(solicitud["estatus"]) == "borrador":
+            raise SolicitudNoResoluble(
+                f"La solicitud {cmd.solicitud_id} aún es un borrador: el residente no la ha enviado."
+            )
         lineas = await self._solicitudes.lineas_de(cmd.solicitud_id)
 
         efecto = {
@@ -167,6 +172,7 @@ class ResolverSolicitudDeCambio:
                 )
 
             if resolucion.autorizada:
+                lineas = await self._con_el_techo_de_hoy(lineas)
                 for tipo, grupo in agrupar_por_tipo(lineas):
                     resultado = await self._abrir_y_resolver(
                         solicitud, tipo, grupo, resolucion.orden_cambio, cmd
@@ -176,6 +182,26 @@ class ResolverSolicitudDeCambio:
                     efecto["actividades_creadas"] += resultado["actividades_creadas"]
             await self._uow.commit()
         return efecto
+
+    async def _con_el_techo_de_hoy(self, lineas: list[dict]) -> list[dict]:
+        """Las líneas del plano piden lo que se **agrega** (`cantidad_medida`); el total que se firma se calcula aquí, sobre el techo de este momento y no el de cuando se marcó:
+        otra solicitud autorizada entre tanto no deja la cifra vieja. Las tecleadas traen su total y no se tocan."""
+        resultado: list[dict] = []
+        for linea in lineas:
+            if linea.get("origen") != "plano" or linea.get("cantidad_medida") is None:
+                resultado.append(linea)
+                continue
+            base = linea.get("cant_autorizada")
+            if base is None:
+                base = linea.get("cant_base")
+            total = total_pedido(
+                tipo=TipoControlCambio(str(linea["tipo"])),
+                base_vigente=Decimal(str(base)) if base is not None else None,
+                adicional=Decimal(str(linea["cantidad_medida"])),
+            )
+            await self._solicitudes.fijar_cantidad(linea["id"], total)
+            resultado.append({**linea, "cantidad": total})
+        return resultado
 
     async def _abrir_y_resolver(
         self,

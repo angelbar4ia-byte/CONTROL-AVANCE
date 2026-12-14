@@ -102,7 +102,7 @@ class RepositorioSolicitudCambioSQL:
                     select l.id, l.tipo, l.actividad_id, l.concepto_id,
                            l.descripcion, l.cantidad, l.unidad_id,
                            l.precio_unitario, l.sustituye_a, l.justificacion,
-                           l.adjunto_url,
+                           l.adjunto_url, l.origen, l.cantidad_medida,
                            act.cant_base, act.cant_programada, act.cant_ejecutada,
                            act.tolerancia_pct, act.cant_autorizada,
                            coalesce(act.descripcion, con.descripcion)
@@ -141,7 +141,8 @@ class RepositorioSolicitudCambioSQL:
                               from solicitud_cambio_linea l
                              where l.solicitud_cambio_id = s.id) as renglones
                       from solicitud_cambio s
-                     where (cast(:obra_id as uuid) is null
+                     where s.estatus <> 'borrador'  -- el borrador del plano (0199) no es de Control ni aparece en la bandeja
+                       and (cast(:obra_id as uuid) is null
                             or s.obra_id = cast(:obra_id as uuid))
                        and (cast(:estatus as estatus_solicitud_cambio) is null
                             or s.estatus = cast(:estatus as estatus_solicitud_cambio))
@@ -202,6 +203,13 @@ class RepositorioSolicitudCambioSQL:
                 },
             )
         ).rowcount > 0
+
+    async def fijar_cantidad(self, linea_id: UUID, cantidad: Decimal) -> None:
+        """La cantidad que se autorizó de una línea del plano: su total se recalcula sobre el techo del momento de autorizar (0200)."""
+        await self._sesion.execute(
+            text("update solicitud_cambio_linea set cantidad = :cantidad where id = :id"),
+            {"id": str(linea_id), "cantidad": cantidad},
+        )
 
     async def catalogo_para_solicitar(self) -> dict[str, list[dict[str, Any]]]:
         """Lo que el residente elige al armar una solicitud: conceptos del
