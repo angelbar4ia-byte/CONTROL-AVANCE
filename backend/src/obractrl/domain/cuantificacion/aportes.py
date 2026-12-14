@@ -34,6 +34,7 @@ __all__ = [
     "LoMedido",
     "Reparto",
     "Toma",
+    "aporte_de_acabado",
     "aporte_de_enlace",
     "aporte_de_vano",
     "aporte_de_zona",
@@ -75,6 +76,8 @@ class FuenteDeAporte(StrEnum):
     """Un cancel de baño (regadera) trazado dentro de un espacio de tipo baño: su pieza y sus m² en la matriz de subcontrato (fase 2.6)."""
     DOMO = "domo"
     """Un domo colocado sobre la losa: su pieza y sus m² en la matriz de subcontrato (fase 2.6)."""
+    ACABADO = "acabado"
+    """Un acabado del tipo de espacio (piso, plafón, muro o azulejo) con concepto elegido: sus m² por el espacio o por una subzona de su piso (migración 0188)."""
 
 
 @dataclass(frozen=True)
@@ -147,6 +150,17 @@ def aporte_de_zona(
         origen_id=zona_id,
         espacio_id=UUID(str(espacio_id)) if espacio_id else None,
         nivel_id=UUID(str(nivel_id)) if nivel_id else None,
+    )
+
+
+def aporte_de_acabado(
+    *, origen_id: UUID, espacio_id: UUID, concepto_id: UUID, concepto_clave: str | None, cantidad: object, partida_id: UUID | None, nombre: str, nivel_id: UUID | None = None
+) -> Aporte:
+    """El aporte de un acabado de un espacio: sus m² (`m²`) al concepto elegido para ese acabado, en la partida de ese espacio (o la general que lo contiene). Como todo aporte, si la
+    partida no tiene actividades se ubica por su nivel y, si no, queda sin contexto: `repartir_aportes` lo escribe donde cae o, si es ambiguo, no cuenta y avisa."""
+    return Aporte(
+        fuente=FuenteDeAporte.ACABADO, concepto_id=concepto_id, cantidad=Decimal(str(cantidad)), unidad="m²", partida_id=partida_id, origen_id=origen_id,
+        espacio_id=espacio_id, nivel_id=nivel_id, origen_nombre=nombre, concepto_clave=concepto_clave,
     )
 
 

@@ -11,6 +11,10 @@ import type { TipoDeEspacioPeticionAzulejoAlturaM } from "./tipoDeEspacioPeticio
 import type { TipoDeEspacioPeticionPiso } from "./tipoDeEspacioPeticionPiso";
 import type { TipoDeEspacioPeticionPlafon } from "./tipoDeEspacioPeticionPlafon";
 import type { TipoDeEspacioPeticionAlturaLibreM } from "./tipoDeEspacioPeticionAlturaLibreM";
+import type { TipoDeEspacioPeticionPisoConceptoId } from "./tipoDeEspacioPeticionPisoConceptoId";
+import type { TipoDeEspacioPeticionPlafonConceptoId } from "./tipoDeEspacioPeticionPlafonConceptoId";
+import type { TipoDeEspacioPeticionMuroConceptoId } from "./tipoDeEspacioPeticionMuroConceptoId";
+import type { TipoDeEspacioPeticionAzulejoConceptoId } from "./tipoDeEspacioPeticionAzulejoConceptoId";
 import type { TipoDeEspacioPeticionClave } from "./tipoDeEspacioPeticionClave";
 
 export interface TipoDeEspacioPeticion {
@@ -26,6 +30,14 @@ export interface TipoDeEspacioPeticion {
   plafon?: TipoDeEspacioPeticionPlafon;
   /** Altura libre del cuarto, en metros. */
   altura_libre_m?: TipoDeEspacioPeticionAlturaLibreM;
+  /** Concepto del catálogo (en m²) con que se cobra el piso: el área del espacio menos sus subzonas. Vacío = solo describe. */
+  piso_concepto_id?: TipoDeEspacioPeticionPisoConceptoId;
+  /** Concepto del catálogo (en m²) con que se cobra el plafón: el área del espacio. */
+  plafon_concepto_id?: TipoDeEspacioPeticionPlafonConceptoId;
+  /** Concepto del catálogo (en m²) del acabado de la cara interior del muro: largo a paño × altura − vanos, por cada cara que da al espacio. */
+  muro_concepto_id?: TipoDeEspacioPeticionMuroConceptoId;
+  /** Concepto del catálogo (en m²) del azulejo del muro, hasta `azulejo_altura_m`; el muro se mide desde esa altura. */
+  azulejo_concepto_id?: TipoDeEspacioPeticionAzulejoConceptoId;
   /**
    * Nombre del tipo (único en la organización).
    * @minLength 1

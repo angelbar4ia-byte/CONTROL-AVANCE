@@ -3144,5 +3144,249 @@
         }
       }
     }
+  },
+  "21_acabados_de_espacio": {
+    "con_muro_y_azulejo": {
+      "actividades": {
+        "ACA-AZUL | NIV-1 | ACA-AZUL": {
+          "cantidad_medida": "16.08",
+          "matrices": {
+            "ACA-AZUL": {
+              "cantidad": "16.08",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-CHAR | NIV-1 | ACA-CHAR": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-MURO | NIV-1 | ACA-MURO": {
+          "cantidad_medida": "24.12",
+          "matrices": {
+            "ACA-MURO": {
+              "cantidad": "24.12",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PISO | NIV-1 | ACA-PISO": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PISO": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PLAF | NIV-1 | ACA-PLAF": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PLAF": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "REC-1 | NIV-1 | -": {
+          "cantidad_medida": "13.85",
+          "matrices": {}
+        }
+      }
+    },
+    "con_una_puerta": {
+      "actividades": {
+        "ACA-AZUL | NIV-1 | ACA-AZUL": {
+          "cantidad_medida": "15",
+          "matrices": {
+            "ACA-AZUL": {
+              "cantidad": "15",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-CHAR | NIV-1 | ACA-CHAR": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-MURO | NIV-1 | ACA-MURO": {
+          "cantidad_medida": "23.31",
+          "matrices": {
+            "ACA-MURO": {
+              "cantidad": "23.31",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PISO | NIV-1 | ACA-PISO": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PISO": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PLAF | NIV-1 | ACA-PLAF": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PLAF": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "REC-1 | NIV-1 | -": {
+          "cantidad_medida": "12.95",
+          "matrices": {}
+        }
+      }
+    },
+    "con_una_subzona_de_piso": {
+      "actividades": {
+        "ACA-AZUL | NIV-1 | ACA-AZUL": {
+          "cantidad_medida": "15",
+          "matrices": {
+            "ACA-AZUL": {
+              "cantidad": "15",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-CHAR | NIV-1 | ACA-CHAR": {
+          "cantidad_medida": "1",
+          "matrices": {
+            "ACA-CHAR": {
+              "cantidad": "1",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-MURO | NIV-1 | ACA-MURO": {
+          "cantidad_medida": "23.31",
+          "matrices": {
+            "ACA-MURO": {
+              "cantidad": "23.31",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PISO | NIV-1 | ACA-PISO": {
+          "cantidad_medida": "9.97",
+          "matrices": {
+            "ACA-PISO": {
+              "cantidad": "9.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PLAF | NIV-1 | ACA-PLAF": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PLAF": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "REC-1 | NIV-1 | -": {
+          "cantidad_medida": "12.95",
+          "matrices": {}
+        }
+      }
+    },
+    "lineas_de_acabado": {
+      "Azulejo | ACA-AZUL": {
+        "cantidad": "15",
+        "estado": "cuenta",
+        "unidad": "m²"
+      },
+      "Muro (cara interior) | ACA-MURO": {
+        "cantidad": "23.31",
+        "estado": "cuenta",
+        "unidad": "m²"
+      },
+      "Piso | ACA-PISO": {
+        "cantidad": "9.97",
+        "estado": "cuenta",
+        "unidad": "m²"
+      },
+      "Piso · Charola | ACA-CHAR": {
+        "cantidad": "1",
+        "estado": "cuenta",
+        "unidad": "m²"
+      },
+      "Plafón | ACA-PLAF": {
+        "cantidad": "10.97",
+        "estado": "cuenta",
+        "unidad": "m²"
+      }
+    },
+    "piso_y_plafon": {
+      "actividades": {
+        "ACA-AZUL | NIV-1 | ACA-AZUL": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-CHAR | NIV-1 | ACA-CHAR": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-MURO | NIV-1 | ACA-MURO": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-PISO | NIV-1 | ACA-PISO": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PISO": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "ACA-PLAF | NIV-1 | ACA-PLAF": {
+          "cantidad_medida": "10.97",
+          "matrices": {
+            "ACA-PLAF": {
+              "cantidad": "10.97",
+              "origen": "elemento"
+            }
+          }
+        },
+        "REC-1 | NIV-1 | -": {
+          "cantidad_medida": "13.85",
+          "matrices": {}
+        }
+      }
+    },
+    "sin_conceptos_en_el_tipo": {
+      "actividades": {
+        "ACA-AZUL | NIV-1 | ACA-AZUL": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-CHAR | NIV-1 | ACA-CHAR": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-MURO | NIV-1 | ACA-MURO": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-PISO | NIV-1 | ACA-PISO": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "ACA-PLAF | NIV-1 | ACA-PLAF": {
+          "cantidad_medida": null,
+          "matrices": {}
+        },
+        "REC-1 | NIV-1 | -": {
+          "cantidad_medida": "13.85",
+          "matrices": {}
+        }
+      }
+    }
   }
 }

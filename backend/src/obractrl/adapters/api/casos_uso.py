@@ -30,6 +30,9 @@ from obractrl.adapters.api.dependencias import (
     sesion_rls,
 )
 from obractrl.adapters.excel.cargadores import TipoDeCargaSinCargador, cargador_para
+from obractrl.adapters.repos.acabados_de_espacio_sql import (
+    RepositorioAcabadosDeEspacioSQL,
+)
 from obractrl.adapters.repos.aceptacion_sql import RepositorioAceptacionSQL
 from obractrl.adapters.repos.actividades_sql import RepositorioActividadesSQL
 from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
@@ -154,6 +157,11 @@ from obractrl.adapters.repos.zapata_corrida_de_zona_sql import (
     RepositorioZapatasCorridasDeZonaSQL,
 )
 from obractrl.adapters.repos.zonas_de_losa_sql import RepositorioZonasDeLosaSQL
+from obractrl.application.casos_uso.acabados_de_espacio import (
+    GestionarAcabadosDeEspacio,
+    MedidorDeAcabados,
+    TomasDeAcabados,
+)
 from obractrl.application.casos_uso.aceptacion_de_partes import (
     AceptacionDeLasPartes,
     ConsultarAceptacionesDePartes,
@@ -636,6 +644,7 @@ __all__ = [
     "GenerarDesdeEnsambleDep",
     "GenerarEstimacionDep",
     "GenerarObraDesdePrototipoDep",
+    "GestionarAcabadosDeEspacioDep",
     "GestionarCancelesDeBanoDep",
     "GestionarCastillosDeLaRedDep",
     "GestionarCimentacionDeRedDep",
@@ -1093,6 +1102,11 @@ def obtener_agregar_hueco(sesion: SesionRLS, ctx: ContextoActual) -> AgregarHuec
     )
 
 
+def _medidor_de_acabados(sesion: SesionRLS) -> MedidorDeAcabados:
+    """Mide los acabados de los espacios (0188): lo que el dominio pide de las caras de muro, el área y las subzonas."""
+    return MedidorDeAcabados(repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion))
+
+
 def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosParametricosSQL | None = None) -> SincronizarTomas:
     """Lo que un concepto toma de lo colocado en el plano: los elementos trazados y los castillos de las plantillas de muro (Ola 4C)."""
     return SincronizarTomas(
@@ -1117,6 +1131,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         red=RepositorioRedDeMurosSQL(sesion),
         cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         carpinteria=TomasDeCarpinteria(carpinteria=RepositorioCarpinteriaSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
+        acabados=TomasDeAcabados(medidor=_medidor_de_acabados(sesion)),
     )
 
 
@@ -1616,7 +1631,13 @@ def obtener_gestionar_espacios(sesion: SesionRLS) -> GestionarEspacios:
 
 
 def obtener_gestionar_tipos_de_espacio(sesion: SesionRLS) -> GestionarTiposDeEspacio:
-    return GestionarTiposDeEspacio(tipos=RepositorioTiposDeEspacioSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    return GestionarTiposDeEspacio(
+        tipos=RepositorioTiposDeEspacioSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), acabados=RepositorioAcabadosDeEspacioSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
+
+
+def obtener_gestionar_acabados_de_espacio(sesion: SesionRLS) -> GestionarAcabadosDeEspacio:
+    return GestionarAcabadosDeEspacio(repo=RepositorioAcabadosDeEspacioSQL(sesion), medidor=_medidor_de_acabados(sesion))
 
 
 def obtener_gestionar_recintos(sesion: SesionRLS) -> GestionarRecintos:
@@ -1625,7 +1646,9 @@ def obtener_gestionar_recintos(sesion: SesionRLS) -> GestionarRecintos:
 
 
 def obtener_gestionar_subzonas_de_espacio(sesion: SesionRLS) -> GestionarSubzonasDeEspacio:
-    return GestionarSubzonasDeEspacio(recintos=RepositorioRecintosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    return GestionarSubzonasDeEspacio(
+        recintos=RepositorioRecintosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), acabados=RepositorioAcabadosDeEspacioSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+    )
 
 
 def obtener_gestionar_espacios_de_prototipo(sesion: SesionRLS) -> GestionarEspaciosDePrototipo:
@@ -2091,6 +2114,7 @@ GestionarPropuestasDeMuroDeConcretoDep = Annotated[
 GestionarEscalerasDep = Annotated[GestionarEscaleras, Depends(obtener_gestionar_escaleras)]
 GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_espacios)]
 GestionarTiposDeEspacioDep = Annotated[GestionarTiposDeEspacio, Depends(obtener_gestionar_tipos_de_espacio)]
+GestionarAcabadosDeEspacioDep = Annotated[GestionarAcabadosDeEspacio, Depends(obtener_gestionar_acabados_de_espacio)]
 GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
 GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]

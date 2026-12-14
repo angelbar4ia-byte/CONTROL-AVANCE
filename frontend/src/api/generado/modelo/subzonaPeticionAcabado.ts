@@ -7,6 +7,6 @@
  */
 
 /**
- * Etiqueta del acabado de piso de la subzona (el catálogo de acabados es posterior).
+ * Etiqueta del acabado de piso de la subzona.
  */
 export type SubzonaPeticionAcabado = string | null;

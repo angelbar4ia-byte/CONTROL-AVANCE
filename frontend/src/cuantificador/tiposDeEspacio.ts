@@ -1,6 +1,7 @@
 /**
- * El catálogo de tipos de espacio (0177): helpers puros. Los 13 tipos base de `espacios.ts` son el respaldo mientras llega el catálogo de la organización; los datos de
- * acabado describen el cuarto y no cambian ninguna cantidad. El servidor valida: aquí solo se arma la petición y se avisa pronto.
+ * El catálogo de tipos de espacio (0177): helpers puros. Los 13 tipos base de `espacios.ts` son el respaldo mientras llega el catálogo de la organización. Los datos de
+ * acabado describen el cuarto; desde la 0188 cada acabado (piso, plafón, muro interior, azulejo) puede además apuntar a un CONCEPTO del catálogo (en m²) y entonces genera
+ * una partida con cantidad por el espacio. El servidor valida: aquí solo se arma la petición y se avisa pronto.
  */
 
 import { NOMBRE_DE_TIPO_DE_ESPACIO, TIPOS_DE_ESPACIO } from './espacios';
@@ -26,6 +27,20 @@ export function nombreDelTipo(clave: string, catalogo: readonly TipoDelCatalogo[
   );
 }
 
+/** Los cuatro acabados que pueden cobrarse con un concepto del catálogo, con su campo de concepto y cómo se rotulan. */
+export const ACABADOS_CON_CONCEPTO = [
+  { campo: 'piso_concepto_id', rotulo: 'Piso', ayuda: 'm² del espacio menos sus subzonas' },
+  { campo: 'plafon_concepto_id', rotulo: 'Plafón', ayuda: 'm² del espacio' },
+  { campo: 'muro_concepto_id', rotulo: 'Muro, cara interior', ayuda: 'cada cara que da al espacio: largo × altura − vanos' },
+  { campo: 'azulejo_concepto_id', rotulo: 'Azulejo', ayuda: 'las caras hasta la altura del azulejo' },
+] as const;
+
+export type CampoDeConcepto = (typeof ACABADOS_CON_CONCEPTO)[number]['campo'];
+
+/** ¿La unidad es de superficie (m²)? La única en que se cobra un acabado. */
+export const esUnidadDeSuperficie = (clave: string | null | undefined): boolean =>
+  ['m2', 'mt2', 'mts2'].includes((clave ?? '').trim().toLowerCase().replace('²', '2').replace(/\s+/g, ''));
+
 export interface BorradorDeTipo {
   nombre: string;
   muro_cara_interior: string;
@@ -34,6 +49,10 @@ export interface BorradorDeTipo {
   piso: string;
   plafon: string;
   altura_libre_m: string;
+  piso_concepto_id: string;
+  plafon_concepto_id: string;
+  muro_concepto_id: string;
+  azulejo_concepto_id: string;
 }
 
 export const BORRADOR_DE_TIPO_VACIO: BorradorDeTipo = {
@@ -44,6 +63,10 @@ export const BORRADOR_DE_TIPO_VACIO: BorradorDeTipo = {
   piso: '',
   plafon: '',
   altura_libre_m: '',
+  piso_concepto_id: '',
+  plafon_concepto_id: '',
+  muro_concepto_id: '',
+  azulejo_concepto_id: '',
 };
 
 type Valor = string | number | null | undefined;
@@ -55,6 +78,10 @@ export interface FilaDeAcabado {
   readonly piso?: string | null;
   readonly plafon?: string | null;
   readonly altura_libre_m?: Valor;
+  readonly piso_concepto_id?: string | null;
+  readonly plafon_concepto_id?: string | null;
+  readonly muro_concepto_id?: string | null;
+  readonly azulejo_concepto_id?: string | null;
 }
 
 const texto = (v: Valor): string => (v === null || v === undefined ? '' : String(v));
@@ -69,6 +96,10 @@ export function borradorDeTipo(t: FilaDeAcabado): BorradorDeTipo {
     piso: texto(t.piso),
     plafon: texto(t.plafon),
     altura_libre_m: metros(t.altura_libre_m),
+    piso_concepto_id: texto(t.piso_concepto_id),
+    plafon_concepto_id: texto(t.plafon_concepto_id),
+    muro_concepto_id: texto(t.muro_concepto_id),
+    azulejo_concepto_id: texto(t.azulejo_concepto_id),
   };
 }
 
@@ -79,6 +110,10 @@ export interface PeticionDeAcabado {
   piso: string | null;
   plafon: string | null;
   altura_libre_m: number | null;
+  piso_concepto_id: string | null;
+  plafon_concepto_id: string | null;
+  muro_concepto_id: string | null;
+  azulejo_concepto_id: string | null;
 }
 
 function altura(valor: string, etiqueta: string): { ok: true; valor: number | null } | { ok: false; error: string } {
@@ -89,7 +124,7 @@ function altura(valor: string, etiqueta: string): { ok: true; valor: number | nu
   return { ok: true, valor: Math.round(n * 100) / 100 };
 }
 
-/** El acabado listo para enviar; lo vacío va como `null` (en un ajuste de obra, «se hereda del catálogo»). */
+/** El acabado listo para enviar; lo vacío va como `null` (en un ajuste de obra, «se hereda del catálogo»). Un concepto vacío deja el acabado como descripción. */
 export function peticionDeAcabado(b: BorradorDeTipo): { ok: true; peticion: PeticionDeAcabado } | { ok: false; error: string } {
   const az = altura(b.azulejo_altura_m, 'La altura del azulejo');
   if (!az.ok) return az;
@@ -111,6 +146,10 @@ export function peticionDeAcabado(b: BorradorDeTipo): { ok: true; peticion: Peti
       piso: t(b.piso),
       plafon: t(b.plafon),
       altura_libre_m: al.valor,
+      piso_concepto_id: b.piso_concepto_id || null,
+      plafon_concepto_id: b.plafon_concepto_id || null,
+      muro_concepto_id: b.muro_concepto_id || null,
+      azulejo_concepto_id: b.azulejo_concepto_id || null,
     },
   };
 }
@@ -135,5 +174,7 @@ export function resumenDeAcabado(t: FilaDeAcabado): string {
   if (t.plafon) partes.push(`plafón ${t.plafon}`);
   if (t.muro_cara_interior) partes.push(`muro int. ${t.muro_cara_interior}`);
   if (t.muro_cara_exterior) partes.push(`muro ext. ${t.muro_cara_exterior}`);
+  const cobra = ACABADOS_CON_CONCEPTO.filter((a) => Boolean(t[a.campo])).map((a) => a.rotulo.toLowerCase());
+  if (cobra.length > 0) partes.push(`cobra: ${cobra.join(', ')}`);
   return partes.length > 0 ? partes.join(' · ') : 'sin acabado capturado';
 }

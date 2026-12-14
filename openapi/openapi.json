@@ -23178,6 +23178,61 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/acabados-de-espacio": {
+      "get": {
+        "tags": [
+          "espacios"
+        ],
+        "summary": "Lo que generan los acabados de los espacios de la obra: cantidad, partida y lo que no cuenta con su aviso",
+        "operationId": "acabados_de_los_espacios_api_v1_obras__obra_id__acabados_de_espacio_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LineaDeAcabadoRespuesta"
+                  },
+                  "title": "Response Acabados De Los Espacios Api V1 Obras  Obra Id  Acabados De Espacio Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/niveles": {
       "get": {
         "tags": [
@@ -33083,6 +33138,58 @@
             ],
             "title": "Altura Libre M",
             "description": "Altura libre del cuarto, en metros."
+          },
+          "piso_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piso Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el piso: el área del espacio menos sus subzonas. Vacío = solo describe."
+          },
+          "plafon_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plafon Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el plafón: el área del espacio."
+          },
+          "muro_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Concepto Id",
+            "description": "Concepto del catálogo (en m²) del acabado de la cara interior del muro: largo a paño × altura − vanos, por cada cara que da al espacio."
+          },
+          "azulejo_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Azulejo Concepto Id",
+            "description": "Concepto del catálogo (en m²) del azulejo del muro, hasta `azulejo_altura_m`; el muro se mide desde esa altura."
           }
         },
         "type": "object",
@@ -68610,6 +68717,128 @@
         ],
         "title": "LadoDelTramo"
       },
+      "LineaDeAcabadoRespuesta": {
+        "properties": {
+          "espacio_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Espacio Id"
+          },
+          "espacio_nombre": {
+            "type": "string",
+            "title": "Espacio Nombre"
+          },
+          "acabado": {
+            "type": "string",
+            "title": "Acabado",
+            "description": "`piso`, `plafon`, `muro` o `azulejo`."
+          },
+          "rotulo": {
+            "type": "string",
+            "title": "Rotulo"
+          },
+          "origen_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Origen Id",
+            "description": "El espacio, o la subzona si la línea es del piso de una subzona."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado",
+            "description": "`cuenta`, o por qué no: `falta_partida`, `unidad_invalida`, `sin_medida`, `sin_cantidad`, `sin_concepto`."
+          },
+          "cuenta": {
+            "type": "boolean",
+            "title": "Cuenta"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso",
+            "description": "Por qué no cuenta, en español; vacío si cuenta."
+          },
+          "partida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Id"
+          },
+          "partida_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "espacio_id",
+          "espacio_nombre",
+          "acabado",
+          "rotulo",
+          "origen_id",
+          "concepto_id",
+          "concepto_clave",
+          "cantidad",
+          "unidad",
+          "estado",
+          "cuenta",
+          "aviso",
+          "partida_id",
+          "partida_nombre"
+        ],
+        "title": "LineaDeAcabadoRespuesta"
+      },
       "LineaDeAceptacionRespuesta": {
         "properties": {
           "actividad_id": {
@@ -86076,7 +86305,20 @@
               }
             ],
             "title": "Acabado",
-            "description": "Etiqueta del acabado de piso de la subzona (el catálogo de acabados es posterior)."
+            "description": "Etiqueta del acabado de piso de la subzona."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el piso de la subzona (0188): su área sale del piso base del espacio y cuenta con este concepto. Sin él, la subzona avisa y no cuenta."
           },
           "vertices": {
             "items": {
@@ -86131,6 +86373,18 @@
               }
             ],
             "title": "Acabado"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
           },
           "area_m2": {
             "type": "string",
@@ -86502,6 +86756,58 @@
             "title": "Altura Libre M",
             "description": "Altura libre del cuarto, en metros."
           },
+          "piso_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piso Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el piso: el área del espacio menos sus subzonas. Vacío = solo describe."
+          },
+          "plafon_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plafon Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el plafón: el área del espacio."
+          },
+          "muro_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Concepto Id",
+            "description": "Concepto del catálogo (en m²) del acabado de la cara interior del muro: largo a paño × altura − vanos, por cada cara que da al espacio."
+          },
+          "azulejo_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Azulejo Concepto Id",
+            "description": "Concepto del catálogo (en m²) del azulejo del muro, hasta `azulejo_altura_m`; el muro se mide desde esa altura."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -86636,6 +86942,58 @@
             ],
             "title": "Altura Libre M",
             "description": "Altura libre del cuarto, en metros."
+          },
+          "piso_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Piso Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el piso: el área del espacio menos sus subzonas. Vacío = solo describe."
+          },
+          "plafon_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plafon Concepto Id",
+            "description": "Concepto del catálogo (en m²) con que se cobra el plafón: el área del espacio."
+          },
+          "muro_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muro Concepto Id",
+            "description": "Concepto del catálogo (en m²) del acabado de la cara interior del muro: largo a paño × altura − vanos, por cada cara que da al espacio."
+          },
+          "azulejo_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Azulejo Concepto Id",
+            "description": "Concepto del catálogo (en m²) del azulejo del muro, hasta `azulejo_altura_m`; el muro se mide desde esa altura."
           },
           "nombre": {
             "type": "string",
