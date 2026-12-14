@@ -13,6 +13,7 @@ import httpx
 import pytest
 
 from tests.integracion.conftest import Escenario
+from tests.integracion.red_de_prueba import tramo
 from tests.integracion.test_espacios_endtoend import (  # noqa: F401
     _espacio,
     _rama_de_espacio,
@@ -96,7 +97,8 @@ async def test_la_salida_trae_su_recorrido_hacia_el_origen_y_se_rehace_al_mover_
     assert origen["servicio"] == servicio and origen["nombre"] == "Origen"
     salida = await _salida(control, servicio, z["id"], plano, "POINT(2 3)")
     # La salida trae su recorrido (el ducto y el cableado en la eléctrica): lo traza el sistema, ortogonal, de la salida al origen.
-    assert salida["autotrazo"]["aviso"] is None and len(salida["autotrazo"]["recorridos"]) == len(claves)
+    # La hoja no tiene muros: no hay por dónde rutear, se traza con un codo y se avisa.
+    assert "no tiene muros" in salida["autotrazo"]["aviso"] and len(salida["autotrazo"]["recorridos"]) == len(claves)
     recs = await _recorridos(control, servicio, z["id"])
     assert sorted(r["elemento_clave"] for r in recs) == sorted(claves)
     assert all(r["trazado"] == "auto" and r["salidas_conectadas"] == [salida["id"]] for r in recs)
@@ -226,3 +228,81 @@ async def test_la_salida_se_muestra_como_artefacto_de_sus_partes_cada_una_un_ele
         assert [p["elemento_clave"] for p in art["partes"]] == [f"{clave}.{p}" for p in partes]
         # Cada parte con concepto es UN elemento de UN concepto; la que no va (sin mueble, sin cableado) no tiene concepto ni cantidad.
         assert all((p["concepto"] is not None) == p["incluida"] for p in art["partes"]) and any(p["incluida"] for p in art["partes"])
+
+
+# ── El recorrido va por los muros ────────────────────────────────────────────────────────────────────────
+# Un cuarto de 10 × 6 (1 m por unidad) con un tabique que sale del muro sur en x = 4 hasta y = 4:
+#   D(0,6) ───────────── E(10,6)
+#     │         C(4,4)      │
+#   A(0,0) ── B(4,0) ──── F(10,0)
+CUARTO = [((0, 0), (4, 0)), ((4, 0), (10, 0)), ((10, 0), (10, 6)), ((10, 6), (0, 6)), ((0, 6), (0, 0)), ((4, 0), (4, 4))]
+
+
+async def _cuarto(c: httpx.AsyncClient, plano: str, tramos: list[tuple[tuple[int, int], tuple[int, int]]] = CUARTO) -> list[str]:
+    return [await tramo(c, plano, a, b) for a, b in tramos]
+
+
+@pytest.mark.parametrize("servicio", list(SERVICIOS))
+async def test_el_recorrido_sigue_los_muros_por_el_camino_mas_corto_y_se_rehace_al_mover_la_salida(control: httpx.AsyncClient, escenario: Escenario, servicio: str) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    await _cuarto(control, plano)
+    claves = SERVICIOS[servicio][4]
+    await _origen(control, plano, servicio, "POINT(9.5 1)", "Origen")
+    salida = await _salida(control, servicio, z["id"], plano, "POINT(1 0.5)")
+    # Sin aviso: hay camino por los muros. La línea sale perpendicular al muro sur, corre por él y llega perpendicular al muro este.
+    assert salida["autotrazo"]["aviso"] is None and len(salida["autotrazo"]["recorridos"]) == len(claves)
+    recs = await _recorridos(control, servicio, z["id"])
+    assert all(r["trazado"] == "auto" for r in recs)
+    for r in recs:
+        assert await _geometria(control, plano, r["trazo_id"]) == [[1.0, 0.5], [1.0, 0.0], [10.0, 0.0], [10.0, 1.0], [9.5, 1.0]]
+    # El largo que se cobra es el de la línea por los muros (0.5 + 9 + 1 + 0.5 = 11 m), no el del codo (8.5 + 0.5 = 9 m).
+    assert await _largo(control, servicio, z["id"], recs[0]["id"]) == pytest.approx(11.0)
+    # Mover la salida pegada al muro oeste: la vuelta más corta es por la esquina sur-oeste (4.5 + 10 + 1 = 15.5), no por la noroeste (1.5 + 10 + 5 = 16.5).
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "-0.5", "dy": "4"})
+    assert r.status_code == 200, r.text
+    recs = await _recorridos(control, servicio, z["id"])
+    assert all(r["trazado"] == "auto" for r in recs)
+    assert await _geometria(control, plano, recs[0]["trazo_id"]) == [[0.5, 4.5], [0.0, 4.5], [0.0, 0.0], [10.0, 0.0], [10.0, 1.0], [9.5, 1.0]]
+    assert await _largo(control, servicio, z["id"], recs[0]["id"]) == pytest.approx(0.5 + 4.5 + 10 + 1 + 0.5)
+
+
+async def test_sin_camino_por_muros_cae_al_codo_y_avisa_sin_inventar_el_ruteo(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    # Dos muros que no se tocan (red incompleta): la salida junto al primero y el origen junto al segundo.
+    await _cuarto(control, plano, [((0, 0), (10, 0)), ((0, 8), (10, 8))])
+    await _origen(control, plano, "hidraulica", "POINT(9 7.5)")
+    salida = await _salida(control, "hidraulica", z["id"], plano, "POINT(2 1)")
+    assert "No hay camino por los muros" in salida["autotrazo"]["aviso"] and len(salida["autotrazo"]["recorridos"]) == 1
+    [rec] = await _recorridos(control, "hidraulica", z["id"])
+    assert rec["trazado"] == "auto" and await _geometria(control, plano, rec["trazo_id"]) == [[2.0, 1.0], [9.0, 1.0], [9.0, 7.5]]
+    # Completar la red con un muro que los une y volver a trazar: ahora sí va por los muros.
+    await tramo(control, plano, (10, 0), (10, 8))
+    r = await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={})
+    assert r.status_code == 200, r.text
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[2.0, 1.0], [2.0, 0.0], [10.0, 0.0], [10.0, 8.0], [9.0, 8.0], [9.0, 7.5]]
+
+
+async def test_el_recorrido_a_mano_no_se_sobrescribe_por_el_ruteo_y_volver_a_trazar_lo_rehace_por_muros(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    plano, z = await _zona(control, escenario)
+    await _calibrar(control, plano)
+    await _origen(control, plano, "gas", "POINT(9 1)")
+    salida = await _salida(control, "gas", z["id"], plano, "POINT(1 1.5)")  # sin muros: codo y aviso
+    assert "no tiene muros" in salida["autotrazo"]["aviso"]
+    [rec] = await _recorridos(control, "gas", z["id"])
+    r = await control.put(f"{API}/recorridos-de-instalacion/{rec['id']}/vertices", json={"vertices": [[1, 1.5], [1, 4], [9, 4], [9, 1]]})
+    assert r.status_code == 200 and r.json()["trazado"] == "manual", r.text
+    manual = [[1.0, 1.5], [1.0, 4.0], [9.0, 4.0], [9.0, 1.0]]
+    assert await _geometria(control, plano, rec["trazo_id"]) == manual
+    # Aparecen los muros y se mueve la salida: lo que está a mano se queda como está.
+    await _cuarto(control, plano)
+    assert (await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"]], "dx": "0.2", "dy": "0"})).status_code == 200
+    assert await _geometria(control, plano, rec["trazo_id"]) == manual
+    # Marcar otro origen del servicio rehace los automáticos, pero este es manual: no se toca.
+    await _origen(control, plano, "gas", "POINT(8 1)")
+    assert await _geometria(control, plano, rec["trazo_id"]) == manual
+    # «Volver a trazar» sí lo rehace, ahora por los muros hacia el origen más cercano, y lo deja automático.
+    r = await control.post(f"{API}/recorridos-de-instalacion/{rec['id']}/volver-a-trazar", json={})
+    assert r.status_code == 200 and r.json()["trazado"] == "auto", r.text
+    assert await _geometria(control, plano, rec["trazo_id"]) == [[1.2, 1.5], [0.0, 1.5], [0.0, 0.0], [8.0, 0.0], [8.0, 1.0]]

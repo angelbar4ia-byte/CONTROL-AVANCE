@@ -100,3 +100,24 @@ class RepositorioOrigenesDeInstalacionSQL:
     async def obra_del_plano(self, plano_id: UUID) -> UUID | None:
         fila = (await self._sesion.execute(text("select obra_id from plano where id = :p"), {"p": str(plano_id)})).first()
         return UUID(str(fila[0])) if fila else None
+
+    async def red_de_muros(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
+        nodos = (
+            await self._sesion.execute(
+                text("select id, ST_X(geometria) as x, ST_Y(geometria) as y from muro_nodo where plano_id = :p and version_plano = :v order by id"),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        tramos = (
+            await self._sesion.execute(
+                text(
+                    "select mt.trazo_id, mt.nodo_ini_id, mt.nodo_fin_id from muro_tramo mt join trazo t on t.id = mt.trazo_id "
+                    "where t.plano_id = :p and t.version_plano = :v order by mt.trazo_id"
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        return {
+            "nodos": {str(n["id"]): (float(n["x"]), float(n["y"])) for n in nodos},
+            "tramos": [(str(t["trazo_id"]), str(t["nodo_ini_id"]), str(t["nodo_fin_id"])) for t in tramos],
+        }
