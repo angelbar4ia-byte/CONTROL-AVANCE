@@ -29,7 +29,7 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir }: Props) {
   const plantillas = consulta.data ?? [];
   if (plantillas.length === 0) return <p className="text-mute text-sm">Aún no hay artefactos.</p>;
   return (
-    <table className="tabla tabla--compacta" aria-label="Artefactos" data-testid="listado-de-artefactos">
+    <table className="tabla-artefactos" aria-label="Artefactos" data-testid="listado-de-artefactos">
       <thead>
         <tr>
           <th scope="col">Clave</th>
@@ -46,13 +46,16 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir }: Props) {
               <button
                 type="button"
                 className="btn btn--ghost btn--sm"
-                style={{ textAlign: 'left', height: 'auto' }}
+                style={{ display: 'block', width: '100%', minWidth: 0, textAlign: 'left', height: 'auto', padding: 0, whiteSpace: 'normal' }}
                 aria-pressed={elegida === p.id}
                 aria-label={`Trazar con el artefacto ${p.nombre} v${p.version}`}
                 onClick={() => onElegir(p.id)}
               >
-                {p.nombre} <span className="text-mute text-xs">v{p.version}</span>{' '}
-                <span className={p.validacion === 'validada' ? 'badge badge--ok' : 'badge badge--warn'}>{estadoDelArtefacto(p)}</span>
+                {p.nombre}
+                <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }}>
+                  <span className="text-mute text-xs">v{p.version}</span>
+                  <span className={p.validacion === 'validada' ? 'badge badge--ok' : 'badge badge--warn'}>{estadoDelArtefacto(p)}</span>
+                </span>
               </button>
             </td>
             <td className="text-mute">—</td>

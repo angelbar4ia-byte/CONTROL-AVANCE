@@ -3190,11 +3190,13 @@ a { color: inherit; text-decoration: none; }
 }
 .paleta--izquierda { left: 10px; }
 .paleta--derecha { right: 10px; top: 44px; } /* debajo del HUD de escala, que ocupa la esquina */
-/* Un lienzo angosto (1024 px de ventana deja ~350 px) no cabe a la vez el panel de opciones y la paleta Construir con su «Trazando con»:
-   Construir baja a la esquina inferior derecha y el panel de opciones se limita para no llegar hasta ella. */
+/* Un lienzo angosto (a 1024 px de ventana quedan ~350 px) no cabe a la vez el panel de opciones y la paleta Construir con su «Trazando con»:
+   Construir baja a la esquina inferior derecha (ancho fijo, el rótulo se acomoda en líneas), el panel de opciones se limita para no llegar
+   hasta ella y los mensajes de abajo le dejan su lugar. */
 @container lienzo (max-width: 700px) {
-  .paleta--derecha { top: auto; bottom: 10px; }
-  .estacion__paneles { max-height: calc(100% - 20px - 280px); }
+  .paleta--derecha { top: auto; bottom: 10px; width: 120px; }
+  .estacion__paneles { max-height: calc(100% - 20px - 330px); }
+  .estacion__mensajes { max-width: calc(100% - 56px - 140px); }
 }
 .paleta__asa {
   display: flex; align-items: center; gap: 2px; padding: 3px 4px; flex: none; cursor: grab; touch-action: none; user-select: none;
@@ -3248,3 +3250,12 @@ a { color: inherit; text-decoration: none; }
 /* Nivel de cada hoja en la pestaña Planos */
 .planos__nivel { display: flex; align-items: center; gap: 6px; padding: 2px 6px 6px; }
 .planos__nivel .select { height: 24px; min-height: 0; padding-top: 0; padding-bottom: 0; flex: 1; min-width: 0; }
+
+/* Listado de artefactos del panel derecho de Presupuesto: cabe en el ancho del panel (320 px). */
+.tabla-artefactos { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-xs); }
+.tabla-artefactos th { text-align: left; font-weight: 600; color: var(--c-text-mute); padding: 3px 4px; border-bottom: 1px solid var(--c-line); }
+.tabla-artefactos td { padding: 3px 4px; border-bottom: 1px solid var(--c-line); vertical-align: top; overflow-wrap: break-word; }
+.tabla-artefactos tr.is-active td { background: var(--c-accent-soft); }
+.tabla-artefactos th:nth-child(1), .tabla-artefactos th:nth-child(3) { width: 38px; }
+.tabla-artefactos th:nth-child(4) { width: 78px; }
+.tabla-artefactos td:nth-child(2) { min-width: 0; }
