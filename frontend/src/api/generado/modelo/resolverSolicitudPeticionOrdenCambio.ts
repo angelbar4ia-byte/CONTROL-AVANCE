@@ -7,6 +7,6 @@
  */
 
 /**
- * **Obligatoria al autorizar**.
+ * **Obligatoria si alguna línea se autoriza**.
  */
 export type ResolverSolicitudPeticionOrdenCambio = string | null;

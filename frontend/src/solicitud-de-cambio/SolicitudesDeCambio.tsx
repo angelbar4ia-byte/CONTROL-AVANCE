@@ -15,13 +15,25 @@
  * del proyecto no se toca.** Control captura la causa (una de las nueve), el
  * impacto y la orden de cambio.
  *
+ * ## Control decide cada línea (S2.5)
+ *
+ * Al resolver, Control autoriza o rechaza **cada línea**: rechazar pide su motivo y
+ * autorizar un trabajo fuera de catálogo pide el precio que fija Control (el estimado
+ * del residente es solo referencia). Solo lo autorizado abre control de cambio; la
+ * solicitud queda autorizada, rechazada o parcial según lo que salga de sus líneas. El
+ * residente ve el estatus de cada línea y el motivo de cada rechazo.
+ *
+ * En la bandeja, cada línea trae el aviso de su parte ya aceptada (convive, no reabre) y
+ * «Ver en el plano» abre el Cuantificador con las marcas de esa línea, solo lectura.
+ *
  * ## Lo que no se inventa
  *
  * Un trabajo fuera de catálogo se pide con descripción y unidad; nadie escribe
  * claves ni conceptos. Control de obra lo da de alta al autorizar.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useActividadesDeObraApiV1ObrasObraIdActividadesGet } from '@/api/generado/torre/torre';
 import { useListarObrasApiV1ObrasGet } from '@/api/generado/obras/obras';
@@ -32,9 +44,11 @@ import {
   useResolverSolicitudDeCambioApiV1SolicitudesCambioSolicitudIdResolverPost,
   useSolicitarCambioDeObraApiV1ObrasObraIdSolicitudesCambioPost,
 } from '@/api/generado/solicitudes-cambio/solicitudes-cambio';
+import { useDiferenciaDeLaSolicitudApiV1SolicitudesCambioSolicitudIdDiferenciaGet } from '@/api/generado/solicitud-en-plano/solicitud-en-plano';
 import type {
   ActividadRespuesta,
   LineaDeSolicitudRespuesta,
+  SolicitudEnPlanoRespuesta,
   SolicitudRespuesta,
 } from '@/api/generado/modelo';
 import type { ErrorApi } from '@/api/cliente';
@@ -43,21 +57,30 @@ import { useClavesPorRecurso } from '@/lib/idempotencia';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Modal } from '@/lib/Modal';
 import { SelectorObra } from '@/lib/SelectorObra';
-import { fmtFecha, fmtNum } from '@/lib/formato';
+import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
 import {
   autorizacionCompleta,
   CAUSAS,
+  cuerpoDeDecisiones,
+  DECISION_INICIAL,
+  decisionCompleta,
+  direccionDelPlano,
+  estatusResultante,
   etiquetaCausa,
+  etiquetaEstatusDeLinea,
   etiquetaEstatusSolicitud,
   etiquetaTipoDeLinea,
   lineaCompleta,
   lineaParaEnviar,
   lineaVacia,
   puedeResolverSolicitud,
+  pideElPrecio,
   puedeSolicitar,
   solicitudCompleta,
+  tonoEstatusDeLinea,
   tonoEstatusSolicitud,
   TIPOS_DE_LINEA,
+  type DecisionForm,
   type FormularioLinea,
   type TipoDeLinea,
 } from './reglas';
@@ -65,6 +88,7 @@ import {
 const TABS: readonly { readonly valor: string; readonly etiqueta: string }[] = [
   { valor: 'solicitada', etiqueta: 'Por resolver' },
   { valor: 'autorizada', etiqueta: 'Autorizadas' },
+  { valor: 'parcial', etiqueta: 'Parciales' },
   { valor: 'rechazada', etiqueta: 'Rechazadas' },
   { valor: 'todas', etiqueta: 'Todas' },
 ];
@@ -97,13 +121,15 @@ export default function SolicitudesDeCambio() {
 
   const resolver = useResolverSolicitudDeCambioApiV1SolicitudesCambioSolicitudIdResolverPost<ErrorApi>({
     mutation: {
-      onSuccess: (_datos, variables) => {
+      onSuccess: (efecto) => {
         setError(null);
         setDialogo(null);
         setAviso(
-          variables.data.autorizada
-            ? 'Solicitud autorizada: el cambio ya se aplicó en la obra.'
-            : 'Solicitud rechazada: el residente ve el motivo.',
+          efecto.estatus === 'parcial'
+            ? `Solicitud parcial: ${efecto.lineas_autorizadas} línea(s) autorizada(s) ya se aplicaron en la obra y ${efecto.lineas_rechazadas} se rechazaron con su motivo.`
+            : efecto.estatus === 'autorizada'
+              ? 'Solicitud autorizada: el cambio ya se aplicó en la obra.'
+              : 'Solicitud rechazada: el residente ve el motivo.',
         );
         void consulta.refetch();
       },
@@ -278,10 +304,7 @@ function FilaSolicitud({
   readonly onAutorizar: () => void;
   readonly onRechazar: () => void;
 }) {
-  const lineasQ = useLineasDeLaSolicitudApiV1SolicitudesCambioSolicitudIdLineasGet<
-    LineaDeSolicitudRespuesta[],
-    ErrorApi
-  >(solicitud.id, { query: { enabled: abierta } });
+  const detalle = useDetalleDeLineas(solicitud.id, abierta);
 
   // La causa que cuenta es la que confirmó Control; mientras tanto, la que propuso el residente.
   const causa = solicitud.causa ?? solicitud.causa_propuesta;
@@ -302,7 +325,15 @@ function FilaSolicitud({
         </td>
         <td className="mono text-xs">{obra}</td>
         <td>{solicitud.motivo}</td>
-        <td className="is-num tnum">{solicitud.renglones ?? 0}</td>
+        <td className="is-num tnum">
+          {solicitud.renglones ?? 0}
+          {solicitud.estatus === 'parcial' && (
+            <span className="text-mute text-xs">
+              {' '}
+              ({solicitud.renglones_autorizados} aut. · {solicitud.renglones_rechazados} rech.)
+            </span>
+          )}
+        </td>
         <td className="text-sm">
           {etiquetaCausa(causa)}
           {!solicitud.causa && solicitud.causa_propuesta && (
@@ -345,15 +376,25 @@ function FilaSolicitud({
                   {solicitud.nota_resolucion}
                 </div>
               )}
-              {solicitud.estatus === 'autorizada' && solicitud.impacto && (
-                <div role="status">
-                  <span className="badge badge--ok">Impacto</span> {solicitud.impacto}
-                </div>
-              )}
-              {lineasQ.isLoading ? (
+              {(solicitud.estatus === 'autorizada' || solicitud.estatus === 'parcial') &&
+                solicitud.impacto && (
+                  <div role="status">
+                    <span className="badge badge--ok">Impacto</span> {solicitud.impacto}
+                  </div>
+                )}
+              {detalle.cargando ? (
                 <span className="text-mute text-xs">Cargando líneas…</span>
               ) : (
-                (lineasQ.data ?? []).map((linea) => <DetalleDeLinea key={linea.id} linea={linea} />)
+                detalle.lineas.map((linea) => (
+                  <DetalleDeLinea
+                    key={linea.id}
+                    linea={linea}
+                    obraId={solicitud.obra_id}
+                    solicitudId={solicitud.id}
+                    renglon={detalle.renglones.get(linea.id)}
+                    ubicaciones={detalle.ubicaciones.get(linea.id) ?? []}
+                  />
+                ))
               )}
             </div>
           </td>
@@ -363,13 +404,71 @@ function FilaSolicitud({
   );
 }
 
-function DetalleDeLinea({ linea }: { readonly linea: LineaDeSolicitudRespuesta }) {
+type Renglon = SolicitudEnPlanoRespuesta['renglones'][number];
+type Ubicacion = SolicitudEnPlanoRespuesta['ubicaciones'][number];
+
+/**
+ * Las líneas de una solicitud con lo que Control necesita para decidir: el aviso de la parte
+ * ya aceptada y dónde están las marcas. Las líneas salen de `/lineas`; el aviso y las
+ * ubicaciones, de la vista de diferencia (la misma que el residente ve al armar el borrador).
+ */
+function useDetalleDeLineas(solicitudId: string, habilitado: boolean) {
+  const lineasQ = useLineasDeLaSolicitudApiV1SolicitudesCambioSolicitudIdLineasGet<
+    LineaDeSolicitudRespuesta[],
+    ErrorApi
+  >(solicitudId, { query: { enabled: habilitado } });
+  const diferenciaQ = useDiferenciaDeLaSolicitudApiV1SolicitudesCambioSolicitudIdDiferenciaGet<
+    SolicitudEnPlanoRespuesta,
+    ErrorApi
+  >(solicitudId, { query: { enabled: habilitado } });
+  const renglones = useMemo(
+    () => new Map<string, Renglon>((diferenciaQ.data?.renglones ?? []).map((r) => [r.id, r])),
+    [diferenciaQ.data],
+  );
+  const ubicaciones = useMemo(() => {
+    const porLinea = new Map<string, Ubicacion[]>();
+    for (const u of diferenciaQ.data?.ubicaciones ?? []) {
+      porLinea.set(u.linea_id, [...(porLinea.get(u.linea_id) ?? []), u]);
+    }
+    return porLinea;
+  }, [diferenciaQ.data]);
+  return {
+    cargando: lineasQ.isLoading,
+    lineas: lineasQ.data ?? [],
+    renglones,
+    ubicaciones,
+  };
+}
+
+function DetalleDeLinea({
+  linea,
+  obraId,
+  solicitudId,
+  renglon,
+  ubicaciones = [],
+  children,
+}: {
+  readonly linea: LineaDeSolicitudRespuesta;
+  readonly obraId?: string;
+  readonly solicitudId?: string;
+  readonly renglon?: Renglon;
+  readonly ubicaciones?: readonly Ubicacion[];
+  readonly children?: ReactNode;
+}) {
   const nombre = linea.descripcion ?? linea.actividad_descripcion ?? '—';
   const esExtra = linea.tipo === 'extra_catalogo';
+  const estimado = Number(linea.precio_unitario);
+  const aviso = renglon?.aviso_de_parte;
+  const estatusLinea = linea.estatus ?? 'pendiente';
   return (
     <div className="col gap-2 text-xs" data-testid="linea-de-solicitud">
       <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
         <span className="badge badge--outline">{etiquetaTipoDeLinea(linea.tipo)}</span>
+        {estatusLinea !== 'pendiente' && (
+          <span className={`badge badge--${tonoEstatusDeLinea(estatusLinea)}`} data-testid="estatus-de-linea">
+            {etiquetaEstatusDeLinea(estatusLinea)}
+          </span>
+        )}
         <span className="mono">{linea.concepto_clave ?? ''}</span>
         <span>{nombre}</span>
         <span className="text-mute">
@@ -388,7 +487,40 @@ function DetalleDeLinea({ linea }: { readonly linea: LineaDeSolicitudRespuesta }
         )}
       </div>
       <div className="text-mute">Por qué: {linea.justificacion}</div>
+      {estimado > 0 && (
+        <div className="text-mute">Estimado del residente (solo referencia): {fmtMXN(linea.precio_unitario)}</div>
+      )}
+      {estatusLinea === 'autorizada' && linea.precio_autorizado != null && (
+        <div data-testid="precio-de-control">
+          <span className="badge badge--ok">Precio fijado por Control</span> {fmtMXN(linea.precio_autorizado)}
+        </div>
+      )}
+      {estatusLinea === 'rechazada' && linea.nota_resolucion && (
+        <div data-testid="motivo-del-rechazo-de-linea">
+          <span className="badge badge--danger">Motivo del rechazo</span> {linea.nota_resolucion}
+        </div>
+      )}
       {linea.adjunto_url && <div className="text-mute">Adjunto: {linea.adjunto_url}</div>}
+      {aviso && (
+        <div className="badge badge--warn" role="note" data-testid="aviso-de-parte">
+          Parte ya aceptada ({aviso.estado.replace(/_/g, ' ')}): {aviso.texto}
+        </div>
+      )}
+      {obraId && solicitudId && ubicaciones.length > 0 && (
+        <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+          {ubicaciones.map((u) => (
+            <Link
+              key={`${u.linea_id}-${u.plano_id}`}
+              className="btn btn--ghost btn--sm"
+              data-testid="ver-en-el-plano"
+              to={direccionDelPlano(obraId, u.plano_id, solicitudId, u.linea_id)}
+            >
+              Ver en el plano {u.plano_nombre} ({u.marcas} {u.marcas === 1 ? 'marca' : 'marcas'})
+            </Link>
+          ))}
+        </div>
+      )}
+      {children}
     </div>
   );
 }
@@ -816,6 +948,7 @@ function DialogoAutorizar({
     orden_cambio: string;
     nota?: string;
     descuenta_ejecutado?: boolean;
+    lineas: ReturnType<typeof cuerpoDeDecisiones>;
   }) => void;
 }) {
   const [causa, setCausa] = useState(solicitud.causa_propuesta ?? '');
@@ -824,12 +957,17 @@ function DialogoAutorizar({
   const [nota, setNota] = useState('');
   const [descuenta, setDescuenta] = useState(false);
 
-  const lineasQ = useLineasDeLaSolicitudApiV1SolicitudesCambioSolicitudIdLineasGet<
-    LineaDeSolicitudRespuesta[],
-    ErrorApi
-  >(solicitud.id);
-  const lineas = lineasQ.data ?? [];
-  const haySustitucion = lineas.some((l) => l.tipo === 'sustitucion');
+  const detalle = useDetalleDeLineas(solicitud.id, true);
+  const lineas = detalle.lineas;
+  // Control decide cada línea; por defecto todas se autorizan (lo de S1), y se rechaza la que no.
+  const [decisiones, setDecisiones] = useState<Readonly<Record<string, DecisionForm>>>({});
+  const decision = (id: string): DecisionForm => decisiones[id] ?? DECISION_INICIAL;
+  const cambiarDecision = (id: string, cambios: Partial<DecisionForm>) =>
+    setDecisiones((previas) => ({ ...previas, [id]: { ...(previas[id] ?? DECISION_INICIAL), ...cambios } }));
+  const todas = lineas.map((l) => decision(l.id));
+  const resultante = estatusResultante(todas);
+  const lineasCompletas = lineas.length > 0 && lineas.every((l) => decisionCompleta(l, decision(l.id)));
+  const haySustitucion = lineas.some((l) => l.tipo === 'sustitucion' && decision(l.id).autorizada);
   const quienPaga = CAUSAS.find((c) => c.valor === causa)?.paga;
 
   return (
@@ -837,11 +975,85 @@ function DialogoAutorizar({
       <div className="sheet__body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
         <p className="text-mute text-sm">{solicitud.motivo}</p>
 
+        <h3 className="mt-8" style={{ fontSize: 14 }}>
+          Decide cada línea
+        </h3>
         <div className="col gap-2 mt-8">
-          {lineas.map((l) => (
-            <DetalleDeLinea key={l.id} linea={l} />
-          ))}
+          {lineas.map((l, i) => {
+            const d = decision(l.id);
+            const n = i + 1;
+            return (
+              <fieldset
+                key={l.id}
+                className="col gap-2"
+                style={{ border: '1px solid var(--c-line, #ccc)', borderRadius: 6, padding: 8 }}
+                aria-label={`Línea ${n} de la solicitud`}
+              >
+                <DetalleDeLinea
+                  linea={l}
+                  renglon={detalle.renglones.get(l.id)}
+                  ubicaciones={detalle.ubicaciones.get(l.id) ?? []}
+                  obraId={solicitud.obra_id}
+                  solicitudId={solicitud.id}
+                >
+                  <div className="row gap-8" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                    <div className="field" style={{ minWidth: 150 }}>
+                      <label className="field__label" htmlFor={`sc-dec-${n}`}>
+                        Decisión de la línea {n}
+                      </label>
+                      <select
+                        id={`sc-dec-${n}`}
+                        className="select"
+                        value={d.autorizada ? 'autorizar' : 'rechazar'}
+                        onChange={(e) => cambiarDecision(l.id, { autorizada: e.target.value === 'autorizar' })}
+                      >
+                        <option value="autorizar">Autorizar</option>
+                        <option value="rechazar">Rechazar</option>
+                      </select>
+                    </div>
+                    {d.autorizada && (
+                      <div className="field" style={{ minWidth: 200 }}>
+                        <label className="field__label" htmlFor={`sc-precio-${n}`}>
+                          {pideElPrecio(l) ? `Precio de la línea ${n} (lo fija Control)` : `Precio de la línea ${n} (opcional)`}
+                        </label>
+                        <input
+                          id={`sc-precio-${n}`}
+                          className="input"
+                          type="number"
+                          min={0}
+                          step="any"
+                          value={d.precio}
+                          onChange={(e) => cambiarDecision(l.id, { precio: e.target.value })}
+                          placeholder={pideElPrecio(l) ? 'Obligatorio' : 'Del catálogo'}
+                        />
+                      </div>
+                    )}
+                    {!d.autorizada && (
+                      <div className="field" style={{ minWidth: 280, flex: 1 }}>
+                        <label className="field__label" htmlFor={`sc-motivo-${n}`}>
+                          Motivo del rechazo de la línea {n}
+                        </label>
+                        <input
+                          id={`sc-motivo-${n}`}
+                          className="input"
+                          value={d.nota}
+                          onChange={(e) => cambiarDecision(l.id, { nota: e.target.value })}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </DetalleDeLinea>
+              </fieldset>
+            );
+          })}
         </div>
+        {resultante !== 'autorizada' && (
+          <p className="text-sm mt-8" role="status">
+            {resultante === 'parcial'
+              ? 'La solicitud va a quedar parcial: solo lo autorizado se aplica en la obra; lo rechazado lleva su motivo.'
+              : 'Rechazaste todas las líneas: usa «Rechazar» en la bandeja.'}
+          </p>
+        )}
 
         <div className="field mt-8">
           <label className="field__label" htmlFor="sc-aut-causa">
@@ -933,7 +1145,12 @@ function DialogoAutorizar({
         <button
           type="button"
           className="btn btn--accent"
-          disabled={!autorizacionCompleta({ causa, impacto, orden }) || guardando}
+          disabled={
+            !autorizacionCompleta({ causa, impacto, orden }) ||
+            !lineasCompletas ||
+            resultante === 'rechazada' ||
+            guardando
+          }
           onClick={() =>
             onConfirmar({
               causa: causa as never,
@@ -941,10 +1158,11 @@ function DialogoAutorizar({
               orden_cambio: orden.trim(),
               nota: nota.trim() === '' ? undefined : nota.trim(),
               descuenta_ejecutado: haySustitucion ? descuenta : false,
+              lineas: cuerpoDeDecisiones(lineas, decisiones),
             })
           }
         >
-          {guardando ? 'Autorizando…' : 'Autorizar'}
+          {guardando ? 'Autorizando…' : resultante === 'parcial' ? 'Autorizar parcialmente' : 'Autorizar'}
         </button>
       </div>
     </Modal>

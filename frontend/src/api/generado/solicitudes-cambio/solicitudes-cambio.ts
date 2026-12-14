@@ -169,8 +169,9 @@ export const useSolicitarCambioDeObraApiV1ObrasObraIdSolicitudesCambioPost = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * Autorizar abre un control de cambio por tipo y **aplica el efecto** en la
-misma transacción; rechazar solo deja el rastro.
+ * Control decide **cada línea**. Las autorizadas abren un control de cambio por
+tipo y **aplican el efecto** en la misma transacción; las rechazadas solo dejan
+el rastro. La solicitud queda `autorizada`, `rechazada` o `parcial`.
  * @summary Autorizar o rechazar una solicitud de cambio
  */
 export const resolverSolicitudDeCambioApiV1SolicitudesCambioSolicitudIdResolverPost =

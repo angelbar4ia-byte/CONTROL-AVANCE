@@ -7,6 +7,6 @@
  */
 
 /**
- * **Obligatoria al rechazar**: el rastro.
+ * **Obligatoria al rechazar** una línea que no trae su propia nota: el rastro.
  */
 export type ResolverSolicitudPeticionNota = string | null;

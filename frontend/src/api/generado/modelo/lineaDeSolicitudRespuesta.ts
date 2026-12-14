@@ -12,6 +12,8 @@ import type { LineaDeSolicitudRespuestaUnidadId } from "./lineaDeSolicitudRespue
 import type { LineaDeSolicitudRespuestaSustituyeA } from "./lineaDeSolicitudRespuestaSustituyeA";
 import type { LineaDeSolicitudRespuestaAdjuntoUrl } from "./lineaDeSolicitudRespuestaAdjuntoUrl";
 import type { LineaDeSolicitudRespuestaCantidadMedida } from "./lineaDeSolicitudRespuestaCantidadMedida";
+import type { LineaDeSolicitudRespuestaNotaResolucion } from "./lineaDeSolicitudRespuestaNotaResolucion";
+import type { LineaDeSolicitudRespuestaPrecioAutorizado } from "./lineaDeSolicitudRespuestaPrecioAutorizado";
 import type { LineaDeSolicitudRespuestaActividadDescripcion } from "./lineaDeSolicitudRespuestaActividadDescripcion";
 import type { LineaDeSolicitudRespuestaConceptoClave } from "./lineaDeSolicitudRespuestaConceptoClave";
 import type { LineaDeSolicitudRespuestaUnidadClave } from "./lineaDeSolicitudRespuestaUnidadClave";
@@ -40,6 +42,12 @@ export interface LineaDeSolicitudRespuesta {
   origen?: string;
   /** En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide. */
   cantidad_medida?: LineaDeSolicitudRespuestaCantidadMedida;
+  /** Lo que Control decidió de esta línea: `pendiente`, `autorizada` o `rechazada`. */
+  estatus?: string;
+  /** El motivo del rechazo de esta línea, tal como lo escribió Control. */
+  nota_resolucion?: LineaDeSolicitudRespuestaNotaResolucion;
+  /** El precio que Control fijó al autorizar la línea; `precio_unitario` es solo el estimado del residente. */
+  precio_autorizado?: LineaDeSolicitudRespuestaPrecioAutorizado;
   actividad_descripcion?: LineaDeSolicitudRespuestaActividadDescripcion;
   concepto_clave?: LineaDeSolicitudRespuestaConceptoClave;
   unidad_clave?: LineaDeSolicitudRespuestaUnidadClave;

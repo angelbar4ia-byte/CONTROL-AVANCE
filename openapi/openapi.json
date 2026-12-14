@@ -8744,7 +8744,7 @@
           "solicitudes-cambio"
         ],
         "summary": "Autorizar o rechazar una solicitud de cambio",
-        "description": "Autorizar abre un control de cambio por tipo y **aplica el efecto** en la\nmisma transacción; rechazar solo deja el rastro.",
+        "description": "Control decide **cada línea**. Las autorizadas abren un control de cambio por\ntipo y **aplican el efecto** en la misma transacción; las rechazadas solo dejan\nel rastro. La solicitud queda `autorizada`, `rechazada` o `parcial`.",
         "operationId": "resolver_solicitud_de_cambio_api_v1_solicitudes_cambio__solicitud_id__resolver_post",
         "security": [
           {
@@ -8788,7 +8788,7 @@
             "description": "No existe, no la ves, o ya se resolvió (§12.4)."
           },
           "422": {
-            "description": "Autorizar sin causa, impacto u orden; rechazar sin nota."
+            "description": "Autorizar sin causa, impacto u orden; rechazar una línea sin nota; autorizar un trabajo fuera de catálogo sin su precio."
           }
         }
       }
@@ -8861,7 +8861,7 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "pattern": "^(solicitada|autorizada|rechazada)$"
+                  "pattern": "^(solicitada|autorizada|rechazada|parcial)$"
                 },
                 {
                   "type": "null"
@@ -53258,6 +53258,55 @@
         "title": "DarDeAltaExtraPeticion",
         "description": "Trabajo que apareció en obra y no estaba en el prototipo (§11.2)."
       },
+      "DecisionDeLineaPeticion": {
+        "properties": {
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "autorizada": {
+            "type": "boolean",
+            "title": "Autorizada"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "**Obligatoria al rechazar la línea** (si no hay una nota general): el motivo que el residente lee en su línea."
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "El precio que **Control de obra fija** al autorizar. Obligatorio (mayor que cero) en un trabajo fuera de catálogo y en una sustitución sin concepto; opcional en lo demás. El estimado del residente es solo referencia."
+          }
+        },
+        "type": "object",
+        "required": [
+          "linea_id",
+          "autorizada"
+        ],
+        "title": "DecisionDeLineaPeticion",
+        "description": "Lo que Control de obra decide de **una** línea."
+      },
       "DecisionHistorial": {
         "properties": {
           "id": {
@@ -57992,6 +58041,22 @@
       },
       "EfectoDeSolicitudRespuesta": {
         "properties": {
+          "estatus": {
+            "type": "string",
+            "title": "Estatus",
+            "description": "`autorizada`, `rechazada` o `parcial`: sale de las líneas.",
+            "default": "autorizada"
+          },
+          "lineas_autorizadas": {
+            "type": "integer",
+            "title": "Lineas Autorizadas",
+            "default": 0
+          },
+          "lineas_rechazadas": {
+            "type": "integer",
+            "title": "Lineas Rechazadas",
+            "default": 0
+          },
           "controles_abiertos": {
             "type": "integer",
             "title": "Controles Abiertos"
@@ -70983,6 +71048,37 @@
             ],
             "title": "Cantidad Medida",
             "description": "En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide."
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus",
+            "description": "Lo que Control decidió de esta línea: `pendiente`, `autorizada` o `rechazada`.",
+            "default": "pendiente"
+          },
+          "nota_resolucion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota Resolucion",
+            "description": "El motivo del rechazo de esta línea, tal como lo escribió Control."
+          },
+          "precio_autorizado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Autorizado",
+            "description": "El precio que Control fijó al autorizar la línea; `precio_unitario` es solo el estimado del residente."
           },
           "actividad_descripcion": {
             "anyOf": [
@@ -86754,7 +86850,16 @@
         "properties": {
           "autorizada": {
             "type": "boolean",
-            "title": "Autorizada"
+            "title": "Autorizada",
+            "description": "La decisión de las líneas que `lineas` no nombra: `true` autoriza todo y `false` lo rechaza todo (el camino de S1). Con `lineas`, autoriza o rechaza cada una por su lado."
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionDeLineaPeticion"
+            },
+            "type": "array",
+            "title": "Lineas",
+            "description": "Autorización parcial: la decisión de cada línea. Solo las autorizadas abren control de cambio; la solicitud queda `autorizada`, `rechazada` o `parcial` según lo que salga de sus líneas."
           },
           "causa": {
             "anyOf": [
@@ -86765,7 +86870,7 @@
                 "type": "null"
               }
             ],
-            "description": "**Obligatoria al autorizar**: una de las nueve."
+            "description": "**Obligatoria si alguna línea se autoriza**: una de las nueve; cubre todas las autorizadas."
           },
           "impacto": {
             "anyOf": [
@@ -86777,7 +86882,7 @@
               }
             ],
             "title": "Impacto",
-            "description": "**Obligatorio al autorizar**: cuánto y a quién le mueve."
+            "description": "**Obligatorio si alguna línea se autoriza**: cuánto y a quién le mueve."
           },
           "orden_cambio": {
             "anyOf": [
@@ -86789,7 +86894,7 @@
               }
             ],
             "title": "Orden Cambio",
-            "description": "**Obligatoria al autorizar**."
+            "description": "**Obligatoria si alguna línea se autoriza**."
           },
           "nota": {
             "anyOf": [
@@ -86801,7 +86906,7 @@
               }
             ],
             "title": "Nota",
-            "description": "**Obligatoria al rechazar**: el rastro."
+            "description": "**Obligatoria al rechazar** una línea que no trae su propia nota: el rastro."
           },
           "descuenta_ejecutado": {
             "type": "boolean",
@@ -88791,6 +88896,18 @@
           "renglones": {
             "type": "integer",
             "title": "Renglones",
+            "default": 0
+          },
+          "renglones_autorizados": {
+            "type": "integer",
+            "title": "Renglones Autorizados",
+            "description": "Líneas que Control autorizó.",
+            "default": 0
+          },
+          "renglones_rechazados": {
+            "type": "integer",
+            "title": "Renglones Rechazados",
+            "description": "Líneas que Control rechazó.",
             "default": 0
           }
         },
