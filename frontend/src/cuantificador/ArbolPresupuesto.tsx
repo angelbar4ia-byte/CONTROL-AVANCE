@@ -217,7 +217,8 @@ export function ArbolPresupuesto({
                                     onActivar?.(hoja.id);
                                   }}
                                   onDoubleClick={(e) => {
-                                    if ((e.target as HTMLElement).closest('input, button')) return;
+                                    // Sobre la casilla o el giro no: ahí el doble clic es de ellos. Sobre la descripción sí.
+                                    if ((e.target as HTMLElement).closest('input, .arbol__giro')) return;
                                     if (hoja.id !== actividadFocoId) onActivar?.(hoja.id);
                                     alternarMatrices(hoja.id);
                                   }}
@@ -243,7 +244,11 @@ export function ArbolPresupuesto({
                                       className="arbol__texto arbol__activar"
                                       title={hoja.etiqueta}
                                       aria-pressed={hoja.id === actividadFocoId}
-                                      onClick={() => onActivar(hoja.id)}
+                                      onClick={(e) => {
+                                        // El segundo clic de un doble clic no suelta el concepto (lo maneja la fila).
+                                        if (e.detail > 1) return;
+                                        onActivar(hoja.id);
+                                      }}
                                     >
                                       {hoja.descripcionCorta}
                                     </button>

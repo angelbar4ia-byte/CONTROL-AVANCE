@@ -2522,7 +2522,7 @@ a { color: inherit; text-decoration: none; }
 /* El renglón de la actividad que se mide: base, medido y diferencia a la vista. */
 .cuant__renglon {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 8px 12px;
+  padding: 8px 12px; min-height: 52px;
   border: 1px solid var(--c-line);
   border-radius: var(--r-md);
   background: var(--c-panel);
@@ -2617,7 +2617,7 @@ a { color: inherit; text-decoration: none; }
 }
 .estacion__subtitulo { font-weight: 400; color: var(--c-text-mute); font-size: var(--fs-sm); }
 .estacion__detalle-cuerpo { padding: 10px; gap: 8px; }
-.estacion__lienzo { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--c-panel); }
+.estacion__lienzo { position: relative; flex: 1; min-width: 0; min-height: 0; background: var(--c-panel); container: lienzo / inline-size; }
 .estacion__lienzo .visor {
   position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
   border: 0; border-radius: 0;
@@ -2671,7 +2671,7 @@ a { color: inherit; text-decoration: none; }
 .arbol__fila.is-elegida { background: var(--c-accent-soft); }
 .arbol__fila.is-foco { box-shadow: inset 2px 0 0 var(--c-accent); }
 .arbol__fila--carpeta { font-weight: 600; }
-.arbol__giro { width: 16px; height: 16px; display: grid; place-items: center; flex: none; color: var(--c-text-mute); background: none; border: 0; padding: 0; cursor: pointer; }
+.arbol__giro { width: 14px; height: 16px; display: grid; place-items: center; flex: none; color: var(--c-text-mute); background: none; border: 0; padding: 0; cursor: pointer; }
 .arbol__color-medicion { width: 10px; height: 10px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px rgb(0 0 0 / .18); }
 .arbol__giro svg { transition: transform .1s; }
 .arbol__giro svg.is-abierto { transform: rotate(90deg); }
@@ -2679,9 +2679,10 @@ a { color: inherit; text-decoration: none; }
 .arbol__texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .arbol__cuenta { font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 400; color: var(--c-text-mute); }
 .arbol__encabezado, .arbol__fila--hoja {
-  display: grid; grid-template-columns: 16px 18px minmax(56px, 92px) minmax(0, 1fr) 36px minmax(54px, auto); align-items: center; column-gap: 4px;
+  display: grid; grid-template-columns: 14px 16px minmax(48px, 66px) minmax(0, 1fr) 34px minmax(46px, auto); align-items: center; column-gap: 3px;
 }
-.arbol__encabezado { padding: 2px 8px 2px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-mute); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--c-line); margin: 0 4px 2px; }
+.arbol__encabezado > :nth-child(3) { padding-left: 13px; } /* bajo el punto de color de la clave */
+.arbol__encabezado { padding: 2px 4px 2px 32px; /* alinea con las filas de concepto: bajan dos niveles (14 px cada uno) */ font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-mute); border-bottom: 1px solid var(--c-line); margin: 0 4px 2px; }
 .arbol__fila--hoja { cursor: pointer; user-select: none; }
 .arbol__clave { display: flex; align-items: center; gap: 4px; min-width: 0; font-family: var(--f-mono); font-size: var(--fs-xs); }
 .arbol__clave-texto { overflow: hidden; text-overflow: ellipsis; }
@@ -3189,6 +3190,12 @@ a { color: inherit; text-decoration: none; }
 }
 .paleta--izquierda { left: 10px; }
 .paleta--derecha { right: 10px; top: 44px; } /* debajo del HUD de escala, que ocupa la esquina */
+/* Un lienzo angosto (1024 px de ventana deja ~350 px) no cabe a la vez el panel de opciones y la paleta Construir con su «Trazando con»:
+   Construir baja a la esquina inferior derecha y el panel de opciones se limita para no llegar hasta ella. */
+@container lienzo (max-width: 700px) {
+  .paleta--derecha { top: auto; bottom: 10px; }
+  .estacion__paneles { max-height: calc(100% - 20px - 280px); }
+}
 .paleta__asa {
   display: flex; align-items: center; gap: 2px; padding: 3px 4px; flex: none; cursor: grab; touch-action: none; user-select: none;
   color: var(--c-text-mute); border-bottom: 1px solid var(--c-line);

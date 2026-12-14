@@ -3800,6 +3800,17 @@ export function EspacioDeTrazo({
         </button>
       </div>
 
+      {!conceptoEnFoco && pestana === 'presupuesto' && (
+        // Mismo alto que el renglón de un concepto elegido: al elegirlo la tabla de abajo no se mueve (el segundo clic de un doble clic cae donde cayó el primero).
+        <div className="cuant__renglon cuant__renglon--libre" data-testid="renglon-sin-foco">
+          <div style={{ minWidth: 0 }}>
+            <div className="text-xs text-mute">Actividad</div>
+            <div className="text-sm text-mute" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Ninguna: elige un concepto de la tabla o del catálogo
+            </div>
+          </div>
+        </div>
+      )}
       {conceptoEnFoco && (
         <div className="cuant__renglon" data-testid="renglon-foco">
           <div>
@@ -4612,21 +4623,6 @@ export function EspacioDeTrazo({
         </Modal>
       )}
 
-      {elegirConcepto && (
-        <ElegirConcepto
-          obraId={obraId}
-          modoInicial={elegirConcepto}
-          puedeSolicitar={puedeSolicitarConcepto}
-          onCerrar={() => setElegirConcepto(null)}
-          onElegido={(actividadId, avisoNuevo) => {
-            setMatrizActiva(null);
-            setConceptoActivo(actividadId);
-            setElegirConcepto(null);
-            setAviso(avisoNuevo);
-          }}
-        />
-      )}
-
       {guardando && plano && aGuardar && (
         <AltaTrazo
           planoId={plano.id}
@@ -4663,6 +4659,21 @@ export function EspacioDeTrazo({
             setAGuardar(null);
           }}
           onGuardado={alGuardar}
+        />
+      )}
+
+      {elegirConcepto && (
+        <ElegirConcepto
+          obraId={obraId}
+          modoInicial={elegirConcepto}
+          puedeSolicitar={puedeSolicitarConcepto}
+          onCerrar={() => setElegirConcepto(null)}
+          onElegido={(actividadId, avisoNuevo) => {
+            setMatrizActiva(null);
+            setConceptoActivo(actividadId);
+            setElegirConcepto(null);
+            setAviso(avisoNuevo);
+          }}
         />
       )}
 
