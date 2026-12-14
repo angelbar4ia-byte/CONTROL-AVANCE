@@ -49,7 +49,18 @@ class ArtefactoDeLaSalida(BaseModel):
 
 class AutotrazoDeLaSalida(BaseModel):
     recorridos: list[UUID] = Field(description="Los recorridos que la salida trae (ya trazados): ducto y cableado en la eléctrica; uno en las demás.")
-    aviso: str | None = Field(default=None, description="Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja).")
+    aviso: str | None = Field(
+        default=None,
+        description="Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja) o por qué el recorrido NO se ruteó como se esperaba (alineación invalidada, sin muros, sin camino…).",
+    )
+    ruteo: Literal["alineacion", "muros_de_la_hoja", "codo"] | None = Field(
+        default=None,
+        description=(
+            "De dónde sale la línea de lo que se trazó ahora: `alineacion` (muros de la hoja base alineada y confirmada), `muros_de_la_hoja` (los de la propia hoja de la salida) o `codo` "
+            "(sin camino por muros; el `aviso` dice la causa). `null` si no se trazó nada (a mano, sin origen o sin largo)."
+        ),
+    )
+    hoja_base_id: UUID | None = Field(default=None, description="La hoja base de cuyos muros salió la línea, solo con `ruteo = alineacion`.")
 
 
 class OrigenDeInstalacion(BaseModel):

@@ -150,10 +150,10 @@ def test_con_los_pares_cambiados_la_hoja_gira_180_grados_y_las_distancias_no_lo_
 
 
 def test_vigencia() -> None:
-    base = dict(
-        version_hoja=1, version_hoja_actual=1, version_base=2, version_base_actual=2, escala_hoja=Decimal("0.01"), escala_hoja_actual=Decimal("0.01"),
-        escala_base=Decimal("0.02"), escala_base_actual=Decimal("0.02"), mismo_nivel=True,
-    )
+    base = {
+        "version_hoja": 1, "version_hoja_actual": 1, "version_base": 2, "version_base_actual": 2, "escala_hoja": Decimal("0.01"), "escala_hoja_actual": Decimal("0.01"),
+        "escala_base": Decimal("0.02"), "escala_base_actual": Decimal("0.02"), "mismo_nivel": True,
+    }
     assert motivo_de_invalidez(**base) is None
     assert motivo_de_invalidez(**{**base, "version_hoja_actual": 2}) == "version_de_la_hoja"
     assert motivo_de_invalidez(**{**base, "version_base_actual": 3}) == "version_de_la_hoja_base"
@@ -206,3 +206,14 @@ def test_sin_muros_en_la_base_lejos_de_los_muros_y_sin_camino_cada_uno_con_su_ca
     nodos = {"a": (0.0, 0.0), "b": (1000.0, 0.0), "c": (0.0, 200.0), "d": (1000.0, 200.0)}
     res = ruta_por_alineacion((100.0, 50.0), (900.0, 150.0), nodos, [("t1", "a", "b"), ("t2", "c", "d")], ident, escala_hoja_m_por_unidad=ESC)
     assert res.ruta is None and res.causa == "sin_camino"
+
+
+def test_hoja_base_sugerida_es_la_de_arquitectura_y_ante_la_duda_ninguna() -> None:
+    from obractrl.domain.cuantificacion.alineacion_de_hojas import hoja_base_sugerida
+
+    assert hoja_base_sugerida([("1", "Estructura PB"), ("2", "Planta arquitectónica PB"), ("3", "Fachadas")]) == "2"
+    assert hoja_base_sugerida([("1", "ARQUITECTURA"), ("2", "Estructura")]) == "1"
+    assert hoja_base_sugerida([("9", "Plano único")]) == "9"
+    assert hoja_base_sugerida([("1", "Arquitectura A"), ("2", "Arquitectura B")]) is None
+    assert hoja_base_sugerida([("1", "Estructura"), ("2", "Fachadas")]) is None
+    assert hoja_base_sugerida([]) is None

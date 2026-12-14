@@ -9,6 +9,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.alineacion_de_hojas_sql import (
+    RepositorioAlineacionDeHojasSQL,
+)
+
 __all__ = ["RepositorioOrigenesDeInstalacionSQL"]
 
 _SELECCION = """
@@ -121,3 +125,6 @@ class RepositorioOrigenesDeInstalacionSQL:
             "nodos": {str(n["id"]): (float(n["x"]), float(n["y"])) for n in nodos},
             "tramos": [(str(t["trazo_id"]), str(t["nodo_ini_id"]), str(t["nodo_fin_id"])) for t in tramos],
         }
+
+    async def alineacion_de_la_hoja(self, plano_id: UUID) -> dict[str, Any] | None:
+        return await RepositorioAlineacionDeHojasSQL(self._sesion).de_la_hoja(plano_id)

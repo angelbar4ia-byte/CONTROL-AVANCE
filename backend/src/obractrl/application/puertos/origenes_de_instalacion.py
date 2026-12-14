@@ -41,3 +41,7 @@ class RepositorioOrigenesDeInstalacion(Protocol):
     async def red_de_muros(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
         """La red de muros de la hoja para rutear los recorridos por ellos: `{nodos: {id: (x, y)}, tramos: [(trazo_id, nodo_ini_id, nodo_fin_id)]}` (ids como texto; vacía si no hay muros)."""
         ...
+
+    async def alineacion_de_la_hoja(self, plano_id: UUID) -> dict[str, Any] | None:
+        """La alineación confirmada de la hoja con su hoja base (migración 0197), con `vigente`, `motivo_de_invalidez` y `texto_de_invalidez`; `None` si la hoja no tiene alineación."""
+        ...

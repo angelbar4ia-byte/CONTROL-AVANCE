@@ -21,6 +21,7 @@ Sin origen en la hoja la salida no trae recorrido y se avisa. Toda cantidad se s
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any
 from uuid import UUID
@@ -33,6 +34,10 @@ from obractrl.application.puertos.origenes_de_instalacion import (
     RepositorioOrigenesDeInstalacion,
 )
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
+from obractrl.domain.cuantificacion.alineacion_de_hojas import (
+    Semejanza,
+    ruta_por_alineacion,
+)
 from obractrl.domain.cuantificacion.recorrido_automatico import (
     SERVICIOS,
     es_servicio,
@@ -50,8 +55,20 @@ __all__ = [
     "ErrorDeOrigenDeInstalacion",
     "GestionarOrigenesDeInstalacion",
     "OrigenNoEncontrado",
+    "RuteoDelRecorrido",
     "TrazoAutomaticoDeRecorridos",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class RuteoDelRecorrido:
+    """Cómo se rutea un recorrido: la `ruta` (o `None` si se traza con un codo), de dónde sale (`origen`: `alineacion` = muros de la hoja base alineada, `muros_de_la_hoja`, `codo`) y el
+    `aviso` que explica por qué no se usó lo que el usuario esperaba (`''` si no hay nada que avisar)."""
+
+    ruta: RutaPorMuros | None
+    origen: str
+    aviso: str = ""
+    hoja_base_id: UUID | None = None
 
 
 class ErrorDeOrigenDeInstalacion(ErrorDeCuantificacion):
@@ -98,7 +115,7 @@ class TrazoAutomaticoDeRecorridos:
 
     async def _trazar_de_la_salida(self, s: dict[str, Any], *, autor_id: UUID, horizontal_primero: bool | None = None, forzar: bool = False) -> dict[str, Any]:
         """Crea o rehace los recorridos automáticos de la salida. Devuelve `{recorridos: [ids], aviso}`; no confirma la transacción."""
-        resultado: dict[str, Any] = {"recorridos": [], "aviso": None}
+        resultado: dict[str, Any] = {"recorridos": [], "aviso": None, "ruteo": None, "hoja_base_id": None}
         perfil = perfil_de(s["elemento_clave"])
         if self._origenes is None or perfil is None:
             return resultado
@@ -125,7 +142,7 @@ class TrazoAutomaticoDeRecorridos:
                 continue
             actual = await self._instalaciones.uno(previo["id"]) if previo is not None else None
             hp = horizontal_primero if horizontal_primero is not None else (_horizontal_primero(actual["geojson"]) if actual is not None else True)
-            ruta = list(ruteo[0].puntos) if ruteo[0] is not None else ruta_ortogonal(punto, destino, horizontal_primero=hp)
+            ruta = list(ruteo.ruta.puntos) if ruteo.ruta is not None else ruta_ortogonal(punto, destino, horizontal_primero=hp)
             if not ruta:
                 resultado["aviso"] = "La salida está sobre su origen: no necesita recorrido."
                 if previo is not None and previo["trazado"] == "auto":
@@ -155,25 +172,63 @@ class TrazoAutomaticoDeRecorridos:
             nuevo = await self._instalaciones.agregar(zona_id=zona["id"], datos=datos, autor_id=autor_id)
             await self._instalaciones.conectar(nuevo, [s["id"]])
             resultado["recorridos"].append(nuevo)
-        if traza_alguno and ruteo[0] is None and ruteo[1] and resultado["aviso"] is None:
-            resultado["aviso"] = ruteo[1]
+        if traza_alguno:
+            resultado["ruteo"] = ruteo.origen
+            resultado["hoja_base_id"] = ruteo.hoja_base_id
+            if ruteo.aviso and resultado["aviso"] is None:
+                resultado["aviso"] = ruteo.aviso
         return resultado
 
-    async def _ruta_por_muros(self, s: dict[str, Any], punto: tuple[float, float], destino: tuple[float, float], origen: str) -> tuple[RutaPorMuros | None, str]:
-        """La ruta por la red de muros de la hoja de la salida, o `(None, aviso)` si no hay camino (se cae al codo y se avisa); `(None, '')` si la salida y el origen coinciden (no hay ruta que buscar)."""
+    async def _ruta_por_muros(self, s: dict[str, Any], punto: tuple[float, float], destino: tuple[float, float], origen: str) -> RuteoDelRecorrido:
+        """Por dónde se rutea el recorrido (prioridad pedida por el usuario; un recorrido a mano nunca llega aquí: `_trazar_de_la_salida` lo salta):
+
+        1. **Alineación confirmada y vigente** de la hoja de la salida con su hoja base: se leen los muros de la hoja base, se llevan a las coordenadas de esta hoja y se corre el mismo Dijkstra.
+        2. Si la alineación no da camino (o no hay alineación, o está invalidada): los muros de la PROPIA hoja de la salida, exactamente como antes de las alineaciones.
+        3. Si tampoco hay camino: `ruta = None` (el codo de siempre) y un `aviso` con la causa concreta de cada paso que falló.
+
+        No se combinan los muros de las dos hojas: son dos redes con nodos distintos que no se tocan entre sí (cada hoja dibuja su propia versión de los mismos muros), así que un camino que saltara de
+        una a otra cruzaría por donde no hay muro y la longitud no tendría explicación."""
         assert self._origenes is not None
         if math.isclose(punto[0], destino[0], abs_tol=1e-9) and math.isclose(punto[1], destino[1], abs_tol=1e-9):
-            return None, ""
+            return RuteoDelRecorrido(None, "codo")
         hoja = await self._origenes.plano_del_trazo(s["trazo_id"])
         if hoja is None:
             raise TrazoNoEncontrado(f"El trazo {s['trazo_id']} no existe o no está en tu alcance.")
+        causa_de_la_alineacion = ""
+        alin = await self._origenes.alineacion_de_la_hoja(hoja["plano_id"])
+        if alin is not None:
+            base = f"«{alin['plano_base_nombre']}»"
+            if not alin["vigente"]:
+                causa_de_la_alineacion = f"La alineación con la hoja {base} está invalidada ({alin['texto_de_invalidez']}): no se usa hasta que se vuelva a confirmar."
+            else:
+                red_base = await self._origenes.red_de_muros(alin["plano_base_id"], alin["version_base"])
+                semejanza = Semejanza(alin["escala"], alin["giro_rad"], alin["tx"], alin["ty"])
+                alineada = ruta_por_alineacion(
+                    punto, destino, red_base["nodos"], red_base["tramos"], semejanza, escala_hoja_m_por_unidad=alin["escala_plano_m_por_unidad"]
+                )
+                if alineada.ruta is not None:
+                    return RuteoDelRecorrido(alineada.ruta, "alineacion", hoja_base_id=alin["plano_base_id"])
+                if alineada.causa == "sin_muros":
+                    causa_de_la_alineacion = f"La hoja base {base} no tiene muros trazados."
+                elif alineada.causa == "lejos_de_los_muros":
+                    causa_de_la_alineacion = (
+                        f"La salida o {origen} queda a {alineada.distancia_al_muro_m:.1f} m de los muros de la hoja base {base}: revisa la alineación (puntos mal marcados)."
+                    )
+                else:
+                    causa_de_la_alineacion = f"No hay camino por los muros de la hoja base {base} entre la salida y {origen}."
         red = await self._origenes.red_de_muros(hoja["plano_id"], hoja["version_plano"])
+        propia = ""
         if not red["tramos"]:
-            return None, "Esta hoja no tiene muros trazados: el recorrido se trazó con un codo, sin ruteo por muros. Traza los muros y vuelve a trazar."
-        ruta = ruta_por_muros(punto, destino, red["nodos"], red["tramos"])
-        if ruta is None:
-            return None, f"No hay camino por los muros entre la salida y {origen}: el recorrido se trazó con un codo. Completa la red de muros de la hoja y vuelve a trazar."
-        return ruta, ""
+            propia = "Esta hoja no tiene muros trazados: el recorrido se trazó con un codo, sin ruteo por muros. Traza los muros y vuelve a trazar."
+        else:
+            ruta = ruta_por_muros(punto, destino, red["nodos"], red["tramos"])
+            if ruta is not None:
+                aviso = f"{causa_de_la_alineacion} El recorrido va por los muros de esta hoja." if causa_de_la_alineacion else ""
+                return RuteoDelRecorrido(ruta, "muros_de_la_hoja", aviso)
+            propia = f"No hay camino por los muros entre la salida y {origen}: el recorrido se trazó con un codo. Completa la red de muros de la hoja y vuelve a trazar."
+        if alin is None:
+            propia += " No hay alineación con otra hoja del nivel (se puede declarar una para rutear por los muros de la hoja de arquitectura)."
+        return RuteoDelRecorrido(None, "codo", f"{causa_de_la_alineacion} {propia}".strip())
 
     async def _retrazar_la_hoja_sin_commit(self, plano_id: UUID, servicio: str, *, autor_id: UUID) -> None:
         for s in await self._instalaciones.salidas_de_la_hoja(plano_id):
@@ -342,6 +397,14 @@ class AutotrazoDeInstalaciones:
         if g is None:
             return
         await g._retrazar_la_hoja_sin_commit(plano_id, servicio, autor_id=autor_id)
+        await self._resincronizar(plano_id)
+
+    async def retrazar_hoja(self, plano_id: UUID, *, autor_id: UUID) -> None:
+        """Rehace los recorridos automáticos de TODAS las salidas de la hoja, de los cuatro servicios (sin confirmar: lo hace quien llama). Los recorridos a mano no se tocan."""
+        for servicio in SERVICIOS:
+            g = self._de(servicio)
+            if g is not None:
+                await g._retrazar_la_hoja_sin_commit(plano_id, servicio, autor_id=autor_id)
         await self._resincronizar(plano_id)
 
     async def _resincronizar(self, plano_id: UUID) -> None:

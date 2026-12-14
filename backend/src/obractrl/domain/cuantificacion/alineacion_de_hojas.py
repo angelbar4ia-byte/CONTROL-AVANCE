@@ -35,6 +35,7 @@ from obractrl.domain.cuantificacion.ruteo_por_muros import (
 __all__ = [
     "DISTANCIA_MAXIMA_AL_MURO_M",
     "DISTANCIA_MINIMA_M",
+    "TEXTO_DE_INVALIDEZ",
     "TOLERANCIA_DE_ESCALA",
     "TOLERANCIA_DE_RESIDUO_M",
     "AjusteDeHojas",
@@ -44,6 +45,7 @@ __all__ = [
     "Semejanza",
     "ajustar",
     "evaluar",
+    "hoja_base_sugerida",
     "motivo_de_invalidez",
     "ruta_por_alineacion",
     "transformar_red",
@@ -202,6 +204,27 @@ def motivo_de_invalidez(
         return "escala_de_la_hoja_base"
     if not mismo_nivel:
         return "nivel"
+    return None
+
+
+TEXTO_DE_INVALIDEZ = {
+    "version_de_la_hoja": "cambió la versión de la hoja de instalaciones",
+    "version_de_la_hoja_base": "cambió la versión de la hoja base",
+    "escala_de_la_hoja": "cambió la escala de la hoja de instalaciones",
+    "escala_de_la_hoja_base": "cambió la escala de la hoja base",
+    "nivel": "las dos hojas ya no son del mismo nivel",
+}
+
+
+def hoja_base_sugerida(candidatas: Sequence[tuple[str, str]]) -> str | None:
+    """La hoja base que se propone entre las candidatas `(id, nombre)` (las demás hojas del mismo nivel y la misma obra): la de ARQUITECTURA, que se reconoce por su nombre (las hojas no
+    guardan disciplina). Si exactamente una se llama «arquitectura/arquitectónica…» es esa; si ninguna y solo hay una candidata, esa; si hay duda (varias de arquitectura, o varias sin
+    nombre que lo diga) no se propone ninguna y la persona elige. Es solo una sugerencia: la alineación siempre la confirma el usuario con su hoja base a la vista."""
+    arq = [i for i, nombre in candidatas if "arquitect" in nombre.casefold()]
+    if len(arq) == 1:
+        return arq[0]
+    if not arq and len(candidatas) == 1:
+        return candidatas[0][0]
     return None
 
 
