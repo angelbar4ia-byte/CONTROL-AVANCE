@@ -5,20 +5,24 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { DecisionDeLineaPeticion } from "./decisionDeLineaPeticion";
 import type { ResolverSolicitudPeticionCausa } from "./resolverSolicitudPeticionCausa";
 import type { ResolverSolicitudPeticionImpacto } from "./resolverSolicitudPeticionImpacto";
 import type { ResolverSolicitudPeticionOrdenCambio } from "./resolverSolicitudPeticionOrdenCambio";
 import type { ResolverSolicitudPeticionNota } from "./resolverSolicitudPeticionNota";
 
 export interface ResolverSolicitudPeticion {
+  /** La decisión de las líneas que `lineas` no nombra: `true` autoriza todo y `false` lo rechaza todo (el camino de S1). Con `lineas`, autoriza o rechaza cada una por su lado. */
   autorizada: boolean;
-  /** **Obligatoria al autorizar**: una de las nueve. */
+  /** Autorización parcial: la decisión de cada línea. Solo las autorizadas abren control de cambio; la solicitud queda `autorizada`, `rechazada` o `parcial` según lo que salga de sus líneas. */
+  lineas?: DecisionDeLineaPeticion[];
+  /** **Obligatoria si alguna línea se autoriza**: una de las nueve; cubre todas las autorizadas. */
   causa?: ResolverSolicitudPeticionCausa;
-  /** **Obligatorio al autorizar**: cuánto y a quién le mueve. */
+  /** **Obligatorio si alguna línea se autoriza**: cuánto y a quién le mueve. */
   impacto?: ResolverSolicitudPeticionImpacto;
-  /** **Obligatoria al autorizar**. */
+  /** **Obligatoria si alguna línea se autoriza**. */
   orden_cambio?: ResolverSolicitudPeticionOrdenCambio;
-  /** **Obligatoria al rechazar**: el rastro. */
+  /** **Obligatoria al rechazar** una línea que no trae su propia nota: el rastro. */
   nota?: ResolverSolicitudPeticionNota;
   /** Solo para las sustituciones de la solicitud (igual que en control de cambio). */
   descuenta_ejecutado?: boolean;

@@ -308,7 +308,18 @@ async def test_autorizar_calcula_el_total_sobre_el_techo_de_ese_momento_y_no_toc
 
     r = await control.post(
         f"/api/v1/solicitudes-cambio/{sid}/resolver",
-        json={"autorizada": True, "causa": "omision_de_proyecto", "impacto": "Lo paga la empresa", "orden_cambio": "OC-S2-1"},
+        json={
+            "autorizada": True,
+            "causa": "omision_de_proyecto",
+            "impacto": "Lo paga la empresa",
+            "orden_cambio": "OC-S2-1",
+            # Lo fuera de catálogo no trae precio: lo fija Control al autorizar la línea.
+            "lineas": [
+                {"linea_id": ln["id"], "autorizada": True, "precio_unitario": "275"}
+                for ln in lineas
+                if ln["tipo"] == "fuera_catalogo"
+            ],
+        },
     )
     assert r.status_code == 200, r.text
     assert r.json()["controles_abiertos"] == 3

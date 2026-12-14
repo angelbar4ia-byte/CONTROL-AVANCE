@@ -150,6 +150,7 @@ from obractrl.domain.expediente.reglas import ErrorDeExpediente
 from obractrl.domain.identidad.reglas import ErrorDeIdentidad
 from obractrl.domain.incidencias.reglas import ErrorDeIncidencia
 from obractrl.domain.materiales.reglas import ErrorDeMaterial
+from obractrl.domain.obras.control_cambio import ErrorDeControlDeCambio
 from obractrl.domain.obras.generacion import ErrorDeGeneracion
 from obractrl.domain.obras.precio_armado import ErrorDePrecioArmado
 from obractrl.domain.obras.reglas import ErrorDeObra, TransicionDeObraInvalida
@@ -616,6 +617,21 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             status=422,
             tipo="regla-de-captura",
             titulo="Captura de avance inválida",
+            detalle=str(exc),
+            campo=exc.campo,
+        )
+
+    @app.exception_handler(ErrorDeControlDeCambio)
+    async def _control_de_cambio(request: Request, exc: ErrorDeControlDeCambio) -> JSONResponse:
+        # 422 con el campo: una regla del control de cambio rota (un tipo sin lo que
+        # pide, una cantidad en cero, un rol que no solicita) es de quien lo pide,
+        # no un fallo del servidor. `/solicitudes-cambio` ya lo traduce en su router;
+        # esto cubre `/controles-cambio`, que antes respondía 500.
+        return _problema(
+            request,
+            status=422,
+            tipo="regla-de-control-de-cambio",
+            titulo="El control de cambio no cumple su regla",
             detalle=str(exc),
             campo=exc.campo,
         )

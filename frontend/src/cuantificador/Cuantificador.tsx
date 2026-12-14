@@ -98,7 +98,7 @@ import {
 import { queryClient } from '@/app/queryClient';
 import { useSesion } from '@/app/sesion';
 import { CambiarPrototipo } from '@/proyectos/CambiarPrototipo';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fmtFecha, fmtNum } from '@/lib/formato';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { SelectorObra } from '@/lib/SelectorObra';
@@ -444,6 +444,12 @@ interface PropsEspacio {
   readonly onPlanoCambiado?: (planoId: string) => void;
   /** Lo que va al inicio de la barra de filtros (el módulo pone aquí el selector de obra). */
   readonly cabecera?: ReactNode;
+  /**
+   * Las marcas de una solicitud de cambio a la vista, **solo lectura** (S2.5): Control de obra
+   * llega aquí desde su bandeja con «Ver en el plano». Con `lineaId` solo se ven las de esa línea.
+   * No son trazos ni se pueden editar; no cambian nada del proyecto.
+   */
+  readonly solicitudEnVista?: { readonly solicitudId: string; readonly lineaId?: string };
 }
 
 /**
@@ -464,6 +470,7 @@ export function EspacioDeTrazo({
   compacto = false,
   onPlanoCambiado,
   cabecera,
+  solicitudEnVista,
 }: PropsEspacio) {
   const { sesion } = useSesion();
   const puedeAnotar = sesion?.rol === 'residente' || sesion?.rol === 'supervisor';
@@ -663,6 +670,11 @@ export function EspacioDeTrazo({
   const marcasSolicitud = useMarcasDelPlanoApiV1PlanosPlanoIdMarcasDeSolicitudGet(planoElegido ?? '', undefined, {
     query: { enabled: modoSolicitud && !!planoElegido && !!borradorSolicitud.data },
   });
+  const marcasDeLaVista = useMarcasDelPlanoApiV1PlanosPlanoIdMarcasDeSolicitudGet(
+    planoElegido ?? '',
+    { solicitud_id: solicitudEnVista?.solicitudId },
+    { query: { enabled: !!solicitudEnVista && !!planoElegido } },
+  );
   const marcarEnSolicitud = useMarcarEnSolicitudApiV1PlanosPlanoIdMarcasDeSolicitudPost<ErrorApi>();
   function invalidarSolicitud() {
     void queryClient.invalidateQueries({ queryKey: getBorradorDeLaObraApiV1ObrasObraIdSolicitudBorradorGetQueryKey(obraId) });
@@ -914,10 +926,13 @@ export function EspacioDeTrazo({
     [features, elegidos, filtrando],
   );
   const geometriasVisibles = useMemo(() => featuresVisibles.map((f) => f.geometry), [featuresVisibles]);
-  const marcasDelPlanoSolicitud = useMemo(
-    () => (modoSolicitud && borradorSolicitud.data ? (marcasSolicitud.data ?? []) : []),
-    [modoSolicitud, borradorSolicitud.data, marcasSolicitud.data],
-  );
+  const marcasDelPlanoSolicitud = useMemo(() => {
+    // La vista de Control (solo lectura) manda sobre el borrador del residente.
+    if (solicitudEnVista) {
+      return (marcasDeLaVista.data ?? []).filter((m) => !solicitudEnVista.lineaId || m.linea_id === solicitudEnVista.lineaId);
+    }
+    return modoSolicitud && borradorSolicitud.data ? (marcasSolicitud.data ?? []) : [];
+  }, [solicitudEnVista, marcasDeLaVista.data, modoSolicitud, borradorSolicitud.data, marcasSolicitud.data]);
   const trazosVisibles = useMemo<TrazoVisible[]>(
     () =>
       featuresVisibles.map((f) => ({
@@ -3975,6 +3990,12 @@ export function EspacioDeTrazo({
                     Solo {elegidos.size} {elegidos.size === 1 ? 'concepto' : 'conceptos'}
                   </span>
                 )}
+                {solicitudEnVista && (
+                  <span className="badge badge--info" data-testid="banner-marcas-de-solicitud">
+                    Marcas de la solicitud de cambio (solo lectura): {marcasDelPlanoSolicitud.length} en este plano.{' '}
+                    <Link to="/solicitudes-cambio">Volver a la solicitud</Link>
+                  </span>
+                )}
               </div>
 
               <Visor
@@ -4829,6 +4850,11 @@ export default function Cuantificador() {
           }
           planoInicial={busqueda.get('plano') ?? undefined}
           actividadFocoId={busqueda.get('actividad') ?? undefined}
+          solicitudEnVista={
+            busqueda.get('solicitud')
+              ? { solicitudId: busqueda.get('solicitud')!, lineaId: busqueda.get('linea') ?? undefined }
+              : undefined
+          }
         />
       )}
       {avisoPrototipo && <div className="text-sm">{avisoPrototipo}</div>}

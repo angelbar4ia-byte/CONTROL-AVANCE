@@ -11,6 +11,10 @@ Lo que estas pruebas fijan:
     rechazar pide el motivo** (el rastro).
  5. **Una solicitud de tipos mezclados se parte por tipo**, en el orden en que
     se aplican: primero lo que da de alta, al final la sustitución.
+ 6. **Autorización parcial (S2.5):** Control decide cada línea; rechazar una pide
+    su nota; autorizar un trabajo fuera de catálogo pide el precio que fija
+    Control; el estatus de la solicitud sale de sus líneas (autorizada, rechazada
+    o parcial).
 
 Módulo puro: sin BD, sin reloj (§12.11).
 """
@@ -18,6 +22,7 @@ Módulo puro: sin BD, sin reloj (§12.11).
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import ClassVar
 
 import pytest
 
@@ -26,10 +31,16 @@ from obractrl.domain.obras.control_cambio import (
     TipoControlCambio,
 )
 from obractrl.domain.obras.solicitud_de_cambio import (
+    DecisionDeLinea,
+    EstatusSolicitudCambio,
     LineaDeSolicitud,
     SolicitudDeCambioDeObra,
     agrupar_por_tipo,
+    estatus_de_la_solicitud,
+    pide_precio_de_control,
+    validar_decisiones,
     validar_resolucion,
+    validar_resolucion_por_lineas,
 )
 from obractrl.domain.shared.diccionario import Rol
 
@@ -240,3 +251,122 @@ class TestAgruparPorTipo:
         assert [t for t, _ in agrupar_por_tipo([{"tipo": "extra_catalogo"}])] == [
             TipoControlCambio.EXTRA_CATALOGO
         ]
+
+
+def _fila(n: int, tipo: str, **extra: object) -> dict[str, object]:
+    return {"id": f"L{n}", "tipo": tipo, "descripcion": f"línea {n}", **extra}
+
+
+class TestAutorizacionParcial:
+    LINEAS: ClassVar[list[dict[str, object]]] = [
+        _fila(1, "extra_catalogo"),
+        _fila(2, "fuera_catalogo"),
+        _fila(3, "alta_catalogo", concepto_id=CONCEPTO),
+    ]
+
+    def test_sin_decisiones_toma_el_valor_por_defecto_como_en_s1(self) -> None:
+        todo = validar_decisiones(
+            [_fila(1, "extra_catalogo"), _fila(3, "alta_catalogo", concepto_id=CONCEPTO)],
+            por_defecto=True,
+        )
+        assert [d.autorizada for d in todo] == [True, True]
+        nada = validar_decisiones(self.LINEAS, por_defecto=False, nota_general="Ya estaba en el alcance")
+        assert [d.autorizada for d in nada] == [False, False, False]
+        assert {d.nota for d in nada} == {"Ya estaba en el alcance"}
+
+    def test_rechazar_una_linea_pide_su_nota(self) -> None:
+        with pytest.raises(ErrorDeControlDeCambio) as error:
+            validar_decisiones(
+                [_fila(1, "extra_catalogo")],
+                por_defecto=True,
+                decisiones=[DecisionDeLinea("L1", False, "  ")],
+            )
+        assert error.value.campo == "nota"
+
+    def test_rechazar_todo_sin_ninguna_nota_no_pasa(self) -> None:
+        with pytest.raises(ErrorDeControlDeCambio) as error:
+            validar_decisiones(self.LINEAS, por_defecto=False)
+        assert error.value.campo == "nota"
+
+    def test_autorizar_lo_fuera_de_catalogo_pide_el_precio_de_control(self) -> None:
+        with pytest.raises(ErrorDeControlDeCambio) as error:
+            validar_decisiones(self.LINEAS, por_defecto=True)
+        assert error.value.campo == "precio_unitario"
+        with pytest.raises(ErrorDeControlDeCambio):
+            validar_decisiones(
+                self.LINEAS,
+                por_defecto=True,
+                decisiones=[DecisionDeLinea("L2", True, None, Decimal("0"))],
+            )
+        decididas = validar_decisiones(
+            self.LINEAS,
+            por_defecto=True,
+            decisiones=[DecisionDeLinea("L2", True, None, Decimal("350.50"))],
+        )
+        assert decididas[1].precio_unitario == Decimal("350.50")
+
+    def test_una_partida_del_catalogo_no_pide_precio_pero_lo_admite(self) -> None:
+        assert not pide_precio_de_control(_fila(3, "alta_catalogo", concepto_id=CONCEPTO))
+        assert not pide_precio_de_control(_fila(1, "extra_catalogo"))
+        assert pide_precio_de_control(_fila(2, "fuera_catalogo"))
+        # Una sustitución con concepto del catálogo ya trae su precio; sin concepto, no.
+        assert not pide_precio_de_control(_fila(4, "sustitucion", concepto_id=CONCEPTO))
+        assert pide_precio_de_control(_fila(5, "sustitucion", concepto_id=None))
+        with pytest.raises(ErrorDeControlDeCambio):
+            validar_decisiones(
+                [_fila(3, "alta_catalogo", concepto_id=CONCEPTO)],
+                por_defecto=True,
+                decisiones=[DecisionDeLinea("L3", True, None, Decimal("-1"))],
+            )
+
+    def test_una_linea_ajena_o_repetida_no_pasa(self) -> None:
+        with pytest.raises(ErrorDeControlDeCambio) as ajena:
+            validar_decisiones(self.LINEAS, por_defecto=True, decisiones=[DecisionDeLinea("X", False, "n")])
+        assert ajena.value.campo == "lineas"
+        with pytest.raises(ErrorDeControlDeCambio) as repetida:
+            validar_decisiones(
+                self.LINEAS,
+                por_defecto=True,
+                decisiones=[DecisionDeLinea("L1", False, "a"), DecisionDeLinea("L1", True)],
+            )
+        assert repetida.value.campo == "lineas"
+
+    def test_el_estatus_sale_de_las_lineas(self) -> None:
+        def d(*valores: bool) -> list[DecisionDeLinea]:
+            return [DecisionDeLinea(f"L{i}", v, None if v else "no") for i, v in enumerate(valores)]
+
+        assert estatus_de_la_solicitud(d(True, True)) is EstatusSolicitudCambio.AUTORIZADA
+        assert estatus_de_la_solicitud(d(False, False)) is EstatusSolicitudCambio.RECHAZADA
+        assert estatus_de_la_solicitud(d(True, False, True)) is EstatusSolicitudCambio.PARCIAL
+        with pytest.raises(ErrorDeControlDeCambio):
+            estatus_de_la_solicitud([])
+
+    def test_el_encabezado_pide_causa_impacto_y_orden_si_algo_se_autoriza(self) -> None:
+        with pytest.raises(ErrorDeControlDeCambio) as error:
+            validar_resolucion_por_lineas(
+                rol=Rol.CONTROL_OBRA, hay_autorizadas=True,
+                causa=None, impacto="x", orden_cambio="OC", nota=None,
+            )
+        assert error.value.campo == "causa"
+        ok = validar_resolucion_por_lineas(
+            rol=Rol.CONTROL_OBRA, hay_autorizadas=True,
+            causa="mejora_de_proyecto", impacto="x", orden_cambio="OC-1", nota=None,
+        )
+        assert ok.autorizada and ok.orden_cambio == "OC-1"
+
+    def test_si_nada_se_autoriza_no_hace_falta_causa_ni_orden(self) -> None:
+        ok = validar_resolucion_por_lineas(
+            rol=Rol.SUPER_INTENDENTE, hay_autorizadas=False,
+            causa=None, impacto=None, orden_cambio=None, nota=None,
+        )
+        assert not ok.autorizada
+
+    def test_solo_control_y_super_intendente_resuelven(self) -> None:
+        for rol in (Rol.RESIDENTE, Rol.SUPERVISOR):
+            for hay in (True, False):
+                with pytest.raises(ErrorDeControlDeCambio) as error:
+                    validar_resolucion_por_lineas(
+                        rol=rol, hay_autorizadas=hay,
+                        causa="mejora_de_proyecto", impacto="x", orden_cambio="OC", nota="n",
+                    )
+                assert error.value.campo == "rol"

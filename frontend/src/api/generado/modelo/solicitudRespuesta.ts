@@ -38,4 +38,8 @@ export interface SolicitudRespuesta {
    */
   importe?: string;
   renglones?: number;
+  /** Líneas que Control autorizó. */
+  renglones_autorizados?: number;
+  /** Líneas que Control rechazó. */
+  renglones_rechazados?: number;
 }

@@ -7,6 +7,6 @@
  */
 
 /**
- * **Obligatorio al autorizar**: cuánto y a quién le mueve.
+ * **Obligatorio si alguna línea se autoriza**: cuánto y a quién le mueve.
  */
 export type ResolverSolicitudPeticionImpacto = string | null;

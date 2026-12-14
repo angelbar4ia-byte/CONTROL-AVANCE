@@ -7,6 +7,10 @@
  */
 
 export interface EfectoDeSolicitudRespuesta {
+  /** `autorizada`, `rechazada` o `parcial`: sale de las líneas. */
+  estatus?: string;
+  lineas_autorizadas?: number;
+  lineas_rechazadas?: number;
   controles_abiertos: number;
   actividades_afectadas: number;
   actividades_creadas: number;

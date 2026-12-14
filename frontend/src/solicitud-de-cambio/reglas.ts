@@ -16,6 +16,7 @@ const TONO_ESTATUS: Record<string, TonoBadge> = {
   solicitada: 'warn',
   autorizada: 'ok',
   rechazada: 'danger',
+  parcial: 'info',
 };
 
 export function tonoEstatusSolicitud(estatus: string): TonoBadge {
@@ -26,6 +27,7 @@ const ETIQUETA_ESTATUS: Record<string, string> = {
   solicitada: 'Por resolver',
   autorizada: 'Autorizada',
   rechazada: 'Rechazada',
+  parcial: 'Parcial',
 };
 
 export function etiquetaEstatusSolicitud(estatus: string): string {
@@ -158,4 +160,90 @@ export function autorizacionCompleta(datos: {
   readonly orden: string;
 }): boolean {
   return datos.causa !== '' && datos.impacto.trim() !== '' && datos.orden.trim() !== '';
+}
+
+
+// ---------------------------------------------------------------------------
+// Autorización parcial (S2.5): Control decide cada línea
+// ---------------------------------------------------------------------------
+
+const TONO_ESTATUS_DE_LINEA: Record<string, TonoBadge> = {
+  pendiente: 'warn',
+  autorizada: 'ok',
+  rechazada: 'danger',
+};
+
+export function tonoEstatusDeLinea(estatus: string): TonoBadge {
+  return TONO_ESTATUS_DE_LINEA[estatus] ?? 'outline';
+}
+
+const ETIQUETA_ESTATUS_DE_LINEA: Record<string, string> = {
+  pendiente: 'Por resolver',
+  autorizada: 'Autorizada',
+  rechazada: 'Rechazada',
+};
+
+export function etiquetaEstatusDeLinea(estatus: string): string {
+  return ETIQUETA_ESTATUS_DE_LINEA[estatus] ?? estatus;
+}
+
+/** Lo que Control teclea de una línea al resolver. */
+export interface DecisionForm {
+  readonly autorizada: boolean;
+  readonly nota: string;
+  readonly precio: string;
+}
+
+export const DECISION_INICIAL: DecisionForm = { autorizada: true, nota: '', precio: '' };
+
+/** Lo mínimo de una línea que la regla del precio necesita (el servidor decide igual). */
+export interface LineaConPrecio {
+  readonly tipo: string;
+  readonly concepto_id?: string | null;
+}
+
+/**
+ * ¿Control debe fijar el precio de esta línea al autorizarla? Lo fuera de catálogo no tiene
+ * precio de catálogo (ni concepto ni APU), y una sustitución sin concepto tampoco. El
+ * estimado del residente es solo referencia.
+ */
+export function pideElPrecio(linea: LineaConPrecio): boolean {
+  return linea.tipo === 'fuera_catalogo' || (linea.tipo === 'sustitucion' && !linea.concepto_id);
+}
+
+/** ¿La decisión de esta línea ya se puede enviar? Rechazar pide el motivo; autorizar lo fuera de catálogo, el precio. */
+export function decisionCompleta(linea: LineaConPrecio, d: DecisionForm): boolean {
+  if (!d.autorizada) return d.nota.trim() !== '';
+  const precio = Number(d.precio);
+  if (pideElPrecio(linea)) return d.precio.trim() !== '' && Number.isFinite(precio) && precio > 0;
+  return d.precio.trim() === '' || (Number.isFinite(precio) && precio >= 0);
+}
+
+/** El estatus que va a quedar la solicitud, para decírselo a Control antes de confirmar. */
+export function estatusResultante(decisiones: readonly DecisionForm[]): 'autorizada' | 'rechazada' | 'parcial' {
+  const autorizadas = decisiones.filter((d) => d.autorizada).length;
+  if (autorizadas === decisiones.length) return 'autorizada';
+  return autorizadas === 0 ? 'rechazada' : 'parcial';
+}
+
+/** El cuerpo de `lineas` que espera el servidor: una decisión por línea. */
+export function cuerpoDeDecisiones(
+  lineas: readonly (LineaConPrecio & { readonly id: string })[],
+  decisiones: Readonly<Record<string, DecisionForm>>,
+) {
+  return lineas.map((linea) => {
+    const d = decisiones[linea.id] ?? DECISION_INICIAL;
+    return {
+      linea_id: linea.id,
+      autorizada: d.autorizada,
+      nota: d.autorizada || d.nota.trim() === '' ? null : d.nota.trim(),
+      precio_unitario: d.autorizada && d.precio.trim() !== '' ? d.precio.trim() : null,
+    };
+  });
+}
+
+/** Abre el Cuantificador en el plano de la línea, con las marcas de la solicitud a la vista (solo lectura). */
+export function direccionDelPlano(obraId: string, planoId: string, solicitudId: string, lineaId: string): string {
+  const q = new URLSearchParams({ obra: obraId, plano: planoId, solicitud: solicitudId, linea: lineaId });
+  return `/cuantificador?${q.toString()}`;
 }

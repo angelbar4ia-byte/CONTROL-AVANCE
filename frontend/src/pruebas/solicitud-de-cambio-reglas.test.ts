@@ -9,6 +9,10 @@
  *     de catálogo se pide con descripción y unidad: no se inventan claves.
  *  3. **Autorizar pide causa, impacto y orden de cambio.**
  *  4. Las nueve causas están todas, con su etiqueta en español.
+ *  5. **Autorización parcial (S2.5):** Control decide cada línea; rechazar pide su
+ *     motivo y autorizar lo fuera de catálogo pide el precio que fija Control; el
+ *     estatus de la solicitud sale de las líneas; «Ver en el plano» lleva a la
+ *     solicitud y a la línea.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -16,16 +20,25 @@ import { describe, expect, it } from 'vitest';
 import {
   autorizacionCompleta,
   CAUSAS,
+  cuerpoDeDecisiones,
+  DECISION_INICIAL,
+  decisionCompleta,
+  direccionDelPlano,
+  estatusResultante,
   etiquetaCausa,
+  etiquetaEstatusDeLinea,
   etiquetaEstatusSolicitud,
   etiquetaTipoDeLinea,
   lineaCompleta,
   lineaParaEnviar,
   lineaVacia,
+  pideElPrecio,
   puedeResolverSolicitud,
   puedeSolicitar,
   solicitudCompleta,
+  tonoEstatusDeLinea,
   tonoEstatusSolicitud,
+  type DecisionForm,
   type FormularioLinea,
 } from '@/solicitud-de-cambio/reglas';
 
@@ -144,5 +157,69 @@ describe('las etiquetas', () => {
   it('los cuatro tipos de renglón se leen en español', () => {
     expect(etiquetaTipoDeLinea('fuera_catalogo')).toBe('Trabajo fuera de catálogo');
     expect(etiquetaTipoDeLinea('extra_catalogo')).toBe('Más cantidad de algo que ya está');
+  });
+});
+
+
+describe('autorización parcial: Control decide cada línea', () => {
+  const fuera = { id: 'l1', tipo: 'fuera_catalogo', concepto_id: null };
+  const extra = { id: 'l2', tipo: 'extra_catalogo', concepto_id: null };
+  const alta = { id: 'l3', tipo: 'alta_catalogo', concepto_id: 'c1' };
+  const decide = (cambios: Partial<DecisionForm>): DecisionForm => ({ ...DECISION_INICIAL, ...cambios });
+
+  it('el precio lo fija Control en lo fuera de catálogo y en una sustitución sin concepto', () => {
+    expect(pideElPrecio(fuera)).toBe(true);
+    expect(pideElPrecio({ tipo: 'sustitucion', concepto_id: null })).toBe(true);
+    expect(pideElPrecio({ tipo: 'sustitucion', concepto_id: 'c1' })).toBe(false);
+    expect(pideElPrecio(extra)).toBe(false);
+    expect(pideElPrecio(alta)).toBe(false);
+  });
+
+  it('autorizar lo fuera de catálogo sin precio, o con precio en cero, no se envía', () => {
+    expect(decisionCompleta(fuera, decide({}))).toBe(false);
+    expect(decisionCompleta(fuera, decide({ precio: '0' }))).toBe(false);
+    expect(decisionCompleta(fuera, decide({ precio: '410.50' }))).toBe(true);
+    // Lo del catálogo ya trae su precio: el de Control es opcional, pero no negativo.
+    expect(decisionCompleta(extra, decide({}))).toBe(true);
+    expect(decisionCompleta(alta, decide({ precio: '-3' }))).toBe(false);
+  });
+
+  it('rechazar una línea pide su motivo', () => {
+    expect(decisionCompleta(extra, decide({ autorizada: false }))).toBe(false);
+    expect(decisionCompleta(extra, decide({ autorizada: false, nota: '  ' }))).toBe(false);
+    expect(decisionCompleta(extra, decide({ autorizada: false, nota: 'Ya estaba en el contrato' }))).toBe(true);
+  });
+
+  it('el estatus de la solicitud sale de las líneas', () => {
+    expect(estatusResultante([decide({}), decide({})])).toBe('autorizada');
+    expect(estatusResultante([decide({ autorizada: false }), decide({ autorizada: false })])).toBe('rechazada');
+    expect(estatusResultante([decide({}), decide({ autorizada: false })])).toBe('parcial');
+  });
+
+  it('el cuerpo trae una decisión por línea: motivo solo al rechazar, precio solo al autorizar', () => {
+    const cuerpo = cuerpoDeDecisiones([fuera, extra], {
+      l1: decide({ precio: ' 410.50 ' }),
+      l2: decide({ autorizada: false, nota: ' No procede ', precio: '99' }),
+    });
+    expect(cuerpo).toEqual([
+      { linea_id: 'l1', autorizada: true, nota: null, precio_unitario: '410.50' },
+      { linea_id: 'l2', autorizada: false, nota: 'No procede', precio_unitario: null },
+    ]);
+    // Sin tocar nada, todo se autoriza (lo de S1).
+    expect(cuerpoDeDecisiones([extra], {})).toEqual([
+      { linea_id: 'l2', autorizada: true, nota: null, precio_unitario: null },
+    ]);
+  });
+
+  it('el estatus parcial y el de cada línea tienen su etiqueta y su tono', () => {
+    expect(etiquetaEstatusSolicitud('parcial')).toBe('Parcial');
+    expect(tonoEstatusSolicitud('parcial')).toBe('info');
+    expect(etiquetaEstatusDeLinea('rechazada')).toBe('Rechazada');
+    expect(tonoEstatusDeLinea('autorizada')).toBe('ok');
+    expect(tonoEstatusDeLinea('rechazada')).toBe('danger');
+  });
+
+  it('«Ver en el plano» abre el Cuantificador en la obra, el plano, la solicitud y la línea', () => {
+    expect(direccionDelPlano('o1', 'p1', 's1', 'l1')).toBe('/cuantificador?obra=o1&plano=p1&solicitud=s1&linea=l1');
   });
 });

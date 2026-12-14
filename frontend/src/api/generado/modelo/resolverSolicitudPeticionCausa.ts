@@ -8,6 +8,6 @@
 import type { CausaRaiz } from "./causaRaiz";
 
 /**
- * **Obligatoria al autorizar**: una de las nueve.
+ * **Obligatoria si alguna línea se autoriza**: una de las nueve; cubre todas las autorizadas.
  */
 export type ResolverSolicitudPeticionCausa = CausaRaiz | null;

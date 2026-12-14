@@ -9,6 +9,8 @@
 --   5. Se valida: autorizar pide causa, impacto y orden de cambio; rechazar pide la nota; la causa es una de las nueve;
 --      cada tipo de línea pide lo suyo (más cantidad: actividad; catálogo: concepto; fuera de catálogo: descripción; sustitución: a quién);
 --      cantidad positiva y justificación no vacía.
+--   5b. Autorización parcial por línea (0202): una solicitud parcial lleva causa, impacto y orden; rechazar una línea pide su nota;
+--      lo fuera de catálogo no se autoriza sin el precio de Control; una línea resuelta lleva fecha.
 --   6. Borrar el encabezado se lleva sus líneas; borrar la solicitud no borra su control de cambio (queda sin vínculo).
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_solicitud_cambio.sql
 -- ============================================================
@@ -123,6 +125,30 @@ do $$ begin
   update solicitud_cambio set estatus = 'rechazada' where id = 'a8000000-0000-0000-0000-000000000001';
   raise exception 'FALLA [rechazada sin nota]';
 exception when check_violation then raise notice 'OK  [rechazar pide la nota]'; end $$;
+-- 5b · Autorización parcial por línea (migración 0202)
+do $$ begin
+  update solicitud_cambio set estatus = 'parcial' where id = 'a8000000-0000-0000-0000-000000000001';
+  raise exception 'FALLA [parcial sin causa, impacto ni orden]';
+exception when check_violation then raise notice 'OK  [una solicitud parcial también pide causa, impacto y orden de cambio]'; end $$;
+do $$ begin
+  update solicitud_cambio_linea set estatus = 'rechazada', resuelto_en = now()
+   where solicitud_cambio_id = 'a8000000-0000-0000-0000-000000000001' and tipo = 'extra_catalogo';
+  raise exception 'FALLA [línea rechazada sin nota]';
+exception when check_violation then raise notice 'OK  [rechazar una línea pide su nota]'; end $$;
+do $$ begin
+  update solicitud_cambio_linea set estatus = 'autorizada', resuelto_en = now()
+   where solicitud_cambio_id = 'a8000000-0000-0000-0000-000000000001' and tipo = 'fuera_catalogo';
+  raise exception 'FALLA [fuera de catálogo autorizado sin el precio de Control]';
+exception when check_violation then raise notice 'OK  [lo fuera de catálogo no se autoriza sin el precio de Control]'; end $$;
+do $$ begin
+  update solicitud_cambio_linea set estatus = 'autorizada'
+   where solicitud_cambio_id = 'a8000000-0000-0000-0000-000000000001' and tipo = 'extra_catalogo';
+  raise exception 'FALLA [línea resuelta sin fecha]';
+exception when check_violation then raise notice 'OK  [una línea resuelta lleva su fecha]'; end $$;
+do $$ begin
+  update solicitud_cambio_linea set estatus = 'quizá' where solicitud_cambio_id = 'a8000000-0000-0000-0000-000000000001';
+  raise exception 'FALLA [estatus de línea inventado]';
+exception when check_violation then raise notice 'OK  [el estatus de la línea es uno de tres]'; end $$;
 do $$ begin
   update solicitud_cambio set causa = 'porque_si' where id = 'a8000000-0000-0000-0000-000000000001';
   raise exception 'FALLA [causa inventada]';
