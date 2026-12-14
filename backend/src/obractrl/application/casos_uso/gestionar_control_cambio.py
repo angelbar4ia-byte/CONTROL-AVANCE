@@ -123,6 +123,22 @@ class ResolverControlDeCambio:
         self._uow = uow
 
     async def ejecutar(self, cmd: ComandoResolverCambio) -> dict[str, int]:
+        async with self._uow:
+            efecto = await self.resolver_en_transaccion(cmd)
+            await self._uow.commit()
+        return efecto
+
+    async def resolver_en_transaccion(
+        self, cmd: ComandoResolverCambio
+    ) -> dict[str, int]:
+        """Resuelve **sin abrir ni cerrar la transacción**: la pone quien llama.
+
+        Existe para que otro caso de uso —la solicitud de cambio, que envuelve
+        varios controles— resuelva todos en la misma transacción: si el segundo
+        falla, el primero no queda aplicado. `ejecutar` es esto mismo dentro de
+        su propia unidad de trabajo, así que el camino de `/controles-cambio`
+        no cambia.
+        """
         if not puede_autorizar(cmd.rol):
             raise ErrorDeControlDeCambio(
                 f"Un {cmd.rol.value} no resuelve controles de cambio; lo hacen "
@@ -145,27 +161,22 @@ class ResolverControlDeCambio:
 
         lineas = await self._controles.lineas_de(cmd.control_id)
 
-        async with self._uow:
-            resuelto = await self._controles.resolver(
-                cmd.control_id,
-                autorizado=cmd.autorizado,
-                usuario_id=cmd.usuario_id,
-                orden_cambio=cmd.orden_cambio,
-                nota=cmd.nota,
-                descuenta_ejecutado=cmd.descuenta_ejecutado,
+        resuelto = await self._controles.resolver(
+            cmd.control_id,
+            autorizado=cmd.autorizado,
+            usuario_id=cmd.usuario_id,
+            orden_cambio=cmd.orden_cambio,
+            nota=cmd.nota,
+            descuenta_ejecutado=cmd.descuenta_ejecutado,
+        )
+        if not resuelto:
+            raise ControlDeCambioNoResoluble(
+                f"El control de cambio {cmd.control_id} ya estaba resuelto."
             )
-            if not resuelto:
-                raise ControlDeCambioNoResoluble(
-                    f"El control de cambio {cmd.control_id} ya estaba resuelto."
-                )
 
-            efecto = (
-                await self._aplicar(control, lineas, cmd)
-                if cmd.autorizado
-                else {"actividades_afectadas": 0, "actividades_creadas": 0}
-            )
-            await self._uow.commit()
-        return efecto
+        if cmd.autorizado:
+            return await self._aplicar(control, lineas, cmd)
+        return {"actividades_afectadas": 0, "actividades_creadas": 0}
 
     async def _aplicar(
         self, control: dict, lineas: list[dict], cmd: ComandoResolverCambio

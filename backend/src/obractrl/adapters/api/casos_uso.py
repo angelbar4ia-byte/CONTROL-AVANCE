@@ -146,6 +146,7 @@ from obractrl.adapters.repos.red_de_muros_sql import RepositorioRedDeMurosSQL
 from obractrl.adapters.repos.relleno_de_zona_sql import RepositorioRellenosDeZonaSQL
 from obractrl.adapters.repos.reprogramaciones_sql import RepositorioReprogramacionesSQL
 from obractrl.adapters.repos.revisiones_sql import RepositorioRevisionesSQL
+from obractrl.adapters.repos.solicitud_cambio_sql import RepositorioSolicitudCambioSQL
 from obractrl.adapters.repos.tipos_de_espacio_sql import RepositorioTiposDeEspacioSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
@@ -426,6 +427,10 @@ from obractrl.application.casos_uso.gestionar_reprogramacion import (
     RechazarReprogramacion,
     RevisarReprogramacion,
     ValidarReprogramacion,
+)
+from obractrl.application.casos_uso.gestionar_solicitud_de_cambio import (
+    ResolverSolicitudDeCambio,
+    SolicitarCambioDeObra,
 )
 from obractrl.application.casos_uso.gestionar_usuarios import (
     ActualizarUsuario,
@@ -2442,6 +2447,26 @@ def obtener_resolver_control_de_cambio(sesion: SesionRLS) -> ResolverControlDeCa
     )
 
 
+def obtener_solicitar_cambio_de_obra(sesion: SesionRLS) -> SolicitarCambioDeObra:
+    return SolicitarCambioDeObra(
+        solicitudes=RepositorioSolicitudCambioSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_resolver_solicitud_de_cambio(
+    sesion: SesionRLS,
+) -> ResolverSolicitudDeCambio:
+    return ResolverSolicitudDeCambio(
+        solicitudes=RepositorioSolicitudCambioSQL(sesion),
+        controles=RepositorioControlCambioSQL(sesion),
+        # Autorizar abre un control de cambio por tipo y los resuelve con el
+        # caso de uso de siempre, en la misma transacción.
+        resolver_control=obtener_resolver_control_de_cambio(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_asignar_frente_de_obra(sesion: SesionRLS) -> AsignarFrenteDeObra:
     return AsignarFrenteDeObra(
         planeacion=RepositorioPlaneacionSQL(sesion),
@@ -2457,6 +2482,12 @@ SolicitarControlDeCambioDep = Annotated[
 ]
 ResolverControlDeCambioDep = Annotated[
     ResolverControlDeCambio, Depends(obtener_resolver_control_de_cambio)
+]
+SolicitarCambioDeObraDep = Annotated[
+    SolicitarCambioDeObra, Depends(obtener_solicitar_cambio_de_obra)
+]
+ResolverSolicitudDeCambioDep = Annotated[
+    ResolverSolicitudDeCambio, Depends(obtener_resolver_solicitud_de_cambio)
 ]
 AsignarFrenteDeObraDep = Annotated[
     AsignarFrenteDeObra, Depends(obtener_asignar_frente_de_obra)
