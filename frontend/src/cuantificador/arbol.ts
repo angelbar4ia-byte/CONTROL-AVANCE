@@ -14,6 +14,12 @@ export interface HojaDelArbol {
   readonly etiqueta: string;
   /** Clave y descripción corta, para mostrar en una fila; la completa va en `etiqueta` (búsqueda y ayuda). */
   readonly corta: string;
+  /** Las columnas de la tabla del catálogo guía: clave, descripción corta y unidad del concepto (la clave es la provisional mientras el concepto está en solicitud). */
+  readonly clave: string;
+  readonly descripcionCorta: string;
+  readonly unidad: string;
+  /** Cómo va la solicitud de concepto nuevo con cuya clave provisional se mide la partida; `null` si el concepto es del catálogo. */
+  readonly solicitud: 'pendiente' | 'autorizada' | 'rechazada' | null;
   readonly base: string;
   readonly medida: string | null;
   readonly diferencia: string | null;
@@ -84,6 +90,10 @@ export function arbolDeCuantificacion(
       corta:
         [a.concepto_clave, a.concepto_descripcion_corta?.trim() || descripcionCorta(a.descripcion)].filter(Boolean).join(' · ') ||
         'Actividad',
+      clave: a.concepto_clave ?? '',
+      descripcionCorta: a.concepto_descripcion_corta?.trim() || descripcionCorta(a.descripcion),
+      unidad: a.unidad ?? '',
+      solicitud: a.solicitud_de_concepto_estado === 'pendiente' || a.solicitud_de_concepto_estado === 'rechazada' ? a.solicitud_de_concepto_estado : null,
       base: a.cant_base,
       medida: nodo ? nodo.cantidad_medida : null,
       diferencia: nodo ? (nodo.diferencia ?? null) : null,

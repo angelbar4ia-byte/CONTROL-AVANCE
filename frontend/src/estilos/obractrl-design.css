@@ -2678,12 +2678,18 @@ a { color: inherit; text-decoration: none; }
 .arbol__casilla { margin: 0 2px; accent-color: var(--c-accent); }
 .arbol__texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .arbol__cuenta { font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 400; color: var(--c-text-mute); }
-.arbol__fila--hoja { flex-wrap: wrap; padding-top: 2px; padding-bottom: 2px; }
-.arbol__fila--hoja .arbol__texto { flex: 1 1 calc(100% - 52px); }
-.arbol__meta { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; padding-left: 40px; min-width: 0; }
-.arbol__meta .arbol__cuenta { margin-left: auto; }
-.arbol__matrices { padding: 0 4px; height: 20px; }
-.arbol__matrices-cuerpo { padding: 2px 4px 6px 36px; }
+.arbol__encabezado, .arbol__fila--hoja {
+  display: grid; grid-template-columns: 16px 18px minmax(56px, 92px) minmax(0, 1fr) 36px minmax(54px, auto); align-items: center; column-gap: 4px;
+}
+.arbol__encabezado { padding: 2px 8px 2px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--c-text-mute); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--c-line); margin: 0 4px 2px; }
+.arbol__fila--hoja { cursor: pointer; user-select: none; }
+.arbol__clave { display: flex; align-items: center; gap: 4px; min-width: 0; font-family: var(--f-mono); font-size: var(--fs-xs); }
+.arbol__clave-texto { overflow: hidden; text-overflow: ellipsis; }
+.arbol__activar { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.arbol__unidad { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--c-text-mute); }
+.arbol__cantidad { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-family: var(--f-mono); font-size: var(--fs-xs); text-align: right; }
+.arbol__fila--hoja .arbol__matrices { display: none; }
+.arbol__matrices-cuerpo { padding: 2px 4px 6px 20px; }
 
 /* Calcular volumen. */
 .volumen {
