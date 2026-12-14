@@ -35,6 +35,9 @@ from obractrl.adapters.repos.acabados_de_espacio_sql import (
 )
 from obractrl.adapters.repos.aceptacion_sql import RepositorioAceptacionSQL
 from obractrl.adapters.repos.actividades_sql import RepositorioActividadesSQL
+from obractrl.adapters.repos.alineacion_de_hojas_sql import (
+    RepositorioAlineacionDeHojasSQL,
+)
 from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
 from obractrl.adapters.repos.arbol_sql import RepositorioArbolSQL
 from obractrl.adapters.repos.asignaciones_sql import RepositorioAsignacionesSQL
@@ -166,6 +169,9 @@ from obractrl.application.casos_uso.aceptacion_de_partes import (
     AceptacionDeLasPartes,
     ConsultarAceptacionesDePartes,
     ConsultarDiferenciasDePartes,
+)
+from obractrl.application.casos_uso.alineacion_de_hojas import (
+    GestionarAlineacionDeHojas,
 )
 from obractrl.application.casos_uso.aplicar_carga import (
     AplicadorAlmacen,
@@ -645,6 +651,7 @@ __all__ = [
     "GenerarEstimacionDep",
     "GenerarObraDesdePrototipoDep",
     "GestionarAcabadosDeEspacioDep",
+    "GestionarAlineacionDeHojasDep",
     "GestionarCancelesDeBanoDep",
     "GestionarCastillosDeLaRedDep",
     "GestionarCimentacionDeRedDep",
@@ -1594,6 +1601,10 @@ def obtener_autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalac
     return _autotrazo_de_instalaciones(sesion)
 
 
+def obtener_gestionar_alineacion_de_hojas(sesion: SesionRLS) -> GestionarAlineacionDeHojas:
+    return GestionarAlineacionDeHojas(alineaciones=RepositorioAlineacionDeHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), autotrazo=_autotrazo_de_instalaciones(sesion))
+
+
 def obtener_gestionar_origenes_de_instalacion(sesion: SesionRLS) -> GestionarOrigenesDeInstalacion:
     return GestionarOrigenesDeInstalacion(origenes=RepositorioOrigenesDeInstalacionSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), autotrazo=_autotrazo_de_instalaciones(sesion))
 
@@ -2100,6 +2111,7 @@ GestionarPropuestasDeInstalacionElectricaDep = Annotated[
 ]
 GestionarInstalacionesDeGasDep = Annotated[GestionarInstalacionesDeGas, Depends(obtener_gestionar_instalaciones_de_gas)]
 AutotrazoDeInstalacionesDep = Annotated[AutotrazoDeInstalaciones, Depends(obtener_autotrazo_de_instalaciones)]
+GestionarAlineacionDeHojasDep = Annotated[GestionarAlineacionDeHojas, Depends(obtener_gestionar_alineacion_de_hojas)]
 GestionarOrigenesDeInstalacionDep = Annotated[GestionarOrigenesDeInstalacion, Depends(obtener_gestionar_origenes_de_instalacion)]
 GestionarPropuestasDeInstalacionDeGasDep = Annotated[
     GestionarPropuestasDeInstalacionDeGas, Depends(obtener_gestionar_propuestas_de_instalacion_de_gas)

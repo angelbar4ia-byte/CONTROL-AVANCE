@@ -7,6 +7,6 @@
  */
 
 /**
- * Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja).
+ * Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja) o por qué el recorrido NO se ruteó como se esperaba (alineación invalidada, sin muros, sin camino…).
  */
 export type AutotrazoDeLaSalidaAviso = string | null;

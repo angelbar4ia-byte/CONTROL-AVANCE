@@ -6,10 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AutotrazoDeLaSalidaAviso } from "./autotrazoDeLaSalidaAviso";
+import type { AutotrazoDeLaSalidaRuteo } from "./autotrazoDeLaSalidaRuteo";
+import type { AutotrazoDeLaSalidaHojaBaseId } from "./autotrazoDeLaSalidaHojaBaseId";
 
 export interface AutotrazoDeLaSalida {
   /** Los recorridos que la salida trae (ya trazados): ducto y cableado en la eléctrica; uno en las demás. */
   recorridos: string[];
-  /** Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja). */
+  /** Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja) o por qué el recorrido NO se ruteó como se esperaba (alineación invalidada, sin muros, sin camino…). */
   aviso?: AutotrazoDeLaSalidaAviso;
+  /** De dónde sale la línea de lo que se trazó ahora: `alineacion` (muros de la hoja base alineada y confirmada), `muros_de_la_hoja` (los de la propia hoja de la salida) o `codo` (sin camino por muros; el `aviso` dice la causa). `null` si no se trazó nada (a mano, sin origen o sin largo). */
+  ruteo?: AutotrazoDeLaSalidaRuteo;
+  /** La hoja base de cuyos muros salió la línea, solo con `ruteo = alineacion`. */
+  hoja_base_id?: AutotrazoDeLaSalidaHojaBaseId;
 }

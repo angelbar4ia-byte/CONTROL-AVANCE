@@ -20419,6 +20419,152 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/alineacion": {
+      "get": {
+        "tags": [
+          "alineacion-de-hojas"
+        ],
+        "summary": "La alineación de una hoja de instalaciones con su hoja base, si tiene, y las hojas con que se podría alinear",
+        "operationId": "alineacion_de_la_hoja_api_v1_planos__plano_id__alineacion_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlineacionDeLaHoja"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja (o la hoja base) no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "alineacion-de-hojas"
+        ],
+        "summary": "Calcular (o confirmar con `confirmar = true`) la alineación de la hoja con su hoja base a partir de dos pares de puntos homólogos (solo Control de obra)",
+        "description": "Sin `confirmar` no se guarda nada: devuelve el ajuste, su error y si es aceptable. Al confirmar, los recorridos automáticos de la hoja se rehacen por los muros de la hoja base\n(los trazados a mano no se tocan). Confirmar de nuevo reemplaza la alineación anterior.",
+        "operationId": "calcular_o_confirmar_alineacion_api_v1_planos__plano_id__alineacion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlineacionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaDeAlineacion"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja (o la hoja base) no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "La hoja no tiene nivel, la hoja base es otra obra u otro nivel, los puntos son degenerados o el ajuste no cuadra con las escalas calibradas."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "alineacion-de-hojas"
+        ],
+        "summary": "Quitar la alineación de la hoja (solo Control de obra); sus recorridos automáticos se rehacen por los muros de su propia hoja",
+        "operationId": "quitar_alineacion_api_v1_planos__plano_id__alineacion_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "La hoja (o la hoja base) no existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/biblioteca-de-elementos/instalacion-electrica/{clave}": {
       "get": {
         "tags": [
@@ -34963,6 +35109,54 @@
         ],
         "title": "AgregarRespuestasPeticion"
       },
+      "AjusteCalculado": {
+        "properties": {
+          "escala": {
+            "type": "number",
+            "title": "Escala"
+          },
+          "giro_grados": {
+            "type": "number",
+            "title": "Giro Grados"
+          },
+          "tx": {
+            "type": "number",
+            "title": "Tx"
+          },
+          "ty": {
+            "type": "number",
+            "title": "Ty"
+          },
+          "distancia_hoja_m": {
+            "type": "number",
+            "title": "Distancia Hoja M"
+          },
+          "distancia_base_m": {
+            "type": "number",
+            "title": "Distancia Base M"
+          },
+          "residuo_m": {
+            "type": "number",
+            "title": "Residuo M"
+          },
+          "discrepancia_de_escala": {
+            "type": "number",
+            "title": "Discrepancia De Escala"
+          }
+        },
+        "type": "object",
+        "required": [
+          "escala",
+          "giro_grados",
+          "tx",
+          "ty",
+          "distancia_hoja_m",
+          "distancia_base_m",
+          "residuo_m",
+          "discrepancia_de_escala"
+        ],
+        "title": "AjusteCalculado"
+      },
       "AjusteDeNivelOEtapa": {
         "properties": {
           "descripcion": {
@@ -35357,6 +35551,313 @@
           "alertas"
         ],
         "title": "AlertasDePartesRespuesta"
+      },
+      "AlineacionDeHoja": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id",
+            "description": "La hoja de instalaciones."
+          },
+          "plano_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Base Id",
+            "description": "La hoja base de la que se leen los muros."
+          },
+          "plano_base_nombre": {
+            "type": "string",
+            "title": "Plano Base Nombre"
+          },
+          "puntos_hoja": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Puntos Hoja",
+            "description": "Los dos puntos marcados en la hoja de instalaciones (coordenadas de plano)."
+          },
+          "puntos_base": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Puntos Base",
+            "description": "Sus homólogos en la hoja base, en el mismo orden."
+          },
+          "escala": {
+            "type": "number",
+            "title": "Escala",
+            "description": "Escala uniforme de la semejanza hoja base → hoja de instalaciones (unidades de la hoja por unidad de la base)."
+          },
+          "giro_grados": {
+            "type": "number",
+            "title": "Giro Grados",
+            "description": "Giro de la hoja base respecto a la de instalaciones (de +x hacia +y)."
+          },
+          "tx": {
+            "type": "number",
+            "title": "Tx"
+          },
+          "ty": {
+            "type": "number",
+            "title": "Ty"
+          },
+          "distancia_hoja_m": {
+            "type": "number",
+            "title": "Distancia Hoja M",
+            "description": "Metros entre los dos puntos medidos en la hoja de instalaciones con su escala calibrada."
+          },
+          "distancia_base_m": {
+            "type": "number",
+            "title": "Distancia Base M",
+            "description": "Metros entre los dos puntos medidos en la hoja base con su escala calibrada."
+          },
+          "residuo_m": {
+            "type": "number",
+            "title": "Residuo M",
+            "description": "Error de ajuste: |dA − dB| / 2 (metros por punto). Tope 0.15 m."
+          },
+          "discrepancia_de_escala": {
+            "type": "number",
+            "title": "Discrepancia De Escala",
+            "description": "Cuánto se aparta la escala implícita del ajuste de las calibradas (fracción). Tope 0.02."
+          },
+          "version_plano": {
+            "type": "integer",
+            "title": "Version Plano",
+            "description": "Versión de la hoja de instalaciones con la que se confirmó."
+          },
+          "version_base": {
+            "type": "integer",
+            "title": "Version Base",
+            "description": "Versión de la hoja base con la que se confirmó."
+          },
+          "escala_plano_m_por_unidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Escala Plano M Por Unidad",
+            "description": "Escala calibrada de la hoja de instalaciones al confirmar."
+          },
+          "escala_base_m_por_unidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Escala Base M Por Unidad",
+            "description": "Escala calibrada de la hoja base al confirmar."
+          },
+          "confirmada_por": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmada Por"
+          },
+          "confirmada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Confirmada En"
+          },
+          "vigente": {
+            "type": "boolean",
+            "title": "Vigente",
+            "description": "`false` si cambió la versión o la escala de alguna de las dos hojas (o dejaron de ser del mismo nivel): no se usa hasta volver a confirmarla."
+          },
+          "motivo_de_invalidez": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "version_de_la_hoja",
+                  "version_de_la_hoja_base",
+                  "escala_de_la_hoja",
+                  "escala_de_la_hoja_base",
+                  "nivel"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo De Invalidez"
+          },
+          "texto_de_invalidez": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto De Invalidez"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "plano_base_id",
+          "plano_base_nombre",
+          "puntos_hoja",
+          "puntos_base",
+          "escala",
+          "giro_grados",
+          "tx",
+          "ty",
+          "distancia_hoja_m",
+          "distancia_base_m",
+          "residuo_m",
+          "discrepancia_de_escala",
+          "version_plano",
+          "version_base",
+          "escala_plano_m_por_unidad",
+          "escala_base_m_por_unidad",
+          "confirmada_por",
+          "confirmada_en",
+          "vigente"
+        ],
+        "title": "AlineacionDeHoja"
+      },
+      "AlineacionDeLaHoja": {
+        "properties": {
+          "alineacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlineacionDeHoja"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La alineación confirmada, o `null` si la hoja no tiene."
+          },
+          "candidatas": {
+            "items": {
+              "$ref": "#/components/schemas/HojaCandidata"
+            },
+            "type": "array",
+            "title": "Candidatas",
+            "description": "Las demás hojas del mismo nivel y la misma obra: posibles hojas base."
+          },
+          "hoja_base_sugerida": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja Base Sugerida",
+            "description": "La hoja de arquitectura del nivel si se reconoce sin duda (por su nombre); solo una sugerencia."
+          },
+          "tolerancias": {
+            "$ref": "#/components/schemas/Tolerancias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alineacion",
+          "candidatas",
+          "hoja_base_sugerida",
+          "tolerancias"
+        ],
+        "title": "AlineacionDeLaHoja"
+      },
+      "AlineacionPeticion": {
+        "properties": {
+          "plano_base_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Base Id",
+            "description": "La hoja base; sin ella se usa la de arquitectura del nivel si hay una sin duda."
+          },
+          "puntos_hoja": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Puntos Hoja",
+            "description": "Dos puntos en la hoja de instalaciones."
+          },
+          "puntos_base": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Puntos Base",
+            "description": "Sus dos homólogos en la hoja base, en el mismo orden."
+          },
+          "confirmar": {
+            "type": "boolean",
+            "title": "Confirmar",
+            "description": "`false` solo calcula y muestra el error; `true` la confirma si es aceptable (rechaza con 422 si no).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "puntos_hoja",
+          "puntos_base"
+        ],
+        "title": "AlineacionPeticion"
       },
       "AnclajeCalculado": {
         "properties": {
@@ -36784,7 +37285,37 @@
               }
             ],
             "title": "Aviso",
-            "description": "Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja)."
+            "description": "Por qué no trae recorrido (p. ej. no hay origen marcado en la hoja) o por qué el recorrido NO se ruteó como se esperaba (alineación invalidada, sin muros, sin camino…)."
+          },
+          "ruteo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "alineacion",
+                  "muros_de_la_hoja",
+                  "codo"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ruteo",
+            "description": "De dónde sale la línea de lo que se trazó ahora: `alineacion` (muros de la hoja base alineada y confirmada), `muros_de_la_hoja` (los de la propia hoja de la salida) o `codo` (sin camino por muros; el `aviso` dice la causa). `null` si no se trazó nada (a mano, sin origen o sin largo)."
+          },
+          "hoja_base_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja Base Id",
+            "description": "La hoja base de cuyos muros salió la línea, solo con `ruteo = alineacion`."
           }
         },
         "type": "object",
@@ -64488,6 +65019,44 @@
         ],
         "title": "HileraDeLloraderos"
       },
+      "HojaCandidata": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "escala_m_por_unidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escala M Por Unidad",
+            "description": "`null` si no está calibrada (no se puede alinear con ella)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "version",
+          "escala_m_por_unidad"
+        ],
+        "title": "HojaCandidata"
+      },
       "HojaDelVanoPeticion": {
         "properties": {
           "bisagra": {
@@ -79773,6 +80342,75 @@
         ],
         "title": "PropuestaCreada"
       },
+      "PropuestaDeAlineacion": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "plano_base_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Base Id"
+          },
+          "plano_base_nombre": {
+            "type": "string",
+            "title": "Plano Base Nombre"
+          },
+          "aceptable": {
+            "type": "boolean",
+            "title": "Aceptable",
+            "description": "El ajuste existe y cuadra con las escalas calibradas dentro de tolerancia."
+          },
+          "rechazos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rechazos",
+            "description": "Por qué no se puede confirmar (vacío si es aceptable)."
+          },
+          "ajuste": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AjusteCalculado"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El ajuste calculado; `null` si no se pudo calcular (puntos coincidentes o muy juntos, hoja sin escala)."
+          },
+          "confirmada": {
+            "type": "boolean",
+            "title": "Confirmada"
+          },
+          "alineacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlineacionDeHoja"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La alineación guardada, solo si se confirmó."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "plano_base_id",
+          "plano_base_nombre",
+          "aceptable",
+          "rechazos",
+          "ajuste",
+          "confirmada",
+          "alineacion"
+        ],
+        "title": "PropuestaDeAlineacion"
+      },
       "PropuestaDeCambio": {
         "properties": {
           "revision_id": {
@@ -87369,6 +88007,38 @@
           "obra"
         ],
         "title": "TipoSemana"
+      },
+      "Tolerancias": {
+        "properties": {
+          "escala": {
+            "type": "number",
+            "title": "Escala",
+            "description": "Máxima diferencia relativa entre la escala del ajuste y las calibradas."
+          },
+          "residuo_m": {
+            "type": "number",
+            "title": "Residuo M",
+            "description": "Máximo error de ajuste por punto (m)."
+          },
+          "distancia_minima_m": {
+            "type": "number",
+            "title": "Distancia Minima M",
+            "description": "Distancia mínima entre los dos puntos de cada hoja (m)."
+          },
+          "distancia_maxima_al_muro_m": {
+            "type": "number",
+            "title": "Distancia Maxima Al Muro M",
+            "description": "Al rutear, distancia máxima de la salida o el origen al muro más cercano de la hoja base alineada (m)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "escala",
+          "residuo_m",
+          "distancia_minima_m",
+          "distancia_maxima_al_muro_m"
+        ],
+        "title": "Tolerancias"
       },
       "TotalDeElementoRespuesta": {
         "properties": {
