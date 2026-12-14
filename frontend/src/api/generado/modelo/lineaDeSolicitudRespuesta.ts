@@ -11,6 +11,7 @@ import type { LineaDeSolicitudRespuestaDescripcion } from "./lineaDeSolicitudRes
 import type { LineaDeSolicitudRespuestaUnidadId } from "./lineaDeSolicitudRespuestaUnidadId";
 import type { LineaDeSolicitudRespuestaSustituyeA } from "./lineaDeSolicitudRespuestaSustituyeA";
 import type { LineaDeSolicitudRespuestaAdjuntoUrl } from "./lineaDeSolicitudRespuestaAdjuntoUrl";
+import type { LineaDeSolicitudRespuestaCantidadMedida } from "./lineaDeSolicitudRespuestaCantidadMedida";
 import type { LineaDeSolicitudRespuestaActividadDescripcion } from "./lineaDeSolicitudRespuestaActividadDescripcion";
 import type { LineaDeSolicitudRespuestaConceptoClave } from "./lineaDeSolicitudRespuestaConceptoClave";
 import type { LineaDeSolicitudRespuestaUnidadClave } from "./lineaDeSolicitudRespuestaUnidadClave";
@@ -35,6 +36,10 @@ export interface LineaDeSolicitudRespuesta {
   sustituye_a?: LineaDeSolicitudRespuestaSustituyeA;
   justificacion: string;
   adjunto_url?: LineaDeSolicitudRespuestaAdjuntoUrl;
+  /** `tecleada` (S1) o `plano` (S2: se armó con marcas sobre el plano). */
+  origen?: string;
+  /** En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide. */
+  cantidad_medida?: LineaDeSolicitudRespuestaCantidadMedida;
   actividad_descripcion?: LineaDeSolicitudRespuestaActividadDescripcion;
   concepto_clave?: LineaDeSolicitudRespuestaConceptoClave;
   unidad_clave?: LineaDeSolicitudRespuestaUnidadClave;

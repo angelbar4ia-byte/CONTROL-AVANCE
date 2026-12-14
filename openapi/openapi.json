@@ -8952,6 +8952,397 @@
         }
       }
     },
+    "/api/v1/planos/{plano_id}/marcas-de-solicitud": {
+      "post": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Marcar sobre el plano lo que cambia o se amplía (modo Solicitud)",
+        "description": "Suma una marca a la línea de su objetivo en tu borrador (lo abre si no hay). **No es un trazo y no cambia el proyecto**: la cantidad es de la solicitud.",
+        "operationId": "marcar_en_solicitud_api_v1_planos__plano_id__marcas_de_solicitud_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarcaDeSolicitudPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarcaCreadaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano o lo que pides no existe o no es de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "La medida no cabe en la unidad, el plano no tiene escala, o la marca no mide nada."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Las marcas de una solicitud sobre un plano (tu borrador, si no dices cuál)",
+        "description": "Para pintarlas sobre el plano en una capa propia: **no son trazos** y no suman a nada del proyecto.",
+        "operationId": "marcas_del_plano_api_v1_planos__plano_id__marcas_de_solicitud_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "solicitud_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "La solicitud; sin ella, tu borrador de la obra del plano.",
+              "title": "Solicitud Id"
+            },
+            "description": "La solicitud; sin ella, tu borrador de la obra del plano."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MarcaDelPlanoRespuesta"
+                  },
+                  "title": "Response Marcas Del Plano Api V1 Planos  Plano Id  Marcas De Solicitud Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/marcas-de-solicitud/{marca_id}": {
+      "delete": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Deshacer una marca de tu borrador",
+        "operationId": "quitar_marca_de_solicitud_api_v1_marcas_de_solicitud__marca_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "marca_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Marca Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o no la ves."
+          },
+          "422": {
+            "description": "No es de tu borrador."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/solicitud-borrador": {
+      "get": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Tu borrador de solicitud de esta obra, contra el proyecto",
+        "description": "Cada línea con lo que dice el proyecto, lo que se agrega, el costo estimado y, si la actividad es de una parte ya autorizada, el aviso. `null` si aún no marcas nada.",
+        "operationId": "borrador_de_la_obra_api_v1_obras__obra_id__solicitud_borrador_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SolicitudEnPlanoRespuesta"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Borrador De La Obra Api V1 Obras  Obra Id  Solicitud Borrador Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/diferencia": {
+      "get": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Una solicitud contra el proyecto: lo que hay, lo que agrega y lo que cuesta",
+        "description": "La vista de diferencia para Control de obra al decidir: por línea, proyecto contra proyecto + solicitud, con el costo estimado y el aviso de las partes ya autorizadas.",
+        "operationId": "diferencia_de_la_solicitud_api_v1_solicitudes_cambio__solicitud_id__diferencia_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudEnPlanoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no la ves (§12.4)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/borrador": {
+      "patch": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Escribir el motivo, la causa y la justificación de cada línea del borrador",
+        "operationId": "actualizar_borrador_api_v1_solicitudes_cambio__solicitud_id__borrador_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarBorradorPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o no la ves."
+          },
+          "422": {
+            "description": "No es tu borrador, o una causa que no es de las nueve."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Descartar tu borrador con sus líneas y sus marcas",
+        "operationId": "descartar_borrador_api_v1_solicitudes_cambio__solicitud_id__borrador_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o no la ves."
+          },
+          "422": {
+            "description": "No es tu borrador."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/enviar": {
+      "post": {
+        "tags": [
+          "solicitud-en-plano"
+        ],
+        "summary": "Enviar el borrador a Control de obra",
+        "description": "Desde aquí es la solicitud de S1: Control de obra la autoriza o la rechaza. El proyecto sigue igual hasta que lo autorice.",
+        "operationId": "enviar_borrador_api_v1_solicitudes_cambio__solicitud_id__enviar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o no la ves."
+          },
+          "422": {
+            "description": "Sin motivo, sin líneas, o una línea sin justificación."
+          }
+        }
+      }
+    },
     "/api/v1/evaluaciones": {
       "post": {
         "tags": [
@@ -35110,6 +35501,48 @@
         "title": "ActividadRespuesta",
         "description": "Una actividad de la obra (§11.2 `GET /obras/{id}/actividades`)."
       },
+      "ActualizarBorradorPeticion": {
+        "properties": {
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué hace falta; sin él no se envía."
+          },
+          "causa_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa Propuesta",
+            "description": "Una de las nueve causas; `null` con `cambia_causa` la quita."
+          },
+          "cambia_causa": {
+            "type": "boolean",
+            "title": "Cambia Causa",
+            "default": false
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaDeBorradorPeticion"
+            },
+            "type": "array",
+            "title": "Lineas"
+          }
+        },
+        "type": "object",
+        "title": "ActualizarBorradorPeticion"
+      },
       "ActualizarObraPeticion": {
         "properties": {
           "clave": {
@@ -37718,6 +38151,29 @@
           "created_at"
         ],
         "title": "AvisoDeEspacio"
+      },
+      "AvisoDeParteRespuesta": {
+        "properties": {
+          "parte": {
+            "type": "string",
+            "title": "Parte"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "parte",
+          "estado",
+          "texto"
+        ],
+        "title": "AvisoDeParteRespuesta"
       },
       "BajadaCalculada": {
         "properties": {
@@ -59402,6 +59858,47 @@
         ],
         "title": "EliminarObraPeticion"
       },
+      "EncabezadoDeBorradorRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "causa_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa Propuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "obra_id",
+          "estatus",
+          "motivo"
+        ],
+        "title": "EncabezadoDeBorradorRespuesta"
+      },
       "EnlaceDeHojaCreado": {
         "properties": {
           "id": {
@@ -69818,6 +70315,49 @@
         ],
         "title": "LineaDeAceptacionRespuesta"
       },
+      "LineaDeBorradorPeticion": {
+        "properties": {
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "justificacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Justificacion",
+            "description": "Por qué esta línea; sin ella no se envía."
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Estimado opcional; no es precio pactado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "linea_id"
+        ],
+        "title": "LineaDeBorradorPeticion"
+      },
       "LineaDeControlRespuesta": {
         "properties": {
           "id": {
@@ -70424,6 +70964,25 @@
               }
             ],
             "title": "Adjunto Url"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen",
+            "description": "`tecleada` (S1) o `plano` (S2: se armó con marcas sobre el plano).",
+            "default": "tecleada"
+          },
+          "cantidad_medida": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Medida",
+            "description": "En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide."
           },
           "actividad_descripcion": {
             "anyOf": [
@@ -71561,6 +72120,52 @@
         ],
         "title": "ManoDeObraDelTabique"
       },
+      "MarcaCreadaRespuesta": {
+        "properties": {
+          "solicitud_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Solicitud Id"
+          },
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "marca_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Marca Id"
+          },
+          "cantidad_de_la_marca": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad De La Marca"
+          },
+          "cantidad_medida": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad Medida",
+            "description": "Lo que suman todas las marcas de la línea: lo que se AGREGA al proyecto."
+          },
+          "total_pedido": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Pedido",
+            "description": "El total que pide hoy la línea; se recalcula al autorizar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "solicitud_id",
+          "linea_id",
+          "marca_id",
+          "cantidad_de_la_marca",
+          "cantidad_medida",
+          "total_pedido"
+        ],
+        "title": "MarcaCreadaRespuesta"
+      },
       "MarcaDeCambioRespuesta": {
         "properties": {
           "enlace_viejo_id": {
@@ -71663,6 +72268,94 @@
           "equivalencia"
         ],
         "title": "MarcaDeCambioRespuesta"
+      },
+      "MarcaDeSolicitudPeticion": {
+        "properties": {
+          "objetivo": {
+            "$ref": "#/components/schemas/ObjetivoDeMarcaPeticion"
+          },
+          "geometria_wkt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Geometria Wkt",
+            "description": "La figura en coordenadas de plano (SRID 0), como un trazo."
+          },
+          "medida": {
+            "$ref": "#/components/schemas/MedidaCuantificacion",
+            "description": "Con qué se mide, igual que un enlace: área, perímetro, longitud o conteo. Debe caber en la unidad de lo que se pide."
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Factor",
+            "description": "medida × factor = cantidad en la unidad de la línea (la altura de un muro lo vuelve m²).",
+            "default": "1"
+          },
+          "fuente": {
+            "$ref": "#/components/schemas/FuenteTrazo",
+            "default": "pdf"
+          }
+        },
+        "type": "object",
+        "required": [
+          "objetivo",
+          "geometria_wkt",
+          "medida"
+        ],
+        "title": "MarcaDeSolicitudPeticion"
+      },
+      "MarcaDelPlanoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Geometry",
+            "description": "GeoJSON en coordenadas de plano (SRID 0), como un trazo."
+          },
+          "medida": {
+            "type": "string",
+            "title": "Medida"
+          },
+          "factor": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Factor"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad",
+            "description": "La cantidad de la marca con la escala de hoy del plano."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "linea_id",
+          "geometry",
+          "medida",
+          "factor",
+          "cantidad"
+        ],
+        "title": "MarcaDelPlanoRespuesta"
       },
       "MarcadosComoLeidos": {
         "properties": {
@@ -74928,6 +75621,77 @@
           "numero_de_nivel"
         ],
         "title": "NumeroDeNivelPeticion"
+      },
+      "ObjetivoDeMarcaPeticion": {
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "extra_catalogo",
+              "alta_catalogo",
+              "fuera_catalogo"
+            ],
+            "title": "Tipo",
+            "description": "Más cantidad de lo que existe, una partida del catálogo que faltaba, o un trabajo fuera de catálogo. La sustitución se pide tecleada."
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id",
+            "description": "Obligatoria al pedir más cantidad."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Obligatorio al traer algo del catálogo."
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion",
+            "description": "Obligatoria fuera de catálogo: no hay concepto ni se inventa clave."
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id",
+            "description": "Obligatoria fuera de catálogo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "title": "ObjetivoDeMarcaPeticion",
+        "description": "A qué línea de la solicitud suma la marca. Es la identidad de la línea: varias marcas del mismo objetivo suman en una sola."
       },
       "ObraCandidataRespuesta": {
         "properties": {
@@ -84708,6 +85472,150 @@
         ],
         "title": "RenglonDeHerramientaCalculado"
       },
+      "RenglonDeSolicitudRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "origen": {
+            "type": "string",
+            "title": "Origen"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "unidad_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Clave"
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          },
+          "justificacion": {
+            "type": "string",
+            "title": "Justificacion"
+          },
+          "marcas": {
+            "type": "integer",
+            "title": "Marcas"
+          },
+          "nueva": {
+            "type": "boolean",
+            "title": "Nueva",
+            "description": "Trabajo que el proyecto no tiene (partida del catálogo o fuera de catálogo)."
+          },
+          "proyecto": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Proyecto",
+            "description": "`cant_base`: lo que dice el proyecto; 0 si es trabajo nuevo."
+          },
+          "techo_vigente": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Techo Vigente",
+            "description": "Hasta cuánto está autorizado hoy."
+          },
+          "agrega": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Agrega",
+            "description": "Lo marcado: lo que la solicitud AGREGA."
+          },
+          "con_solicitud": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Con Solicitud",
+            "description": "El techo con la solicitud autorizada."
+          },
+          "precio_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Unitario"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe",
+            "description": "`agrega × precio_unitario`: costo estimado de lo que se agrega."
+          },
+          "aviso_de_parte": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvisoDeParteRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La actividad es de una parte ya autorizada o más adelantada: la solicitud convive con lo aceptado y no la reabre."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "origen",
+          "descripcion",
+          "justificacion",
+          "marcas",
+          "nueva",
+          "proyecto",
+          "techo_vigente",
+          "agrega",
+          "con_solicitud",
+          "precio_unitario",
+          "importe"
+        ],
+        "title": "RenglonDeSolicitudRespuesta",
+        "description": "Una línea contra el proyecto: lo que hay, lo que se agrega y lo que cuesta de más."
+      },
       "RenglonEnsamblePeticion": {
         "properties": {
           "cantidad": {
@@ -87693,6 +88601,47 @@
         ],
         "title": "SolicitarCierrePeticion",
         "description": "Solicitud de cierre de actividad (§6, §11.3 C.1)."
+      },
+      "SolicitudEnPlanoRespuesta": {
+        "properties": {
+          "solicitud": {
+            "$ref": "#/components/schemas/EncabezadoDeBorradorRespuesta"
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDeSolicitudRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones"
+          },
+          "ubicaciones": {
+            "items": {
+              "$ref": "#/components/schemas/UbicacionDeLineaRespuesta"
+            },
+            "type": "array",
+            "title": "Ubicaciones"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe",
+            "description": "Costo estimado de todo lo que se agrega."
+          },
+          "n_con_aviso": {
+            "type": "integer",
+            "title": "N Con Aviso",
+            "description": "Cuántas líneas tocan una parte ya autorizada."
+          }
+        },
+        "type": "object",
+        "required": [
+          "solicitud",
+          "renglones",
+          "ubicaciones",
+          "importe",
+          "n_con_aviso"
+        ],
+        "title": "SolicitudEnPlanoRespuesta"
       },
       "SolicitudRespuesta": {
         "properties": {
@@ -91785,6 +92734,36 @@
           "metros"
         ],
         "title": "TuboElectricoDeLaSalida"
+      },
+      "UbicacionDeLineaRespuesta": {
+        "properties": {
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "plano_nombre": {
+            "type": "string",
+            "title": "Plano Nombre"
+          },
+          "marcas": {
+            "type": "integer",
+            "title": "Marcas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "linea_id",
+          "plano_id",
+          "plano_nombre",
+          "marcas"
+        ],
+        "title": "UbicacionDeLineaRespuesta"
       },
       "UbicacionDeMuroFicha": {
         "properties": {
