@@ -13,7 +13,11 @@ Lo que solo se ve cruzando router -> caso de uso -> repositorios -> RLS:
  5. una solicitud ya resuelta no se resuelve dos veces (el costo no se duplica);
  6. si un control falla, la solicitud entera se deshace;
  7. `/controles-cambio` sigue viendo los controles que nacieron de la solicitud;
- 8. otra organización no ve nada.
+ 8. otra organización no ve nada;
+ 9. **autorización parcial (S2.5):** Control decide cada línea; solo las
+    autorizadas abren control de cambio, las rechazadas llevan su nota y no
+    tienen efecto, y la solicitud queda `parcial`; el precio de lo fuera de
+    catálogo lo fija Control al autorizar la línea.
 """
 
 from __future__ import annotations
@@ -158,6 +162,31 @@ AUTORIZAR = {
 }
 
 
+PRECIO_DE_CONTROL = "350.50"
+
+
+async def _con_precios(
+    c: httpx.AsyncClient, solicitud_id: str, **cambios: object
+) -> dict[str, object]:
+    """El cuerpo de autorizar todo: con el precio que Control fija en lo fuera de catálogo."""
+    lineas = (await c.get(f"/api/v1/solicitudes-cambio/{solicitud_id}/lineas")).json()
+    precios = [
+        {"linea_id": ln["id"], "autorizada": True, "precio_unitario": PRECIO_DE_CONTROL}
+        for ln in lineas
+        if ln["tipo"] == "fuera_catalogo" or (ln["tipo"] == "sustitucion" and ln["concepto_id"] is None)
+    ]
+    return {**AUTORIZAR, "lineas": precios, **cambios}
+
+
+async def _autorizar(
+    c: httpx.AsyncClient, solicitud_id: str, **cambios: object
+) -> httpx.Response:
+    return await c.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json=await _con_precios(c, solicitud_id, **cambios),
+    )
+
+
 async def _actividad(c: httpx.AsyncClient, actividad_id: uuid.UUID | str) -> dict:
     respuesta = await c.get(f"/api/v1/actividades/{actividad_id}")
     assert respuesta.status_code == 200, respuesta.text
@@ -223,12 +252,13 @@ async def test_autorizar_aplica_el_efecto_de_siempre_y_no_toca_la_base(
 ) -> None:
     solicitud_id = await _pedir(residente, escenario, catalogo)
 
-    respuesta = await control.post(
-        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver", json=AUTORIZAR
-    )
+    respuesta = await _autorizar(control, solicitud_id)
     assert respuesta.status_code == 200, respuesta.text
     efecto = respuesta.json()
     assert efecto == {
+        "estatus": "autorizada",
+        "lineas_autorizadas": 4,
+        "lineas_rechazadas": 0,
         "controles_abiertos": 4,
         "actividades_afectadas": 2,  # sube el techo de una + da de baja la sustituida
         "actividades_creadas": 3,  # alta, fuera de catálogo y la nueva de la sustitución
@@ -288,7 +318,12 @@ async def test_rechazar_deja_el_rastro_y_no_toca_la_obra(
     )
     assert rechazo.status_code == 200, rechazo.text
     assert rechazo.json() == {
-        "controles_abiertos": 0, "actividades_afectadas": 0, "actividades_creadas": 0
+        "estatus": "rechazada",
+        "lineas_autorizadas": 0,
+        "lineas_rechazadas": 4,
+        "controles_abiertos": 0,
+        "actividades_afectadas": 0,
+        "actividades_creadas": 0,
     }
 
     # El residente lee el motivo; sus líneas siguen ahí.
@@ -297,7 +332,11 @@ async def test_rechazar_deja_el_rastro_y_no_toca_la_obra(
     assert propia[0]["nota_resolucion"] == "Ya estaba en el alcance del contrato"
     assert propia[0]["autorizado_por"] == str(escenario.control_id)
     assert propia[0]["resuelto_en"] is not None
-    assert len((await residente.get(f"/api/v1/solicitudes-cambio/{solicitud_id}/lineas")).json()) == 4
+    lineas = (await residente.get(f"/api/v1/solicitudes-cambio/{solicitud_id}/lineas")).json()
+    assert len(lineas) == 4
+    # Cada línea lleva el motivo del rechazo: es lo que el residente lee en su renglón.
+    assert {ln["estatus"] for ln in lineas} == {"rechazada"}
+    assert {ln["nota_resolucion"] for ln in lineas} == {"Ya estaba en el alcance del contrato"}
 
     assert (await control.get("/api/v1/controles-cambio")).json() == []
     assert (await _actividad(control, escenario.actividad_id))["cant_autorizada"] is None
@@ -312,14 +351,14 @@ async def test_autorizar_pide_causa_impacto_y_orden(
 ) -> None:
     solicitud_id = await _pedir(residente, escenario, catalogo)
     for faltante in ("causa", "impacto", "orden_cambio"):
-        cuerpo = {k: v for k, v in AUTORIZAR.items() if k != faltante}
+        cuerpo = {k: v for k, v in (await _con_precios(control, solicitud_id)).items() if k != faltante}
         respuesta = await control.post(
             f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver", json=cuerpo
         )
         assert respuesta.status_code == 422, (faltante, respuesta.text)
     mala = await control.post(
         f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
-        json={**AUTORIZAR, "causa": "porque_si"},
+        json=await _con_precios(control, solicitud_id, causa="porque_si"),
     )
     assert mala.status_code == 422
     # Sigue pendiente: nada se aplicó a medias.
@@ -363,14 +402,10 @@ async def test_no_se_resuelve_dos_veces(
     control: httpx.AsyncClient,
 ) -> None:
     solicitud_id = await _pedir(residente, escenario, catalogo)
-    primera = await control.post(
-        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver", json=AUTORIZAR
-    )
+    primera = await _autorizar(control, solicitud_id)
     assert primera.status_code == 200, primera.text
 
-    segunda = await control.post(
-        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver", json=AUTORIZAR
-    )
+    segunda = await _autorizar(control, solicitud_id)
     assert segunda.status_code == 404, segunda.text
     # El costo no se duplicó: siguen siendo tres extras y cuatro controles.
     assert len([a for a in await _actividades(control, escenario) if a["extra"]]) == 3
@@ -400,9 +435,7 @@ async def test_si_un_control_falla_la_solicitud_se_deshace(
     finally:
         await engine.dispose()
     try:
-        respuesta = await control.post(
-            f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver", json=AUTORIZAR
-        )
+        respuesta = await _autorizar(control, solicitud_id)
         assert respuesta.status_code >= 400, respuesta.text
     finally:
         engine = create_async_engine(DATABASE_URL_ADMIN)
@@ -464,3 +497,258 @@ async def test_la_base_tambien_impone_lo_suyo(
                 )
     finally:
         await engine.dispose()
+
+
+# --- autorización parcial (S2.5) ---------------------------------------------------
+
+
+async def _lineas_de(c: httpx.AsyncClient, solicitud_id: str) -> dict[str, dict]:
+    lineas = (await c.get(f"/api/v1/solicitudes-cambio/{solicitud_id}/lineas")).json()
+    return {ln["tipo"]: ln for ln in lineas}
+
+
+async def test_autorizar_parcialmente_abre_controles_solo_de_lo_autorizado(
+    escenario: Escenario,
+    catalogo: dict,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    por_tipo = await _lineas_de(control, solicitud_id)
+
+    respuesta = await control.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json={
+            **AUTORIZAR,
+            "lineas": [
+                # Más cantidad: autorizada tal cual.
+                {"linea_id": por_tipo["extra_catalogo"]["id"], "autorizada": True},
+                # La partida del catálogo se rechaza con su motivo.
+                {
+                    "linea_id": por_tipo["alta_catalogo"]["id"],
+                    "autorizada": False,
+                    "nota": "Ya viene en el presupuesto de acabados",
+                },
+                # Lo fuera de catálogo se autoriza con el precio que fija Control.
+                {
+                    "linea_id": por_tipo["fuera_catalogo"]["id"],
+                    "autorizada": True,
+                    "precio_unitario": "410.00",
+                },
+                {
+                    "linea_id": por_tipo["sustitucion"]["id"],
+                    "autorizada": False,
+                    "nota": "El cliente no lo confirmó por escrito",
+                },
+            ],
+        },
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == {
+        "estatus": "parcial",
+        "lineas_autorizadas": 2,
+        "lineas_rechazadas": 2,
+        "controles_abiertos": 2,
+        "actividades_afectadas": 1,
+        "actividades_creadas": 1,
+    }
+
+    # Efecto solo de lo autorizado: sube el techo (la base NO), y se da de alta lo fuera de catálogo.
+    subida = await _actividad(control, escenario.actividad_id)
+    assert Decimal(subida["cant_base"]) == 100
+    assert Decimal(subida["cant_autorizada"]) == 130
+    nuevas = [a for a in await _actividades(control, escenario) if a["extra"]]
+    assert [a["descripcion"] for a in nuevas] == ["Demoler muro que el proyecto no traía"]
+    # El precio de lo fuera de catálogo es el que puso Control; el estimado del residente era 0.
+    assert Decimal(nuevas[0]["precio_destajo"]) == Decimal("410.00")
+    # Lo rechazado no tiene efecto: ni alta del catálogo ni baja de la actividad que se sustituía.
+    vieja = await _actividad(control, catalogo["vieja"])
+    assert vieja["estatus"] != "concluida"
+
+    # La solicitud queda parcial, con causa, impacto y orden; y su lista cuenta lo de cada lado.
+    solicitud = (await control.get("/api/v1/solicitudes-cambio?estatus=parcial")).json()[0]
+    assert solicitud["id"] == solicitud_id and solicitud["estatus"] == "parcial"
+    assert solicitud["causa"] == "omision_de_proyecto"
+    assert solicitud["orden_cambio"] == "OC-2026-014"
+    assert (solicitud["renglones"], solicitud["renglones_autorizados"], solicitud["renglones_rechazados"]) == (4, 2, 2)
+    assert (await control.get("/api/v1/solicitudes-cambio?estatus=solicitada")).json() == []
+
+    # Dos controles de cambio, uno por tipo autorizado, con la misma orden.
+    controles = (await control.get("/api/v1/controles-cambio")).json()
+    assert sorted(c["tipo"] for c in controles) == ["extra_catalogo", "fuera_catalogo"]
+    assert {c["orden_cambio"] for c in controles} == {"OC-2026-014"}
+
+    # El residente ve el estatus de cada línea, el motivo de cada rechazo y el precio de Control.
+    lineas = await _lineas_de(residente, solicitud_id)
+    assert lineas["extra_catalogo"]["estatus"] == "autorizada"
+    assert lineas["alta_catalogo"]["estatus"] == "rechazada"
+    assert lineas["alta_catalogo"]["nota_resolucion"] == "Ya viene en el presupuesto de acabados"
+    assert lineas["sustitucion"]["nota_resolucion"] == "El cliente no lo confirmó por escrito"
+    assert Decimal(lineas["fuera_catalogo"]["precio_autorizado"]) == Decimal("410.00")
+    assert Decimal(lineas["fuera_catalogo"]["precio_unitario"]) == 0  # el estimado del residente, intacto
+
+
+async def test_lo_fuera_de_catalogo_no_se_autoriza_sin_el_precio_de_control(
+    escenario: Escenario,
+    catalogo: dict,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    por_tipo = await _lineas_de(control, solicitud_id)
+    sin_precio = await control.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json={**AUTORIZAR, "lineas": [{"linea_id": por_tipo["fuera_catalogo"]["id"], "autorizada": True}]},
+    )
+    assert sin_precio.status_code == 422, sin_precio.text
+    assert "precio_unitario" in sin_precio.json()["detail"]
+    # Un precio en cero tampoco: es el hueco que esto cierra.
+    en_cero = await control.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json={
+            **AUTORIZAR,
+            "lineas": [{"linea_id": por_tipo["fuera_catalogo"]["id"], "autorizada": True, "precio_unitario": "0"}],
+        },
+    )
+    assert en_cero.status_code == 422, en_cero.text
+    # Nada se aplicó a medias.
+    assert (await control.get("/api/v1/solicitudes-cambio")).json()[0]["estatus"] == "solicitada"
+    assert (await control.get("/api/v1/controles-cambio")).json() == []
+
+
+async def test_rechazar_una_linea_exige_su_nota_y_una_linea_ajena_no_pasa(
+    escenario: Escenario,
+    catalogo: dict,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    por_tipo = await _lineas_de(control, solicitud_id)
+    sin_nota = await control.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json={
+            **(await _con_precios(control, solicitud_id)),
+            "lineas": [
+                {"linea_id": por_tipo["fuera_catalogo"]["id"], "autorizada": True, "precio_unitario": "10"},
+                {"linea_id": por_tipo["sustitucion"]["id"], "autorizada": False},
+            ],
+        },
+    )
+    assert sin_nota.status_code == 422, sin_nota.text
+    ajena = await control.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json={**AUTORIZAR, "lineas": [{"linea_id": str(uuid.uuid4()), "autorizada": False, "nota": "x"}]},
+    )
+    assert ajena.status_code == 422, ajena.text
+    assert (await control.get("/api/v1/controles-cambio")).json() == []
+
+
+async def test_rechazar_todas_las_lineas_una_por_una_deja_la_solicitud_rechazada(
+    escenario: Escenario,
+    catalogo: dict,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    por_tipo = await _lineas_de(control, solicitud_id)
+    respuesta = await control.post(
+        f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver",
+        json={
+            "autorizada": False,
+            "lineas": [
+                {"linea_id": ln["id"], "autorizada": False, "nota": f"No procede {tipo}"}
+                for tipo, ln in por_tipo.items()
+            ],
+        },
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json()["estatus"] == "rechazada"
+    solicitud = (await control.get("/api/v1/solicitudes-cambio?estatus=rechazada")).json()[0]
+    # La nota de la solicitud junta los motivos de las líneas (la base exige una).
+    assert "No procede extra_catalogo" in solicitud["nota_resolucion"]
+    assert (await control.get("/api/v1/controles-cambio")).json() == []
+    # Sin causa ni orden de cambio: nada se autorizó.
+    assert solicitud["causa"] is None and solicitud["orden_cambio"] is None
+
+
+async def test_la_parcial_tampoco_se_resuelve_dos_veces(
+    escenario: Escenario,
+    catalogo: dict,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    por_tipo = await _lineas_de(control, solicitud_id)
+    cuerpo = {
+        **AUTORIZAR,
+        "lineas": [
+            {"linea_id": por_tipo["fuera_catalogo"]["id"], "autorizada": True, "precio_unitario": "10"},
+            {"linea_id": por_tipo["sustitucion"]["id"], "autorizada": False, "nota": "No"},
+            {"linea_id": por_tipo["alta_catalogo"]["id"], "autorizada": False, "nota": "No"},
+            {"linea_id": por_tipo["extra_catalogo"]["id"], "autorizada": False, "nota": "No"},
+        ],
+    }
+    ruta = f"/api/v1/solicitudes-cambio/{solicitud_id}/resolver"
+    assert (await control.post(ruta, json=cuerpo)).status_code == 200
+    assert (await control.post(ruta, json=cuerpo)).status_code == 404
+    assert len((await control.get("/api/v1/controles-cambio")).json()) == 1
+
+
+async def test_la_base_impone_las_reglas_de_la_linea_y_de_la_parcial(
+    escenario: Escenario, catalogo: dict, residente: httpx.AsyncClient
+) -> None:
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        with pytest.raises(Exception, match="ck_solicitud_cambio_autorizada_completa"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text("update solicitud_cambio set estatus = 'parcial' where id = :i"), {"i": solicitud_id}
+                )
+        with pytest.raises(Exception, match="ck_solicitud_linea_rechazo_con_nota"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(
+                        "update solicitud_cambio_linea set estatus = 'rechazada', resuelto_en = now() "
+                        "where solicitud_cambio_id = :i"
+                    ),
+                    {"i": solicitud_id},
+                )
+        with pytest.raises(Exception, match="ck_solicitud_linea_fuera_con_precio"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(
+                        "update solicitud_cambio_linea set estatus = 'autorizada', resuelto_en = now() "
+                        "where solicitud_cambio_id = :i and tipo = 'fuera_catalogo'"
+                    ),
+                    {"i": solicitud_id},
+                )
+        with pytest.raises(Exception, match="ck_solicitud_linea_resuelta_con_fecha"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(
+                        "update solicitud_cambio_linea set estatus = 'autorizada' "
+                        "where solicitud_cambio_id = :i and tipo = 'extra_catalogo'"
+                    ),
+                    {"i": solicitud_id},
+                )
+    finally:
+        await engine.dispose()
+
+
+async def test_un_error_de_regla_en_controles_cambio_es_422_no_500(
+    escenario: Escenario, residente: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    """`ErrorDeControlDeCambio` no tenía handler: un dato inválido en
+    `/obras/{id}/controles-cambio` respondía 500."""
+    sin_actividad = {
+        "tipo": "extra_catalogo",
+        "motivo": "Falta el eje 3",
+        "lineas": [{"cantidad": "10"}],  # extra_catalogo sin actividad: lo rechaza el dominio
+    }
+    respuesta = await residente.post(f"/api/v1/obras/{escenario.obra_id}/controles-cambio", json=sin_actividad)
+    assert respuesta.status_code == 422, respuesta.text
+    assert respuesta.json()["campo"] == "actividad_id"
+    # Un rol que no solicita también es una regla rota, no un fallo del servidor.
+    de_control = await control.post(f"/api/v1/obras/{escenario.obra_id}/controles-cambio", json=sin_actividad)
+    assert de_control.status_code in (403, 422), de_control.text

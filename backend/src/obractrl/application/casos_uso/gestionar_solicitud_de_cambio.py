@@ -7,12 +7,25 @@ control de cambio por cada tipo de línea y los resuelve con
 los controles falla, ninguno queda aplicado ni la solicitud queda autorizada.
 
 Rechazar solo cierra la solicitud con su nota: no abre controles ni toca la obra.
+
+## Autorización parcial (S2.5)
+
+Control decide **cada línea**. Solo las autorizadas abren control de cambio; las
+rechazadas quedan con su nota y sin efecto en la obra. El estatus de la solicitud
+**sale de las líneas**: todas autorizadas, todas rechazadas o `parcial`. Causa,
+impacto y orden de cambio son de la solicitud (una resolución cubre todas las
+líneas autorizadas) y se exigen cuando hay algo autorizado. En lo fuera de
+catálogo, Control fija el precio al autorizar la línea.
+
+`autorizada` del comando es la decisión por defecto de las líneas que no se
+nombran: así el camino de S1 (todo o nada) sigue siendo el mismo.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from obractrl.application.casos_uso.gestionar_control_cambio import (
@@ -23,10 +36,15 @@ from obractrl.application.casos_uso.gestionar_control_cambio import (
 from obractrl.domain.cuantificacion.solicitud_en_plano import total_pedido
 from obractrl.domain.obras.control_cambio import TipoControlCambio
 from obractrl.domain.obras.solicitud_de_cambio import (
+    DecisionDeLinea,
+    EstatusSolicitudCambio,
     LineaDeSolicitud,
     SolicitudDeCambioDeObra,
     agrupar_por_tipo,
-    validar_resolucion,
+    estatus_de_la_solicitud,
+    exigir_que_resuelva,
+    validar_decisiones,
+    validar_resolucion_por_lineas,
 )
 from obractrl.domain.shared.diccionario import Rol
 
@@ -66,6 +84,8 @@ class ComandoResolverSolicitud:
     orden_cambio: str | None = None
     nota: str | None = None
     descuenta_ejecutado: bool = False
+    lineas: tuple[DecisionDeLinea, ...] = ()
+    """La decisión de cada línea; las que no se nombran toman `autorizada`."""
 
 
 class SolicitarCambioDeObra:
@@ -128,16 +148,7 @@ class ResolverSolicitudDeCambio:
         self._resolver_control: ResolverControlDeCambio = resolver_control
         self._uow = uow
 
-    async def ejecutar(self, cmd: ComandoResolverSolicitud) -> dict[str, int]:
-        resolucion = validar_resolucion(
-            rol=cmd.rol,
-            autorizada=cmd.autorizada,
-            causa=cmd.causa,
-            impacto=cmd.impacto,
-            orden_cambio=cmd.orden_cambio,
-            nota=cmd.nota,
-        )
-
+    async def ejecutar(self, cmd: ComandoResolverSolicitud) -> dict[str, Any]:
         solicitud = await self._solicitudes.obtener(cmd.solicitud_id)
         if solicitud is None:
             raise SolicitudNoResoluble(
@@ -150,30 +161,74 @@ class ResolverSolicitudDeCambio:
             )
         lineas = await self._solicitudes.lineas_de(cmd.solicitud_id)
 
-        efecto = {
+        # Primero quien no puede resolver (rol), luego lo que falta en cada línea y,
+        # al final, lo del encabezado.
+        exigir_que_resuelva(cmd.rol)
+        decisiones = validar_decisiones(
+            lineas,
+            por_defecto=cmd.autorizada,
+            nota_general=cmd.nota,
+            decisiones=cmd.lineas,
+        )
+        estatus = estatus_de_la_solicitud(decisiones)
+        hay_autorizadas = estatus is not EstatusSolicitudCambio.RECHAZADA
+        resolucion = validar_resolucion_por_lineas(
+            rol=cmd.rol,
+            hay_autorizadas=hay_autorizadas,
+            causa=cmd.causa,
+            impacto=cmd.impacto,
+            orden_cambio=cmd.orden_cambio,
+            nota=cmd.nota,
+        )
+        autorizadas = [d for d in decisiones if d.autorizada]
+
+        efecto: dict[str, Any] = {
+            "estatus": str(estatus),
             "controles_abiertos": 0,
             "actividades_afectadas": 0,
             "actividades_creadas": 0,
+            "lineas_autorizadas": len(autorizadas),
+            "lineas_rechazadas": len(decisiones) - len(autorizadas),
         }
         async with self._uow:
             resuelta = await self._solicitudes.resolver(
                 cmd.solicitud_id,
-                autorizada=resolucion.autorizada,
+                estatus=str(estatus),
                 usuario_id=cmd.usuario_id,
                 causa=str(resolucion.causa) if resolucion.causa else None,
                 impacto=resolucion.impacto,
                 orden_cambio=resolucion.orden_cambio,
-                nota=resolucion.nota,
+                nota=_nota_de_la_solicitud(estatus, resolucion.nota, decisiones),
                 descuenta_ejecutado=cmd.descuenta_ejecutado,
             )
             if not resuelta:
                 raise SolicitudNoResoluble(
                     f"La solicitud {cmd.solicitud_id} ya estaba resuelta."
                 )
+            await self._solicitudes.resolver_lineas(
+                [
+                    {
+                        "linea_id": d.linea_id,
+                        "autorizada": d.autorizada,
+                        "nota": d.nota,
+                        "precio_unitario": d.precio_unitario,
+                    }
+                    for d in decisiones
+                ],
+                usuario_id=cmd.usuario_id,
+            )
 
-            if resolucion.autorizada:
-                lineas = await self._con_el_techo_de_hoy(lineas)
-                for tipo, grupo in agrupar_por_tipo(lineas):
+            if autorizadas:
+                precios = {d.linea_id: d.precio_unitario for d in autorizadas}
+                a_aplicar = [
+                    {**ln, "precio_unitario": precios[str(ln["id"])]}
+                    if precios.get(str(ln["id"])) is not None
+                    else ln
+                    for ln in lineas
+                    if str(ln["id"]) in precios
+                ]
+                a_aplicar = await self._con_el_techo_de_hoy(a_aplicar)
+                for tipo, grupo in agrupar_por_tipo(a_aplicar):
                     resultado = await self._abrir_y_resolver(
                         solicitud, tipo, grupo, resolucion.orden_cambio, cmd
                     )
@@ -251,3 +306,22 @@ class ResolverSolicitudDeCambio:
                 ),
             )
         )
+
+
+def _nota_de_la_solicitud(
+    estatus: EstatusSolicitudCambio,
+    nota: str | None,
+    decisiones: tuple[DecisionDeLinea, ...],
+) -> str | None:
+    """La nota del encabezado. Una solicitud `rechazada` la exige (CHECK de la
+    0198): si Control solo escribió el motivo de cada línea, se juntan; el motivo
+    de cada una sigue en su línea, que es lo que el residente lee."""
+    if nota:
+        return nota
+    if estatus is not EstatusSolicitudCambio.RECHAZADA:
+        return None
+    motivos: list[str] = []
+    for d in decisiones:
+        if d.nota and d.nota not in motivos:
+            motivos.append(d.nota)
+    return " · ".join(motivos) or None

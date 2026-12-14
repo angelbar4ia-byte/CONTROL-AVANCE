@@ -103,6 +103,7 @@ class RepositorioSolicitudCambioSQL:
                            l.descripcion, l.cantidad, l.unidad_id,
                            l.precio_unitario, l.sustituye_a, l.justificacion,
                            l.adjunto_url, l.origen, l.cantidad_medida,
+                           l.estatus, l.nota_resolucion, l.precio_autorizado,
                            act.cant_base, act.cant_programada, act.cant_ejecutada,
                            act.tolerancia_pct, act.cant_autorizada,
                            coalesce(act.descripcion, con.descripcion)
@@ -139,7 +140,15 @@ class RepositorioSolicitudCambioSQL:
                              where l.solicitud_cambio_id = s.id) as importe,
                            (select count(*)
                               from solicitud_cambio_linea l
-                             where l.solicitud_cambio_id = s.id) as renglones
+                             where l.solicitud_cambio_id = s.id) as renglones,
+                           (select count(*)
+                              from solicitud_cambio_linea l
+                             where l.solicitud_cambio_id = s.id
+                               and l.estatus = 'autorizada') as renglones_autorizados,
+                           (select count(*)
+                              from solicitud_cambio_linea l
+                             where l.solicitud_cambio_id = s.id
+                               and l.estatus = 'rechazada') as renglones_rechazados
                       from solicitud_cambio s
                      where s.estatus <> 'borrador'  -- el borrador del plano (0199) no es de Control ni aparece en la bandeja
                        and (cast(:obra_id as uuid) is null
@@ -161,7 +170,7 @@ class RepositorioSolicitudCambioSQL:
         self,
         solicitud_id: UUID,
         *,
-        autorizada: bool,
+        estatus: str,
         usuario_id: UUID,
         causa: str | None,
         impacto: str | None,
@@ -169,7 +178,8 @@ class RepositorioSolicitudCambioSQL:
         nota: str | None,
         descuenta_ejecutado: bool = False,
     ) -> bool:
-        """Cierra la solicitud. `False` si ya estaba resuelta.
+        """Cierra la solicitud con el estatus que salió de sus líneas
+        (`autorizada`, `rechazada` o `parcial`). `False` si ya estaba resuelta.
 
         El `where estatus = 'solicitada'` es la guarda contra la doble
         autorización: dos personas abriendo la misma solicitud a la vez abrirían
@@ -193,7 +203,7 @@ class RepositorioSolicitudCambioSQL:
                 ),
                 {
                     "id": str(solicitud_id),
-                    "estatus": "autorizada" if autorizada else "rechazada",
+                    "estatus": estatus,
                     "causa": causa,
                     "impacto": impacto,
                     "orden_cambio": orden_cambio,
@@ -203,6 +213,33 @@ class RepositorioSolicitudCambioSQL:
                 },
             )
         ).rowcount > 0
+
+    async def resolver_lineas(
+        self, decisiones: list[dict[str, Any]], *, usuario_id: UUID
+    ) -> None:
+        """Guarda lo que Control decidió de cada línea: estatus, el motivo del
+        rechazo y el precio que fijó. Solo toca líneas aún pendientes."""
+        for d in decisiones:
+            await self._sesion.execute(
+                text(
+                    """
+                    update solicitud_cambio_linea
+                       set estatus = :estatus,
+                           nota_resolucion = :nota,
+                           precio_autorizado = :precio,
+                           autorizado_por = cast(:usuario_id as uuid),
+                           resuelto_en = now()
+                     where id = :id and estatus = 'pendiente'
+                    """
+                ),
+                {
+                    "id": str(d["linea_id"]),
+                    "estatus": "autorizada" if d["autorizada"] else "rechazada",
+                    "nota": d.get("nota"),
+                    "precio": d.get("precio_unitario"),
+                    "usuario_id": str(usuario_id),
+                },
+            )
 
     async def fijar_cantidad(self, linea_id: UUID, cantidad: Decimal) -> None:
         """La cantidad que se autorizó de una línea del plano: su total se recalcula sobre el techo del momento de autorizar (0200)."""

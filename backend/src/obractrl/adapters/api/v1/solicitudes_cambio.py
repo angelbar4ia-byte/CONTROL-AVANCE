@@ -42,7 +42,7 @@ from obractrl.domain.obras.control_cambio import (
     ErrorDeControlDeCambio,
     TipoControlCambio,
 )
-from obractrl.domain.obras.solicitud_de_cambio import LineaDeSolicitud
+from obractrl.domain.obras.solicitud_de_cambio import DecisionDeLinea, LineaDeSolicitud
 from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["solicitudes-cambio"])
@@ -102,20 +102,54 @@ class SolicitarCambioDeObraPeticion(BaseModel):
     )
 
 
-class ResolverSolicitudPeticion(BaseModel):
+class DecisionDeLineaPeticion(BaseModel):
+    """Lo que Control de obra decide de **una** línea."""
+
+    linea_id: UUID
     autorizada: bool
+    nota: str | None = Field(
+        default=None,
+        description="**Obligatoria al rechazar la línea** (si no hay una nota general): el motivo que el residente lee en su línea.",
+    )
+    precio_unitario: Decimal | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "El precio que **Control de obra fija** al autorizar. Obligatorio (mayor que cero) en un "
+            "trabajo fuera de catálogo y en una sustitución sin concepto; opcional en lo demás. "
+            "El estimado del residente es solo referencia."
+        ),
+    )
+
+
+class ResolverSolicitudPeticion(BaseModel):
+    autorizada: bool = Field(
+        description=(
+            "La decisión de las líneas que `lineas` no nombra: `true` autoriza todo y `false` "
+            "lo rechaza todo (el camino de S1). Con `lineas`, autoriza o rechaza cada una por su lado."
+        )
+    )
+    lineas: list[DecisionDeLineaPeticion] = Field(
+        default_factory=list,
+        description=(
+            "Autorización parcial: la decisión de cada línea. Solo las autorizadas abren control de cambio; "
+            "la solicitud queda `autorizada`, `rechazada` o `parcial` según lo que salga de sus líneas."
+        ),
+    )
     causa: CausaRaiz | None = Field(
-        default=None, description="**Obligatoria al autorizar**: una de las nueve."
+        default=None,
+        description="**Obligatoria si alguna línea se autoriza**: una de las nueve; cubre todas las autorizadas.",
     )
     impacto: str | None = Field(
         default=None,
-        description="**Obligatorio al autorizar**: cuánto y a quién le mueve.",
+        description="**Obligatorio si alguna línea se autoriza**: cuánto y a quién le mueve.",
     )
     orden_cambio: str | None = Field(
-        default=None, description="**Obligatoria al autorizar**."
+        default=None, description="**Obligatoria si alguna línea se autoriza**."
     )
     nota: str | None = Field(
-        default=None, description="**Obligatoria al rechazar**: el rastro."
+        default=None,
+        description="**Obligatoria al rechazar** una línea que no trae su propia nota: el rastro.",
     )
     descuenta_ejecutado: bool = Field(
         default=False,
@@ -142,6 +176,8 @@ class SolicitudRespuesta(BaseModel):
     descuenta_ejecutado: bool = False
     importe: Decimal = Field(default=Decimal(0), description="Estimado de las líneas.")
     renglones: int = 0
+    renglones_autorizados: int = Field(default=0, description="Líneas que Control autorizó.")
+    renglones_rechazados: int = Field(default=0, description="Líneas que Control rechazó.")
 
 
 class LineaDeSolicitudRespuesta(BaseModel):
@@ -159,6 +195,17 @@ class LineaDeSolicitudRespuesta(BaseModel):
     origen: str = Field(default="tecleada", description="`tecleada` (S1) o `plano` (S2: se armó con marcas sobre el plano).")
     cantidad_medida: Decimal | None = Field(
         default=None, description="En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide."
+    )
+    estatus: str = Field(
+        default="pendiente",
+        description="Lo que Control decidió de esta línea: `pendiente`, `autorizada` o `rechazada`.",
+    )
+    nota_resolucion: str | None = Field(
+        default=None, description="El motivo del rechazo de esta línea, tal como lo escribió Control."
+    )
+    precio_autorizado: Decimal | None = Field(
+        default=None,
+        description="El precio que Control fijó al autorizar la línea; `precio_unitario` es solo el estimado del residente.",
     )
 
     actividad_descripcion: str | None = None
@@ -194,6 +241,9 @@ class CatalogoParaSolicitarRespuesta(BaseModel):
 
 
 class EfectoDeSolicitudRespuesta(BaseModel):
+    estatus: str = Field(default="autorizada", description="`autorizada`, `rechazada` o `parcial`: sale de las líneas.")
+    lineas_autorizadas: int = 0
+    lineas_rechazadas: int = 0
     controles_abiertos: int
     actividades_afectadas: int
     actividades_creadas: int
@@ -266,7 +316,12 @@ async def _pedir(caso_uso, obra_id, peticion, ctx) -> UUID:
     dependencies=[RESUELVE],
     responses={
         404: {"description": "No existe, no la ves, o ya se resolvió (§12.4)."},
-        422: {"description": "Autorizar sin causa, impacto u orden; rechazar sin nota."},
+        422: {
+            "description": (
+                "Autorizar sin causa, impacto u orden; rechazar una línea sin nota; "
+                "autorizar un trabajo fuera de catálogo sin su precio."
+            )
+        },
     },
 )
 async def resolver_solicitud_de_cambio(
@@ -275,8 +330,9 @@ async def resolver_solicitud_de_cambio(
     ctx: ContextoActual,
     caso_uso: ResolverSolicitudDeCambioDep,
 ) -> EfectoDeSolicitudRespuesta:
-    """Autorizar abre un control de cambio por tipo y **aplica el efecto** en la
-    misma transacción; rechazar solo deja el rastro."""
+    """Control decide **cada línea**. Las autorizadas abren un control de cambio por
+    tipo y **aplican el efecto** en la misma transacción; las rechazadas solo dejan
+    el rastro. La solicitud queda `autorizada`, `rechazada` o `parcial`."""
     try:
         efecto = await caso_uso.ejecutar(
             ComandoResolverSolicitud(
@@ -289,6 +345,15 @@ async def resolver_solicitud_de_cambio(
                 orden_cambio=peticion.orden_cambio,
                 nota=peticion.nota,
                 descuenta_ejecutado=peticion.descuenta_ejecutado,
+                lineas=tuple(
+                    DecisionDeLinea(
+                        linea_id=str(d.linea_id),
+                        autorizada=d.autorizada,
+                        nota=d.nota,
+                        precio_unitario=d.precio_unitario,
+                    )
+                    for d in peticion.lineas
+                ),
             )
         )
     except SolicitudNoResoluble as error:
@@ -322,7 +387,7 @@ async def listar_solicitudes_de_cambio(
     sesion: SesionRLS,
     obra_id: Annotated[UUID | None, Query(description="Filtra a una obra.")] = None,
     estatus: Annotated[
-        str | None, Query(pattern="^(solicitada|autorizada|rechazada)$")
+        str | None, Query(pattern="^(solicitada|autorizada|rechazada|parcial)$")
     ] = None,
 ) -> list[dict[str, Any]]:
     """RLS acota cuáles son tus obras (§12.4)."""

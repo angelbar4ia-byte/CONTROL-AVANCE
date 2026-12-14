@@ -27,6 +27,7 @@ Módulo puro (§12.11): sin BD, sin reloj.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
@@ -41,12 +42,19 @@ from obractrl.domain.obras.control_cambio import (
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = [
+    "DecisionDeLinea",
+    "EstatusDeLinea",
     "EstatusSolicitudCambio",
     "LineaDeSolicitud",
     "ResolucionDeSolicitud",
     "SolicitudDeCambioDeObra",
     "agrupar_por_tipo",
+    "estatus_de_la_solicitud",
+    "exigir_que_resuelva",
+    "pide_precio_de_control",
+    "validar_decisiones",
     "validar_resolucion",
+    "validar_resolucion_por_lineas",
 ]
 
 _CERO = Decimal(0)
@@ -63,6 +71,17 @@ al final la sustitución (que da de baja otra actividad)."""
 
 class EstatusSolicitudCambio(StrEnum):
     SOLICITADA = "solicitada"
+    AUTORIZADA = "autorizada"
+    RECHAZADA = "rechazada"
+    PARCIAL = "parcial"
+    """Control autorizó unas líneas y rechazó otras (0202). Se **deriva** de las
+    líneas; nadie la elige."""
+
+
+class EstatusDeLinea(StrEnum):
+    """Lo que Control decidió de **una** línea (0202)."""
+
+    PENDIENTE = "pendiente"
     AUTORIZADA = "autorizada"
     RECHAZADA = "rechazada"
 
@@ -207,6 +226,151 @@ def validar_resolucion(
             campo="nota",
         )
     return ResolucionDeSolicitud(autorizada=False, nota=nota_ok)
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionDeLinea:
+    """Lo que Control decide de una línea: autorizarla o rechazarla.
+
+    Rechazar exige nota (es el rastro que el residente lee, línea por línea).
+    Autorizar una línea fuera de catálogo exige el **precio** que fija Control:
+    el estimado del residente es solo referencia (D-660, respuestas tras S1).
+    """
+
+    linea_id: str
+    autorizada: bool
+    nota: str | None = None
+    precio_unitario: Decimal | None = None
+
+
+def pide_precio_de_control(linea: Mapping[str, object]) -> bool:
+    """¿Esta línea se da de alta sin precio de catálogo, así que Control lo captura?
+
+    Un trabajo fuera de catálogo no tiene concepto ni APU de donde sacarlo, y una
+    sustitución sin concepto del catálogo tampoco. Una partida del catálogo o más
+    cantidad de algo que existe ya traen su precio: Control puede, pero no está
+    obligado, a ponerlo.
+    """
+    tipo = TipoControlCambio(str(linea["tipo"]))
+    if tipo is TipoControlCambio.FUERA_CATALOGO:
+        return True
+    return tipo is TipoControlCambio.SUSTITUCION and not linea.get("concepto_id")
+
+
+def validar_decisiones(
+    lineas: Sequence[Mapping[str, object]],
+    *,
+    por_defecto: bool,
+    nota_general: str | None = None,
+    decisiones: Sequence[DecisionDeLinea] = (),
+) -> tuple[DecisionDeLinea, ...]:
+    """Una decisión válida por **cada** línea de la solicitud, en su orden.
+
+    Las líneas que `decisiones` no nombra toman `por_defecto` (autorizar todo o
+    rechazar todo, que es lo de S1) y, si se rechazan sin nota propia, la nota
+    general. Así el camino de S1 —todo o nada— sigue siendo el mismo.
+    """
+    por_id = {d.linea_id: d for d in decisiones}
+    ids = {str(ln["id"]) for ln in lineas}
+    desconocidas = sorted(set(por_id) - ids)
+    if desconocidas:
+        raise ErrorDeControlDeCambio(
+            f"La línea {desconocidas[0]} no es de esta solicitud.", campo="lineas"
+        )
+    if len(por_id) != len(decisiones):
+        raise ErrorDeControlDeCambio(
+            "Una línea no se decide dos veces.", campo="lineas"
+        )
+
+    general = (nota_general or "").strip() or None
+    resultado: list[DecisionDeLinea] = []
+    for linea in lineas:
+        linea_id = str(linea["id"])
+        d = por_id.get(linea_id) or DecisionDeLinea(linea_id, por_defecto)
+        nombre = (
+            linea.get("descripcion")
+            or linea.get("actividad_descripcion")
+            or linea.get("concepto_clave")
+            or "una línea"
+        )
+        if d.autorizada:
+            precio = d.precio_unitario
+            if precio is not None and precio < 0:
+                raise ErrorDeControlDeCambio(
+                    f"El precio de «{nombre}» no puede ser negativo.",
+                    campo="precio_unitario",
+                )
+            if pide_precio_de_control(linea) and (precio is None or precio <= 0):
+                raise ErrorDeControlDeCambio(
+                    f"«{nombre}» es trabajo fuera de catálogo: Control de obra fija "
+                    f"su precio al autorizarlo (el estimado del residente es solo "
+                    f"referencia).",
+                    campo="precio_unitario",
+                )
+            resultado.append(DecisionDeLinea(linea_id, True, (d.nota or "").strip() or None, precio))
+        else:
+            nota = (d.nota or "").strip() or general
+            if not nota:
+                raise ErrorDeControlDeCambio(
+                    f"Rechazar «{nombre}» pide el motivo: el residente lo lee, y sin "
+                    f"él vuelve a pedir lo mismo.",
+                    campo="nota",
+                )
+            resultado.append(DecisionDeLinea(linea_id, False, nota, None))
+    return tuple(resultado)
+
+
+def estatus_de_la_solicitud(
+    decisiones: Sequence[DecisionDeLinea],
+) -> EstatusSolicitudCambio:
+    """El estatus de la solicitud **sale de sus líneas**: todas autorizadas, todas
+    rechazadas, o una mezcla (`parcial`)."""
+    if not decisiones:
+        raise ErrorDeControlDeCambio("Una solicitud sin líneas no se resuelve.", campo="lineas")
+    autorizadas = sum(1 for d in decisiones if d.autorizada)
+    if autorizadas == len(decisiones):
+        return EstatusSolicitudCambio.AUTORIZADA
+    if autorizadas == 0:
+        return EstatusSolicitudCambio.RECHAZADA
+    return EstatusSolicitudCambio.PARCIAL
+
+
+def exigir_que_resuelva(rol: Rol) -> None:
+    """Solo Control de obra y el Super intendente resuelven (§4)."""
+    if not puede_autorizar(rol):
+        raise ErrorDeControlDeCambio(
+            f"Un {rol.value} no resuelve solicitudes de cambio; lo hacen Control "
+            f"de obra y el Super intendente (§4).",
+            campo="rol",
+        )
+
+
+def validar_resolucion_por_lineas(
+    *,
+    rol: Rol,
+    hay_autorizadas: bool,
+    causa: str | None,
+    impacto: str | None,
+    orden_cambio: str | None,
+    nota: str | None,
+) -> ResolucionDeSolicitud:
+    """Lo mínimo del encabezado: causa, impacto y orden de cambio **cuando alguna
+    línea se autoriza** (una sola resolución cubre todas las autorizadas).
+
+    Si ninguna se autoriza no hay nada que justificar más que el rechazo, que ya
+    lleva su nota por línea.
+    """
+    if not hay_autorizadas:
+        exigir_que_resuelva(rol)
+        return ResolucionDeSolicitud(autorizada=False, nota=(nota or "").strip() or None)
+    return validar_resolucion(
+        rol=rol,
+        autorizada=True,
+        causa=causa,
+        impacto=impacto,
+        orden_cambio=orden_cambio,
+        nota=nota,
+    )
 
 
 def agrupar_por_tipo(
