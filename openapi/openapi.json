@@ -22985,6 +22985,215 @@
         }
       }
     },
+    "/api/v1/cuantificador/catalogo-de-conceptos": {
+      "get": {
+        "tags": [
+          "catalogo-guia"
+        ],
+        "summary": "Buscar en el catálogo completo de conceptos",
+        "operationId": "buscar_conceptos_api_v1_cuantificador_catalogo_de_conceptos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Parte de la clave o de la descripción; vacío trae los primeros por clave.",
+              "title": "Q"
+            },
+            "description": "Parte de la clave o de la descripción; vacío trae los primeros por clave."
+          },
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Con la obra, cada concepto dice si ya tiene su partida ahí.",
+              "title": "Obra Id"
+            },
+            "description": "Con la obra, cada concepto dice si ya tiene su partida ahí."
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Limite"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConceptoDelCatalogoRespuesta"
+                  },
+                  "title": "Response Buscar Conceptos Api V1 Cuantificador Catalogo De Conceptos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/cuantificador/conceptos/{concepto_id}/actividad": {
+      "post": {
+        "tags": [
+          "catalogo-guia"
+        ],
+        "summary": "Poner un concepto del catálogo en la obra para medirlo",
+        "description": "Idempotente: si la obra ya tiene el concepto devuelve su partida. La partida nace sin cantidad de presupuesto; la medida la compara contra cero.",
+        "operationId": "poner_concepto_en_la_obra_api_v1_obras__obra_id__cuantificador_conceptos__concepto_id__actividad_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "concepto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concepto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActividadDelConceptoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra o el concepto no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cuantificador/solicitudes-de-concepto": {
+      "post": {
+        "tags": [
+          "catalogo-guia"
+        ],
+        "summary": "Solicitar un concepto nuevo: queda pendiente en la bandeja de Control de obra",
+        "description": "No escribe en el catálogo: Control de obra autoriza (clave definitiva, alta) o rechaza con nota en `/propuestas-de-estructura`. Mientras tanto se mide con la clave provisional.",
+        "operationId": "solicitar_concepto_nuevo_api_v1_cuantificador_solicitudes_de_concepto_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudDeConceptoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolicitudDeConceptoRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lo piden el residente, Costos y Control de obra."
+          },
+          "404": {
+            "description": "La unidad, la familia o la obra no existen."
+          },
+          "409": {
+            "description": "La clave ya existe (en el catálogo o en otra solicitud), o ya hay un concepto con la misma descripción y unidad."
+          },
+          "422": {
+            "description": "Falta la clave, la descripción o la unidad, o la clave no vale."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/planos/{plano_id}/zonas-de-losa": {
       "get": {
         "tags": [
@@ -34265,6 +34474,26 @@
         ],
         "title": "ActividadCandidataRespuesta"
       },
+      "ActividadDelConceptoRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "creada": {
+            "type": "boolean",
+            "title": "Creada",
+            "description": "`false` si la obra ya tenía el concepto: no se duplica."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "creada"
+        ],
+        "title": "ActividadDelConceptoRespuesta"
+      },
       "ActividadDetalleRespuesta": {
         "properties": {
           "id": {
@@ -34356,6 +34585,36 @@
               }
             ],
             "title": "Unidad"
+          },
+          "solicitud_de_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solicitud De Concepto Id",
+            "description": "La solicitud de concepto nuevo con cuya clave provisional se mide esta partida (0204); vacío si el concepto es del catálogo."
+          },
+          "solicitud_de_concepto_estado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pendiente",
+                  "autorizada",
+                  "rechazada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solicitud De Concepto Estado",
+            "description": "Cómo va esa solicitud en la bandeja de Control de obra."
           },
           "nivel_id": {
             "anyOf": [
@@ -35233,6 +35492,36 @@
               }
             ],
             "title": "Unidad"
+          },
+          "solicitud_de_concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solicitud De Concepto Id",
+            "description": "La solicitud de concepto nuevo con cuya clave provisional se mide esta partida (0204); vacío si el concepto es del catálogo."
+          },
+          "solicitud_de_concepto_estado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pendiente",
+                  "autorizada",
+                  "rechazada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solicitud De Concepto Estado",
+            "description": "Cómo va esa solicitud en la bandeja de Control de obra."
           },
           "nivel_id": {
             "anyOf": [
@@ -47763,6 +48052,87 @@
           "fuente"
         ],
         "title": "ConceptoDelCatalogoDelElemento"
+      },
+      "ConceptoDelCatalogoRespuesta": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "descripcion_corta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion Corta"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "familia_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Clave"
+          },
+          "familia_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Nombre"
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id",
+            "description": "La partida de la obra con que ya se mide este concepto; vacío si la obra aún no lo tiene."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "descripcion"
+        ],
+        "title": "ConceptoDelCatalogoRespuesta"
       },
       "ConceptoDelCimiento": {
         "properties": {
@@ -89230,6 +89600,91 @@
         ],
         "title": "SolicitarCierrePeticion",
         "description": "Solicitud de cierre de actividad (§6, §11.3 C.1)."
+      },
+      "SolicitudDeConceptoPeticion": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Clave",
+            "description": "La clave propuesta: la captura quien pide el concepto; no se inventa ni se completa sola."
+          },
+          "descripcion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Descripcion"
+          },
+          "unidad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unidad Id"
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id",
+            "description": "Si viene, queda además la partida de la obra con que se mide mientras tanto (con la clave provisional)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad_id"
+        ],
+        "title": "SolicitudDeConceptoPeticion"
+      },
+      "SolicitudDeConceptoRespuesta": {
+        "properties": {
+          "solicitud_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Solicitud Id",
+            "description": "La solicitud pendiente en la bandeja de Control de obra."
+          },
+          "clave_provisional": {
+            "type": "string",
+            "title": "Clave Provisional"
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "solicitud_id",
+          "clave_provisional"
+        ],
+        "title": "SolicitudDeConceptoRespuesta"
       },
       "SolicitudEnPlanoRespuesta": {
         "properties": {

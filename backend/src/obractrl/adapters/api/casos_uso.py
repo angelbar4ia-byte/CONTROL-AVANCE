@@ -46,6 +46,7 @@ from obractrl.adapters.repos.cambio_de_unidad_sql import RepositorioCambioDeUnid
 from obractrl.adapters.repos.cargas_sql import RepositorioCargasSQL
 from obractrl.adapters.repos.carpinteria_sql import RepositorioCarpinteriaSQL
 from obractrl.adapters.repos.castillos_de_la_red_sql import RepositorioCastillosDeRedSQL
+from obractrl.adapters.repos.catalogo_guia_sql import RepositorioCatalogoGuiaSQL
 from obractrl.adapters.repos.cierres_frente_sql import RepositorioCierresDeFrenteSQL
 from obractrl.adapters.repos.cierres_obra_sql import RepositorioCierresDeObraSQL
 from obractrl.adapters.repos.cierres_sql import RepositorioCierresSQL
@@ -222,6 +223,7 @@ from obractrl.application.casos_uso.carpinteria import (
     GestionarDomos,
 )
 from obractrl.application.casos_uso.castillos_de_la_red import GestionarCastillosDeLaRed
+from obractrl.application.casos_uso.catalogo_guia import CatalogoGuia
 from obractrl.application.casos_uso.cimentacion_de_red import GestionarCimentacionDeRed
 from obractrl.application.casos_uso.cimiento_de_zona import GestionarCimientos
 from obractrl.application.casos_uso.colocacion_de_muro import ColocarElementosDeMuro
@@ -589,6 +591,7 @@ __all__ = [
     "CapturarAvanceDep",
     "CapturarCausaDeDesviacionDep",
     "CargarSemillaDeConfinadoDep",
+    "CatalogoGuiaDep",
     "CerrarIncidenciaDep",
     "ColaDeTrabajosDep",
     "ColocarElementosDeMuroDep",
@@ -1925,6 +1928,10 @@ def obtener_rechazar_propuestas(sesion: SesionRLS) -> RechazarPropuestas:
     return RechazarPropuestas(trazos=RepositorioTrazosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
+def obtener_catalogo_guia(sesion: SesionRLS) -> CatalogoGuia:
+    return CatalogoGuia(repo=RepositorioCatalogoGuiaSQL(sesion), flujo=obtener_flujo_de_conceptos_nuevos(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
 def obtener_arbol_de_obra(sesion: SesionRLS) -> ArbolDeObra:
     return ArbolDeObra(arbol=RepositorioArbolDeObraSQL(sesion), partes=RepositorioPartesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
@@ -2161,6 +2168,7 @@ AplicarZonaAlMuroDep = Annotated[AplicarZonaAlMuro, Depends(obtener_aplicar_zona
 MatrizQueCuentaDep = Annotated[MatrizQueCuenta, Depends(obtener_matriz_que_cuenta)]
 PrepararObraNuevaDep = Annotated[PrepararObraNueva, Depends(obtener_preparar_obra_nueva)]
 ArbolDeObraDep = Annotated[ArbolDeObra, Depends(obtener_arbol_de_obra)]
+CatalogoGuiaDep = Annotated[CatalogoGuia, Depends(obtener_catalogo_guia)]
 CambioDeUnidadDep = Annotated[CambioDeUnidad, Depends(obtener_cambio_de_unidad)]
 ArmarArbolDep = Annotated[ArmarArbol, Depends(obtener_armar_arbol)]
 TraerTrazoDep = Annotated[TraerTrazoAOtraVersion, Depends(obtener_traer_trazo)]

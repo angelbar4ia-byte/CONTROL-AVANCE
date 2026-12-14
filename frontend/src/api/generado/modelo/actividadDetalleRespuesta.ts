@@ -12,6 +12,8 @@ import type { ActividadDetalleRespuestaFrenteNombre } from "./actividadDetalleRe
 import type { ActividadDetalleRespuestaConceptoClave } from "./actividadDetalleRespuestaConceptoClave";
 import type { ActividadDetalleRespuestaConceptoDescripcionCorta } from "./actividadDetalleRespuestaConceptoDescripcionCorta";
 import type { ActividadDetalleRespuestaUnidad } from "./actividadDetalleRespuestaUnidad";
+import type { ActividadDetalleRespuestaSolicitudDeConceptoId } from "./actividadDetalleRespuestaSolicitudDeConceptoId";
+import type { ActividadDetalleRespuestaSolicitudDeConceptoEstado } from "./actividadDetalleRespuestaSolicitudDeConceptoEstado";
 import type { ActividadDetalleRespuestaNivelId } from "./actividadDetalleRespuestaNivelId";
 import type { ActividadDetalleRespuestaNivelClave } from "./actividadDetalleRespuestaNivelClave";
 import type { ActividadDetalleRespuestaNivelDescripcion } from "./actividadDetalleRespuestaNivelDescripcion";
@@ -49,6 +51,10 @@ export interface ActividadDetalleRespuesta {
   /** El nombre breve del concepto (catálogo, 0121); `null` si no lo trae. */
   concepto_descripcion_corta?: ActividadDetalleRespuestaConceptoDescripcionCorta;
   unidad?: ActividadDetalleRespuestaUnidad;
+  /** La solicitud de concepto nuevo con cuya clave provisional se mide esta partida (0204); vacío si el concepto es del catálogo. */
+  solicitud_de_concepto_id?: ActividadDetalleRespuestaSolicitudDeConceptoId;
+  /** Cómo va esa solicitud en la bandeja de Control de obra. */
+  solicitud_de_concepto_estado?: ActividadDetalleRespuestaSolicitudDeConceptoEstado;
   nivel_id?: ActividadDetalleRespuestaNivelId;
   /** El **frente**. */
   nivel_clave?: ActividadDetalleRespuestaNivelClave;
