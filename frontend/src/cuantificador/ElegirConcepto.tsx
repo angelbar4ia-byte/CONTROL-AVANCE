@@ -108,7 +108,7 @@ function BuscarEnElCatalogo({ obraId, onElegido }: Pick<Props, 'obraId' | 'onEle
         />
       </label>
       {error && <ErrorBanner mensaje={error} />}
-      <ul className="lista-guia" aria-label="Conceptos del catálogo" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 }}>
+      <ul aria-label="Conceptos del catálogo" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 }}>
         {(resultados.data ?? []).map((c) => (
           <li key={c.concepto_id}>
             <button

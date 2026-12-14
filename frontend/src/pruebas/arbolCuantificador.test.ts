@@ -120,4 +120,23 @@ describe('reordenar niveles, etapas y partidas', () => {
     expect(reordenar(['a', 'b'], 'b', 'down')).toBeNull();
     expect(reordenar(['a', 'b'], 'zzz', 'up')).toBeNull();
   });
+
+  it('cada concepto trae las columnas de la tabla guía: clave, descripción corta, unidad y cómo va su solicitud', () => {
+    const arbol = arbolDeCuantificacion(
+      [
+        act('b1', { nivel_clave: 'PB', etapa_clave: 'E', concepto_clave: 'M-1', descripcion: 'Muro de tabique', unidad: 'm2' }),
+        act('b2', { nivel_clave: 'PB', etapa_clave: 'E', concepto_clave: 'NVO-1', descripcion: 'Concepto pedido', unidad: 'pza', solicitud_de_concepto_estado: 'pendiente' }),
+        act('b3', { nivel_clave: 'PB', etapa_clave: 'E', concepto_clave: 'NVO-2', descripcion: 'Otro', unidad: 'pza', solicitud_de_concepto_estado: 'rechazada' }),
+        act('b4', { nivel_clave: 'PB', etapa_clave: 'E', concepto_clave: 'EST-9', descripcion: 'Ya autorizado', unidad: 'pza', solicitud_de_concepto_estado: 'autorizada' }),
+      ],
+      [],
+    );
+    const hojas = arbol[0]!.etapas[0]!.hojas;
+    const por = (id: string) => hojas.find((h) => h.id === id)!;
+    expect([por('b1').clave, por('b1').unidad, por('b1').solicitud]).toEqual(['M-1', 'm2', null]);
+    expect(por('b1').descripcionCorta).toBeTruthy();
+    expect(por('b2').solicitud).toBe('pendiente');
+    expect(por('b3').solicitud).toBe('rechazada');
+    expect(por('b4').solicitud).toBeNull(); // autorizada: ya es del catálogo, sin insignia
+  });
 });

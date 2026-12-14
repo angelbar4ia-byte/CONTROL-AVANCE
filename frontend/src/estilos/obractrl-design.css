@@ -2527,6 +2527,7 @@ a { color: inherit; text-decoration: none; }
   border-radius: var(--r-md);
   background: var(--c-panel);
 }
+.cuant__renglon--libre { color: var(--c-text-mute); }
 .cuant__cifras { display: flex; gap: 20px; margin: 0; }
 .cuant__cifras dt { font-size: var(--fs-xs); color: var(--c-text-mute); }
 .cuant__cifras dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -2690,6 +2691,8 @@ a { color: inherit; text-decoration: none; }
 .arbol__unidad { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--c-text-mute); }
 .arbol__cantidad { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-family: var(--f-mono); font-size: var(--fs-xs); text-align: right; }
 .arbol__fila--hoja .arbol__matrices { display: none; }
+.arbol__meta { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; padding-left: 40px; min-width: 0; }
+.arbol__meta .arbol__cuenta { margin-left: auto; }
 .arbol__matrices-cuerpo { padding: 2px 4px 6px 20px; }
 
 /* Calcular volumen. */
