@@ -22,6 +22,9 @@ interface Props {
   readonly matrizActiva: MatrizActiva | null;
   readonly setConceptoActivo: Dispatch<SetStateAction<string | null>>;
   readonly setMatrizActiva: (matriz: MatrizActiva | null) => void;
+  readonly puedeSolicitarConcepto: boolean;
+  /** Abre la guía para elegir del catálogo completo o pedir un concepto nuevo. */
+  readonly onElegirConcepto: (modo: 'catalogo' | 'crear') => void;
 }
 
 export function PestanaPresupuesto({
@@ -36,6 +39,8 @@ export function PestanaPresupuesto({
   matrizActiva,
   setConceptoActivo,
   setMatrizActiva,
+  puedeSolicitarConcepto,
+  onElegirConcepto,
 }: Props) {
   return (
     <>
@@ -56,8 +61,16 @@ export function PestanaPresupuesto({
           </button>
         )}
       </div>
-      <DisenoDePrototipo obraId={obraId} />
-      <PartesDelPresupuesto obraId={obraId} />
+      <div className="row" style={{ gap: 6, padding: '0 8px 6px', flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn--sm" onClick={() => onElegirConcepto('catalogo')}>
+          Elegir del catálogo
+        </button>
+        {puedeSolicitarConcepto && (
+          <button type="button" className="btn btn--sm" onClick={() => onElegirConcepto('crear')}>
+            Crear concepto
+          </button>
+        )}
+      </div>
       {errorDelEstado ? (
         <div style={{ padding: 8 }}>
           <ErrorBanner mensaje={errorDelEstado.message} />
@@ -88,6 +101,8 @@ export function PestanaPresupuesto({
           }}
         />
       )}
+      <DisenoDePrototipo obraId={obraId} />
+      <PartesDelPresupuesto obraId={obraId} />
     </>
   );
 }

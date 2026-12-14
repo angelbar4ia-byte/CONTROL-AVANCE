@@ -12,7 +12,7 @@
  * Super intendente y no se ofrece aquí todavía.
  */
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import { useRegistrarTrazoApiV1PlanosPlanoIdTrazosPost } from '@/api/generado/cuantificacion/cuantificacion';
@@ -72,6 +72,13 @@ interface Props {
   readonly actividades: readonly ActividadRespuesta[];
   /** Actividad con la que arranca el primer enlace (la herramienta puntual, D-532). */
   readonly actividadInicial?: string;
+  /**
+   * Sin concepto elegido al trazar: ofrece «crear concepto» (solicitud a Control de obra) o «elegir uno
+   * existente del catálogo». Al elegirse, el padre fija el concepto y llega como `actividadInicial`.
+   */
+  readonly onElegirConcepto?: (modo: 'catalogo' | 'crear') => void;
+  /** Quién puede pedir un concepto nuevo (residente, Costos, Control de obra). */
+  readonly puedeSolicitarConcepto?: boolean;
   /** La matriz interna con la que arranca el primer enlace (la que se está midiendo en el árbol). */
   readonly matrizInicial?: string;
   /**
@@ -117,6 +124,8 @@ export function AltaTrazo({
   forma = null,
   actividades,
   actividadInicial,
+  onElegirConcepto,
+  puedeSolicitarConcepto = false,
   matrizInicial,
   medicion = null,
   nodosDePrototipo,
@@ -147,6 +156,15 @@ export function AltaTrazo({
       ],
   );
   const [siguienteClave, setSiguienteClave] = useState(1);
+  // El concepto que se eligió desde el aviso «sin concepto» llena la primera fila que quedó vacía.
+  useEffect(() => {
+    if (!actividadInicial) return;
+    setFilas((actuales) =>
+      actuales.length > 0 && actuales[0]?.actividadId === ''
+        ? actuales.map((f, i) => (i === 0 ? { ...f, actividadId: actividadInicial } : f))
+        : actuales,
+    );
+  }, [actividadInicial]);
   // Una medición solo admite trazos de su tipo: se avisa antes de mandar.
   const incompatible = medicion ? motivoDeIncompatibilidad(medicion.tipo, herramienta, forma !== null) : null;
   const [error, setError] = useState<string | null>(null);
@@ -244,6 +262,21 @@ export function AltaTrazo({
         <div className="sheet__body col gap-12">
           {error && <ErrorBanner mensaje={error} />}
 
+          {!medicion && !actividadInicial && onElegirConcepto && (
+            <div className="text-sm col gap-8" data-testid="aviso-sin-concepto" role="status">
+              <span>No hay un concepto elegido para este trazo.</span>
+              <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {puedeSolicitarConcepto && (
+                  <button type="button" className="btn btn--sm" onClick={() => onElegirConcepto('crear')}>
+                    Crear concepto
+                  </button>
+                )}
+                <button type="button" className="btn btn--sm" onClick={() => onElegirConcepto('catalogo')}>
+                  Elegir uno existente del catálogo
+                </button>
+              </span>
+            </div>
+          )}
           {medicion && (
             <div className="text-sm" data-testid="aviso-medicion">
               Entra a la medición <strong>«{medicion.nombre}»</strong> ({NOMBRE_DE_TIPO_DE_MEDICION[medicion.tipo]}).{' '}
