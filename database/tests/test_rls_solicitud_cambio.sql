@@ -188,6 +188,6 @@ exception when foreign_key_violation then
 end $$;
 update control_cambio set solicitud_cambio_id = null;
 delete from solicitud_cambio where id = 'a8000000-0000-0000-0000-000000000001';
-select pg_temp.esperar('Borrar la solicitud se lleva sus líneas', count(*), 0) from solicitud_cambio_linea;
+select pg_temp.esperar('Borrar la solicitud se lleva sus líneas', count(*), 0) from solicitud_cambio_linea where solicitud_cambio_id = 'a8000000-0000-0000-0000-000000000001';
 
 rollback;
