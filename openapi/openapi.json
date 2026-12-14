@@ -22624,6 +22624,106 @@
         }
       }
     },
+    "/api/v1/muro-artefacto/composicion": {
+      "post": {
+        "tags": [
+          "artefacto de muros"
+        ],
+        "summary": "Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)",
+        "description": "La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros.",
+        "operationId": "composicion_del_artefacto_api_v1_muro_artefacto_composicion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComposicionPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComposicionDelArtefacto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/obras/{obra_id}/muro/artefactos-por-actividad": {
+      "get": {
+        "tags": [
+          "artefacto de muros"
+        ],
+        "summary": "Qué artefacto (plantilla de muro y su versión) alimenta cada actividad del presupuesto de la obra (solo lectura)",
+        "description": "No cambia ninguna cantidad ni importe: lee los muros con plantilla, sus enlaces y lo que ya resuelve la colocación de cada uno.",
+        "operationId": "artefactos_por_actividad_api_v1_obras__obra_id__muro_artefactos_por_actividad_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtefactoDeActividad"
+                  },
+                  "title": "Response Artefactos Por Actividad Api V1 Obras  Obra Id  Muro Artefactos Por Actividad Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trazos/{trazo_id}/muro/contexto": {
       "put": {
         "tags": [
@@ -37589,6 +37689,87 @@
         ],
         "title": "ArranqueRespuesta"
       },
+      "ArtefactoDeActividad": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id",
+            "description": "La versión de la plantilla que usan los muros."
+          },
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "plantilla": {
+            "type": "string",
+            "title": "Plantilla",
+            "description": "El nombre del artefacto, p. ej. «Muro confinado tipo I»."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "validacion": {
+            "type": "string",
+            "enum": [
+              "por_validar",
+              "validada"
+            ],
+            "title": "Validacion"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "confinado",
+              "con_cadena",
+              "tabique"
+            ],
+            "title": "Tipo"
+          },
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "vias": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "muro",
+                "elemento"
+              ]
+            },
+            "type": "array",
+            "title": "Vias",
+            "description": "`muro`: la actividad a la que el propio muro enlaza. `elemento`: la paga un castillo o una cadena de la plantilla."
+          },
+          "trazos": {
+            "type": "integer",
+            "title": "Trazos",
+            "description": "Cuántos muros de la obra usan esta versión y alimentan la actividad."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "plantilla_id",
+          "raiz_id",
+          "plantilla",
+          "version",
+          "validacion",
+          "tipo",
+          "material",
+          "vias",
+          "trazos"
+        ],
+        "title": "ArtefactoDeActividad"
+      },
       "ArtefactoDeLaSalida": {
         "properties": {
           "clave": {
@@ -45798,6 +45979,138 @@
         ],
         "title": "ComparacionRespuesta"
       },
+      "ComposicionDelArtefacto": {
+        "properties": {
+          "largo_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Largo M"
+          },
+          "altura_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Altura M"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "area_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Area M2"
+          },
+          "mamposteria": {
+            "$ref": "#/components/schemas/MamposteriaDeComposicion"
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoDeComposicion"
+            },
+            "type": "array",
+            "title": "Elementos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "largo_m",
+          "altura_m",
+          "nivel",
+          "area_m2",
+          "mamposteria",
+          "elementos",
+          "avisos"
+        ],
+        "title": "ComposicionDelArtefacto"
+      },
+      "ComposicionPeticion": {
+        "properties": {
+          "plantilla": {
+            "$ref": "#/components/schemas/PlantillaDeMuroPeticion",
+            "description": "La plantilla guardada o el borrador que se está tecleando."
+          },
+          "largo_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Largo M",
+            "description": "El largo del muro de muestra (m).",
+            "default": "6"
+          },
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura M",
+            "description": "Su altura; sin ella, la base de la plantilla o 3.00 m."
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 99.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel",
+            "description": "El número de nivel con que se eligen los conceptos del elemento (PB = 1)."
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id",
+            "description": "La obra donde se miden los conceptos (su árbol y sus drivers); sin ella no se sabe qué cuenta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "plantilla"
+        ],
+        "title": "ComposicionPeticion"
+      },
       "ConceptoCalculado": {
         "properties": {
           "ranura": {
@@ -46237,6 +46550,130 @@
           "provisional"
         ],
         "title": "ConceptoDeAparato"
+      },
+      "ConceptoDeComposicion": {
+        "properties": {
+          "ranura": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "acero",
+                  "colado",
+                  "completo"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ranura"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "cuenta": {
+            "type": "boolean",
+            "title": "Cuenta",
+            "description": "Solo con el concepto autorizado, su unidad admitida y su partida en el árbol de la obra."
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "cuenta",
+              "falta_partida",
+              "propuesto",
+              "unidad_no_admitida"
+            ],
+            "title": "Estado"
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "contexto",
+              "ranura"
+            ],
+            "title": "Origen",
+            "description": "`contexto`: lo eligieron el nivel y el alto (2A). `ranura`: lo enlazó el Paramétrico (4B)."
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          },
+          "partida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Id"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id",
+            "description": "El espacio donde se midió (0143). Un muro compartido sale con una fila por espacio y la parte que le toca a cada uno: suman lo del muro."
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "ranura",
+          "concepto_id",
+          "clave",
+          "unidad",
+          "cantidad",
+          "cuenta",
+          "estado",
+          "origen",
+          "aviso",
+          "partida_id"
+        ],
+        "title": "ConceptoDeComposicion"
       },
       "ConceptoDeConciliacion": {
         "properties": {
@@ -58760,6 +59197,121 @@
           "ancho_m"
         ],
         "title": "ElementoDeCastilloRespuesta"
+      },
+      "ElementoDeComposicion": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "clase": {
+            "type": "string",
+            "enum": [
+              "castillo",
+              "cadena"
+            ],
+            "title": "Clase"
+          },
+          "modo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimado",
+                  "ubicado"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modo"
+          },
+          "regla": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "separacion",
+                  "extremos",
+                  "por_ml",
+                  "total"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regla"
+          },
+          "posicion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posicion"
+          },
+          "piezas": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Piezas"
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M"
+          },
+          "metros": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Metros"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula",
+            "description": "Cómo sale su cantidad en el muro de muestra, en palabras y números."
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeComposicion"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "ref",
+          "nombre",
+          "clase",
+          "modo",
+          "piezas",
+          "alto_m",
+          "metros",
+          "formula",
+          "conceptos"
+        ],
+        "title": "ElementoDeComposicion"
       },
       "ElementoDeLaMatrizPeticion": {
         "properties": {
@@ -71848,6 +72400,60 @@
           "de"
         ],
         "title": "LugarDeLaPartidaRespuesta"
+      },
+      "MamposteriaDeComposicion": {
+        "properties": {
+          "material": {
+            "type": "string",
+            "title": "Material"
+          },
+          "material_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Nombre"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave",
+            "description": "El concepto del catálogo de la mampostería; `null` si el material aún no tiene."
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          }
+        },
+        "type": "object",
+        "required": [
+          "material",
+          "material_nombre",
+          "concepto_clave",
+          "unidad",
+          "cantidad",
+          "formula"
+        ],
+        "title": "MamposteriaDeComposicion"
       },
       "MamposteriaDelArtefactoPeticion": {
         "properties": {

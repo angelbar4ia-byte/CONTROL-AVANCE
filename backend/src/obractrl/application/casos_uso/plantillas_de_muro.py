@@ -85,6 +85,29 @@ def _definicion_de_muro(clave: str) -> dict[str, Any]:
     return muro_sillar.definicion_de(clave) if _es_de_muro_de_sillar(clave) else muro_tabique.definicion_de(clave)
 
 
+async def normalizar_entrada_de_plantilla(elementos_repo: Any, entrada: Mapping[str, Any]) -> dict[str, Any]:
+    """La plantilla tecleada, normalizada contra la biblioteca (clase, modo y regla de cada elemento). No guarda nada: la usan el alta y la composición."""
+    catalogo = {str(e["clave"]).upper(): e for e in await elementos_repo.listar()}
+    info: dict[str, InfoDeElemento] = {}
+    elementos: list[dict[str, Any]] = []
+    for x in entrada.get("elementos") or []:
+        ref = str(x.get("ref") or "").strip()
+        el = catalogo.get(ref.upper())
+        if el is not None:
+            clase = clase_de_elemento(str(el["categoria"]), str(el["subcategoria"]))
+            if clase is not None:
+                ref = str(el["clave"])
+                info[ref] = InfoDeElemento(
+                    ref=ref, nombre=str(el["nombre"]), clase=clase, categoria=str(el["categoria"]),
+                    subcategoria=str(el["subcategoria"]), provisional=el.get("estado_autorizacion") == "pendiente",
+                )
+        elif _es_de_muro(ref):
+            ref = ref.upper()
+            info[ref] = InfoDeElemento(ref=ref, nombre=_nombre_de_muro(ref), clase="muro")
+        elementos.append({**x, "ref": ref})
+    return normalizar_plantilla({**entrada, "elementos": elementos}, info)
+
+
 class GestionarPlantillasDeMuro:
     def __init__(
         self,
@@ -128,25 +151,7 @@ class GestionarPlantillasDeMuro:
     # --- Alta y edición --------------------------------------------------------------------------------------------
 
     async def _normalizar(self, entrada: Mapping[str, Any]) -> dict[str, Any]:
-        catalogo = {str(e["clave"]).upper(): e for e in await self._elementos.listar()}
-        info: dict[str, InfoDeElemento] = {}
-        elementos: list[dict[str, Any]] = []
-        for x in entrada.get("elementos") or []:
-            ref = str(x.get("ref") or "").strip()
-            el = catalogo.get(ref.upper())
-            if el is not None:
-                clase = clase_de_elemento(str(el["categoria"]), str(el["subcategoria"]))
-                if clase is not None:
-                    ref = str(el["clave"])
-                    info[ref] = InfoDeElemento(
-                        ref=ref, nombre=str(el["nombre"]), clase=clase, categoria=str(el["categoria"]),
-                        subcategoria=str(el["subcategoria"]), provisional=el.get("estado_autorizacion") == "pendiente",
-                    )
-            elif _es_de_muro(ref):
-                ref = ref.upper()
-                info[ref] = InfoDeElemento(ref=ref, nombre=_nombre_de_muro(ref), clase="muro")
-            elementos.append({**x, "ref": ref})
-        return normalizar_plantilla({**entrada, "elementos": elementos}, info)
+        return await normalizar_entrada_de_plantilla(self._elementos, entrada)
 
     async def crear(self, entrada: Mapping[str, Any], *, autor_id: UUID, rol: str) -> dict[str, Any]:
         validar_que_edita(rol)

@@ -281,3 +281,68 @@ async def test_la_separacion_de_castillos_del_driver_reparte_los_estimados_sin_s
     assert r.status_code == 200, r.text
     assert (await piezas(a), await piezas(b), await piezas(c)) == (6, 5, 2)  # el driver mueve al que no trae separación; la propia manda
     # Sin plano de por medio, el cambio del driver no toca lo ya colocado (Q1): solo cambia lo que se calcula de ahí en adelante.
+
+
+# --- Qué artefacto alimenta cada actividad y qué lleva (solo lectura) ---------------------------------------------------
+
+
+async def test_cada_actividad_dice_que_artefacto_la_alimenta_sin_cambiar_cantidades(
+    control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]
+) -> None:
+    await _elemento_con_conceptos(control, arbol)
+    plantilla = await _plantilla(control, nombre="Muro confinado tipo I")
+    _, muro = await _muro(control, escenario, plantilla["id"])
+    assert (await control.post(f"/api/v1/trazos/{muro}/muro/plantilla/colocar")).status_code == 200
+    medido_antes = {a: await _medido(control, escenario, a) for a in (escenario.actividad_id, arbol["a_acero"], arbol["a_colado"])}
+
+    r = await control.get(f"/api/v1/obras/{escenario.obra_id}/muro/artefactos-por-actividad")
+    assert r.status_code == 200, r.text
+    por_actividad = {f["actividad_id"]: f for f in r.json()}
+    # El muro enlaza a su actividad; los castillos pagan el acero y el colado de planta baja.
+    assert por_actividad[str(escenario.actividad_id)]["vias"] == ["muro"]
+    assert por_actividad[arbol["a_acero"]]["vias"] == ["elemento"]
+    assert por_actividad[arbol["a_colado"]]["vias"] == ["elemento"]
+    assert arbol["a_colado3"] not in por_actividad  # el colado de la azotea no cuenta en este nivel
+    for f in por_actividad.values():
+        assert (f["plantilla"], f["version"], f["validacion"], f["trazos"]) == ("Muro confinado tipo I", 1, "por_validar", 1)
+        assert f["plantilla_id"] == plantilla["id"]
+
+    # Solo lectura: lo medido no cambió.
+    assert {a: await _medido(control, escenario, a) for a in medido_antes} == medido_antes
+
+
+async def test_una_obra_sin_muros_con_plantilla_no_tiene_artefactos(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    r = await control.get(f"/api/v1/obras/{escenario.obra_id}/muro/artefactos-por-actividad")
+    assert (r.status_code, r.json()) == (200, [])
+
+
+async def test_la_composicion_da_la_cantidad_de_cada_elemento_y_se_recalcula_con_los_parametros(
+    control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]
+) -> None:
+    await _elemento_con_conceptos(control, arbol)
+    plantilla = {
+        "nombre": "Muro confinado tipo I", "tipo": "con_cadena", "material": "tabique_rojo", "ubicacion": "interior",
+        "partes": [{"nombre": "Cuerpo", "desde_m": "0", "hasta_m": "3", "rol": "cuerpo"}], "elementos": [{"ref": "K-1"}],
+    }
+    r = await control.post(
+        "/api/v1/muro-artefacto/composicion",
+        json={"plantilla": plantilla, "largo_m": "10", "altura_m": "3", "nivel": 1, "obra_id": str(escenario.obra_id)},
+    )
+    assert r.status_code == 200, r.text
+    c = r.json()
+    (k,) = c["elementos"]
+    assert (k["ref"], float(k["piezas"]), float(k["alto_m"]), float(k["metros"])) == ("K-1", 2.0, 3.0, 6.0)
+    assert k["formula"] == "2 pza × 3 m = 6 ml"
+    por_ranura = {x["ranura"]: x for x in k["conceptos"]}
+    assert (por_ranura["acero"]["clave"], por_ranura["acero"]["cuenta"], float(por_ranura["acero"]["cantidad"])) == ("ACE-1", True, 2.0)
+    assert (por_ranura["colado"]["clave"], float(por_ranura["colado"]["cantidad"])) == ("COL-1", 6.0)
+    assert float(c["mamposteria"]["cantidad"]) == 30.0
+
+    # Cambia la altura (un parámetro): las cantidades se recalculan, sin guardar nada.
+    r2 = await control.post(
+        "/api/v1/muro-artefacto/composicion",
+        json={"plantilla": plantilla, "largo_m": "10", "altura_m": "2.5", "nivel": 1, "obra_id": str(escenario.obra_id)},
+    )
+    k2 = r2.json()["elementos"][0]
+    assert float(k2["metros"]) == 5.0 and float(r2.json()["mamposteria"]["cantidad"]) == 25.0
+    assert (await control.get("/api/v1/muro-plantillas")).json() == []

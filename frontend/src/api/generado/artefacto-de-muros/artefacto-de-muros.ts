@@ -28,12 +28,15 @@ import type {
 import type {
   AplicarUbicacionPeticion,
   AplicarUbicacionRespuesta,
+  ArtefactoDeActividad,
   CalculoDeLaMamposteriaDelArtefacto,
   CambiarPlantillaPeticion,
   CambioAplicadoRespuesta,
   CambioDePlantillaRespuesta,
   CatalogoDelArtefacto,
   ColocacionDelMuroRespuesta,
+  ComposicionDelArtefacto,
+  ComposicionPeticion,
   ContextoDelMuroPeticion,
   ContextoDelMuroRespuesta,
   ElegirPlantillaPeticion,
@@ -3848,6 +3851,640 @@ export function useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet
   const queryOptions =
     getColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGetQueryOptions(
       trazoId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros.
+ * @summary Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)
+ */
+export const composicionDelArtefactoApiV1MuroArtefactoComposicionPost = (
+  composicionPeticion: ComposicionPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ComposicionDelArtefacto>(
+    {
+      url: `/api/v1/muro-artefacto/composicion`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: composicionPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationOptions =
+  <TError = HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+        >
+      >,
+      TError,
+      { data: ComposicionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+      >
+    >,
+    TError,
+    { data: ComposicionPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "composicionDelArtefactoApiV1MuroArtefactoComposicionPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+        >
+      >,
+      { data: ComposicionPeticion }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return composicionDelArtefactoApiV1MuroArtefactoComposicionPost(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+      >
+    >
+  >;
+export type ComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationBody =
+  ComposicionPeticion;
+export type ComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationError =
+  HTTPValidationError;
+
+/**
+ * @summary Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)
+ */
+export const useComposicionDelArtefactoApiV1MuroArtefactoComposicionPost = <
+  TError = HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+        >
+      >,
+      TError,
+      { data: ComposicionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost>
+  >,
+  TError,
+  { data: ComposicionPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * No cambia ninguna cantidad ni importe: lee los muros con plantilla, sus enlaces y lo que ya resuelve la colocación de cada uno.
+ * @summary Qué artefacto (plantilla de muro y su versión) alimenta cada actividad del presupuesto de la obra (solo lectura)
+ */
+export const artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet =
+  (
+    obraId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ArtefactoDeActividad[]>(
+      {
+        url: `/api/v1/obras/${obraId}/muro/artefactos-por-actividad`,
+        method: "GET",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/obras/${obraId}/muro/artefactos-por-actividad`,
+    ] as const;
+  };
+
+export const getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetQueryKey =
+  (obraId?: string) => {
+    return [`/api/v1/obras/${obraId}/muro/artefactos-por-actividad`] as const;
+  };
+
+export const getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+        >
+      >
+    >,
+    TError = HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+        >
+      >
+    > = ({ signal }) =>
+      artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >
+  >;
+export type ArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfiniteQueryError =
+  HTTPValidationError;
+
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué artefacto (plantilla de muro y su versión) alimenta cada actividad del presupuesto de la obra (solo lectura)
+ */
+
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >,
+    TError = HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+        >
+      >
+    > = ({ signal }) =>
+      artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+      >
+    >
+  >;
+export type ArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetQueryError =
+  HTTPValidationError;
+
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet<
+  TData = Awaited<
+    ReturnType<
+      typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet<
+  TData = Awaited<
+    ReturnType<
+      typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet<
+  TData = Awaited<
+    ReturnType<
+      typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué artefacto (plantilla de muro y su versión) alimenta cada actividad del presupuesto de la obra (solo lectura)
+ */
+
+export function useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet<
+  TData = Awaited<
+    ReturnType<
+      typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof artefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGetQueryOptions(
+      obraId,
       options,
     );
 
