@@ -1,12 +1,12 @@
 -- down · 0203 · Vuelve la tolerancia libre del 20 %
 --
--- Las filas con `cant_programada_heredada` nacieron de programaciones que
--- cabían en `cant_base × 1.2` y lo heredado nunca crece, así que el CHECK viejo
+-- Las filas con `cant_programada_respetada` nacieron de programaciones que
+-- cabían en `cant_base × 1.2` y lo respetado nunca crece, así que el CHECK viejo
 -- las acepta sin tocar ningún dato. Lo que se pierde es solo la marca de
 -- "programado por encima del proyecto".
 
-drop trigger if exists trg_actividad_heredada on actividad;
-drop function if exists app.actividad_heredada_solo_baja();
+drop trigger if exists trg_actividad_respetada on actividad;
+drop function if exists app.actividad_respetada_solo_baja();
 
 alter table actividad drop constraint if exists ck_actividad_programada_vs_base;
 
@@ -23,7 +23,7 @@ alter table actividad add constraint ck_actividad_programada_vs_base
     )
   );
 
-alter table actividad drop column if exists cant_programada_heredada;
+alter table actividad drop column if exists cant_programada_respetada;
 
 comment on column obra.tolerancia_extra_pct is
   'Cuánto puede exceder la cantidad programada a la base sin control de cambio (§6). Lo captura Control al crear la obra: una manzana de remodelación no tolera lo mismo que una casa nueva. 20 es el default histórico del §6.';

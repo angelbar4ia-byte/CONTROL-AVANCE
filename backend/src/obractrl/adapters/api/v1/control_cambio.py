@@ -162,6 +162,7 @@ class LineaDeControlRespuesta(BaseModel):
     cant_ejecutada: Decimal | None = None
     tolerancia_pct: Decimal | None = None
     cant_autorizada: Decimal | None = None
+    cant_programada_respetada: Decimal | None = None
 
     @classmethod
     def desde_fila(cls, fila: dict[str, Any]) -> LineaDeControlRespuesta:

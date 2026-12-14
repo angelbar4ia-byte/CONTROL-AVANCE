@@ -247,6 +247,7 @@ class RepositorioTorreSQL:
                            -- El techo con el que el residente sabe cuánto puede
                            -- programar sin pedirle nada a nadie (§6, 0049).
                            act.tolerancia_pct, act.cant_autorizada,
+                           act.cant_programada_respetada,
                            act.avance_pct, act.estatus, act.bloqueada, act.extra,
                            act.orden_cambio,
                            act.es_critica, act.holgura, act.desfase,
@@ -304,6 +305,7 @@ class RepositorioTorreSQL:
                                     - act.cant_perdida, 0) as cant_excedente,
                            act.excedente_desde,
                            act.tolerancia_pct, act.cant_autorizada,
+                           act.cant_programada_respetada,
                            act.avance_pct, act.estatus, act.bloqueada, act.extra,
                            act.es_critica, act.holgura, act.desfase,
                            act.fecha_inicio, act.fecha_termino, act.duracion_dias,

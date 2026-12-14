@@ -21,35 +21,57 @@ from obractrl.domain.shared.valores import Avance
 D = Decimal
 
 
-class TestTopeDeProgramacion:
-    """`cant_programada <= cant_base * 1.2` (§6)."""
-
-    def test_permite_hasta_el_120_por_ciento(self) -> None:
-        validar_programacion(D("120"), D("100"))
+class TestTechoDeProgramacion:
+    """`cant_programada <= techo` (§6, D-660): lo autorizado o el proyecto."""
 
     def test_permite_el_limite_exacto(self) -> None:
-        validar_programacion(D("100") * D("1.2"), D("100"))
+        validar_programacion(D("100"), D("100"))
 
-    def test_rechaza_arriba_del_tope(self) -> None:
+    def test_rechaza_arriba_del_techo(self) -> None:
         with pytest.raises(ErrorDeCaptura) as exc:
-            validar_programacion(D("120.01"), D("100"))
+            validar_programacion(D("100.01"), D("100"))
         assert exc.value.campo == "cant_programada"
+
+    def test_el_rechazo_manda_a_la_solicitud_de_cambio(self) -> None:
+        with pytest.raises(ErrorDeCaptura) as exc:
+            validar_programacion(D("101"), D("100"))
+        assert "Solicitud de cambio" in str(exc.value)
+        assert "Control de obra" in str(exc.value)
 
     def test_rechaza_negativos(self) -> None:
         with pytest.raises(ErrorDeCaptura):
             validar_programacion(D("-1"), D("100"))
 
-    def test_el_parametro_tope_es_ajustable_para_pruebas(self) -> None:
-        """`tope` es parámetro por testabilidad; en producción siempre es 1.2.
-
-        No es un configurable de §8.7 (a diferencia de IVA o el umbral de
-        desviación): el §6 lo escribe como fórmula fija, y un CHECK de
-        Postgres no puede leer una tabla de configuración, así que la BD no
-        podría reflejar un valor distinto sin divergir de la app.
-        """
-        validar_programacion(D("150"), D("100"), tope=D("1.5"))
+    def test_ya_no_cabe_el_veinte_por_ciento(self) -> None:
         with pytest.raises(ErrorDeCaptura):
-            validar_programacion(D("150"), D("100"), tope=D("1.2"))
+            aplicar_captura(
+                cant_base=D("100"), cant_programada=D("120"), cant_ejecutada=D("0")
+            )
+
+    def test_con_una_autorizacion_si_cabe(self) -> None:
+        r = aplicar_captura(
+            cant_base=D("100"),
+            cant_programada=D("120"),
+            cant_ejecutada=D("0"),
+            cant_autorizada=D("130"),
+        )
+        assert r.cant_programada == D("120")
+
+    def test_lo_ya_programado_de_mas_se_respeta_pero_no_crece(self) -> None:
+        # 118 programado antes de D-660: capturar avance sin tocarlo pasa.
+        aplicar_captura(
+            cant_base=D("100"),
+            cant_programada=D("118"),
+            cant_ejecutada=D("50"),
+            cant_programada_respetada=D("118"),
+        )
+        with pytest.raises(ErrorDeCaptura):
+            aplicar_captura(
+                cant_base=D("100"),
+                cant_programada=D("119"),
+                cant_ejecutada=D("50"),
+                cant_programada_respetada=D("118"),
+            )
 
 
 class TestEjecucionYExcedente:

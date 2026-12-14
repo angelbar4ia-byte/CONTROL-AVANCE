@@ -140,7 +140,7 @@ async def test_sobreprogramar_no_persiste_nada(
             ComandoCapturarAvance(
                 actividad_id=escenario.actividad_id,
                 usuario_id=escenario.residente_id,
-                cant_programada=Decimal("130"),  # > 100 * 1.2
+                cant_programada=Decimal("101"),  # > cant_base, sin autorización
                 cant_ejecutada=Decimal("10"),
             ),
         )

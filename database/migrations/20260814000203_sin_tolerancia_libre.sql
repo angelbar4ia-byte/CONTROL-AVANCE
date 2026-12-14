@@ -29,7 +29,7 @@
 -- no se rompen. Tampoco se les inventa una autorización: `cant_autorizada` es
 -- "lo que Control firmó" y nadie firmó esto.
 --
--- Se respetan con `cant_programada_heredada`: la cantidad que ya estaba
+-- Se respetan con `cant_programada_respetada`: la cantidad que ya estaba
 -- programada por encima del proyecto el día del cambio. Es un techo
 -- congelado y de un solo sentido:
 --
@@ -39,7 +39,7 @@
 --     la fila, y bloquearía hasta el avance del móvil);
 --   · **nunca crece** (un trigger lo impide, y solo esta migración lo escribe);
 --   · **se encoge solo** cuando se programa menos: si hoy hay 118 sobre una base
---     de 100 y el residente baja a 105, lo heredado pasa a 105 y no puede volver
+--     de 100 y el residente baja a 105, lo respetado pasa a 105 y no puede volver
 --     a 118 sin solicitud. Sin esto el margen viejo seguiría vivo como un
 --     permiso permanente;
 --   · se apaga solo cuando lo programado cabe en el proyecto o en lo autorizado.
@@ -56,12 +56,12 @@
 -- retiran en una migración posterior, cuando el contrato publicado se mueva.
 -- ============================================================
 
--- --- Lo heredado ----------------------------------------------------------
+-- --- Lo respetado ----------------------------------------------------------
 
-alter table actividad add column cant_programada_heredada numeric(18,6)
-  check (cant_programada_heredada is null or cant_programada_heredada >= 0);
+alter table actividad add column cant_programada_respetada numeric(18,6)
+  check (cant_programada_respetada is null or cant_programada_respetada >= 0);
 
-comment on column actividad.cant_programada_heredada is
+comment on column actividad.cant_programada_respetada is
   'Cantidad que ya estaba programada por encima del proyecto cuando se retiró la tolerancia libre (0203, D-660). Techo congelado: nunca crece, se encoge al programar menos y se apaga solo al caber en el proyecto o en lo autorizado. No es una autorización: se regulariza con una solicitud de cambio.';
 
 -- Antes del trigger que la protege: este es el único momento en que se escribe.
@@ -73,32 +73,32 @@ declare
   exceso numeric;
 begin
   update actividad
-     set cant_programada_heredada = cant_programada
+     set cant_programada_respetada = cant_programada
    where cant_programada > coalesce(cant_autorizada, cant_base);
   get diagnostics n = row_count;
 
   select coalesce(sum(cant_programada - coalesce(cant_autorizada, cant_base)), 0)
     into exceso
     from actividad
-   where cant_programada_heredada is not null;
+   where cant_programada_respetada is not null;
 
   raise notice '0203: % actividades quedan programadas por encima del proyecto (exceso total %). Se respetan; se regularizan con solicitud de cambio.', n, exceso;
 end
 $$;
 
--- --- El CHECK: el proyecto, o lo que Control firmó, o lo heredado ----------
+-- --- El CHECK: el proyecto, o lo que Control firmó, o lo respetado ----------
 
 alter table actividad drop constraint if exists ck_actividad_programada_vs_base;
 alter table actividad add constraint ck_actividad_programada_vs_base
   check (
     cant_programada <= greatest(
       coalesce(cant_autorizada, cant_base),
-      coalesce(cant_programada_heredada, 0)
+      coalesce(cant_programada_respetada, 0)
     )
   );
 
 comment on constraint ck_actividad_programada_vs_base on actividad is
-  'Lo programado no pasa del proyecto (`cant_base`) ni de lo que Control autorizó (`cant_autorizada`); lo programado antes de D-660 se respeta en `cant_programada_heredada`. Espejo de `techo_de` en el dominio.';
+  'Lo programado no pasa del proyecto (`cant_base`) ni de lo que Control autorizó (`cant_autorizada`); lo programado antes de D-660 se respeta en `cant_programada_respetada`. Espejo de `techo_de` en el dominio.';
 
 -- --- La tolerancia, en cero y sin efecto ----------------------------------
 -- Después del CHECK nuevo: con el viejo puesto, poner la tolerancia en 0 haría
@@ -117,42 +117,42 @@ comment on column actividad.tolerancia_pct is
 comment on column actividad.cant_autorizada is
   'Techo explícito que un control de cambio autorizó. Nulo = manda el proyecto (`cant_base`).';
 
--- --- Lo heredado nunca crece y se encoge solo -----------------------------
+-- --- Lo respetado nunca crece y se encoge solo -----------------------------
 
-create or replace function app.actividad_heredada_solo_baja()
+create or replace function app.actividad_respetada_solo_baja()
 returns trigger
 language plpgsql
 as $$
 begin
   if tg_op = 'INSERT' then
-    if new.cant_programada_heredada is not null then
-      raise exception 'cant_programada_heredada solo la escribe la migración 0203: lo programado de más se pide en una solicitud de cambio'
+    if new.cant_programada_respetada is not null then
+      raise exception 'cant_programada_respetada solo la escribe la migración 0203: lo programado de más se pide en una solicitud de cambio'
         using errcode = '23514';
     end if;
     return new;
   end if;
 
-  if new.cant_programada_heredada is not null then
-    if new.cant_programada_heredada is distinct from old.cant_programada_heredada
-       and (old.cant_programada_heredada is null
-            or new.cant_programada_heredada > old.cant_programada_heredada) then
-      raise exception 'cant_programada_heredada no puede crecer: lo programado de más se pide en una solicitud de cambio'
+  if new.cant_programada_respetada is not null then
+    if new.cant_programada_respetada is distinct from old.cant_programada_respetada
+       and (old.cant_programada_respetada is null
+            or new.cant_programada_respetada > old.cant_programada_respetada) then
+      raise exception 'cant_programada_respetada no puede crecer: lo programado de más se pide en una solicitud de cambio'
         using errcode = '23514';
     end if;
 
     -- Se encoge con lo programado y se apaga al caber en el proyecto o en lo
     -- autorizado.
-    new.cant_programada_heredada :=
-      least(new.cant_programada_heredada, new.cant_programada);
-    if new.cant_programada_heredada <= coalesce(new.cant_autorizada, new.cant_base) then
-      new.cant_programada_heredada := null;
+    new.cant_programada_respetada :=
+      least(new.cant_programada_respetada, new.cant_programada);
+    if new.cant_programada_respetada <= coalesce(new.cant_autorizada, new.cant_base) then
+      new.cant_programada_respetada := null;
     end if;
   end if;
   return new;
 end
 $$;
 
-create trigger trg_actividad_heredada
-  before insert or update of cant_programada, cant_base, cant_autorizada, cant_programada_heredada
+create trigger trg_actividad_respetada
+  before insert or update of cant_programada, cant_base, cant_autorizada, cant_programada_respetada
   on actividad
-  for each row execute function app.actividad_heredada_solo_baja();
+  for each row execute function app.actividad_respetada_solo_baja();

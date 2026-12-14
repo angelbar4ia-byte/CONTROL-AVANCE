@@ -23,11 +23,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from obractrl.domain.obras.control_cambio import techo_de
 from obractrl.domain.shared.diccionario import EstatusActividad
 from obractrl.domain.shared.valores import Avance
 
 __all__ = [
-    "TOPE_SOBREPROGRAMA",
+    "MENSAJE_SOLICITUD_DE_CAMBIO",
     "UMBRAL_CASI_PCT",
     "CapturaAvance",
     "ErrorDeCaptura",
@@ -39,19 +40,13 @@ __all__ = [
     "validar_programacion",
 ]
 
-TOPE_SOBREPROGRAMA = Decimal("1.2")
-"""``cant_programada ≤ cant_base × 1.2`` (§6).
-
-A diferencia del IVA o el umbral de desviación (§3.5, §3.6), el §6 escribe
-este factor como fórmula fija, no como parámetro configurable de §8.7. Se
-deja como argumento con default —no como constante inline— solo por
-testabilidad; en producción siempre vale 1.2. La razón de fondo: un `CHECK`
-de Postgres no puede leer una tabla de configuración (no admite subconsultas),
-así que si este valor fuera configurable, la BD —que es la última frontera en
-la ruta offline (§12.5)— no podría replicar la regla real y divergiría en
-silencio de lo que aplica la app. Ver `ck_actividad_programada_vs_base` en
-``database/migrations/0007_ejecucion_y_avance.sql``, que codifica el mismo 1.2.
-"""
+MENSAJE_SOLICITUD_DE_CAMBIO = (
+    "Todo lo que pasa del proyecto se pide en «Solicitud de cambio» y lo "
+    "autoriza Control de obra."
+)
+"""Adónde manda el rechazo (D-660). No hay tolerancia libre: el techo de lo
+programable es `cant_autorizada ?? cant_base` (más lo respetado, 0203), y la
+base lo repite en `ck_actividad_programada_vs_base`. Ver `techo_de`."""
 
 UMBRAL_CASI_PCT = Decimal("90")
 """Umbral fijo del auto-estatus ``casi`` (§6). Mismo razonamiento que arriba:
@@ -84,22 +79,22 @@ class CapturaAvance:
     """Lo ejecutado de más pendiente de comprobación y validación."""
 
 
-def validar_programacion(
-    cant_programada: Decimal,
-    cant_base: Decimal,
-    tope: Decimal = TOPE_SOBREPROGRAMA,
-) -> None:
-    """``cant_programada ≤ cant_base × tope`` (§6)."""
+def validar_programacion(cant_programada: Decimal, techo: Decimal) -> None:
+    """``cant_programada ≤ techo`` (§6, D-660).
+
+    El techo es `techo_de(...)`: lo que Control autorizó o, si no hay nada
+    autorizado, el proyecto. Programar por encima es pedir una diferencia con
+    el proyecto, y eso se pide en una solicitud de cambio, no se captura.
+    """
     if cant_programada < 0:
         raise ErrorDeCaptura(
             "La cantidad programada no puede ser negativa.", "cant_programada"
         )
 
-    maximo = cant_base * tope
-    if cant_programada > maximo:
+    if cant_programada > techo:
         raise ErrorDeCaptura(
-            f"La cantidad programada ({cant_programada}) excede el tope de "
-            f"{tope:.0%} sobre la cantidad base ({cant_base}): máximo {maximo}.",
+            f"La cantidad programada ({cant_programada}) pasa de lo autorizado "
+            f"para esta actividad ({techo}). {MENSAJE_SOLICITUD_DE_CAMBIO}",
             "cant_programada",
         )
 
@@ -165,7 +160,8 @@ def aplicar_captura(
     cant_ejecutada: Decimal,
     cant_perdida: Decimal = Decimal(0),
     estatus_actual: EstatusActividad = EstatusActividad.PROGRAMADA,
-    tope: Decimal = TOPE_SOBREPROGRAMA,
+    cant_autorizada: Decimal | None = None,
+    cant_programada_respetada: Decimal | None = None,
     umbral_casi: Decimal = UMBRAL_CASI_PCT,
 ) -> CapturaAvance:
     """Valida y deriva una captura completa (§6).
@@ -174,7 +170,14 @@ def aplicar_captura(
     (``PATCH /actividades/{id}/avance``) y la conciliación offline del móvil,
     para que ambas rutas apliquen exactamente las mismas reglas (§11.3, B).
     """
-    validar_programacion(cant_programada, cant_base, tope)
+    validar_programacion(
+        cant_programada,
+        techo_de(
+            cant_base=cant_base,
+            cant_autorizada=cant_autorizada,
+            cant_programada_respetada=cant_programada_respetada,
+        ),
+    )
     validar_ejecucion(cant_ejecutada)
 
     avance = calcular_avance(cant_ejecutada, cant_base)

@@ -2,7 +2,7 @@
 -- por encima de lo que el proyecto o Control autorizaron?
 --
 -- Solo lectura. Correrla ANTES de aplicar la 0203 en una base real dice
--- cuántas filas quedarán marcadas como "heredadas"; correrla después dice cuáles
+-- cuántas filas quedarán marcadas como "respetadas"; correrla después dice cuáles
 -- falta regularizar con una solicitud de cambio.
 --
 --   psql "$DATABASE_URL" -f database/scripts/auditar_sobre_el_proyecto.sql

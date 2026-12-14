@@ -135,6 +135,10 @@ class RepositorioCambioDeUnidadSQL:
                 update actividad set concepto_id = :n,
                        cant_base = round(cant_base * :d, 6),
                        cant_programada = round(cant_programada * :d, 6),
+                       -- Los techos van en la misma unidad que la base: sin escalarlos,
+                       -- lo programado los pasaría y el CHECK de la base lo rechazaría.
+                       cant_autorizada = round(cant_autorizada * :d, 6),
+                       cant_programada_respetada = round(cant_programada_respetada * :d, 6),
                        precio_unitario = round(precio_unitario / :d, 4),
                        precio_destajo = round(precio_destajo / :d, 4)
                  where id = :a

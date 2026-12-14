@@ -106,6 +106,7 @@ class RepositorioSolicitudCambioSQL:
                            l.estatus, l.nota_resolucion, l.precio_autorizado,
                            act.cant_base, act.cant_programada, act.cant_ejecutada,
                            act.tolerancia_pct, act.cant_autorizada,
+                           act.cant_programada_respetada,
                            coalesce(act.descripcion, con.descripcion)
                                as actividad_descripcion,
                            con.clave as concepto_clave,

@@ -31,7 +31,7 @@ from obractrl.domain.obras.control_cambio import (
     LineaDeCambio,
     SolicitudDeCambio,
     TipoControlCambio,
-    excede_el_umbral,
+    excede_el_techo,
     puede_autorizar,
     puede_solicitar,
     techo_de,
@@ -62,49 +62,48 @@ class TestQuienPideYQuienAutoriza:
         assert not puede_autorizar(Rol.RESIDENTE)
 
 
-class TestElUmbral:
-    def test_el_techo_es_la_base_mas_la_tolerancia(self) -> None:
-        assert techo_de(
-            cant_base=Decimal(100), tolerancia_pct=Decimal(20)
-        ) == Decimal(120)
+class TestElTecho:
+    """D-660: sin tolerancia libre. El techo es lo autorizado o, si no hay, el proyecto."""
 
-    def test_una_tolerancia_por_obra_distinta_cambia_el_techo(self) -> None:
-        # Una manzana de remodelación no tolera lo mismo que una casa nueva.
-        assert techo_de(
-            cant_base=Decimal(100), tolerancia_pct=Decimal(5)
-        ) == Decimal(105)
+    def test_sin_autorizacion_el_techo_es_el_proyecto(self) -> None:
+        assert techo_de(cant_base=Decimal(100)) == Decimal(100)
 
-    def test_una_cantidad_autorizada_manda_sobre_el_margen(self) -> None:
-        # Control firmó "súbele a 200": el 20% ya no decide, ni para arriba ni
-        # para abajo.
+    def test_ya_no_hay_veinte_por_ciento_de_margen(self) -> None:
+        # Antes 100 daba 120 sin pedirle nada a nadie.
+        assert techo_de(cant_base=Decimal(100)) != Decimal(120)
+
+    def test_una_cantidad_autorizada_manda_sobre_el_proyecto(self) -> None:
+        # Control firmó "súbele a 200": ese es el techo.
         assert techo_de(
-            cant_base=Decimal(100),
-            tolerancia_pct=Decimal(20),
-            cant_autorizada=Decimal(200),
+            cant_base=Decimal(100), cant_autorizada=Decimal(200)
         ) == Decimal(200)
 
-    def test_dentro_del_umbral_no_hace_falta_autorizacion(self) -> None:
-        assert not excede_el_umbral(
-            cant_programada=Decimal(115),
+    def test_lo_programado_antes_de_d660_se_respeta_como_techo(self) -> None:
+        assert techo_de(
+            cant_base=Decimal(100), cant_programada_respetada=Decimal(118)
+        ) == Decimal(118)
+
+    def test_lo_respetado_no_baja_una_autorizacion_mayor(self) -> None:
+        assert techo_de(
             cant_base=Decimal(100),
-            tolerancia_pct=Decimal(20),
+            cant_autorizada=Decimal(150),
+            cant_programada_respetada=Decimal(118),
+        ) == Decimal(150)
+
+    def test_dentro_del_techo_no_hace_falta_solicitud(self) -> None:
+        assert not excede_el_techo(
+            cant_programada=Decimal(100), cant_base=Decimal(100)
         )
 
-    def test_pasarlo_es_la_señal_de_que_hace_falta_control_de_cambio(self) -> None:
-        assert excede_el_umbral(
-            cant_programada=Decimal(130),
-            cant_base=Decimal(100),
-            tolerancia_pct=Decimal(20),
-        )
+    def test_pasar_el_proyecto_es_la_senal_de_que_hace_falta_solicitud(self) -> None:
+        assert excede_el_techo(cant_programada=Decimal(101), cant_base=Decimal(100))
 
     def test_justo_en_el_techo_todavia_cabe(self) -> None:
-        # El §6 dice `≤`, no `<`: 120 sobre una base de 100 con 20% es
-        # exactamente lo permitido, y rechazarlo mandaría a Control una
-        # solicitud que no hace falta.
-        assert not excede_el_umbral(
-            cant_programada=Decimal(120),
+        # El §6 dice `≤`, no `<`.
+        assert not excede_el_techo(
+            cant_programada=Decimal(200),
             cant_base=Decimal(100),
-            tolerancia_pct=Decimal(20),
+            cant_autorizada=Decimal(200),
         )
 
 
