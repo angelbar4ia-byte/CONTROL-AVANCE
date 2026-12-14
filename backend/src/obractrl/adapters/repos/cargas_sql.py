@@ -153,6 +153,11 @@ _REFERENCIAS_EXTERNAS: tuple[tuple[str, str, str], ...] = (
     ("ensamble_renglon", "concepto_id", "concepto"),
     ("salida_almacen", "concepto_id", "concepto"),
     ("control_cambio_linea", "concepto_id", "concepto"),
+    # La solicitud de cambio (SOV de obra, 0198) también apunta al catálogo sin cascada: es rastro de lo que se pidió.
+    ("solicitud_cambio_linea", "concepto_id", "concepto"),
+    ("solicitud_cambio_linea", "unidad_id", "unidad"),
+    ("solicitud_cambio", "nivel_id", "nivel"),
+    ("solicitud_cambio", "etapa_id", "etapa_constructiva"),
     ("desviacion", "insumo_id", "insumo"),
     # Un insumo agregado a un elemento paramétrico (0129): sin cascada, para no perderlo en silencio.
     ("elemento_insumo", "insumo_id", "insumo"),

@@ -1,0 +1,161 @@
+/**
+ * Reflejo de UX de la solicitud de cambio, el SOV de obra (D-557 a D-559, D-660).
+ *
+ * Sin lógica de negocio: lo que vale lo decide el servidor
+ * (`domain/obras/solicitud_de_cambio.py`) y lo repite la base con CHECKs
+ * (migración 0198). Esto traduce estatus, tipos y causas a texto claro, dice qué
+ * puede hacer cada rol y avisa si un renglón ya se puede enviar.
+ *
+ * Pantalla: «Solicitud de cambio» (en la jerga de obra, el SOV).
+ */
+
+import type { Rol } from '@/shell/navegacion';
+import type { TonoBadge } from '@/lib/tonos';
+
+const TONO_ESTATUS: Record<string, TonoBadge> = {
+  solicitada: 'warn',
+  autorizada: 'ok',
+  rechazada: 'danger',
+};
+
+export function tonoEstatusSolicitud(estatus: string): TonoBadge {
+  return TONO_ESTATUS[estatus] ?? 'outline';
+}
+
+const ETIQUETA_ESTATUS: Record<string, string> = {
+  solicitada: 'Por resolver',
+  autorizada: 'Autorizada',
+  rechazada: 'Rechazada',
+};
+
+export function etiquetaEstatusSolicitud(estatus: string): string {
+  return ETIQUETA_ESTATUS[estatus] ?? estatus;
+}
+
+/** Los cuatro tipos de renglón, con el texto que ve quien captura. */
+export const TIPOS_DE_LINEA = [
+  { valor: 'extra_catalogo', etiqueta: 'Más cantidad de algo que ya está' },
+  { valor: 'alta_catalogo', etiqueta: 'Partida del catálogo que faltaba' },
+  { valor: 'fuera_catalogo', etiqueta: 'Trabajo fuera de catálogo' },
+  { valor: 'sustitucion', etiqueta: 'Sustituir una actividad por otra' },
+] as const;
+
+export type TipoDeLinea = (typeof TIPOS_DE_LINEA)[number]['valor'];
+
+export function etiquetaTipoDeLinea(tipo: string): string {
+  return TIPOS_DE_LINEA.find((t) => t.valor === tipo)?.etiqueta ?? tipo;
+}
+
+/** Las nueve causas (CONOCIMIENTO §13.6) y quién paga según D-559. */
+export const CAUSAS = [
+  { valor: 'error_de_ejecucion', etiqueta: 'Error de ejecución', paga: 'El contratista que lo cometió' },
+  { valor: 'necesario_para_ejecutar', etiqueta: 'Necesario para ejecutar', paga: 'La empresa' },
+  { valor: 'omision_de_presupuesto', etiqueta: 'Omisión de presupuesto', paga: 'La empresa' },
+  { valor: 'omision_de_proyecto', etiqueta: 'Omisión de proyecto', paga: 'La empresa (no se cobra al cliente)' },
+  { valor: 'peticion_nueva_del_cliente', etiqueta: 'Petición nueva del cliente', paga: 'El cliente' },
+  { valor: 'contrato_cambiado_sin_propagar', etiqueta: 'Contrato cambiado sin propagar', paga: 'El cliente' },
+  { valor: 'falta_de_insumos', etiqueta: 'Falta de insumos', paga: 'Es de tiempo, no de costo' },
+  { valor: 'temporalidad_o_clima', etiqueta: 'Temporalidad o clima', paga: 'Depende de si dañó' },
+  { valor: 'mejora_de_proyecto', etiqueta: 'Mejora de proyecto', paga: 'La empresa' },
+] as const;
+
+export function etiquetaCausa(causa: string | null | undefined): string {
+  if (!causa) return '—';
+  return CAUSAS.find((c) => c.valor === causa)?.etiqueta ?? causa;
+}
+
+/** Solo el residente solicita (§4). */
+export function puedeSolicitar(rol: Rol): boolean {
+  return rol === 'residente';
+}
+
+/** Solo Control de obra y el Super intendente resuelven (§4). */
+export function puedeResolverSolicitud(rol: Rol): boolean {
+  return rol === 'control_obra' || rol === 'super_intendente';
+}
+
+export interface FormularioLinea {
+  readonly tipo: TipoDeLinea;
+  readonly actividadId: string;
+  readonly conceptoId: string;
+  readonly descripcion: string;
+  readonly unidadId: string;
+  readonly cantidad: string;
+  readonly sustituyeA: string;
+  readonly justificacion: string;
+  readonly adjunto: string;
+}
+
+export function lineaVacia(tipo: TipoDeLinea = 'extra_catalogo'): FormularioLinea {
+  return {
+    tipo,
+    actividadId: '',
+    conceptoId: '',
+    descripcion: '',
+    unidadId: '',
+    cantidad: '',
+    sustituyeA: '',
+    justificacion: '',
+    adjunto: '',
+  };
+}
+
+/**
+ * ¿Este renglón ya se puede enviar?
+ *
+ * Refleja lo que el servidor va a exigir, para no mandar una petición que ya se
+ * sabe que falla. Lo fuera de catálogo pide descripción y unidad: no se
+ * inventan claves ni conceptos, Control de obra lo da de alta al autorizar.
+ */
+export function lineaCompleta(linea: FormularioLinea): boolean {
+  const cantidad = Number(linea.cantidad);
+  if (!Number.isFinite(cantidad) || cantidad <= 0) return false;
+  if (linea.justificacion.trim() === '') return false;
+  switch (linea.tipo) {
+    case 'extra_catalogo':
+      return linea.actividadId !== '';
+    case 'alta_catalogo':
+      return linea.conceptoId !== '';
+    case 'fuera_catalogo':
+      return linea.descripcion.trim() !== '' && linea.unidadId !== '';
+    case 'sustitucion':
+      return (
+        linea.sustituyeA !== '' &&
+        (linea.conceptoId !== '' || linea.descripcion.trim() !== '')
+      );
+  }
+}
+
+export function solicitudCompleta(motivo: string, lineas: readonly FormularioLinea[]): boolean {
+  return motivo.trim() !== '' && lineas.length > 0 && lineas.every(lineaCompleta);
+}
+
+/** El cuerpo que espera el servidor para un renglón. */
+export function lineaParaEnviar(linea: FormularioLinea) {
+  return {
+    tipo: linea.tipo,
+    cantidad: linea.cantidad.trim(),
+    justificacion: linea.justificacion.trim(),
+    actividad_id: linea.tipo === 'extra_catalogo' ? linea.actividadId : null,
+    concepto_id:
+      linea.tipo === 'alta_catalogo' || linea.tipo === 'sustitucion'
+        ? linea.conceptoId || null
+        : null,
+    descripcion:
+      linea.tipo === 'fuera_catalogo' || linea.tipo === 'sustitucion'
+        ? linea.descripcion.trim() || null
+        : null,
+    unidad_id: linea.tipo === 'fuera_catalogo' ? linea.unidadId : null,
+    sustituye_a: linea.tipo === 'sustitucion' ? linea.sustituyeA : null,
+    adjunto_url: linea.adjunto.trim() === '' ? null : linea.adjunto.trim(),
+  };
+}
+
+/** ¿Autorizar ya se puede enviar? Causa, impacto y orden de cambio (D-660). */
+export function autorizacionCompleta(datos: {
+  readonly causa: string;
+  readonly impacto: string;
+  readonly orden: string;
+}): boolean {
+  return datos.causa !== '' && datos.impacto.trim() !== '' && datos.orden.trim() !== '';
+}

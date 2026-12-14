@@ -1,0 +1,341 @@
+"""Endpoints de la solicitud de cambio: el SOV de obra (D-557 a D-559, D-660).
+
+El residente llena el SOV —varias líneas, de tipos mezclados, tecleadas— y al
+llegar a Control de obra se vuelve control de cambio. La solicitud **envuelve**
+a los controles de cambio: al autorizarse se abre uno por tipo y se resuelven con
+`ResolverControlDeCambio`, así que `/controles-cambio` sigue igual.
+
+Controlador delgado (§12.11): las reglas viven en
+`domain.obras.solicitud_de_cambio` y el efecto de autorizar en
+`application.casos_uso.gestionar_solicitud_de_cambio`.
+
+## Quién pide y quién autoriza
+
+El **residente** pide. **Control de obra** y el **Super intendente** autorizan o
+rechazan, y al autorizar capturan **causa** (una de las nueve), **impacto** y
+**orden de cambio**. RLS acota a las obras de cada uno (`app.obra_visible`).
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
+
+from obractrl.adapters.api.casos_uso import (
+    ResolverSolicitudDeCambioDep,
+    SolicitarCambioDeObraDep,
+)
+from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
+from obractrl.adapters.repos.solicitud_cambio_sql import RepositorioSolicitudCambioSQL
+from obractrl.application.casos_uso.gestionar_solicitud_de_cambio import (
+    ComandoResolverSolicitud,
+    ComandoSolicitarCambioDeObra,
+    SolicitudNoResoluble,
+)
+from obractrl.domain.desviacion.nueve_causas import CausaRaiz
+from obractrl.domain.obras.control_cambio import (
+    ErrorDeControlDeCambio,
+    TipoControlCambio,
+)
+from obractrl.domain.obras.solicitud_de_cambio import LineaDeSolicitud
+from obractrl.domain.shared.diccionario import Rol
+
+router = APIRouter(tags=["solicitudes-cambio"])
+
+SOLICITA = Depends(exigir_rol(Rol.RESIDENTE))
+RESUELVE = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE))
+CONSULTA = Depends(
+    exigir_rol(Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE)
+)
+
+
+class LineaDeSolicitudPeticion(BaseModel):
+    tipo: TipoControlCambio
+    cantidad: Decimal = Field(
+        gt=0,
+        description=(
+            "En `extra_catalogo`, la cantidad **total** que se necesita (el "
+            "techo que Control firmaría); en las demás, la del trabajo nuevo."
+        ),
+    )
+    justificacion: str = Field(min_length=1, description="Por qué esta línea.")
+    actividad_id: UUID | None = Field(
+        default=None, description="Obligatoria al pedir más cantidad."
+    )
+    concepto_id: UUID | None = Field(
+        default=None, description="Obligatorio al traer algo del catálogo."
+    )
+    descripcion: str | None = Field(
+        default=None,
+        description="Obligatoria fuera de catálogo: no hay concepto ni se inventa clave.",
+    )
+    unidad_id: UUID | None = Field(
+        default=None, description="Obligatoria fuera de catálogo."
+    )
+    precio_unitario: Decimal = Field(
+        default=Decimal(0), ge=0, description="Estimado opcional; no es precio pactado."
+    )
+    sustituye_a: UUID | None = Field(
+        default=None, description="Obligatoria en una sustitución."
+    )
+    adjunto_url: str | None = Field(
+        default=None, description="Referencia a un adjunto (foto, plano marcado)."
+    )
+
+
+class SolicitarCambioDeObraPeticion(BaseModel):
+    motivo: str = Field(
+        min_length=1,
+        description="Por qué hace falta: es todo lo que Control tiene para decidir.",
+    )
+    lineas: list[LineaDeSolicitudPeticion] = Field(min_length=1)
+    nivel_id: UUID | None = Field(default=None, description="El **frente** (§7.4).")
+    etapa_id: UUID | None = Field(default=None, description="El **sub-frente**.")
+    causa_propuesta: CausaRaiz | None = Field(
+        default=None,
+        description="La causa que el residente cree que aplica; Control la confirma.",
+    )
+
+
+class ResolverSolicitudPeticion(BaseModel):
+    autorizada: bool
+    causa: CausaRaiz | None = Field(
+        default=None, description="**Obligatoria al autorizar**: una de las nueve."
+    )
+    impacto: str | None = Field(
+        default=None,
+        description="**Obligatorio al autorizar**: cuánto y a quién le mueve.",
+    )
+    orden_cambio: str | None = Field(
+        default=None, description="**Obligatoria al autorizar**."
+    )
+    nota: str | None = Field(
+        default=None, description="**Obligatoria al rechazar**: el rastro."
+    )
+    descuenta_ejecutado: bool = Field(
+        default=False,
+        description="Solo para las sustituciones de la solicitud (igual que en control de cambio).",
+    )
+
+
+class SolicitudRespuesta(BaseModel):
+    id: UUID
+    obra_id: UUID
+    estatus: str
+    motivo: str
+    nivel_id: UUID | None = None
+    etapa_id: UUID | None = None
+    causa_propuesta: str | None = None
+    solicitado_por: UUID
+    solicitado_en: datetime
+    causa: str | None = None
+    impacto: str | None = None
+    orden_cambio: str | None = None
+    autorizado_por: UUID | None = None
+    resuelto_en: datetime | None = None
+    nota_resolucion: str | None = None
+    descuenta_ejecutado: bool = False
+    importe: Decimal = Field(default=Decimal(0), description="Estimado de las líneas.")
+    renglones: int = 0
+
+
+class LineaDeSolicitudRespuesta(BaseModel):
+    id: UUID
+    tipo: str
+    actividad_id: UUID | None = None
+    concepto_id: UUID | None = None
+    descripcion: str | None = None
+    cantidad: Decimal
+    unidad_id: UUID | None = None
+    precio_unitario: Decimal
+    sustituye_a: UUID | None = None
+    justificacion: str
+    adjunto_url: str | None = None
+
+    actividad_descripcion: str | None = None
+    concepto_clave: str | None = None
+    unidad_clave: str | None = None
+    sustituye_descripcion: str | None = None
+    cant_base: Decimal | None = None
+    cant_programada: Decimal | None = None
+    cant_ejecutada: Decimal | None = None
+    tolerancia_pct: Decimal | None = None
+    cant_autorizada: Decimal | None = None
+
+    @classmethod
+    def desde_fila(cls, fila: dict[str, Any]) -> LineaDeSolicitudRespuesta:
+        return cls(**{campo: fila.get(campo) for campo in cls.model_fields})
+
+
+class OpcionDeCatalogo(BaseModel):
+    id: UUID
+    clave: str
+    descripcion: str | None = None
+    nombre: str | None = None
+    unidad_clave: str | None = None
+
+
+class CatalogoParaSolicitarRespuesta(BaseModel):
+    """Lo que el residente elige al armar una solicitud (solo lectura)."""
+
+    conceptos: list[OpcionDeCatalogo]
+    unidades: list[OpcionDeCatalogo]
+    niveles: list[OpcionDeCatalogo]
+    etapas: list[OpcionDeCatalogo]
+
+
+class EfectoDeSolicitudRespuesta(BaseModel):
+    controles_abiertos: int
+    actividades_afectadas: int
+    actividades_creadas: int
+
+
+def _no_cumple(error: ErrorDeControlDeCambio) -> HTTPException:
+    """Una regla del dominio rota es un 422 con el campo, no un 500."""
+    return HTTPException(
+        status_code=422,
+        detail=f"{error} (campo: {error.campo})",
+    )
+
+
+@router.post(
+    "/obras/{obra_id}/solicitudes-cambio",
+    status_code=status.HTTP_201_CREATED,
+    summary="Pedir un cambio (SOV de obra)",
+    dependencies=[SOLICITA],
+    responses={422: {"description": "Una línea no cumple su tipo."}},
+)
+async def solicitar_cambio_de_obra(
+    obra_id: UUID,
+    peticion: SolicitarCambioDeObraPeticion,
+    ctx: ContextoActual,
+    caso_uso: SolicitarCambioDeObraDep,
+) -> dict[str, str]:
+    """El residente pide; no cambia nada en la obra hasta que Control autoriza."""
+    try:
+        solicitud_id = await _pedir(caso_uso, obra_id, peticion, ctx)
+    except ErrorDeControlDeCambio as error:
+        raise _no_cumple(error) from error
+    return {"id": str(solicitud_id)}
+
+
+async def _pedir(caso_uso, obra_id, peticion, ctx) -> UUID:
+    return await caso_uso.ejecutar(
+        ComandoSolicitarCambioDeObra(
+            obra_id=obra_id,
+            motivo=peticion.motivo,
+            lineas=tuple(
+                LineaDeSolicitud(
+                    tipo=linea.tipo,
+                    cantidad=linea.cantidad,
+                    justificacion=linea.justificacion,
+                    actividad_id=str(linea.actividad_id) if linea.actividad_id else None,
+                    concepto_id=str(linea.concepto_id) if linea.concepto_id else None,
+                    descripcion=linea.descripcion,
+                    unidad_id=str(linea.unidad_id) if linea.unidad_id else None,
+                    precio_unitario=linea.precio_unitario,
+                    sustituye_a=str(linea.sustituye_a) if linea.sustituye_a else None,
+                    adjunto_url=linea.adjunto_url,
+                )
+                for linea in peticion.lineas
+            ),
+            usuario_id=ctx.usuario_id,
+            rol=Rol(ctx.rol),
+            nivel_id=peticion.nivel_id,
+            etapa_id=peticion.etapa_id,
+            causa_propuesta=str(peticion.causa_propuesta)
+            if peticion.causa_propuesta
+            else None,
+        )
+    )
+
+
+@router.post(
+    "/solicitudes-cambio/{solicitud_id}/resolver",
+    response_model=EfectoDeSolicitudRespuesta,
+    summary="Autorizar o rechazar una solicitud de cambio",
+    dependencies=[RESUELVE],
+    responses={
+        404: {"description": "No existe, no la ves, o ya se resolvió (§12.4)."},
+        422: {"description": "Autorizar sin causa, impacto u orden; rechazar sin nota."},
+    },
+)
+async def resolver_solicitud_de_cambio(
+    solicitud_id: UUID,
+    peticion: ResolverSolicitudPeticion,
+    ctx: ContextoActual,
+    caso_uso: ResolverSolicitudDeCambioDep,
+) -> EfectoDeSolicitudRespuesta:
+    """Autorizar abre un control de cambio por tipo y **aplica el efecto** en la
+    misma transacción; rechazar solo deja el rastro."""
+    try:
+        efecto = await caso_uso.ejecutar(
+            ComandoResolverSolicitud(
+                solicitud_id=solicitud_id,
+                usuario_id=ctx.usuario_id,
+                rol=Rol(ctx.rol),
+                autorizada=peticion.autorizada,
+                causa=str(peticion.causa) if peticion.causa else None,
+                impacto=peticion.impacto,
+                orden_cambio=peticion.orden_cambio,
+                nota=peticion.nota,
+                descuenta_ejecutado=peticion.descuenta_ejecutado,
+            )
+        )
+    except SolicitudNoResoluble as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(error)
+        ) from error
+    except ErrorDeControlDeCambio as error:
+        raise _no_cumple(error) from error
+    return EfectoDeSolicitudRespuesta(**efecto)
+
+
+@router.get(
+    "/solicitudes-cambio/catalogo",
+    response_model=CatalogoParaSolicitarRespuesta,
+    summary="Conceptos, unidades, niveles y etapas para armar una solicitud",
+    dependencies=[CONSULTA],
+)
+async def catalogo_para_solicitar(sesion: SesionRLS) -> dict[str, list[dict[str, Any]]]:
+    """El residente **elige** de aquí: los endpoints de catálogo son de Control de
+    obra y Costos, y no se inventan claves ni conceptos."""
+    return await RepositorioSolicitudCambioSQL(sesion).catalogo_para_solicitar()
+
+
+@router.get(
+    "/solicitudes-cambio",
+    response_model=list[SolicitudRespuesta],
+    summary="Solicitudes de cambio de tus obras",
+    dependencies=[CONSULTA],
+)
+async def listar_solicitudes_de_cambio(
+    sesion: SesionRLS,
+    obra_id: Annotated[UUID | None, Query(description="Filtra a una obra.")] = None,
+    estatus: Annotated[
+        str | None, Query(pattern="^(solicitada|autorizada|rechazada)$")
+    ] = None,
+) -> list[dict[str, Any]]:
+    """RLS acota cuáles son tus obras (§12.4)."""
+    return await RepositorioSolicitudCambioSQL(sesion).listar(
+        obra_id=obra_id, estatus=estatus
+    )
+
+
+@router.get(
+    "/solicitudes-cambio/{solicitud_id}/lineas",
+    response_model=list[LineaDeSolicitudRespuesta],
+    summary="Las líneas de una solicitud de cambio",
+    dependencies=[CONSULTA],
+)
+async def lineas_de_la_solicitud(
+    solicitud_id: UUID, sesion: SesionRLS
+) -> list[LineaDeSolicitudRespuesta]:
+    """Con la actividad afectada resuelta: base, programada y techo."""
+    filas = await RepositorioSolicitudCambioSQL(sesion).lineas_de(solicitud_id)
+    return [LineaDeSolicitudRespuesta.desde_fila(fila) for fila in filas]

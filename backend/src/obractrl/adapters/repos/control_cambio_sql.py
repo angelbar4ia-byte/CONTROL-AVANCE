@@ -38,12 +38,13 @@ class RepositorioControlCambioSQL:
                 """
                 insert into control_cambio
                     (id, org_id, obra_id, tipo, nivel_id, etapa_id, motivo,
-                     solicitado_por)
+                     solicitado_por, solicitud_cambio_id)
                 values
                     (:id, cast(current_setting('app.org_id') as uuid),
                      cast(:obra_id as uuid), cast(:tipo as tipo_control_cambio),
                      cast(:nivel_id as uuid), cast(:etapa_id as uuid), :motivo,
-                     cast(:solicitado_por as uuid))
+                     cast(:solicitado_por as uuid),
+                     cast(:solicitud_cambio_id as uuid))
                 """
             ),
             {
@@ -54,6 +55,7 @@ class RepositorioControlCambioSQL:
                 "etapa_id": _o_nulo(datos.get("etapa_id")),
                 "motivo": datos["motivo"],
                 "solicitado_por": str(datos["solicitado_por"]),
+                "solicitud_cambio_id": _o_nulo(datos.get("solicitud_cambio_id")),
             },
         )
 

@@ -89,6 +89,7 @@ const RESIDENTE: readonly SeccionNav[] = [
       { a: '/reprogramaciones', etiqueta: 'Reprogramaciones', icono: CalendarClock },
       { a: '/incidencias', etiqueta: 'Mis incidencias', icono: ClipboardList },
       { a: '/extra-catalogo', etiqueta: 'Extra-catálogo', icono: FolderTree },
+      { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
       { a: '/ruta-critica', etiqueta: 'Mi ruta crítica', icono: GitBranch },
       {
         a: '/materiales',
@@ -151,6 +152,7 @@ const CONTROL_OBRA: readonly SeccionNav[] = [
       // Control valida y comenta; NO autoriza (§4)
       { a: '/cierres', etiqueta: 'Cierres', icono: ClipboardCheck },
       // Control SÍ autoriza aquí — es distinto del cierre (§11.3)
+      { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
       { a: '/control-cambio', etiqueta: 'Control de cambio', icono: FileEdit },
       { a: '/comprobaciones', etiqueta: 'Comprobación', icono: ClipboardCheck },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
@@ -227,6 +229,7 @@ const SUPER_INTENDENTE: readonly SeccionNav[] = [
       // Cierre de obra final: participan todos los roles (§6)
       { a: '/cierres-obra', etiqueta: 'Cierres de obra', icono: ShieldCheck },
       { a: '/incidencias', etiqueta: 'Incidencias', icono: ClipboardList },
+      { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
       { a: '/control-cambio', etiqueta: 'Control de cambio', icono: FileEdit },
       { a: '/comprobaciones', etiqueta: 'Comprobación', icono: ClipboardCheck },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },

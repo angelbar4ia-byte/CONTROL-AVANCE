@@ -8682,6 +8682,276 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/solicitudes-cambio": {
+      "post": {
+        "tags": [
+          "solicitudes-cambio"
+        ],
+        "summary": "Pedir un cambio (SOV de obra)",
+        "description": "El residente pide; no cambia nada en la obra hasta que Control autoriza.",
+        "operationId": "solicitar_cambio_de_obra_api_v1_obras__obra_id__solicitudes_cambio_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitarCambioDeObraPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Solicitar Cambio De Obra Api V1 Obras  Obra Id  Solicitudes Cambio Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Una línea no cumple su tipo."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/resolver": {
+      "post": {
+        "tags": [
+          "solicitudes-cambio"
+        ],
+        "summary": "Autorizar o rechazar una solicitud de cambio",
+        "description": "Autorizar abre un control de cambio por tipo y **aplica el efecto** en la\nmisma transacción; rechazar solo deja el rastro.",
+        "operationId": "resolver_solicitud_de_cambio_api_v1_solicitudes_cambio__solicitud_id__resolver_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolverSolicitudPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EfectoDeSolicitudRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, no la ves, o ya se resolvió (§12.4)."
+          },
+          "422": {
+            "description": "Autorizar sin causa, impacto u orden; rechazar sin nota."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/catalogo": {
+      "get": {
+        "tags": [
+          "solicitudes-cambio"
+        ],
+        "summary": "Conceptos, unidades, niveles y etapas para armar una solicitud",
+        "description": "El residente **elige** de aquí: los endpoints de catálogo son de Control de\nobra y Costos, y no se inventan claves ni conceptos.",
+        "operationId": "catalogo_para_solicitar_api_v1_solicitudes_cambio_catalogo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogoParaSolicitarRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/solicitudes-cambio": {
+      "get": {
+        "tags": [
+          "solicitudes-cambio"
+        ],
+        "summary": "Solicitudes de cambio de tus obras",
+        "description": "RLS acota cuáles son tus obras (§12.4).",
+        "operationId": "listar_solicitudes_de_cambio_api_v1_solicitudes_cambio_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtra a una obra.",
+              "title": "Obra Id"
+            },
+            "description": "Filtra a una obra."
+          },
+          {
+            "name": "estatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(solicitada|autorizada|rechazada)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SolicitudRespuesta"
+                  },
+                  "title": "Response Listar Solicitudes De Cambio Api V1 Solicitudes Cambio Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/lineas": {
+      "get": {
+        "tags": [
+          "solicitudes-cambio"
+        ],
+        "summary": "Las líneas de una solicitud de cambio",
+        "description": "Con la actividad afectada resuelta: base, programada y techo.",
+        "operationId": "lineas_de_la_solicitud_api_v1_solicitudes_cambio__solicitud_id__lineas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LineaDeSolicitudRespuesta"
+                  },
+                  "title": "Response Lineas De La Solicitud Api V1 Solicitudes Cambio  Solicitud Id  Lineas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/evaluaciones": {
       "post": {
         "tags": [
@@ -43395,6 +43665,47 @@
         ],
         "title": "CatalogoDelArtefacto"
       },
+      "CatalogoParaSolicitarRespuesta": {
+        "properties": {
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "unidades": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Unidades"
+          },
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Niveles"
+          },
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Etapas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conceptos",
+          "unidades",
+          "niveles",
+          "etapas"
+        ],
+        "title": "CatalogoParaSolicitarRespuesta",
+        "description": "Lo que el residente elige al armar una solicitud (solo lectura)."
+      },
       "CategoriaDeBiblioteca": {
         "properties": {
           "clave": {
@@ -43527,6 +43838,22 @@
           "causa"
         ],
         "title": "CausaPeticion"
+      },
+      "CausaRaiz": {
+        "type": "string",
+        "enum": [
+          "error_de_ejecucion",
+          "necesario_para_ejecutar",
+          "omision_de_presupuesto",
+          "omision_de_proyecto",
+          "peticion_nueva_del_cliente",
+          "contrato_cambiado_sin_propagar",
+          "falta_de_insumos",
+          "temporalidad_o_clima",
+          "mejora_de_proyecto"
+        ],
+        "title": "CausaRaiz",
+        "description": "Las nueve causas de CONOCIMIENTO.md §13.6 (líneas 8722-8732).\n\n\"Lo que las separa es contra qué se comparan, y la única referencia que\nimporta es el contrato del cliente\" (§13.6, línea 8719-8720)."
       },
       "CerrarIncidenciaPeticion": {
         "properties": {
@@ -57207,6 +57534,29 @@
         ],
         "title": "EfectoDeActualizar"
       },
+      "EfectoDeSolicitudRespuesta": {
+        "properties": {
+          "controles_abiertos": {
+            "type": "integer",
+            "title": "Controles Abiertos"
+          },
+          "actividades_afectadas": {
+            "type": "integer",
+            "title": "Actividades Afectadas"
+          },
+          "actividades_creadas": {
+            "type": "integer",
+            "title": "Actividades Creadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "controles_abiertos",
+          "actividades_afectadas",
+          "actividades_creadas"
+        ],
+        "title": "EfectoDeSolicitudRespuesta"
+      },
       "EfectoDelCambio": {
         "properties": {
           "uid": {
@@ -69855,6 +70205,341 @@
         ],
         "title": "LineaDeMaterialPeticion"
       },
+      "LineaDeSolicitudPeticion": {
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoControlCambio"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Cantidad",
+            "description": "En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en las demás, la del trabajo nuevo."
+          },
+          "justificacion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Justificacion",
+            "description": "Por qué esta línea."
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id",
+            "description": "Obligatoria al pedir más cantidad."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Obligatorio al traer algo del catálogo."
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion",
+            "description": "Obligatoria fuera de catálogo: no hay concepto ni se inventa clave."
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id",
+            "description": "Obligatoria fuera de catálogo."
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Estimado opcional; no es precio pactado.",
+            "default": "0"
+          },
+          "sustituye_a": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustituye A",
+            "description": "Obligatoria en una sustitución."
+          },
+          "adjunto_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjunto Url",
+            "description": "Referencia a un adjunto (foto, plano marcado)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "cantidad",
+          "justificacion"
+        ],
+        "title": "LineaDeSolicitudPeticion"
+      },
+      "LineaDeSolicitudRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id"
+          },
+          "precio_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Unitario"
+          },
+          "sustituye_a": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustituye A"
+          },
+          "justificacion": {
+            "type": "string",
+            "title": "Justificacion"
+          },
+          "adjunto_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjunto Url"
+          },
+          "actividad_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Descripcion"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "unidad_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Clave"
+          },
+          "sustituye_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sustituye Descripcion"
+          },
+          "cant_base": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Base"
+          },
+          "cant_programada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Programada"
+          },
+          "cant_ejecutada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Ejecutada"
+          },
+          "tolerancia_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tolerancia Pct"
+          },
+          "cant_autorizada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cant Autorizada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "cantidad",
+          "precio_unitario",
+          "justificacion"
+        ],
+        "title": "LineaDeSolicitudRespuesta"
+      },
       "LineaEnsambleRespuesta": {
         "properties": {
           "ruta": {
@@ -75049,6 +75734,58 @@
         "type": "object",
         "title": "OficioDelConceptoPeticion",
         "description": "Con qué oficio se ejecuta este concepto (§8.3, migración 0047).\n\n`null` lo deja sin oficio: quitarlo —\"esto no era carpintería\"— es un cambio\ntan válido como ponerlo, y omitir el campo no podría expresarlo."
+      },
+      "OpcionDeCatalogo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "unidad_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Clave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave"
+        ],
+        "title": "OpcionDeCatalogo"
       },
       "OrigenCantidadEnsamble": {
         "type": "string",
@@ -85105,6 +85842,72 @@
         "title": "ResolverPendientePeticion",
         "description": "Aprobar/rechazar un renglón de la bandeja (§10.3)."
       },
+      "ResolverSolicitudPeticion": {
+        "properties": {
+          "autorizada": {
+            "type": "boolean",
+            "title": "Autorizada"
+          },
+          "causa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CausaRaiz"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "**Obligatoria al autorizar**: una de las nueve."
+          },
+          "impacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impacto",
+            "description": "**Obligatorio al autorizar**: cuánto y a quién le mueve."
+          },
+          "orden_cambio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orden Cambio",
+            "description": "**Obligatoria al autorizar**."
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "**Obligatoria al rechazar**: el rastro."
+          },
+          "descuenta_ejecutado": {
+            "type": "boolean",
+            "title": "Descuenta Ejecutado",
+            "description": "Solo para las sustituciones de la solicitud (igual que en control de cambio).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "autorizada"
+        ],
+        "title": "ResolverSolicitudPeticion"
+      },
       "RespuestaDelClientePeticion": {
         "properties": {
           "aceptada": {
@@ -86716,6 +87519,67 @@
         ],
         "title": "SemillaCargada"
       },
+      "SolicitarCambioDeObraPeticion": {
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Motivo",
+            "description": "Por qué hace falta: es todo lo que Control tiene para decidir."
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaDeSolicitudPeticion"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Lineas"
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id",
+            "description": "El **frente** (§7.4)."
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id",
+            "description": "El **sub-frente**."
+          },
+          "causa_propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CausaRaiz"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La causa que el residente cree que aplica; Control la confirma."
+          }
+        },
+        "type": "object",
+        "required": [
+          "motivo",
+          "lineas"
+        ],
+        "title": "SolicitarCambioDeObraPeticion"
+      },
       "SolicitarCambioPeticion": {
         "properties": {
           "tipo": {
@@ -86829,6 +87693,168 @@
         ],
         "title": "SolicitarCierrePeticion",
         "description": "Solicitud de cierre de actividad (§6, §11.3 C.1)."
+      },
+      "SolicitudRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Id"
+          },
+          "etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Id"
+          },
+          "causa_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa Propuesta"
+          },
+          "solicitado_por": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Solicitado Por"
+          },
+          "solicitado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Solicitado En"
+          },
+          "causa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Causa"
+          },
+          "impacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Impacto"
+          },
+          "orden_cambio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orden Cambio"
+          },
+          "autorizado_por": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autorizado Por"
+          },
+          "resuelto_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelto En"
+          },
+          "nota_resolucion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota Resolucion"
+          },
+          "descuenta_ejecutado": {
+            "type": "boolean",
+            "title": "Descuenta Ejecutado",
+            "default": false
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe",
+            "description": "Estimado de las líneas.",
+            "default": "0"
+          },
+          "renglones": {
+            "type": "integer",
+            "title": "Renglones",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "obra_id",
+          "estatus",
+          "motivo",
+          "solicitado_por",
+          "solicitado_en"
+        ],
+        "title": "SolicitudRespuesta"
       },
       "SoloEnElCatalogo": {
         "properties": {
