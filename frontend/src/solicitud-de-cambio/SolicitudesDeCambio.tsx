@@ -393,6 +393,9 @@ function FilaSolicitud({
                     solicitudId={solicitud.id}
                     renglon={detalle.renglones.get(linea.id)}
                     ubicaciones={detalle.ubicaciones.get(linea.id) ?? []}
+                    notaDeLaSolicitud={
+                      solicitud.estatus === 'rechazada' ? solicitud.nota_resolucion : null
+                    }
                   />
                 ))
               )}
@@ -446,9 +449,12 @@ function DetalleDeLinea({
   solicitudId,
   renglon,
   ubicaciones = [],
+  notaDeLaSolicitud = null,
   children,
 }: {
   readonly linea: LineaDeSolicitudRespuesta;
+  /** El motivo que ya se muestra arriba (rechazo de toda la solicitud): no se repite en cada línea. */
+  readonly notaDeLaSolicitud?: string | null;
   readonly obraId?: string;
   readonly solicitudId?: string;
   readonly renglon?: Renglon;
@@ -495,7 +501,7 @@ function DetalleDeLinea({
           <span className="badge badge--ok">Precio fijado por Control</span> {fmtMXN(linea.precio_autorizado)}
         </div>
       )}
-      {estatusLinea === 'rechazada' && linea.nota_resolucion && (
+      {estatusLinea === 'rechazada' && linea.nota_resolucion && linea.nota_resolucion !== notaDeLaSolicitud && (
         <div data-testid="motivo-del-rechazo-de-linea">
           <span className="badge badge--danger">Motivo del rechazo</span> {linea.nota_resolucion}
         </div>

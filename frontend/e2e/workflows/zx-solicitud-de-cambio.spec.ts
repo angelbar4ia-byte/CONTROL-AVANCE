@@ -41,6 +41,7 @@ test.describe('Solicitud de cambio · solicitar, autorizar con efecto y rechazar
       descripcion: string | null;
       cant_base: string;
       cant_autorizada: string | null;
+      precio_destajo: string | null;
       extra: boolean;
     };
     const actividades = () => llamarApi<Actividad[]>(request, 'control', 'GET', `/obras/${obra.id}/actividades`);
@@ -118,6 +119,9 @@ test.describe('Solicitud de cambio · solicitar, autorizar con efecto y rechazar
     await dialogo.getByLabel('Impacto').fill('Sube el costo final; lo paga la empresa');
     await expect(confirmar).toBeDisabled();
     await dialogo.getByLabel('Orden de cambio').fill('OC-E2E-SOL-1');
+    // Lo fuera de catálogo no tiene precio: lo fija Control al autorizar la línea (el estimado del residente es referencia).
+    await expect(confirmar).toBeDisabled();
+    await dialogo.getByLabel(/^Precio de la línea 2/).fill('410');
     await expect(confirmar).toBeEnabled();
     await confirmar.click();
     await expect(control.getByRole('status').first()).toContainText('autorizada');
@@ -130,6 +134,7 @@ test.describe('Solicitud de cambio · solicitar, autorizar con efecto y rechazar
     expect(Number(subida.cant_autorizada)).toBe(150);
     const nueva = despues.find((a) => a.extra && a.descripcion === 'Demoler muro que el proyecto no traía');
     expect(nueva, 'el trabajo fuera de catálogo se dio de alta al autorizar').toBeDefined();
+    expect(Number(nueva!.precio_destajo), 'con el precio que fijó Control').toBe(410);
     expect(despues.length).toBe(antes + 1);
 
     // `/controles-cambio` ve los controles que nacieron de ella, ya autorizados con la misma orden.
