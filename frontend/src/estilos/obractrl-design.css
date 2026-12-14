@@ -3121,6 +3121,8 @@ a { color: inherit; text-decoration: none; }
 .paleta__artefacto-boton { all: unset; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
 .paleta__artefacto-boton:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 1px; }
 .paleta__artefacto.is-sin-plantilla { background: var(--c-warn-soft); border-color: var(--c-warn); color: var(--c-text); }
+.chip--sm { font-size: var(--fs-xs); padding: 1px 8px; min-height: 0; }
+.artefacto__composicion { min-width: 0; }
 .artefacto__zonas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 12px; align-content: start; align-items: start; }
 .artefacto__zonas > :not(.artefacto__centro):not(.artefacto__parametros) { grid-column: 1 / -1; }
 .artefacto__centro, .artefacto__parametros { display: grid; gap: 12px; align-content: start; min-width: 0; }

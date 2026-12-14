@@ -87,7 +87,7 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
     <section className="mct__bloque artefacto__composicion" aria-label="Elementos y conceptos que intervienen" data-testid="composicion-del-artefacto">
       <h3>Elementos y conceptos que intervienen</h3>
       <p className="text-mute text-xs">
-        Cantidades en un muro de muestra de {muestra.largo || '—'} m × {muestra.alto || 'la altura base'} m: son las mismas que da el muro trazado. Cambia un parámetro de la derecha y se recalculan.
+        Cantidades en un muro de muestra de {muestra.largo || '—'} m de largo y {muestra.alto ? `${muestra.alto} m` : 'la altura base'} de alto: son las mismas que da el muro trazado. Cambia un parámetro de la derecha y se recalculan.
       </p>
       {motivo && (
         <p className="text-sm mct__aviso" role="status">
