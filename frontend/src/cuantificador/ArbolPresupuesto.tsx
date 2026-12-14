@@ -9,7 +9,7 @@
  */
 
 import { colorDeConcepto } from './mediciones';
-import { ChevronRight, Layers, Folder, FolderOpen } from 'lucide-react';
+import { ChevronRight, Layers, Folder, FolderOpen, Boxes } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useMemoriaDelCuantificador } from './memoria';
@@ -32,6 +32,8 @@ interface Props {
   readonly puedeEditarMatrices?: boolean;
   /** La obra: con ella el desglose (niveles y etapas cerrados, matrices abiertas) se recuerda al volver. */
   readonly memoriaId?: string;
+  /** Qué artefacto alimenta cada concepto: una insignia pequeña (sin texto) con los nombres en su ayuda. */
+  readonly artefactos?: ReadonlyMap<string, readonly { id: string; nombre: string }[]>;
 }
 
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -73,6 +75,7 @@ export function ArbolPresupuesto({
   onActivarMatriz,
   puedeEditarMatrices = false,
   memoriaId,
+  artefactos,
 }: Props) {
   // Todo abierto al empezar: el árbol de una obra cabe y lo que se busca no debe esconderse.
   // Si el árbol tiene `memoriaId` (la obra), el desglose queda como se dejó al cambiar de menú y volver.
@@ -213,6 +216,17 @@ export function ArbolPresupuesto({
                                     </span>
                                   )}
                                   <span className="arbol__meta">
+                                  {(artefactos?.get(hoja.id)?.length ?? 0) > 0 && (
+                                    <span
+                                      className="arbol__artefacto"
+                                      data-testid="insignia-de-artefacto"
+                                      role="img"
+                                      aria-label={`Artefacto: ${artefactos?.get(hoja.id)?.map((a) => a.nombre).join('; ')}`}
+                                      title={`Artefacto: ${artefactos?.get(hoja.id)?.map((a) => a.nombre).join('\n')}`}
+                                    >
+                                      <Boxes size={12} aria-hidden />
+                                    </span>
+                                  )}
                                   {!hoja.medido && <span className="badge badge--outline">Sin medir</span>}
                                   {hoja.porRevisar > 0 && (
                                     <span className="badge badge--warn">{hoja.porRevisar} por revisar</span>

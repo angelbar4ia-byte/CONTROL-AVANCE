@@ -32,8 +32,10 @@ from obractrl.application.casos_uso.cuantificar import (
     area_de_muro,
 )
 from obractrl.application.casos_uso.parametrico import vigentes_de_obra
-from obractrl.application.casos_uso.plantillas_de_muro import PlantillaNoEncontrada, normalizar_entrada_de_plantilla
-from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
+from obractrl.application.casos_uso.plantillas_de_muro import (
+    PlantillaNoEncontrada,
+    normalizar_entrada_de_plantilla,
+)
 from obractrl.domain.cuantificacion.cadenas_del_muro import vanos_de_muro
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     Colocacion,
@@ -43,6 +45,7 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     sembrados_por_tipo,
 )
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
+from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
 

@@ -54,6 +54,7 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
 
   const ocupado = colocar.isPending || retirar.isPending;
   const hayQueColocar = d.elementos.some((e) => e.se_coloca);
+  const noCuentan = d.elementos.flatMap((e) => e.conceptos.filter((c) => !c.cuenta).map((c) => ({ ...c, uid: e.uid })));
   const hayColocados = d.elementos.some((e) => e.colocados > 0);
 
   async function ponerEnElPlano() {
@@ -142,6 +143,18 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
           ? ` (${fmtNum(d.area_bruta_m2)} m² brutos − ${fmtNum(d.vanos_m2)} m² de vanos ya colocados)`
           : ' (sin vanos colocados: igual al bruto)'}
       </p>
+      {noCuentan.length > 0 && (
+        <div className="mct__advertencias" role="status" data-testid="esto-no-cuenta">
+          <strong>Esto no cuenta</strong>
+          <ul style={{ margin: 0, paddingLeft: 16 }}>
+            {noCuentan.map((c) => (
+              <li key={`${c.uid}-${c.ranura}-${c.clave}`} data-concepto={c.clave}>
+                <span className="mono">{c.clave}</span> de {c.uid}: {c.aviso ?? c.estado}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <ul className="colocacion-plantilla__lista">
         {d.elementos.map((e) => (
           <li key={e.uid} data-elemento={e.uid}>

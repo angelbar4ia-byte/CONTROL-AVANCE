@@ -50,6 +50,8 @@ import {
   type RolDeParte,
   type TipoDeMuro,
 } from './plantillaDeMuro';
+import { descriptorDelArtefacto, nombreCompletoDelArtefacto } from './nombreDelArtefacto';
+import { ComposicionDelArtefacto, type MuestraDeMuro } from './ComposicionDelArtefacto';
 import { MamposteriaDelArtefacto, esMuroDeSillar } from './MamposteriaDelArtefacto';
 import { VistaPreviaDePlantilla } from './VistaPreviaDePlantilla';
 
@@ -114,6 +116,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aceptar, setAceptar] = useState(false);
+  const [muestra, setMuestra] = useState<MuestraDeMuro>({ largo: '6', alto: '', nivel: '1' });
 
   // Al cambiar de plantilla (o al llegar su versión nueva) el borrador vuelve a lo guardado.
   const huella = guardada ? `${guardada.id}:${guardada.updated_at}` : (plantillaId ?? '');
@@ -315,12 +318,21 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
 
   return (
     <section className="pantalla-elementos" role="region" id="area-artefacto" aria-label="Artefacto">
-      <div className="pantalla-elementos__tarjeta" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+      <div className="pantalla-elementos__tarjeta artefacto__zonas">
         <div className="mct__cabecera">
-          <h2 className="mct__titulo">{nueva ? 'Nueva plantilla de muro' : guardada?.nombre}</h2>
+          <div>
+            <h2 className="mct__titulo" data-testid="nombre-del-artefacto">
+              {nueva ? 'Nueva plantilla de muro' : guardada ? nombreCompletoDelArtefacto(guardada) : ''}
+            </h2>
+            <p className="text-mute text-xs" style={{ margin: 0 }} data-testid="descriptor-del-artefacto">
+              {descriptorDelArtefacto(
+                { tipo: borrador.tipo, material: borrador.material },
+                (clave) => catalogo.data?.materiales.find((x) => x.clave === clave)?.nombre,
+              )}
+            </p>
+          </div>
           {guardada && (
             <div className="mct__resumen">
-              <span className="badge badge--outline">Versión {guardada.version}</span>
               <span className={guardada.validacion === 'validada' ? 'badge badge--ok' : 'badge badge--warn'} data-validacion={guardada.validacion}>
                 {guardada.validacion === 'validada' ? 'Validada' : 'Por validar'}
               </span>
@@ -341,6 +353,84 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
           </p>
         )}
 
+        <div className="artefacto__centro" role="region" aria-label="Área de trabajo del artefacto" data-zona="centro">
+          <ComposicionDelArtefacto borrador={borrador} muestra={muestra} obraId={obraId} />
+        <MamposteriaDelArtefacto material={borrador.material} elementos={borrador.elementos} obraId={obraId} />
+
+        <div className="mct__bloque">
+          <h3>Vista previa</h3>
+          <VistaPreviaDePlantilla g={geometria} aparente />
+          <p className="text-mute text-xs">
+            Tramo de muestra de 6 m. Un castillo «por ml» o «total» cuenta piezas con fracción (una estimación); aquí se dibujan redondeadas hacia arriba. Sin altura propia se dibuja con la de la herramienta de trazo ({driversDeVista.altura_m} m); un castillo
+            estimado sin separación propia se reparte con la separación de castillos de la obra ({driversDeVista.separacion_m} m), y uno
+            ubicado va en los extremos. La separación es un driver del Paramétrico{obraId === '' ? ' (sin obra elegida: valores de partida)' : ''}.
+          </p>
+        </div>
+
+        {guardada && (
+          <div className="mct__bloque" role="group" aria-label="Validación contra la matriz">
+            <h3>Validación contra la matriz de los conceptos</h3>
+            {revision.isLoading && <p className="text-mute text-sm">Revisando…</p>}
+            {revision.data && alertas.length === 0 && <p className="text-sm">Todo cuadra: no hay alertas.</p>}
+            {alertas.length > 0 && (
+              <ul className="mct__advertencias" aria-label="Alertas de la plantilla">
+                {alertas.map((a, i) => (
+                  <li key={i} data-codigo={a.codigo} data-nivel={a.nivel}>
+                    {a.nivel === 'bloquea' ? 'Bloquea: ' : 'Por revisar: '}
+                    {a.mensaje}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {guardada.validacion === 'validada' ? (
+              <p className="text-sm">
+                Validada por {guardada.validada_por_nombre ?? 'Control de obra'}
+                {guardada.validada_en ? ` el ${new Date(guardada.validada_en).toLocaleDateString('es-MX')}` : ''}.
+              </p>
+            ) : puedeValidar && guardada.vigente ? (
+              <div className="mct__par">
+                {alertas.length > 0 && !bloquea && (
+                  <label className="mct__manual">
+                    <input type="checkbox" checked={aceptar} onChange={(e) => setAceptar(e.target.checked)} />
+                    Acepto las alertas por revisar
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  disabled={ocupado || bloquea || !sinCambios || (alertas.length > 0 && !aceptar)}
+                  onClick={() => void validarPlantilla()}
+                >
+                  Validar la plantilla
+                </button>
+                {!sinCambios && <span className="text-mute text-xs">Guarda los cambios antes de validar.</span>}
+              </div>
+            ) : (
+              <p className="text-mute text-sm">Por validar: solo Control de obra la valida contra la matriz.</p>
+            )}
+          </div>
+        )}
+
+        {versiones.data && versiones.data.length > 1 && (
+          <div className="mct__bloque">
+            <h3>Versiones</h3>
+            <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 2 }} aria-label="Versiones de la plantilla">
+              {versiones.data.map((v) => (
+                <li key={v.id} className="text-sm">
+                  <button type="button" className="chip" aria-current={v.id === idGuardada ? 'true' : undefined} onClick={() => onElegir(v.id)}>
+                    Versión {v.version}
+                  </button>{' '}
+                  {v.validacion === 'validada' ? 'validada' : 'por validar'}
+                  {v.vigente ? ' · vigente' : ''}
+                  {v.trazos > 0 ? ` · ${v.trazos} trazos` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        </div>
+        <aside className="artefacto__parametros" aria-label="Parámetros del artefacto" data-zona="parametros">
+          <h3 className="artefacto__titulo-zona">Parámetros</h3>
         <div className="mct__bloque">
           <h3>El muro</h3>
           <div className="mct__parametros">
@@ -486,99 +576,24 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
           </label>
         </div>
 
-        <div className="mct__bloque">
-          <h3>Partes de altura y caras</h3>
-          <p className="text-mute text-xs">
-            La cara A es la izquierda del sentido de dibujo y la B, la derecha. Cambiar la cara de una parte vuelve personalizada la ubicación.
-          </p>
-          {borrador.partes.length > 0 && (
-            <div className="mct__tabla-caja">
-              <table className="mct__tabla" aria-label="Partes de altura">
-                <thead>
-                  <tr>
-                    <th>Parte</th>
-                    <th>Desde (m)</th>
-                    <th>Hasta (m)</th>
-                    <th>Rol</th>
-                    <th>Cara A</th>
-                    <th>Cara B</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {borrador.partes.map((p, i) => (
-                    <tr key={i} data-parte={i}>
-                      <td>
-                        <input className="input" aria-label={`Nombre de la parte ${i + 1}`} value={p.nombre} maxLength={40} disabled={!editable} onChange={(e) => cambiarParte(i, { nombre: e.target.value })} />
-                      </td>
-                      <td>
-                        <input className="input" inputMode="decimal" aria-label={`Desde de la parte ${i + 1}`} value={p.desde} disabled={!editable} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && cambiarParte(i, { desde: e.target.value })} />
-                      </td>
-                      <td>
-                        <input className="input" inputMode="decimal" aria-label={`Hasta de la parte ${i + 1}`} value={p.hasta} disabled={!editable} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && cambiarParte(i, { hasta: e.target.value })} />
-                      </td>
-                      <td>
-                        <select className="input" aria-label={`Rol de la parte ${i + 1}`} value={p.rol} disabled={!editable} onChange={(e) => cambiarParte(i, { rol: e.target.value as RolDeParte | '' })}>
-                          <option value="">—</option>
-                          {ROLES_DE_PARTE.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <select className="input" aria-label={`Cara A de la parte ${i + 1}`} value={p.caraA} disabled={!editable} onChange={(e) => cambiarParte(i, { caraA: e.target.value as ParteBorrador['caraA'] })}>
-                          {CARAS.map(([v, n]) => (
-                            <option key={v} value={v}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <select className="input" aria-label={`Cara B de la parte ${i + 1}`} value={p.caraB} disabled={!editable} onChange={(e) => cambiarParte(i, { caraB: e.target.value as ParteBorrador['caraB'] })}>
-                          {CARAS.map(([v, n]) => (
-                            <option key={v} value={v}>
-                              {n}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        {editable && (
-                          <button type="button" className="btn btn--sm" aria-label={`Quitar la parte ${i + 1}`} onClick={() => setBorrador((b) => ({ ...b, partes: b.partes.filter((_, k) => k !== i) }))}>
-                            ×
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <div className="mct__bloque" role="group" aria-label="Muro de muestra">
+            <h3>Muro de muestra</h3>
+            <p className="text-mute text-xs">Con este muro se calculan las cantidades del centro; no se guarda con la plantilla.</p>
+            <div className="mct__parametros">
+              <label className="mct__campo">
+                Largo (m)
+                <input className="input" inputMode="decimal" aria-label="Largo del muro de muestra (m)" value={muestra.largo} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && setMuestra((m) => ({ ...m, largo: e.target.value }))} />
+              </label>
+              <label className="mct__campo">
+                Alto (m)
+                <input className="input" inputMode="decimal" aria-label="Alto del muro de muestra (m)" placeholder={borrador.altura || '3'} value={muestra.alto} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && setMuestra((m) => ({ ...m, alto: e.target.value }))} />
+              </label>
+              <label className="mct__campo">
+                Nivel
+                <input className="input" inputMode="numeric" aria-label="Nivel del muro de muestra" value={muestra.nivel} onChange={(e) => /^[0-9]*$/.test(e.target.value) && setMuestra((m) => ({ ...m, nivel: e.target.value }))} />
+              </label>
             </div>
-          )}
-          {editable && (
-            <div>
-              <button
-                type="button"
-                className="btn btn--sm"
-                onClick={() =>
-                  setBorrador((b) => {
-                    const ultimo = b.partes[b.partes.length - 1];
-                    const desde = ultimo ? ultimo.hasta : '0';
-                    return { ...b, partes: [...b.partes, { nombre: '', desde, hasta: '', rol: '', caraA: '', caraB: '' }] };
-                  })
-                }
-              >
-                + Parte de altura
-              </button>
-            </div>
-          )}
-        </div>
-
-        <MamposteriaDelArtefacto material={borrador.material} elementos={borrador.elementos} obraId={obraId} />
-
+          </div>
         <div className="mct__bloque">
           <h3>Elementos de la plantilla</h3>
           <p className="text-mute text-xs">
@@ -729,13 +744,94 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
         </div>
 
         <div className="mct__bloque">
-          <h3>Vista previa</h3>
-          <VistaPreviaDePlantilla g={geometria} aparente />
+          <h3>Partes de altura y caras</h3>
           <p className="text-mute text-xs">
-            Tramo de muestra de 6 m. Un castillo «por ml» o «total» cuenta piezas con fracción (una estimación); aquí se dibujan redondeadas hacia arriba. Sin altura propia se dibuja con la de la herramienta de trazo ({driversDeVista.altura_m} m); un castillo
-            estimado sin separación propia se reparte con la separación de castillos de la obra ({driversDeVista.separacion_m} m), y uno
-            ubicado va en los extremos. La separación es un driver del Paramétrico{obraId === '' ? ' (sin obra elegida: valores de partida)' : ''}.
+            La cara A es la izquierda del sentido de dibujo y la B, la derecha. Cambiar la cara de una parte vuelve personalizada la ubicación.
           </p>
+          {borrador.partes.length > 0 && (
+            <div className="mct__tabla-caja">
+              <table className="mct__tabla" aria-label="Partes de altura">
+                <thead>
+                  <tr>
+                    <th>Parte</th>
+                    <th>Desde (m)</th>
+                    <th>Hasta (m)</th>
+                    <th>Rol</th>
+                    <th>Cara A</th>
+                    <th>Cara B</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {borrador.partes.map((p, i) => (
+                    <tr key={i} data-parte={i}>
+                      <td>
+                        <input className="input" aria-label={`Nombre de la parte ${i + 1}`} value={p.nombre} maxLength={40} disabled={!editable} onChange={(e) => cambiarParte(i, { nombre: e.target.value })} />
+                      </td>
+                      <td>
+                        <input className="input" inputMode="decimal" aria-label={`Desde de la parte ${i + 1}`} value={p.desde} disabled={!editable} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && cambiarParte(i, { desde: e.target.value })} />
+                      </td>
+                      <td>
+                        <input className="input" inputMode="decimal" aria-label={`Hasta de la parte ${i + 1}`} value={p.hasta} disabled={!editable} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && cambiarParte(i, { hasta: e.target.value })} />
+                      </td>
+                      <td>
+                        <select className="input" aria-label={`Rol de la parte ${i + 1}`} value={p.rol} disabled={!editable} onChange={(e) => cambiarParte(i, { rol: e.target.value as RolDeParte | '' })}>
+                          <option value="">—</option>
+                          {ROLES_DE_PARTE.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <select className="input" aria-label={`Cara A de la parte ${i + 1}`} value={p.caraA} disabled={!editable} onChange={(e) => cambiarParte(i, { caraA: e.target.value as ParteBorrador['caraA'] })}>
+                          {CARAS.map(([v, n]) => (
+                            <option key={v} value={v}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <select className="input" aria-label={`Cara B de la parte ${i + 1}`} value={p.caraB} disabled={!editable} onChange={(e) => cambiarParte(i, { caraB: e.target.value as ParteBorrador['caraB'] })}>
+                          {CARAS.map(([v, n]) => (
+                            <option key={v} value={v}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        {editable && (
+                          <button type="button" className="btn btn--sm" aria-label={`Quitar la parte ${i + 1}`} onClick={() => setBorrador((b) => ({ ...b, partes: b.partes.filter((_, k) => k !== i) }))}>
+                            ×
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {editable && (
+            <div>
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() =>
+                  setBorrador((b) => {
+                    const ultimo = b.partes[b.partes.length - 1];
+                    const desde = ultimo ? ultimo.hasta : '0';
+                    return { ...b, partes: [...b.partes, { nombre: '', desde, hasta: '', rol: '', caraA: '', caraB: '' }] };
+                  })
+                }
+              >
+                + Parte de altura
+              </button>
+            </div>
+          )}
         </div>
 
         {editable && (
@@ -754,67 +850,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
           </div>
         )}
 
-        {guardada && (
-          <div className="mct__bloque" role="group" aria-label="Validación contra la matriz">
-            <h3>Validación contra la matriz de los conceptos</h3>
-            {revision.isLoading && <p className="text-mute text-sm">Revisando…</p>}
-            {revision.data && alertas.length === 0 && <p className="text-sm">Todo cuadra: no hay alertas.</p>}
-            {alertas.length > 0 && (
-              <ul className="mct__advertencias" aria-label="Alertas de la plantilla">
-                {alertas.map((a, i) => (
-                  <li key={i} data-codigo={a.codigo} data-nivel={a.nivel}>
-                    {a.nivel === 'bloquea' ? 'Bloquea: ' : 'Por revisar: '}
-                    {a.mensaje}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {guardada.validacion === 'validada' ? (
-              <p className="text-sm">
-                Validada por {guardada.validada_por_nombre ?? 'Control de obra'}
-                {guardada.validada_en ? ` el ${new Date(guardada.validada_en).toLocaleDateString('es-MX')}` : ''}.
-              </p>
-            ) : puedeValidar && guardada.vigente ? (
-              <div className="mct__par">
-                {alertas.length > 0 && !bloquea && (
-                  <label className="mct__manual">
-                    <input type="checkbox" checked={aceptar} onChange={(e) => setAceptar(e.target.checked)} />
-                    Acepto las alertas por revisar
-                  </label>
-                )}
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  disabled={ocupado || bloquea || !sinCambios || (alertas.length > 0 && !aceptar)}
-                  onClick={() => void validarPlantilla()}
-                >
-                  Validar la plantilla
-                </button>
-                {!sinCambios && <span className="text-mute text-xs">Guarda los cambios antes de validar.</span>}
-              </div>
-            ) : (
-              <p className="text-mute text-sm">Por validar: solo Control de obra la valida contra la matriz.</p>
-            )}
-          </div>
-        )}
-
-        {versiones.data && versiones.data.length > 1 && (
-          <div className="mct__bloque">
-            <h3>Versiones</h3>
-            <ul style={{ margin: 0, paddingLeft: 18, display: 'grid', gap: 2 }} aria-label="Versiones de la plantilla">
-              {versiones.data.map((v) => (
-                <li key={v.id} className="text-sm">
-                  <button type="button" className="chip" aria-current={v.id === idGuardada ? 'true' : undefined} onClick={() => onElegir(v.id)}>
-                    Versión {v.version}
-                  </button>{' '}
-                  {v.validacion === 'validada' ? 'validada' : 'por validar'}
-                  {v.vigente ? ' · vigente' : ''}
-                  {v.trazos > 0 ? ` · ${v.trazos} trazos` : ''}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        </aside>
       </div>
     </section>
   );

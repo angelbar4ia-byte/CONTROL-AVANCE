@@ -8,6 +8,8 @@
  */
 
 import type { ZonaDeLosa } from '@/api/generado/modelo';
+import { RotuloDeArtefacto } from './RotuloDeArtefacto';
+import type { DatosDeArtefacto } from './elementos/nombreDelArtefacto';
 import { LineasDeConstruir, type LineaPorConstruir } from './LineasDeConstruir';
 import { elementosDeConstruir, NOMBRE_DEL_NIVEL, type ElementoColocable, type TipoDeNivel } from './paletas';
 
@@ -26,9 +28,11 @@ interface Props {
   readonly lineaPorConstruir: LineaPorConstruir | null;
   readonly onConstruirLinea: (c: LineaPorConstruir | null) => void;
   readonly onError: (mensaje: string) => void;
+  /** Al trazar un muro: el artefacto con que nace (`null` = sin plantilla). `undefined` = la herramienta no traza muros: no hay rótulo. */
+  readonly artefactoDeTrazo?: { readonly artefacto: DatosDeArtefacto | null; readonly nivel: string | null; readonly etapa: string | null; readonly onAbrir: () => void };
 }
 
-export function PieDeConstruir({ elementos, nivel, tipoActivo, colocandoId, onColocar, tipoDeLaHerramienta, zonas, puntosDeNivel, lineaPorConstruir, onConstruirLinea, onError }: Props) {
+export function PieDeConstruir({ elementos, nivel, tipoActivo, colocandoId, onColocar, tipoDeLaHerramienta, zonas, puntosDeNivel, lineaPorConstruir, onConstruirLinea, onError, artefactoDeTrazo }: Props) {
   const visibles = elementosDeConstruir(elementos, nivel, tipoActivo, colocandoId);
   return (
     <div className="paleta__pie" data-testid="pie-de-construir">
@@ -41,6 +45,7 @@ export function PieDeConstruir({ elementos, nivel, tipoActivo, colocandoId, onCo
           <span>{tipoDeLaHerramienta}</span>
         </div>
       )}
+      {artefactoDeTrazo && <RotuloDeArtefacto {...artefactoDeTrazo} />}
       <LineasDeConstruir nivel={nivel} zonas={zonas} puntos={puntosDeNivel} colocando={lineaPorConstruir} onColocar={onConstruirLinea} onError={onError} />
       {visibles.length > 0 && (
         <ul className="paleta__elementos" aria-label="Elementos de la biblioteca">
