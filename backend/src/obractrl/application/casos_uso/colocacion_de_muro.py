@@ -32,7 +32,10 @@ from obractrl.application.casos_uso.cuantificar import (
     area_de_muro,
 )
 from obractrl.application.casos_uso.parametrico import vigentes_de_obra
-from obractrl.application.casos_uso.plantillas_de_muro import PlantillaNoEncontrada
+from obractrl.application.casos_uso.plantillas_de_muro import (
+    PlantillaNoEncontrada,
+    normalizar_entrada_de_plantilla,
+)
 from obractrl.domain.cuantificacion.cadenas_del_muro import vanos_de_muro
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     Colocacion,
@@ -42,12 +45,21 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     sembrados_por_tipo,
 )
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
+from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = ["ColocarElementosDeMuro"]
 
 _PREFIJO_DE_CASTILLO = "K"
+
+
+def fmt(n: Decimal | None) -> str:
+    """Una cantidad en texto, con sus decimales útiles (3 como mucho): `2`, `2.8`, `6.234`."""
+    if n is None:
+        return "—"
+    t = f"{Decimal(n):.3f}".rstrip("0").rstrip(".")
+    return t or "0"
 
 
 def _concepto_dict(c: ConceptoColocado) -> dict[str, Any]:
@@ -183,6 +195,70 @@ class ColocarElementosDeMuro(GestionarVanos):
             "descuento_castillos_m2": await self._descuento_de_castillos(trazo_id),
             "elementos": elementos,
             "avisos": list(dict.fromkeys(avisos_generales)),
+        }
+
+    async def composicion(
+        self, entrada: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal | None, nivel: int | None, obra_id: UUID | None
+    ) -> dict[str, Any]:
+        """Lo que lleva un artefacto (plantilla de muro, guardada o en borrador) en un muro de muestra de este largo y esta altura: por elemento sus
+        piezas, su alto, sus metros, su fórmula y el concepto del catálogo que paga cada parte con su cantidad. Es la misma cuenta que hace el muro
+        trazado (`colocar_plantilla` y los conceptos por contexto): no escribe nada. Sin obra no hay partidas donde medir y los conceptos salen
+        sin contar."""
+        datos = await normalizar_entrada_de_plantilla(self._elementos, entrada)
+        altura = altura_m if altura_m is not None else (Decimal(str(datos["altura_m"])) if datos.get("altura_m") else Decimal(3))
+        catalogo = {e["clave"]: e for e in await self._elementos.listar()}
+        instancias_guardadas = datos["elementos"] or []
+        contexto = {"obra_id": obra_id} if obra_id else {}
+        colocacion = colocar_plantilla(
+            instancias_guardadas, largo_m=largo_m, altura_m=altura, anchos_m=self._anchos(instancias_guardadas, catalogo),
+            separacion_m=await self._separacion_de_castillos(contexto), area_m2=largo_m * altura,
+        )
+        grupos = [
+            {
+                "elemento_id": catalogo[i.ref]["id"], "ref": i.ref, "uid": i.uid, "numero_de_nivel": nivel, "ubicacion": datos.get("ubicacion"),
+                **({"alto_m": i.alto_m, "piezas": i.piezas_exactas} if i.clase == "castillo" else {"alto_m": None, "piezas": 1, "metros": i.metros}),
+            }
+            for i in colocacion.instancias
+            if i.ref in catalogo
+            and ((i.clase == "cadena" and i.metros > 0) or (i.clase == "castillo" and i.alto_m is not None and i.piezas_exactas > 0))
+        ]
+        conceptos: dict[str, tuple[list[ConceptoColocado], list[str]]] = {}
+        avisos = list(colocacion.avisos)
+        if obra_id is not None and grupos:
+            for g, cs, av in await conceptos_de_lo_colocado(elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos):
+                antes, antes_av = conceptos.get(g["uid"], ([], []))
+                conceptos[g["uid"]] = ([*antes, *cs], [*antes_av, *av])
+        elif grupos:
+            avisos.append("Sin obra elegida no se sabe en qué partidas se miden los conceptos: se muestran las cantidades de cada elemento.")
+        descripciones: dict[str, str] = {}
+        for e in {i.ref for i in colocacion.instancias if i.ref in catalogo}:
+            for f in await self._elementos.conceptos_por_contexto(catalogo[e]["id"]):
+                descripciones[str(f["clave"])] = str(f.get("descripcion") or "")
+        elementos = []
+        for i in colocacion.instancias:
+            cs, av = conceptos.get(i.uid, ([], []))
+            avisos.extend(av)
+            if i.clase == "castillo":
+                formula = f"{fmt(i.piezas_exactas)} pza × {fmt(i.alto_m)} m = {fmt(i.metros)} ml"
+            else:
+                formula = f"largo del muro {fmt(colocacion.largo_m)} m = {fmt(i.metros)} ml"
+            elementos.append(
+                {
+                    "uid": i.uid, "ref": i.ref, "nombre": catalogo.get(i.ref, {}).get("nombre", i.ref), "clase": i.clase, "modo": i.modo,
+                    "regla": i.regla, "posicion": i.posicion, "piezas": i.piezas_exactas, "alto_m": i.alto_m, "metros": i.metros, "formula": formula,
+                    "conceptos": [{**_concepto_dict(c), "descripcion": descripciones.get(c.clave, "")} for c in cs],
+                }
+            )
+        material = MATERIALES_DE_MURO.get(str(datos["material"]), {})
+        area = largo_m * altura
+        return {
+            "largo_m": largo_m, "altura_m": altura, "nivel": nivel, "area_m2": area,
+            "mamposteria": {
+                "material": datos["material"], "material_nombre": material.get("nombre"), "concepto_clave": material.get("concepto"),
+                "unidad": "m2", "cantidad": area, "formula": f"largo {fmt(largo_m)} m × alto {fmt(altura)} m = {fmt(area)} m²",
+            },
+            "elementos": elementos,
+            "avisos": list(dict.fromkeys(avisos)),
         }
 
     async def _descuento_de_castillos(self, trazo_id: UUID) -> Decimal:

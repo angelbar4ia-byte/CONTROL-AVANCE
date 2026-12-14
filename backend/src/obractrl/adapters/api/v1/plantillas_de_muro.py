@@ -650,6 +650,65 @@ async def colocacion_del_muro(trazo_id: UUID, caso_uso: ColocarElementosDeMuroDe
     return ColocacionDelMuroRespuesta.model_validate(await caso_uso.ver_colocacion(trazo_id))
 
 
+class ComposicionPeticion(BaseModel):
+    plantilla: PlantillaDeMuroPeticion = Field(description="La plantilla guardada o el borrador que se está tecleando.")
+    largo_m: Decimal = Field(default=Decimal(6), gt=0, le=1000, description="El largo del muro de muestra (m).")
+    altura_m: Decimal | None = Field(default=None, gt=0, le=30, description="Su altura; sin ella, la base de la plantilla o 3.00 m.")
+    nivel: int | None = Field(default=None, ge=1, le=99, description="El número de nivel con que se eligen los conceptos del elemento (PB = 1).")
+    obra_id: UUID | None = Field(default=None, description="La obra donde se miden los conceptos (su árbol y sus drivers); sin ella no se sabe qué cuenta.")
+
+
+class ConceptoDeComposicion(ConceptoColocadoRespuesta):
+    descripcion: str = ""
+
+
+class ElementoDeComposicion(BaseModel):
+    uid: str
+    ref: str
+    nombre: str
+    clase: Literal["castillo", "cadena"]
+    modo: Literal["estimado", "ubicado"] | None
+    regla: ReglaDeCastillo | None = None
+    posicion: str | None = None
+    piezas: Decimal
+    alto_m: Decimal | None
+    metros: Decimal
+    formula: str = Field(description="Cómo sale su cantidad en el muro de muestra, en palabras y números.")
+    conceptos: list[ConceptoDeComposicion]
+
+
+class MamposteriaDeComposicion(BaseModel):
+    material: str
+    material_nombre: str | None
+    concepto_clave: str | None = Field(description="El concepto del catálogo de la mampostería; `null` si el material aún no tiene.")
+    unidad: str
+    cantidad: Decimal
+    formula: str
+
+
+class ComposicionDelArtefacto(BaseModel):
+    largo_m: Decimal
+    altura_m: Decimal
+    nivel: int | None
+    area_m2: Decimal
+    mamposteria: MamposteriaDeComposicion
+    elementos: list[ElementoDeComposicion]
+    avisos: list[str]
+
+
+@router.post(
+    "/muro-artefacto/composicion",
+    response_model=ComposicionDelArtefacto,
+    summary="Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)",
+)
+async def composicion_del_artefacto(peticion: ComposicionPeticion, caso_uso: ColocarElementosDeMuroDep) -> ComposicionDelArtefacto:
+    """La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros."""
+    r = await caso_uso.composicion(
+        _entrada(peticion.plantilla), largo_m=peticion.largo_m, altura_m=peticion.altura_m, nivel=peticion.nivel, obra_id=peticion.obra_id
+    )
+    return ComposicionDelArtefacto.model_validate(r)
+
+
 @router.put(
     "/trazos/{trazo_id}/muro/contexto",
     response_model=ContextoDelMuroRespuesta,

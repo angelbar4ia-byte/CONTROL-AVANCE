@@ -254,6 +254,7 @@ import { BarraDeNiveles } from './BarraDeNiveles';
 import { CotasDelNivel, refrescarNiveles } from './CotasDelNivel';
 import { filasDeNiveles, hojaDelNivel } from './niveles';
 import { PaletaFlotante } from './PaletaFlotante';
+import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 import { PieDeConstruir } from './PieDeConstruir';
 import { esLineaPorConstruir, indicacionDeLinea, LINEAS_DE_CONSTRUIR, useAgregarLineaConstruida, type LineaPorConstruir } from './LineasDeConstruir';
 import { nombreDelObjeto, ResumenDelObjeto } from './ResumenDelObjeto';
@@ -3215,6 +3216,10 @@ export function EspacioDeTrazo({
                 onError={(m) => setAviso(m)}
                 onEliminarTrazo={() => setPorBorrar(seleccionado.id as string)}
                 obraId={obraId}
+                onAbrirArtefacto={(id) => {
+                  setPlantillaDeMuro(id);
+                  setPestana('artefacto');
+                }}
               />
             )}
             {seleccionado.geometry.type === 'LineString' && seleccionado.properties.grosor_m != null && (
@@ -3562,6 +3567,8 @@ export function EspacioDeTrazo({
    * (en la cabecera, lo demás).
    */
   // El tipo activo de la herramienta de Construir elegida: el elemento que se coloca, el tipo de muro o el de vano.
+  const plantillaDelTrazo = muroNuevo.plantillaId ? (plantillasDeMuro.data?.find((p) => p.id === muroNuevo.plantillaId) ?? null) : null;
+  const capasDelMuro = useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet(obraId, { query: { enabled: Boolean(obraId) && muroNuevo.plantillaId != null } });
   const tipoActivoDeLaHerramienta: string | null =
     elementoPorColocar !== null
       ? elementoPorColocar.clave
@@ -3585,6 +3592,21 @@ export function EspacioDeTrazo({
       lineaPorConstruir={esLineaPorConstruir(zonaPorColocar) ? zonaPorColocar : null}
       onConstruirLinea={construirLinea}
       onError={setAviso}
+      artefactoDeTrazo={
+        herramienta === 'muro' || (herramienta === 'linea' && grosorM !== null)
+          ? {
+              artefacto: plantillaDelTrazo
+                ? { nombre: plantillaDelTrazo.nombre, version: plantillaDelTrazo.version, validacion: plantillaDelTrazo.validacion, tipo: plantillaDelTrazo.tipo, material: plantillaDelTrazo.material }
+                : null,
+              nivel: capasDelMuro.data?.niveles.find((n) => n.id === muroNuevo.nivelId)?.descripcion ?? null,
+              etapa: capasDelMuro.data?.etapas.find((n) => n.id === muroNuevo.etapaId)?.descripcion ?? null,
+              onAbrir: () => {
+                if (muroNuevo.plantillaId) setPlantillaDeMuro(muroNuevo.plantillaId);
+                setPestana('artefacto');
+              },
+            }
+          : undefined
+      }
     />
   );
 

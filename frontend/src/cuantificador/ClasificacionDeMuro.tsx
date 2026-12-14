@@ -28,6 +28,7 @@ import {
 } from '@/api/generado/cuantificacion/cuantificacion';
 import { queryClient } from '@/app/queryClient';
 
+import { descriptorDelArtefacto, nombreCompletoDelArtefacto } from './elementos/nombreDelArtefacto';
 import { CambioDePlantilla } from './CambioDePlantilla';
 import { ColocacionDeLaPlantilla } from './ColocacionDeLaPlantilla';
 import { useState } from 'react';
@@ -197,6 +198,7 @@ export function ClasificacionDelMuro({
   onError,
   onEliminarTrazo,
   obraId,
+  onAbrirArtefacto,
 }: {
   readonly trazoId: string;
   /** La obra del muro: con ella se ofrecen su nivel y su etapa (los del árbol de la obra) en lo que coloca la plantilla. */
@@ -205,6 +207,8 @@ export function ClasificacionDelMuro({
   readonly onError: (mensaje: string) => void;
   /** La otra salida de «hay una versión nueva» (C4): borrar el trazo (pide confirmar y se puede deshacer). */
   readonly onEliminarTrazo?: () => void;
+  /** Abre la plantilla del muro en la pestaña «Artefacto». */
+  readonly onAbrirArtefacto?: (plantillaId: string) => void;
 }) {
   const consulta = useVerClasificacionDeMuroApiV1TrazosTrazoIdMuroClasificacionGet(trazoId);
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
@@ -338,6 +342,22 @@ export function ClasificacionDelMuro({
               {plantillaId && !plantilla && <option value={plantillaId}>Una versión anterior</option>}
             </select>
           </label>
+          {plantilla && (
+            <div className="colocacion-plantilla" role="group" aria-label="Artefacto del muro" data-testid="artefacto-del-trazo">
+              <div className="opciones__titulo">Artefacto</div>
+              <p className="text-sm" style={{ margin: 0 }}>
+                <strong data-testid="nombre-del-artefacto-del-trazo">{nombreCompletoDelArtefacto(plantilla)}</strong>
+              </p>
+              <p className="text-mute text-xs" style={{ margin: 0 }}>
+                {descriptorDelArtefacto(plantilla, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}
+              </p>
+              {onAbrirArtefacto && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onAbrirArtefacto(plantillaId)}>
+                  Abrir en Artefacto
+                </button>
+              )}
+            </div>
+          )}
           {plantilla && plantilla.validacion !== 'validada' && (
             <p className="text-xs mct__aviso">La plantilla aún está por validar: es provisional.</p>
           )}

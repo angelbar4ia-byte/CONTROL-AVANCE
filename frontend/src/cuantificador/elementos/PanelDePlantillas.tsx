@@ -5,10 +5,12 @@
  */
 
 import {
+  useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet,
   useListarPlantillasApiV1MuroPlantillasGet,
   usePrototiposDeMuroApiV1MuroArtefactoPrototiposGet,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 
+import { descriptorDelArtefacto, estadoDelArtefacto } from './nombreDelArtefacto';
 import { esPlantillaNueva, PLANTILLA_NUEVA, plantillaNuevaDe, type Planta } from './plantillaDeMuro';
 
 export { PLANTILLA_NUEVA };
@@ -21,6 +23,7 @@ interface Props {
 
 export function PanelDePlantillas({ elegida, onElegir, puedeCrear }: Props) {
   const consulta = useListarPlantillasApiV1MuroPlantillasGet();
+  const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
   const prototipos = usePrototiposDeMuroApiV1MuroArtefactoPrototiposGet();
   if (consulta.isLoading)
     return (
@@ -54,16 +57,18 @@ export function PanelDePlantillas({ elegida, onElegir, puedeCrear }: Props) {
             <button
               type="button"
               className={elegida === p.id ? 'chip is-active' : 'chip'}
-              style={{ width: '100%', justifyContent: 'space-between', display: 'flex', gap: 8 }}
+              style={{ width: '100%', justifyContent: 'space-between', display: 'flex', gap: 8, borderRadius: 10, height: 'auto', alignItems: 'flex-start' }}
               aria-current={elegida === p.id ? 'true' : undefined}
               onClick={() => onElegir(p.id)}
             >
-              <span>{p.nombre}</span>
-              <span style={{ display: 'flex', gap: 4 }}>
+              <span style={{ display: 'grid', textAlign: 'left', minWidth: 0 }}>
+                <span>{p.nombre}</span>
+                <span className="text-mute text-xs">{descriptorDelArtefacto(p, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}</span>
+              </span>
+              <span style={{ display: 'flex', gap: 4, alignItems: 'flex-start', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                 {p.por_confirmar && <span className="badge badge--outline">por confirmar</span>}
-                <span className={p.validacion === 'validada' ? 'badge badge--ok' : 'badge badge--warn'}>
-                  {p.validacion === 'validada' ? `v${p.version}` : 'por validar'}
-                </span>
+                <span className="badge badge--outline">v{p.version}</span>
+                <span className={p.validacion === 'validada' ? 'badge badge--ok' : 'badge badge--warn'}>{estadoDelArtefacto(p)}</span>
               </span>
             </button>
           </li>

@@ -34,6 +34,8 @@ import type {
   CambioDePlantillaRespuesta,
   CatalogoDelArtefacto,
   ColocacionDelMuroRespuesta,
+  ComposicionDelArtefacto,
+  ComposicionPeticion,
   ContextoDelMuroPeticion,
   ContextoDelMuroRespuesta,
   ElegirPlantillaPeticion,
@@ -3861,6 +3863,129 @@ export function useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet
   return query;
 }
 
+/**
+ * La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros.
+ * @summary Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)
+ */
+export const composicionDelArtefactoApiV1MuroArtefactoComposicionPost = (
+  composicionPeticion: ComposicionPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ComposicionDelArtefacto>(
+    {
+      url: `/api/v1/muro-artefacto/composicion`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: composicionPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationOptions =
+  <TError = HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+        >
+      >,
+      TError,
+      { data: ComposicionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+      >
+    >,
+    TError,
+    { data: ComposicionPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "composicionDelArtefactoApiV1MuroArtefactoComposicionPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+        >
+      >,
+      { data: ComposicionPeticion }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return composicionDelArtefactoApiV1MuroArtefactoComposicionPost(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+      >
+    >
+  >;
+export type ComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationBody =
+  ComposicionPeticion;
+export type ComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationError =
+  HTTPValidationError;
+
+/**
+ * @summary Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)
+ */
+export const useComposicionDelArtefactoApiV1MuroArtefactoComposicionPost = <
+  TError = HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost
+        >
+      >,
+      TError,
+      { data: ComposicionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof composicionDelArtefactoApiV1MuroArtefactoComposicionPost>
+  >,
+  TError,
+  { data: ComposicionPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getComposicionDelArtefactoApiV1MuroArtefactoComposicionPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
 /**
  * El concepto de cada parte de un castillo o una cadena depende del nivel del muro. Fijarlo aquí lo vuelve explícito y rehace las tomas de la obra.
  * @summary Fijar el nivel y la etapa del muro (explícitos: ya no se infieren del primer enlace)
