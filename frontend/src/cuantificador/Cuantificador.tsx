@@ -173,6 +173,28 @@ import { PestanaPresupuesto } from './panel-lateral/PestanaPresupuesto';
 import { PestanaTrabajos } from './panel-lateral/PestanaTrabajos';
 import { PestanaTrazos } from './panel-lateral/PestanaTrazos';
 import type { MatrizActiva, Pestana } from './panel-lateral/pestanas';
+import { PestanaSolicitud } from './solicitud/PestanaSolicitud';
+import {
+  ALTURA_INICIAL_TEXTO,
+  alturaTecleada,
+  factorDeLaMarca,
+  faltaParaMarcar,
+  herramientasEnSolicitud,
+  medidaDeLaMarca,
+  motivoDeLaFigura,
+  OBJETIVO_VACIO,
+  peticionDeMarca,
+  puedeMarcarEnSolicitud,
+  tipoDeLoPedido,
+  type ObjetivoElegido,
+} from './solicitud/reglas';
+import {
+  getBorradorDeLaObraApiV1ObrasObraIdSolicitudBorradorGetQueryKey,
+  getMarcasDelPlanoApiV1PlanosPlanoIdMarcasDeSolicitudGetQueryKey,
+  useBorradorDeLaObraApiV1ObrasObraIdSolicitudBorradorGet,
+  useMarcarEnSolicitudApiV1PlanosPlanoIdMarcasDeSolicitudPost,
+  useMarcasDelPlanoApiV1PlanosPlanoIdMarcasDeSolicitudGet,
+} from '@/api/generado/solicitud-en-plano/solicitud-en-plano';
 import { OpcionesDeHerramienta } from './OpcionesDeHerramienta';
 import { useMemoriaDelCuantificador } from './memoria';
 import { desfaseDeTexto, porTraer, versionesAnteriores } from './empalme';
@@ -285,6 +307,9 @@ import {
 } from './geometria';
 import { useImagenDePdf } from './pdf';
 import { etiquetaMedida } from './reglas';
+
+/** El color de las marcas de la solicitud: distinto al de cualquier concepto, para que no se confundan con trazos del proyecto. */
+const COLOR_DE_MARCA_DE_SOLICITUD = '#d6336c';
 
 /** Las herramientas que miden una línea o un área: sin escala calibrada no se traza con ellas (decisión del usuario, 2026-11-22). El punto (conteo de piezas) no mide y siempre se puede. */
 const HERRAMIENTAS_QUE_MIDEN: readonly Herramienta[] = [
@@ -627,6 +652,27 @@ export function EspacioDeTrazo({
 
   const plano = listaDePlanos.find((p) => p.id === planoElegido);
 
+  // Modo Solicitud (S2, D-660): con la pestaña «Solicitud» abierta, lo que se marca en el plano se PIDE, no cambia el proyecto.
+  const puedeSolicitar = puedeMarcarEnSolicitud(sesion?.rol);
+  const modoSolicitud = puedeSolicitar && pestana === 'solicitud';
+  const [objetivoSolicitud, setObjetivoSolicitud] = useState<ObjetivoElegido>(OBJETIVO_VACIO);
+  const [alturaSolicitud, setAlturaSolicitud] = useState(ALTURA_INICIAL_TEXTO);
+  const borradorSolicitud = useBorradorDeLaObraApiV1ObrasObraIdSolicitudBorradorGet(obraId, {
+    query: { enabled: puedeSolicitar && !!obraId },
+  });
+  const marcasSolicitud = useMarcasDelPlanoApiV1PlanosPlanoIdMarcasDeSolicitudGet(planoElegido ?? '', undefined, {
+    query: { enabled: modoSolicitud && !!planoElegido && !!borradorSolicitud.data },
+  });
+  const marcarEnSolicitud = useMarcarEnSolicitudApiV1PlanosPlanoIdMarcasDeSolicitudPost<ErrorApi>();
+  function invalidarSolicitud() {
+    void queryClient.invalidateQueries({ queryKey: getBorradorDeLaObraApiV1ObrasObraIdSolicitudBorradorGetQueryKey(obraId) });
+    if (planoElegido) {
+      void queryClient.invalidateQueries({
+        queryKey: getMarcasDelPlanoApiV1PlanosPlanoIdMarcasDeSolicitudGetQueryKey(planoElegido),
+      });
+    }
+  }
+
   // Cómo se ve el plano (girado, en espejo). Se guarda con el plano; mientras llega la respuesta se
   // muestra lo que se acaba de pedir.
   const fijarVista = useFijarVistaApiV1PlanosPlanoIdVistaPut<ErrorApi>();
@@ -868,6 +914,10 @@ export function EspacioDeTrazo({
     [features, elegidos, filtrando],
   );
   const geometriasVisibles = useMemo(() => featuresVisibles.map((f) => f.geometry), [featuresVisibles]);
+  const marcasDelPlanoSolicitud = useMemo(
+    () => (modoSolicitud && borradorSolicitud.data ? (marcasSolicitud.data ?? []) : []),
+    [modoSolicitud, borradorSolicitud.data, marcasSolicitud.data],
+  );
   const trazosVisibles = useMemo<TrazoVisible[]>(
     () =>
       featuresVisibles.map((f) => ({
@@ -899,6 +949,21 @@ export function EspacioDeTrazo({
             : undefined,
       })),
     [featuresVisibles, unidadesPorMetro, trazosDeLaMedicion, coloresDeMedicion],
+  );
+  // Las marcas de la solicitud se pintan como una capa propia con su color: no son trazos del proyecto.
+  const trazosConMarcas = useMemo<TrazoVisible[]>(
+    () => [
+      ...trazosVisibles,
+      ...marcasDelPlanoSolicitud.map((m) => ({
+        id: `marca-${m.id}`,
+        geometry: m.geometry as unknown as TrazoVisible['geometry'],
+        porRevisar: false,
+        aprobado: false,
+        color: COLOR_DE_MARCA_DE_SOLICITUD,
+        resaltado: true,
+      })),
+    ],
+    [trazosVisibles, marcasDelPlanoSolicitud],
   );
   const notasConsulta = useNotasDePlanoApiV1PlanosPlanoIdNotasGet<
     NotaPlanoDetalleRespuesta[],
@@ -2095,10 +2160,58 @@ export function EspacioDeTrazo({
   }
 
   /**
+   * Modo Solicitud: la figura cerrada es una MARCA de la solicitud (no un trazo): se mide con la misma regla que un enlace y cae en el borrador.
+   * No toca trazos, enlaces, aportes ni cantidades del proyecto.
+   */
+  function marcarParaSolicitud(tipo: GeometriaBase, puntos: readonly Punto[]) {
+    limpiarDibujo();
+    if (!plano) return;
+    const falta = faltaParaMarcar(objetivoSolicitud);
+    if (falta) {
+      setAviso(falta);
+      return;
+    }
+    const unidad =
+      objetivoSolicitud.tipo === 'extra_catalogo'
+        ? actividades.find((a) => a.id === objetivoSolicitud.actividadId)?.unidad
+        : null;
+    const tipoPedido = tipoDeLoPedido(unidad);
+    const medida = medidaDeLaMarca(tipoPedido, tipo);
+    if (medida === null) {
+      setAviso(motivoDeLaFigura(tipoPedido, tipo) ?? 'Esa figura no mide lo que pides.');
+      return;
+    }
+    if (sinEscala && medida !== 'conteo') {
+      setAviso(AVISO_SIN_ESCALA);
+      return;
+    }
+    const altura = alturaTecleada(alturaSolicitud);
+    if (altura === null) {
+      setAviso('La altura del muro debe ser un número mayor que cero.');
+      return;
+    }
+    const factor = factorDeLaMarca(tipoPedido, tipo, medida, altura);
+    marcarEnSolicitud.mutate(
+      { planoId: plano.id, data: peticionDeMarca({ objetivo: objetivoSolicitud, herramienta: tipo, puntos, medida, factor }) },
+      {
+        onSuccess: (r) => {
+          invalidarSolicitud();
+          setAviso(`Marca guardada en la solicitud (+${fmtNum(r.cantidad_de_la_marca)}). El proyecto no cambió.`);
+        },
+        onError: (err) => setAviso(`No se pudo marcar: ${err.message}`),
+      },
+    );
+  }
+
+  /**
    * Cierra una figura. Con un destino claro (concepto, matriz o medición activos) el trazo se guarda solo,
    * sin botón (D-588): la cantidad cambia al cerrar. Si falta destino o hay que elegir la medida, abre el cajón.
    */
   function cerrarTrazo(tipo: GeometriaBase, puntos: readonly Punto[], conForma: Forma | null) {
+    if (modoSolicitud) {
+      marcarParaSolicitud(tipo, puntos);
+      return;
+    }
     // Un punto sin forma es conteo y no depende de la escala; cualquier otro trazo mide.
     if (sinEscala && (tipo !== 'punto' || conForma !== null)) {
       setAviso(AVISO_SIN_ESCALA);
@@ -2587,7 +2700,7 @@ export function EspacioDeTrazo({
     query: { queryKey: [...getListarElementosParametricosApiV1ElementosParametricosGetQueryKey(), 'paleta'] },
   });
   const herramientasDeLaHoja = herramientasDelNivel(puedeAnotar ? [...HERRAMIENTAS, HERRAMIENTA_NOTA] : HERRAMIENTAS, tipoDeNivelDeLaHoja);
-  const herramientasDisponibles: readonly Herramienta[] = herramientasDeLaHoja;
+  const herramientasDisponibles: readonly Herramienta[] = modoSolicitud ? herramientasEnSolicitud(herramientasDeLaHoja) : herramientasDeLaHoja;
 
   // Al cambiar de hoja a otro nivel, una herramienta que ya no se ofrece (el vano en la cimentación) se suelta.
   useEffect(() => {
@@ -3221,7 +3334,7 @@ export function EspacioDeTrazo({
     </aside>
   );
 
-  const permisosDePestanas = { puedeVerTrabajos, puedePonerPeso };
+  const permisosDePestanas = { puedeVerTrabajos, puedePonerPeso, puedeSolicitar };
   const panelDelArbol = (
     <PanelLateral
       pestana={pestana}
@@ -3242,6 +3355,21 @@ export function EspacioDeTrazo({
                 actividades={actividades}
                 medidaPorActividad={medidaPorActividad}
                 setAviso={setAviso}
+              />
+            );
+          case 'solicitud':
+            return (
+              <PestanaSolicitud
+                actividades={actividades}
+                objetivo={objetivoSolicitud}
+                onObjetivo={setObjetivoSolicitud}
+                alturaTexto={alturaSolicitud}
+                onAltura={setAlturaSolicitud}
+                borrador={borradorSolicitud.data ?? null}
+                cargando={borradorSolicitud.isLoading}
+                marcasDelPlano={marcasDelPlanoSolicitud}
+                setAviso={setAviso}
+                alCambiar={invalidarSolicitud}
               />
             );
           case 'trazos':
@@ -3700,14 +3828,17 @@ export function EspacioDeTrazo({
                 <PaletaFlotante id="medir" titulo="Medir" lado="izquierda">
                   {barra('medir')}
                 </PaletaFlotante>
-                <PaletaFlotante id="construir" titulo="Construir" lado="derecha">
-                  {barra('construir')}
-                </PaletaFlotante>
+                {!modoSolicitud && (
+                  <PaletaFlotante id="construir" titulo="Construir" lado="derecha">
+                    {barra('construir')}
+                  </PaletaFlotante>
+                )}
               </div>
 
 
               <div className="estacion__paneles">
-                {(herramienta === 'linea' ||
+                {!modoSolicitud &&
+                  (herramienta === 'linea' ||
                   herramienta === 'muro' ||
                   herramienta === 'polilinea' ||
                   herramienta === 'arco' ||
@@ -3850,7 +3981,7 @@ export function EspacioDeTrazo({
                 claveDePlano={planoElegido}
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
-                trazos={trazosVisibles}
+                trazos={trazosConMarcas}
                 empalme={empalmeAbierto ? fantasmasPorTraer.map((f) => ({ id: f.id, geometry: f.geometry })) : undefined}
                 empalmeDesfase={[desfaseDeTexto(empalmeDx), desfaseDeTexto(empalmeDy)]}
                 empalmeElegidoId={fantasmaElegido}
@@ -3975,7 +4106,7 @@ export function EspacioDeTrazo({
           )}
         </div>
 
-        {detalleAbierto && !compacto && !pantallaPropia && (
+        {detalleAbierto && !compacto && !pantallaPropia && !modoSolicitud && (
           <SeparadorDeAncho
             etiqueta="Ancho del detalle del trazo"
             lado="derecha"
@@ -3987,7 +4118,7 @@ export function EspacioDeTrazo({
             onRestablecer={anchoDetalle.restablecer}
           />
         )}
-        {detalleAbierto && !pantallaPropia && detalle}
+        {detalleAbierto && !pantallaPropia && !modoSolicitud && detalle}
       </div>
 
       {plano !== undefined && (

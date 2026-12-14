@@ -16,7 +16,8 @@ export type Pestana =
   | 'trabajos'
   | 'arbol'
   | 'artefacto'
-  | 'parametrico';
+  | 'parametrico'
+  | 'solicitud';
 
 /** La matriz interna de un concepto que se está midiendo (nervaduras, trabes…). */
 export interface MatrizActiva {
@@ -31,6 +32,8 @@ export interface PermisosDePestanas {
   readonly puedeVerTrabajos: boolean;
   /** Árbol: el peso de un elemento cambia cantidades de presupuesto (Control de obra y Costos). */
   readonly puedePonerPeso: boolean;
+  /** Solicitud: el residente marca sobre el plano lo que cambia o crece (D-660, S2). Solo él solicita. */
+  readonly puedeSolicitar?: boolean;
 }
 
 /** Los números que acompañan a algunas etiquetas. */
@@ -60,6 +63,7 @@ export const PESTANAS: readonly DefinicionDePestana[] = [
   { clave: 'artefacto', etiqueta: 'Artefacto', visible: () => true },
   { clave: 'parametrico', etiqueta: 'Paramétrico', visible: () => true },
   { clave: 'trabajos', etiqueta: 'Trabajos', visible: (p) => p.puedeVerTrabajos, contador: (c) => c.trabajos },
+  { clave: 'solicitud', etiqueta: 'Solicitud', visible: (p) => p.puedeSolicitar === true },
 ];
 
 /** Las pestañas que ve quien tiene estos permisos, en orden. */
