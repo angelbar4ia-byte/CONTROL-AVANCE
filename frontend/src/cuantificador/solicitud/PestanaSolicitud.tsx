@@ -188,7 +188,7 @@ export function PestanaSolicitud({
       aria-labelledby="pestana-solicitud"
       style={{ padding: 8 }}
     >
-      <div className="aviso" role="status" data-testid="banner-modo-solicitud">
+      <div className="aviso" data-testid="banner-modo-solicitud">
         <strong>Modo Solicitud.</strong> Lo que marcas en el plano se{" "}
         <em>pide</em>; no cambia el proyecto hasta que Control de obra lo
         autoriza.
@@ -328,7 +328,7 @@ export function PestanaSolicitud({
               {renglones.map((r) => (
                 <tr key={r.id}>
                   <td>
-                    <div>{r.descripcion}</div>
+                    <div>{[r.concepto_clave, r.descripcion].filter(Boolean).join(" ")}</div>
                     <div className="text-mute text-sm">
                       {etiquetaTipoDeLinea(r.tipo)} · {r.marcas}{" "}
                       {r.marcas === 1 ? "marca" : "marcas"}
@@ -364,7 +364,7 @@ export function PestanaSolicitud({
           </table>
         )}
         {conAviso.length > 0 && (
-          <div className="text-sm mt-8" role="status">
+          <div className="text-sm mt-8" data-testid="aviso-de-partes">
             {conAviso.length === 1
               ? "Una línea toca"
               : `${conAviso.length} líneas tocan`}{" "}
