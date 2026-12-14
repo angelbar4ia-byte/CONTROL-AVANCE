@@ -170,6 +170,17 @@ async def _actividades(c: httpx.AsyncClient, escenario: Escenario) -> list[dict]
     return respuesta.json()
 
 
+async def test_el_residente_elige_de_un_catalogo_de_solo_lectura(
+    escenario: Escenario, catalogo: dict, residente: httpx.AsyncClient
+) -> None:
+    """Los endpoints de catálogo no son del residente: él elige de aquí."""
+    opciones = (await residente.get("/api/v1/solicitudes-cambio/catalogo")).json()
+    assert str(catalogo["concepto"]) in {c["id"] for c in opciones["conceptos"]}
+    assert str(catalogo["unidad"]) in {u["id"] for u in opciones["unidades"]}
+    concepto = next(c for c in opciones["conceptos"] if c["id"] == str(catalogo["concepto"]))
+    assert concepto["unidad_clave"].startswith("m2")
+
+
 async def test_solicitar_no_cambia_nada_en_la_obra(
     escenario: Escenario, catalogo: dict, residente: httpx.AsyncClient
 ) -> None:
@@ -192,9 +203,11 @@ async def test_solicitar_no_cambia_nada_en_la_obra(
     assert (await residente.get("/api/v1/controles-cambio")).json() == []
 
     lineas = (await residente.get(f"/api/v1/solicitudes-cambio/{solicitud_id}/lineas")).json()
-    assert {ln["tipo"] for ln in lineas} == {
+    # Las líneas vuelven en el orden en que el residente las capturó (todas se
+    # insertan en una transacción y comparten `now()`, así que no se ordena por fecha).
+    assert [ln["tipo"] for ln in lineas] == [
         "extra_catalogo", "alta_catalogo", "fuera_catalogo", "sustitucion"
-    }
+    ]
     extra = next(ln for ln in lineas if ln["tipo"] == "extra_catalogo")
     assert Decimal(extra["cant_base"]) == 100
     alta = next(ln for ln in lineas if ln["tipo"] == "alta_catalogo")

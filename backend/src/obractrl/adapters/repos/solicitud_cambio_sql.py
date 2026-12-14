@@ -47,18 +47,18 @@ class RepositorioSolicitudCambioSQL:
                 "solicitado_por": str(datos["solicitado_por"]),
             },
         )
-        for linea in datos["lineas"]:
+        for orden, linea in enumerate(datos["lineas"]):
             await self._sesion.execute(
                 text(
                     """
                     insert into solicitud_cambio_linea
-                        (org_id, solicitud_cambio_id, tipo, actividad_id,
+                        (org_id, solicitud_cambio_id, orden, tipo, actividad_id,
                          concepto_id, descripcion, cantidad, unidad_id,
                          precio_unitario, sustituye_a, justificacion,
                          adjunto_url)
                     values
                         (cast(current_setting('app.org_id') as uuid),
-                         :solicitud_id, cast(:tipo as tipo_control_cambio),
+                         :solicitud_id, :orden, cast(:tipo as tipo_control_cambio),
                          cast(:actividad_id as uuid),
                          cast(:concepto_id as uuid), :descripcion, :cantidad,
                          cast(:unidad_id as uuid), :precio_unitario,
@@ -68,6 +68,7 @@ class RepositorioSolicitudCambioSQL:
                 ),
                 {
                     "solicitud_id": str(solicitud_id),
+                    "orden": orden,
                     "tipo": linea["tipo"],
                     "actividad_id": _o_nulo(linea.get("actividad_id")),
                     "concepto_id": _o_nulo(linea.get("concepto_id")),
@@ -117,7 +118,7 @@ class RepositorioSolicitudCambioSQL:
                       left join unidad uc on uc.id = con.unidad_id
                       left join actividad sus on sus.id = l.sustituye_a
                      where l.solicitud_cambio_id = :id
-                     order by l.created_at, l.id
+                     order by l.orden, l.id
                     """
                 ),
                 {"id": str(solicitud_id)},
@@ -201,6 +202,39 @@ class RepositorioSolicitudCambioSQL:
                 },
             )
         ).rowcount > 0
+
+    async def catalogo_para_solicitar(self) -> dict[str, list[dict[str, Any]]]:
+        """Lo que el residente elige al armar una solicitud: conceptos del
+        catálogo, unidades, niveles y etapas.
+
+        Los endpoints de catálogo son de Control de obra y Costos; el residente
+        solo **elige** de aquí, no los edita ni inventa claves. Solo activos.
+        """
+
+        async def filas(consulta: str) -> list[dict[str, Any]]:
+            resultado = await self._sesion.execute(text(consulta))
+            return [dict(f) for f in resultado.mappings().all()]
+
+        return {
+            "conceptos": await filas(
+                """
+                select c.id, c.clave, c.descripcion, u.clave as unidad_clave
+                  from concepto c
+                  left join unidad u on u.id = c.unidad_id
+                 where c.estatus = 'activo' and c.tipo = 'concepto'
+                 order by c.clave
+                """
+            ),
+            "unidades": await filas(
+                "select id, clave, nombre from unidad where estatus = 'activo' order by clave"
+            ),
+            "niveles": await filas(
+                "select id, clave, descripcion from nivel order by orden, clave"
+            ),
+            "etapas": await filas(
+                "select id, clave, descripcion from etapa_constructiva order by orden, clave"
+            ),
+        }
 
     async def controles_de(self, solicitud_id: UUID) -> list[dict[str, Any]]:
         """Los controles de cambio que nacieron de la solicitud al autorizarse."""

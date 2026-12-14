@@ -172,6 +172,23 @@ class LineaDeSolicitudRespuesta(BaseModel):
         return cls(**{campo: fila.get(campo) for campo in cls.model_fields})
 
 
+class OpcionDeCatalogo(BaseModel):
+    id: UUID
+    clave: str
+    descripcion: str | None = None
+    nombre: str | None = None
+    unidad_clave: str | None = None
+
+
+class CatalogoParaSolicitarRespuesta(BaseModel):
+    """Lo que el residente elige al armar una solicitud (solo lectura)."""
+
+    conceptos: list[OpcionDeCatalogo]
+    unidades: list[OpcionDeCatalogo]
+    niveles: list[OpcionDeCatalogo]
+    etapas: list[OpcionDeCatalogo]
+
+
 class EfectoDeSolicitudRespuesta(BaseModel):
     controles_abiertos: int
     actividades_afectadas: int
@@ -277,6 +294,18 @@ async def resolver_solicitud_de_cambio(
     except ErrorDeControlDeCambio as error:
         raise _no_cumple(error) from error
     return EfectoDeSolicitudRespuesta(**efecto)
+
+
+@router.get(
+    "/solicitudes-cambio/catalogo",
+    response_model=CatalogoParaSolicitarRespuesta,
+    summary="Conceptos, unidades, niveles y etapas para armar una solicitud",
+    dependencies=[CONSULTA],
+)
+async def catalogo_para_solicitar(sesion: SesionRLS) -> dict[str, list[dict[str, Any]]]:
+    """El residente **elige** de aquí: los endpoints de catálogo son de Control de
+    obra y Costos, y no se inventan claves ni conceptos."""
+    return await RepositorioSolicitudCambioSQL(sesion).catalogo_para_solicitar()
 
 
 @router.get(

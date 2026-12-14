@@ -26,6 +26,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  CatalogoParaSolicitarRespuesta,
   EfectoDeSolicitudRespuesta,
   HTTPValidationError,
   LineaDeSolicitudRespuesta,
@@ -294,6 +295,455 @@ export const useResolverSolicitudDeCambioApiV1SolicitudesCambioSolicitudIdResolv
 
     return useMutation(mutationOptions, queryClient);
   };
+/**
+ * El residente **elige** de aquí: los endpoints de catálogo son de Control de
+obra y Costos, y no se inventan claves ni conceptos.
+ * @summary Conceptos, unidades, niveles y etapas para armar una solicitud
+ */
+export const catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CatalogoParaSolicitarRespuesta>(
+    { url: `/api/v1/solicitudes-cambio/catalogo`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfiniteQueryKey =
+  () => {
+    return ["infinite", `/api/v1/solicitudes-cambio/catalogo`] as const;
+  };
+
+export const getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetQueryKey =
+  () => {
+    return [`/api/v1/solicitudes-cambio/catalogo`] as const;
+  };
+
+export const getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+        >
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+        >
+      >
+    > = ({ signal }) =>
+      catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >
+  >;
+export type CatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfiniteQueryError =
+  unknown;
+
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Conceptos, unidades, niveles y etapas para armar una solicitud
+ */
+
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+        >
+      >
+    > = ({ signal }) =>
+      catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+    >
+  >;
+export type CatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetQueryError =
+  unknown;
+
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet<
+  TData = Awaited<
+    ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet<
+  TData = Awaited<
+    ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet<
+  TData = Awaited<
+    ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Conceptos, unidades, niveles y etapas para armar una solicitud
+ */
+
+export function useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet<
+  TData = Awaited<
+    ReturnType<typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof catalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGetQueryOptions(
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * RLS acota cuáles son tus obras (§12.4).
  * @summary Solicitudes de cambio de tus obras

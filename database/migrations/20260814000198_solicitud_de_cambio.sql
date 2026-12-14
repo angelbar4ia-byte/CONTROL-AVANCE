@@ -97,6 +97,9 @@ create table solicitud_cambio_linea (
   org_id              uuid not null references organizacion(id) on delete cascade,
   solicitud_cambio_id uuid not null references solicitud_cambio(id) on delete cascade,
 
+  -- El orden en que el residente capturó las líneas. `created_at` no sirve: todas
+  -- las líneas de una solicitud se insertan en una transacción y comparten `now()`.
+  orden               integer not null default 0,
   tipo                tipo_control_cambio not null,
   -- La actividad afectada (más cantidad, sustitución). Nula en lo que aún no existe.
   actividad_id        uuid references actividad(id) on delete cascade,

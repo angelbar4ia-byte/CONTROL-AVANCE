@@ -24,14 +24,9 @@
 import { useMemo, useState } from 'react';
 
 import { useActividadesDeObraApiV1ObrasObraIdActividadesGet } from '@/api/generado/torre/torre';
-import {
-  useListarConceptosApiV1ConceptosGet,
-  useListarEtapasApiV1EtapasGet,
-  useListarNivelesApiV1NivelesGet,
-  useListarUnidadesApiV1UnidadesGet,
-} from '@/api/generado/catalogos/catalogos';
 import { useListarObrasApiV1ObrasGet } from '@/api/generado/obras/obras';
 import {
+  useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet,
   useLineasDeLaSolicitudApiV1SolicitudesCambioSolicitudIdLineasGet,
   useListarSolicitudesDeCambioApiV1SolicitudesCambioGet,
   useResolverSolicitudDeCambioApiV1SolicitudesCambioSolicitudIdResolverPost,
@@ -422,10 +417,11 @@ function NuevaSolicitud({
     ActividadRespuesta[],
     ErrorApi
   >(obraId, undefined, { query: { enabled: obraId !== '' } });
-  const conceptosQ = useListarConceptosApiV1ConceptosGet();
-  const unidadesQ = useListarUnidadesApiV1UnidadesGet(undefined, { query: { staleTime: 60_000 } });
-  const nivelesQ = useListarNivelesApiV1NivelesGet();
-  const etapasQ = useListarEtapasApiV1EtapasGet();
+  // El residente solo elige: los endpoints de catálogo son de Control de obra y Costos.
+  const catalogoQ = useCatalogoParaSolicitarApiV1SolicitudesCambioCatalogoGet({
+    query: { staleTime: 60_000 },
+  });
+  const catalogo = catalogoQ.data;
 
   const actividades = useMemo(
     () => (actividadesQ.data ?? []).filter((a) => a.estatus !== 'concluida'),
@@ -505,7 +501,7 @@ function NuevaSolicitud({
               onChange={(e) => setNivelId(e.target.value)}
             >
               <option value="">—</option>
-              {(nivelesQ.data ?? []).map((n) => (
+              {(catalogo?.niveles ?? []).map((n) => (
                 <option key={n.id} value={n.id}>
                   {n.descripcion}
                 </option>
@@ -523,7 +519,7 @@ function NuevaSolicitud({
               onChange={(e) => setEtapaId(e.target.value)}
             >
               <option value="">—</option>
-              {(etapasQ.data ?? []).map((e) => (
+              {(catalogo?.etapas ?? []).map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.descripcion}
                 </option>
@@ -541,8 +537,8 @@ function NuevaSolicitud({
             numero={i + 1}
             linea={linea}
             actividades={actividades}
-            conceptos={conceptosQ.data ?? []}
-            unidades={unidadesQ.data ?? []}
+            conceptos={catalogo?.conceptos ?? []}
+            unidades={catalogo?.unidades ?? []}
             sinObra={obraId === ''}
             puedeQuitar={lineas.length > 1}
             onCambio={(cambios) => cambiar(i, cambios)}
@@ -600,8 +596,8 @@ function LineaEditable({
   readonly numero: number;
   readonly linea: FormularioLinea;
   readonly actividades: readonly ActividadRespuesta[];
-  readonly conceptos: readonly { readonly id: string; readonly clave: string; readonly descripcion: string }[];
-  readonly unidades: readonly { readonly id: string; readonly clave: string; readonly nombre: string }[];
+  readonly conceptos: readonly { readonly id: string; readonly clave: string; readonly descripcion?: string | null }[];
+  readonly unidades: readonly { readonly id: string; readonly clave: string; readonly nombre?: string | null }[];
   readonly sinObra: boolean;
   readonly puedeQuitar: boolean;
   readonly onCambio: (cambios: Partial<FormularioLinea>) => void;

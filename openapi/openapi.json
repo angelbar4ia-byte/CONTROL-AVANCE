@@ -8793,6 +8793,33 @@
         }
       }
     },
+    "/api/v1/solicitudes-cambio/catalogo": {
+      "get": {
+        "tags": [
+          "solicitudes-cambio"
+        ],
+        "summary": "Conceptos, unidades, niveles y etapas para armar una solicitud",
+        "description": "El residente **elige** de aquí: los endpoints de catálogo son de Control de\nobra y Costos, y no se inventan claves ni conceptos.",
+        "operationId": "catalogo_para_solicitar_api_v1_solicitudes_cambio_catalogo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogoParaSolicitarRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/solicitudes-cambio": {
       "get": {
         "tags": [
@@ -43638,6 +43665,47 @@
         ],
         "title": "CatalogoDelArtefacto"
       },
+      "CatalogoParaSolicitarRespuesta": {
+        "properties": {
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "unidades": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Unidades"
+          },
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Niveles"
+          },
+          "etapas": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDeCatalogo"
+            },
+            "type": "array",
+            "title": "Etapas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conceptos",
+          "unidades",
+          "niveles",
+          "etapas"
+        ],
+        "title": "CatalogoParaSolicitarRespuesta",
+        "description": "Lo que el residente elige al armar una solicitud (solo lectura)."
+      },
       "CategoriaDeBiblioteca": {
         "properties": {
           "clave": {
@@ -75666,6 +75734,58 @@
         "type": "object",
         "title": "OficioDelConceptoPeticion",
         "description": "Con qué oficio se ejecuta este concepto (§8.3, migración 0047).\n\n`null` lo deja sin oficio: quitarlo —\"esto no era carpintería\"— es un cambio\ntan válido como ponerlo, y omitir el campo no podría expresarlo."
+      },
+      "OpcionDeCatalogo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "unidad_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Clave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave"
+        ],
+        "title": "OpcionDeCatalogo"
       },
       "OrigenCantidadEnsamble": {
         "type": "string",
