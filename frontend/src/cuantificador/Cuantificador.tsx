@@ -216,7 +216,6 @@ import {
 import { useListarVersionesApiV1VanosVersionGet } from '@/api/generado/vanos-catalogo/vanos-catalogo';
 import { UnionesDelMuro } from './UnionesDelMuro';
 import {
-  useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet,
   useColocarPlantillaEnElMuroApiV1TrazosTrazoIdMuroPlantillaColocarPost,
   useElegirPlantillaDelTrazoApiV1TrazosTrazoIdMuroPlantillaPut,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
@@ -257,7 +256,6 @@ import { filasDeNiveles, hojaDelNivel } from './niveles';
 import { PaletaFlotante } from './PaletaFlotante';
 import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 import { PieDeConstruir } from './PieDeConstruir';
-import { nombreCompletoDelArtefacto } from './elementos/nombreDelArtefacto';
 import { esLineaPorConstruir, indicacionDeLinea, LINEAS_DE_CONSTRUIR, useAgregarLineaConstruida, type LineaPorConstruir } from './LineasDeConstruir';
 import { nombreDelObjeto, ResumenDelObjeto } from './ResumenDelObjeto';
 import { HERRAMIENTAS, herramientasDelNivel, type TipoDeNivel } from './paletas';
@@ -2661,19 +2659,6 @@ export function EspacioDeTrazo({
     ? (estado.data ?? []).find((n) => n.nodo_id === conceptoEnFoco)
     : undefined;
   const actividadDeFoco = conceptoEnFoco ? porActividad.get(conceptoEnFoco) : undefined;
-  // Qué artefacto alimenta cada concepto del presupuesto (solo lectura: no cambia cantidades ni importes).
-  const artefactosDeLaObra = useArtefactosPorActividadApiV1ObrasObraIdMuroArtefactosPorActividadGet(obraId, {
-    query: { enabled: Boolean(obraId) && (pestana === 'presupuesto' || Boolean(conceptoEnFoco)) },
-  });
-  const artefactosPorActividad = useMemo(() => {
-    const m = new Map<string, { id: string; nombre: string }[]>();
-    for (const f of artefactosDeLaObra.data ?? []) {
-      const lista = m.get(f.actividad_id) ?? [];
-      lista.push({ id: f.plantilla_id, nombre: nombreCompletoDelArtefacto({ nombre: f.plantilla, version: f.version, validacion: f.validacion }) });
-      m.set(f.actividad_id, lista);
-    }
-    return m;
-  }, [artefactosDeLaObra.data]);
   // La matriz que da la cantidad del concepto en foco (D-636): trazar directo sobre él pide confirmar que el trazo la sustituye.
   const matricesDelFoco = useMatricesDeLaActividadApiV1ActividadesActividadIdMatricesGet(conceptoEnFoco ?? '', {
     query: { enabled: !!conceptoEnFoco && matrizActiva === null, retry: false },
@@ -3561,7 +3546,6 @@ export function EspacioDeTrazo({
                 matrizActiva={matrizActiva}
                 setConceptoActivo={setConceptoActivo}
                 setMatrizActiva={setMatrizActiva}
-                artefactos={artefactosPorActividad}
               />
             );
         }
@@ -3806,25 +3790,6 @@ export function EspacioDeTrazo({
               <strong>{etiquetaActividad(actividadDeFoco, conceptoEnFoco)}</strong>
               {actividadDeFoco?.descripcion ? ` · ${actividadDeFoco.descripcion}` : ''}
             </div>
-            {(artefactosPorActividad.get(conceptoEnFoco) ?? []).length > 0 && (
-              <div className="text-xs text-mute" data-testid="artefactos-del-concepto">
-                Artefacto:{' '}
-                {(artefactosPorActividad.get(conceptoEnFoco) ?? []).map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="chip chip--sm"
-                    title="Abrir este artefacto en la pestaña Artefacto"
-                    onClick={() => {
-                      setPlantillaDeMuro(a.id);
-                      setPestana('artefacto');
-                    }}
-                  >
-                    {a.nombre}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
           <dl className="cuant__cifras">
             <div>

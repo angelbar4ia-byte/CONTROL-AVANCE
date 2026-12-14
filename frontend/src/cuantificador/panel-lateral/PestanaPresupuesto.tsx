@@ -22,8 +22,6 @@ interface Props {
   readonly matrizActiva: MatrizActiva | null;
   readonly setConceptoActivo: Dispatch<SetStateAction<string | null>>;
   readonly setMatrizActiva: (matriz: MatrizActiva | null) => void;
-  /** Qué artefacto alimenta cada concepto (discreto: una insignia por concepto; el detalle va en el renglón del concepto elegido). */
-  readonly artefactos?: ReadonlyMap<string, readonly { id: string; nombre: string }[]>;
 }
 
 export function PestanaPresupuesto({
@@ -38,7 +36,6 @@ export function PestanaPresupuesto({
   matrizActiva,
   setConceptoActivo,
   setMatrizActiva,
-  artefactos,
 }: Props) {
   return (
     <>
@@ -72,7 +69,6 @@ export function PestanaPresupuesto({
       ) : (
         <ArbolPresupuesto
           memoriaId={obraId}
-          artefactos={artefactos}
           arbol={arbol}
           elegidos={elegidos}
           onElegir={onElegirConceptos}

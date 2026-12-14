@@ -709,31 +709,6 @@ async def composicion_del_artefacto(peticion: ComposicionPeticion, caso_uso: Col
     return ComposicionDelArtefacto.model_validate(r)
 
 
-class ArtefactoDeActividad(BaseModel):
-    actividad_id: UUID
-    plantilla_id: UUID = Field(description="La versión de la plantilla que usan los muros.")
-    raiz_id: UUID
-    plantilla: str = Field(description="El nombre del artefacto, p. ej. «Muro confinado tipo I».")
-    version: int
-    validacion: Literal["por_validar", "validada"]
-    tipo: TipoDeMuro
-    material: str
-    vias: list[Literal["muro", "elemento"]] = Field(
-        description="`muro`: la actividad a la que el propio muro enlaza. `elemento`: la paga un castillo o una cadena de la plantilla."
-    )
-    trazos: int = Field(description="Cuántos muros de la obra usan esta versión y alimentan la actividad.")
-
-
-@router.get(
-    "/obras/{obra_id}/muro/artefactos-por-actividad",
-    response_model=list[ArtefactoDeActividad],
-    summary="Qué artefacto (plantilla de muro y su versión) alimenta cada actividad del presupuesto de la obra (solo lectura)",
-)
-async def artefactos_por_actividad(obra_id: UUID, caso_uso: ColocarElementosDeMuroDep) -> list[ArtefactoDeActividad]:
-    """No cambia ninguna cantidad ni importe: lee los muros con plantilla, sus enlaces y lo que ya resuelve la colocación de cada uno."""
-    return [ArtefactoDeActividad.model_validate(f) for f in await caso_uso.artefactos_por_actividad(obra_id)]
-
-
 @router.put(
     "/trazos/{trazo_id}/muro/contexto",
     response_model=ContextoDelMuroRespuesta,

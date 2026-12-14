@@ -286,36 +286,6 @@ async def test_la_separacion_de_castillos_del_driver_reparte_los_estimados_sin_s
 # --- Qué artefacto alimenta cada actividad y qué lleva (solo lectura) ---------------------------------------------------
 
 
-async def test_cada_actividad_dice_que_artefacto_la_alimenta_sin_cambiar_cantidades(
-    control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]
-) -> None:
-    await _elemento_con_conceptos(control, arbol)
-    plantilla = await _plantilla(control, nombre="Muro confinado tipo I")
-    _, muro = await _muro(control, escenario, plantilla["id"])
-    assert (await control.post(f"/api/v1/trazos/{muro}/muro/plantilla/colocar")).status_code == 200
-    medido_antes = {a: await _medido(control, escenario, a) for a in (escenario.actividad_id, arbol["a_acero"], arbol["a_colado"])}
-
-    r = await control.get(f"/api/v1/obras/{escenario.obra_id}/muro/artefactos-por-actividad")
-    assert r.status_code == 200, r.text
-    por_actividad = {f["actividad_id"]: f for f in r.json()}
-    # El muro enlaza a su actividad; los castillos pagan el acero y el colado de planta baja.
-    assert por_actividad[str(escenario.actividad_id)]["vias"] == ["muro"]
-    assert por_actividad[arbol["a_acero"]]["vias"] == ["elemento"]
-    assert por_actividad[arbol["a_colado"]]["vias"] == ["elemento"]
-    assert arbol["a_colado3"] not in por_actividad  # el colado de la azotea no cuenta en este nivel
-    for f in por_actividad.values():
-        assert (f["plantilla"], f["version"], f["validacion"], f["trazos"]) == ("Muro confinado tipo I", 1, "por_validar", 1)
-        assert f["plantilla_id"] == plantilla["id"]
-
-    # Solo lectura: lo medido no cambió.
-    assert {a: await _medido(control, escenario, a) for a in medido_antes} == medido_antes
-
-
-async def test_una_obra_sin_muros_con_plantilla_no_tiene_artefactos(control: httpx.AsyncClient, escenario: Escenario) -> None:
-    r = await control.get(f"/api/v1/obras/{escenario.obra_id}/muro/artefactos-por-actividad")
-    assert (r.status_code, r.json()) == (200, [])
-
-
 async def test_la_composicion_da_la_cantidad_de_cada_elemento_y_se_recalcula_con_los_parametros(
     control: httpx.AsyncClient, escenario: Escenario, arbol: dict[str, Any]
 ) -> None:

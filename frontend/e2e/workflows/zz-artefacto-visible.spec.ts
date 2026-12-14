@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Artefacto visible (D-659 §2): el artefacto se ve donde se usa.
@@ -6,13 +6,13 @@ import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, te
  *     sin plantilla lo dice en ámbar y avisa que no sumará castillos ni cadenas.
  *  2. La pestaña «Artefacto» tiene tres zonas (lista · área de trabajo · parámetros) y el centro muestra las cantidades de lo que interviene,
  *     que se recalculan al cambiar un parámetro.
- *  3. El detalle del trazo nombra su artefacto y el presupuesto marca el concepto que ese artefacto alimenta.
+ *  3. El detalle del trazo nombra su artefacto y lo que no cuenta.
  */
 
 test.describe('Cuantificador · artefacto visible', () => {
   test.setTimeout(150_000);
 
-  test('el rótulo, las tres zonas, el trazo y el presupuesto dicen el artefacto', async ({ page, request }) => {
+  test('el rótulo, las tres zonas y el trazo dicen el artefacto', async ({ page, request }) => {
     const sufijo = Date.now().toString(36).toUpperCase();
     const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
     const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
@@ -31,7 +31,7 @@ test.describe('Cuantificador · artefacto visible', () => {
       clave,
       nombre: `Castillo ${clave}`,
       tipo: 'castillo',
-      parametros: { alto: Number(altoPropio(31).toFixed(5)) },
+      parametros: { alto: Number((31 + Math.random() * 0.09).toFixed(6)) },
     });
     const nombre = `Muro confinado tipo ${sufijo}`;
     await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
@@ -69,17 +69,12 @@ test.describe('Cuantificador · artefacto visible', () => {
     await page.mouse.click(c.x + c.width * 0.9, c.y + c.height * 0.6);
     await expect.poll(async () => (await llamarApi<{ features: unknown[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`)).features.length).toBe(1);
 
-    // 3a. El detalle del trazo nombra el artefacto y lo que lo compone.
+    // 3. El detalle del trazo nombra el artefacto y lo que lo compone.
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator('.visor__trazo').first());
     await expect(page.getByTestId('nombre-del-artefacto-del-trazo')).toHaveText(completo);
     await expect(page.getByRole('region', { name: 'Elementos de la plantilla' }).locator(`[data-elemento="${clave}"]`)).toBeVisible();
     await expect(page.getByTestId('esto-no-cuenta')).toContainText(clave); // ningún concepto lo paga aún: el motivo se ve en el trazo
-
-    // 3b. El presupuesto marca, discreto, qué concepto alimenta el artefacto; el renglón del concepto en foco lo nombra.
-    await page.getByRole('tablist', { name: 'Panel lateral' }).getByRole('tab', { name: /^Presupuesto/ }).click();
-    await expect(page.getByTestId('insignia-de-artefacto').first()).toHaveAttribute('aria-label', new RegExp(`Artefacto: ${nombre}`));
-    await expect(page.getByTestId('renglon-foco').getByTestId('artefactos-del-concepto')).toContainText(nombre);
 
     // 2. La pestaña Artefacto: lista · centro · parámetros. Abrirla desde el rótulo (un clic) deja la plantilla elegida.
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();

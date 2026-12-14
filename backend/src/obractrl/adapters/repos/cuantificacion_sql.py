@@ -1111,36 +1111,6 @@ class RepositorioTrazosSQL:
             },
         )
 
-    async def muros_con_plantilla_de_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Los muros de la obra con plantilla y las actividades a que enlazan (solo lectura; sin la migración 0133 no hay ninguno)."""
-        if not await _hay_columna(self._sesion, "trazo", "muro_plantilla_id"):
-            return []
-        filas = (
-            await self._sesion.execute(
-                text(
-                    "select t.id as trazo_id, t.muro_nivel_id as nivel_id, p.id as plantilla_id, p.raiz_id, p.version, p.nombre, p.tipo, "
-                    "p.material, p.validacion, jsonb_array_length(coalesce(p.elementos, '[]'::jsonb)) as n_elementos, "
-                    "coalesce(array_agg(distinct e.actividad_id) filter (where e.actividad_id is not null), '{}') as actividades "
-                    "from trazo t join plano pl on pl.id = t.plano_id join muro_plantilla p on p.id = t.muro_plantilla_id "
-                    "left join enlace_cuantificacion e on e.trazo_id = t.id and e.vigente and e.tipo_nodo = 'actividad' "
-                    "where pl.obra_id = :o and t.hueco_de is null "
-                    "group by t.id, t.muro_nivel_id, p.id, p.raiz_id, p.version, p.nombre, p.tipo, p.material, p.validacion, p.elementos "
-                    "order by t.created_at, t.id"
-                ),
-                {"o": str(obra_id)},
-            )
-        ).mappings().all()
-        return [dict(f) for f in filas]
-
-    async def actividades_de_obra_por_concepto(self, obra_id: UUID) -> list[dict[str, Any]]:
-        filas = (
-            await self._sesion.execute(
-                text("select id as actividad_id, concepto_id, nivel_id from actividad where obra_id = :o and concepto_id is not null"),
-                {"o": str(obra_id)},
-            )
-        ).mappings().all()
-        return [dict(f) for f in filas]
-
     async def fijar_ubicacion_de_muro(self, trazo_id: UUID, ubicacion: str) -> None:
         """Solo cambia la ubicación (la regla de «personalizada»); el tipo, el material y el acabado quedan como estaban."""
         if await _hay_columna(self._sesion, "trazo", "muro_ubicacion"):

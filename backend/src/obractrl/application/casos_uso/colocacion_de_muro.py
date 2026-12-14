@@ -261,58 +261,6 @@ class ColocarElementosDeMuro(GestionarVanos):
             "avisos": list(dict.fromkeys(avisos)),
         }
 
-    async def artefactos_por_actividad(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Qué artefacto (plantilla de muro y su versión) alimenta cada actividad del presupuesto de la obra. Solo lectura: no escribe ni cambia
-        ninguna cantidad.
-
-        Dos vías: `muro` (la actividad a la que el propio muro enlaza, p. ej. su mampostería) y `elemento` (los conceptos que pagan los castillos y
-        las cadenas de la plantilla en ese muro, según lo que ya resuelve `ver_colocacion`; cuentan solo los que sí cuentan). Un concepto de elemento
-        cae en las actividades de la obra con ese concepto y, si el muro tiene nivel, en las de su nivel cuando las hay."""
-        muros = await self._trazos.muros_con_plantilla_de_obra(obra_id)
-        if not muros:
-            return []
-        por_concepto: dict[UUID, list[tuple[UUID, UUID | None]]] = {}
-        for a in await self._trazos.actividades_de_obra_por_concepto(obra_id):
-            por_concepto.setdefault(UUID(str(a["concepto_id"])), []).append((UUID(str(a["actividad_id"])), UUID(str(a["nivel_id"])) if a["nivel_id"] else None))
-        filas: dict[tuple[UUID, UUID], dict[str, Any]] = {}
-
-        def sumar(actividad_id: UUID, m: dict[str, Any], via: str) -> None:
-            f = filas.setdefault(
-                (actividad_id, UUID(str(m["plantilla_id"]))),
-                {
-                    "actividad_id": actividad_id, "plantilla_id": m["plantilla_id"], "raiz_id": m["raiz_id"], "plantilla": m["nombre"],
-                    "version": m["version"], "validacion": m["validacion"], "tipo": m["tipo"], "material": m["material"], "vias": [], "trazos": 0,
-                    "_trazos": set(),
-                },
-            )
-            if via not in f["vias"]:
-                f["vias"].append(via)
-            f["_trazos"].add(m["trazo_id"])
-
-        for m in muros:
-            for actividad_id in m["actividades"] or []:
-                sumar(UUID(str(actividad_id)), m, "muro")
-            if not m["n_elementos"]:
-                continue
-            try:
-                d = await self.ver_colocacion(UUID(str(m["trazo_id"])))
-            except (ErrorDeCuantificacion, TrazoNoEncontrado):
-                continue
-            nivel_id = UUID(str(m["nivel_id"])) if m["nivel_id"] else None
-            for e in d["elementos"]:
-                for c in e["conceptos"]:
-                    if not c["cuenta"] or c["concepto_id"] is None:
-                        continue
-                    candidatas = por_concepto.get(UUID(str(c["concepto_id"])), [])
-                    del_nivel = [a for a, n in candidatas if nivel_id is not None and n == nivel_id]
-                    for actividad_id in del_nivel or [a for a, _ in candidatas]:
-                        sumar(actividad_id, m, "elemento")
-        salida = []
-        for f in filas.values():
-            f["trazos"] = len(f.pop("_trazos"))
-            salida.append(f)
-        return sorted(salida, key=lambda f: (str(f["actividad_id"]), str(f["plantilla"]), int(f["version"])))
-
     async def _descuento_de_castillos(self, trazo_id: UUID) -> Decimal:
         """Lo que restan por cara los castillos estimados del confinado (0154): ya está en lo que mide el muro."""
         return Decimal(str(await self._elementos.descuento_de_castillos(trazo_id)))
