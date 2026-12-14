@@ -25,6 +25,7 @@ import CierresDeFrente from '@/cierresFrente/CierresDeFrente';
 import Comprobaciones from '@/comprobaciones/Comprobaciones';
 import Desviaciones from '@/desviaciones/Desviaciones';
 import ControlCambio from '@/control-cambio/ControlCambio';
+import SolicitudesDeCambio from '@/solicitud-de-cambio/SolicitudesDeCambio';
 import Estimacion from '@/estimacion/Estimacion';
 import Obras from '@/proyectos/Obras';
 import Prototipos from '@/proyectos/Prototipos';
@@ -188,6 +189,7 @@ function Rutas() {
         <Route path="/avances" element={<Avances />} />
         <Route path="/cierres" element={<Cierres />} />
         <Route path="/control-cambio" element={<ControlCambio />} />
+        <Route path="/solicitudes-cambio" element={<SolicitudesDeCambio />} />
         <Route path="/comprobaciones" element={<Comprobaciones />} />
         <Route path="/desviaciones" element={<Desviaciones />} />
         <Route path="/cierre-frentes" element={<CierresDeFrente />} />
