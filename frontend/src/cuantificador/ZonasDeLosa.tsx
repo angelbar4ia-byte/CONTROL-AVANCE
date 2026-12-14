@@ -29,11 +29,7 @@ import {
   useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet,
 } from '@/api/generado/zonas-de-losa/zonas-de-losa';
 import type { ZonaDeLosa } from '@/api/generado/modelo';
-import { useAgregarCimientoApiV1ZonasDeLosaZonaIdCimientosPost } from '@/api/generado/cimientos/cimientos';
-import { useAgregarMuroDeConcretoApiV1ZonasDeLosaZonaIdMurosDeConcretoPost } from '@/api/generado/muros-de-concreto/muros-de-concreto';
-import { useAgregarZapataCorridaApiV1ZonasDeLosaZonaIdZapatasCorridasPost } from '@/api/generado/zapatas-corridas/zapatas-corridas';
 import {
-  useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost,
   useCalculoDeLasEscalerasApiV1ZonasDeLosaZonaIdEscalerasCalculoGet,
   useCambiarDescansosApiV1EscalerasDeZonaEscaleraIdDescansosPut,
 } from '@/api/generado/escaleras/escaleras';
@@ -43,9 +39,9 @@ import {
 } from '@/api/generado/losas/losas';
 import { EspacioDelTrazo, useEspaciosDeLaObra } from './EspaciosDeLaObra';
 import { MatrizDeLaZona } from './MatrizDeLaZona';
-import { CimientosDeLaZona, cotaOpcional, refrescarCimientos } from './CimientosDeLaZona';
-import { MurosDeConcretoDeLaZona, refrescarMurosDeConcreto } from './MurosDeConcretoDeLaZona';
-import { refrescarZapatasCorridas, ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
+import { CimientosDeLaZona } from './CimientosDeLaZona';
+import { MurosDeConcretoDeLaZona } from './MurosDeConcretoDeLaZona';
+import { ZapatasCorridasDeLaZona } from './ZapatasCorridasDeLaZona';
 import { InstalacionesElectricasDeLaZona } from './InstalacionesElectricasDeLaZona';
 import { RecorridoElectricoDeLaLinea, SalidaElectricaDelPunto } from './InstalacionesElectricasDelTrazo';
 import { OrigenDelPunto, OrigenesDeInstalacion } from './salidas/OrigenesDeInstalacion';
@@ -53,6 +49,7 @@ import { InstalacionesDeGasDeLaZona } from './InstalacionesDeGasDeLaZona';
 import { InstalacionesHidrosanitariasDeLaZona } from './InstalacionesHidrosanitariasDeLaZona';
 import { RecorridoDeGasDeLaLinea, SalidaDeGasDelPunto } from './InstalacionesDeGasDelTrazo';
 import { RecorridoDeTuberiaDeLaLinea, SalidaDeAparatoDelPunto } from './InstalacionesHidrosanitariasDelTrazo';
+import { indicacionDeLinea, type LineaPorConstruir } from './LineasDeConstruir';
 import { descansosConPoligono } from './DescansosYAbanicos';
 import { EscalerasDeLaZona } from './EscalerasDeLaZona';
 import { RellenosDeLaZona } from './RellenosDeLaZona';
@@ -69,7 +66,9 @@ export type PorColocar =
   /** Relleno dinámico de azotea: un punto del plano por cada bajada pluvial del relleno. */
   | { readonly tipo: 'bajada'; readonly rellenoId: string }
   /** Relleno dinámico de azotea: la línea (hacia la bajada) que marca hacia dónde van las pendientes. */
-  | { readonly tipo: 'pendiente'; readonly bajadaId: string; readonly rotulo: string | null };
+  | { readonly tipo: 'pendiente'; readonly bajadaId: string; readonly rotulo: string | null }
+  /** Escalera, cimiento, zapata corrida o muro de concreto: la línea que se trace nace como ese elemento (paleta Construir). */
+  | LineaPorConstruir;
 
 interface PanelProps {
   readonly planoId: string;
@@ -450,7 +449,9 @@ export function PanelDeZonasDeLosa({ planoId, obraId = '', puedeEditar, rol = nu
             ? `Traza el área de la losa de «${colocando.nombre}» (polígono o rectángulo). Esc termina.`
             : colocando.tipo === 'pendiente'
               ? 'Traza la línea de pendiente hacia la bajada (herramienta Línea). Esc termina.'
-              : colocando.tipo === 'bajada'
+              : colocando.tipo === 'escalera' || colocando.tipo === 'cimiento' || colocando.tipo === 'zapata_corrida' || colocando.tipo === 'muro_concreto'
+                ? indicacionDeLinea(colocando)
+                : colocando.tipo === 'bajada'
                 ? 'Haz clic en el plano por cada bajada pluvial del relleno (herramienta Punto). Esc termina.'
                 : 'Haz clic en el plano para poner el punto (herramienta Punto). Esc termina.'}
         </p>
@@ -491,9 +492,9 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
       <>
         <RolDeLosa {...p} zonas={zonas} />
         {p.puedeEditar && !p.losaZonaId && hayZonas && (
-          <ConectarCon>
+          <AsignarTrazo resumen="Usar este polígono como descanso de una escalera">
             <DescansoDelPoligono {...p} zonas={zonas} />
-          </ConectarCon>
+          </AsignarTrazo>
         )}
         {p.losaZonaId && obraId !== '' && (
           <EspacioDelTrazo obraId={obraId} trazoId={p.trazoId} esMuro={false} puedeEditar={p.puedeEditar} onCambio={p.onCambio} onError={p.onError} />
@@ -506,11 +507,11 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
       <>
         <PuntoDeNivel {...p} />
         {p.puedeEditar && hayZonas && (
-          <ConectarCon>
+          <AsignarTrazo resumen="Asignar este punto a una salida de instalación">
             <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
             <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
             <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
-          </ConectarCon>
+          </AsignarTrazo>
         )}
         {p.puedeEditar && p.planoId !== '' && <OrigenDelPunto planoId={p.planoId} trazoId={p.trazoId} onCambio={p.onCambio} onError={p.onError} />}
       </>
@@ -528,15 +529,11 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
         )}
         {p.puedeEditar && <ElementoDeLosaDeLaLinea {...p} zonas={zonas} />}
         {p.puedeEditar && (
-          <ConectarCon>
-            <EscaleraDeLaLinea {...p} zonas={zonas} />
-            <CimientoDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />
-            <ZapataCorridaDeLaLinea {...p} zonas={zonas} puntos={zonasConsulta.data?.puntos_de_nivel ?? []} />
-            <MuroDeConcretoDeLaLinea {...p} zonas={zonas} />
+          <AsignarTrazo resumen="Asignar esta línea a un recorrido de instalación">
             <RecorridoDeTuberiaDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
             <RecorridoElectricoDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
             <RecorridoDeGasDeLaLinea trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
-          </ConectarCon>
+          </AsignarTrazo>
         )}
       </>
     );
@@ -545,15 +542,14 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
 }
 
 /**
- * Lo que un trazo ya dibujado puede volverse (descanso o recorrido de escalera, muro de cimentación, de concreto, zapata
- * corrida, salida o recorrido de una instalación). Ya no son menús «Usar como…» sueltos en el detalle: el panel del
- * objeto elegido muestra su concepto y sus cantidades, y esto queda recogido en una sola sección, plegada, para quien
- * necesite asignar un trazo que ya existe. Lo que se construye nuevo nace de la paleta Construir.
+ * Lo que un trazo ya dibujado puede volverse y NO se construye desde Construir: el descanso de una escalera (polígono), la
+ * salida de una instalación (punto) o su recorrido (línea). La escalera, el cimiento, la zapata corrida y el muro de concreto
+ * ya no se asignan aquí: se trazan desde la paleta Construir (`LineasDeConstruir`). Va plegado y cada uso lo rotula.
  */
-function ConectarCon({ children }: { readonly children: ReactNode }) {
+function AsignarTrazo({ resumen, children }: { readonly resumen: string; readonly children: ReactNode }) {
   return (
-    <details className="objeto__conectar" data-testid="conectar-con">
-      <summary>Asignar este trazo a una escalera, cimentación o instalación</summary>
+    <details className="objeto__conectar" data-testid="asignar-trazo">
+      <summary>{resumen}</summary>
       {children}
     </details>
   );
@@ -912,247 +908,6 @@ function DescansoDelPoligono(p: TrazoProps & { readonly zonas: readonly ZonaDeLo
           </button>
         </>
       )}
-    </div>
-  );
-}
-
-/** En el detalle de una línea: tomarla como el recorrido horizontal de una escalera que arranca en una zona; de su longitud (con la escala) sale la huella. */
-function EscaleraDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
-  const agregar = useAgregarEscaleraApiV1ZonasDeLosaZonaIdEscalerasPost<ErrorApi>();
-  const [zonaId, setZonaId] = useState('');
-  const zona = p.zonas.find((z) => z.id === zonaId) ?? p.zonas[0];
-  if (!zona) return null;
-  async function medir() {
-    if (!zona) return;
-    try {
-      await agregar.mutateAsync({ zonaId: zona.id, data: { trazo_id: p.trazoId } });
-      refrescarTodo();
-      p.onCambio(`Escalera agregada a «${zona.nombre}» con el recorrido de esta línea.`);
-    } catch (err) {
-      p.onError(mensaje(err, 'No se pudo tomar la línea como recorrido de una escalera.'));
-    }
-  }
-  return (
-    <div className="zonas-losa__trazo" data-testid="escalera-de-la-linea">
-      <div className="opciones__titulo">Recorrido de una escalera</div>
-      <p className="text-mute text-xs">
-        La longitud de esta línea (con la escala del plano) es el recorrido horizontal de las rampas y de ella sale la huella: si la línea cambia, la escalera cambia. Una línea no sirve a dos escaleras.
-      </p>
-      <label className="mct__campo">
-        Arranca en
-        <select className="input" aria-label="Losa de arranque de la escalera de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
-          {p.zonas.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
-        Medir una escalera con esta línea
-      </button>
-    </div>
-  );
-}
-
-/** En el detalle de una línea: medirla como un muro de cimentación de piedra con su cota de desplante; su longitud deriva de la línea y su altura de las cotas. */
-function CimientoDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[]; readonly puntos: readonly { readonly trazo_id: string; readonly cota_m: string; readonly rotulo?: string | null }[] }) {
-  const agregar = useAgregarCimientoApiV1ZonasDeLosaZonaIdCimientosPost<ErrorApi>();
-  const [zonaId, setZonaId] = useState('');
-  const [desplante, setDesplante] = useState('');
-  const [punto, setPunto] = useState('');
-  const zona = p.zonas.find((z) => z.id === zonaId) ?? p.zonas[0];
-  if (!zona) return null;
-  async function medir() {
-    if (!zona) return;
-    const d = cotaOpcional(desplante);
-    if (d === null || (d === undefined && punto === '')) {
-      p.onError('Teclea la cota de desplante (un número en metros, negativo bajo el piso de PB) o elige un punto de nivel exterior.');
-      return;
-    }
-    try {
-      await agregar.mutateAsync({
-        zonaId: zona.id,
-        data: { trazo_id: p.trazoId, ...(d === undefined ? {} : { cota_desplante_m: d }), ...(punto ? { punto_nivel_id: punto } : {}) },
-      });
-      refrescarCimientos();
-      p.onCambio(`Cimiento agregado a «${zona.nombre}» con la longitud de esta línea.`);
-    } catch (err) {
-      p.onError(mensaje(err, 'No se pudo tomar la línea como cimiento.'));
-    }
-  }
-  return (
-    <div className="zonas-losa__trazo" data-testid="cimiento-de-la-linea">
-      <div className="opciones__titulo">Muro de cimentación</div>
-      <p className="text-mute text-xs">
-        La longitud de esta línea (con la escala del plano) es la del muro de cimentación de piedra; su altura es la cota de la corona (el piso de la losa) menos la cota de desplante. Una línea mide un solo cimiento.
-      </p>
-      <label className="mct__campo">
-        Losa
-        <select className="input" aria-label="Losa del cimiento de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
-          {p.zonas.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="mct__campo">
-        Cota de desplante (m)
-        <input className="input" inputMode="decimal" aria-label="Cota de desplante del cimiento de la línea" placeholder="p. ej. -0.80" value={desplante} onChange={(e) => setDesplante(e.target.value)} />
-      </label>
-      <label className="mct__campo">
-        o un punto de nivel exterior
-        <select className="input" aria-label="Punto de nivel del cimiento de la línea" value={punto} onChange={(e) => setPunto(e.target.value)}>
-          <option value="">Ninguno</option>
-          {p.puntos.map((n) => (
-            <option key={n.trazo_id} value={n.trazo_id}>
-              {n.rotulo ?? 'Sin rótulo'} ({n.cota_m} m)
-            </option>
-          ))}
-        </select>
-      </label>
-      <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
-        Medir un cimiento con esta línea
-      </button>
-    </div>
-  );
-}
-
-/** En el detalle de una línea: medirla como un muro de concreto armado; su largo deriva de la línea, su altura de la cadena de alturas de los muros y los vanos restan. */
-function MuroDeConcretoDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[] }) {
-  const agregar = useAgregarMuroDeConcretoApiV1ZonasDeLosaZonaIdMurosDeConcretoPost<ErrorApi>();
-  const [zonaId, setZonaId] = useState('');
-  const [espesor, setEspesor] = useState('');
-  const zona = p.zonas.find((z) => z.id === zonaId) ?? p.zonas[0];
-  if (!zona) return null;
-  async function medir() {
-    if (!zona) return;
-    const texto = espesor.trim();
-    const e = texto === '' ? undefined : Number(texto.replace(',', '.'));
-    if (e !== undefined && !(Number.isFinite(e) && e >= 8 && e <= 100)) {
-      p.onError('El espesor del muro de concreto va de 8 a 100 cm (vacío = 12 cm).');
-      return;
-    }
-    try {
-      await agregar.mutateAsync({ zonaId: zona.id, data: { trazo_id: p.trazoId, ...(e === undefined ? {} : { espesor_cm: e }) } });
-      refrescarMurosDeConcreto();
-      p.onCambio(`Muro de concreto agregado a «${zona.nombre}» con el largo de esta línea.`);
-    } catch (err) {
-      p.onError(mensaje(err, 'No se pudo tomar la línea como muro de concreto.'));
-    }
-  }
-  return (
-    <div className="zonas-losa__trazo" data-testid="muro-de-concreto-de-la-linea">
-      <div className="opciones__titulo">Muro de concreto</div>
-      <p className="text-mute text-xs">
-        El largo de esta línea (con la escala del plano) y su altura (trazo, losa, plantilla o 3.00 m) miden el muro de concreto armado; los vanos restan. El espesor y la parrilla se editan en el
-        panel de la losa. Una línea mide un solo muro de concreto.
-      </p>
-      <label className="mct__campo">
-        Losa
-        <select className="input" aria-label="Losa del muro de concreto de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
-          {p.zonas.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="mct__campo">
-        Espesor (cm)
-        <input className="input" inputMode="decimal" aria-label="Espesor del muro de concreto de la línea" placeholder="12" value={espesor} onChange={(e) => setEspesor(e.target.value)} />
-      </label>
-      <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
-        Medir un muro de concreto con esta línea
-      </button>
-    </div>
-  );
-}
-
-/** En el detalle de una línea: medirla como una zapata corrida con su cota de desplante; su longitud deriva de la línea y su zanja, de las cotas. Una línea mide un solo cimiento. */
-function ZapataCorridaDeLaLinea(p: TrazoProps & { readonly zonas: readonly ZonaDeLosa[]; readonly puntos: readonly { readonly trazo_id: string; readonly cota_m: string; readonly rotulo?: string | null }[] }) {
-  const agregar = useAgregarZapataCorridaApiV1ZonasDeLosaZonaIdZapatasCorridasPost<ErrorApi>();
-  const [zonaId, setZonaId] = useState('');
-  const [desplante, setDesplante] = useState('');
-  const [punto, setPunto] = useState('');
-  const [ancho, setAncho] = useState('');
-  const [peralte, setPeralte] = useState('');
-  const zona = p.zonas.find((z) => z.id === zonaId) ?? p.zonas[0];
-  if (!zona) return null;
-  async function medir() {
-    if (!zona) return;
-    const d = cotaOpcional(desplante);
-    if (d === null || (d === undefined && punto === '')) {
-      p.onError('Teclea la cota de desplante (un número en metros, negativo bajo el piso de PB) o elige un punto de nivel exterior.');
-      return;
-    }
-    const an = ancho.trim() === '' ? undefined : Number(ancho.trim().replace(',', '.'));
-    const pe = peralte.trim() === '' ? undefined : Number(peralte.trim().replace(',', '.'));
-    if ((an !== undefined && !(Number.isFinite(an) && an >= 20 && an <= 300)) || (pe !== undefined && !(Number.isFinite(pe) && pe >= 10 && pe <= 100))) {
-      p.onError('El ancho de la zapata va de 20 a 300 cm y el peralte de 10 a 100 cm (vacío = 60 × 20 cm).');
-      return;
-    }
-    try {
-      await agregar.mutateAsync({
-        zonaId: zona.id,
-        data: {
-          trazo_id: p.trazoId,
-          ...(d === undefined ? {} : { cota_desplante_m: d }),
-          ...(punto ? { punto_nivel_id: punto } : {}),
-          ...(an === undefined ? {} : { ancho_cm: an }),
-          ...(pe === undefined ? {} : { peralte_cm: pe }),
-        },
-      });
-      refrescarZapatasCorridas();
-      p.onCambio(`Zapata corrida agregada a «${zona.nombre}» con la longitud de esta línea.`);
-    } catch (err) {
-      p.onError(mensaje(err, 'No se pudo tomar la línea como zapata corrida.'));
-    }
-  }
-  return (
-    <div className="zonas-losa__trazo" data-testid="zapata-corrida-de-la-linea">
-      <div className="opciones__titulo">Zapata corrida</div>
-      <p className="text-mute text-xs">
-        La longitud de esta línea (con la escala del plano) es la de la zapata corrida; su ancho y su peralte se teclean y su zanja sale de la cota de desplante y del terreno (el piso de la losa). La
-        excavación y el relleno van incluidos. Una línea mide un solo cimiento: o una zapata corrida o un muro de cimentación.
-      </p>
-      <label className="mct__campo">
-        Losa
-        <select className="input" aria-label="Losa de la zapata corrida de la línea" value={zona.id} onChange={(e) => setZonaId(e.target.value)}>
-          {p.zonas.map((z) => (
-            <option key={z.id} value={z.id}>
-              {z.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="mct__campo">
-        Cota de desplante (m)
-        <input className="input" inputMode="decimal" aria-label="Cota de desplante de la zapata corrida de la línea" placeholder="p. ej. -0.80" value={desplante} onChange={(e) => setDesplante(e.target.value)} />
-      </label>
-      <label className="mct__campo">
-        o un punto de nivel exterior
-        <select className="input" aria-label="Punto de nivel de la zapata corrida de la línea" value={punto} onChange={(e) => setPunto(e.target.value)}>
-          <option value="">Ninguno</option>
-          {p.puntos.map((n) => (
-            <option key={n.trazo_id} value={n.trazo_id}>
-              {n.rotulo ?? 'Sin rótulo'} ({n.cota_m} m)
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="mct__campo">
-        Ancho (cm)
-        <input className="input" inputMode="decimal" aria-label="Ancho de la zapata corrida de la línea" placeholder="60" value={ancho} onChange={(e) => setAncho(e.target.value)} />
-      </label>
-      <label className="mct__campo">
-        Peralte (cm)
-        <input className="input" inputMode="decimal" aria-label="Peralte de la zapata corrida de la línea" placeholder="20" value={peralte} onChange={(e) => setPeralte(e.target.value)} />
-      </label>
-      <button type="button" className="btn btn--sm" disabled={agregar.isPending} onClick={() => void medir()}>
-        Medir una zapata corrida con esta línea
-      </button>
     </div>
   );
 }

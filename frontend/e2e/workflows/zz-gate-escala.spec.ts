@@ -7,7 +7,7 @@ import { cajaEstable, calibrarUnoAUno, crearPlanoSinEscala, entrarComo, expect, 
  *     para calibrar; Mano, Zoom, Calibrar escala y el Punto (conteo de piezas, que no mide) siguen. El servidor lo impone con 422 en los trazos que miden y deja pasar el conteo.
  *     Al calibrar desde el visor se avisa, se recalculan las tomas y las herramientas vuelven.
  *  2. Datos viejos: un plano sin escala que ya tiene trazos (los de una versión anterior) no se rompe: se ve, se mide en unidades de plano y avisa que falta la escala.
- *  3. El polígono de un descanso se asigna desde el visor: «Usar polígono del plano» en el panel de descansos (sin ofrecer una losa) y «Usar como descanso de una escalera»
+ *  3. El polígono de un descanso se asigna desde el visor: «Usar polígono del plano» en el panel de descansos (sin ofrecer una losa) y «Usar este polígono como descanso de una escalera»
  *     en el detalle de un polígono. Un polígono que ya es una losa o que ya usa otro descanso no sirve.
  *
  * Cada prueba arma su propia obra (base limpia) y es de un solo uso. El spec no crea castillos: el rango 17.0 de `altoPropio` queda reservado para él por si lo hiciera
@@ -175,8 +175,8 @@ test.describe('Cuantificador · polígono de un descanso desde el visor', () => 
     // Se elige el polígono libre (el que no es losa) desde la lista de trazos del plano.
     await page.getByRole('tab', { name: /^Trazos/ }).click();
     await page.getByRole('list', { name: 'Todos los trazos del plano' }).getByRole('listitem').filter({ hasNotText: /Losa/ }).first().click();
-    // La asignación vive recogida en el panel del objeto elegido (ya no es un menú «Usar como…» suelto).
-    await page.getByTestId('conectar-con').getByText('Asignar este trazo a una escalera').click();
+    // La asignación vive recogida y rotulada en el panel del objeto elegido (ya no es un menú «Usar como…» suelto).
+    await page.getByTestId('asignar-trazo').getByText('Usar este polígono como descanso de una escalera').click();
     const detalle = page.getByTestId('descanso-del-poligono');
     await expect(detalle).toBeVisible();
     await expect(detalle).toContainText('Descanso de una escalera');
