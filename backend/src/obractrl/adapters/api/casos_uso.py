@@ -147,6 +147,7 @@ from obractrl.adapters.repos.relleno_de_zona_sql import RepositorioRellenosDeZon
 from obractrl.adapters.repos.reprogramaciones_sql import RepositorioReprogramacionesSQL
 from obractrl.adapters.repos.revisiones_sql import RepositorioRevisionesSQL
 from obractrl.adapters.repos.solicitud_cambio_sql import RepositorioSolicitudCambioSQL
+from obractrl.adapters.repos.solicitud_en_plano_sql import RepositorioSolicitudEnPlanoSQL
 from obractrl.adapters.repos.tipos_de_espacio_sql import RepositorioTiposDeEspacioSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
@@ -508,6 +509,14 @@ from obractrl.application.casos_uso.relleno_de_zona import (
     GestionarRellenos,
 )
 from obractrl.application.casos_uso.semilla_de_confinado import CargarSemillaDeConfinado
+from obractrl.application.casos_uso.solicitud_en_plano import (
+    ActualizarBorradorDeSolicitud,
+    ConsultarSolicitudEnPlano,
+    DescartarBorradorDeSolicitud,
+    EnviarBorradorDeSolicitud,
+    MarcarEnSolicitud,
+    QuitarMarcaDeSolicitud,
+)
 from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonasDeEspacio
 from obractrl.application.casos_uso.tipos_de_espacio import GestionarTiposDeEspacio
 from obractrl.application.casos_uso.tomas_de_cadenas_de_desplante import (
@@ -2467,6 +2476,30 @@ def obtener_resolver_solicitud_de_cambio(
     )
 
 
+def obtener_marcar_en_solicitud(sesion: SesionRLS) -> MarcarEnSolicitud:
+    return MarcarEnSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_quitar_marca_de_solicitud(sesion: SesionRLS) -> QuitarMarcaDeSolicitud:
+    return QuitarMarcaDeSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_actualizar_borrador_de_solicitud(sesion: SesionRLS) -> ActualizarBorradorDeSolicitud:
+    return ActualizarBorradorDeSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_enviar_borrador_de_solicitud(sesion: SesionRLS) -> EnviarBorradorDeSolicitud:
+    return EnviarBorradorDeSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_descartar_borrador_de_solicitud(sesion: SesionRLS) -> DescartarBorradorDeSolicitud:
+    return DescartarBorradorDeSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_consultar_solicitud_en_plano(sesion: SesionRLS) -> ConsultarSolicitudEnPlano:
+    return ConsultarSolicitudEnPlano(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion))
+
+
 def obtener_asignar_frente_de_obra(sesion: SesionRLS) -> AsignarFrenteDeObra:
     return AsignarFrenteDeObra(
         planeacion=RepositorioPlaneacionSQL(sesion),
@@ -2489,6 +2522,12 @@ SolicitarCambioDeObraDep = Annotated[
 ResolverSolicitudDeCambioDep = Annotated[
     ResolverSolicitudDeCambio, Depends(obtener_resolver_solicitud_de_cambio)
 ]
+MarcarEnSolicitudDep = Annotated[MarcarEnSolicitud, Depends(obtener_marcar_en_solicitud)]
+QuitarMarcaDeSolicitudDep = Annotated[QuitarMarcaDeSolicitud, Depends(obtener_quitar_marca_de_solicitud)]
+ActualizarBorradorDeSolicitudDep = Annotated[ActualizarBorradorDeSolicitud, Depends(obtener_actualizar_borrador_de_solicitud)]
+EnviarBorradorDeSolicitudDep = Annotated[EnviarBorradorDeSolicitud, Depends(obtener_enviar_borrador_de_solicitud)]
+DescartarBorradorDeSolicitudDep = Annotated[DescartarBorradorDeSolicitud, Depends(obtener_descartar_borrador_de_solicitud)]
+ConsultarSolicitudEnPlanoDep = Annotated[ConsultarSolicitudEnPlano, Depends(obtener_consultar_solicitud_en_plano)]
 AsignarFrenteDeObraDep = Annotated[
     AsignarFrenteDeObra, Depends(obtener_asignar_frente_de_obra)
 ]
