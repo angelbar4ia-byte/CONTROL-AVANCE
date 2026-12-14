@@ -364,7 +364,7 @@ export function PestanaSolicitud({
           </table>
         )}
         {conAviso.length > 0 && (
-          <div className="text-sm mt-4" role="status">
+          <div className="text-sm mt-8" role="status">
             {conAviso.length === 1
               ? "Una línea toca"
               : `${conAviso.length} líneas tocan`}{" "}
