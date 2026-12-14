@@ -7,6 +7,8 @@
  * trace marcado como ese elemento. Aquí solo se ofrece sin salir del plano.
  */
 
+import type { ZonaDeLosa } from '@/api/generado/modelo';
+import { LineasDeConstruir, type LineaPorConstruir } from './LineasDeConstruir';
 import { elementosDeConstruir, NOMBRE_DEL_NIVEL, type ElementoColocable, type TipoDeNivel } from './paletas';
 
 interface Props {
@@ -18,9 +20,15 @@ interface Props {
   readonly onColocar: (e: { id: string; clave: string; tipo: string }) => void;
   /** Lo que dice el tipo activo de la herramienta elegida: «Muro confinado», «Puerta», «EJ-100»…; `null` si no tiene. */
   readonly tipoDeLaHerramienta: string | null;
+  /** Las losas del plano y sus puntos de nivel: a ellas se agregan la escalera, el cimiento, la zapata corrida y el muro de concreto. */
+  readonly zonas: readonly ZonaDeLosa[];
+  readonly puntosDeNivel: readonly { readonly trazo_id: string; readonly cota_m: string; readonly rotulo?: string | null }[];
+  readonly lineaPorConstruir: LineaPorConstruir | null;
+  readonly onConstruirLinea: (c: LineaPorConstruir | null) => void;
+  readonly onError: (mensaje: string) => void;
 }
 
-export function PieDeConstruir({ elementos, nivel, tipoActivo, colocandoId, onColocar, tipoDeLaHerramienta }: Props) {
+export function PieDeConstruir({ elementos, nivel, tipoActivo, colocandoId, onColocar, tipoDeLaHerramienta, zonas, puntosDeNivel, lineaPorConstruir, onConstruirLinea, onError }: Props) {
   const visibles = elementosDeConstruir(elementos, nivel, tipoActivo, colocandoId);
   return (
     <div className="paleta__pie" data-testid="pie-de-construir">
@@ -33,6 +41,7 @@ export function PieDeConstruir({ elementos, nivel, tipoActivo, colocandoId, onCo
           <span>{tipoDeLaHerramienta}</span>
         </div>
       )}
+      <LineasDeConstruir nivel={nivel} zonas={zonas} puntos={puntosDeNivel} colocando={lineaPorConstruir} onColocar={onConstruirLinea} onError={onError} />
       {visibles.length > 0 && (
         <ul className="paleta__elementos" aria-label="Elementos de la biblioteca">
           {visibles.map((e) => (

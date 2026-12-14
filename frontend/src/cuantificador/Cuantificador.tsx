@@ -233,6 +233,7 @@ import { CotasDelNivel, refrescarNiveles } from './CotasDelNivel';
 import { filasDeNiveles, hojaDelNivel } from './niveles';
 import { PaletaFlotante } from './PaletaFlotante';
 import { PieDeConstruir } from './PieDeConstruir';
+import { esLineaPorConstruir, indicacionDeLinea, LINEAS_DE_CONSTRUIR, useAgregarLineaConstruida, type LineaPorConstruir } from './LineasDeConstruir';
 import { nombreDelObjeto, ResumenDelObjeto } from './ResumenDelObjeto';
 import { HERRAMIENTAS, herramientasDelNivel, type TipoDeNivel } from './paletas';
 import { TIPOS_DE_MURO } from './ClasificacionDeMuro';
@@ -1066,6 +1067,7 @@ export function EspacioDeTrazo({
   // Mientras se coloca un elemento (D-604) se ve el plano: Esc termina y vuelve la pantalla.
   const pantallaPropia =
     (pestana === 'elementos' || pestana === 'artefacto' || pestana === 'parametrico') && elementoPorColocar === null;
+  const agregarLineaConstruida = useAgregarLineaConstruida();
   const ponerElemento = usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut<ErrorApi>();
   const [menuDelVano, setMenuDelVano] = useState<{ id: string; x: number; y: number } | null>(null);
   /** Por línea: el primer clic (sobre qué trazo y a qué distancia de su inicio, en unidades de plano). */
@@ -1810,6 +1812,19 @@ export function EspacioDeTrazo({
     setExtras(new Set());
   }
 
+  /** «Trazar» una escalera, un cimiento, una zapata corrida o un muro de concreto: la herramienta Línea, y lo que se trace nace como ese elemento. */
+  function construirLinea(c: LineaPorConstruir | null) {
+    if (c === null) {
+      setZonaPorColocar(null);
+      setAviso('Terminó de trazar.');
+      return;
+    }
+    setElementoPorColocar(null);
+    setZonaPorColocar(c);
+    cambiarHerramienta('linea');
+    setAviso(indicacionDeLinea(c));
+  }
+
   /** «Colocar»: elige la herramienta que corresponde al elemento y deja lo que se trace marcado como él. */
   function colocarElemento(e: { id: string; clave: string; tipo: string }) {
     if (elementoPorColocar?.id === e.id) {
@@ -1818,6 +1833,7 @@ export function EspacioDeTrazo({
       return;
     }
     const herramientaDelElemento = ({ castillo: 'punto', zapata: 'punto', lineal: 'linea', losa: 'rectangulo' } as const)[e.tipo as 'castillo'];
+    if (esLineaPorConstruir(zonaPorColocar)) setZonaPorColocar(null);
     setElementoPorColocar(e);
     cambiarHerramienta(herramientaDelElemento);
     setAviso(
@@ -2146,12 +2162,15 @@ export function EspacioDeTrazo({
     }
     if (zonaPorColocar) {
       const pedida = zonaPorColocar;
-      const geometriaPedida = pedida.tipo === 'losa' ? 'poligono' : pedida.tipo === 'pendiente' ? 'linea' : 'punto';
+      const esLinea = esLineaPorConstruir(pedida);
+      const geometriaPedida = pedida.tipo === 'losa' ? 'poligono' : pedida.tipo === 'pendiente' || esLinea ? 'linea' : 'punto';
       if (geometriaPedida !== tipo) {
         setAviso(
           pedida.tipo === 'losa'
             ? `La losa de «${pedida.nombre}» se traza con un área (Rectángulo o Polígono). Esc termina.`
-            : pedida.tipo === 'bajada'
+            : esLineaPorConstruir(pedida)
+              ? `${LINEAS_DE_CONSTRUIR[pedida.tipo].nombre} se traza con Línea. Esc termina.`
+              : pedida.tipo === 'bajada'
               ? 'La bajada pluvial se coloca con Punto. Esc termina.'
               : pedida.tipo === 'pendiente'
                 ? 'La línea de pendiente se traza con Línea, hacia la bajada. Esc termina.'
@@ -2162,12 +2181,14 @@ export function EspacioDeTrazo({
       }
       const planoId = plano.id;
       // La línea de pendiente es una línea del plano sin grosor (no es un muro) y sin pendiente propia: solo marca la dirección.
-      const cuerpo = trazoPeticion({ ...base, ...(pedida.tipo === 'pendiente' ? { grosorM: null, alineacion: null, muroPlantillaId: null, pendientePct: null } : {}), enlaces: [] });
+      const cuerpo = trazoPeticion({ ...base, ...(pedida.tipo === 'pendiente' || esLineaPorConstruir(pedida) ? { grosorM: null, alineacion: null, muroPlantillaId: null, pendientePct: null } : {}), enlaces: [] });
       registrarTrazo.mutateAsync({ planoId, data: cuerpo }).then(
         async (r) => {
           alGuardar(r, { planoId, data: cuerpo });
           try {
-            if (pedida.tipo === 'losa') {
+            if (esLineaPorConstruir(pedida)) {
+              setAviso(`${await agregarLineaConstruida(pedida, r.trazo_id)} Sigue trazando; Esc termina.`);
+            } else if (pedida.tipo === 'losa') {
               await fijarLosa.mutateAsync({ trazoId: r.trazo_id, data: { zona_id: pedida.zonaId, espesor_m: null } });
               setAviso(`Losa de «${pedida.nombre}» dibujada. Sigue trazando; Esc termina.`);
             } else if (pedida.tipo === 'bajada') {
@@ -3401,7 +3422,9 @@ export function EspacioDeTrazo({
   const tipoActivoDeLaHerramienta: string | null =
     elementoPorColocar !== null
       ? elementoPorColocar.clave
-      : herramienta === 'muro'
+      : esLineaPorConstruir(zonaPorColocar)
+        ? LINEAS_DE_CONSTRUIR[zonaPorColocar.tipo].nombre
+        : herramienta === 'muro'
         ? (TIPOS_DE_MURO.find((t) => t.clave === muroNuevo.tipo)?.nombre ?? 'Sin tipo')
         : herramienta === 'vano'
           ? opcionesVano.tipo
@@ -3414,6 +3437,11 @@ export function EspacioDeTrazo({
       colocandoId={elementoPorColocar?.id ?? null}
       onColocar={colocarElemento}
       tipoDeLaHerramienta={tipoActivoDeLaHerramienta}
+      zonas={zonasDelPlano.data?.zonas ?? []}
+      puntosDeNivel={zonasDelPlano.data?.puntos_de_nivel ?? []}
+      lineaPorConstruir={esLineaPorConstruir(zonaPorColocar) ? zonaPorColocar : null}
+      onConstruirLinea={construirLinea}
+      onError={setAviso}
     />
   );
 
