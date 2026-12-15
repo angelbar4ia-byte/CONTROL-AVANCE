@@ -1,5 +1,6 @@
 /**
- * El árbol del presupuesto como carpetas: nivel → etapa → concepto (D-565).
+ * El catálogo de conceptos guía, como tabla desplegable: nivel → etapa → concepto (D-565). Columnas: clave, descripción corta, unidad y cantidad (la
+ * medida de la obra). Un clic elige el concepto que se mide; el doble clic abre el siguiente nivel de su matriz (también con la flecha de la fila).
  *
  * Se elige con la casilla de cada concepto (o la de una carpeta, que elige todo lo
  * que contiene) y lo elegido alimenta la herramienta «Solo los trazos de los
@@ -102,6 +103,14 @@ export function ArbolPresupuesto({
       return siguiente;
     });
 
+  const alternarMatrices = (id: string) =>
+    setConMatrices((actual) => {
+      const siguiente = new Set(actual);
+      if (siguiente.has(id)) siguiente.delete(id);
+      else siguiente.add(id);
+      return siguiente;
+    });
+
   const todasLasClaves = useMemo(
     () => arbol.flatMap((n) => [n.clave, ...n.etapas.map((e) => `${n.clave}/${e.clave}`)]),
     [arbol],
@@ -130,6 +139,14 @@ export function ArbolPresupuesto({
         </button>
       </div>
 
+      <div className="arbol__encabezado" aria-hidden>
+        <span />
+        <span />
+        <span>Clave</span>
+        <span>Descripción</span>
+        <span>Unidad</span>
+        <span className="arbol__cantidad">Cantidad</span>
+      </div>
       <ul className="arbol__lista" role="tree" aria-label="Árbol de la cuantificación">
         {arbol.map((nivel) => {
           const abierto = q !== '' || !cerradas.has(nivel.clave);
@@ -193,56 +210,81 @@ export function ArbolPresupuesto({
                                   ]
                                     .filter(Boolean)
                                     .join(' ')}
+                                  data-testid="fila-del-concepto"
+                                  onClick={(e) => {
+                                    // El segundo clic de un doble clic no suelta el concepto: el doble clic lo deja elegido y abre su matriz.
+                                    if (e.detail > 1 || (e.target as HTMLElement).closest('input, button')) return;
+                                    onActivar?.(hoja.id);
+                                  }}
+                                  onDoubleClick={(e) => {
+                                    // Sobre la casilla o el giro no: ahí el doble clic es de ellos. Sobre la descripción sí.
+                                    if ((e.target as HTMLElement).closest('input, .arbol__giro')) return;
+                                    if (hoja.id !== actividadFocoId) onActivar?.(hoja.id);
+                                    alternarMatrices(hoja.id);
+                                  }}
                                 >
-                                  <span className="arbol__giro" aria-hidden />
+                                  <button
+                                    type="button"
+                                    className="arbol__giro"
+                                    aria-expanded={conMatrices.has(hoja.id)}
+                                    aria-label={`Matrices de ${hoja.etiqueta}`}
+                                    title="Matriz del concepto (también con doble clic en la fila)"
+                                    onClick={() => alternarMatrices(hoja.id)}
+                                  >
+                                    <ChevronRight size={13} className={conMatrices.has(hoja.id) ? 'is-abierto' : undefined} aria-hidden />
+                                  </button>
                                   <Casilla ids={[hoja.id]} elegidos={elegidos} etiqueta={hoja.etiqueta} onElegir={onElegir} />
-                                  <i className="arbol__color-medicion" data-testid="color-del-concepto" style={{ background: colorDeConcepto(hoja.id) }} aria-hidden />
+                                  <span className="arbol__clave" title={hoja.clave}>
+                                    <i className="arbol__color-medicion" data-testid="color-del-concepto" style={{ background: colorDeConcepto(hoja.id) }} aria-hidden />
+                                    <span className="arbol__clave-texto">{hoja.clave || '—'}</span>
+                                  </span>
                                   {onActivar ? (
                                     <button
                                       type="button"
                                       className="arbol__texto arbol__activar"
                                       title={hoja.etiqueta}
+                                      aria-label={hoja.etiqueta}
                                       aria-pressed={hoja.id === actividadFocoId}
-                                      onClick={() => onActivar(hoja.id)}
+                                      onClick={(e) => {
+                                        // El segundo clic de un doble clic no suelta el concepto (lo maneja la fila).
+                                        if (e.detail > 1) return;
+                                        onActivar(hoja.id);
+                                      }}
                                     >
-                                      {hoja.corta}
+                                      {hoja.descripcionCorta}
                                     </button>
                                   ) : (
                                     <span className="arbol__texto" title={hoja.etiqueta}>
-                                      {hoja.corta}
+                                      {hoja.descripcionCorta}
                                     </span>
                                   )}
-                                  <span className="arbol__meta">
-                                  {!hoja.medido && <span className="badge badge--outline">Sin medir</span>}
-                                  {hoja.porRevisar > 0 && (
-                                    <span className="badge badge--warn">{hoja.porRevisar} por revisar</span>
-                                  )}
+                                  <span className="arbol__unidad">{hoja.unidad}</span>
                                   <span
-                                    className="arbol__cuenta"
+                                    className="arbol__cantidad"
                                     title={
                                       hoja.medido
                                         ? `Medido ${fmtNum(hoja.medida)} de ${fmtNum(hoja.base)} · dif. ${fmtNum(hoja.diferencia)}`
                                         : `Base ${fmtNum(hoja.base)}`
                                     }
                                   >
-                                    {hoja.medido ? fmtNum(hoja.medida) : '—'} / {fmtNum(hoja.base)}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    className="btn btn--ghost btn--sm arbol__matrices"
-                                    aria-expanded={conMatrices.has(hoja.id)}
-                                    aria-label={`Matrices de ${hoja.etiqueta}`}
-                                    onClick={() =>
-                                      setConMatrices((actual) => {
-                                        const siguiente = new Set(actual);
-                                        if (siguiente.has(hoja.id)) siguiente.delete(hoja.id);
-                                        else siguiente.add(hoja.id);
-                                        return siguiente;
-                                      })
-                                    }
-                                  >
-                                    {conMatrices.has(hoja.id) ? '▾ Matrices' : '▸ Matrices'}
-                                  </button>
+                                    {hoja.solicitud && (
+                                      <span
+                                        className={hoja.solicitud === 'rechazada' ? 'badge badge--warn' : 'badge badge--outline'}
+                                        title={
+                                          hoja.solicitud === 'rechazada'
+                                            ? 'Control de obra rechazó el concepto: la medición queda ligada a la solicitud rechazada.'
+                                            : 'Concepto en solicitud: se mide con la clave provisional hasta que Control de obra lo autorice.'
+                                        }
+                                      >
+                                        {hoja.solicitud === 'rechazada' ? 'Rechazado' : 'Solicitud'}
+                                      </span>
+                                    )}
+                                    {hoja.porRevisar > 0 && (
+                                      <span className="badge badge--warn" title={`${hoja.porRevisar} por revisar`}>
+                                        {hoja.porRevisar}
+                                      </span>
+                                    )}
+                                    {hoja.medido ? fmtNum(hoja.medida) : <span className="text-mute">Sin medir</span>}
                                   </span>
                                 </div>
                                 {conMatrices.has(hoja.id) && (

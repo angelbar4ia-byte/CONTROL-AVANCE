@@ -121,6 +121,13 @@ class RepositorioPropuestasDeEstructuraSQL:
         ).scalars().all()
         return [str(f) for f in filas]
 
+    async def enlazar_actividades(self, propuesta_id: UUID, concepto_id: UUID) -> None:
+        """Las partidas medidas con la clave provisional de esta solicitud pasan al concepto dado de alta (sin tocar sus cantidades)."""
+        await self._sesion.execute(
+            text("update actividad set concepto_id = :c where propuesta_concepto_id = :p and concepto_id is null"),
+            {"c": str(concepto_id), "p": str(propuesta_id)},
+        )
+
     async def obras_de_la_organizacion(self) -> list[UUID]:
         """Las obras donde hay algo que medir con conceptos (trazos de elementos o zonas de losa, relleno, escalera, cimiento, muro de concreto, zapata e
         instalaciones): solo ahí un concepto recién dado de alta puede cambiar una cantidad. Rehacer las tomas de TODAS las obras crecería con la

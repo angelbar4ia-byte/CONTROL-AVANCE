@@ -78,12 +78,16 @@ class FlujoDeConceptosNuevos:
         rol: str,
         confirmar: bool = True,
         compartida_entre_elementos: bool = False,
+        quien_propone: tuple[str, ...] | None = None,
     ) -> dict[str, Any]:
         """Registra las propuestas que aún no están propuestas ni autorizadas (idempotente, atómico). Una clave provisional que ya está propuesta para
         OTRO elemento se rechaza (dos elementos no pueden compartir una clave provisional del código), salvo que quien propone la comparta a propósito
         (`compartida_entre_elementos`: las filas de concepto de los elementos, donde varios elementos pagan el mismo concepto). Siempre quedan pendientes:
         decidirlas es de Control de obra. Con `confirmar=False` no cierra la transacción: quien la abrió escribe más y la confirma él (todo o nada)."""
-        validar_que_propone(rol)
+        if quien_propone is None:
+            validar_que_propone(rol)
+        elif rol not in quien_propone:
+            raise ErrorDeConceptoNuevo(f"Solo {', '.join(quien_propone)} piden un concepto nuevo.")
         for p in propuestas:
             validar_propuesta(p)
         creadas: list[UUID] = []
@@ -124,6 +128,10 @@ class FlujoDeConceptosNuevos:
         elemento_clave: str | None = None,
         clave_provisional: str | None = None,
         prefijo: str | None = None,
+        familia_id: UUID | None = None,
+        familia: str | None = None,
+        quien_propone: tuple[str, ...] | None = None,
+        confirmar: bool = True,
     ) -> dict[str, Any]:
         """Proponer a mano un concepto que el catálogo no trae (desde el Cuantificador, sin pasar por la calculadora de una familia). Sin clave
         provisional se le da una propia. Es el mismo camino: queda pendiente en la bandeja de Control de obra."""
@@ -135,12 +143,15 @@ class FlujoDeConceptosNuevos:
                     "elemento_clave": (elemento_clave or "").strip() or "CATALOGO",
                     "concepto_clave": clave,
                     "clase": "concepto_nuevo",
-                    "resumen": f"Concepto nuevo {clave} (clave provisional): {limpia}, por {unidad}, sin precio ni destajo",
-                    "detalle": {"descripcion": limpia, "unidad": unidad.strip(), "clave_provisional": True},
+                    "resumen": f"Concepto nuevo {clave} (clave provisional): {limpia}, por {unidad}{f', familia {familia}' if familia else ''}, sin precio ni destajo",
+                    "detalle": {
+                        "descripcion": limpia, "unidad": unidad.strip(), "clave_provisional": True,
+                        **({"familia_id": str(familia_id), "familia": familia} if familia_id else {}),
+                    },
                     "prefijo": prefijo,
                 }
             ],
-            usuario_id=usuario_id, rol=rol,
+            usuario_id=usuario_id, rol=rol, quien_propone=quien_propone, confirmar=confirmar,
         )
 
     # -- Lo que se ve --------------------------------------------------------------------------------------------------------------
@@ -226,7 +237,11 @@ class FlujoDeConceptosNuevos:
         # Dos autorizaciones del mismo capítulo a la vez no se llevan la misma clave: la segunda espera el candado y lee el catálogo ya con la primera.
         await self._propuestas.bloquear_prefijo(capitulo)
         definitiva = siguiente_clave(capitulo, await self._propuestas.claves_del_catalogo(capitulo))
-        concepto_id = await self._conceptos.crear({"tipo": "concepto", "clave": definitiva, "descripcion": descripcion, "unidad_id": unidad})
+        concepto_id = await self._conceptos.crear(
+            {"tipo": "concepto", "clave": definitiva, "descripcion": descripcion, "unidad_id": unidad, "familia_id": detalle.get("familia_id")}
+        )
+        # Las partidas que se midieron con la clave provisional toman el concepto recién dado de alta (D-659: la medición queda ligada a la solicitud).
+        await self._propuestas.enlazar_actividades(p["id"], concepto_id)
         if self._elementos is not None:
             await self._elementos.enlazar_filas_propuestas(p["concepto_clave"], concepto_id)
         numero = numero_de_version(p["clase"], await self._propuestas.autorizadas(p["concepto_clave"], p["clase"]))

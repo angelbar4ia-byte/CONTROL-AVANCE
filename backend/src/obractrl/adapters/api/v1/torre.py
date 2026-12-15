@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -98,6 +98,12 @@ class ActividadRespuesta(BaseModel):
         default=None, description="El nombre breve del concepto (catálogo, 0121); `null` si no lo trae."
     )
     unidad: str | None = None
+    solicitud_de_concepto_id: UUID | None = Field(
+        default=None, description="La solicitud de concepto nuevo con cuya clave provisional se mide esta partida (0204); vacío si el concepto es del catálogo."
+    )
+    solicitud_de_concepto_estado: Literal["pendiente", "autorizada", "rechazada"] | None = Field(
+        default=None, description="Cómo va esa solicitud en la bandeja de Control de obra."
+    )
 
     # La jerarquía como el residente mira su obra (§7.4): el nivel es el
     # frente de trabajo y la etapa el sub-frente. No confundir `nivel_clave`

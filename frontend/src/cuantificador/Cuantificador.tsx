@@ -112,6 +112,8 @@ import { OpcionesDeNota, type ClaseDeNota } from './OpcionesDeNota';
 import { bloqueDeTipo, NOMBRE_DE_TIPO, tipoDeMedicion } from './tipos';
 import { girar, rotacionValida, type VistaDelPlano } from './vista';
 import { AltaPlano } from './AltaPlano';
+import { ArtefactosDelPresupuesto } from './panel-lateral/ArtefactosDelPresupuesto';
+import { ElegirConcepto, type ModoDeElegir } from './ElegirConcepto';
 import { AltaTrazo, type NodoDePrototipo } from './AltaTrazo';
 import {
   conversionDeMuro,
@@ -477,6 +479,8 @@ export function EspacioDeTrazo({
   const puedeAnotar = sesion?.rol === 'residente' || sesion?.rol === 'supervisor';
   /** `aprobar_trazo` es solo de Control de obra (MODELO.md §1b); el servidor lo impone con 403. */
   const puedeAprobar = sesion?.rol === 'control_obra';
+  /** Pedir un concepto nuevo (solicitud a Control de obra): residente, Costos y Control; el servidor lo impone. */
+  const puedeSolicitarConcepto = sesion?.rol === 'residente' || sesion?.rol === 'costos' || sesion?.rol === 'control_obra';
   const puedeEnlazarPrototipo = sesion?.rol === 'control_obra' || sesion?.rol === 'super_intendente';
   const [planoElegido, setPlanoElegido] = useState(
     planoInicial ?? useMemoriaDelCuantificador.getState().planoPorObra[obraId] ?? '',
@@ -503,6 +507,8 @@ export function EspacioDeTrazo({
   const [modoContorno, setModoContorno] = useState<ModoDeContorno>('recto');
   /** El concepto que se está midiendo (clic en el árbol): manda el tipo de medición y es el que trae el cajón de guardar. */
   const [conceptoActivo, setConceptoActivo] = useState<string | null>(null);
+  /** El cajón «Elegir concepto» (catálogo completo o solicitud de concepto nuevo), si está abierto. */
+  const [elegirConcepto, setElegirConcepto] = useState<ModoDeElegir | null>(null);
   /** Si lo que se mide es una matriz interna del concepto activo (nervaduras, trabes…): su id, clave y unidad. */
   const [matrizActiva, setMatrizActiva] = useState<MatrizActiva | null>(null);
   // El hueco que se está dibujando sobre el área elegida (la ventana de un muro, el cubo de una
@@ -2997,8 +3003,38 @@ export function EspacioDeTrazo({
         : (seleccionado.properties.capa ?? 'Trazo sin enlace'))
     : '';
 
+  // El renglón del concepto que se mide: en Presupuesto va arriba del panel derecho, para que elegir un concepto no mueva la tabla (el segundo clic
+  // de un doble clic cae donde cayó el primero); en las demás pestañas, bajo la cabecera.
+  const renglonEnDetalle = pestana === 'presupuesto' && detalleAbierto && !pantallaPropia && !modoSolicitud;
+  const renglonDeFoco = conceptoEnFoco ? (
+    <div className="cuant__renglon" data-testid="renglon-foco">
+              <div>
+                <div className="text-xs text-mute">Actividad</div>
+                <div className="text-sm">
+                  <strong>{etiquetaActividad(actividadDeFoco, conceptoEnFoco)}</strong>
+                  {actividadDeFoco?.descripcion ? ` · ${actividadDeFoco.descripcion}` : ''}
+                </div>
+              </div>
+              <dl className="cuant__cifras">
+                <div>
+                  <dt>Base</dt>
+                  <dd>{fmtNum(filaDeFoco?.cant_base ?? actividadDeFoco?.cant_base)}</dd>
+                </div>
+                <div>
+                  <dt>Medido</dt>
+                  <dd data-testid="medido-foco">{filaDeFoco ? fmtNum(filaDeFoco.cantidad_medida) : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Dif.</dt>
+                  <dd>{filaDeFoco ? fmtNum(filaDeFoco.diferencia) : '—'}</dd>
+                </div>
+              </dl>
+            </div>
+  ) : null;
+
   const detalle = (
     <aside className="estacion__detalle" aria-label="Detalle">
+      {renglonEnDetalle && renglonDeFoco}
       <div className="estacion__titulo">
         {herramienta === 'muro' && plano
           ? enCimentacion
@@ -3014,7 +3050,9 @@ export function EspacioDeTrazo({
           ? 'Objeto elegido'
           : notaElegida
             ? `${NOMBRE_DE_ANOTACION[notaElegida.tipo ?? 'nota']} elegida`
-            : 'Trazos del plano'}
+            : pestana === 'presupuesto'
+              ? 'Artefactos'
+              : 'Trazos del plano'}
       </div>
       <div className="estacion__detalle-cuerpo col">
         {herramienta === 'muro' && plano ? (
@@ -3343,6 +3381,14 @@ export function EspacioDeTrazo({
               </table>
             )}
           </>
+        ) : pestana === 'presupuesto' ? (
+          <ArtefactosDelPresupuesto
+            elegida={muroNuevo.plantillaId ?? null}
+            onElegir={(plantillaId) => {
+              setMuroNuevo({ ...muroNuevo, plantillaId });
+              setAviso('Trazando con el artefacto elegido.');
+            }}
+          />
         ) : (
           <div className="text-mute text-sm">
             {features.length === 0 && listaDeNotas.length === 0
@@ -3546,6 +3592,8 @@ export function EspacioDeTrazo({
                 matrizActiva={matrizActiva}
                 setConceptoActivo={setConceptoActivo}
                 setMatrizActiva={setMatrizActiva}
+                puedeSolicitarConcepto={puedeSolicitarConcepto}
+                onElegirConcepto={setElegirConcepto}
               />
             );
         }
@@ -3782,31 +3830,7 @@ export function EspacioDeTrazo({
         </button>
       </div>
 
-      {conceptoEnFoco && (
-        <div className="cuant__renglon" data-testid="renglon-foco">
-          <div>
-            <div className="text-xs text-mute">Actividad</div>
-            <div className="text-sm">
-              <strong>{etiquetaActividad(actividadDeFoco, conceptoEnFoco)}</strong>
-              {actividadDeFoco?.descripcion ? ` · ${actividadDeFoco.descripcion}` : ''}
-            </div>
-          </div>
-          <dl className="cuant__cifras">
-            <div>
-              <dt>Base</dt>
-              <dd>{fmtNum(filaDeFoco?.cant_base ?? actividadDeFoco?.cant_base)}</dd>
-            </div>
-            <div>
-              <dt>Medido</dt>
-              <dd data-testid="medido-foco">{filaDeFoco ? fmtNum(filaDeFoco.cantidad_medida) : '—'}</dd>
-            </div>
-            <div>
-              <dt>Dif.</dt>
-              <dd>{filaDeFoco ? fmtNum(filaDeFoco.diferencia) : '—'}</dd>
-            </div>
-          </dl>
-        </div>
-      )}
+      {!renglonEnDetalle && renglonDeFoco}
 
       <div
         className="estacion__cuerpo"
@@ -4607,6 +4631,8 @@ export function EspacioDeTrazo({
           forma={formaEstampada}
           actividades={actividades}
           actividadInicial={conceptoEnFoco}
+          onElegirConcepto={setElegirConcepto}
+          puedeSolicitarConcepto={puedeSolicitarConcepto}
           matrizInicial={matrizActiva?.id}
           medicion={
             medicionActiva
@@ -4628,6 +4654,21 @@ export function EspacioDeTrazo({
             setAGuardar(null);
           }}
           onGuardado={alGuardar}
+        />
+      )}
+
+      {elegirConcepto && (
+        <ElegirConcepto
+          obraId={obraId}
+          modoInicial={elegirConcepto}
+          puedeSolicitar={puedeSolicitarConcepto}
+          onCerrar={() => setElegirConcepto(null)}
+          onElegido={(actividadId, avisoNuevo) => {
+            setMatrizActiva(null);
+            setConceptoActivo(actividadId);
+            setElegirConcepto(null);
+            setAviso(avisoNuevo);
+          }}
         />
       )}
 

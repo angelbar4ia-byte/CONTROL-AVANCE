@@ -227,8 +227,10 @@ class RepositorioTorreSQL:
                     """
                     select act.id, act.obra_id, act.concepto_id, act.frente_id,
                            coalesce(act.descripcion, con.descripcion) as descripcion,
-                           con.clave as concepto_clave,
-                           uni.clave as unidad,
+                           coalesce(con.clave, sol.concepto_clave) as concepto_clave,
+                           coalesce(uni.clave, sol.detalle->>'unidad') as unidad,
+                           act.propuesta_concepto_id as solicitud_de_concepto_id,
+                           sol.estado as solicitud_de_concepto_estado,
                            coalesce(act.nivel_id, eta.nivel_id) as nivel_id,
                            niv.clave       as nivel_clave,
                            niv.descripcion as nivel_descripcion,
@@ -262,6 +264,7 @@ class RepositorioTorreSQL:
                       from actividad act
                       left join concepto con on con.id = act.concepto_id
                       left join unidad   uni on uni.id = con.unidad_id
+                      left join propuesta_de_estructura sol on sol.id = act.propuesta_concepto_id
                       left join frente f     on f.id = act.frente_id
                       left join etapa_constructiva eta on eta.id = act.etapa_id
                       left join nivel  niv on niv.id = coalesce(act.nivel_id, eta.nivel_id)

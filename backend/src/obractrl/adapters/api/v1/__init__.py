@@ -31,6 +31,7 @@ from obractrl.adapters.api.v1.carpinteria import router as router_carpinteria
 from obractrl.adapters.api.v1.castillos_de_la_red import (
     router as router_castillos_de_la_red,
 )
+from obractrl.adapters.api.v1.catalogo_guia import router as router_catalogo_guia
 from obractrl.adapters.api.v1.catalogos import router as router_catalogos
 from obractrl.adapters.api.v1.cierres import router as router_cierres
 from obractrl.adapters.api.v1.cierres_frente import router as router_cierres_frente
@@ -206,6 +207,7 @@ api_v1.include_router(router_alineacion_de_hojas)
 api_v1.include_router(router_instalaciones_electricas)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
+api_v1.include_router(router_catalogo_guia)
 api_v1.include_router(router_zonas_de_losa)
 api_v1.include_router(router_espacios)
 api_v1.include_router(router_tipos_de_espacio)
