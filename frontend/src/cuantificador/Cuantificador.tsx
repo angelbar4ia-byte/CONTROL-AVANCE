@@ -3003,8 +3003,38 @@ export function EspacioDeTrazo({
         : (seleccionado.properties.capa ?? 'Trazo sin enlace'))
     : '';
 
+  // El renglón del concepto que se mide: en Presupuesto va arriba del panel derecho, para que elegir un concepto no mueva la tabla (el segundo clic
+  // de un doble clic cae donde cayó el primero); en las demás pestañas, bajo la cabecera.
+  const renglonEnDetalle = pestana === 'presupuesto' && detalleAbierto && !pantallaPropia && !modoSolicitud;
+  const renglonDeFoco = conceptoEnFoco ? (
+    <div className="cuant__renglon" data-testid="renglon-foco">
+              <div>
+                <div className="text-xs text-mute">Actividad</div>
+                <div className="text-sm">
+                  <strong>{etiquetaActividad(actividadDeFoco, conceptoEnFoco)}</strong>
+                  {actividadDeFoco?.descripcion ? ` · ${actividadDeFoco.descripcion}` : ''}
+                </div>
+              </div>
+              <dl className="cuant__cifras">
+                <div>
+                  <dt>Base</dt>
+                  <dd>{fmtNum(filaDeFoco?.cant_base ?? actividadDeFoco?.cant_base)}</dd>
+                </div>
+                <div>
+                  <dt>Medido</dt>
+                  <dd data-testid="medido-foco">{filaDeFoco ? fmtNum(filaDeFoco.cantidad_medida) : '—'}</dd>
+                </div>
+                <div>
+                  <dt>Dif.</dt>
+                  <dd>{filaDeFoco ? fmtNum(filaDeFoco.diferencia) : '—'}</dd>
+                </div>
+              </dl>
+            </div>
+  ) : null;
+
   const detalle = (
     <aside className="estacion__detalle" aria-label="Detalle">
+      {renglonEnDetalle && renglonDeFoco}
       <div className="estacion__titulo">
         {herramienta === 'muro' && plano
           ? enCimentacion
@@ -3800,42 +3830,7 @@ export function EspacioDeTrazo({
         </button>
       </div>
 
-      {!conceptoEnFoco && pestana === 'presupuesto' && (
-        // Mismo alto que el renglón de un concepto elegido: al elegirlo la tabla de abajo no se mueve (el segundo clic de un doble clic cae donde cayó el primero).
-        <div className="cuant__renglon cuant__renglon--libre" data-testid="renglon-sin-foco">
-          <div style={{ minWidth: 0 }}>
-            <div className="text-xs text-mute">Actividad</div>
-            <div className="text-sm text-mute" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Ninguna: elige un concepto de la tabla o del catálogo
-            </div>
-          </div>
-        </div>
-      )}
-      {conceptoEnFoco && (
-        <div className="cuant__renglon" data-testid="renglon-foco">
-          <div>
-            <div className="text-xs text-mute">Actividad</div>
-            <div className="text-sm">
-              <strong>{etiquetaActividad(actividadDeFoco, conceptoEnFoco)}</strong>
-              {actividadDeFoco?.descripcion ? ` · ${actividadDeFoco.descripcion}` : ''}
-            </div>
-          </div>
-          <dl className="cuant__cifras">
-            <div>
-              <dt>Base</dt>
-              <dd>{fmtNum(filaDeFoco?.cant_base ?? actividadDeFoco?.cant_base)}</dd>
-            </div>
-            <div>
-              <dt>Medido</dt>
-              <dd data-testid="medido-foco">{filaDeFoco ? fmtNum(filaDeFoco.cantidad_medida) : '—'}</dd>
-            </div>
-            <div>
-              <dt>Dif.</dt>
-              <dd>{filaDeFoco ? fmtNum(filaDeFoco.diferencia) : '—'}</dd>
-            </div>
-          </dl>
-        </div>
-      )}
+      {!renglonEnDetalle && renglonDeFoco}
 
       <div
         className="estacion__cuerpo"

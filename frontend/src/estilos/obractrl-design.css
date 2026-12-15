@@ -2522,12 +2522,11 @@ a { color: inherit; text-decoration: none; }
 /* El renglón de la actividad que se mide: base, medido y diferencia a la vista. */
 .cuant__renglon {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 8px 12px; min-height: 52px;
+  padding: 8px 12px;
   border: 1px solid var(--c-line);
   border-radius: var(--r-md);
   background: var(--c-panel);
 }
-.cuant__renglon--libre { color: var(--c-text-mute); }
 .cuant__cifras { display: flex; gap: 20px; margin: 0; }
 .cuant__cifras dt { font-size: var(--fs-xs); color: var(--c-text-mute); }
 .cuant__cifras dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -3196,7 +3195,7 @@ a { color: inherit; text-decoration: none; }
 /* Un lienzo angosto (a 1024 px de ventana quedan ~350 px) no cabe a la vez el panel de opciones y la paleta Construir con su «Trazando con»:
    Construir baja a la esquina inferior derecha (ancho fijo, el rótulo se acomoda en líneas), el panel de opciones se limita para no llegar
    hasta ella y los mensajes de abajo le dejan su lugar. */
-@container lienzo (max-width: 700px) {
+@container lienzo (max-width: 500px) {
   .paleta--derecha { top: auto; bottom: 10px; width: 120px; }
   .estacion__paneles { max-height: calc(100% - 20px - 330px); }
   .estacion__mensajes { max-width: calc(100% - 56px - 140px); }

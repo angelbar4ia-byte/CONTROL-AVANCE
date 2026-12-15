@@ -243,6 +243,7 @@ export function ArbolPresupuesto({
                                       type="button"
                                       className="arbol__texto arbol__activar"
                                       title={hoja.etiqueta}
+                                      aria-label={hoja.etiqueta}
                                       aria-pressed={hoja.id === actividadFocoId}
                                       onClick={(e) => {
                                         // El segundo clic de un doble clic no suelta el concepto (lo maneja la fila).

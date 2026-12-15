@@ -46,9 +46,10 @@ async function abrir(page: Page, rol: Rol, e: Escena, ancho = 1280): Promise<voi
 async function trazarLineaSimple(page: Page): Promise<void> {
   const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
   await barra.getByRole('button', { name: 'Línea', exact: true }).click();
+  // El panel de opciones tapa la izquierda del lienzo: los clics van a la derecha.
   const c = await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
-  await page.mouse.click(c.x + c.width * 0.5, c.y + c.height * 0.7);
-  await page.mouse.click(c.x + c.width * 0.85, c.y + c.height * 0.7);
+  await page.mouse.click(c.x + c.width * 0.74, c.y + c.height * 0.8);
+  await page.mouse.click(c.x + c.width * 0.92, c.y + c.height * 0.8);
 }
 
 const trazosDe = (request: APIRequestContext, planoId: string) =>
