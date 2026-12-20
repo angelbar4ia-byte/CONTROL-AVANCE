@@ -460,6 +460,29 @@ export async function cajaEstable(
  */
 export const altoPropio = (base: number): number => base + (Date.now() % 1_000_000) / 1e7;
 
+let ultimaMarca = 0;
+
+/**
+ * Un par de medidas (en m) que NO se repite entre corridas ni entre workers, para los elementos paramétricos que un spec crea sin alto propio
+ * (la firma anti-duplicados M-29 rechaza con 409 un elemento idéntico y la base acumula los de todas las corridas anteriores). Antes se elegía
+ * `n` al azar entre 900 valores: con unas cuantas corridas acumuladas, el choque era cuestión de tiempo.
+ *
+ * `a` cae en 0.150001 a 0.25 y `b` en 0 a 0.01 (la firma redondea a 1e-6, así que son 1e9 combinaciones). Salen de los milisegundos (un ciclo
+ * de más de un día), del worker de Playwright y de un tope que impide repetir la marca dentro del mismo proceso. Un castillo toma
+ * `largo = a` y `ancho = 0.15 + b`; una cadena, `ancho = a` y `alto = 0.2 + b`. Ningún otro spec crea castillos con largo ≥ 0.150001 salvo
+ * los de esta familia, que usan este mismo generador.
+ */
+export function medidasPropias(): { a: number; b: number } {
+  const ms = Math.max(Date.now(), ultimaMarca + 1);
+  ultimaMarca = ms;
+  const worker = Number(process.env.TEST_PARALLEL_INDEX ?? process.env.TEST_WORKER_INDEX ?? 0) % 10;
+  const ranura = (ms % 100_000_000) * 10 + worker; // 0 … 999 999 999
+  return {
+    a: Number((0.15 + (1 + (ranura % 99_999)) / 1e6).toFixed(6)),
+    b: Number((Math.floor(ranura / 99_999) / 1e6).toFixed(6)),
+  };
+}
+
 /** Pliega la paleta Construir: queda solo su asa y deja libre el borde derecho del plano para los clics. */
 export async function plegarPaletaConstruir(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Plegar la paleta Construir' }).click();

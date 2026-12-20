@@ -1,6 +1,6 @@
 import { type APIRequestContext } from '@playwright/test';
 
-import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, medidasPropias, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Primer artefacto muro: el muro de tabique confinado (castillos + cadenas) dibujado en el plano SUMA SUS CONCEPTOS CORRECTOS al presupuesto.
@@ -86,12 +86,12 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
 
     // Los elementos de ESTA corrida (la base de los E2E es compartida y otros specs crean sus propios K-1 y CE-1: la semilla respeta lo que ya existe). El castillo
     // lleva el alto propio del rango 25.0 (firma anti-duplicados) y las cadenas, un ancho propio; cada uno se paga con los conceptos que el catálogo trae.
-    const n = Math.floor(Math.random() * 900) + 100;
+    const { a, b } = medidasPropias(); // medidas propias por corrida (firma anti-duplicados)
     const castillo = `KM${sufijo}`.slice(0, 20);
     const cerramiento = `CM${sufijo}`.slice(0, 20);
     const el = (cuerpo: Record<string, unknown>) => llamarApi<{ id: string }>(request, 'control', 'POST', '/elementos-parametricos', cuerpo);
     const k = await el({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15, alto: Number(altoPropio(25).toFixed(6)) } });
-    const ce = await el({ clave: cerramiento, nombre: `Cadena ${cerramiento}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'intermedia', parametros: { ancho: 0.15 + n / 10000, alto: 0.2 } });
+    const ce = await el({ clave: cerramiento, nombre: `Cadena ${cerramiento}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'intermedia', parametros: { ancho: a, alto: 0.2 + b } });
     const concepto = (id: string, cuerpo: Record<string, unknown>) => llamarApi(request, 'control', 'POST', `/elementos-parametricos/${id}/conceptos-por-contexto`, cuerpo);
     const completo = { acero: true, estribos: true, alambre: true, concreto: true, cimbra: true };
     await concepto(k.id, { concepto_id: ids.get('EST-10010'), unidad: 'pza', toma: { acero: true, estribos: true, alambre: true }, alto_hasta_m: 4 });

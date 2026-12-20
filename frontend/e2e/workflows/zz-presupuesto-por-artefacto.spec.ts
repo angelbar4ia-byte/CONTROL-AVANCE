@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, medidasPropias, test } from '../infraestructura';
 
 /**
  * Presupuesto como catálogo guía, fase P3: la manera 4 «por artefacto» y el catálogo de artefactos.
@@ -81,13 +81,13 @@ async function prepararEscena(request: APIRequestContext): Promise<Escena> {
   }
 
   // Los elementos de ESTA corrida (la base de los E2E es compartida): un castillo con alto propio y una cadena con ancho propio.
-  // El catálogo no admite dos elementos idénticos y la base es compartida: el ancho de la cadena mezcla un número al azar (1000) y los milisegundos (100).
-  const ancho = Number((0.15 + Math.floor(Math.random() * 1000) / 10_000 + (Date.now() % 100) / 1_000_000).toFixed(6));
+  // El catálogo no admite dos elementos idénticos y la base es compartida: las medidas de la cadena son únicas por corrida.
+  const { a: ancho, b: extraAlto } = medidasPropias();
   const castillo = `KA${sufijo}`.slice(0, 20);
   const cadena = `CA${sufijo}`.slice(0, 20);
   const el = (cuerpo: Record<string, unknown>) => llamarApi<{ id: string }>(request, 'control', 'POST', '/elementos-parametricos', cuerpo);
   const k = await el({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15, alto: Number(altoPropio(32).toFixed(6)) } });
-  const ce = await el({ clave: cadena, nombre: `Cadena ${cadena}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'intermedia', parametros: { ancho, alto: 0.2 } });
+  const ce = await el({ clave: cadena, nombre: `Cadena ${cadena}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'intermedia', parametros: { ancho, alto: 0.2 + extraAlto } });
   const concepto = (id: string, cuerpo: Record<string, unknown>) => llamarApi(request, 'control', 'POST', `/elementos-parametricos/${id}/conceptos-por-contexto`, cuerpo);
   const completo = { acero: true, estribos: true, alambre: true, concreto: true, cimbra: true };
   await concepto(k.id, { concepto_id: ids.get('EST-10010'), unidad: 'pza', toma: { acero: true, estribos: true, alambre: true }, alto_hasta_m: 4 });

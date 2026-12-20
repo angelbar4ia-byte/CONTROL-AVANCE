@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, medidasPropias, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Artefacto (Ola 4A): la plantilla de muro (tipo, material, ubicación con caras A y B, partes de altura y elementos) se crea en la
@@ -18,15 +18,15 @@ test.describe('Cuantificador · Artefacto de muros', () => {
 
   test('una plantilla nace por validar, Control la valida, un trazo la elige y al cambiarla nace la versión 2', async ({ page, request }) => {
     const sufijo = Date.now().toString(36).toUpperCase();
-    const n = Math.floor(Math.random() * 900) + 100; // medidas propias: dos elementos iguales chocan con la firma anti-duplicados
+    const { a, b } = medidasPropias(); // medidas propias por corrida: dos elementos iguales chocan con la firma anti-duplicados
     const castillo = `KA${sufijo}`;
     const cadena = `CA${sufijo}`;
     await llamarApi(request, 'control', 'POST', '/elementos-parametricos', {
-      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15 + n / 10000, ancho: 0.15 },
+      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: a, ancho: 0.15 + b },
     });
     await llamarApi(request, 'control', 'POST', '/elementos-parametricos', {
       clave: cadena, nombre: `Cadena ${cadena}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'cerramiento',
-      parametros: { ancho: 0.15 + n / 10000, alto: 0.2 },
+      parametros: { ancho: a, alto: 0.2 + b },
     });
     const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
     const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
