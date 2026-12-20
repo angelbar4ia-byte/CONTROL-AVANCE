@@ -50,6 +50,10 @@ export interface ElementoBorrador {
 
 export interface Borrador {
   readonly nombre: string;
+  /** El catálogo de artefactos (P3): la clave la captura quien lo crea (única por organización; vacía = aún sin clave), su unidad y su familia. */
+  readonly clave: string;
+  readonly unidad: string;
+  readonly familia: string;
   readonly tipo: TipoDeMuro;
   readonly material: string;
   readonly ubicacion: string;
@@ -95,7 +99,7 @@ export function driversDeVistaDe(drivers: readonly DriverVigente[] | null | unde
 
 export function borradorVacio(): Borrador {
   return {
-    nombre: '', tipo: 'con_cadena', material: 'tabique_rojo', ubicacion: 'fachada_a', altura: '', partes: [], elementos: [],
+    nombre: '', clave: '', unidad: 'm²', familia: 'Muros', tipo: 'con_cadena', material: 'tabique_rojo', ubicacion: 'fachada_a', altura: '', partes: [], elementos: [],
     prototipo: '', planta: '', notas: '', porConfirmar: false,
   };
 }
@@ -122,6 +126,9 @@ export function prototipoDeNueva(id: string | null): { prototipo: string; planta
 export function borradorDe(p: PlantillaDeMuro): Borrador {
   return {
     nombre: p.nombre,
+    clave: p.clave ?? '',
+    unidad: p.unidad ?? '',
+    familia: p.familia ?? '',
     tipo: p.tipo as TipoDeMuro,
     material: p.material,
     ubicacion: p.ubicacion,
@@ -158,6 +165,7 @@ export function borradorDe(p: PlantillaDeMuro): Borrador {
 /** La petición al servidor, o el motivo por el que aún no se puede guardar. */
 export function peticionDe(b: Borrador): { peticion: PlantillaDeMuroPeticion } | { motivo: string } {
   if (!b.nombre.trim()) return { motivo: 'Ponle un nombre a la plantilla.' };
+  if (/\s/.test(b.clave.trim())) return { motivo: 'La clave del artefacto no lleva espacios (MURO-CONF-01).' };
   const partes = [];
   for (const [i, p] of b.partes.entries()) {
     const desde = numeroTecleado(p.desde);
@@ -183,6 +191,9 @@ export function peticionDe(b: Borrador): { peticion: PlantillaDeMuroPeticion } |
   return {
     peticion: {
       nombre: b.nombre.trim(),
+      clave: b.clave.trim() ? b.clave.trim() : null,
+      unidad: b.unidad.trim() ? b.unidad.trim() : null,
+      familia: b.familia.trim() ? b.familia.trim() : null,
       tipo: b.tipo,
       material: b.material,
       ubicacion: b.ubicacion as PlantillaDeMuroPeticion['ubicacion'],
@@ -213,6 +224,13 @@ export function peticionDe(b: Borrador): { peticion: PlantillaDeMuroPeticion } |
 export function cambio(b: Borrador, guardado: PlantillaDeMuro | null): boolean {
   if (guardado === null) return true;
   return JSON.stringify(peticionDe(b)) !== JSON.stringify(peticionDe(borradorDe(guardado)));
+}
+
+/** ¿Lo único que cambió es la clave, la unidad o la familia? Son de catálogo: no cambian cantidades y se guardan sin crear versión ni quitar la validación. */
+export function soloCambiaElCatalogo(b: Borrador, guardado: PlantillaDeMuro | null): boolean {
+  if (guardado === null || !cambio(b, guardado)) return false;
+  const sinCatalogo = (x: Borrador): Borrador => ({ ...x, clave: '', unidad: '', familia: '' });
+  return !cambio(sinCatalogo(b), { ...guardado, clave: null, unidad: null, familia: null } as PlantillaDeMuro);
 }
 
 export interface MedidaDeElemento {

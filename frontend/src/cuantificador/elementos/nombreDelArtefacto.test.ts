@@ -20,4 +20,11 @@ describe('nombre del artefacto', () => {
     expect(rotuloDeTrazo(confinado, null, null)).toBe('Trazando con: Muro confinado tipo I · v2 · validada · sin nivel · sin etapa');
     expect(rotuloDeTrazo(null, 'Nivel 1', null)).toBe('Trazando con: Sin plantilla');
   });
+  it('el rótulo lleva la clave del catálogo primero; sin clave (o en blanco) queda igual que siempre', () => {
+    expect(rotuloDeTrazo({ ...confinado, clave: 'MURO-CONF-01' }, 'Planta baja', 'Obra gris')).toBe(
+      'Trazando con: MURO-CONF-01 · Muro confinado tipo I · v2 · validada · Planta baja · Obra gris',
+    );
+    expect(rotuloDeTrazo({ ...confinado, clave: null }, 'Nivel 1', null)).toBe('Trazando con: Muro confinado tipo I · v2 · validada · Nivel 1 · sin etapa');
+    expect(rotuloDeTrazo({ ...confinado, clave: '  ' }, 'Nivel 1', null)).toBe('Trazando con: Muro confinado tipo I · v2 · validada · Nivel 1 · sin etapa');
+  });
 });

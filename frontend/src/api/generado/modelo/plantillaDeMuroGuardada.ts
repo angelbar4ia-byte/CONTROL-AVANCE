@@ -5,6 +5,9 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { PlantillaDeMuroGuardadaClave } from "./plantillaDeMuroGuardadaClave";
+import type { PlantillaDeMuroGuardadaUnidad } from "./plantillaDeMuroGuardadaUnidad";
+import type { PlantillaDeMuroGuardadaFamilia } from "./plantillaDeMuroGuardadaFamilia";
 import type { PlantillaDeMuroGuardadaTipo } from "./plantillaDeMuroGuardadaTipo";
 import type { PlantillaDeMuroGuardadaUbicacion } from "./plantillaDeMuroGuardadaUbicacion";
 import type { PlantillaDeMuroGuardadaAlturaM } from "./plantillaDeMuroGuardadaAlturaM";
@@ -23,6 +26,12 @@ import type { PlantillaDeMuroGuardadaValidadaEn } from "./plantillaDeMuroGuardad
 export interface PlantillaDeMuroGuardada {
   /** La versión de la plantilla; los trazos apuntan a esta fila. */
   id: string;
+  /** La clave del artefacto en el catálogo; `null` = aún sin clave (0206). */
+  clave?: PlantillaDeMuroGuardadaClave;
+  /** La unidad en que se traza el artefacto (0206). */
+  unidad?: PlantillaDeMuroGuardadaUnidad;
+  /** La familia del catálogo de artefactos (0206). */
+  familia?: PlantillaDeMuroGuardadaFamilia;
   /** La misma para todas las versiones de la plantilla. */
   raiz_id: string;
   version: number;

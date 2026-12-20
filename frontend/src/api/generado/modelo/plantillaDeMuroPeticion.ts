@@ -5,6 +5,9 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { PlantillaDeMuroPeticionClave } from "./plantillaDeMuroPeticionClave";
+import type { PlantillaDeMuroPeticionUnidad } from "./plantillaDeMuroPeticionUnidad";
+import type { PlantillaDeMuroPeticionFamilia } from "./plantillaDeMuroPeticionFamilia";
 import type { PlantillaDeMuroPeticionTipo } from "./plantillaDeMuroPeticionTipo";
 import type { PlantillaDeMuroPeticionUbicacion } from "./plantillaDeMuroPeticionUbicacion";
 import type { PlantillaDeMuroPeticionAlturaM } from "./plantillaDeMuroPeticionAlturaM";
@@ -21,6 +24,12 @@ export interface PlantillaDeMuroPeticion {
    * @maxLength 80
    */
   nombre: string;
+  /** La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. Si no se menciona al cambiar una plantilla, conserva la que tenía. */
+  clave?: PlantillaDeMuroPeticionClave;
+  /** La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro. */
+  unidad?: PlantillaDeMuroPeticionUnidad;
+  /** La familia del catálogo (Muros). Sin mencionarla, la de un muro. */
+  familia?: PlantillaDeMuroPeticionFamilia;
   tipo: PlantillaDeMuroPeticionTipo;
   /** tabique_rojo, block_hueco, sillar_amarillo (19 cm) o cantera_rosa; independiente de la ubicación (F2). */
   material: string;

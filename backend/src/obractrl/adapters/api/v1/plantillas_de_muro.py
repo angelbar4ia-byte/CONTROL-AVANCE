@@ -103,6 +103,13 @@ class ElementoDePlantilla(BaseModel):
 
 class PlantillaDeMuroPeticion(BaseModel):
     nombre: str = Field(min_length=1, max_length=80)
+    clave: str | None = Field(
+        default=None, max_length=40,
+        description="La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. "
+        "Si no se menciona al cambiar una plantilla, conserva la que tenía.",
+    )
+    unidad: str | None = Field(default=None, max_length=12, description="La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro.")
+    familia: str | None = Field(default=None, max_length=40, description="La familia del catálogo (Muros). Sin mencionarla, la de un muro.")
     tipo: TipoDeMuro
     material: str = Field(description="tabique_rojo, block_hueco, sillar_amarillo (19 cm) o cantera_rosa; independiente de la ubicación (F2).")
     ubicacion: Ubicacion
@@ -121,6 +128,9 @@ class PlantillaDeMuroPeticion(BaseModel):
 
 class PlantillaDeMuro(BaseModel):
     id: UUID = Field(description="La versión de la plantilla; los trazos apuntan a esta fila.")
+    clave: str | None = Field(default=None, description="La clave del artefacto en el catálogo; `null` = aún sin clave (0206).")
+    unidad: str | None = Field(default=None, description="La unidad en que se traza el artefacto (0206).")
+    familia: str | None = Field(default=None, description="La familia del catálogo de artefactos (0206).")
     raiz_id: UUID = Field(description="La misma para todas las versiones de la plantilla.")
     version: int
     vigente: bool
@@ -293,7 +303,13 @@ def _revision(r: dict[str, Any]) -> RevisionDePlantilla:
 
 
 def _entrada(p: PlantillaDeMuroPeticion) -> dict[str, Any]:
-    return p.model_dump(mode="python")
+    """La petición como entrada del caso de uso. La clave, la unidad y la familia que el cliente no mencionó se quitan: el caso de uso decide qué hace con lo ausente
+    (conservar lo que había al cambiar, tomar el valor de un muro al crear)."""
+    entrada = p.model_dump(mode="python")
+    for campo in ("clave", "unidad", "familia"):
+        if campo not in p.model_fields_set:
+            entrada.pop(campo)
+    return entrada
 
 
 _NO_ENCONTRADA = {404: {"description": "La plantilla no existe o está fuera de tu alcance."}}
@@ -484,6 +500,50 @@ async def borrar_plantilla(plantilla_id: UUID, ctx: ContextoActual, caso_uso: Ge
 )
 async def versiones_de_la_plantilla(plantilla_id: UUID, caso_uso: GestionarPlantillasDeMuroDep) -> list[PlantillaDeMuro]:
     return [_plantilla(f) for f in await caso_uso.versiones(plantilla_id)]
+
+
+class NivelDelAlcance(BaseModel):
+    id: UUID
+    clave: str
+    descripcion: str
+    numero: int | None = Field(description="El número de nivel con que se eligen los conceptos (PB = 1); `null` si el nivel no tiene número explícito.")
+
+
+class ConceptoDelAlcance(BaseModel):
+    clave: str
+    descripcion: str
+    unidad: str
+    origen: Literal["mamposteria", "elemento"] = Field(description="`mamposteria`: el concepto del material del muro en este nivel; `elemento`: el que paga un elemento de la plantilla.")
+    elemento: str | None = Field(description="El elemento de la plantilla que lo paga; `null` en la mampostería.")
+    estado: Literal["cuenta", "falta_partida", "propuesto", "unidad_no_admitida"] = Field(
+        description="`cuenta`: el concepto tiene su partida en el presupuesto de la obra y el trazo le sumará; lo demás dice por qué no."
+    )
+
+
+class AlcanceDelArtefacto(BaseModel):
+    plantilla_id: UUID
+    clave: str | None
+    nombre: str
+    version: int
+    validacion: Literal["por_validar", "validada"]
+    unidad: str | None
+    familia: str | None
+    plano_id: UUID
+    nivel: NivelDelAlcance | None = Field(description="El nivel de la hoja de plano donde se traza; `null` si la hoja no tiene nivel.")
+    conceptos: list[ConceptoDelAlcance]
+    avisos: list[str]
+
+
+@router.get(
+    "/muro-plantillas/{plantilla_id}/alcance",
+    response_model=AlcanceDelArtefacto,
+    summary="Manera 4 por artefacto: el nivel del plano donde se traza y los conceptos que cuantifica (no cambia nada)",
+    responses={**_NO_ENCONTRADA, 404: {"description": "La plantilla o el plano no existen o están fuera de tu alcance."}},
+)
+async def alcance_del_artefacto(plantilla_id: UUID, plano_id: UUID, caso_uso: ColocarElementosDeMuroDep) -> AlcanceDelArtefacto:
+    """Al elegir un artefacto para trazar en un plano, dice qué nivel identifica (el de la hoja) y qué conceptos cuantifica en él, con su partida en el presupuesto
+    de la obra. Solo lee: las cantidades las escribe el trazo por los aportes del dominio y `cant_base` no se toca (D-659)."""
+    return AlcanceDelArtefacto.model_validate(await caso_uso.alcance(plantilla_id, plano_id))
 
 
 @router.get(

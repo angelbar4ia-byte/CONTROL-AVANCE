@@ -17,7 +17,7 @@ __all__ = ["RepositorioPlantillasDeMuroSQL"]
 _COLUMNAS = """
     p.id, p.raiz_id, p.version, p.vigente, p.nombre, p.tipo, p.material, p.ubicacion, p.altura_m, p.partes, p.elementos, p.acabado,
     p.validacion, p.propuso_id, u1.nombre as propuso_nombre, p.propuso_rol, p.validada_por, u2.nombre as validada_por_nombre,
-    p.validada_en, p.created_at, p.updated_at, p.prototipo, p.planta, p.notas, p.por_confirmar,
+    p.validada_en, p.created_at, p.updated_at, p.prototipo, p.planta, p.notas, p.por_confirmar, p.clave, p.unidad, p.familia,
     (select count(*) from trazo t where t.muro_plantilla_id = p.id) as trazos
 """
 _DE = """
@@ -56,6 +56,8 @@ class RepositorioPlantillasDeMuroSQL:
     async def _en_conflicto(self, error: IntegrityError, nombre: str) -> ErrorDePlantillaDeMuro:
         if "ux_muro_plantilla_nombre" in str(error.orig):
             return ErrorDePlantillaDeMuro(f"Ya hay una plantilla de muro llamada «{nombre}».")
+        if "ux_muro_plantilla_clave" in str(error.orig):
+            return ErrorDePlantillaDeMuro("Ya hay un artefacto con esa clave en el catálogo: la clave es única por organización.")
         return ErrorDePlantillaDeMuro("La plantilla choca con otra versión: vuelve a abrirla.")
 
     async def crear(self, *, plantilla_id: UUID, raiz_id: UUID, version: int, datos: dict[str, Any], autor_id: UUID, rol: str) -> None:
@@ -67,10 +69,10 @@ class RepositorioPlantillasDeMuroSQL:
                         """
                         insert into muro_plantilla (id, org_id, raiz_id, version, vigente, nombre, tipo, material, ubicacion, altura_m,
                                                     partes, elementos, acabado, propuso_id, propuso_rol,
-                                                    prototipo, planta, notas, por_confirmar)
+                                                    prototipo, planta, notas, por_confirmar, clave, unidad, familia)
                         select :id, app.current_org_id(), :raiz, :v, true, :nombre, :tipo, :material, :ubicacion, :altura,
                                cast(:partes as jsonb), cast(:elementos as jsonb), cast(:acabado as jsonb), :autor, :rol,
-                               :prototipo, :planta, :notas, :por_confirmar
+                               :prototipo, :planta, :notas, :por_confirmar, :clave, :unidad, :familia
                         """
                     ),
                     self._valores(datos)
@@ -94,6 +96,9 @@ class RepositorioPlantillasDeMuroSQL:
             "planta": datos.get("planta"),
             "notas": datos.get("notas"),
             "por_confirmar": bool(datos.get("por_confirmar")),
+            "clave": datos.get("clave"),
+            "unidad": datos.get("unidad"),
+            "familia": datos.get("familia"),
         }
 
     async def reemplazar(self, plantilla_id: UUID, datos: dict[str, Any], *, autor_id: UUID, rol: str) -> None:
@@ -106,7 +111,8 @@ class RepositorioPlantillasDeMuroSQL:
                         update muro_plantilla set nombre = :nombre, tipo = :tipo, material = :material, ubicacion = :ubicacion,
                                altura_m = :altura, partes = cast(:partes as jsonb), elementos = cast(:elementos as jsonb),
                                acabado = cast(:acabado as jsonb), propuso_id = :autor, propuso_rol = :rol,
-                               prototipo = :prototipo, planta = :planta, notas = :notas, por_confirmar = :por_confirmar
+                               prototipo = :prototipo, planta = :planta, notas = :notas, por_confirmar = :por_confirmar,
+                               clave = :clave, unidad = :unidad, familia = :familia
                          where id = :id
                         """
                     ),
@@ -114,6 +120,52 @@ class RepositorioPlantillasDeMuroSQL:
                 )
         except IntegrityError as e:
             raise await self._en_conflicto(e, datos["nombre"]) from e
+
+    async def fijar_catalogo(self, plantilla_id: UUID, *, clave: str | None, unidad: str | None, familia: str | None) -> None:
+        """Cambia solo la clave, la unidad y la familia (datos de catálogo) de una versión, sin tocar su validación ni su receta."""
+        try:
+            async with self._sesion.begin_nested():
+                await self._sesion.execute(
+                    text("update muro_plantilla set clave = :clave, unidad = :unidad, familia = :familia where id = :i"),
+                    {"i": str(plantilla_id), "clave": clave, "unidad": unidad, "familia": familia},
+                )
+        except IntegrityError as e:
+            raise await self._en_conflicto(e, "") from e
+
+    async def nivel_del_plano(self, plano_id: UUID) -> dict[str, Any] | None:
+        """La obra de la hoja de plano y el nivel al que pertenece (el nivel del catálogo, con su número); `None` si el plano no existe o está fuera
+        de alcance. Un plano sin nivel de obra devuelve la obra y el nivel en `None`: lo que se traza en él no tiene nivel por hoja."""
+        fila = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select p.id as plano_id, p.obra_id, nv.id as nivel_id, nv.clave as nivel_clave, nv.descripcion as nivel_descripcion,
+                           app.numero_de_nivel(nv.id) as numero_de_nivel
+                      from plano p
+                      left join nivel_de_obra nd on nd.id = p.nivel_de_obra_id
+                      left join nivel nv on nv.id = nd.nivel_id
+                     where p.id = :p
+                    """
+                ),
+                {"p": str(plano_id)},
+            )
+        ).mappings().one_or_none()
+        return dict(fila) if fila else None
+
+    async def conceptos_por_clave(self, claves: list[str]) -> dict[str, dict[str, Any]]:
+        """La descripción y la unidad de cada concepto del catálogo, por clave en mayúsculas (los que no existen no salen)."""
+        if not claves:
+            return {}
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select upper(c.clave) as clave, c.descripcion, u.clave as unidad "
+                    "from concepto c left join unidad u on u.id = c.unidad_id where upper(c.clave) = any(cast(:k as text[]))"
+                ),
+                {"k": [c.upper() for c in claves]},
+            )
+        ).mappings().all()
+        return {str(f["clave"]): dict(f) for f in filas}
 
     async def retirar(self, plantilla_id: UUID) -> None:
         """La versión deja de ser la vigente (sigue existiendo para los trazos que la usan)."""

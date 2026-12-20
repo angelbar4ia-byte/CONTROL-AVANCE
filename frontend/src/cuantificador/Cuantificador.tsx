@@ -70,6 +70,7 @@ import type {
   NodoPrototipoRespuesta,
   NotaPlanoDetalleRespuesta,
   PlanoDetalleRespuesta,
+  PlantillaDeMuro,
   TrazoRespuesta,
   ObraRespuesta,
   TrabajoDeObraRespuesta,
@@ -321,6 +322,8 @@ import { etiquetaMedida } from './reglas';
 
 /** El color de las marcas de la solicitud: distinto al de cualquier concepto, para que no se confundan con trazos del proyecto. */
 const COLOR_DE_MARCA_DE_SOLICITUD = '#d6336c';
+/** El grosor con que se arma el muro al elegir un artefacto en el catálogo si aún no se eligió uno (uno de los usuales del panel de opciones). */
+const GROSOR_DE_MURO_POR_DEFECTO_M = 0.15;
 
 /** Las herramientas que miden una línea o un área: sin escala calibrada no se traza con ellas (decisión del usuario, 2026-11-22). El punto (conteo de piezas) no mide y siempre se puede. */
 const HERRAMIENTAS_QUE_MIDEN: readonly Herramienta[] = [
@@ -1680,6 +1683,21 @@ export function EspacioDeTrazo({
     }
   }
 
+  /**
+   * Manera 4 «por artefacto» (Presupuesto como catálogo guía, P3): elegir el artefacto en el catálogo lo deja listo para trazar en el plano. El artefacto
+   * trae su tipo de muro; el nivel lo identifica la hoja (se suelta cualquier nivel puesto a mano para que el muro nazca en el de la hoja, también al
+   * cambiar de hoja); los conceptos que cuantifica se ven en el catálogo. La cantidad la escribe el trazo por los aportes del dominio, no este paso.
+   */
+  function elegirArtefacto(p: PlantillaDeMuro) {
+    const hojaConNivel = nivelDeLaHoja !== null;
+    setMuroNuevo({ ...muroNuevo, plantillaId: p.id, tipo: p.tipo, nivelId: hojaConNivel ? null : muroNuevo.nivelId });
+    if (grosorM === null) setGrosorM(GROSOR_DE_MURO_POR_DEFECTO_M);
+    if (herramienta !== 'linea' && herramienta !== 'muro') cambiarHerramienta('linea');
+    setAviso(
+      `Trazando con el artefacto ${p.clave ? `${p.clave} · ` : ''}${p.nombre}${hojaConNivel ? ` en ${nivelDeLaHoja}` : ''}: traza en el plano.`,
+    );
+  }
+
   /** El cancel de baño (fase 2.6): dos clics, los extremos de la línea; el ancho es su largo por la escala y el alto el del tipo (o el propio). Solo dentro de un baño. */
   async function colocarCancelDeBanoEn(p: Punto) {
     if (plano === undefined) return;
@@ -2774,6 +2792,8 @@ export function EspacioDeTrazo({
   // La fila viva, no una copia del clic: al guardar, el editor que se abra enseguida no debe mostrar las cotas de antes de que llegue la lectura nueva.
   const nivelEnEdicion = filasDeLosNiveles.find((f) => f.nivelId === nivelEnEdicionId) ?? null;
   const asignarNivelAlPlano = useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut<ErrorApi>();
+  /** El nivel de la hoja de plano (su descripción), o `null` si la hoja no tiene nivel: es el que identifica el artefacto al trazar. */
+  const nivelDeLaHoja: string | null = nivelesDeLaObra.data?.niveles.find((n) => n.id === plano?.nivel_de_obra_id)?.descripcion ?? null;
   const tipoDeNivelDeLaHoja: TipoDeNivel | null =
     enCimentacion
       ? 'cimentacion'
@@ -3446,10 +3466,8 @@ export function EspacioDeTrazo({
         ) : pestana === 'presupuesto' ? (
           <ArtefactosDelPresupuesto
             elegida={muroNuevo.plantillaId ?? null}
-            onElegir={(plantillaId) => {
-              setMuroNuevo({ ...muroNuevo, plantillaId });
-              setAviso('Trazando con el artefacto elegido.');
-            }}
+            planoId={planoElegido}
+            onElegir={elegirArtefacto}
           />
         ) : (
           <div className="text-mute text-sm">
@@ -3729,9 +3747,9 @@ export function EspacioDeTrazo({
         herramienta === 'muro' || (herramienta === 'linea' && grosorM !== null)
           ? {
               artefacto: plantillaDelTrazo
-                ? { nombre: plantillaDelTrazo.nombre, version: plantillaDelTrazo.version, validacion: plantillaDelTrazo.validacion, tipo: plantillaDelTrazo.tipo, material: plantillaDelTrazo.material }
+                ? { clave: plantillaDelTrazo.clave, nombre: plantillaDelTrazo.nombre, version: plantillaDelTrazo.version, validacion: plantillaDelTrazo.validacion, tipo: plantillaDelTrazo.tipo, material: plantillaDelTrazo.material }
                 : null,
-              nivel: capasDelMuro.data?.niveles.find((n) => n.id === muroNuevo.nivelId)?.descripcion ?? null,
+              nivel: capasDelMuro.data?.niveles.find((n) => n.id === muroNuevo.nivelId)?.descripcion ?? (muroNuevo.nivelId ? null : nivelDeLaHoja),
               etapa: capasDelMuro.data?.etapas.find((n) => n.id === muroNuevo.etapaId)?.descripcion ?? null,
               onAbrir: () => {
                 if (muroNuevo.plantillaId) setPlantillaDeMuro(muroNuevo.plantillaId);

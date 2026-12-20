@@ -36,6 +36,7 @@ import {
   borradorDePrototipo,
   borradorVacio,
   cambio,
+  soloCambiaElCatalogo,
   driversDeVistaDe,
   type ElementoBorrador,
   esPlantillaNueva,
@@ -168,6 +169,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
   const driversDeVista = useMemo(() => driversDeVistaDe(driversDeLaObra.data), [driversDeLaObra.data]);
   const geometria = useMemo(() => geometriaDeVista(borrador, medidas, driversDeVista), [borrador, medidas, driversDeVista]);
   const sinCambios = !cambio(borrador, guardada);
+  const soloCatalogo = soloCambiaElCatalogo(borrador, guardada);
   const tipoFicha = (catalogo.data?.tipos ?? []).find((t) => t.clave === borrador.tipo);
 
   if (!idGuardada && !nueva) {
@@ -449,6 +451,40 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
                 maxLength={80}
                 disabled={!editable}
                 onChange={(e) => cambiarCampo({ nombre: e.target.value })}
+              />
+            </label>
+            <label className="mct__campo">
+              Clave del artefacto
+              <input
+                className="input"
+                aria-label="Clave del artefacto"
+                value={borrador.clave}
+                maxLength={40}
+                placeholder="MURO-CONF-01"
+                disabled={!editable}
+                onChange={(e) => cambiarCampo({ clave: e.target.value.replace(/\s/g, '') })}
+              />
+            </label>
+            <label className="mct__campo">
+              Unidad
+              <input
+                className="input"
+                aria-label="Unidad del artefacto"
+                value={borrador.unidad}
+                maxLength={12}
+                disabled={!editable}
+                onChange={(e) => cambiarCampo({ unidad: e.target.value })}
+              />
+            </label>
+            <label className="mct__campo">
+              Familia
+              <input
+                className="input"
+                aria-label="Familia del artefacto"
+                value={borrador.familia}
+                maxLength={40}
+                disabled={!editable}
+                onChange={(e) => cambiarCampo({ familia: e.target.value })}
               />
             </label>
             <label className="mct__campo">
@@ -850,8 +886,13 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
                 Borrar la plantilla
               </button>
             )}
-            {guardada?.validacion === 'validada' && !sinCambios && (
+            {guardada?.validacion === 'validada' && !sinCambios && !soloCatalogo && (
               <span className="text-mute text-xs">Cambiarla creará una versión nueva por validar; los trazos ya medidos conservan la anterior.</span>
+            )}
+            {guardada?.validacion === 'validada' && soloCatalogo && (
+              <span className="text-mute text-xs" data-testid="solo-catalogo">
+                La clave, la unidad y la familia son de catálogo: se guardan sin crear versión ni quitar la validación.
+              </span>
             )}
           </div>
         )}

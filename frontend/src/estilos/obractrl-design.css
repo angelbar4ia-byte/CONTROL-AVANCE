@@ -3261,6 +3261,14 @@ a { color: inherit; text-decoration: none; }
 .tabla-artefactos th { text-align: left; font-weight: 600; color: var(--c-text-mute); padding: 3px 4px; border-bottom: 1px solid var(--c-line); }
 .tabla-artefactos td { padding: 3px 4px; border-bottom: 1px solid var(--c-line); vertical-align: top; overflow-wrap: break-word; }
 .tabla-artefactos tr.is-active td { background: var(--c-accent-soft); }
-.tabla-artefactos th:nth-child(1), .tabla-artefactos th:nth-child(3) { width: 38px; }
-.tabla-artefactos th:nth-child(4) { width: 78px; }
+.tabla-artefactos th:nth-child(1) { width: 74px; }
+.tabla-artefactos th:nth-child(3) { width: 40px; }
+.tabla-artefactos th:nth-child(4) { width: 64px; }
 .tabla-artefactos td:nth-child(2) { min-width: 0; }
+/* Manera 4: lo que cuantifica el artefacto elegido (nivel de la hoja y conceptos), debajo del catálogo. */
+.alcance-artefacto { display: grid; gap: 4px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--c-line); }
+.alcance-artefacto__titulo { margin: 0; font-size: var(--fs-sm); font-weight: 600; overflow-wrap: anywhere; }
+.tabla-alcance th:nth-child(1) { width: 74px; }
+.tabla-alcance th:nth-child(3) { width: 40px; }
+.tabla-alcance th:nth-child(4) { width: 76px; }
+.tabla-alcance .badge { white-space: normal; }

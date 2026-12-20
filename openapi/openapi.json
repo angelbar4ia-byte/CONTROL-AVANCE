@@ -22470,6 +22470,68 @@
         }
       }
     },
+    "/api/v1/muro-plantillas/{plantilla_id}/alcance": {
+      "get": {
+        "tags": [
+          "artefacto de muros"
+        ],
+        "summary": "Manera 4 por artefacto: el nivel del plano donde se traza y los conceptos que cuantifica (no cambia nada)",
+        "description": "Al elegir un artefacto para trazar en un plano, dice qué nivel identifica (el de la hoja) y qué conceptos cuantifica en él, con su partida en el presupuesto\nde la obra. Solo lee: las cantidades las escribe el trazo por los aportes del dominio y `cant_base` no se toca (D-659).",
+        "operationId": "alcance_del_artefacto_api_v1_muro_plantillas__plantilla_id__alcance_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          },
+          {
+            "name": "plano_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlcanceDelArtefacto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La plantilla o el plano no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/muro-plantillas/{plantilla_id}/revision": {
       "get": {
         "tags": [
@@ -36464,6 +36526,109 @@
         ],
         "title": "AlambreDelBaston"
       },
+      "AlcanceDelArtefacto": {
+        "properties": {
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "validacion": {
+            "type": "string",
+            "enum": [
+              "por_validar",
+              "validada"
+            ],
+            "title": "Validacion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NivelDelAlcance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "El nivel de la hoja de plano donde se traza; `null` si la hoja no tiene nivel."
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDelAlcance"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plantilla_id",
+          "clave",
+          "nombre",
+          "version",
+          "validacion",
+          "unidad",
+          "familia",
+          "plano_id",
+          "nivel",
+          "conceptos",
+          "avisos"
+        ],
+        "title": "AlcanceDelArtefacto"
+      },
       "AlcancePeticion": {
         "properties": {
           "gente": {
@@ -48026,6 +48191,64 @@
           "cantidad"
         ],
         "title": "ConceptoDeLosTotalesElectricos"
+      },
+      "ConceptoDelAlcance": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "mamposteria",
+              "elemento"
+            ],
+            "title": "Origen",
+            "description": "`mamposteria`: el concepto del material del muro en este nivel; `elemento`: el que paga un elemento de la plantilla."
+          },
+          "elemento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento",
+            "description": "El elemento de la plantilla que lo paga; `null` en la mampostería."
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "cuenta",
+              "falta_partida",
+              "propuesto",
+              "unidad_no_admitida"
+            ],
+            "title": "Estado",
+            "description": "`cuenta`: el concepto tiene su partida en el presupuesto de la obra y el trazo le sumará; lo demás dice por qué no."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "unidad",
+          "origen",
+          "elemento",
+          "estado"
+        ],
+        "title": "ConceptoDelAlcance"
       },
       "ConceptoDelBaston": {
         "properties": {
@@ -75386,6 +75609,43 @@
         "type": "object",
         "title": "NivelDeObraPeticion"
       },
+      "NivelDelAlcance": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero",
+            "description": "El número de nivel con que se eligen los conceptos (PB = 1); `null` si el nivel no tiene número explícito."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "descripcion",
+          "numero"
+        ],
+        "title": "NivelDelAlcance"
+      },
       "NivelDelArbol": {
         "properties": {
           "id": {
@@ -81012,6 +81272,42 @@
             "title": "Id",
             "description": "La versión de la plantilla; los trazos apuntan a esta fila."
           },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave",
+            "description": "La clave del artefacto en el catálogo; `null` = aún sin clave (0206)."
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad",
+            "description": "La unidad en que se traza el artefacto (0206)."
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia",
+            "description": "La familia del catálogo de artefactos (0206)."
+          },
           "raiz_id": {
             "type": "string",
             "format": "uuid",
@@ -81241,6 +81537,42 @@
             "format": "uuid",
             "title": "Id",
             "description": "La versión de la plantilla; los trazos apuntan a esta fila."
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave",
+            "description": "La clave del artefacto en el catálogo; `null` = aún sin clave (0206)."
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad",
+            "description": "La unidad en que se traza el artefacto (0206)."
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia",
+            "description": "La familia del catálogo de artefactos (0206)."
           },
           "raiz_id": {
             "type": "string",
@@ -81477,6 +81809,45 @@
             "maxLength": 80,
             "minLength": 1,
             "title": "Nombre"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave",
+            "description": "La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. Si no se menciona al cambiar una plantilla, conserva la que tenía."
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad",
+            "description": "La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro."
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia",
+            "description": "La familia del catálogo (Muros). Sin mencionarla, la de un muro."
           },
           "tipo": {
             "type": "string",

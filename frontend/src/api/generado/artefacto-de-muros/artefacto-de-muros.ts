@@ -26,6 +26,8 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AlcanceDelArtefacto,
+  AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
   AplicarUbicacionPeticion,
   AplicarUbicacionRespuesta,
   CalculoDeLaMamposteriaDelArtefacto,
@@ -2592,6 +2594,545 @@ export function useVersionesDeLaPlantillaApiV1MuroPlantillasPlantillaIdVersiones
   const queryOptions =
     getVersionesDeLaPlantillaApiV1MuroPlantillasPlantillaIdVersionesGetQueryOptions(
       plantillaId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Al elegir un artefacto para trazar en un plano, dice qué nivel identifica (el de la hoja) y qué conceptos cuantifica en él, con su partida en el presupuesto
+de la obra. Solo lee: las cantidades las escribe el trazo por los aportes del dominio y `cant_base` no se toca (D-659).
+ * @summary Manera 4 por artefacto: el nivel del plano donde se traza y los conceptos que cuantifica (no cambia nada)
+ */
+export const alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet = (
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<AlcanceDelArtefacto>(
+    {
+      url: `/api/v1/muro-plantillas/${plantillaId}/alcance`,
+      method: "GET",
+      params,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfiniteQueryKey =
+  (
+    plantillaId?: string,
+    params?: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/muro-plantillas/${plantillaId}/alcance`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetQueryKey =
+  (
+    plantillaId?: string,
+    params?: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  ) => {
+    return [
+      `/api/v1/muro-plantillas/${plantillaId}/alcance`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    plantillaId: string,
+    params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfiniteQueryKey(
+        plantillaId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+        >
+      >
+    > = ({ signal }) =>
+      alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet(
+        plantillaId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!plantillaId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >
+  >;
+export type AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Manera 4 por artefacto: el nivel del plano donde se traza y los conceptos que cuantifica (no cambia nada)
+ */
+
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetInfiniteQueryOptions(
+      plantillaId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    plantillaId: string,
+    params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetQueryKey(
+        plantillaId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+        >
+      >
+    > = ({ signal }) =>
+      alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet(
+        plantillaId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!plantillaId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+      >
+    >
+  >;
+export type AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetQueryError =
+  void | HTTPValidationError;
+
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet<
+  TData = Awaited<
+    ReturnType<
+      typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet<
+  TData = Awaited<
+    ReturnType<
+      typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet<
+  TData = Awaited<
+    ReturnType<
+      typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Manera 4 por artefacto: el nivel del plano donde se traza y los conceptos que cuantifica (no cambia nada)
+ */
+
+export function useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet<
+  TData = Awaited<
+    ReturnType<
+      typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  plantillaId: string,
+  params: AlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof alcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGetQueryOptions(
+      plantillaId,
+      params,
       options,
     );
 
