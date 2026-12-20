@@ -1,4 +1,4 @@
-import { entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, medidasPropias, test } from '../infraestructura';
 
 /**
  * Drivers conectados (Ola 4): cambiar un driver de la obra en Paramétrico cambia el cálculo de un elemento y la vista previa de una
@@ -16,10 +16,10 @@ test.describe('Cuantificador · drivers conectados', () => {
 
   test('un driver de la obra cambia el cálculo del elemento y la vista previa de la plantilla', async ({ page, request }) => {
     const sufijo = Date.now().toString(36).toUpperCase();
-    const n = Math.floor(Math.random() * 900) + 100;
+    const { a, b } = medidasPropias(); // medidas propias por corrida (firma anti-duplicados)
     const castillo = `KD${sufijo}`;
     await llamarApi(request, 'control', 'POST', '/elementos-parametricos', {
-      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15 + n / 10000, ancho: 0.15 },
+      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: a, ancho: 0.15 + b },
     });
     const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
     const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
