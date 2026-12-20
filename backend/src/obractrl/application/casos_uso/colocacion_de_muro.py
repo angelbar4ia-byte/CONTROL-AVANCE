@@ -27,6 +27,7 @@ from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
 )
 from obractrl.application.casos_uso.cuantificar import (
     GestionarVanos,
+    PlanoNoEncontrado,
     TrazoNoEncontrado,
     VanoCambiado,
     area_de_muro,
@@ -44,6 +45,7 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     piezas_en_texto,
     sembrados_por_tipo,
 )
+from obractrl.domain.cuantificacion.mamposteria_del_muro import concepto_por_defecto
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
 from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -258,6 +260,64 @@ class ColocarElementosDeMuro(GestionarVanos):
                 "unidad": "m2", "cantidad": area, "formula": f"largo {fmt(largo_m)} m × alto {fmt(altura)} m = {fmt(area)} m²",
             },
             "elementos": elementos,
+            "avisos": list(dict.fromkeys(avisos)),
+        }
+
+    async def alcance(self, plantilla_id: UUID, plano_id: UUID) -> dict[str, Any]:
+        """Manera 4 «por artefacto» (Presupuesto como catálogo guía, P3): al elegir un artefacto para trazar en un plano, qué nivel identifica (el de la hoja)
+        y qué conceptos cuantifica en ese nivel, y si cada uno ya tiene su partida en el presupuesto de la obra. No escribe nada: las cantidades las siguen
+        escribiendo solo los aportes del dominio al trazar (D-659); aquí solo se dice dónde van a caer."""
+        if self._plantillas is None:
+            raise ErrorDeCuantificacion("El alcance de un artefacto necesita las plantillas de muro.")
+        p = await self._plantillas.obtener(plantilla_id)
+        if p is None:
+            raise PlantillaNoEncontrada(f"La plantilla de muro {plantilla_id} no existe o está fuera de tu alcance.")
+        plano = await self._plantillas.nivel_del_plano(plano_id)
+        if plano is None:
+            raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
+        obra_id = UUID(str(plano["obra_id"]))
+        numero = nivel_para_conceptos(plano["numero_de_nivel"])
+        avisos: list[str] = []
+        if plano["nivel_id"] is None:
+            avisos.append("La hoja del plano no tiene nivel: asígnala a un nivel para que el artefacto sepa dónde cuantifica.")
+        composicion = await self.composicion(dict(p), largo_m=Decimal(6), altura_m=None, nivel=numero, obra_id=obra_id)
+        avisos.extend(composicion["avisos"])
+        conceptos: list[dict[str, Any]] = []
+        vistos: set[str] = set()
+
+        def agregar(clave: str, *, origen: str, elemento: str | None, estado: str, unidad: str | None, descripcion: str | None) -> None:
+            if clave.upper() in vistos:
+                return
+            vistos.add(clave.upper())
+            conceptos.append({"clave": clave, "descripcion": descripcion or "", "unidad": unidad or "", "origen": origen, "elemento": elemento, "estado": estado})
+
+        # 1. La mampostería: la decide el artefacto por material y nivel.
+        decision = concepto_por_defecto(p["material"], numero)
+        if decision.aviso:
+            avisos.append(decision.aviso)
+        if decision.clave:
+            partidas = await self._elementos.actividades_de_concepto(obra_id, decision.clave)
+            enlazables = [a for a in partidas if plano["nivel_id"] is None or a["nivel_id"] in (None, plano["nivel_id"])]
+            agregar(decision.clave, origen="mamposteria", elemento=None, estado="cuenta" if enlazables else "falta_partida", unidad="m²", descripcion=None)
+        # 2. Los conceptos de cada elemento que lleva (castillos, cadenas), elegidos por el nivel de la hoja.
+        for e in composicion["elementos"]:
+            for c in e["conceptos"]:
+                agregar(c["clave"], origen="elemento", elemento=e["nombre"], estado=c["estado"], unidad=c["unidad"], descripcion=c["descripcion"])
+        fichas = await self._plantillas.conceptos_por_clave([c["clave"] for c in conceptos])
+        for c in conceptos:
+            f = fichas.get(c["clave"].upper())
+            if f is not None:
+                c["descripcion"] = c["descripcion"] or f["descripcion"]
+                c["unidad"] = f["unidad"] or c["unidad"]
+        return {
+            "plantilla_id": p["id"], "clave": p.get("clave"), "nombre": p["nombre"], "version": p["version"], "validacion": p["validacion"],
+            "unidad": p.get("unidad"), "familia": p.get("familia"), "plano_id": plano_id,
+            "nivel": (
+                {"id": plano["nivel_id"], "clave": plano["nivel_clave"], "descripcion": plano["nivel_descripcion"], "numero": numero}
+                if plano["nivel_id"] is not None
+                else None
+            ),
+            "conceptos": conceptos,
             "avisos": list(dict.fromkeys(avisos)),
         }
 

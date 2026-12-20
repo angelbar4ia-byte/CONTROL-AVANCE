@@ -127,7 +127,7 @@ export function ClasificacionDeMuro({
           <label className="mct__campo">
             Nivel del muro
             <select className="input" aria-label="Nivel del muro nuevo" value={nivelId ?? ''} disabled={ocupado} onChange={(e) => onNivel(e.target.value || null)}>
-              <option value="">Sin nivel (se infiere de la actividad)</option>
+              <option value="">Sin nivel (el de la hoja o el de la actividad)</option>
               {niveles.map((n) => (
                 <option key={n.id} value={n.id}>
                   {n.descripcion}

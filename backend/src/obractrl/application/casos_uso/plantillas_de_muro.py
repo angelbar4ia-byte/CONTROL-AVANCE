@@ -29,6 +29,7 @@ from obractrl.domain.cuantificacion.muro_plantilla import (
     ErrorDePlantillaDeMuro,
     InfoDeElemento,
     alertas_del_material,
+    cambia_el_catalogo,
     cambia_la_plantilla,
     clase_de_elemento,
     normalizar_plantilla,
@@ -171,8 +172,16 @@ class GestionarPlantillasDeMuro:
             raise ErrorDePlantillaDeMuro(
                 f"La versión {actual['version']} de «{actual['nombre']}» ya no es la vigente: edita la versión vigente."
             )
+        # Lo que la entrada no menciona del catálogo (clave, unidad, familia) se conserva: un cliente que no lo conoce no lo borra.
+        entrada = {**{c: actual.get(c) for c in ("clave", "unidad", "familia") if c not in entrada}, **entrada}
         datos = await self._normalizar(entrada)
         if not cambia_la_plantilla(actual, datos):
+            if cambia_el_catalogo(actual, datos):
+                # La clave, la unidad y la familia son de catálogo: no cambian ninguna cantidad, así que no crean versión ni quitan la validación.
+                async with self._uow:
+                    await self._plantillas.fijar_catalogo(plantilla_id, clave=datos["clave"], unidad=datos["unidad"], familia=datos["familia"])
+                    await self._uow.commit()
+                return {**(await self.obtener(plantilla_id)), "version_nueva": False}
             return {**_ficha(actual), "version_nueva": False}
         if requiere_version_nueva(actual["validacion"]):
             nuevo = uuid.uuid4()

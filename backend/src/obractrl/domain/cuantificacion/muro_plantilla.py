@@ -66,8 +66,10 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 __all__ = [
     "CLASES_DE_ELEMENTO",
     "ESTADOS_DE_VALIDACION",
+    "FAMILIA_DE_MURO",
     "ROLES_QUE_EDITAN",
     "ROLES_QUE_VALIDAN",
+    "UNIDAD_DE_MURO",
     "Alerta",
     "ConceptoDelElemento",
     "ElementoParaValidar",
@@ -76,8 +78,10 @@ __all__ = [
     "admite_castillos_a_mano",
     "admite_castillos_ubicados",
     "alertas_del_material",
+    "cambia_el_catalogo",
     "cambia_la_plantilla",
     "clase_de_elemento",
+    "datos_de_catalogo",
     "normalizar_plantilla",
     "puede_validar",
     "requiere_version_nueva",
@@ -86,6 +90,8 @@ __all__ = [
     "validar_que_valida",
 ]
 
+UNIDAD_DE_MURO = "m²"
+FAMILIA_DE_MURO = "Muros"
 ESTADOS_DE_VALIDACION = ("por_validar", "validada")
 CLASES_DE_ELEMENTO = ("castillo", "cadena", "muro")
 MODOS_DE_CASTILLO = ("estimado", "ubicado")
@@ -264,6 +270,22 @@ def _instancias(
     return salida
 
 
+def datos_de_catalogo(entrada: Mapping[str, Any]) -> tuple[str | None, str | None, str | None]:
+    """La clave, la unidad y la familia del artefacto en el catálogo (P3). La clave la captura quien crea el artefacto (no se inventa): sin espacios,
+    de 1 a 40 caracteres y única por organización (eso lo garantiza la base). Los tres son opcionales: la clave sin dato queda
+    vacía; la unidad y la familia, si la entrada ni las menciona, son las de un muro (m², Muros); mencionadas pero vacías, quedan sin dato."""
+    clave = str(entrada.get("clave") or "").strip() or None
+    if clave is not None and (len(clave) > 40 or any(c.isspace() for c in clave)):
+        raise ErrorDePlantillaDeMuro("La clave del artefacto lleva de 1 a 40 caracteres, sin espacios (MURO-CONF-01).")
+    unidad = str(entrada.get("unidad", UNIDAD_DE_MURO) or "").strip() or None
+    if unidad is not None and len(unidad) > 12:
+        raise ErrorDePlantillaDeMuro("La unidad del artefacto lleva hasta 12 caracteres (m², ml, pza).")
+    familia = str(entrada.get("familia", FAMILIA_DE_MURO) or "").strip() or None
+    if familia is not None and len(familia) > 40:
+        raise ErrorDePlantillaDeMuro("La familia del artefacto lleva hasta 40 caracteres.")
+    return clave, unidad, familia
+
+
 def normalizar_plantilla(entrada: Mapping[str, Any], elementos: Mapping[str, InfoDeElemento]) -> dict[str, Any]:
     """Revisa una plantilla y la devuelve completa: nombre, tipo, material, ubicación, altura, partes con sus caras, elementos con
     su clase y modo, y acabado. `elementos` son los elementos de la entrada ya resueltos por clave. La ubicación pasa a
@@ -294,8 +316,12 @@ def normalizar_plantilla(entrada: Mapping[str, Any], elementos: Mapping[str, Inf
     notas = str(entrada.get("notas") or "").strip() or None
     if notas is not None and len(notas) > 6000:
         raise ErrorDePlantillaDeMuro("Las notas de la plantilla no pueden pasar de 6000 caracteres.")
+    clave, unidad, familia = datos_de_catalogo(entrada)
     return {
         "nombre": nombre,
+        "clave": clave,
+        "unidad": unidad,
+        "familia": familia,
         "tipo": tipo,
         "material": material,
         "ubicacion": ubicacion,
@@ -347,6 +373,15 @@ def cambia_la_plantilla(antes: Mapping[str, Any], despues: Mapping[str, Any]) ->
     """¿La plantilla nueva es distinta de la guardada? Solo cuentan el nombre, el tipo, el material, la ubicación, la altura, las
     partes, los elementos, el acabado, el prototipo y la planta, las notas y si los datos están por confirmar."""
     return any(_plano(antes.get(c)) != _plano(despues.get(c)) for c in _CAMPOS_QUE_CUENTAN)
+
+
+_CAMPOS_DE_CATALOGO = ("clave", "unidad", "familia")
+
+
+def cambia_el_catalogo(antes: Mapping[str, Any], despues: Mapping[str, Any]) -> bool:
+    """¿Cambió la clave, la unidad o la familia del artefacto? Son de catálogo: no cambian ninguna cantidad, así que por sí solas NO crean
+    versión ni quitan la validación (la clave definitiva que da Control de obra no invalida lo que ya validó)."""
+    return any((antes.get(c) or None) != (despues.get(c) or None) for c in _CAMPOS_DE_CATALOGO)
 
 
 def requiere_version_nueva(validacion: str) -> bool:

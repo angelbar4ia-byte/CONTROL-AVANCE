@@ -6,6 +6,8 @@
  */
 
 export interface DatosDeArtefacto {
+  /** La clave del artefacto en el catálogo (P3); sin ella el rótulo sigue siendo el de siempre. */
+  readonly clave?: string | null;
   readonly nombre: string;
   readonly version: number;
   readonly validacion: string;
@@ -33,8 +35,11 @@ export function descriptorDelArtefacto(a: Pick<DatosDeArtefacto, 'tipo' | 'mater
   return partes.join(' · ');
 }
 
-/** El rótulo de la paleta Construir al trazar: «Trazando con: Muro confinado tipo I · v2 · validada · Nivel 1 · Etapa Obra gris». */
+/**
+ * El rótulo de la paleta Construir al trazar: «Trazando con: MURO-CONF-01 · Muro confinado tipo I · v2 · validada · Planta baja · Obra gris».
+ * La clave va primero (identifica al artefacto en el catálogo); un artefacto aún sin clave no la lleva. El nivel es el del muro o, si no, el de la hoja.
+ */
 export function rotuloDeTrazo(a: DatosDeArtefacto | null, nivel: string | null, etapa: string | null): string {
   if (a === null) return 'Trazando con: Sin plantilla';
-  return `Trazando con: ${[nombreCompletoDelArtefacto(a), nivel ?? 'sin nivel', etapa ?? 'sin etapa'].join(' · ')}`;
+  return `Trazando con: ${[a.clave?.trim() || null, nombreCompletoDelArtefacto(a), nivel ?? 'sin nivel', etapa ?? 'sin etapa'].filter((x): x is string => x !== null).join(' · ')}`;
 }

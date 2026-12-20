@@ -15,6 +15,7 @@ import {
   plantillaNuevaDe,
   prototipoDeNueva,
   reglasDeCastillo,
+  soloCambiaElCatalogo,
   type Borrador,
 } from './plantillaDeMuro';
 
@@ -51,6 +52,36 @@ const PLANTILLA = {
   created_at: '2026-11-16T00:00:00Z',
   updated_at: '2026-11-16T00:00:00Z',
 } as unknown as PlantillaDeMuro;
+
+describe('el catálogo de artefactos en el borrador (P3)', () => {
+  it('un borrador nuevo lleva la unidad y la familia de un muro y ninguna clave inventada', () => {
+    const b = borradorVacio();
+    expect([b.clave, b.unidad, b.familia]).toEqual(['', 'm²', 'Muros']);
+    const r = peticionDe({ ...b, nombre: 'Muro' });
+    expect('peticion' in r && [r.peticion.clave, r.peticion.unidad, r.peticion.familia]).toEqual([null, 'm²', 'Muros']);
+  });
+  it('la clave, la unidad y la familia viajan en la petición y vuelven al borrador', () => {
+    const guardada = { ...PLANTILLA, clave: 'MURO-CONF-01', unidad: 'm²', familia: 'Muros' } as unknown as PlantillaDeMuro;
+    const b = borradorDe(guardada);
+    expect([b.clave, b.unidad, b.familia]).toEqual(['MURO-CONF-01', 'm²', 'Muros']);
+    const r = peticionDe({ ...b, clave: ' MURO-CONF-02 ' });
+    expect('peticion' in r && r.peticion.clave).toBe('MURO-CONF-02');
+    expect(cambio({ ...b, clave: 'MURO-CONF-02' }, guardada)).toBe(true);
+    expect(cambio(b, guardada)).toBe(false);
+  });
+  it('cambiar solo la clave, la unidad o la familia es de catálogo: no crea versión', () => {
+    const guardada = { ...PLANTILLA, clave: 'PROV-01', unidad: 'm²', familia: 'Muros' } as unknown as PlantillaDeMuro;
+    const b = borradorDe(guardada);
+    expect(soloCambiaElCatalogo(b, guardada)).toBe(false); // nada cambió
+    expect(soloCambiaElCatalogo({ ...b, clave: 'MUR-00010' }, guardada)).toBe(true);
+    expect(soloCambiaElCatalogo({ ...b, familia: 'Muros de tabique', unidad: 'm2' }, guardada)).toBe(true);
+    expect(soloCambiaElCatalogo({ ...b, clave: 'MUR-00010', altura: '2.8' }, guardada)).toBe(false); // la receta también cambió
+    expect(soloCambiaElCatalogo(b, null)).toBe(false);
+  });
+  it('una clave con espacios no se puede guardar', () => {
+    expect(peticionDe({ ...borradorVacio(), nombre: 'Muro', clave: 'MURO 01' })).toEqual({ motivo: 'La clave del artefacto no lleva espacios (MURO-CONF-01).' });
+  });
+});
 
 describe('el borrador de una plantilla de muro', () => {
   it('pasa de la respuesta a lo que se teclea y de vuelta a la petición', () => {
