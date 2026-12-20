@@ -68,9 +68,11 @@ __all__ = [
     "ESTADOS_DE_VALIDACION",
     "FAMILIA_DE_MURO",
     "ROLES_QUE_EDITAN",
+    "ROLES_QUE_FIJAN_LA_CLAVE",
     "ROLES_QUE_VALIDAN",
     "UNIDAD_DE_MURO",
     "Alerta",
+    "ClaveReservadaAControl",
     "ConceptoDelElemento",
     "ElementoParaValidar",
     "ErrorDePlantillaDeMuro",
@@ -87,6 +89,7 @@ __all__ = [
     "requiere_version_nueva",
     "validar_contra_matriz",
     "validar_que_edita",
+    "validar_que_fija_la_clave",
     "validar_que_valida",
 ]
 
@@ -97,16 +100,31 @@ CLASES_DE_ELEMENTO = ("castillo", "cadena", "muro")
 MODOS_DE_CASTILLO = ("estimado", "ubicado")
 ROLES_QUE_EDITAN = ("costos", "control_obra")
 ROLES_QUE_VALIDAN = ("control_obra",)
+ROLES_QUE_FIJAN_LA_CLAVE = ("control_obra",)
+"""Quién fija o cambia la clave de un artefacto del catálogo (P4): solo Control de obra, que asigna las claves definitivas. Costos y los demás roles la PROPONEN."""
 
 
 class ErrorDePlantillaDeMuro(ErrorDeCuantificacion):
     """La plantilla no vale o no se puede validar."""
 
 
+class ClaveReservadaAControl(ErrorDePlantillaDeMuro):
+    """Quien edita no es Control de obra y quiere fijar o cambiar la clave del artefacto (la API responde 403)."""
+
+
 def validar_que_edita(rol: str) -> None:
     """Costos y Control de obra editan plantillas (M-15); residente y supervisor las ven en solo lectura."""
     if rol not in ROLES_QUE_EDITAN:
         raise ErrorDePlantillaDeMuro("Solo Costos y Control de obra editan las plantillas de muro.")
+
+
+def validar_que_fija_la_clave(rol: str) -> None:
+    """Solo Control de obra fija o cambia la clave del artefacto; Costos y los demás pueden proponerla (`clave_propuesta`)."""
+    if rol not in ROLES_QUE_FIJAN_LA_CLAVE:
+        raise ClaveReservadaAControl(
+            "Solo Control de obra fija o cambia la clave de un artefacto: Control de obra asigna las claves definitivas. "
+            "Escribe la tuya como clave propuesta y él la confirma."
+        )
 
 
 def validar_que_valida(rol: str) -> None:
@@ -270,20 +288,27 @@ def _instancias(
     return salida
 
 
-def datos_de_catalogo(entrada: Mapping[str, Any]) -> tuple[str | None, str | None, str | None]:
-    """La clave, la unidad y la familia del artefacto en el catálogo (P3). La clave la captura quien crea el artefacto (no se inventa): sin espacios,
-    de 1 a 40 caracteres y única por organización (eso lo garantiza la base). Los tres son opcionales: la clave sin dato queda
-    vacía; la unidad y la familia, si la entrada ni las menciona, son las de un muro (m², Muros); mencionadas pero vacías, quedan sin dato."""
+def datos_de_catalogo(entrada: Mapping[str, Any]) -> tuple[str | None, str | None, str | None, str | None]:
+    """La clave, la clave propuesta, la unidad y la familia del artefacto en el catálogo (P3, P4). La clave definitiva solo la fija Control de obra (lo
+    exige el caso de uso): sin espacios, de 1 a 40 caracteres y única por organización (eso lo garantiza la base). Quien no es Control de obra
+    escribe la `clave_propuesta` (mismo formato), que solo vale mientras el artefacto no tiene clave. La unidad y la familia son nombres de los catálogos
+    de artefacto (el caso de uso los resuelve y exige que existan): si la entrada ni las menciona son las de un muro (m², Muros); mencionadas
+    pero vacías, quedan sin dato."""
     clave = str(entrada.get("clave") or "").strip() or None
     if clave is not None and (len(clave) > 40 or any(c.isspace() for c in clave)):
         raise ErrorDePlantillaDeMuro("La clave del artefacto lleva de 1 a 40 caracteres, sin espacios (MURO-CONF-01).")
+    propuesta = str(entrada.get("clave_propuesta") or "").strip() or None
+    if propuesta is not None and (len(propuesta) > 40 or any(c.isspace() for c in propuesta)):
+        raise ErrorDePlantillaDeMuro("La clave propuesta lleva de 1 a 40 caracteres, sin espacios (MURO-CONF-01).")
+    if clave is not None:
+        propuesta = None  # ya hay clave definitiva: la propuesta cumplió
     unidad = str(entrada.get("unidad", UNIDAD_DE_MURO) or "").strip() or None
     if unidad is not None and len(unidad) > 12:
         raise ErrorDePlantillaDeMuro("La unidad del artefacto lleva hasta 12 caracteres (m², ml, pza).")
     familia = str(entrada.get("familia", FAMILIA_DE_MURO) or "").strip() or None
     if familia is not None and len(familia) > 40:
         raise ErrorDePlantillaDeMuro("La familia del artefacto lleva hasta 40 caracteres.")
-    return clave, unidad, familia
+    return clave, propuesta, unidad, familia
 
 
 def normalizar_plantilla(entrada: Mapping[str, Any], elementos: Mapping[str, InfoDeElemento]) -> dict[str, Any]:
@@ -316,12 +341,15 @@ def normalizar_plantilla(entrada: Mapping[str, Any], elementos: Mapping[str, Inf
     notas = str(entrada.get("notas") or "").strip() or None
     if notas is not None and len(notas) > 6000:
         raise ErrorDePlantillaDeMuro("Las notas de la plantilla no pueden pasar de 6000 caracteres.")
-    clave, unidad, familia = datos_de_catalogo(entrada)
+    clave, clave_propuesta, unidad, familia = datos_de_catalogo(entrada)
     return {
         "nombre": nombre,
         "clave": clave,
+        "clave_propuesta": clave_propuesta,
         "unidad": unidad,
         "familia": familia,
+        "unidad_id": entrada.get("unidad_id"),
+        "familia_id": entrada.get("familia_id"),
         "tipo": tipo,
         "material": material,
         "ubicacion": ubicacion,
@@ -375,13 +403,13 @@ def cambia_la_plantilla(antes: Mapping[str, Any], despues: Mapping[str, Any]) ->
     return any(_plano(antes.get(c)) != _plano(despues.get(c)) for c in _CAMPOS_QUE_CUENTAN)
 
 
-_CAMPOS_DE_CATALOGO = ("clave", "unidad", "familia")
+_CAMPOS_DE_CATALOGO = ("clave", "clave_propuesta", "unidad_id", "familia_id")
 
 
 def cambia_el_catalogo(antes: Mapping[str, Any], despues: Mapping[str, Any]) -> bool:
-    """¿Cambió la clave, la unidad o la familia del artefacto? Son de catálogo: no cambian ninguna cantidad, así que por sí solas NO crean
+    """¿Cambió la clave (o la propuesta), la unidad o la familia del artefacto? Son de catálogo: no cambian ninguna cantidad, así que por sí solas NO crean
     versión ni quitan la validación (la clave definitiva que da Control de obra no invalida lo que ya validó)."""
-    return any((antes.get(c) or None) != (despues.get(c) or None) for c in _CAMPOS_DE_CATALOGO)
+    return any((str(antes[c]) if antes.get(c) else None) != (str(despues[c]) if despues.get(c) else None) for c in _CAMPOS_DE_CATALOGO)
 
 
 def requiere_version_nueva(validacion: str) -> bool:

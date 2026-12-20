@@ -6,7 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { RechazoDeLaPropuestaMotivo } from "./rechazoDeLaPropuestaMotivo";
+import type { RechazoDeLaPropuestaConceptoCorrectoId } from "./rechazoDeLaPropuestaConceptoCorrectoId";
 
 export interface RechazoDeLaPropuesta {
   motivo?: RechazoDeLaPropuestaMotivo;
+  /** Solo en una solicitud de concepto nuevo: el concepto del catálogo que Control de obra pone de una vez en las partidas que se medían con la solicitud (misma unidad, y la obra no lo debe medir ya en otra partida). Sin él, esas partidas quedan «por reasignar» y el residente les pone el correcto. */
+  concepto_correcto_id?: RechazoDeLaPropuestaConceptoCorrectoId;
 }

@@ -231,6 +231,7 @@ class RepositorioTorreSQL:
                            coalesce(uni.clave, sol.detalle->>'unidad') as unidad,
                            act.propuesta_concepto_id as solicitud_de_concepto_id,
                            sol.estado as solicitud_de_concepto_estado,
+                           coalesce(act.concepto_id is null and sol.estado = 'rechazada', false) as por_reasignar,
                            coalesce(act.nivel_id, eta.nivel_id) as nivel_id,
                            niv.clave       as nivel_clave,
                            niv.descripcion as nivel_descripcion,

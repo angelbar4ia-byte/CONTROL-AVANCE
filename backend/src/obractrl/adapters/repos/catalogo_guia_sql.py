@@ -69,6 +69,7 @@ class RepositorioCatalogoGuiaSQL:
                 text(
                     """
                     select c.id, c.tipo::text as tipo, c.clave, c.descripcion, c.unidad_id,
+                           (select un.clave from unidad un where un.id = c.unidad_id) as unidad,
                            coalesce((select k.precio_unitario from cpu k where k.concepto_id = c.id and k.vigente
                                       order by k.variante nulls first limit 1), 0) as precio_unitario,
                            coalesce((select k.precio_destajo from cpu k where k.concepto_id = c.id and k.vigente
@@ -173,3 +174,66 @@ class RepositorioCatalogoGuiaSQL:
             )
         ).mappings().first()
         return dict(fila) if fila else None
+
+    # --- La partida por reasignar (P4) ---------------------------------------------------------------------------------------------
+
+    async def partida(self, obra_id: UUID, actividad_id: UUID) -> dict[str, Any] | None:
+        """La partida con lo que dice su solicitud de concepto (estado y unidad pedida), para saber si está por reasignar."""
+        fila = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select a.id, a.obra_id, a.concepto_id, a.propuesta_concepto_id,
+                           s.estado as solicitud_estado, s.concepto_clave as solicitud_clave, s.detalle->>'unidad' as solicitud_unidad
+                      from actividad a
+                      left join propuesta_de_estructura s on s.id = a.propuesta_concepto_id
+                     where a.id = :a and a.obra_id = :o
+                    """
+                ),
+                {"a": str(actividad_id), "o": str(obra_id)},
+            )
+        ).mappings().first()
+        return dict(fila) if fila else None
+
+    async def partidas_de_la_solicitud(self, solicitud_id: UUID) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select a.id, a.obra_id, a.concepto_id, a.propuesta_concepto_id, s.estado as solicitud_estado, "
+                    "s.concepto_clave as solicitud_clave, s.detalle->>'unidad' as solicitud_unidad "
+                    "from actividad a join propuesta_de_estructura s on s.id = a.propuesta_concepto_id "
+                    "where a.propuesta_concepto_id = :p and a.concepto_id is null order by a.created_at"
+                ),
+                {"p": str(solicitud_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def solicitud(self, solicitud_id: UUID) -> dict[str, Any] | None:
+        fila = (
+            await self._sesion.execute(
+                text("select id, clase, estado, concepto_clave from propuesta_de_estructura where id = :p"), {"p": str(solicitud_id)}
+            )
+        ).mappings().first()
+        return dict(fila) if fila else None
+
+    async def reasignar_actividad(self, actividad_id: UUID, concepto: dict[str, Any], usuario_id: UUID) -> None:
+        """La partida pasa al concepto del catálogo SIN tocar lo medido: es la misma fila, así que sus trazos y enlaces siguen. Toma la descripción y los
+        precios del concepto (como una partida puesta desde el catálogo) y deja quién y cuándo. Sigue ligada a su solicitud rechazada como rastro."""
+        await self._sesion.execute(
+            text(
+                """
+                update actividad set concepto_id = :c, descripcion = :d, precio_unitario = :pu, precio_destajo = :pd,
+                       reasignada_por = :u, reasignada_en = now()
+                 where id = :a and concepto_id is null
+                """
+            ),
+            {
+                "a": str(actividad_id),
+                "c": str(concepto["id"]),
+                "d": concepto["descripcion"],
+                "pu": concepto["precio_unitario"],
+                "pd": concepto["precio_destajo"],
+                "u": str(usuario_id),
+            },
+        )

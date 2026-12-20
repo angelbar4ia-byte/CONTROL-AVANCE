@@ -8,7 +8,8 @@ import { cajaEstable, entrarComo, expect, llamarApi, test, type Rol } from '../i
  *  2. Medir con el concepto elegido (vía 1): el trazo queda ligado a ese concepto.
  *  3. Sin concepto al trazar: «crear concepto» manda una SOLICITUD a la bandeja de Control (no entra al catálogo); se mide con la clave
  *     provisional y, al autorizar, lo medido sigue ahí con la clave definitiva.
- *  4. Sin concepto: «elegir uno existente» busca en el catálogo COMPLETO (no solo lo que ya está en la obra) y le pone su partida.
+ *  4. Sin concepto: «elegir uno existente» busca en el catálogo COMPLETO (no solo lo que ya está en la obra) y le pone su partida; ponerlo en la obra
+ *     es de Control y Costos (P4), por eso lo hace Costos; los demás roles ven la explicación (zz-catalogo-decisiones).
  *  5. El panel derecho lista los artefactos; elegir uno deja «Trazando con» en la paleta Construir, que el panel de opciones no tapa
  *     ni a 1280 ni a 1024 px.
  */
@@ -144,7 +145,7 @@ test.describe('Cuantificador · presupuesto como catálogo guía', () => {
     );
     const ajeno = catalogo.find((c) => !c.actividad_id && !enObra.some((a) => a.concepto_clave === c.clave));
     expect(ajeno, 'el catálogo tiene conceptos que la obra aún no tiene').toBeDefined();
-    await abrir(page, 'residente', e);
+    await abrir(page, 'costos', e);
     await trazarLineaSimple(page);
     const alta = page.getByRole('dialog', { name: 'Guardar línea' });
     await alta.getByRole('button', { name: 'Elegir uno existente del catálogo' }).click();

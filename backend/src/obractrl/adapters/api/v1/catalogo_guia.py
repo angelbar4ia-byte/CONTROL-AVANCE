@@ -4,10 +4,14 @@ Controladores delgados; las reglas viven en `application.casos_uso.catalogo_guia
 
 ## Quién puede qué
 
-- **Buscar en el catálogo** y **poner en la obra** un concepto que ya existe: todos los roles que trazan. La partida que nace no tiene cantidad de presupuesto
-  (la medida se compara contra cero); no toca el catálogo.
-- **Solicitar un concepto nuevo:** el residente, Costos y Control de obra. NO entra al catálogo: queda pendiente en la bandeja de Control de obra
-  (`propuesta_de_estructura`, la misma de siempre), que lo autoriza con su clave definitiva o lo rechaza con nota. La clave la captura quien pide; no se inventa.
+- **Buscar en el catálogo:** todos los roles que trazan.
+- **Poner en la obra** un concepto que ya existe: **solo Control de obra y Costos** (P4; 403 con el motivo para los demás, que lo piden con una solicitud
+  de concepto). La partida que nace no tiene cantidad de presupuesto (la medida se compara contra cero); no toca el catálogo.
+- **Solicitar un concepto nuevo:** todos los roles que trazan (P4: también el supervisor y el super intendente). NO entra al catálogo: queda pendiente en
+  la bandeja de Control de obra (`propuesta_de_estructura`, la misma de siempre), que lo autoriza con su clave definitiva o lo rechaza con nota. La clave la
+  captura quien pide; no se inventa.
+- **Reasignar la partida de una solicitud rechazada** (P4): la partida queda «por reasignar» y quien mide (o Control de obra, que también puede ponerle el
+  concepto correcto al rechazar) le pone el concepto del catálogo; lo medido se conserva.
 """
 
 from __future__ import annotations
@@ -23,6 +27,8 @@ from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.application.casos_uso.catalogo_guia import (
     ConceptoDuplicado,
     ConceptoNoEncontrado,
+    ReasignacionNoPosible,
+    SinPermisoEnElCatalogoGuia,
 )
 from obractrl.domain.catalogos.reglas import ErrorDeCatalogo
 from obractrl.domain.cuantificacion.elementos_parametricos import (
@@ -33,8 +39,9 @@ from obractrl.domain.shared.diccionario import Rol
 router = APIRouter(tags=["catalogo-guia"])
 
 _LEE = Depends(exigir_rol(Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE, Rol.COSTOS))
-_PONE_EN_LA_OBRA = _LEE
-_SOLICITA = Depends(exigir_rol(Rol.RESIDENTE, Rol.COSTOS, Rol.CONTROL_OBRA))
+_PONE_EN_LA_OBRA = _LEE  # el rol lo decide el caso de uso (Control de obra y Costos), con el motivo en el 403
+_SOLICITA = _LEE
+_REASIGNA = _LEE
 
 
 class ConceptoDelCatalogoRespuesta(BaseModel):
@@ -78,7 +85,21 @@ class SolicitudDeConceptoRespuesta(BaseModel):
     actividad_id: UUID | None = None
 
 
+class ReasignarConceptoPeticion(BaseModel):
+    concepto_id: UUID = Field(description="El concepto del catálogo que se le pone a la partida.")
+
+
+class ReasignarConceptoRespuesta(BaseModel):
+    actividad_id: UUID
+    concepto_id: UUID
+    clave: str
+
+
 def _aplicar(exc: Exception) -> HTTPException:
+    if isinstance(exc, SinPermisoEnElCatalogoGuia):
+        return HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
+    if isinstance(exc, ReasignacionNoPosible):
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     if isinstance(exc, ConceptoDuplicado):
         return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     if isinstance(exc, ConceptoNoEncontrado):
@@ -116,12 +137,15 @@ async def opciones_de_solicitud(caso_uso: CatalogoGuiaDep) -> OpcionesDeSolicitu
     response_model=ActividadDelConceptoRespuesta,
     summary="Poner un concepto del catálogo en la obra para medirlo",
     dependencies=[_PONE_EN_LA_OBRA],
-    responses={404: {"description": "La obra o el concepto no existen o están fuera de tu alcance."}},
+    responses={
+        403: {"description": "Solo Control de obra y Costos ponen un concepto del catálogo en la obra; los demás lo piden con una solicitud de concepto."},
+        404: {"description": "La obra o el concepto no existen o están fuera de tu alcance."},
+    },
 )
-async def poner_concepto_en_la_obra(obra_id: UUID, concepto_id: UUID, caso_uso: CatalogoGuiaDep) -> ActividadDelConceptoRespuesta:
+async def poner_concepto_en_la_obra(obra_id: UUID, concepto_id: UUID, ctx: ContextoActual, caso_uso: CatalogoGuiaDep) -> ActividadDelConceptoRespuesta:
     """Idempotente: si la obra ya tiene el concepto devuelve su partida. La partida nace sin cantidad de presupuesto; la medida la compara contra cero."""
     try:
-        return ActividadDelConceptoRespuesta(**await caso_uso.poner_en_la_obra(obra_id, concepto_id))
+        return ActividadDelConceptoRespuesta(**await caso_uso.poner_en_la_obra(obra_id, concepto_id, rol=ctx.rol))
     except ErrorDeCatalogo as exc:
         raise _aplicar(exc) from exc
 
@@ -133,7 +157,7 @@ async def poner_concepto_en_la_obra(obra_id: UUID, concepto_id: UUID, caso_uso: 
     summary="Solicitar un concepto nuevo: queda pendiente en la bandeja de Control de obra",
     dependencies=[_SOLICITA],
     responses={
-        403: {"description": "Lo piden el residente, Costos y Control de obra."},
+        403: {"description": "Lo piden todos los roles que trazan: residente, supervisor, super intendente, Costos y Control de obra."},
         404: {"description": "La unidad, la familia o la obra no existen."},
         409: {"description": "La clave ya existe (en el catálogo o en otra solicitud), o ya hay un concepto con la misma descripción y unidad."},
         422: {"description": "Falta la clave, la descripción o la unidad, o la clave no vale."},
@@ -154,4 +178,27 @@ async def solicitar_concepto_nuevo(peticion: SolicitudDeConceptoPeticion, ctx: C
             )
         )
     except (ErrorDeCatalogo, ErrorDeElementoParametrico) as exc:
+        raise _aplicar(exc) from exc
+
+
+@router.post(
+    "/obras/{obra_id}/cuantificador/actividades/{actividad_id}/reasignar-concepto",
+    response_model=ReasignarConceptoRespuesta,
+    summary="Ponerle el concepto correcto del catálogo a la partida de una solicitud de concepto rechazada («por reasignar»)",
+    dependencies=[_REASIGNA],
+    responses={
+        403: {"description": "Tu rol no reasigna conceptos de partidas."},
+        404: {"description": "La obra, la partida o el concepto no existen o están fuera de tu alcance."},
+        409: {"description": "La partida no está por reasignar, el concepto tiene otra unidad que lo medido, o la obra ya lo mide en otra partida."},
+    },
+)
+async def reasignar_concepto(
+    obra_id: UUID, actividad_id: UUID, peticion: ReasignarConceptoPeticion, ctx: ContextoActual, caso_uso: CatalogoGuiaDep
+) -> ReasignarConceptoRespuesta:
+    """Es la misma partida: sus trazos, enlaces y medidas se conservan; toma la descripción y los precios del concepto. Queda quién y cuándo la reasignó."""
+    try:
+        return ReasignarConceptoRespuesta(
+            **await caso_uso.reasignar_concepto(obra_id, actividad_id, peticion.concepto_id, usuario_id=ctx.usuario_id, rol=ctx.rol)
+        )
+    except ErrorDeCatalogo as exc:
         raise _aplicar(exc) from exc

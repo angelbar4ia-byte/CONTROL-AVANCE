@@ -16060,7 +16060,10 @@
             "description": "Solo Control de obra autoriza."
           },
           "404": {
-            "description": "La propuesta no existe o está fuera de tu alcance."
+            "description": "La propuesta no existe o está fuera de tu alcance (o el concepto correcto de `concepto_correcto_id`)."
+          },
+          "409": {
+            "description": "Con `concepto_correcto_id`: otra unidad que lo medido, o la obra ya mide ese concepto en otra partida; no se rechaza."
           },
           "422": {
             "description": "Ya fue decidida."
@@ -16110,7 +16113,10 @@
             "description": "Solo Control de obra autoriza."
           },
           "404": {
-            "description": "La propuesta no existe o está fuera de tu alcance."
+            "description": "La propuesta no existe o está fuera de tu alcance (o el concepto correcto de `concepto_correcto_id`)."
+          },
+          "409": {
+            "description": "Con `concepto_correcto_id`: otra unidad que lo medido, o la obra ya mide ese concepto en otra partida; no se rechaza."
           },
           "422": {
             "description": "Ya fue decidida."
@@ -22222,8 +22228,11 @@
               }
             }
           },
+          "403": {
+            "description": "Solo Control de obra fija la clave definitiva del artefacto; Costos y los demás proponen la suya (`clave_propuesta`)."
+          },
           "422": {
-            "description": "La plantilla no vale: tipo, material, ubicación, partes o elementos."
+            "description": "La plantilla no vale: tipo, material, ubicación, partes o elementos; o la unidad o la familia no están en el catálogo de artefactos."
           }
         },
         "security": [
@@ -22364,8 +22373,11 @@
           "404": {
             "description": "La plantilla no existe o está fuera de tu alcance."
           },
+          "403": {
+            "description": "Solo Control de obra fija o cambia la clave definitiva del artefacto; Costos y los demás proponen la suya (`clave_propuesta`)."
+          },
           "422": {
-            "description": "La plantilla no vale o la versión ya no es la vigente."
+            "description": "La plantilla no vale, la versión ya no es la vigente, o la unidad o la familia no están en el catálogo de artefactos."
           }
         }
       },
@@ -23270,6 +23282,9 @@
               }
             }
           },
+          "403": {
+            "description": "Solo Control de obra y Costos ponen un concepto del catálogo en la obra; los demás lo piden con una solicitud de concepto."
+          },
           "404": {
             "description": "La obra o el concepto no existen o están fuera de tu alcance."
           },
@@ -23316,7 +23331,7 @@
             }
           },
           "403": {
-            "description": "Lo piden el residente, Costos y Control de obra."
+            "description": "Lo piden todos los roles que trazan: residente, supervisor, super intendente, Costos y Control de obra."
           },
           "404": {
             "description": "La unidad, la familia o la obra no existen."
@@ -23333,6 +23348,350 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/obras/{obra_id}/cuantificador/actividades/{actividad_id}/reasignar-concepto": {
+      "post": {
+        "tags": [
+          "catalogo-guia"
+        ],
+        "summary": "Ponerle el concepto correcto del catálogo a la partida de una solicitud de concepto rechazada («por reasignar»)",
+        "description": "Es la misma partida: sus trazos, enlaces y medidas se conservan; toma la descripción y los precios del concepto. Queda quién y cuándo la reasignó.",
+        "operationId": "reasignar_concepto_api_v1_obras__obra_id__cuantificador_actividades__actividad_id__reasignar_concepto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "actividad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Actividad Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasignarConceptoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasignarConceptoRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tu rol no reasigna conceptos de partidas."
+          },
+          "404": {
+            "description": "La obra, la partida o el concepto no existen o están fuera de tu alcance."
+          },
+          "409": {
+            "description": "La partida no está por reasignar, el concepto tiene otra unidad que lo medido, o la obra ya lo mide en otra partida."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artefacto-catalogos/unidades": {
+      "get": {
+        "tags": [
+          "catalogos-de-artefacto"
+        ],
+        "summary": "Las unidades del catálogo de artefactos",
+        "operationId": "listar_unidades_api_v1_artefacto_catalogos_unidades_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnidadDeArtefacto"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Unidades Api V1 Artefacto Catalogos Unidades Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "catalogos-de-artefacto"
+        ],
+        "summary": "Dar de alta una unidad de artefacto (Control de obra y Costos)",
+        "operationId": "alta_de_unidad_api_v1_artefacto_catalogos_unidades_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnidadDeArtefactoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadDeArtefacto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra y Costos dan de alta o editan las unidades y familias de artefacto."
+          },
+          "409": {
+            "description": "Ya hay una con esa clave o nombre en la organización."
+          },
+          "422": {
+            "description": "La clave o el nombre no valen."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artefacto-catalogos/unidades/{unidad_id}": {
+      "put": {
+        "tags": [
+          "catalogos-de-artefacto"
+        ],
+        "summary": "Cambiar la clave o el nombre de una unidad de artefacto (Control de obra y Costos)",
+        "operationId": "cambiar_unidad_api_v1_artefacto_catalogos_unidades__unidad_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "unidad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Unidad Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnidadDeArtefactoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnidadDeArtefacto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra y Costos dan de alta o editan las unidades y familias de artefacto."
+          },
+          "409": {
+            "description": "Ya hay una con esa clave o nombre en la organización."
+          },
+          "422": {
+            "description": "La clave o el nombre no valen."
+          },
+          "404": {
+            "description": "La unidad no existe o está fuera de tu alcance."
+          }
+        }
+      }
+    },
+    "/api/v1/artefacto-catalogos/familias": {
+      "get": {
+        "tags": [
+          "catalogos-de-artefacto"
+        ],
+        "summary": "Las familias del catálogo de artefactos",
+        "operationId": "listar_familias_api_v1_artefacto_catalogos_familias_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FamiliaDeArtefacto"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Familias Api V1 Artefacto Catalogos Familias Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "catalogos-de-artefacto"
+        ],
+        "summary": "Dar de alta una familia de artefacto (Control de obra y Costos)",
+        "operationId": "alta_de_familia_api_v1_artefacto_catalogos_familias_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamiliaDeArtefactoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamiliaDeArtefacto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra y Costos dan de alta o editan las unidades y familias de artefacto."
+          },
+          "409": {
+            "description": "Ya hay una con esa clave o nombre en la organización."
+          },
+          "422": {
+            "description": "La clave o el nombre no valen."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artefacto-catalogos/familias/{familia_id}": {
+      "put": {
+        "tags": [
+          "catalogos-de-artefacto"
+        ],
+        "summary": "Cambiar el nombre de una familia de artefacto (Control de obra y Costos)",
+        "operationId": "cambiar_familia_api_v1_artefacto_catalogos_familias__familia_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "familia_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Familia Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamiliaDeArtefactoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamiliaDeArtefacto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra y Costos dan de alta o editan las unidades y familias de artefacto."
+          },
+          "409": {
+            "description": "Ya hay una con esa clave o nombre en la organización."
+          },
+          "422": {
+            "description": "La clave o el nombre no valen."
+          },
+          "404": {
+            "description": "La familia no existe o está fuera de tu alcance."
+          }
+        }
       }
     },
     "/api/v1/planos/{plano_id}/zonas-de-losa": {
@@ -34757,6 +35116,12 @@
             "title": "Solicitud De Concepto Estado",
             "description": "Cómo va esa solicitud en la bandeja de Control de obra."
           },
+          "por_reasignar": {
+            "type": "boolean",
+            "title": "Por Reasignar",
+            "description": "La solicitud de concepto de esta partida la rechazó Control de obra y aún no tiene el concepto correcto (P4): el residente (o Control de obra) le pone uno del catálogo con `POST /obras/{obra_id}/cuantificador/actividades/{actividad_id}/reasignar-concepto`; lo medido se conserva.",
+            "default": false
+          },
           "nivel_id": {
             "anyOf": [
               {
@@ -35663,6 +36028,12 @@
             ],
             "title": "Solicitud De Concepto Estado",
             "description": "Cómo va esa solicitud en la bandeja de Control de obra."
+          },
+          "por_reasignar": {
+            "type": "boolean",
+            "title": "Por Reasignar",
+            "description": "La solicitud de concepto de esta partida la rechazó Control de obra y aún no tiene el concepto correcto (P4): el residente (o Control de obra) le pone uno del catálogo con `POST /obras/{obra_id}/cuantificador/actividades/{actividad_id}/reasignar-concepto`; lo medido se conserva.",
+            "default": false
           },
           "nivel_id": {
             "anyOf": [
@@ -64366,6 +64737,58 @@
         ],
         "title": "FaldonDeZona"
       },
+      "FamiliaDeArtefacto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "artefactos": {
+            "type": "integer",
+            "title": "Artefactos",
+            "description": "Cuántos artefactos vigentes la usan.",
+            "default": 0
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "title": "FamiliaDeArtefacto"
+      },
+      "FamiliaDeArtefactoPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "title": "FamiliaDeArtefactoPeticion"
+      },
       "FamiliaDeInsumo": {
         "properties": {
           "familia": {
@@ -81282,7 +81705,19 @@
               }
             ],
             "title": "Clave",
-            "description": "La clave del artefacto en el catálogo; `null` = aún sin clave (0206)."
+            "description": "La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra."
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta",
+            "description": "La clave que propuso quien no es Control de obra (0207); `null` si no hay o ya se fijó la definitiva."
           },
           "unidad": {
             "anyOf": [
@@ -81294,7 +81729,20 @@
               }
             ],
             "title": "Unidad",
-            "description": "La unidad en que se traza el artefacto (0206)."
+            "description": "La unidad en que se traza el artefacto: su clave en el catálogo de unidades de artefacto (0207)."
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id",
+            "description": "La fila de esa unidad en el catálogo de unidades de artefacto."
           },
           "familia": {
             "anyOf": [
@@ -81306,7 +81754,20 @@
               }
             ],
             "title": "Familia",
-            "description": "La familia del catálogo de artefactos (0206)."
+            "description": "La familia del artefacto: su nombre en el catálogo de familias de artefacto (0207)."
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id",
+            "description": "La fila de esa familia en el catálogo de familias de artefacto."
           },
           "raiz_id": {
             "type": "string",
@@ -81548,7 +82009,19 @@
               }
             ],
             "title": "Clave",
-            "description": "La clave del artefacto en el catálogo; `null` = aún sin clave (0206)."
+            "description": "La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra."
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta",
+            "description": "La clave que propuso quien no es Control de obra (0207); `null` si no hay o ya se fijó la definitiva."
           },
           "unidad": {
             "anyOf": [
@@ -81560,7 +82033,20 @@
               }
             ],
             "title": "Unidad",
-            "description": "La unidad en que se traza el artefacto (0206)."
+            "description": "La unidad en que se traza el artefacto: su clave en el catálogo de unidades de artefacto (0207)."
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id",
+            "description": "La fila de esa unidad en el catálogo de unidades de artefacto."
           },
           "familia": {
             "anyOf": [
@@ -81572,7 +82058,20 @@
               }
             ],
             "title": "Familia",
-            "description": "La familia del catálogo de artefactos (0206)."
+            "description": "La familia del artefacto: su nombre en el catálogo de familias de artefacto (0207)."
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id",
+            "description": "La fila de esa familia en el catálogo de familias de artefacto."
           },
           "raiz_id": {
             "type": "string",
@@ -81821,7 +82320,20 @@
               }
             ],
             "title": "Clave",
-            "description": "La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. Si no se menciona al cambiar una plantilla, conserva la que tenía."
+            "description": "La clave DEFINITIVA del artefacto en el catálogo (MURO-CONF-01), sin espacios, única por organización. **Solo Control de obra la fija o la cambia** (403 para los demás: ellos proponen la suya en `clave_propuesta`). Si no se menciona al cambiar una plantilla, conserva la que tenía."
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta",
+            "description": "La clave que propone quien no es Control de obra (Costos y demás); Control de obra la confirma o la cambia al asignar la definitiva. Solo vale mientras el artefacto no tiene clave."
           },
           "unidad": {
             "anyOf": [
@@ -81834,7 +82346,20 @@
               }
             ],
             "title": "Unidad",
-            "description": "La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro."
+            "description": "La clave de una unidad del catálogo de unidades de artefacto (m²); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/unidades`. Sin mencionarla ni `unidad_id`, la de un muro."
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id",
+            "description": "La unidad del catálogo de artefacto, por id (manda sobre `unidad`)."
           },
           "familia": {
             "anyOf": [
@@ -81847,7 +82372,20 @@
               }
             ],
             "title": "Familia",
-            "description": "La familia del catálogo (Muros). Sin mencionarla, la de un muro."
+            "description": "El nombre de una familia del catálogo de familias de artefacto (Muros); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/familias`. Sin mencionarla ni `familia_id`, la de un muro."
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id",
+            "description": "La familia del catálogo de artefacto, por id (manda sobre `familia`)."
           },
           "tipo": {
             "type": "string",
@@ -84634,6 +85172,46 @@
         ],
         "title": "RampaDeLaEscalera"
       },
+      "ReasignarConceptoPeticion": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id",
+            "description": "El concepto del catálogo que se le pone a la partida."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id"
+        ],
+        "title": "ReasignarConceptoPeticion"
+      },
+      "ReasignarConceptoRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "concepto_id",
+          "clave"
+        ],
+        "title": "ReasignarConceptoRespuesta"
+      },
       "RecetaDeAceroCalculada": {
         "properties": {
           "forma": {
@@ -85057,6 +85635,19 @@
               }
             ],
             "title": "Motivo"
+          },
+          "concepto_correcto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Correcto Id",
+            "description": "Solo en una solicitud de concepto nuevo: el concepto del catálogo que Control de obra pone de una vez en las partidas que se medían con la solicitud (misma unidad, y la obra no lo debe medir ya en otra partida). Sin él, esas partidas quedan «por reasignar» y el residente les pone el correcto."
           }
         },
         "type": "object",
@@ -94597,6 +95188,78 @@
           "unidad_nueva"
         ],
         "title": "UnidadCambiadaRespuesta"
+      },
+      "UnidadDeArtefacto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave",
+            "description": "m², ml, pza…: lo que se ve junto a la cantidad del artefacto."
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "artefactos": {
+            "type": "integer",
+            "title": "Artefactos",
+            "description": "Cuántos artefactos vigentes la usan.",
+            "default": 0
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "nombre"
+        ],
+        "title": "UnidadDeArtefacto"
+      },
+      "UnidadDeArtefactoPeticion": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Clave",
+            "description": "De 1 a 12 caracteres, sin espacios (m², ml, pza)."
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre",
+            "description": "Sin nombre, la clave hace de nombre."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave"
+        ],
+        "title": "UnidadDeArtefactoPeticion"
       },
       "UnidadPeticion": {
         "properties": {

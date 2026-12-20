@@ -37,6 +37,7 @@ from obractrl.domain.cuantificacion.muro_plantilla import (
     requiere_version_nueva,
     validar_contra_matriz,
     validar_que_edita,
+    validar_que_fija_la_clave,
     validar_que_valida,
 )
 from obractrl.domain.cuantificacion.muro_tabique import ELEMENTOS_DE_TABIQUE
@@ -120,6 +121,7 @@ class GestionarPlantillasDeMuro:
         uow: UnidadDeTrabajo,
         tomas: Any | None = None,
         mamposteria: Any | None = None,
+        catalogos: Any | None = None,
     ) -> None:
         self._plantillas = plantillas
         self._elementos = elementos
@@ -130,6 +132,8 @@ class GestionarPlantillasDeMuro:
         self._tomas = tomas
         # La mampostería del muro (F2): al elegir la plantilla se enlaza el concepto del material y el nivel, en medida Eje.
         self._mamposteria = mamposteria
+        # Los catálogos de unidad y de familia de artefacto (0207): la plantilla los referencia, no guarda texto libre.
+        self._catalogos = catalogos
 
     # --- Lectura -------------------------------------------------------------------------------------------------
 
@@ -151,12 +155,19 @@ class GestionarPlantillasDeMuro:
 
     # --- Alta y edición --------------------------------------------------------------------------------------------
 
-    async def _normalizar(self, entrada: Mapping[str, Any]) -> dict[str, Any]:
-        return await normalizar_entrada_de_plantilla(self._elementos, entrada)
+    async def _normalizar(self, entrada: Mapping[str, Any], autor_id: UUID | None = None) -> dict[str, Any]:
+        datos = await normalizar_entrada_de_plantilla(self._elementos, entrada)
+        if self._catalogos is not None:
+            # La unidad y la familia son filas de los catálogos de artefacto (por id si viene; si no, por su nombre): lo que no está se rechaza.
+            datos["unidad_id"] = await self._catalogos.resolver_unidad(unidad_id=entrada.get("unidad_id"), texto=datos["unidad"], autor_id=autor_id)
+            datos["familia_id"] = await self._catalogos.resolver_familia(familia_id=entrada.get("familia_id"), texto=datos["familia"], autor_id=autor_id)
+        return datos
 
     async def crear(self, entrada: Mapping[str, Any], *, autor_id: UUID, rol: str) -> dict[str, Any]:
         validar_que_edita(rol)
-        datos = await self._normalizar(entrada)
+        datos = await self._normalizar(entrada, autor_id)
+        if datos["clave"] is not None:
+            validar_que_fija_la_clave(rol)  # Control de obra asigna las claves definitivas; Costos y los demás proponen (`clave_propuesta`).
         nuevo = uuid.uuid4()
         async with self._uow:
             await self._plantillas.crear(plantilla_id=nuevo, raiz_id=nuevo, version=1, datos=datos, autor_id=autor_id, rol=rol)
@@ -172,14 +183,23 @@ class GestionarPlantillasDeMuro:
             raise ErrorDePlantillaDeMuro(
                 f"La versión {actual['version']} de «{actual['nombre']}» ya no es la vigente: edita la versión vigente."
             )
-        # Lo que la entrada no menciona del catálogo (clave, unidad, familia) se conserva: un cliente que no lo conoce no lo borra.
-        entrada = {**{c: actual.get(c) for c in ("clave", "unidad", "familia") if c not in entrada}, **entrada}
-        datos = await self._normalizar(entrada)
+        # Lo que la entrada no menciona del catálogo (clave, clave propuesta, unidad, familia) se conserva: un cliente que no lo conoce no lo borra.
+        heredado = {c: actual.get(c) for c in ("clave", "clave_propuesta") if c not in entrada}
+        if "unidad" not in entrada and "unidad_id" not in entrada:
+            heredado |= {"unidad": actual.get("unidad"), "unidad_id": actual.get("unidad_id")}
+        if "familia" not in entrada and "familia_id" not in entrada:
+            heredado |= {"familia": actual.get("familia"), "familia_id": actual.get("familia_id")}
+        entrada = {**heredado, **entrada}
+        datos = await self._normalizar(entrada, autor_id)
+        if datos["clave"] != (actual.get("clave") or None):
+            validar_que_fija_la_clave(rol)  # solo Control de obra fija o cambia la clave
         if not cambia_la_plantilla(actual, datos):
             if cambia_el_catalogo(actual, datos):
                 # La clave, la unidad y la familia son de catálogo: no cambian ninguna cantidad, así que no crean versión ni quitan la validación.
                 async with self._uow:
-                    await self._plantillas.fijar_catalogo(plantilla_id, clave=datos["clave"], unidad=datos["unidad"], familia=datos["familia"])
+                    await self._plantillas.fijar_catalogo(
+                        plantilla_id, clave=datos["clave"], clave_propuesta=datos["clave_propuesta"], unidad_id=datos["unidad_id"], familia_id=datos["familia_id"]
+                    )
                     await self._uow.commit()
                 return {**(await self.obtener(plantilla_id)), "version_nueva": False}
             return {**_ficha(actual), "version_nueva": False}

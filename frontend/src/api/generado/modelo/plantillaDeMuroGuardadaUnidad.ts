@@ -7,6 +7,6 @@
  */
 
 /**
- * La unidad en que se traza el artefacto (0206).
+ * La unidad en que se traza el artefacto: su clave en el catálogo de unidades de artefacto (0207).
  */
 export type PlantillaDeMuroGuardadaUnidad = string | null;

@@ -38,6 +38,8 @@ interface Props {
    * a la tabla: clave, descripción corta, unidad y cantidad.
    */
   readonly delElemento?: ReadonlySet<string>;
+  /** Reasignar el concepto de una partida «por reasignar» (solicitud rechazada): abre la guía con el catálogo. Sin él no hay botón. */
+  readonly onReasignar?: (partida: { readonly id: string; readonly clave: string; readonly unidad: string }) => void;
 }
 
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -80,6 +82,7 @@ export function ArbolPresupuesto({
   puedeEditarMatrices = false,
   memoriaId,
   delElemento,
+  onReasignar,
 }: Props) {
   // Todo abierto al empezar: el árbol de una obra cabe y lo que se busca no debe esconderse.
   // Si el árbol tiene `memoriaId` (la obra), el desglose queda como se dejó al cambiar de menú y volver.
@@ -275,17 +278,36 @@ export function ArbolPresupuesto({
                                         : `Base ${fmtNum(hoja.base)}`
                                     }
                                   >
-                                    {hoja.solicitud && (
-                                      <span
-                                        className={hoja.solicitud === 'rechazada' ? 'badge badge--warn' : 'badge badge--outline'}
-                                        title={
-                                          hoja.solicitud === 'rechazada'
-                                            ? 'Control de obra rechazó el concepto: la medición queda ligada a la solicitud rechazada.'
-                                            : 'Concepto en solicitud: se mide con la clave provisional hasta que Control de obra lo autorice.'
-                                        }
-                                      >
-                                        {hoja.solicitud === 'rechazada' ? 'Rechazado' : 'Solicitud'}
-                                      </span>
+                                    {hoja.porReasignar ? (
+                                      <>
+                                        <span
+                                          className="badge badge--warn"
+                                          data-testid="por-reasignar"
+                                          title="Control de obra rechazó la solicitud de concepto: ponle el concepto correcto del catálogo. Lo medido se conserva."
+                                        >
+                                          Por reasignar
+                                        </span>
+                                        {onReasignar && (
+                                          <button
+                                            type="button"
+                                            className="btn btn--ghost btn--sm"
+                                            aria-label={`Reasignar el concepto de ${hoja.clave}`}
+                                            onClick={() => onReasignar({ id: hoja.id, clave: hoja.clave, unidad: hoja.unidad })}
+                                          >
+                                            Reasignar
+                                          </button>
+                                        )}
+                                      </>
+                                    ) : (
+                                      hoja.solicitud &&
+                                      hoja.solicitud !== 'rechazada' && (
+                                        <span
+                                          className="badge badge--outline"
+                                          title="Concepto en solicitud: se mide con la clave provisional hasta que Control de obra lo autorice."
+                                        >
+                                          Solicitud
+                                        </span>
+                                      )
                                     )}
                                     {hoja.porRevisar > 0 && (
                                       <span className="badge badge--warn" title={`${hoja.porRevisar} por revisar`}>

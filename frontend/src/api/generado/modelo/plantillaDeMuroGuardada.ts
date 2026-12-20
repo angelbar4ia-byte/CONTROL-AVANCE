@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlantillaDeMuroGuardadaClave } from "./plantillaDeMuroGuardadaClave";
+import type { PlantillaDeMuroGuardadaClavePropuesta } from "./plantillaDeMuroGuardadaClavePropuesta";
 import type { PlantillaDeMuroGuardadaUnidad } from "./plantillaDeMuroGuardadaUnidad";
+import type { PlantillaDeMuroGuardadaUnidadId } from "./plantillaDeMuroGuardadaUnidadId";
 import type { PlantillaDeMuroGuardadaFamilia } from "./plantillaDeMuroGuardadaFamilia";
+import type { PlantillaDeMuroGuardadaFamiliaId } from "./plantillaDeMuroGuardadaFamiliaId";
 import type { PlantillaDeMuroGuardadaTipo } from "./plantillaDeMuroGuardadaTipo";
 import type { PlantillaDeMuroGuardadaUbicacion } from "./plantillaDeMuroGuardadaUbicacion";
 import type { PlantillaDeMuroGuardadaAlturaM } from "./plantillaDeMuroGuardadaAlturaM";
@@ -26,12 +29,18 @@ import type { PlantillaDeMuroGuardadaValidadaEn } from "./plantillaDeMuroGuardad
 export interface PlantillaDeMuroGuardada {
   /** La versión de la plantilla; los trazos apuntan a esta fila. */
   id: string;
-  /** La clave del artefacto en el catálogo; `null` = aún sin clave (0206). */
+  /** La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra. */
   clave?: PlantillaDeMuroGuardadaClave;
-  /** La unidad en que se traza el artefacto (0206). */
+  /** La clave que propuso quien no es Control de obra (0207); `null` si no hay o ya se fijó la definitiva. */
+  clave_propuesta?: PlantillaDeMuroGuardadaClavePropuesta;
+  /** La unidad en que se traza el artefacto: su clave en el catálogo de unidades de artefacto (0207). */
   unidad?: PlantillaDeMuroGuardadaUnidad;
-  /** La familia del catálogo de artefactos (0206). */
+  /** La fila de esa unidad en el catálogo de unidades de artefacto. */
+  unidad_id?: PlantillaDeMuroGuardadaUnidadId;
+  /** La familia del artefacto: su nombre en el catálogo de familias de artefacto (0207). */
   familia?: PlantillaDeMuroGuardadaFamilia;
+  /** La fila de esa familia en el catálogo de familias de artefacto. */
+  familia_id?: PlantillaDeMuroGuardadaFamiliaId;
   /** La misma para todas las versiones de la plantilla. */
   raiz_id: string;
   version: number;

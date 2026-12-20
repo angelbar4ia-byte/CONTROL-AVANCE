@@ -7,6 +7,6 @@
  */
 
 /**
- * La familia del catálogo (Muros). Sin mencionarla, la de un muro.
+ * El nombre de una familia del catálogo de familias de artefacto (Muros); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/familias`. Sin mencionarla ni `familia_id`, la de un muro.
  */
 export type PlantillaDeMuroPeticionFamilia = string | null;

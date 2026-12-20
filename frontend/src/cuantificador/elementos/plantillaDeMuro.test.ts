@@ -78,6 +78,13 @@ describe('el catálogo de artefactos en el borrador (P3)', () => {
     expect(soloCambiaElCatalogo({ ...b, clave: 'MUR-00010', altura: '2.8' }, guardada)).toBe(false); // la receta también cambió
     expect(soloCambiaElCatalogo(b, null)).toBe(false);
   });
+  it('una clave propuesta viaja solo mientras no hay clave definitiva', () => {
+    const b = { ...borradorVacio(), nombre: 'Muro', clavePropuesta: 'PROP-1' };
+    const r = peticionDe(b);
+    expect('peticion' in r && r.peticion.clave_propuesta).toBe('PROP-1');
+    const r2 = peticionDe({ ...b, clave: 'MUR-1' });
+    expect('peticion' in r2 && r2.peticion.clave_propuesta).toBeFalsy();
+  });
   it('una clave con espacios no se puede guardar', () => {
     expect(peticionDe({ ...borradorVacio(), nombre: 'Muro', clave: 'MURO 01' })).toEqual({ motivo: 'La clave del artefacto no lleva espacios (MURO-CONF-01).' });
   });

@@ -7,6 +7,6 @@
  */
 
 /**
- * La clave del artefacto en el catálogo; `null` = aún sin clave (0206).
+ * La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra.
  */
 export type PlantillaDeMuroClave = string | null;

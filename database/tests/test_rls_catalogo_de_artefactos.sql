@@ -2,12 +2,14 @@
 -- ObraCtrl · Catálogo de artefactos: clave, unidad y familia de la plantilla de muro (migración 0206, Presupuesto guía P3)
 --
 -- Lo que se prueba:
---   1. Costos y Control de obra dan de alta un artefacto con clave, unidad y familia; Control de obra cambia la clave.
+--   1. Costos da de alta un artefacto con unidad y familia del catálogo (0207) y su clave PROPUESTA; Control de obra fija la clave definitiva.
 --   2. La clave es única por organización (sin distinguir mayúsculas) entre las versiones VIGENTES: la versión vieja de una plantilla conserva la suya
 --      y la nueva puede llevar la misma; otra organización puede usar la misma clave.
 --   3. Otra organización no ve las claves de la primera ni las cambia.
---   4. La clave no lleva espacios ni pasa de 40 caracteres; la unidad y la familia no quedan vacías.
+--   4. La clave no lleva espacios ni pasa de 40 caracteres; la unidad y la familia son filas del catálogo.
 --   5. Una plantilla sin clave es válida (las que ya existían) y varias sin clave no chocan entre sí.
+-- (Actualizada en la 0207: la unidad y la familia ya no son texto libre; la clave solo la fija Control de obra. Eso se prueba aparte en
+-- test_rls_decisiones_del_catalogo.sql.)
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_catalogo_de_artefactos.sql
 -- ============================================================
 
@@ -22,7 +24,7 @@ insert into organizacion (id, nombre, slug) values
 insert into usuario (id, org_id, nombre, email, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Cos', 'ca-cos@alfa.mx', 'costos'),
   ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Ctl', 'ca-ctl@alfa.mx', 'control_obra'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Cos B', 'ca-cos@beta.mx', 'costos');
+  ('bbbbbbbb-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Ctl B', 'ca-cos@beta.mx', 'control_obra');
 
 create or replace function pg_temp.como(p_org uuid, p_usuario uuid, p_rol text)
 returns void language plpgsql as $$
@@ -42,15 +44,23 @@ begin
 end;
 $$;
 
+insert into artefacto_unidad (id, org_id, clave, nombre) values
+  ('d1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'm²', 'Metro cuadrado'),
+  ('d2000000-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'm²', 'Metro cuadrado');
+insert into artefacto_familia (id, org_id, nombre) values
+  ('d1000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'Muros'),
+  ('d2000000-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Muros');
+
 set local role obractrl_api;
 
--- 1 · Costos da de alta un artefacto con su clave, unidad y familia; Control de obra cambia la clave
+-- 1 · Costos da de alta un artefacto con su clave PROPUESTA, unidad y familia; Control de obra fija la clave definitiva
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos');
-insert into muro_plantilla (id, org_id, raiz_id, nombre, tipo, material, ubicacion, propuso_id, propuso_rol, clave, unidad, familia) values
+insert into muro_plantilla (id, org_id, raiz_id, nombre, tipo, material, ubicacion, propuso_id, propuso_rol, clave_propuesta, unidad_id, familia_id) values
   ('c1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001',
-   'Muro confinado tipo I', 'confinado', 'tabique_rojo', 'interior', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos', 'MURO-CONF-01', 'm²', 'Muros');
-select pg_temp.esperar('Costos da de alta un artefacto con clave, unidad y familia', count(*), 1)
-  from muro_plantilla where clave = 'MURO-CONF-01' and unidad = 'm²' and familia = 'Muros';
+   'Muro confinado tipo I', 'confinado', 'tabique_rojo', 'interior', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos', 'MURO-CONF-01',
+   'd1000000-0000-0000-0000-000000000001', 'd1000000-0000-0000-0000-000000000002');
+select pg_temp.esperar('Costos da de alta un artefacto con clave propuesta, unidad y familia', count(*), 1)
+  from muro_plantilla where clave is null and clave_propuesta = 'MURO-CONF-01' and unidad_id is not null and familia_id is not null;
 
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000003', 'control_obra');
 update muro_plantilla set clave = 'MUR-00010' where id = 'c1000000-0000-0000-0000-000000000001';
@@ -68,18 +78,21 @@ end $$;
 
 -- La versión 1 se retira y nace la 2 con la misma clave: no choca.
 update muro_plantilla set vigente = false where id = 'c1000000-0000-0000-0000-000000000001';
-insert into muro_plantilla (id, org_id, raiz_id, version, nombre, tipo, material, ubicacion, clave, unidad, familia) values
+insert into muro_plantilla (id, org_id, raiz_id, version, nombre, tipo, material, ubicacion, clave, unidad_id, familia_id) values
   ('c1000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 2,
-   'Muro confinado tipo I', 'confinado', 'tabique_rojo', 'interior', 'MUR-00010', 'm²', 'Muros');
+   'Muro confinado tipo I', 'confinado', 'tabique_rojo', 'interior', 'MUR-00010',
+   'd1000000-0000-0000-0000-000000000001', 'd1000000-0000-0000-0000-000000000002');
 select pg_temp.esperar('la versión nueva conserva la clave de la anterior', count(*), 2) from muro_plantilla where clave = 'MUR-00010';
 select pg_temp.esperar('solo una versión vigente lleva la clave', count(*), 1) from muro_plantilla where clave = 'MUR-00010' and vigente;
 
 -- 3 · Beta no ve las claves de Alfa, no las cambia y puede usar la misma
-select pg_temp.como('22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-000000000001', 'costos');
+select pg_temp.como('22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-000000000001', 'control_obra');
 select pg_temp.esperar('Beta no ve las claves de Alfa', count(*), 0) from muro_plantilla where clave is not null;
 update muro_plantilla set clave = 'X-1';
-insert into muro_plantilla (org_id, raiz_id, nombre, tipo, material, ubicacion, clave, unidad, familia) values
-  ('22222222-2222-2222-2222-222222222222', gen_random_uuid(), 'Muro de Beta', 'tabique', 'tabique_rojo', 'interior', 'MUR-00010', 'm²', 'Muros');
+select pg_temp.como('22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-000000000001', 'control_obra');
+insert into muro_plantilla (org_id, raiz_id, nombre, tipo, material, ubicacion, clave, unidad_id, familia_id) values
+  ('22222222-2222-2222-2222-222222222222', gen_random_uuid(), 'Muro de Beta', 'tabique', 'tabique_rojo', 'interior', 'MUR-00010',
+   'd2000000-0000-0000-0000-000000000001', 'd2000000-0000-0000-0000-000000000002');
 select pg_temp.esperar('Beta puede usar la misma clave en su organización', count(*), 1) from muro_plantilla where clave = 'MUR-00010';
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000003', 'control_obra');
 select pg_temp.esperar('Beta no cambió las claves de Alfa', count(*), 2) from muro_plantilla where clave = 'MUR-00010';
@@ -103,19 +116,17 @@ exception when check_violation then
 end $$;
 do $$
 begin
-  insert into muro_plantilla (org_id, raiz_id, nombre, tipo, material, ubicacion, unidad) values
-    ('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 'Sin unidad', 'tabique', 'tabique_rojo', 'interior', '  ');
-  raise exception 'FALLA [una unidad vacía]';
+  insert into artefacto_unidad (org_id, clave, nombre) values ('11111111-1111-1111-1111-111111111111', '  ', 'x');
+  raise exception 'FALLA [una unidad vacía en el catálogo]';
 exception when check_violation then
-  raise notice 'OK  [la unidad no queda vacía]';
+  raise notice 'OK  [la unidad del catálogo no queda vacía]';
 end $$;
 do $$
 begin
-  insert into muro_plantilla (org_id, raiz_id, nombre, tipo, material, ubicacion, familia) values
-    ('11111111-1111-1111-1111-111111111111', gen_random_uuid(), 'Sin familia', 'tabique', 'tabique_rojo', 'interior', '');
-  raise exception 'FALLA [una familia vacía]';
+  insert into artefacto_familia (org_id, nombre) values ('11111111-1111-1111-1111-111111111111', '');
+  raise exception 'FALLA [una familia vacía en el catálogo]';
 exception when check_violation then
-  raise notice 'OK  [la familia no queda vacía]';
+  raise notice 'OK  [la familia del catálogo no queda vacía]';
 end $$;
 
 -- 5 · Sin clave es válido y varias sin clave no chocan
