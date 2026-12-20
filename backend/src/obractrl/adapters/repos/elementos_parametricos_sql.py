@@ -314,18 +314,57 @@ class RepositorioElementosParametricosSQL:
             return None
         return {"ST_Point": "punto", "ST_LineString": "linea", "ST_Polygon": "area"}.get(str(fila))
 
-    async def poner_en_trazo(self, trazo_id: UUID, elemento_id: UUID | None, lados: int | None) -> None:
+    async def poner_en_trazo(
+        self,
+        trazo_id: UUID,
+        elemento_id: UUID | None,
+        lados: int | None,
+        *,
+        actividad_guia_id: UUID | None = None,
+        concepto_guia_id: UUID | None = None,
+    ) -> None:
+        """Marca el trazo con el elemento y, en la manera 3 (0205), con la partida y el concepto con que se eligió trazarlo. Quitar el elemento quita la guía."""
         await self._sesion.execute(
             text(
-                "update trazo set elemento_parametrico_id = cast(:e as uuid), lados_cimbra = :l where id = :id"
+                "update trazo set elemento_parametrico_id = cast(:e as uuid), lados_cimbra = :l, "
+                "actividad_guia_id = cast(:a as uuid), concepto_guia_id = cast(:c as uuid) where id = :id"
             ),
-            {"id": str(trazo_id), "e": str(elemento_id) if elemento_id else None, "l": lados},
+            {
+                "id": str(trazo_id), "e": str(elemento_id) if elemento_id else None, "l": lados,
+                "a": str(actividad_guia_id) if elemento_id and actividad_guia_id else None,
+                "c": str(concepto_guia_id) if elemento_id and concepto_guia_id else None,
+            },
+        )
+
+    async def concepto_es_del_elemento(self, elemento_id: UUID, concepto_id: UUID) -> bool:
+        """Si el concepto toma una parte de este elemento (en cualquiera de sus contextos)."""
+        return bool(
+            (
+                await self._sesion.execute(
+                    text("select exists (select 1 from elemento_concepto where elemento_id = :e and concepto_id = :c)"),
+                    {"e": str(elemento_id), "c": str(concepto_id)},
+                )
+            ).scalar_one()
+        )
+
+    async def actividad_de_la_obra_del_trazo(self, trazo_id: UUID, actividad_id: UUID) -> bool:
+        """Si la partida es de la misma obra que el plano del trazo (no se guía con la partida de otra obra)."""
+        return bool(
+            (
+                await self._sesion.execute(
+                    text(
+                        "select exists (select 1 from trazo t join plano p on p.id = t.plano_id "
+                        "join actividad a on a.obra_id = p.obra_id where t.id = :t and a.id = :a)"
+                    ),
+                    {"t": str(trazo_id), "a": str(actividad_id)},
+                )
+            ).scalar_one()
         )
 
     async def trazo_de(self, trazo_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
-                text("select id, elemento_parametrico_id, lados_cimbra, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id from trazo where id = :id"),
+                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id from trazo where id = :id"),
                 {"id": str(trazo_id)},
             )
         ).mappings().first()
@@ -337,7 +376,7 @@ class RepositorioElementosParametricosSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select t.id, t.elemento_parametrico_id, t.lados_cimbra,
+                    select t.id, t.elemento_parametrico_id, t.lados_cimbra, t.actividad_guia_id, t.concepto_guia_id,
                            case ep.tipo
                              when 'lineal' then ST_Length(app.geometria_efectiva(t.id, t.geometria))
                                                 * coalesce(p.escala_m_por_unidad, 1)
@@ -373,9 +412,10 @@ class RepositorioElementosParametricosSQL:
                                                 * power(coalesce(p.escala_m_por_unidad, 1), 2)
                              else 1
                            end as cantidad,
-                           coalesce(t.muro_nivel_id, nh.nivel_id, x.nivel_id) as nivel_id, t.espacio_id
+                           coalesce(t.muro_nivel_id, ag.nivel_id, nh.nivel_id, x.nivel_id) as nivel_id, t.espacio_id
                       from trazo t
                       join plano p on p.id = t.plano_id
+                      left join actividad ag on ag.id = t.actividad_guia_id
                       left join nivel_de_obra nh on nh.id = p.nivel_de_obra_id
                       join elemento_parametrico ep on ep.id = t.elemento_parametrico_id
                       left join lateral (

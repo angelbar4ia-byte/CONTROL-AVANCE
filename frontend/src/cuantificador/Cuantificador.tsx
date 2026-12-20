@@ -246,9 +246,11 @@ import { VanosDelTrazo } from './VanosDelTrazo';
 import { VanoElegido } from './VanoElegido';
 import {
   getListarElementosParametricosApiV1ElementosParametricosGetQueryKey,
+  useConceptosDelElementoApiV1ElementosParametricosElementoIdConceptosGet,
   useListarElementosParametricosApiV1ElementosParametricosGet,
   usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
   useSincronizarTomasApiV1ObrasObraIdTomasSincronizarPost,
+  useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet,
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut, useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
 import { useListarNivelesApiV1NivelesGet } from '@/api/generado/catalogos/catalogos';
@@ -258,6 +260,12 @@ import { filasDeNiveles, hojaDelNivel } from './niveles';
 import { PaletaFlotante } from './PaletaFlotante';
 import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 import { PieDeConstruir } from './PieDeConstruir';
+import {
+  avisoDeTrazoPorElemento,
+  estadoDelTrazoPorElemento,
+  idsDeConceptosDelElemento,
+} from './elementos/porElemento';
+import { versionVigente } from './VersionesDelConcepto';
 import { esLineaPorConstruir, indicacionDeLinea, LINEAS_DE_CONSTRUIR, useAgregarLineaConstruida, type LineaPorConstruir } from './LineasDeConstruir';
 import { nombreDelObjeto, ResumenDelObjeto } from './ResumenDelObjeto';
 import { HERRAMIENTAS, herramientasDelNivel, type TipoDeNivel } from './paletas';
@@ -1932,6 +1940,27 @@ export function EspacioDeTrazo({
     );
   }
 
+  /**
+   * Manera 3 «por elemento» (Presupuesto como catálogo guía, P2): se elige el elemento en la pestaña Elementos, se pasa a Presupuesto y se elige el concepto (o, con
+   * doble clic, la matriz a medir); lo que se trace queda ligado al elemento, a la partida y al concepto. Esc (o «Soltar» en el rótulo) termina.
+   */
+  function trazarPorElemento(e: { id: string; clave: string; nombre: string; tipo: string }) {
+    if (elementoPorColocar?.porElemento && elementoPorColocar.id === e.id) {
+      setElementoPorColocar(null);
+      setAviso(`Dejó de trazar con ${e.clave}.`);
+      return;
+    }
+    const herramientaDelElemento = ({ castillo: 'punto', zapata: 'punto', lineal: 'linea', losa: 'rectangulo' } as const)[e.tipo as 'castillo'];
+    if (esLineaPorConstruir(zonaPorColocar)) setZonaPorColocar(null);
+    setElementoPorColocar({ id: e.id, clave: e.clave, nombre: e.nombre, tipo: e.tipo, porElemento: true });
+    // Hay que elegir el concepto de nuevo: el de un elemento anterior casi nunca sirve para este.
+    setConceptoActivo(null);
+    setMatrizActiva(null);
+    cambiarHerramienta(herramientaDelElemento);
+    setPestana('presupuesto');
+    setAviso(`Trazar ${e.clave}: elige en Presupuesto el concepto que mide (los de la raya verde son los suyos) y traza en el plano. Esc termina.`);
+  }
+
   /** El clic que sigue a «Mover…»: el vano elegido se pega al punto más cercano de su muro. */
   function soltarVanoEn(p: Punto) {
     setMoviendoVano(false);
@@ -2356,17 +2385,30 @@ export function EspacioDeTrazo({
         limpiarDibujo();
         return;
       }
+      // Manera 3: sin un concepto del elemento elegido en Presupuesto no se traza (y no se guarda un trazo suelto).
+      const guiaPorElemento = elementoPorColocar.porElemento ? (estadoPorElemento ?? { tipo: 'sin_concepto' as const }) : null;
+      const avisoPorElemento = guiaPorElemento ? avisoDeTrazoPorElemento(elementoPorColocar, guiaPorElemento) : null;
+      if (avisoPorElemento) {
+        setAviso(avisoPorElemento);
+        limpiarDibujo();
+        return;
+      }
       const planoId = plano.id;
       const cuerpo = trazoPeticion({ ...base, enlaces: [] });
       const elemento = elementoPorColocar;
+      const guia = guiaPorElemento?.tipo === 'listo' ? { concepto_id: guiaPorElemento.conceptoId, actividad_id: guiaPorElemento.actividadId } : {};
       registrarTrazo.mutateAsync({ planoId, data: cuerpo }).then(
         async (r) => {
           alGuardar(r, { planoId, data: cuerpo });
           try {
-            await ponerElemento.mutateAsync({ trazoId: r.trazo_id, data: { elemento_id: elemento.id, lados_cimbra: null } });
+            await ponerElemento.mutateAsync({ trazoId: r.trazo_id, data: { elemento_id: elemento.id, lados_cimbra: null, ...guia } });
             void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('elementos-parametricos') });
             invalidarTrazos();
-            setAviso(`${elemento.clave} colocado: el plano suma su receta. Sigue trazando; Esc termina.`);
+            setAviso(
+              guiaPorElemento?.tipo === 'listo'
+                ? `${elemento.clave} colocado para el concepto ${guiaPorElemento.clave}: el plano suma su receta. Sigue trazando; Esc termina.`
+                : `${elemento.clave} colocado: el plano suma su receta. Sigue trazando; Esc termina.`,
+            );
           } catch (err) {
             setAviso(`Trazo guardado, pero no se pudo marcar como ${elemento.clave}: ${err instanceof Error ? err.message : 'error'}`);
           }
@@ -2692,6 +2734,26 @@ export function EspacioDeTrazo({
     }
   }
   /** El tipo de medición que pide el concepto en foco (por su unidad) y el bloque de herramientas que le toca. */
+  // Manera 3 «por elemento»: los conceptos que toman del elemento elegido, si lo que se eligió en Presupuesto sirve y la versión vigente de ese concepto.
+  const porElemento = elementoPorColocar?.porElemento ? elementoPorColocar : null;
+  const conceptosDelElementoPorTrazar = useConceptosDelElementoApiV1ElementosParametricosElementoIdConceptosGet(porElemento?.id ?? '', {
+    query: { enabled: porElemento !== null },
+  });
+  const conceptosDelElemento = useMemo(() => conceptosDelElementoPorTrazar.data ?? [], [conceptosDelElementoPorTrazar.data]);
+  const delElemento = useMemo(() => (porElemento ? idsDeConceptosDelElemento(conceptosDelElemento) : undefined), [porElemento, conceptosDelElemento]);
+  const estadoPorElemento = porElemento
+    ? estadoDelTrazoPorElemento(
+        conceptosDelElemento,
+        conceptoEnFoco && actividadDeFoco
+          ? { actividadId: conceptoEnFoco, conceptoId: actividadDeFoco.concepto_id ?? null, matrizId: matrizActiva?.id ?? null }
+          : null,
+        matrizActiva?.clave ?? actividadDeFoco?.concepto_clave ?? null,
+      )
+    : null;
+  const versionesDelConceptoPorTrazar = useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet(
+    estadoPorElemento?.tipo === 'listo' ? estadoPorElemento.conceptoId : '',
+    { query: { enabled: estadoPorElemento?.tipo === 'listo' } },
+  );
   const tipoDelConcepto = tipoDeMedicion(matrizActiva ? matrizActiva.unidad : actividadDeFoco?.unidad);
   const unidadEnFoco = matrizActiva ? matrizActiva.unidad : actividadDeFoco?.unidad;
   // Con una medición activa manda su tipo; si no, el del concepto que se mide.
@@ -3503,9 +3565,11 @@ export function EspacioDeTrazo({
                 puedePonerPeso={puedePonerPeso}
                 elementos={listaDeElementos}
                 onRecargarElementos={() => void elementosConsulta.refetch()}
-                elementoPorColocarId={elementoPorColocar?.id ?? null}
+                elementoPorColocarId={elementoPorColocar && !elementoPorColocar.porElemento ? elementoPorColocar.id : null}
                 elementoAVer={elementoAVer}
                 onColocarElemento={colocarElemento}
+                onTrazarPorElemento={trazarPorElemento}
+                porElementoId={porElemento?.id ?? null}
                 setAviso={setAviso}
               />
             );
@@ -3594,6 +3658,13 @@ export function EspacioDeTrazo({
                 setMatrizActiva={setMatrizActiva}
                 puedeSolicitarConcepto={puedeSolicitarConcepto}
                 onElegirConcepto={setElegirConcepto}
+                elementoATrazar={porElemento}
+                delElemento={delElemento}
+                estadoPorElemento={estadoPorElemento}
+                onSoltarElemento={() => {
+                  setElementoPorColocar(null);
+                  setAviso(`Dejó de trazar por elemento.`);
+                }}
               />
             );
         }
@@ -3640,6 +3711,20 @@ export function EspacioDeTrazo({
       lineaPorConstruir={esLineaPorConstruir(zonaPorColocar) ? zonaPorColocar : null}
       onConstruirLinea={construirLinea}
       onError={setAviso}
+      elementoDeTrazo={
+        porElemento && estadoPorElemento
+          ? {
+              elemento: porElemento,
+              estado: estadoPorElemento,
+              version: versionVigente(versionesDelConceptoPorTrazar.data ?? []),
+              onAbrir: () => setPestana('presupuesto'),
+              onSoltar: () => {
+                setElementoPorColocar(null);
+                setAviso(`Dejó de trazar con ${porElemento.clave}.`);
+              },
+            }
+          : undefined
+      }
       artefactoDeTrazo={
         herramienta === 'muro' || (herramienta === 'linea' && grosorM !== null)
           ? {

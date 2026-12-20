@@ -16,6 +16,8 @@ import {
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { queryClient } from '@/app/queryClient';
 
+import { VersionesDelConcepto } from './VersionesDelConcepto';
+
 const MATERIALES = [
   ['concreto', 'Concreto'],
   ['acero', 'Acero'],
@@ -28,6 +30,8 @@ type Material = (typeof MATERIALES)[number][0];
 
 interface Props {
   readonly elementoId: string;
+  /** Los parámetros del elemento: cada cambio crea una versión de sus conceptos. */
+  readonly parametros?: unknown;
   readonly clave: string;
   /** Las unidades en que se puede contar un concepto de este tipo de elemento. */
   readonly unidades: readonly ('pza' | 'ml' | 'm²')[];
@@ -38,7 +42,7 @@ interface Props {
 
 const num = (n: number) => (Math.abs(n) >= 100 ? n.toFixed(1) : Math.abs(n) >= 1 ? n.toFixed(2) : n.toFixed(3));
 
-export function ConceptosDelElemento({ elementoId, clave, unidades, puedeDefinir, onCambio, onError }: Props) {
+export function ConceptosDelElemento({ elementoId, parametros, clave, unidades, puedeDefinir, onCambio, onError }: Props) {
   const lista = useConceptosDelElementoApiV1ElementosParametricosElementoIdConceptosGet(elementoId);
   const catalogo = useListarConceptosApiV1ConceptosGet(undefined, { query: { enabled: puedeDefinir, staleTime: 60_000 } });
   const tomar = useTomarDelElementoApiV1ElementosParametricosElementoIdConceptosConceptoIdPut<ErrorApi>();
@@ -72,6 +76,7 @@ export function ConceptosDelElemento({ elementoId, clave, unidades, puedeDefinir
         <div key={c.concepto_id} data-toma={c.clave} style={{ display: 'grid', gap: 2 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <span className="mono text-xs">{c.clave}</span>
+            <VersionesDelConcepto conceptoId={c.concepto_id} clave={c.clave} huella={JSON.stringify(parametros ?? null)} />
             <span className="text-xs">{c.descripcion}</span>
             <select
               aria-label={`Unidad de ${c.clave}`}

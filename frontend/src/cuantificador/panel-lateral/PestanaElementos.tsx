@@ -22,6 +22,8 @@ interface Props {
   readonly elementoPorColocarId: string | null;
   readonly elementoAVer: string | null;
   readonly onColocarElemento: NonNullable<ComponentProps<typeof PanelDeParametricos>['onColocar']>;
+  readonly onTrazarPorElemento: NonNullable<ComponentProps<typeof PanelDeParametricos>['onTrazarPorElemento']>;
+  readonly porElementoId: string | null;
   readonly setAviso: (mensaje: string) => void;
 }
 
@@ -36,6 +38,8 @@ export function PestanaElementos({
   elementoPorColocarId,
   elementoAVer,
   onColocarElemento,
+  onTrazarPorElemento,
+  porElementoId,
   setAviso,
 }: Props) {
   return (
@@ -60,6 +64,8 @@ export function PestanaElementos({
         onError={(m) => setAviso(m)}
         onColocar={onColocarElemento}
         colocandoId={elementoPorColocarId}
+        onTrazarPorElemento={onTrazarPorElemento}
+        porElementoId={porElementoId}
         abrirId={elementoAVer}
       />
     </>

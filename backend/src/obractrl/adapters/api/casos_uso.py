@@ -153,6 +153,9 @@ from obractrl.adapters.repos.tipos_de_espacio_sql import RepositorioTiposDeEspac
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
 from obractrl.adapters.repos.usuarios_sql import RepositorioUsuariosSQL
+from obractrl.adapters.repos.version_concepto_sql import (
+    RepositorioVersionesConceptoSQL,
+)
 from obractrl.adapters.repos.versiones_de_elemento_sql import (
     RepositorioVersionesDeElementoSQL,
 )
@@ -1257,6 +1260,7 @@ def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElem
         elementos=elementos,
         insumos=RepositorioInsumosDeElementoSQL(sesion),
         versiones=RepositorioVersionesDeElementoSQL(sesion),
+        versiones_de_concepto=RepositorioVersionesConceptoSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         sincronizador=_sincronizador_de_tomas(sesion, elementos),
     )
@@ -1770,7 +1774,8 @@ def obtener_autorizar_elementos(sesion: SesionRLS) -> AutorizarElementos:
         insumos=insumos,
         uow=UnidadDeTrabajoSQL(sesion),
         elementos_uc=GestionarElementosParametricos(
-            elementos=elementos, insumos=insumos, versiones=versiones, uow=UnidadDeTrabajoSQL(sesion), sincronizador=sincronizador
+            elementos=elementos, insumos=insumos, versiones=versiones, uow=UnidadDeTrabajoSQL(sesion), sincronizador=sincronizador,
+            versiones_de_concepto=RepositorioVersionesConceptoSQL(sesion),
         ),
         apu_uc=obtener_actualizar_apu_desde_elemento(sesion),
         sincronizador=sincronizador,

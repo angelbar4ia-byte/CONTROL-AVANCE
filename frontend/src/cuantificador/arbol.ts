@@ -11,6 +11,8 @@ import type { ActividadRespuesta, NodoCuantificadoRespuesta } from '@/api/genera
 
 export interface HojaDelArbol {
   readonly id: string;
+  /** El concepto del catálogo de la partida (`null` mientras se mide con la clave provisional de una solicitud). */
+  readonly conceptoId: string | null;
   readonly etiqueta: string;
   /** Clave y descripción corta, para mostrar en una fila; la completa va en `etiqueta` (búsqueda y ayuda). */
   readonly corta: string;
@@ -85,6 +87,7 @@ export function arbolDeCuantificacion(
     const nodo = medidoPorActividad.get(a.id);
     etapa.hojas.push({
       id: a.id,
+      conceptoId: a.concepto_id ?? null,
       etiqueta: [a.concepto_clave, a.descripcion].filter(Boolean).join(' · ') || 'Actividad',
       // El nombre breve del catálogo (columna «Descripción corta»); sin él, la descripción completa recortada.
       corta:

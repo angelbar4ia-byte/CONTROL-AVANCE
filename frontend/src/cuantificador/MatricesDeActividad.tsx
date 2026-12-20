@@ -33,6 +33,8 @@ interface Props {
   readonly onActivar?: (matriz: { id: string; clave: string; unidad: string | null }) => void;
   /** Control de obra y Costos pueden agregar y quitar matrices: es composición del catálogo. */
   readonly puedeEditar?: boolean;
+  /** Manera 3 (por elemento): los conceptos que toman del elemento elegido; sus matrices se marcan en la tabla. */
+  readonly delElemento?: ReadonlySet<string>;
 }
 
 /** Lo que el nodo necesita para editar la composición de su concepto. */
@@ -53,6 +55,7 @@ function Nodo({
   cuentaId,
   onCuenta,
   enCurso = false,
+  delElemento,
 }: {
   readonly nodo: NodoDeMatriz;
   readonly cerradas: ReadonlySet<string>;
@@ -67,6 +70,7 @@ function Nodo({
   readonly onCuenta?: (matrizId: string | null) => void;
   /** Mientras una petición de «Que cuente» está en curso el botón espera: un clic con el estado viejo la desharía. */
   readonly enCurso?: boolean;
+  readonly delElemento?: ReadonlySet<string>;
 }) {
   const conHijos = nodo.hijos.length > 0;
   const abierto = !cerradas.has(nodo.llave);
@@ -74,7 +78,10 @@ function Nodo({
   const etiqueta = `${nodo.clave} · ${nodo.descripcion}`;
   return (
     <li role="treeitem" aria-level={nodo.nivel + 1} aria-label={etiqueta} aria-expanded={conHijos ? abierto : undefined} aria-selected={false}>
-      <div className={['arbol__fila arbol__fila--matriz', nodo.conceptoId === matrizActivaId && 'is-foco'].filter(Boolean).join(' ')}>
+      <div
+        className={['arbol__fila arbol__fila--matriz', nodo.conceptoId === matrizActivaId && 'is-foco', delElemento?.has(nodo.conceptoId) && 'is-del-elemento'].filter(Boolean).join(' ')}
+        data-del-elemento={delElemento?.has(nodo.conceptoId) ? 'si' : undefined}
+      >
         {conHijos ? (
           <button
             type="button"
@@ -170,7 +177,7 @@ function Nodo({
       {conHijos && abierto && (
         <ul role="group" className="arbol__hijos">
           {nodo.hijos.map((h) => (
-            <Nodo key={h.llave} nodo={h} cerradas={cerradas} alternar={alternar} matrizActivaId={matrizActivaId} onActivar={onActivar} padreId={nodo.conceptoId} edicion={edicion} cuentaId={cuentaId} onCuenta={onCuenta} enCurso={enCurso} />
+            <Nodo key={h.llave} nodo={h} cerradas={cerradas} alternar={alternar} matrizActivaId={matrizActivaId} onActivar={onActivar} padreId={nodo.conceptoId} edicion={edicion} cuentaId={cuentaId} onCuenta={onCuenta} enCurso={enCurso} delElemento={delElemento} />
           ))}
         </ul>
       )}
@@ -178,7 +185,7 @@ function Nodo({
   );
 }
 
-export function MatricesDeActividad({ actividadId, matrizActivaId, onActivar, puedeEditar = false }: Props) {
+export function MatricesDeActividad({ actividadId, matrizActivaId, onActivar, puedeEditar = false, delElemento }: Props) {
   const consulta = useMatricesDeLaActividadApiV1ActividadesActividadIdMatricesGet<
     MatricesDeActividadRespuesta,
     ErrorApi
@@ -275,7 +282,7 @@ export function MatricesDeActividad({ actividadId, matrizActivaId, onActivar, pu
       </div>
       <ul role="tree" className="arbol__hijos arbol__matrices-arbol" aria-label={`Árbol de matrices de ${datos.concepto_clave ?? 'la actividad'}`}>
         {nodos.map((n) => (
-          <Nodo key={n.llave} nodo={n} cerradas={cerradas} alternar={alternar} matrizActivaId={matrizActivaId} onActivar={onActivar} padreId={datos.concepto_id ?? null} edicion={edicion} cuentaId={datos.matriz_cuenta_id ?? null} onCuenta={alCuenta} enCurso={ponerCuenta.isPending} />
+          <Nodo key={n.llave} nodo={n} cerradas={cerradas} alternar={alternar} matrizActivaId={matrizActivaId} onActivar={onActivar} padreId={datos.concepto_id ?? null} edicion={edicion} cuentaId={datos.matriz_cuenta_id ?? null} onCuenta={alCuenta} enCurso={ponerCuenta.isPending} delElemento={delElemento} />
         ))}
       </ul>
       {edicion && datos.concepto_id && (

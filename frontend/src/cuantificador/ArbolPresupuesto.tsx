@@ -33,6 +33,11 @@ interface Props {
   readonly puedeEditarMatrices?: boolean;
   /** La obra: con ella el desglose (niveles y etapas cerrados, matrices abiertas) se recuerda al volver. */
   readonly memoriaId?: string;
+  /**
+   * Manera 3 (por elemento): los conceptos que toman del elemento que se eligió trazar. Sus filas (y sus matrices) se marcan con una raya a la izquierda; no se agrega texto
+   * a la tabla: clave, descripción corta, unidad y cantidad.
+   */
+  readonly delElemento?: ReadonlySet<string>;
 }
 
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -74,6 +79,7 @@ export function ArbolPresupuesto({
   onActivarMatriz,
   puedeEditarMatrices = false,
   memoriaId,
+  delElemento,
 }: Props) {
   // Todo abierto al empezar: el árbol de una obra cabe y lo que se busca no debe esconderse.
   // Si el árbol tiene `memoriaId` (la obra), el desglose queda como se dejó al cambiar de menú y volver.
@@ -207,10 +213,12 @@ export function ArbolPresupuesto({
                                     'arbol__fila arbol__fila--hoja',
                                     elegidos.has(hoja.id) && 'is-elegida',
                                     hoja.id === actividadFocoId && 'is-foco',
+                                    hoja.conceptoId !== null && delElemento?.has(hoja.conceptoId) && 'is-del-elemento',
                                   ]
                                     .filter(Boolean)
                                     .join(' ')}
                                   data-testid="fila-del-concepto"
+                                  data-del-elemento={hoja.conceptoId !== null && delElemento?.has(hoja.conceptoId) ? 'si' : undefined}
                                   onClick={(e) => {
                                     // El segundo clic de un doble clic no suelta el concepto: el doble clic lo deja elegido y abre su matriz.
                                     if (e.detail > 1 || (e.target as HTMLElement).closest('input, button')) return;
@@ -294,6 +302,7 @@ export function ArbolPresupuesto({
                                       puedeEditar={puedeEditarMatrices}
                                       matrizActivaId={hoja.id === actividadFocoId ? matrizActivaId : null}
                                       onActivar={onActivarMatriz ? (m) => onActivarMatriz(hoja.id, m) : undefined}
+                                      delElemento={delElemento}
                                     />
                                   </div>
                                 )}

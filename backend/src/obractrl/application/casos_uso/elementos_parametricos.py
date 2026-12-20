@@ -41,6 +41,11 @@ from obractrl.domain.cuantificacion.materiales_de_elemento import (
     normalizar_materiales,
     validar_materiales,
 )
+from obractrl.domain.cuantificacion.versiones_de_concepto import (
+    decidir_version,
+    fotografia_del_elemento,
+    huella_de_parametros,
+)
 
 __all__ = ["ComandoCrearElementoParametrico", "ElementoParametricoNoEncontrado", "GestionarElementosParametricos", "ResultadoDelCambio"]
 
@@ -101,8 +106,11 @@ class GestionarElementosParametricos:
         sincronizador: Any | None = None,
         insumos: Any | None = None,
         versiones: Any | None = None,
+        versiones_de_concepto: Any | None = None,
     ) -> None:
         self._elementos = elementos
+        # Las versiones del concepto (`version_concepto`, 0096/0205): cada cambio de parámetros del elemento crea una por cada concepto que toma de él.
+        self._versiones_de_concepto = versiones_de_concepto
         # El historial de propuestas y versiones (0130); sin él, el elemento no lleva versiones por autorización.
         self._versiones = versiones
         self._uow = uow
@@ -255,6 +263,7 @@ class GestionarElementosParametricos:
                 )
                 await self._sincronizar_obras_con(nueva)
                 await self._sincronizar_obras_con(elemento_id)
+                await self._versionar_conceptos(nueva, actual, nuevos, nuevos_materiales)
                 if con_version:
                     await self._registrar_version(nueva, resumen, autor_id, str(rol))  # type: ignore[arg-type]
                 await self._uow.commit()
@@ -266,10 +275,49 @@ class GestionarElementosParametricos:
                 materiales=nuevos_materiales,
             )
             await self._sincronizar_obras_con(elemento_id)
+            await self._versionar_conceptos(elemento_id, actual, nuevos, nuevos_materiales)
             if con_version:
                 await self._registrar_version(elemento_id, resumen, autor_id, str(rol))  # type: ignore[arg-type]
             await self._uow.commit()
         return elemento_id
+
+    async def _versionar_conceptos(
+        self, elemento_id: UUID, actual: dict[str, Any], parametros: dict[str, Any], materiales: dict[str, Any]
+    ) -> None:
+        """Cada cambio de parámetros (o de materiales) del elemento crea una versión nueva de cada concepto que toma de él (0205). Dentro de la
+        transacción del cambio: o quedan el cambio y sus versiones, o ninguno. La versión hereda el PU de la anterior; no se inventa precio."""
+        if self._versiones_de_concepto is None:
+            return
+        antes = fotografia_del_elemento(
+            actual["tipo"], normalizar_parametros(actual["tipo"], dict(actual["parametros"] or {})), dict(actual.get("materiales") or {})
+        )
+        despues = fotografia_del_elemento(actual["tipo"], parametros, materiales)
+        if huella_de_parametros(antes["tipo"], antes["parametros"], antes["materiales"]) == huella_de_parametros(
+            despues["tipo"], despues["parametros"], despues["materiales"]
+        ):
+            return
+        for concepto in await self._elementos.conceptos_de(elemento_id):
+            concepto_id = UUID(str(concepto["concepto_id"]))
+            existentes = await self._versiones_de_concepto.listar(concepto_id)
+            decision = decidir_version(
+                existentes, antes=antes, despues=despues, pu_inicial=await self._versiones_de_concepto.pu_del_cpu_vigente(concepto_id)
+            )
+            for v in decision.nuevas:
+                await self._versiones_de_concepto.crear(
+                    {
+                        "concepto_id": concepto_id, "version": v["version"], "huella": v["huella"], "pu": v["pu"],
+                        "elemento_id": elemento_id, "parametros": v["parametros"], "motivo": v["motivo"],
+                    }
+                )
+
+    async def versiones_del_concepto(self, concepto_id: UUID) -> list[dict[str, Any]]:
+        """Las versiones de un concepto, de la primera a la última, con el elemento y los parámetros que las originaron (sin precios: el Cuantificador mide, no cotiza)."""
+        if self._versiones_de_concepto is None:
+            return []
+        return [
+            {k: v for k, v in f.items() if k not in {"pu", "huella", "concepto_id", "id"}}
+            for f in await self._versiones_de_concepto.listar(concepto_id)
+        ]
 
     async def cambiar(
         self,
@@ -331,8 +379,20 @@ class GestionarElementosParametricos:
                     await self._sincronizador.de_la_obra(obra_id)
             await self._uow.commit()
 
-    async def poner_en_trazo(self, trazo_id: UUID, elemento_id: UUID | None, lados: int | None) -> None:
-        """Marca un trazo como un elemento (o le quita la marca). Un punto es una pieza, una línea son metros, un área son m²."""
+    async def poner_en_trazo(
+        self,
+        trazo_id: UUID,
+        elemento_id: UUID | None,
+        lados: int | None,
+        *,
+        actividad_guia_id: UUID | None = None,
+        concepto_guia_id: UUID | None = None,
+    ) -> None:
+        """Marca un trazo como un elemento (o le quita la marca). Un punto es una pieza, una línea son metros, un área son m².
+
+        Manera 3 (por elemento, 0205): con `concepto_guia_id` el trazo queda además ligado al concepto (o matriz) con que se eligió trazar, que tiene que ser uno de
+        los que toman del elemento; y con `actividad_guia_id`, a la partida del presupuesto (de la misma obra), cuyo nivel decide dónde cuenta lo que toma el elemento.
+        Ninguna escribe cantidad: las escribe el aporte del dominio, como siempre."""
         geometria = await self._elementos.tipo_de_geometria(trazo_id)
         if geometria is None:
             raise ElementoParametricoNoEncontrado(f"El trazo {trazo_id} no existe o está fuera de tu alcance.")
@@ -351,8 +411,17 @@ class GestionarElementosParametricos:
                 disponibles = sorted(int(k) for k in receta(elemento["tipo"], elemento["parametros"] or {})["cimbra_m2"])
                 if lados not in disponibles:
                     raise ErrorDeElementoParametrico(f"{elemento['clave']} lleva cimbra de {disponibles} lados, no de {lados}.")
+            if concepto_guia_id is not None and not await self._elementos.concepto_es_del_elemento(elemento_id, concepto_guia_id):
+                raise ErrorDeElementoParametrico(
+                    f"Ese concepto no toma nada de {elemento['clave']}: se traza con un concepto del elemento "
+                    "(relacionar un concepto nuevo a un elemento es otra cosa)."
+                )
+            if actividad_guia_id is not None and not await self._elementos.actividad_de_la_obra_del_trazo(trazo_id, actividad_guia_id):
+                raise ErrorDeElementoParametrico("La partida elegida no es de la obra de este plano.")
         async with self._uow:
-            await self._elementos.poner_en_trazo(trazo_id, elemento_id, lados)
+            await self._elementos.poner_en_trazo(
+                trazo_id, elemento_id, lados, actividad_guia_id=actividad_guia_id, concepto_guia_id=concepto_guia_id
+            )
             obra_id = await self._elementos.obra_del_trazo(trazo_id)
             if self._sincronizador is not None and obra_id is not None:
                 # Una sola fuente por trazo (H3): el elemento manda, así que el enlace directo del trazo deja de sumar (o vuelve a sumar al quitar la marca).
@@ -430,7 +499,10 @@ class GestionarElementosParametricos:
         return {
             "totales": sorted(por_elemento.values(), key=lambda x: x["clave"]),
             "trazos": [
-                {"trazo_id": t["id"], "elemento_id": t["elemento_parametrico_id"], "lados_cimbra": t["lados_cimbra"]}
+                {
+                    "trazo_id": t["id"], "elemento_id": t["elemento_parametrico_id"], "lados_cimbra": t["lados_cimbra"],
+                    "actividad_guia_id": t.get("actividad_guia_id"), "concepto_guia_id": t.get("concepto_guia_id"),
+                }
                 for t in trazos
             ],
         }

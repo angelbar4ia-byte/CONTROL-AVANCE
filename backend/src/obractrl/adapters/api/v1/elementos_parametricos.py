@@ -7,6 +7,7 @@ trae la **receta de una muestra** calculada por el servidor. Controladores delga
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -321,6 +322,14 @@ async def eliminar_elemento_parametrico(elemento_id: UUID, caso_uso: GestionarEl
 class ElementoEnTrazoPeticion(BaseModel):
     elemento_id: UUID | None = Field(default=None, description="`null` le quita el elemento al trazo.")
     lados_cimbra: int | None = Field(default=None, ge=1, le=4, description="Fija a mano los lados de cimbra de esta pieza.")
+    concepto_id: UUID | None = Field(
+        default=None,
+        description="Manera 3 (por elemento, 0205): el concepto, o la matriz, con que se eligió trazar el elemento. Tiene que ser uno de los que toman del elemento.",
+    )
+    actividad_id: UUID | None = Field(
+        default=None,
+        description="Manera 3: la partida del presupuesto con que se eligió trazar (de la misma obra del plano). Su nivel decide dónde cuenta lo que toma el elemento.",
+    )
 
 
 class TotalDeElementoRespuesta(BaseModel):
@@ -343,6 +352,8 @@ class TrazoConElementoRespuesta(BaseModel):
     trazo_id: UUID
     elemento_id: UUID
     lados_cimbra: int | None
+    actividad_guia_id: UUID | None = Field(default=None, description="La partida con que se eligió trazar el elemento (manera 3); `null` si se colocó sin partida.")
+    concepto_guia_id: UUID | None = Field(default=None, description="El concepto (o matriz) con que se eligió trazar el elemento (manera 3); `null` si se colocó sin concepto.")
 
 
 class ElementosDelPlanoRespuesta(BaseModel):
@@ -357,14 +368,22 @@ class ElementosDelPlanoRespuesta(BaseModel):
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
     responses={
         404: {"description": "El trazo o el elemento no existen o están fuera de tu alcance."},
-        422: {"description": "El elemento se coloca con otra geometría, o la cimbra no tiene esos lados."},
+        422: {
+            "description": "El elemento se coloca con otra geometría, la cimbra no tiene esos lados, el concepto no toma del elemento o la partida no es de la obra."
+        },
     },
 )
 async def poner_elemento_en_trazo(
     trazo_id: UUID, peticion: ElementoEnTrazoPeticion, caso_uso: GestionarElementosParametricosDep
 ) -> None:
     """Un punto es una pieza (castillo, zapata), una línea son sus metros (trabe, cadena) y un área son sus m² (losa)."""
-    await caso_uso.poner_en_trazo(trazo_id, peticion.elemento_id, peticion.lados_cimbra)
+    await caso_uso.poner_en_trazo(
+        trazo_id,
+        peticion.elemento_id,
+        peticion.lados_cimbra,
+        actividad_guia_id=peticion.actividad_id,
+        concepto_guia_id=peticion.concepto_id,
+    )
 
 
 @router.get(
@@ -382,6 +401,26 @@ async def elementos_del_plano(plano_id: UUID, caso_uso: GestionarElementosParame
         ],
         trazos=[TrazoConElementoRespuesta(**t) for t in r["trazos"]],
     )
+
+
+class VersionDeConceptoRespuesta(BaseModel):
+    version: int = Field(description="Número de la versión del concepto: la 1 es la receta antes del primer cambio de parámetros.")
+    vigente_desde: date
+    elemento_id: UUID | None = Field(default=None, description="El elemento cuyo cambio de parámetros creó la versión; `null` en las de alta del catálogo.")
+    elemento_clave: str | None = None
+    parametros: dict[str, Any] | None = Field(default=None, description="Tipo, parámetros y materiales del elemento en esa versión.")
+    motivo: str | None = Field(default=None, description="Qué cambió, en palabras («Parámetro seccion_b_cm: 15 → 20»).")
+
+
+@router.get(
+    "/conceptos/{concepto_id}/versiones-por-parametro",
+    response_model=list[VersionDeConceptoRespuesta],
+    summary="Las versiones de un concepto: cada cambio de parámetros de su elemento crea una",
+)
+async def versiones_del_concepto(concepto_id: UUID, caso_uso: GestionarElementosParametricosDep) -> list[VersionDeConceptoRespuesta]:
+    """El concepto es la descripción y utilización de un elemento en el presupuesto; cada cambio de parámetro del elemento crea una versión nueva (de la 1, la receta
+    de antes, a la última). Sin precios: el PU de cada versión lo confirma Costos al actualizar el APU."""
+    return [VersionDeConceptoRespuesta(**v) for v in await caso_uso.versiones_del_concepto(concepto_id)]
 
 
 class MaterialTomadoRespuesta(BaseModel):
