@@ -26,6 +26,8 @@ interface Props {
   readonly puedeSolicitarConcepto: boolean;
   /** Abre la guía para elegir del catálogo completo o pedir un concepto nuevo. */
   readonly onElegirConcepto: (modo: "catalogo" | "crear") => void;
+  /** Reasignar el concepto de una partida «por reasignar» (solicitud rechazada). */
+  readonly onReasignar?: ComponentProps<typeof ArbolPresupuesto>["onReasignar"];
   /** Manera 3 (por elemento): el elemento elegido en Elementos, los conceptos que toman de él (se marcan en la tabla) y qué falta para trazar. */
   readonly elementoATrazar?: ElementoATrazar | null;
   readonly delElemento?: ReadonlySet<string>;
@@ -47,6 +49,7 @@ export function PestanaPresupuesto({
   setMatrizActiva,
   puedeSolicitarConcepto,
   onElegirConcepto,
+  onReasignar,
   elementoATrazar = null,
   delElemento,
   estadoPorElemento = null,
@@ -142,6 +145,7 @@ export function PestanaPresupuesto({
             }}
             matrizActivaId={matrizActiva?.id ?? null}
             delElemento={delElemento}
+            onReasignar={onReasignar}
             onActivarMatriz={(actividadId, m) => {
               if (matrizActiva?.id === m.id && conceptoActivo === actividadId) {
                 setMatrizActiva(null);

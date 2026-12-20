@@ -55,6 +55,8 @@ export interface ActividadDetalleRespuesta {
   solicitud_de_concepto_id?: ActividadDetalleRespuestaSolicitudDeConceptoId;
   /** Cómo va esa solicitud en la bandeja de Control de obra. */
   solicitud_de_concepto_estado?: ActividadDetalleRespuestaSolicitudDeConceptoEstado;
+  /** La solicitud de concepto de esta partida la rechazó Control de obra y aún no tiene el concepto correcto (P4): el residente (o Control de obra) le pone uno del catálogo con `POST /obras/{obra_id}/cuantificador/actividades/{actividad_id}/reasignar-concepto`; lo medido se conserva. */
+  por_reasignar?: boolean;
   nivel_id?: ActividadDetalleRespuestaNivelId;
   /** El **frente**. */
   nivel_clave?: ActividadDetalleRespuestaNivelClave;

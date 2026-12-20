@@ -31,6 +31,8 @@ import type {
   ConceptoDelCatalogoRespuesta,
   HTTPValidationError,
   OpcionesDeSolicitudRespuesta,
+  ReasignarConceptoPeticion,
+  ReasignarConceptoRespuesta,
   SolicitudDeConceptoPeticion,
   SolicitudDeConceptoRespuesta,
 } from ".././modelo";
@@ -1240,6 +1242,138 @@ export const useSolicitarConceptoNuevoApiV1CuantificadorSolicitudesDeConceptoPos
   > => {
     const mutationOptions =
       getSolicitarConceptoNuevoApiV1CuantificadorSolicitudesDeConceptoPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Es la misma partida: sus trazos, enlaces y medidas se conservan; toma la descripción y los precios del concepto. Queda quién y cuándo la reasignó.
+ * @summary Ponerle el concepto correcto del catálogo a la partida de una solicitud de concepto rechazada («por reasignar»)
+ */
+export const reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost =
+  (
+    obraId: string,
+    actividadId: string,
+    reasignarConceptoPeticion: ReasignarConceptoPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ReasignarConceptoRespuesta>(
+      {
+        url: `/api/v1/obras/${obraId}/cuantificador/actividades/${actividadId}/reasignar-concepto`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: reasignarConceptoPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getReasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost
+        >
+      >,
+      TError,
+      { obraId: string; actividadId: string; data: ReasignarConceptoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost
+      >
+    >,
+    TError,
+    { obraId: string; actividadId: string; data: ReasignarConceptoPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost
+        >
+      >,
+      { obraId: string; actividadId: string; data: ReasignarConceptoPeticion }
+    > = (props) => {
+      const { obraId, actividadId, data } = props ?? {};
+
+      return reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost(
+        obraId,
+        actividadId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ReasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost
+      >
+    >
+  >;
+export type ReasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPostMutationBody =
+  ReasignarConceptoPeticion;
+export type ReasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Ponerle el concepto correcto del catálogo a la partida de una solicitud de concepto rechazada («por reasignar»)
+ */
+export const useReasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost =
+  <TError = void | HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost
+          >
+        >,
+        TError,
+        {
+          obraId: string;
+          actividadId: string;
+          data: ReasignarConceptoPeticion;
+        },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof reasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPost
+      >
+    >,
+    TError,
+    { obraId: string; actividadId: string; data: ReasignarConceptoPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getReasignarConceptoApiV1ObrasObraIdCuantificadorActividadesActividadIdReasignarConceptoPostMutationOptions(
         options,
       );
 

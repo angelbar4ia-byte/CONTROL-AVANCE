@@ -104,6 +104,11 @@ class ActividadRespuesta(BaseModel):
     solicitud_de_concepto_estado: Literal["pendiente", "autorizada", "rechazada"] | None = Field(
         default=None, description="Cómo va esa solicitud en la bandeja de Control de obra."
     )
+    por_reasignar: bool = Field(
+        default=False,
+        description="La solicitud de concepto de esta partida la rechazó Control de obra y aún no tiene el concepto correcto (P4): el residente (o Control de obra) "
+        "le pone uno del catálogo con `POST /obras/{obra_id}/cuantificador/actividades/{actividad_id}/reasignar-concepto`; lo medido se conserva.",
+    )
 
     # La jerarquía como el residente mira su obra (§7.4): el nivel es el
     # frente de trabajo y la etapa el sub-frente. No confundir `nivel_clave`

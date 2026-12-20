@@ -114,7 +114,7 @@ import { bloqueDeTipo, NOMBRE_DE_TIPO, tipoDeMedicion } from './tipos';
 import { girar, rotacionValida, type VistaDelPlano } from './vista';
 import { AltaPlano } from './AltaPlano';
 import { ArtefactosDelPresupuesto } from './panel-lateral/ArtefactosDelPresupuesto';
-import { ElegirConcepto, type ModoDeElegir } from './ElegirConcepto';
+import { ElegirConcepto, type ModoDeElegir, ReasignarConcepto } from './ElegirConcepto';
 import { AltaTrazo, type NodoDePrototipo } from './AltaTrazo';
 import {
   conversionDeMuro,
@@ -491,7 +491,11 @@ export function EspacioDeTrazo({
   /** `aprobar_trazo` es solo de Control de obra (MODELO.md §1b); el servidor lo impone con 403. */
   const puedeAprobar = sesion?.rol === 'control_obra';
   /** Pedir un concepto nuevo (solicitud a Control de obra): residente, Costos y Control; el servidor lo impone. */
-  const puedeSolicitarConcepto = sesion?.rol === 'residente' || sesion?.rol === 'costos' || sesion?.rol === 'control_obra';
+  // P4: todos los roles que trazan piden conceptos nuevos (también supervisor y super intendente); poner en la obra un concepto del catálogo es solo de
+  // Control de obra y Costos (el servidor lo impone con 403: los demás piden el concepto con una solicitud).
+  const puedeSolicitarConcepto =
+    sesion?.rol === 'residente' || sesion?.rol === 'supervisor' || sesion?.rol === 'super_intendente' || sesion?.rol === 'costos' || sesion?.rol === 'control_obra';
+  const puedePonerConcepto = sesion?.rol === 'costos' || sesion?.rol === 'control_obra';
   const puedeEnlazarPrototipo = sesion?.rol === 'control_obra' || sesion?.rol === 'super_intendente';
   const [planoElegido, setPlanoElegido] = useState(
     planoInicial ?? useMemoriaDelCuantificador.getState().planoPorObra[obraId] ?? '',
@@ -520,6 +524,8 @@ export function EspacioDeTrazo({
   const [conceptoActivo, setConceptoActivo] = useState<string | null>(null);
   /** El cajón «Elegir concepto» (catálogo completo o solicitud de concepto nuevo), si está abierto. */
   const [elegirConcepto, setElegirConcepto] = useState<ModoDeElegir | null>(null);
+  /** La partida «por reasignar» (solicitud rechazada) a la que se le está eligiendo el concepto correcto. */
+  const [reasignando, setReasignando] = useState<{ readonly id: string; readonly clave: string; readonly unidad: string } | null>(null);
   /** Si lo que se mide es una matriz interna del concepto activo (nervaduras, trabes…): su id, clave y unidad. */
   const [matrizActiva, setMatrizActiva] = useState<MatrizActiva | null>(null);
   // El hueco que se está dibujando sobre el área elegida (la ventana de un muro, el cubo de una
@@ -3676,6 +3682,7 @@ export function EspacioDeTrazo({
                 setMatrizActiva={setMatrizActiva}
                 puedeSolicitarConcepto={puedeSolicitarConcepto}
                 onElegirConcepto={setElegirConcepto}
+                onReasignar={setReasignando}
                 elementoATrazar={porElemento}
                 delElemento={delElemento}
                 estadoPorElemento={estadoPorElemento}
@@ -4765,11 +4772,24 @@ export function EspacioDeTrazo({
           obraId={obraId}
           modoInicial={elegirConcepto}
           puedeSolicitar={puedeSolicitarConcepto}
+          puedePonerEnLaObra={puedePonerConcepto}
           onCerrar={() => setElegirConcepto(null)}
           onElegido={(actividadId, avisoNuevo) => {
             setMatrizActiva(null);
             setConceptoActivo(actividadId);
             setElegirConcepto(null);
+            setAviso(avisoNuevo);
+          }}
+        />
+      )}
+
+      {reasignando && (
+        <ReasignarConcepto
+          obraId={obraId}
+          partida={reasignando}
+          onCerrar={() => setReasignando(null)}
+          onReasignada={(avisoNuevo) => {
+            setReasignando(null);
             setAviso(avisoNuevo);
           }}
         />

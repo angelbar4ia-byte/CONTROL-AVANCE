@@ -22,6 +22,8 @@ export interface HojaDelArbol {
   readonly unidad: string;
   /** Cómo va la solicitud de concepto nuevo con cuya clave provisional se mide la partida; `null` si el concepto es del catálogo. */
   readonly solicitud: 'pendiente' | 'autorizada' | 'rechazada' | null;
+  /** Control de obra rechazó la solicitud y la partida aún no tiene el concepto correcto del catálogo (P4): lo medido se conserva al reasignar. */
+  readonly porReasignar: boolean;
   readonly base: string;
   readonly medida: string | null;
   readonly diferencia: string | null;
@@ -97,6 +99,7 @@ export function arbolDeCuantificacion(
       descripcionCorta: a.concepto_descripcion_corta?.trim() || descripcionCorta(a.descripcion),
       unidad: a.unidad ?? '',
       solicitud: a.solicitud_de_concepto_estado === 'pendiente' || a.solicitud_de_concepto_estado === 'rechazada' ? a.solicitud_de_concepto_estado : null,
+      porReasignar: a.por_reasignar === true,
       base: a.cant_base,
       medida: nodo ? nodo.cantidad_medida : null,
       diferencia: nodo ? (nodo.diferencia ?? null) : null,

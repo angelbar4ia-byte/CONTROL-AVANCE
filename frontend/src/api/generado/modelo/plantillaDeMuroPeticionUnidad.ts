@@ -7,6 +7,6 @@
  */
 
 /**
- * La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro.
+ * La clave de una unidad del catálogo de unidades de artefacto (m²); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/unidades`. Sin mencionarla ni `unidad_id`, la de un muro.
  */
 export type PlantillaDeMuroPeticionUnidad = string | null;

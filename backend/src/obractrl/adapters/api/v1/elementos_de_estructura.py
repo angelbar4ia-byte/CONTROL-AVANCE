@@ -15,6 +15,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
+    CatalogoGuiaDep,
     DriversDeObraDep,
     FlujoDeConceptosNuevosDep,
     GestionarPropuestasDeEstructuraDep,
@@ -29,6 +30,10 @@ from obractrl.adapters.api.v1.drivers_usados import (
 from obractrl.adapters.api.v1.receta_acero import (
     DriversDeRecetaPeticion,
     RecetaDeAceroCalculada,
+)
+from obractrl.application.casos_uso.catalogo_guia import (
+    ConceptoNoEncontrado,
+    ReasignacionNoPosible,
 )
 from obractrl.domain.cuantificacion.drivers_de_elementos import (
     altura_de_obra,
@@ -341,6 +346,11 @@ class CapituloDelCatalogo(BaseModel):
 
 class RechazoDeLaPropuesta(BaseModel):
     motivo: str | None = Field(default=None, max_length=300)
+    concepto_correcto_id: UUID | None = Field(
+        default=None,
+        description="Solo en una solicitud de concepto nuevo: el concepto del catálogo que Control de obra pone de una vez en las partidas que se medían con la "
+        "solicitud (misma unidad, y la obra no lo debe medir ya en otra partida). Sin él, esas partidas quedan «por reasignar» y el residente les pone el correcto.",
+    )
 
 
 def _a_propuesta(f: dict[str, Any]) -> PropuestaDeEstructura:
@@ -362,7 +372,8 @@ def _a_propuesta(f: dict[str, Any]) -> PropuestaDeEstructura:
 _RESPUESTAS_DE_ELEMENTO = {404: {"description": "No hay un elemento de estructura con esa clave."}}
 _RESPUESTAS_DE_DECIDIR = {
     403: {"description": "Solo Control de obra autoriza."},
-    404: {"description": "La propuesta no existe o está fuera de tu alcance."},
+    404: {"description": "La propuesta no existe o está fuera de tu alcance (o el concepto correcto de `concepto_correcto_id`)."},
+    409: {"description": "Con `concepto_correcto_id`: otra unidad que lo medido, o la obra ya mide ese concepto en otra partida; no se rechaza."},
     422: {"description": "Ya fue decidida."},
 }
 
@@ -544,6 +555,16 @@ async def _rehacer_las_tomas(ctx: ContextoActual, resultado: dict[str, Any]) -> 
     responses=_RESPUESTAS_DE_DECIDIR,
 )
 async def rechazar_propuesta(
-    propuesta_id: UUID, peticion: RechazoDeLaPropuesta, ctx: ContextoActual, flujo: FlujoDeConceptosNuevosDep
+    propuesta_id: UUID, peticion: RechazoDeLaPropuesta, ctx: ContextoActual, flujo: FlujoDeConceptosNuevosDep, catalogo: CatalogoGuiaDep
 ) -> None:
-    await flujo.rechazar(propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, motivo=peticion.motivo)
+    if peticion.concepto_correcto_id is None:
+        await flujo.rechazar(propuesta_id, usuario_id=ctx.usuario_id, rol=ctx.rol, motivo=peticion.motivo)
+        return
+    try:
+        await catalogo.rechazar_solicitud(
+            propuesta_id, motivo=peticion.motivo, concepto_correcto_id=peticion.concepto_correcto_id, usuario_id=ctx.usuario_id, rol=ctx.rol
+        )
+    except ReasignacionNoPosible as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except ConceptoNoEncontrado as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

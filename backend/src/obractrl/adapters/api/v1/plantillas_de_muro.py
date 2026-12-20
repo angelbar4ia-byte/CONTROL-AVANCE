@@ -31,6 +31,7 @@ from obractrl.domain.cuantificacion.mamposteria_de_artefacto import (
     ErrorDeMamposteriaDelArtefacto,
     calcular_mamposteria_del_artefacto,
 )
+from obractrl.domain.cuantificacion.muro_plantilla import ClaveReservadaAControl
 from obractrl.domain.cuantificacion.muro_sillar import (
     CLAVE_DEL_DRIVER_DE_DESPERDICIO,
     DESPERDICIO_POR_DEFECTO_PCT,
@@ -105,11 +106,26 @@ class PlantillaDeMuroPeticion(BaseModel):
     nombre: str = Field(min_length=1, max_length=80)
     clave: str | None = Field(
         default=None, max_length=40,
-        description="La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. "
-        "Si no se menciona al cambiar una plantilla, conserva la que tenía.",
+        description="La clave DEFINITIVA del artefacto en el catálogo (MURO-CONF-01), sin espacios, única por organización. **Solo Control de obra la fija o la cambia** "
+        "(403 para los demás: ellos proponen la suya en `clave_propuesta`). Si no se menciona al cambiar una plantilla, conserva la que tenía.",
     )
-    unidad: str | None = Field(default=None, max_length=12, description="La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro.")
-    familia: str | None = Field(default=None, max_length=40, description="La familia del catálogo (Muros). Sin mencionarla, la de un muro.")
+    clave_propuesta: str | None = Field(
+        default=None, max_length=40,
+        description="La clave que propone quien no es Control de obra (Costos y demás); Control de obra la confirma o la cambia al asignar la definitiva. "
+        "Solo vale mientras el artefacto no tiene clave.",
+    )
+    unidad: str | None = Field(
+        default=None, max_length=12,
+        description="La clave de una unidad del catálogo de unidades de artefacto (m²); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/unidades`. "
+        "Sin mencionarla ni `unidad_id`, la de un muro.",
+    )
+    unidad_id: UUID | None = Field(default=None, description="La unidad del catálogo de artefacto, por id (manda sobre `unidad`).")
+    familia: str | None = Field(
+        default=None, max_length=40,
+        description="El nombre de una familia del catálogo de familias de artefacto (Muros); si no está, se rechaza: se da de alta antes en "
+        "`/artefacto-catalogos/familias`. Sin mencionarla ni `familia_id`, la de un muro.",
+    )
+    familia_id: UUID | None = Field(default=None, description="La familia del catálogo de artefacto, por id (manda sobre `familia`).")
     tipo: TipoDeMuro
     material: str = Field(description="tabique_rojo, block_hueco, sillar_amarillo (19 cm) o cantera_rosa; independiente de la ubicación (F2).")
     ubicacion: Ubicacion
@@ -128,9 +144,12 @@ class PlantillaDeMuroPeticion(BaseModel):
 
 class PlantillaDeMuro(BaseModel):
     id: UUID = Field(description="La versión de la plantilla; los trazos apuntan a esta fila.")
-    clave: str | None = Field(default=None, description="La clave del artefacto en el catálogo; `null` = aún sin clave (0206).")
-    unidad: str | None = Field(default=None, description="La unidad en que se traza el artefacto (0206).")
-    familia: str | None = Field(default=None, description="La familia del catálogo de artefactos (0206).")
+    clave: str | None = Field(default=None, description="La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra.")
+    clave_propuesta: str | None = Field(default=None, description="La clave que propuso quien no es Control de obra (0207); `null` si no hay o ya se fijó la definitiva.")
+    unidad: str | None = Field(default=None, description="La unidad en que se traza el artefacto: su clave en el catálogo de unidades de artefacto (0207).")
+    unidad_id: UUID | None = Field(default=None, description="La fila de esa unidad en el catálogo de unidades de artefacto.")
+    familia: str | None = Field(default=None, description="La familia del artefacto: su nombre en el catálogo de familias de artefacto (0207).")
+    familia_id: UUID | None = Field(default=None, description="La fila de esa familia en el catálogo de familias de artefacto.")
     raiz_id: UUID = Field(description="La misma para todas las versiones de la plantilla.")
     version: int
     vigente: bool
@@ -306,7 +325,7 @@ def _entrada(p: PlantillaDeMuroPeticion) -> dict[str, Any]:
     """La petición como entrada del caso de uso. La clave, la unidad y la familia que el cliente no mencionó se quitan: el caso de uso decide qué hace con lo ausente
     (conservar lo que había al cambiar, tomar el valor de un muro al crear)."""
     entrada = p.model_dump(mode="python")
-    for campo in ("clave", "unidad", "familia"):
+    for campo in ("clave", "clave_propuesta", "unidad", "unidad_id", "familia", "familia_id"):
         if campo not in p.model_fields_set:
             entrada.pop(campo)
     return entrada
@@ -451,10 +470,16 @@ async def calcular_la_mamposteria(peticion: MamposteriaDelArtefactoPeticion, dri
     status_code=status.HTTP_201_CREATED,
     summary="Crear una plantilla de muro (nace «por validar»)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
-    responses={422: {"description": "La plantilla no vale: tipo, material, ubicación, partes o elementos."}},
+    responses={
+        403: {"description": "Solo Control de obra fija la clave definitiva del artefacto; Costos y los demás proponen la suya (`clave_propuesta`)."},
+        422: {"description": "La plantilla no vale: tipo, material, ubicación, partes o elementos; o la unidad o la familia no están en el catálogo de artefactos."},
+    },
 )
 async def crear_plantilla(peticion: PlantillaDeMuroPeticion, ctx: ContextoActual, caso_uso: GestionarPlantillasDeMuroDep) -> PlantillaDeMuroGuardada:
-    return _guardada(await caso_uso.crear(_entrada(peticion), autor_id=ctx.usuario_id, rol=str(Rol(ctx.rol).value)))
+    try:
+        return _guardada(await caso_uso.crear(_entrada(peticion), autor_id=ctx.usuario_id, rol=str(Rol(ctx.rol).value)))
+    except ClaveReservadaAControl as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
 
 
 @router.get(
@@ -469,12 +494,19 @@ async def ver_plantilla(plantilla_id: UUID, caso_uso: GestionarPlantillasDeMuroD
     response_model=PlantillaDeMuroGuardada,
     summary="Cambiar una plantilla: por validar se edita en el lugar; validada crea la versión siguiente (Q9)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
-    responses={**_NO_ENCONTRADA, 422: {"description": "La plantilla no vale o la versión ya no es la vigente."}},
+    responses={
+        **_NO_ENCONTRADA,
+        403: {"description": "Solo Control de obra fija o cambia la clave definitiva del artefacto; Costos y los demás proponen la suya (`clave_propuesta`)."},
+        422: {"description": "La plantilla no vale, la versión ya no es la vigente, o la unidad o la familia no están en el catálogo de artefactos."},
+    },
 )
 async def cambiar_plantilla(
     plantilla_id: UUID, peticion: PlantillaDeMuroPeticion, ctx: ContextoActual, caso_uso: GestionarPlantillasDeMuroDep
 ) -> PlantillaDeMuroGuardada:
-    return _guardada(await caso_uso.actualizar(plantilla_id, _entrada(peticion), autor_id=ctx.usuario_id, rol=str(Rol(ctx.rol).value)))
+    try:
+        return _guardada(await caso_uso.actualizar(plantilla_id, _entrada(peticion), autor_id=ctx.usuario_id, rol=str(Rol(ctx.rol).value)))
+    except ClaveReservadaAControl as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
 
 
 @router.delete(

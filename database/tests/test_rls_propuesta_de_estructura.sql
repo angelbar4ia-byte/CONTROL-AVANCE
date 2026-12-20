@@ -22,7 +22,8 @@ insert into organizacion (id, nombre, slug) values
 insert into usuario (id, org_id, nombre, email, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Cos', 'pe-cos@alfa.mx', 'costos'),
   ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Ctl', 'pe-ctl@alfa.mx', 'control_obra'),
-  ('bbbbbbbb-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Cos B', 'pe-cos@beta.mx', 'costos');
+  ('bbbbbbbb-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Cos B', 'pe-cos@beta.mx', 'costos'),
+  ('aaaaaaaa-0000-0000-0000-000000000007', '11111111-1111-1111-1111-111111111111', 'Sup Int', 'pe-si@alfa.mx', 'super_intendente');
 
 create or replace function pg_temp.como(p_org uuid, p_usuario uuid, p_rol text)
 returns void language plpgsql as $$
@@ -128,7 +129,7 @@ exception when insufficient_privilege then
 end $$;
 
 -- 4c · La solicitud de concepto (Presupuesto como catálogo guía, 0204): un residente propone, siempre pendiente; no la propone ya autorizada y
---      otros roles (supervisor) no proponen.
+--      (0207, P4) el supervisor y el super intendente también proponen.
 insert into usuario (id, org_id, nombre, email, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000009', '11111111-1111-1111-1111-111111111111', 'Res', 'pe-res@alfa.mx', 'residente'),
   ('aaaaaaaa-0000-0000-0000-000000000008', '11111111-1111-1111-1111-111111111111', 'Sup', 'pe-sup@alfa.mx', 'supervisor');
@@ -147,14 +148,26 @@ begin
 exception when insufficient_privilege then
   raise notice 'OK  [un residente solo propone pendiente]';
 end $$;
+-- (0207, P4) El supervisor y el super intendente también piden conceptos: la solicitud nace pendiente; la decisión sigue siendo de Control de obra.
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000008', 'supervisor');
+savepoint solicitud_del_supervisor;
+insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
+  ('11111111-1111-1111-1111-111111111111', 'SOLICITUD', 'EJ-802', 'concepto_nuevo', 'del supervisor');
+select pg_temp.esperar('Un supervisor propone su solicitud de concepto (pendiente)', count(*), 1)
+  from propuesta_de_estructura where resumen = 'del supervisor' and estado = 'pendiente';
+rollback to savepoint solicitud_del_supervisor;
+select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000007', 'super_intendente');
+savepoint solicitud_del_super_intendente;
+insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
+  ('11111111-1111-1111-1111-111111111111', 'SOLICITUD', 'EJ-803', 'concepto_nuevo', 'del super intendente');
+select pg_temp.esperar('Un super intendente propone su solicitud de concepto (pendiente)', count(*), 1)
+  from propuesta_de_estructura where resumen = 'del super intendente' and estado = 'pendiente';
+rollback to savepoint solicitud_del_super_intendente;
 do $$
 begin
-  insert into propuesta_de_estructura (org_id, elemento_clave, concepto_clave, clase, resumen) values
-    ('11111111-1111-1111-1111-111111111111', 'LOSA-NERVADA', 'EJ-801', 'concepto_nuevo', 'del supervisor');
-  raise exception 'FALLA [un supervisor propuso]';
-exception when insufficient_privilege then
-  raise notice 'OK  [solo Costos, Control de obra y el residente proponen]';
+  update propuesta_de_estructura set estado = 'rechazada', motivo = 'no' where concepto_clave = 'EJ-800';
+  if found then raise exception 'FALLA [un super intendente decidió una propuesta]'; end if;
+  raise notice 'OK  [quien pide el concepto no decide: solo Control de obra]';
 end $$;
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000009', 'residente');
 do $$

@@ -7,6 +7,6 @@
  */
 
 /**
- * La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. Si no se menciona al cambiar una plantilla, conserva la que tenía.
+ * La clave DEFINITIVA del artefacto en el catálogo (MURO-CONF-01), sin espacios, única por organización. **Solo Control de obra la fija o la cambia** (403 para los demás: ellos proponen la suya en `clave_propuesta`). Si no se menciona al cambiar una plantilla, conserva la que tenía.
  */
 export type PlantillaDeMuroPeticionClave = string | null;

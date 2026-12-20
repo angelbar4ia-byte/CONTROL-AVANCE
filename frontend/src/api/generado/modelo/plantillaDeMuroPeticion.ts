@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlantillaDeMuroPeticionClave } from "./plantillaDeMuroPeticionClave";
+import type { PlantillaDeMuroPeticionClavePropuesta } from "./plantillaDeMuroPeticionClavePropuesta";
 import type { PlantillaDeMuroPeticionUnidad } from "./plantillaDeMuroPeticionUnidad";
+import type { PlantillaDeMuroPeticionUnidadId } from "./plantillaDeMuroPeticionUnidadId";
 import type { PlantillaDeMuroPeticionFamilia } from "./plantillaDeMuroPeticionFamilia";
+import type { PlantillaDeMuroPeticionFamiliaId } from "./plantillaDeMuroPeticionFamiliaId";
 import type { PlantillaDeMuroPeticionTipo } from "./plantillaDeMuroPeticionTipo";
 import type { PlantillaDeMuroPeticionUbicacion } from "./plantillaDeMuroPeticionUbicacion";
 import type { PlantillaDeMuroPeticionAlturaM } from "./plantillaDeMuroPeticionAlturaM";
@@ -24,12 +27,18 @@ export interface PlantillaDeMuroPeticion {
    * @maxLength 80
    */
   nombre: string;
-  /** La clave del artefacto en el catálogo (MURO-CONF-01), sin espacios; la captura quien lo crea (no se inventa) y es única por organización. Si no se menciona al cambiar una plantilla, conserva la que tenía. */
+  /** La clave DEFINITIVA del artefacto en el catálogo (MURO-CONF-01), sin espacios, única por organización. **Solo Control de obra la fija o la cambia** (403 para los demás: ellos proponen la suya en `clave_propuesta`). Si no se menciona al cambiar una plantilla, conserva la que tenía. */
   clave?: PlantillaDeMuroPeticionClave;
-  /** La unidad en que se traza el artefacto (m²). Sin mencionarla, la de un muro. */
+  /** La clave que propone quien no es Control de obra (Costos y demás); Control de obra la confirma o la cambia al asignar la definitiva. Solo vale mientras el artefacto no tiene clave. */
+  clave_propuesta?: PlantillaDeMuroPeticionClavePropuesta;
+  /** La clave de una unidad del catálogo de unidades de artefacto (m²); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/unidades`. Sin mencionarla ni `unidad_id`, la de un muro. */
   unidad?: PlantillaDeMuroPeticionUnidad;
-  /** La familia del catálogo (Muros). Sin mencionarla, la de un muro. */
+  /** La unidad del catálogo de artefacto, por id (manda sobre `unidad`). */
+  unidad_id?: PlantillaDeMuroPeticionUnidadId;
+  /** El nombre de una familia del catálogo de familias de artefacto (Muros); si no está, se rechaza: se da de alta antes en `/artefacto-catalogos/familias`. Sin mencionarla ni `familia_id`, la de un muro. */
   familia?: PlantillaDeMuroPeticionFamilia;
+  /** La familia del catálogo de artefacto, por id (manda sobre `familia`). */
+  familia_id?: PlantillaDeMuroPeticionFamiliaId;
   tipo: PlantillaDeMuroPeticionTipo;
   /** tabique_rojo, block_hueco, sillar_amarillo (19 cm) o cantera_rosa; independiente de la ubicación (F2). */
   material: string;

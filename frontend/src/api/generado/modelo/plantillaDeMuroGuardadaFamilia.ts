@@ -7,6 +7,6 @@
  */
 
 /**
- * La familia del catálogo de artefactos (0206).
+ * La familia del artefacto: su nombre en el catálogo de familias de artefacto (0207).
  */
 export type PlantillaDeMuroGuardadaFamilia = string | null;

@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlantillaDeMuroClave } from "./plantillaDeMuroClave";
+import type { PlantillaDeMuroClavePropuesta } from "./plantillaDeMuroClavePropuesta";
 import type { PlantillaDeMuroUnidad } from "./plantillaDeMuroUnidad";
+import type { PlantillaDeMuroUnidadId } from "./plantillaDeMuroUnidadId";
 import type { PlantillaDeMuroFamilia } from "./plantillaDeMuroFamilia";
+import type { PlantillaDeMuroFamiliaId } from "./plantillaDeMuroFamiliaId";
 import type { PlantillaDeMuroTipo } from "./plantillaDeMuroTipo";
 import type { PlantillaDeMuroUbicacion } from "./plantillaDeMuroUbicacion";
 import type { PlantillaDeMuroAlturaM } from "./plantillaDeMuroAlturaM";
@@ -26,12 +29,18 @@ import type { PlantillaDeMuroValidadaEn } from "./plantillaDeMuroValidadaEn";
 export interface PlantillaDeMuro {
   /** La versión de la plantilla; los trazos apuntan a esta fila. */
   id: string;
-  /** La clave del artefacto en el catálogo; `null` = aún sin clave (0206). */
+  /** La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra. */
   clave?: PlantillaDeMuroClave;
-  /** La unidad en que se traza el artefacto (0206). */
+  /** La clave que propuso quien no es Control de obra (0207); `null` si no hay o ya se fijó la definitiva. */
+  clave_propuesta?: PlantillaDeMuroClavePropuesta;
+  /** La unidad en que se traza el artefacto: su clave en el catálogo de unidades de artefacto (0207). */
   unidad?: PlantillaDeMuroUnidad;
-  /** La familia del catálogo de artefactos (0206). */
+  /** La fila de esa unidad en el catálogo de unidades de artefacto. */
+  unidad_id?: PlantillaDeMuroUnidadId;
+  /** La familia del artefacto: su nombre en el catálogo de familias de artefacto (0207). */
   familia?: PlantillaDeMuroFamilia;
+  /** La fila de esa familia en el catálogo de familias de artefacto. */
+  familia_id?: PlantillaDeMuroFamiliaId;
   /** La misma para todas las versiones de la plantilla. */
   raiz_id: string;
   version: number;

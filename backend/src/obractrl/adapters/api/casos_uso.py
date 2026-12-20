@@ -47,6 +47,9 @@ from obractrl.adapters.repos.cargas_sql import RepositorioCargasSQL
 from obractrl.adapters.repos.carpinteria_sql import RepositorioCarpinteriaSQL
 from obractrl.adapters.repos.castillos_de_la_red_sql import RepositorioCastillosDeRedSQL
 from obractrl.adapters.repos.catalogo_guia_sql import RepositorioCatalogoGuiaSQL
+from obractrl.adapters.repos.catalogos_de_artefacto_sql import (
+    RepositorioCatalogosDeArtefactoSQL,
+)
 from obractrl.adapters.repos.cierres_frente_sql import RepositorioCierresDeFrenteSQL
 from obractrl.adapters.repos.cierres_obra_sql import RepositorioCierresDeObraSQL
 from obractrl.adapters.repos.cierres_sql import RepositorioCierresSQL
@@ -227,6 +230,7 @@ from obractrl.application.casos_uso.carpinteria import (
 )
 from obractrl.application.casos_uso.castillos_de_la_red import GestionarCastillosDeLaRed
 from obractrl.application.casos_uso.catalogo_guia import CatalogoGuia
+from obractrl.application.casos_uso.catalogos_de_artefacto import CatalogosDeArtefacto
 from obractrl.application.casos_uso.cimentacion_de_red import GestionarCimentacionDeRed
 from obractrl.application.casos_uso.cimiento_de_zona import GestionarCimientos
 from obractrl.application.casos_uso.colocacion_de_muro import ColocarElementosDeMuro
@@ -595,6 +599,7 @@ __all__ = [
     "CapturarCausaDeDesviacionDep",
     "CargarSemillaDeConfinadoDep",
     "CatalogoGuiaDep",
+    "CatalogosDeArtefactoDep",
     "CerrarIncidenciaDep",
     "ColaDeTrabajosDep",
     "ColocarElementosDeMuroDep",
@@ -1290,7 +1295,12 @@ def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantill
         uow=UnidadDeTrabajoSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         mamposteria=_mamposteria_del_muro(sesion),
+        catalogos=obtener_catalogos_de_artefacto(sesion),
     )
+
+
+def obtener_catalogos_de_artefacto(sesion: SesionRLS) -> CatalogosDeArtefacto:
+    return CatalogosDeArtefacto(repo=RepositorioCatalogosDeArtefactoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
 def obtener_gestionar_zonas_de_losa(sesion: SesionRLS) -> GestionarZonasDeLosa:
@@ -1934,7 +1944,12 @@ def obtener_rechazar_propuestas(sesion: SesionRLS) -> RechazarPropuestas:
 
 
 def obtener_catalogo_guia(sesion: SesionRLS) -> CatalogoGuia:
-    return CatalogoGuia(repo=RepositorioCatalogoGuiaSQL(sesion), flujo=obtener_flujo_de_conceptos_nuevos(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    return CatalogoGuia(
+        repo=RepositorioCatalogoGuiaSQL(sesion),
+        flujo=obtener_flujo_de_conceptos_nuevos(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        sincronizador=_sincronizador_de_tomas(sesion),
+    )
 
 
 def obtener_arbol_de_obra(sesion: SesionRLS) -> ArbolDeObra:
@@ -2174,6 +2189,7 @@ MatrizQueCuentaDep = Annotated[MatrizQueCuenta, Depends(obtener_matriz_que_cuent
 PrepararObraNuevaDep = Annotated[PrepararObraNueva, Depends(obtener_preparar_obra_nueva)]
 ArbolDeObraDep = Annotated[ArbolDeObra, Depends(obtener_arbol_de_obra)]
 CatalogoGuiaDep = Annotated[CatalogoGuia, Depends(obtener_catalogo_guia)]
+CatalogosDeArtefactoDep = Annotated[CatalogosDeArtefacto, Depends(obtener_catalogos_de_artefacto)]
 CambioDeUnidadDep = Annotated[CambioDeUnidad, Depends(obtener_cambio_de_unidad)]
 ArmarArbolDep = Annotated[ArmarArbol, Depends(obtener_armar_arbol)]
 TraerTrazoDep = Annotated[TraerTrazoAOtraVersion, Depends(obtener_traer_trazo)]

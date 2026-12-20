@@ -217,5 +217,9 @@ async def test_solicitar_valida_duplicados_y_datos(control: httpx.AsyncClient, r
 
 async def test_roles(escenario: Escenario, contexto_supervisor: ContextoSesion, catalogo: dict[str, str]) -> None:
     async with _cliente(contexto_supervisor) as supervisor:
-        assert (await supervisor.post(SOLICITAR, json={"clave": "SUP-1", "descripcion": "Algo", "unidad_id": catalogo["m2"]})).status_code == 403
-        assert (await supervisor.get(BUSCAR, params={"q": "MUR"})).status_code == 200  # buscar es lectura
+        # P4: el supervisor solicita conceptos igual que el residente; buscar es lectura.
+        assert (await supervisor.post(SOLICITAR, json={"clave": "SUP-1", "descripcion": "Algo", "unidad_id": catalogo["m2"]})).status_code == 201
+        assert (await supervisor.get(BUSCAR, params={"q": "MUR"})).status_code == 200
+        # P4: poner un concepto del catálogo en la obra es solo de Control de obra y Costos.
+        puesto = await supervisor.post(f"/api/v1/obras/{escenario.obra_id}/cuantificador/conceptos/{catalogo['concepto']}/actividad")
+        assert puesto.status_code == 403 and "Control de obra y Costos" in puesto.json()["detail"]

@@ -17,13 +17,16 @@ __all__ = ["RepositorioPlantillasDeMuroSQL"]
 _COLUMNAS = """
     p.id, p.raiz_id, p.version, p.vigente, p.nombre, p.tipo, p.material, p.ubicacion, p.altura_m, p.partes, p.elementos, p.acabado,
     p.validacion, p.propuso_id, u1.nombre as propuso_nombre, p.propuso_rol, p.validada_por, u2.nombre as validada_por_nombre,
-    p.validada_en, p.created_at, p.updated_at, p.prototipo, p.planta, p.notas, p.por_confirmar, p.clave, p.unidad, p.familia,
+    p.validada_en, p.created_at, p.updated_at, p.prototipo, p.planta, p.notas, p.por_confirmar, p.clave, p.clave_propuesta,
+    p.unidad_id, au.clave as unidad, p.familia_id, af.nombre as familia,
     (select count(*) from trazo t where t.muro_plantilla_id = p.id) as trazos
 """
 _DE = """
     from muro_plantilla p
     left join usuario u1 on u1.id = p.propuso_id
     left join usuario u2 on u2.id = p.validada_por
+    left join artefacto_unidad au on au.id = p.unidad_id
+    left join artefacto_familia af on af.id = p.familia_id
 """
 
 
@@ -69,10 +72,10 @@ class RepositorioPlantillasDeMuroSQL:
                         """
                         insert into muro_plantilla (id, org_id, raiz_id, version, vigente, nombre, tipo, material, ubicacion, altura_m,
                                                     partes, elementos, acabado, propuso_id, propuso_rol,
-                                                    prototipo, planta, notas, por_confirmar, clave, unidad, familia)
+                                                    prototipo, planta, notas, por_confirmar, clave, clave_propuesta, unidad_id, familia_id)
                         select :id, app.current_org_id(), :raiz, :v, true, :nombre, :tipo, :material, :ubicacion, :altura,
                                cast(:partes as jsonb), cast(:elementos as jsonb), cast(:acabado as jsonb), :autor, :rol,
-                               :prototipo, :planta, :notas, :por_confirmar, :clave, :unidad, :familia
+                               :prototipo, :planta, :notas, :por_confirmar, :clave, :clave_propuesta, :unidad_id, :familia_id
                         """
                     ),
                     self._valores(datos)
@@ -97,8 +100,9 @@ class RepositorioPlantillasDeMuroSQL:
             "notas": datos.get("notas"),
             "por_confirmar": bool(datos.get("por_confirmar")),
             "clave": datos.get("clave"),
-            "unidad": datos.get("unidad"),
-            "familia": datos.get("familia"),
+            "clave_propuesta": datos.get("clave_propuesta"),
+            "unidad_id": str(datos["unidad_id"]) if datos.get("unidad_id") else None,
+            "familia_id": str(datos["familia_id"]) if datos.get("familia_id") else None,
         }
 
     async def reemplazar(self, plantilla_id: UUID, datos: dict[str, Any], *, autor_id: UUID, rol: str) -> None:
@@ -112,7 +116,7 @@ class RepositorioPlantillasDeMuroSQL:
                                altura_m = :altura, partes = cast(:partes as jsonb), elementos = cast(:elementos as jsonb),
                                acabado = cast(:acabado as jsonb), propuso_id = :autor, propuso_rol = :rol,
                                prototipo = :prototipo, planta = :planta, notas = :notas, por_confirmar = :por_confirmar,
-                               clave = :clave, unidad = :unidad, familia = :familia
+                               clave = :clave, clave_propuesta = :clave_propuesta, unidad_id = :unidad_id, familia_id = :familia_id
                          where id = :id
                         """
                     ),
@@ -121,13 +125,20 @@ class RepositorioPlantillasDeMuroSQL:
         except IntegrityError as e:
             raise await self._en_conflicto(e, datos["nombre"]) from e
 
-    async def fijar_catalogo(self, plantilla_id: UUID, *, clave: str | None, unidad: str | None, familia: str | None) -> None:
-        """Cambia solo la clave, la unidad y la familia (datos de catálogo) de una versión, sin tocar su validación ni su receta."""
+    async def fijar_catalogo(
+        self, plantilla_id: UUID, *, clave: str | None, clave_propuesta: str | None, unidad_id: UUID | None, familia_id: UUID | None
+    ) -> None:
+        """Cambia solo la clave (y la propuesta), la unidad y la familia (datos de catálogo) de una versión, sin tocar su validación ni su receta."""
         try:
             async with self._sesion.begin_nested():
                 await self._sesion.execute(
-                    text("update muro_plantilla set clave = :clave, unidad = :unidad, familia = :familia where id = :i"),
-                    {"i": str(plantilla_id), "clave": clave, "unidad": unidad, "familia": familia},
+                    text(
+                        "update muro_plantilla set clave = :clave, clave_propuesta = :propuesta, unidad_id = :unidad, familia_id = :familia where id = :i"
+                    ),
+                    {
+                        "i": str(plantilla_id), "clave": clave, "propuesta": clave_propuesta,
+                        "unidad": str(unidad_id) if unidad_id else None, "familia": str(familia_id) if familia_id else None,
+                    },
                 )
         except IntegrityError as e:
             raise await self._en_conflicto(e, "") from e

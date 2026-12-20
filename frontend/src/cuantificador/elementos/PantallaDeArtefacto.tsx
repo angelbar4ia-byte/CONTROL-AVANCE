@@ -28,6 +28,14 @@ import { useBibliotecaDeElementosApiV1BibliotecaDeElementosGet } from '@/api/gen
 import { useListarElementosParametricosApiV1ElementosParametricosGet } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { queryClient } from '@/app/queryClient';
 import { useDriversDeObraApiV1ObrasObraIdDriversGet } from '@/api/generado/parametrico/parametrico';
+import {
+  getListarFamiliasApiV1ArtefactoCatalogosFamiliasGetQueryKey,
+  getListarUnidadesApiV1ArtefactoCatalogosUnidadesGetQueryKey,
+  useAltaDeFamiliaApiV1ArtefactoCatalogosFamiliasPost,
+  useAltaDeUnidadApiV1ArtefactoCatalogosUnidadesPost,
+  useListarFamiliasApiV1ArtefactoCatalogosFamiliasGet,
+  useListarUnidadesApiV1ArtefactoCatalogosUnidadesGet,
+} from '@/api/generado/catalogos-de-artefacto/catalogos-de-artefacto';
 import { useSesion } from '@/app/sesion';
 
 import {
@@ -54,6 +62,7 @@ import {
 import { descriptorDelArtefacto, nombreCompletoDelArtefacto } from './nombreDelArtefacto';
 import { ComposicionDelArtefacto, type MuestraDeMuro } from './ComposicionDelArtefacto';
 import { MamposteriaDelArtefacto, esMuroDeSillar } from './MamposteriaDelArtefacto';
+import { SelectorDeCatalogo } from './SelectorDeCatalogo';
 import { VistaPreviaDePlantilla } from './VistaPreviaDePlantilla';
 
 const ROLES_DE_PARTE: readonly RolDeParte[] = ['cuerpo', 'enrase', 'pretil', 'cadena'];
@@ -92,6 +101,8 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
   const rol = sesion?.rol;
   const puedeEditar = rol === 'control_obra' || rol === 'costos';
   const puedeValidar = rol === 'control_obra';
+  // La clave definitiva solo la fija Control de obra; Costos y los demás la proponen (el servidor lo impone con 403).
+  const puedeFijarClave = rol === 'control_obra';
   const nueva = esPlantillaNueva(plantillaId);
   const idGuardada = plantillaId && !nueva ? plantillaId : null;
 
@@ -108,6 +119,10 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
   const elementosDelCatalogo = useListarElementosParametricosApiV1ElementosParametricosGet();
   const biblioteca = useBibliotecaDeElementosApiV1BibliotecaDeElementosGet();
 
+  const unidades = useListarUnidadesApiV1ArtefactoCatalogosUnidadesGet();
+  const familias = useListarFamiliasApiV1ArtefactoCatalogosFamiliasGet();
+  const altaDeUnidad = useAltaDeUnidadApiV1ArtefactoCatalogosUnidadesPost<ErrorApi>();
+  const altaDeFamilia = useAltaDeFamiliaApiV1ArtefactoCatalogosFamiliasPost<ErrorApi>();
   const crear = useCrearPlantillaApiV1MuroPlantillasPost<ErrorApi>();
   const cambiar = useCambiarPlantillaApiV1MuroPlantillasPlantillaIdPut<ErrorApi>();
   const borrar = useBorrarPlantillaApiV1MuroPlantillasPlantillaIdDelete<ErrorApi>();
@@ -460,33 +475,83 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
                 aria-label="Clave del artefacto"
                 value={borrador.clave}
                 maxLength={40}
-                placeholder="MURO-CONF-01"
-                disabled={!editable}
+                placeholder={puedeFijarClave ? 'MURO-CONF-01' : 'La asigna Control de obra'}
+                disabled={!editable || !puedeFijarClave}
+                title={puedeFijarClave ? undefined : 'Solo Control de obra fija la clave definitiva del artefacto; tú puedes proponer la tuya.'}
                 onChange={(e) => cambiarCampo({ clave: e.target.value.replace(/\s/g, '') })}
               />
+              {!puedeFijarClave && puedeEditar && (
+                <span className="text-mute text-xs" data-testid="clave-de-control">
+                  Solo Control de obra fija la clave definitiva; propón la tuya abajo.
+                </span>
+              )}
             </label>
-            <label className="mct__campo">
-              Unidad
-              <input
-                className="input"
-                aria-label="Unidad del artefacto"
-                value={borrador.unidad}
-                maxLength={12}
-                disabled={!editable}
-                onChange={(e) => cambiarCampo({ unidad: e.target.value })}
-              />
-            </label>
-            <label className="mct__campo">
-              Familia
-              <input
-                className="input"
-                aria-label="Familia del artefacto"
-                value={borrador.familia}
-                maxLength={40}
-                disabled={!editable}
-                onChange={(e) => cambiarCampo({ familia: e.target.value })}
-              />
-            </label>
+            {borrador.clave === '' && (
+              <label className="mct__campo">
+                Clave propuesta
+                <input
+                  className="input"
+                  aria-label="Clave propuesta del artefacto"
+                  value={borrador.clavePropuesta}
+                  maxLength={40}
+                  placeholder="MURO-CONF-01"
+                  disabled={!editable}
+                  onChange={(e) => cambiarCampo({ clavePropuesta: e.target.value.replace(/\s/g, '') })}
+                />
+                {puedeFijarClave && borrador.clavePropuesta !== '' && (
+                  <button
+                    type="button"
+                    className="btn btn--sm"
+                    disabled={!editable}
+                    onClick={() => cambiarCampo({ clave: borrador.clavePropuesta, clavePropuesta: '' })}
+                  >
+                    Confirmar como definitiva
+                  </button>
+                )}
+              </label>
+            )}
+            <SelectorDeCatalogo
+              etiqueta="Unidad"
+              nombreAccesible="Unidad del artefacto"
+              valor={borrador.unidad}
+              opciones={(unidades.data ?? []).map((u) => ({ valor: u.clave, etiqueta: u.nombre && u.nombre !== u.clave ? `${u.clave} · ${u.nombre}` : u.clave }))}
+              deshabilitado={!editable}
+              puedeDarDeAlta={puedeEditar}
+              cargando={unidades.isLoading}
+              maxLength={12}
+              placeholderDeAlta="m², ml, pza…"
+              onElegir={(valor) => cambiarCampo({ unidad: valor })}
+              onDarDeAlta={async (texto) => {
+                try {
+                  const creada = await altaDeUnidad.mutateAsync({ data: { clave: texto.replace(/\s/g, '') } });
+                  void queryClient.invalidateQueries({ queryKey: getListarUnidadesApiV1ArtefactoCatalogosUnidadesGetQueryKey() });
+                  return creada.clave;
+                } catch (e) {
+                  throw new Error(mensajeDe(e, 'No se pudo dar de alta la unidad.'));
+                }
+              }}
+            />
+            <SelectorDeCatalogo
+              etiqueta="Familia"
+              nombreAccesible="Familia del artefacto"
+              valor={borrador.familia}
+              opciones={(familias.data ?? []).map((f) => ({ valor: f.nombre, etiqueta: f.nombre }))}
+              deshabilitado={!editable}
+              puedeDarDeAlta={puedeEditar}
+              cargando={familias.isLoading}
+              maxLength={40}
+              placeholderDeAlta="Muros, Bardas…"
+              onElegir={(valor) => cambiarCampo({ familia: valor })}
+              onDarDeAlta={async (texto) => {
+                try {
+                  const creada = await altaDeFamilia.mutateAsync({ data: { nombre: texto } });
+                  void queryClient.invalidateQueries({ queryKey: getListarFamiliasApiV1ArtefactoCatalogosFamiliasGetQueryKey() });
+                  return creada.nombre;
+                } catch (e) {
+                  throw new Error(mensajeDe(e, 'No se pudo dar de alta la familia.'));
+                }
+              }}
+            />
             <label className="mct__campo">
               Material
               <select
