@@ -120,6 +120,8 @@ test.describe('Cuantificador · presupuesto como catálogo guía', () => {
     const antes = await llamarApi<{ id: string; concepto_clave: string; solicitud_de_concepto_estado: string | null }[]>(request, 'control', 'GET', `/obras/${e.obraId}/actividades`);
     const partida = antes.find((a) => a.concepto_clave === clave.toUpperCase())!;
     expect(partida.solicitud_de_concepto_estado).toBe('pendiente');
+    // El aviso de la pantalla no prueba que el trazo ya esté guardado: se espera a que el servidor lo tenga.
+    await expect.poll(async () => (await trazosDe(request, e.planoId)).features.length).toBeGreaterThan(0);
     const enlaces = (await trazosDe(request, e.planoId)).features[0]!.properties.enlaces;
     expect(enlaces.some((x) => x.vigente && x.nodo_id === partida.id)).toBe(true);
 
