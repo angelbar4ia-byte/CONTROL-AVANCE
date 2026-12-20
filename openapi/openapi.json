@@ -13799,7 +13799,7 @@
             "description": "El trazo o el elemento no existen o están fuera de tu alcance."
           },
           "422": {
-            "description": "El elemento se coloca con otra geometría, o la cimbra no tiene esos lados."
+            "description": "El elemento se coloca con otra geometría, la cimbra no tiene esos lados, el concepto no toma del elemento o la partida no es de la obra."
           }
         }
       }
@@ -13836,6 +13836,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ElementosDelPlanoRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conceptos/{concepto_id}/versiones-por-parametro": {
+      "get": {
+        "tags": [
+          "elementos parametricos"
+        ],
+        "summary": "Las versiones de un concepto: cada cambio de parámetros de su elemento crea una",
+        "description": "El concepto es la descripción y utilización de un elemento en el presupuesto; cada cambio de parámetro del elemento crea una versión nueva (de la 1, la receta\nde antes, a la última). Sin precios: el PU de cada versión lo confirma Costos al actualizar el APU.",
+        "operationId": "versiones_del_concepto_api_v1_conceptos__concepto_id__versiones_por_parametro_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "concepto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concepto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionDeConceptoRespuesta"
+                  },
+                  "title": "Response Versiones Del Concepto Api V1 Conceptos  Concepto Id  Versiones Por Parametro Get"
                 }
               }
             }
@@ -60318,6 +60371,32 @@
             ],
             "title": "Lados Cimbra",
             "description": "Fija a mano los lados de cimbra de esta pieza."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Manera 3 (por elemento, 0205): el concepto, o la matriz, con que se eligió trazar el elemento. Tiene que ser uno de los que toman del elemento."
+          },
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id",
+            "description": "Manera 3: la partida del presupuesto con que se eligió trazar (de la misma obra del plano). Su nivel decide dónde cuenta lo que toma el elemento."
           }
         },
         "type": "object",
@@ -92854,6 +92933,32 @@
               }
             ],
             "title": "Lados Cimbra"
+          },
+          "actividad_guia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Guia Id",
+            "description": "La partida con que se eligió trazar el elemento (manera 3); `null` si se colocó sin partida."
+          },
+          "concepto_guia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Guia Id",
+            "description": "El concepto (o matriz) con que se eligió trazar el elemento (manera 3); `null` si se colocó sin concepto."
           }
         },
         "type": "object",
@@ -96067,6 +96172,75 @@
           "vigente"
         ],
         "title": "VersionCuadrillaRespuesta"
+      },
+      "VersionDeConceptoRespuesta": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Número de la versión del concepto: la 1 es la receta antes del primer cambio de parámetros."
+          },
+          "vigente_desde": {
+            "type": "string",
+            "format": "date",
+            "title": "Vigente Desde"
+          },
+          "elemento_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Id",
+            "description": "El elemento cuyo cambio de parámetros creó la versión; `null` en las de alta del catálogo."
+          },
+          "elemento_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Clave"
+          },
+          "parametros": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parametros",
+            "description": "Tipo, parámetros y materiales del elemento en esa versión."
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Qué cambió, en palabras («Parámetro seccion_b_cm: 15 → 20»)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "vigente_desde"
+        ],
+        "title": "VersionDeConceptoRespuesta"
       },
       "VersionDeElemento": {
         "properties": {

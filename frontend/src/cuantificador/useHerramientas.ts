@@ -40,6 +40,9 @@ export interface ElementoPorColocar {
   readonly id: string;
   readonly clave: string;
   readonly tipo: string;
+  readonly nombre?: string;
+  /** Manera 3 «por elemento» (P2): además del elemento, lo que se trace queda ligado al concepto (o matriz) y a la partida elegidos en Presupuesto. */
+  readonly porElemento?: boolean;
 }
 
 export type ModoDeColocacion = 'revestimiento' | 'elemento' | 'zona';

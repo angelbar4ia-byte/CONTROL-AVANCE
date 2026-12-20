@@ -7,6 +7,7 @@ import { ErrorBanner } from "@/lib/ErrorBanner";
 import { ArbolPresupuesto } from "../ArbolPresupuesto";
 import { DisenoDePrototipo } from "./DisenoDePrototipo";
 import { PartesDelPresupuesto } from "./PartesDelPresupuesto";
+import type { ElementoATrazar, EstadoDelTrazoPorElemento } from "../elementos/porElemento";
 import type { MatrizActiva } from "./pestanas";
 
 interface Props {
@@ -25,6 +26,11 @@ interface Props {
   readonly puedeSolicitarConcepto: boolean;
   /** Abre la guía para elegir del catálogo completo o pedir un concepto nuevo. */
   readonly onElegirConcepto: (modo: "catalogo" | "crear") => void;
+  /** Manera 3 (por elemento): el elemento elegido en Elementos, los conceptos que toman de él (se marcan en la tabla) y qué falta para trazar. */
+  readonly elementoATrazar?: ElementoATrazar | null;
+  readonly delElemento?: ReadonlySet<string>;
+  readonly estadoPorElemento?: EstadoDelTrazoPorElemento | null;
+  readonly onSoltarElemento?: () => void;
 }
 
 export function PestanaPresupuesto({
@@ -41,9 +47,38 @@ export function PestanaPresupuesto({
   setMatrizActiva,
   puedeSolicitarConcepto,
   onElegirConcepto,
+  elementoATrazar = null,
+  delElemento,
+  estadoPorElemento = null,
+  onSoltarElemento,
 }: Props) {
   return (
     <>
+      {elementoATrazar && (
+        // Alto fijo: dos líneas de una sola fila cada una, haya o no concepto elegido. Si el aviso cambiara de alto, la tabla se movería bajo el puntero en
+        // medio de un doble clic (el que abre la matriz) y el segundo clic caería en otra fila.
+        <div
+          role="status"
+          data-testid="elemento-a-trazar"
+          title="Los conceptos de la raya verde son los que toman de este elemento. Un clic elige el concepto; doble clic abre su matriz."
+          style={{ display: "grid", gap: 2, margin: "0 8px 6px", padding: "4px 8px", borderLeft: "3px solid var(--c-ok, var(--c-accent))", fontSize: "var(--fs-xs)" }}
+        >
+          <div className="row" style={{ gap: 6, minWidth: 0, flexWrap: "nowrap" }}>
+            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              Elemento a trazar: <strong className="mono">{elementoATrazar.clave}</strong>
+              {elementoATrazar.nombre ? ` · ${elementoATrazar.nombre}` : ""}
+            </span>
+            {onSoltarElemento && (
+              <button type="button" className="btn btn--ghost btn--sm" style={{ flex: "none" }} onClick={onSoltarElemento}>
+                Soltar
+              </button>
+            )}
+          </div>
+          <span className="text-mute" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {estadoPorElemento?.tipo === "listo" ? `Concepto: ${estadoPorElemento.clave}` : "Concepto: elige uno de la raya verde"}
+          </span>
+        </div>
+      )}
       <div className="estacion__subencabezado">
         <span className="estacion__subtitulo">
           {elegidos.size === 0
@@ -106,6 +141,7 @@ export function PestanaPresupuesto({
               );
             }}
             matrizActivaId={matrizActiva?.id ?? null}
+            delElemento={delElemento}
             onActivarMatriz={(actividadId, m) => {
               if (matrizActiva?.id === m.id && conceptoActivo === actividadId) {
                 setMatrizActiva(null);

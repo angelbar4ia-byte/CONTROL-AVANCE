@@ -51,6 +51,10 @@ interface Props {
   readonly onColocar?: (elemento: { id: string; clave: string; tipo: TipoParametrico }) => void;
   /** El elemento que se está colocando, si hay uno. */
   readonly colocandoId?: string | null;
+  /** Manera 3 «por elemento»: deja este elemento como el que se traza y pasa a Presupuesto a elegir el concepto. */
+  readonly onTrazarPorElemento?: (elemento: { id: string; clave: string; nombre: string; tipo: TipoParametrico }) => void;
+  /** El elemento que se traza por la manera 3, si hay uno. */
+  readonly porElementoId?: string | null;
   /** Un elemento que debe aparecer abierto (desde «Ver el elemento» del detalle del trazo). */
   readonly abrirId?: string | null;
 }
@@ -66,7 +70,7 @@ function avisoDePropuesta(clave: string, respuesta: unknown): string | undefined
     : undefined;
 }
 
-export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = false, onCambio, onError, onColocar, colocandoId = null, abrirId = null }: Props) {
+export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = false, onCambio, onError, onColocar, colocandoId = null, onTrazarPorElemento, porElementoId = null, abrirId = null }: Props) {
   const consulta = useListarElementosParametricosApiV1ElementosParametricosGet();
   const delPlano = useElementosDelPlanoApiV1PlanosPlanoIdElementosParametricosGet(planoId, { query: { enabled: planoId !== '' } });
   const conceptosDelPlano = useConceptosDelPlanoApiV1PlanosPlanoIdElementosParametricosConceptosGet(planoId, { query: { enabled: planoId !== '' } });
@@ -85,13 +89,16 @@ export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = fa
   }, [abrirId]);
 
   const elementos = consulta.data ?? [];
-  const recargar = () =>
+  const recargar = () => {
     void queryClient.invalidateQueries({ queryKey: getListarElementosParametricosApiV1ElementosParametricosGetQueryKey() });
+    // Cada cambio de parámetro crea una versión nueva de los conceptos del elemento: el historial se vuelve a leer.
+    void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('versiones-por-parametro') });
+  };
 
-  async function ponerParametro(e: ElementoParametricoRespuesta, clave: string) {
+  async function ponerParametro(e: ElementoParametricoRespuesta, clave: string, tecleado: string) {
     const llave = `${e.id}:${clave}`;
-    const texto = editando[llave];
-    if (texto === undefined) return;
+    // El texto sale del propio campo, no del estado de la última pintura: un Enter seguido del blur no pierde el valor.
+    const texto = editando[llave] ?? tecleado;
     setEditando(({ [llave]: _quitado, ...resto }) => resto);
     const valor = numeroTecleado(texto);
     if (!Number.isFinite(valor) || valor === Number(e.parametros[clave])) return;
@@ -228,6 +235,18 @@ export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = fa
                     {colocandoId === e.id ? 'Colocando…' : 'Colocar'}
                   </button>
                 )}
+                {onTrazarPorElemento && (
+                  <button
+                    type="button"
+                    className={porElementoId === e.id ? 'chip is-active' : 'chip'}
+                    aria-pressed={porElementoId === e.id}
+                    aria-label={`Trazar por elemento ${e.clave}`}
+                    title="Elige este elemento para trazar: pasa a Presupuesto a elegir el concepto (o su matriz) y se traza en el plano."
+                    onClick={() => onTrazarPorElemento({ id: e.id, clave: e.clave, nombre: e.nombre, tipo })}
+                  >
+                    {porElementoId === e.id ? 'Trazando…' : 'Trazar por elemento'}
+                  </button>
+                )}
                 {puedeDefinir && (
                   <button type="button" className="btn btn--ghost btn--sm" aria-label={`Borrar ${e.clave}`} onClick={() => void borrar(e)}>
                     <Trash2 size={12} aria-hidden />
@@ -276,7 +295,7 @@ export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = fa
                             disabled={!puedeDefinir}
                             value={editando[llave] ?? String(e.parametros[c.clave] ?? '')}
                             onChange={(ev) => setEditando((a) => ({ ...a, [llave]: ev.target.value }))}
-                            onBlur={() => void ponerParametro(e, c.clave)}
+                            onBlur={(ev) => void ponerParametro(e, c.clave, ev.currentTarget.value)}
                             onKeyDown={enEnter}
                           />
                         </label>
@@ -295,6 +314,7 @@ export function PanelDeParametricos({ planoId, puedeDefinir, puedeAutorizar = fa
                   </dl>
                   <ConceptosDelElemento
                     elementoId={e.id}
+                    parametros={e.parametros}
                     clave={e.clave}
                     unidades={tipo === 'castillo' ? ['pza', 'ml'] : tipo === 'lineal' ? ['ml'] : tipo === 'losa' ? ['m²'] : ['pza']}
                     puedeDefinir={puedeDefinir}

@@ -65,6 +65,7 @@ import type {
   SemillaCargada,
   TipoDeElementoRespuesta,
   VersionAutorizada,
+  VersionDeConceptoRespuesta,
   VistaDeLaSemilla,
 } from ".././modelo";
 
@@ -2378,6 +2379,518 @@ export function useElementosDelPlanoApiV1PlanosPlanoIdElementosParametricosGet<
   const queryOptions =
     getElementosDelPlanoApiV1PlanosPlanoIdElementosParametricosGetQueryOptions(
       planoId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * El concepto es la descripción y utilización de un elemento en el presupuesto; cada cambio de parámetro del elemento crea una versión nueva (de la 1, la receta
+de antes, a la última). Sin precios: el PU de cada versión lo confirma Costos al actualizar el APU.
+ * @summary Las versiones de un concepto: cada cambio de parámetros de su elemento crea una
+ */
+export const versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet =
+  (
+    conceptoId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<VersionDeConceptoRespuesta[]>(
+      {
+        url: `/api/v1/conceptos/${conceptoId}/versiones-por-parametro`,
+        method: "GET",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfiniteQueryKey =
+  (conceptoId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/conceptos/${conceptoId}/versiones-por-parametro`,
+    ] as const;
+  };
+
+export const getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetQueryKey =
+  (conceptoId?: string) => {
+    return [`/api/v1/conceptos/${conceptoId}/versiones-por-parametro`] as const;
+  };
+
+export const getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+        >
+      >
+    >,
+    TError = HTTPValidationError,
+  >(
+    conceptoId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfiniteQueryKey(
+        conceptoId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+        >
+      >
+    > = ({ signal }) =>
+      versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet(
+        conceptoId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!conceptoId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >
+  >;
+export type VersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfiniteQueryError =
+  HTTPValidationError;
+
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Las versiones de un concepto: cada cambio de parámetros de su elemento crea una
+ */
+
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetInfiniteQueryOptions(
+      conceptoId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >,
+    TError = HTTPValidationError,
+  >(
+    conceptoId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetQueryKey(
+        conceptoId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+        >
+      >
+    > = ({ signal }) =>
+      versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet(
+        conceptoId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!conceptoId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+      >
+    >
+  >;
+export type VersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetQueryError =
+  HTTPValidationError;
+
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet<
+  TData = Awaited<
+    ReturnType<
+      typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet<
+  TData = Awaited<
+    ReturnType<
+      typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet<
+  TData = Awaited<
+    ReturnType<
+      typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Las versiones de un concepto: cada cambio de parámetros de su elemento crea una
+ */
+
+export function useVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet<
+  TData = Awaited<
+    ReturnType<
+      typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  conceptoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof versionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVersionesDelConceptoApiV1ConceptosConceptoIdVersionesPorParametroGetQueryOptions(
+      conceptoId,
       options,
     );
 

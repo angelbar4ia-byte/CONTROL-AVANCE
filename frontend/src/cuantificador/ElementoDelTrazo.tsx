@@ -6,6 +6,7 @@
 
 import type { ErrorApi } from '@/api/cliente';
 import {
+  useConceptosDelElementoApiV1ElementosParametricosElementoIdConceptosGet,
   getElementosDelPlanoApiV1PlanosPlanoIdElementosParametricosGetQueryKey,
   usePonerElementoEnTrazoApiV1TrazosTrazoIdElementoParametricoPut,
   useListarElementosParametricosApiV1ElementosParametricosGet,
@@ -34,6 +35,11 @@ export function ElementoDelTrazo({ planoId, trazoId, geometria, onCambio, onErro
   const posibles = (catalogo.data ?? []).filter((e) => tipos.includes(e.tipo as TipoParametrico));
   const actual = delPlano.data?.trazos.find((t) => t.trazo_id === trazoId);
   const elegido = posibles.find((e) => e.id === actual?.elemento_id);
+  // Manera 3 (por elemento): el concepto con que se eligió trazarlo, si lo hubo.
+  const delConcepto = useConceptosDelElementoApiV1ElementosParametricosElementoIdConceptosGet(elegido?.id ?? '', {
+    query: { enabled: Boolean(elegido && actual?.concepto_guia_id) },
+  });
+  const conceptoGuia = (delConcepto.data ?? []).find((c) => c.concepto_id === actual?.concepto_guia_id);
   if (tipos.length === 0 || (posibles.length === 0 && !actual)) return null;
 
   async function cambiar(elementoId: string | null, lados: number | null) {
@@ -64,6 +70,11 @@ export function ElementoDelTrazo({ planoId, trazoId, geometria, onCambio, onErro
           </option>
         ))}
       </select>
+      {conceptoGuia && (
+        <span className="text-xs text-mute" data-testid="concepto-del-trazo-por-elemento" title="Se trazó por elemento: el trazo quedó ligado a este concepto y a la partida elegida en Presupuesto">
+          Concepto: <span className="mono">{conceptoGuia.clave}</span>
+        </span>
+      )}
       {elegido && onVerElemento && (
         <button type="button" className="btn btn--sm" onClick={() => onVerElemento(elegido.id)}>
           Ver el elemento

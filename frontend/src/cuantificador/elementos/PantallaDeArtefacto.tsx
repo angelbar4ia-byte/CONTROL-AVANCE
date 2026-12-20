@@ -7,7 +7,7 @@
  * solo se arma lo que se manda y se dibuja lo que responde.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
@@ -120,7 +120,13 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
 
   // Al cambiar de plantilla (o al llegar su versión nueva) el borrador vuelve a lo guardado.
   const huella = guardada ? `${guardada.id}:${guardada.updated_at}` : (plantillaId ?? '');
+  const ultimaHuella = useRef<string | null>(null);
   useEffect(() => {
+    // Las fichas de prototipo solo importan a la plantilla que nace de un prototipo (su nombre sale de la ficha). Si llegan cuando alguien ya
+    // empezó a teclear otra plantilla, volver a sembrar el borrador le borraría lo escrito.
+    const cambioLaPlantilla = ultimaHuella.current !== huella;
+    ultimaHuella.current = huella;
+    if (!cambioLaPlantilla && !(nueva && prototipoDeNueva(plantillaId).prototipo)) return;
     // Una plantilla nueva de un prototipo nace como muro confinado de ese prototipo y planta, sin castillos (estructura por capturar).
     const { prototipo, planta } = prototipoDeNueva(nueva ? plantillaId : null);
     const ficha = (prototipos.data ?? []).find((x) => x.clave === prototipo);

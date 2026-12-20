@@ -2670,6 +2670,9 @@ a { color: inherit; text-decoration: none; }
 .arbol__fila:hover { background: var(--c-elev); }
 .arbol__fila.is-elegida { background: var(--c-accent-soft); }
 .arbol__fila.is-foco { box-shadow: inset 2px 0 0 var(--c-accent); }
+/* Manera 3 (por elemento): los conceptos que toman del elemento a trazar llevan una raya verde a la izquierda; el que se eligió medir, la raya del foco. */
+.arbol__fila.is-del-elemento { box-shadow: inset 3px 0 0 var(--c-ok, var(--c-accent)); background: color-mix(in srgb, var(--c-ok, var(--c-accent)) 8%, transparent); }
+.arbol__fila.is-del-elemento.is-foco { box-shadow: inset 3px 0 0 var(--c-accent); }
 .arbol__fila--carpeta { font-weight: 600; }
 .arbol__giro { width: 14px; height: 16px; display: grid; place-items: center; flex: none; color: var(--c-text-mute); background: none; border: 0; padding: 0; cursor: pointer; }
 .arbol__color-medicion { width: 10px; height: 10px; border-radius: 3px; flex: none; box-shadow: 0 0 0 1px rgb(0 0 0 / .18); }

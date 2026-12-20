@@ -7,10 +7,16 @@
  */
 import type { ElementoEnTrazoPeticionElementoId } from "./elementoEnTrazoPeticionElementoId";
 import type { ElementoEnTrazoPeticionLadosCimbra } from "./elementoEnTrazoPeticionLadosCimbra";
+import type { ElementoEnTrazoPeticionConceptoId } from "./elementoEnTrazoPeticionConceptoId";
+import type { ElementoEnTrazoPeticionActividadId } from "./elementoEnTrazoPeticionActividadId";
 
 export interface ElementoEnTrazoPeticion {
   /** `null` le quita el elemento al trazo. */
   elemento_id?: ElementoEnTrazoPeticionElementoId;
   /** Fija a mano los lados de cimbra de esta pieza. */
   lados_cimbra?: ElementoEnTrazoPeticionLadosCimbra;
+  /** Manera 3 (por elemento, 0205): el concepto, o la matriz, con que se eligió trazar el elemento. Tiene que ser uno de los que toman del elemento. */
+  concepto_id?: ElementoEnTrazoPeticionConceptoId;
+  /** Manera 3: la partida del presupuesto con que se eligió trazar (de la misma obra del plano). Su nivel decide dónde cuenta lo que toma el elemento. */
+  actividad_id?: ElementoEnTrazoPeticionActividadId;
 }

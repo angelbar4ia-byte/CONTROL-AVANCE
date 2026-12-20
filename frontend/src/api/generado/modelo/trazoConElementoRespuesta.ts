@@ -6,9 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TrazoConElementoRespuestaLadosCimbra } from "./trazoConElementoRespuestaLadosCimbra";
+import type { TrazoConElementoRespuestaActividadGuiaId } from "./trazoConElementoRespuestaActividadGuiaId";
+import type { TrazoConElementoRespuestaConceptoGuiaId } from "./trazoConElementoRespuestaConceptoGuiaId";
 
 export interface TrazoConElementoRespuesta {
   trazo_id: string;
   elemento_id: string;
   lados_cimbra: TrazoConElementoRespuestaLadosCimbra;
+  /** La partida con que se eligió trazar el elemento (manera 3); `null` si se colocó sin partida. */
+  actividad_guia_id?: TrazoConElementoRespuestaActividadGuiaId;
+  /** El concepto (o matriz) con que se eligió trazar el elemento (manera 3); `null` si se colocó sin concepto. */
+  concepto_guia_id?: TrazoConElementoRespuestaConceptoGuiaId;
 }
