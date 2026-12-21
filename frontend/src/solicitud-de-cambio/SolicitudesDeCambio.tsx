@@ -61,6 +61,7 @@ import { Modal } from '@/lib/Modal';
 import { SelectorObra } from '@/lib/SelectorObra';
 import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
 import { EntregaAlErp } from './EntregaAlErp';
+import { EnlaceAlPrecioM2 } from './EnlaceAlPrecioM2';
 import { puedeEntregar } from './entregaAlErp';
 import { IngenieriaParaCompras } from './IngenieriaParaCompras';
 import {
@@ -567,6 +568,7 @@ function DetalleDeLinea({
               <span className="text-mute">Solo referencia: no se cobra desde aquí.</span>
             </div>
           )}
+          {obraId && <EnlaceAlPrecioM2 obraId={obraId} />}
           {estatusLinea === 'autorizada' && (linea.nivel_creado_id || linea.etapa_creada_id) && (
             <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
               <span className="badge badge--ok" data-testid="ampliacion-creada">
