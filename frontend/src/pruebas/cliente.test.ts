@@ -223,6 +223,31 @@ describe('descargas binarias', () => {
     expect(archivo.nombre).toBe('expediente técnico.pdf');
   });
 
+  it('un JSON con Content-Disposition attachment es un archivo, no datos', async () => {
+    responderCon('{"esquema_version":"1.0"}', {
+      headers: {
+        'content-type': 'application/json',
+        'content-disposition': 'attachment; filename="entrega-erp-OBRA-0001-v1.0.json"',
+      },
+    });
+
+    const archivo = await peticion<{ blob: Blob; nombre: string }>({
+      url: '/api/v1/entregas-erp/x/descargar',
+      method: 'GET',
+    });
+
+    expect(archivo.nombre).toBe('entrega-erp-OBRA-0001-v1.0.json');
+    expect(archivo.blob.size).toBe(25);
+  });
+
+  it('un JSON sin attachment sigue siendo datos', async () => {
+    responderCon('{"a":1}', { headers: { 'content-type': 'application/json' } });
+
+    const datos = await peticion<{ a: number }>({ url: '/api/v1/x', method: 'GET' });
+
+    expect(datos).toEqual({ a: 1 });
+  });
+
   it('sin Content-Disposition hay un nombre usable', async () => {
     responderCon('x', {
       headers: { 'content-type': 'application/octet-stream' },

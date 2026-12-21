@@ -25,6 +25,7 @@ import CierresDeFrente from '@/cierresFrente/CierresDeFrente';
 import Comprobaciones from '@/comprobaciones/Comprobaciones';
 import Desviaciones from '@/desviaciones/Desviaciones';
 import ControlCambio from '@/control-cambio/ControlCambio';
+import EntregaAlErpPagina from '@/solicitud-de-cambio/EntregaAlErp';
 import SolicitudesDeCambio from '@/solicitud-de-cambio/SolicitudesDeCambio';
 import Estimacion from '@/estimacion/Estimacion';
 import Obras from '@/proyectos/Obras';
@@ -190,6 +191,9 @@ function Rutas() {
         <Route path="/cierres" element={<Cierres />} />
         <Route path="/control-cambio" element={<ControlCambio />} />
         <Route path="/solicitudes-cambio" element={<SolicitudesDeCambio />} />
+        {/* Entrega al ERP externo (S6): Control la ve como pestaña de «Solicitud de cambio»; Costos, que no
+            resuelve solicitudes, la trae como pantalla propia. */}
+        <Route path="/entrega-al-erp" element={<EntregaAlErpPagina />} />
         <Route path="/comprobaciones" element={<Comprobaciones />} />
         <Route path="/desviaciones" element={<Desviaciones />} />
         <Route path="/cierre-frentes" element={<CierresDeFrente />} />

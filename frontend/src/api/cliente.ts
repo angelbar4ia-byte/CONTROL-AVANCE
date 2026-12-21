@@ -159,10 +159,15 @@ export const peticion = async <T>(
   // dice nada de lo que pasó, así que se detecta por `content-type` y se
   // devuelve un archivo listo para guardar — con su nombre, que viaja en el
   // `Content-Disposition` y se perdería si esto devolviera un `Blob` pelón.
-  if (!tipoDeContenido.includes('json')) {
+  //
+  // Un `attachment` también es un archivo aunque sea JSON (la entrega al ERP, S6): se guarda tal
+  // como llegó, no se interpreta.
+  const disposicion = respuesta.headers.get('content-disposition');
+  const esAdjunto = /^\s*attachment/i.test(disposicion ?? '');
+  if (esAdjunto || !tipoDeContenido.includes('json')) {
     return {
       blob: await respuesta.blob(),
-      nombre: nombreDeArchivo(respuesta.headers.get('content-disposition')),
+      nombre: nombreDeArchivo(disposicion),
       tipo: tipoDeContenido,
     } as T;
   }
