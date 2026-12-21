@@ -284,6 +284,8 @@ const COSTOS: readonly SeccionNav[] = [
       { a: '/partes', etiqueta: 'Partes', icono: Layers },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
+      // Entrega de lo autorizado por solicitudes de cambio al ERP externo (S6, D-660)
+      { a: '/entrega-al-erp', etiqueta: 'Entrega al ERP', icono: FileText },
     ],
   },
 ];

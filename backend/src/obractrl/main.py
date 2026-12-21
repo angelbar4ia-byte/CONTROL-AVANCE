@@ -241,7 +241,11 @@ def crear_app() -> FastAPI:
         allow_headers=["*"],
         # Sin esto el navegador **no deja leer** el id de una respuesta de
         # error, que es justo cuando el front lo necesita para reportarla.
-        expose_headers=["X-Request-Id"],
+        # `Content-Disposition` lleva el nombre del archivo de una descarga (la web y
+        # la API viven en orígenes distintos: sin exponerlo, todo se guardaría como
+        # «descarga»); los dos `X-` son la versión de esquema y la huella de la
+        # entrega al ERP (S6).
+        expose_headers=["X-Request-Id", "Content-Disposition", "X-Esquema-Version", "X-Hash-Contenido"],
     )
 
     # El orden de `add_middleware` es de adentro hacia afuera: el último que
