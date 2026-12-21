@@ -8905,7 +8905,7 @@
           "solicitudes-cambio"
         ],
         "summary": "Las líneas de una solicitud de cambio",
-        "description": "Con la actividad afectada resuelta: base, programada y techo.",
+        "description": "Con la actividad afectada resuelta: base, programada y techo. En una ampliación, el nivel o la etapa que dio de alta y su\ncotización de referencia al precio por m² (solo si la causa es la petición nueva del cliente).",
         "operationId": "lineas_de_la_solicitud_api_v1_solicitudes_cambio__solicitud_id__lineas_get",
         "security": [
           {
@@ -8938,6 +8938,166 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/precio-m2": {
+      "get": {
+        "tags": [
+          "precio-m2-de-la-obra"
+        ],
+        "summary": "El precio por m² de la obra",
+        "operationId": "ver_precio_m2_api_v1_obras__obra_id__precio_m2_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecioM2Respuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "precio-m2-de-la-obra"
+        ],
+        "summary": "Fijar el precio por m² pactado de la obra",
+        "description": "Solo Control de obra y Costos. No cobra ni factura: es la referencia con la que se cotiza una ampliación del cliente.",
+        "operationId": "fijar_precio_m2_api_v1_obras__obra_id__precio_m2_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrecioM2Peticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecioM2Respuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "precio-m2-de-la-obra"
+        ],
+        "summary": "Quitar el precio pactado: la obra vuelve al de la organización",
+        "operationId": "quitar_precio_m2_api_v1_obras__obra_id__precio_m2_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecioM2Respuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
           },
           "422": {
             "description": "Validation Error",
@@ -59442,6 +59602,18 @@
           "actividades_creadas": {
             "type": "integer",
             "title": "Actividades Creadas"
+          },
+          "niveles_creados": {
+            "type": "integer",
+            "title": "Niveles Creados",
+            "description": "Niveles nuevos que las ampliaciones autorizadas dieron de alta en la obra.",
+            "default": 0
+          },
+          "etapas_creadas": {
+            "type": "integer",
+            "title": "Etapas Creadas",
+            "description": "Etapas nuevas que las ampliaciones autorizadas dieron de alta.",
+            "default": 0
           }
         },
         "type": "object",
@@ -72392,7 +72564,7 @@
       "LineaDeSolicitudPeticion": {
         "properties": {
           "tipo": {
-            "$ref": "#/components/schemas/TipoControlCambio"
+            "$ref": "#/components/schemas/TipoDeLineaDeSolicitud"
           },
           "cantidad": {
             "anyOf": [
@@ -72406,7 +72578,7 @@
               }
             ],
             "title": "Cantidad",
-            "description": "En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en las demás, la del trabajo nuevo."
+            "description": "En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en `ampliacion`, los **m² estimados**; en las demás, la del trabajo nuevo."
           },
           "justificacion": {
             "type": "string",
@@ -72450,7 +72622,7 @@
               }
             ],
             "title": "Descripcion",
-            "description": "Obligatoria fuera de catálogo: no hay concepto ni se inventa clave."
+            "description": "Obligatoria fuera de catálogo: no hay concepto ni se inventa clave. En `ampliacion` es el **nombre** del nivel o la etapa nuevos."
           },
           "unidad_id": {
             "anyOf": [
@@ -72504,6 +72676,30 @@
             ],
             "title": "Adjunto Url",
             "description": "Referencia a un adjunto (foto, plano marcado)."
+          },
+          "ampliacion_tipo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoDeAmpliacion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Obligatoria en `ampliacion`: `nivel` (un nivel nuevo de la obra) o `etapa` (una etapa nueva bajo un nivel)."
+          },
+          "ampliacion_nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ampliacion Nivel Id",
+            "description": "Obligatoria en una ampliación `etapa`: el nivel del catálogo del que cuelga. No va en un `nivel`."
           }
         },
         "type": "object",
@@ -72608,6 +72804,150 @@
               }
             ],
             "title": "Adjunto Url"
+          },
+          "ampliacion_tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ampliacion Tipo",
+            "description": "En una línea `ampliacion`: `nivel` o `etapa` (el nombre va en `descripcion`; `cantidad` son los m² estimados)."
+          },
+          "ampliacion_nivel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ampliacion Nivel Id"
+          },
+          "ampliacion_nivel_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ampliacion Nivel Descripcion"
+          },
+          "nivel_creado_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Creado Id",
+            "description": "El nivel del catálogo que se dio de alta al autorizar la ampliación."
+          },
+          "nivel_creado_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Creado De Obra Id",
+            "description": "El mismo nivel ya puesto en la obra (nivel de obra): a donde lleva «Ir a cuantificar»."
+          },
+          "nivel_creado_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Creado Clave"
+          },
+          "nivel_creado_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Creado Descripcion"
+          },
+          "etapa_creada_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Creada Id",
+            "description": "La etapa constructiva que se dio de alta al autorizar la ampliación."
+          },
+          "etapa_creada_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Creada Clave"
+          },
+          "etapa_creada_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Creada Descripcion"
+          },
+          "precio_m2_referencia": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio M2 Referencia",
+            "description": "El precio por m² con el que se cotiza la ampliación de referencia (solo si la causa es la petición nueva del cliente)."
+          },
+          "cotizacion_referencia": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cotizacion Referencia",
+            "description": "m² estimados por el precio por m²: una **referencia**, no se cobra ni se factura. Antes de autorizar se calcula con el precio de hoy; al autorizar queda fija."
           },
           "origen": {
             "type": "string",
@@ -83107,6 +83447,109 @@
         "title": "PrecioEnsambleRespuesta",
         "description": "Costo de un ensamble con su desglose de destajo (§7.3, skill §4).\n\nNo se llama `PrecioUnitarioRespuesta` aunque se parezca al de\n`catalogos.py`: OpenAPI nombra los esquemas por la clase, y con dos\nhomónimos FastAPI **renombra el que ya estaba publicado** (prefijo de\nmódulo), lo que cambia los tipos que Orval genera para el front y el\nmóvil. Un nombre propio deja el contrato existente intacto."
       },
+      "PrecioM2Peticion": {
+        "properties": {
+          "precio_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Precio M2",
+            "description": "Pesos por m², IVA incluido."
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Con quién y cómo se pactó."
+          }
+        },
+        "type": "object",
+        "required": [
+          "precio_m2"
+        ],
+        "title": "PrecioM2Peticion"
+      },
+      "PrecioM2Respuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "precio_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio M2",
+            "description": "El que vale hoy para cotizar de referencia una ampliación de esta obra."
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "pactado",
+              "organizacion",
+              "lista"
+            ],
+            "title": "Origen",
+            "description": "`pactado` (de esta obra), `organizacion` (el configurable) o `lista` (el de lista, 17,000)."
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "fijado_por": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fijado Por"
+          },
+          "actualizado_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actualizado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "precio_m2",
+          "origen"
+        ],
+        "title": "PrecioM2Respuesta"
+      },
       "PrecioUnitarioRespuesta": {
         "properties": {
           "total": {
@@ -91447,6 +91890,14 @@
         ],
         "title": "TipoControlCambio"
       },
+      "TipoDeAmpliacion": {
+        "type": "string",
+        "enum": [
+          "nivel",
+          "etapa"
+        ],
+        "title": "TipoDeAmpliacion"
+      },
       "TipoDeDuctoDeLaFicha": {
         "properties": {
           "clave": {
@@ -91845,6 +92296,18 @@
           "nombre"
         ],
         "title": "TipoDeEspacioPeticion"
+      },
+      "TipoDeLineaDeSolicitud": {
+        "type": "string",
+        "enum": [
+          "extra_catalogo",
+          "fuera_catalogo",
+          "sustitucion",
+          "alta_catalogo",
+          "ampliacion"
+        ],
+        "title": "TipoDeLineaDeSolicitud",
+        "description": "Lo que se puede pedir en una línea: los cuatro tipos de control de cambio y la ampliación (S5, 0209)."
       },
       "TipoDeMuroFicha": {
         "properties": {

@@ -40,7 +40,16 @@ export const TIPOS_DE_LINEA = [
   { valor: 'alta_catalogo', etiqueta: 'Partida del catálogo que faltaba' },
   { valor: 'fuera_catalogo', etiqueta: 'Trabajo fuera de catálogo' },
   { valor: 'sustitucion', etiqueta: 'Sustituir una actividad por otra' },
+  { valor: 'ampliacion', etiqueta: 'Ampliación (nivel o etapa nueva de la obra)' },
 ] as const;
+
+/** Qué se amplía: un nivel nuevo de la obra o una etapa nueva dentro de un nivel (D-660). */
+export const TIPOS_DE_AMPLIACION = [
+  { valor: 'nivel', etiqueta: 'Un nivel nuevo' },
+  { valor: 'etapa', etiqueta: 'Una etapa nueva en un nivel' },
+] as const;
+
+export type TipoDeAmpliacion = (typeof TIPOS_DE_AMPLIACION)[number]['valor'];
 
 export type TipoDeLinea = (typeof TIPOS_DE_LINEA)[number]['valor'];
 
@@ -86,6 +95,10 @@ export interface FormularioLinea {
   readonly sustituyeA: string;
   readonly justificacion: string;
   readonly adjunto: string;
+  /** Ampliación: `nivel` o `etapa`; el nombre va en `descripcion` y los m² estimados en `cantidad`. */
+  readonly ampliacionTipo: TipoDeAmpliacion;
+  /** Ampliación de tipo etapa: el nivel del catálogo donde va. */
+  readonly ampliacionNivelId: string;
 }
 
 export function lineaVacia(tipo: TipoDeLinea = 'extra_catalogo'): FormularioLinea {
@@ -99,6 +112,8 @@ export function lineaVacia(tipo: TipoDeLinea = 'extra_catalogo'): FormularioLine
     sustituyeA: '',
     justificacion: '',
     adjunto: '',
+    ampliacionTipo: 'nivel',
+    ampliacionNivelId: '',
   };
 }
 
@@ -125,6 +140,11 @@ export function lineaCompleta(linea: FormularioLinea): boolean {
         linea.sustituyeA !== '' &&
         (linea.conceptoId !== '' || linea.descripcion.trim() !== '')
       );
+    case 'ampliacion':
+      return (
+        linea.descripcion.trim() !== '' &&
+        (linea.ampliacionTipo === 'nivel' || linea.ampliacionNivelId !== '')
+      );
   }
 }
 
@@ -144,12 +164,15 @@ export function lineaParaEnviar(linea: FormularioLinea) {
         ? linea.conceptoId || null
         : null,
     descripcion:
-      linea.tipo === 'fuera_catalogo' || linea.tipo === 'sustitucion'
+      linea.tipo === 'fuera_catalogo' || linea.tipo === 'sustitucion' || linea.tipo === 'ampliacion'
         ? linea.descripcion.trim() || null
         : null,
     unidad_id: linea.tipo === 'fuera_catalogo' ? linea.unidadId : null,
     sustituye_a: linea.tipo === 'sustitucion' ? linea.sustituyeA : null,
     adjunto_url: linea.adjunto.trim() === '' ? null : linea.adjunto.trim(),
+    ampliacion_tipo: linea.tipo === 'ampliacion' ? linea.ampliacionTipo : null,
+    ampliacion_nivel_id:
+      linea.tipo === 'ampliacion' && linea.ampliacionTipo === 'etapa' ? linea.ampliacionNivelId : null,
   };
 }
 
@@ -240,6 +263,14 @@ export function cuerpoDeDecisiones(
       precio_unitario: d.autorizada && d.precio.trim() !== '' ? d.precio.trim() : null,
     };
   });
+}
+
+/**
+ * «Ir a cuantificar»: abre el Cuantificador de la obra, donde ya aparece el nivel nuevo de la
+ * ampliación para cuantificar sus m² con las herramientas de siempre (sin tocar `cant_base`).
+ */
+export function direccionParaCuantificarAmpliacion(obraId: string): string {
+  return `/cuantificador?${new URLSearchParams({ obra: obraId }).toString()}`;
 }
 
 /** Abre el Cuantificador en el plano de la línea, con las marcas de la solicitud a la vista (solo lectura). */

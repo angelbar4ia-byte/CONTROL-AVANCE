@@ -19,6 +19,8 @@ las reglas de una línea tecleada.
   da de alta trabajo nuevo, nunca la cantidad del proyecto.
 - No se inventan conceptos ni claves. Lo fuera de catálogo se pide con
   **descripción**; Control de obra lo da de alta al autorizar.
+- Una **ampliación** (S5, `domain.obras.ampliacion_de_obra`) es una línea más: pide una etapa o un nivel nuevo de la
+  misma obra. No abre control de cambio ni toca cantidades; al autorizarla se da de alta ese nivel o esa etapa.
 - Solo el residente solicita; solo Control de obra (y el Super intendente)
   autoriza o rechaza.
 
@@ -33,6 +35,11 @@ from decimal import Decimal
 from enum import StrEnum
 
 from obractrl.domain.desviacion.nueve_causas import CausaRaiz
+from obractrl.domain.obras.ampliacion_de_obra import (
+    TIPO_DE_LINEA_AMPLIACION,
+    es_ampliacion,
+    validar_ampliacion,
+)
 from obractrl.domain.obras.control_cambio import (
     ErrorDeControlDeCambio,
     TipoControlCambio,
@@ -90,8 +97,10 @@ class EstatusDeLinea(StrEnum):
 class LineaDeSolicitud:
     """Una línea tecleada del SOV."""
 
-    tipo: TipoControlCambio
+    tipo: TipoControlCambio | str
+    """Uno de los cuatro tipos de control de cambio o `ampliacion` (el texto, migración 0209)."""
     cantidad: Decimal
+    """En una ampliación, los m² estimados."""
     justificacion: str
     actividad_id: str | None = None
     concepto_id: str | None = None
@@ -101,6 +110,10 @@ class LineaDeSolicitud:
     """Estimado del residente, opcional; no es precio pactado."""
     sustituye_a: str | None = None
     adjunto_url: str | None = None
+    ampliacion_tipo: str | None = None
+    """Solo en `ampliacion`: `nivel` o `etapa`. El nombre va en `descripcion`."""
+    ampliacion_nivel_id: str | None = None
+    """Solo en una ampliación `etapa`: el nivel del catálogo del que cuelga."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,6 +264,8 @@ def pide_precio_de_control(linea: Mapping[str, object]) -> bool:
     cantidad de algo que existe ya traen su precio: Control puede, pero no está
     obligado, a ponerlo.
     """
+    if es_ampliacion(linea):
+        return False
     tipo = TipoControlCambio(str(linea["tipo"]))
     if tipo is TipoControlCambio.FUERA_CATALOGO:
         return True
@@ -307,6 +322,8 @@ def validar_decisiones(
                     f"referencia).",
                     campo="precio_unitario",
                 )
+            if es_ampliacion(linea):
+                precio = None  # una ampliación no se da de alta con precio: se presupuesta al cuantificarla
             resultado.append(DecisionDeLinea(linea_id, True, (d.nota or "").strip() or None, precio))
         else:
             nota = (d.nota or "").strip() or general
@@ -383,7 +400,8 @@ def agrupar_por_tipo(
     """
     grupos: list[tuple[TipoControlCambio, list[dict]]] = []
     for tipo in _ORDEN_DE_TIPOS:
-        propias = [ln for ln in lineas if TipoControlCambio(str(ln["tipo"])) is tipo]
+        # Una ampliación no abre control de cambio: da de alta un nivel o una etapa (S5).
+        propias = [ln for ln in lineas if str(ln["tipo"]) == tipo.value]
         if propias:
             grupos.append((tipo, propias))
     return grupos
@@ -416,7 +434,16 @@ def _validar_linea(linea: LineaDeSolicitud) -> None:
             campo="justificacion",
         )
 
-    tipo = linea.tipo
+    if str(linea.tipo) == TIPO_DE_LINEA_AMPLIACION:
+        validar_ampliacion(
+            tipo=linea.ampliacion_tipo,
+            nombre=linea.descripcion,
+            m2_estimados=linea.cantidad,
+            nivel_id=linea.ampliacion_nivel_id,
+        )
+        return
+
+    tipo = TipoControlCambio(str(linea.tipo))
     if tipo is TipoControlCambio.EXTRA_CATALOGO and linea.actividad_id is None:
         raise ErrorDeControlDeCambio(
             "Pedir más cantidad es sobre una actividad que ya existe: di cuál.",

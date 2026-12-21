@@ -7,6 +7,6 @@
  */
 
 /**
- * En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en las demás, la del trabajo nuevo.
+ * En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en `ampliacion`, los **m² estimados**; en las demás, la del trabajo nuevo.
  */
 export type LineaDeSolicitudPeticionCantidad = number | string;

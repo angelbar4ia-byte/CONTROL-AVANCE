@@ -30,6 +30,7 @@ from obractrl.domain.cuantificacion.solicitud_en_plano import (
     validar_para_enviar,
 )
 from obractrl.domain.desviacion.nueve_causas import CausaRaiz
+from obractrl.domain.obras.ampliacion_de_obra import es_ampliacion
 from obractrl.domain.obras.control_cambio import (
     ErrorDeControlDeCambio,
     TipoControlCambio,
@@ -310,6 +311,9 @@ class ConsultarSolicitudEnPlano:
         renglones = []
         salida: list[dict[str, Any]] = []
         for linea in lineas:
+            if es_ampliacion(linea):
+                # Una ampliación (S5) no es una diferencia contra el proyecto: no cambia cantidades ni se marca en el plano.
+                continue
             aviso = aviso_de_parte(linea["parte_nombre"], estados.get(linea["parte_clave"] or "", "cuantificando") if linea["parte_clave"] else None)
             precio = Decimal(str(linea["precio_actividad"] if linea["actividad_id"] else linea["precio_unitario"] or 0))
             agrega = Decimal(str(linea["cantidad_medida"] if linea["cantidad_medida"] is not None else linea["cantidad"]))

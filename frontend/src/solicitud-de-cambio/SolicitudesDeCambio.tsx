@@ -33,6 +33,7 @@
  */
 
 import { useMemo, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
 import { useActividadesDeObraApiV1ObrasObraIdActividadesGet } from '@/api/generado/torre/torre';
@@ -65,6 +66,8 @@ import {
   DECISION_INICIAL,
   decisionCompleta,
   direccionDelPlano,
+  direccionParaCuantificarAmpliacion,
+  TIPOS_DE_AMPLIACION,
   estatusResultante,
   etiquetaCausa,
   etiquetaEstatusDeLinea,
@@ -114,6 +117,7 @@ export default function SolicitudesDeCambio() {
     ErrorApi
   >({ estatus: tab === 'todas' ? undefined : tab });
   const obrasQ = useListarObrasApiV1ObrasGet();
+  const clienteDeConsultas = useQueryClient();
   const claveDeObra = useMemo(
     () => new Map((obrasQ.data ?? []).map((o) => [o.id, o.clave])),
     [obrasQ.data],
@@ -132,6 +136,10 @@ export default function SolicitudesDeCambio() {
               : 'Solicitud rechazada: el residente ve el motivo.',
         );
         void consulta.refetch();
+        // Las líneas ya vistas quedaron viejas: ahora traen su estatus y, en una ampliación, lo que se creó.
+        void clienteDeConsultas.invalidateQueries({
+          predicate: (q) => String(q.queryKey[0] ?? '').startsWith('/api/v1/solicitudes-cambio/'),
+        });
       },
       onError: (err) => setError(err.message),
     },
@@ -493,6 +501,42 @@ function DetalleDeLinea({
         )}
       </div>
       <div className="text-mute">Por qué: {linea.justificacion}</div>
+      {linea.tipo === 'ampliacion' && (
+        <div className="col gap-2" data-testid="detalle-de-ampliacion">
+          <div className="text-mute">
+            {linea.ampliacion_tipo === 'etapa'
+              ? `Etapa nueva en el nivel ${linea.ampliacion_nivel_descripcion ?? ''}`
+              : 'Nivel nuevo de la obra'}
+            : {fmtNum(linea.cantidad)} m² estimados.
+          </div>
+          {linea.cotizacion_referencia != null && (
+            <div data-testid="cotizacion-de-referencia">
+              <span className="badge badge--info">Cotización de referencia</span>{' '}
+              {fmtMXN(linea.cotizacion_referencia)}
+              {linea.precio_m2_referencia != null && ` (${fmtMXN(linea.precio_m2_referencia)} por m²)`}{' '}
+              <span className="text-mute">Solo referencia: no se cobra desde aquí.</span>
+            </div>
+          )}
+          {estatusLinea === 'autorizada' && (linea.nivel_creado_id || linea.etapa_creada_id) && (
+            <div className="row gap-8" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+              <span className="badge badge--ok" data-testid="ampliacion-creada">
+                {linea.nivel_creado_id
+                  ? `Nivel creado: ${linea.nivel_creado_clave ?? ''} ${linea.nivel_creado_descripcion ?? ''}`
+                  : `Etapa creada: ${linea.etapa_creada_clave ?? ''} ${linea.etapa_creada_descripcion ?? ''}`}
+              </span>
+              {obraId && (
+                <Link
+                  className="btn btn--ghost btn--sm"
+                  data-testid="ir-a-cuantificar"
+                  to={direccionParaCuantificarAmpliacion(obraId)}
+                >
+                  Ir a cuantificar
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {estimado > 0 && (
         <div className="text-mute">Estimado del residente (solo referencia): {fmtMXN(linea.precio_unitario)}</div>
       )}
@@ -677,6 +721,7 @@ function NuevaSolicitud({
             actividades={actividades}
             conceptos={catalogo?.conceptos ?? []}
             unidades={catalogo?.unidades ?? []}
+            niveles={catalogo?.niveles ?? []}
             sinObra={obraId === ''}
             puedeQuitar={lineas.length > 1}
             onCambio={(cambios) => cambiar(i, cambios)}
@@ -726,6 +771,7 @@ function LineaEditable({
   actividades,
   conceptos,
   unidades,
+  niveles,
   sinObra,
   puedeQuitar,
   onCambio,
@@ -736,6 +782,7 @@ function LineaEditable({
   readonly actividades: readonly ActividadRespuesta[];
   readonly conceptos: readonly { readonly id: string; readonly clave: string; readonly descripcion?: string | null }[];
   readonly unidades: readonly { readonly id: string; readonly clave: string; readonly nombre?: string | null }[];
+  readonly niveles: readonly { readonly id: string; readonly clave: string; readonly descripcion?: string | null }[];
   readonly sinObra: boolean;
   readonly puedeQuitar: boolean;
   readonly onCambio: (cambios: Partial<FormularioLinea>) => void;
@@ -867,10 +914,78 @@ function LineaEditable({
         </div>
       )}
 
+      {linea.tipo === 'ampliacion' && (
+        <>
+          <div className="field" style={{ maxWidth: 320 }}>
+            <label className="field__label" htmlFor={id('amp-tipo')}>
+              Qué se amplía
+            </label>
+            <select
+              id={id('amp-tipo')}
+              className="select"
+              value={linea.ampliacionTipo}
+              onChange={(e) =>
+                onCambio({
+                  ampliacionTipo: e.target.value as FormularioLinea['ampliacionTipo'],
+                  ampliacionNivelId: '',
+                })
+              }
+            >
+              {TIPOS_DE_AMPLIACION.map((t) => (
+                <option key={t.valor} value={t.valor}>
+                  {t.etiqueta}
+                </option>
+              ))}
+            </select>
+          </div>
+          {linea.ampliacionTipo === 'etapa' && (
+            <div className="field">
+              <label className="field__label" htmlFor={id('amp-nivel')}>
+                Nivel donde va la etapa
+              </label>
+              <select
+                id={id('amp-nivel')}
+                className="select"
+                value={linea.ampliacionNivelId}
+                onChange={(e) => onCambio({ ampliacionNivelId: e.target.value })}
+              >
+                <option value="">Elige el nivel…</option>
+                {niveles.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {n.clave} · {n.descripcion}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="field">
+            <label className="field__label" htmlFor={id('descripcion')}>
+              {linea.ampliacionTipo === 'etapa' ? 'Nombre de la etapa nueva' : 'Nombre del nivel nuevo'}
+            </label>
+            <input
+              id={id('descripcion')}
+              className="input"
+              value={linea.descripcion}
+              onChange={(e) => onCambio({ descripcion: e.target.value })}
+              placeholder={linea.ampliacionTipo === 'etapa' ? 'Ampliación de la cochera' : 'Nivel 3 de la ampliación'}
+            />
+            <span className="field__hint">
+              Es una ampliación de esta misma obra. Al autorizar, Control de obra la da de alta en el
+              árbol de la obra y ahí se cuantifican sus m² con su propio presupuesto. La causa se
+              captura en «Por qué esta línea».
+            </span>
+          </div>
+        </>
+      )}
+
       <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
         <div className="field" style={{ maxWidth: 160 }}>
           <label className="field__label" htmlFor={id('cantidad')}>
-            {necesitaActividad ? 'Cantidad total que necesitas' : 'Cantidad'}
+            {linea.tipo === 'ampliacion'
+              ? 'm² estimados'
+              : necesitaActividad
+                ? 'Cantidad total que necesitas'
+                : 'Cantidad'}
           </label>
           <input
             id={id('cantidad')}

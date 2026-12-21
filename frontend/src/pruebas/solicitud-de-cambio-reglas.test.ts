@@ -24,6 +24,7 @@ import {
   DECISION_INICIAL,
   decisionCompleta,
   direccionDelPlano,
+  direccionParaCuantificarAmpliacion,
   estatusResultante,
   etiquetaCausa,
   etiquetaEstatusDeLinea,
@@ -221,5 +222,34 @@ describe('autorización parcial: Control decide cada línea', () => {
 
   it('«Ver en el plano» abre el Cuantificador en la obra, el plano, la solicitud y la línea', () => {
     expect(direccionDelPlano('o1', 'p1', 's1', 'l1')).toBe('/cuantificador?obra=o1&plano=p1&solicitud=s1&linea=l1');
+  });
+  it('ampliación: pide nombre, m² y justificación; la etapa pide además el nivel', () => {
+    const base = { ...lineaVacia('ampliacion'), cantidad: '60', justificacion: 'Lo pidió el cliente' };
+    expect(lineaCompleta(base)).toBe(false);
+    expect(lineaCompleta({ ...base, descripcion: 'Nivel 3' })).toBe(true);
+    const etapa = { ...base, descripcion: 'Cochera', ampliacionTipo: 'etapa' as const };
+    expect(lineaCompleta(etapa)).toBe(false);
+    expect(lineaCompleta({ ...etapa, ampliacionNivelId: 'n1' })).toBe(true);
+  });
+
+  it('ampliación: el cuerpo lleva el tipo y el nivel solo si es etapa, y Control no fija precio', () => {
+    const nivel = { ...lineaVacia('ampliacion'), cantidad: '60', descripcion: ' Nivel 3 ', justificacion: 'x' };
+    expect(lineaParaEnviar(nivel)).toMatchObject({
+      tipo: 'ampliacion',
+      descripcion: 'Nivel 3',
+      ampliacion_tipo: 'nivel',
+      ampliacion_nivel_id: null,
+      actividad_id: null,
+      unidad_id: null,
+    });
+    const etapa = { ...nivel, ampliacionTipo: 'etapa' as const, ampliacionNivelId: 'n1' };
+    expect(lineaParaEnviar(etapa)).toMatchObject({ ampliacion_tipo: 'etapa', ampliacion_nivel_id: 'n1' });
+    expect(lineaParaEnviar(lineaVacia())).toMatchObject({ ampliacion_tipo: null, ampliacion_nivel_id: null });
+    expect(pideElPrecio({ tipo: 'ampliacion' })).toBe(false);
+    expect(etiquetaTipoDeLinea('ampliacion')).toMatch(/Ampliación/);
+  });
+
+  it('«Ir a cuantificar» abre el Cuantificador en la obra', () => {
+    expect(direccionParaCuantificarAmpliacion('o1')).toBe('/cuantificador?obra=o1');
   });
 });

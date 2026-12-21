@@ -157,6 +157,8 @@ _REFERENCIAS_EXTERNAS: tuple[tuple[str, str, str], ...] = (
     ("solicitud_cambio_linea", "concepto_id", "concepto"),
     ("solicitud_cambio_linea", "unidad_id", "unidad"),
     ("solicitud_cambio", "nivel_id", "nivel"),
+    # La etapa nueva de una ampliación cuelga de un nivel del catálogo sin cascada (0209): es rastro de lo que se pidió.
+    ("solicitud_cambio_linea", "ampliacion_nivel_id", "nivel"),
     ("solicitud_cambio", "etapa_id", "etapa_constructiva"),
     ("desviacion", "insumo_id", "insumo"),
     # Un insumo agregado a un elemento paramétrico (0129): sin cascada, para no perderlo en silencio.
