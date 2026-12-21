@@ -26,6 +26,7 @@ import Comprobaciones from '@/comprobaciones/Comprobaciones';
 import Desviaciones from '@/desviaciones/Desviaciones';
 import ControlCambio from '@/control-cambio/ControlCambio';
 import EntregaAlErpPagina from '@/solicitud-de-cambio/EntregaAlErp';
+import PrecioM2DeLaObraPagina from '@/solicitud-de-cambio/PrecioM2DeLaObra';
 import SolicitudesDeCambio from '@/solicitud-de-cambio/SolicitudesDeCambio';
 import Estimacion from '@/estimacion/Estimacion';
 import Obras from '@/proyectos/Obras';
@@ -194,6 +195,8 @@ function Rutas() {
         {/* Entrega al ERP externo (S6): Control la ve como pestaña de «Solicitud de cambio»; Costos, que no
             resuelve solicitudes, la trae como pantalla propia. */}
         <Route path="/entrega-al-erp" element={<EntregaAlErpPagina />} />
+        {/* Precio por m² de la obra (S5): lo fijan Control de obra y Costos; es la referencia de las ampliaciones. */}
+        <Route path="/precio-m2" element={<PrecioM2DeLaObraPagina />} />
         <Route path="/comprobaciones" element={<Comprobaciones />} />
         <Route path="/desviaciones" element={<Desviaciones />} />
         <Route path="/cierre-frentes" element={<CierresDeFrente />} />

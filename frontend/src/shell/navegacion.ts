@@ -153,6 +153,8 @@ const CONTROL_OBRA: readonly SeccionNav[] = [
       { a: '/cierres', etiqueta: 'Cierres', icono: ClipboardCheck },
       // Control SÍ autoriza aquí — es distinto del cierre (§11.3)
       { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
+      // Precio por m² pactado de la obra: la referencia con la que se cotizan las ampliaciones (S5)
+      { a: '/precio-m2', etiqueta: 'Precio por m²', icono: FileSpreadsheet },
       { a: '/control-cambio', etiqueta: 'Control de cambio', icono: FileEdit },
       { a: '/comprobaciones', etiqueta: 'Comprobación', icono: ClipboardCheck },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
@@ -230,6 +232,8 @@ const SUPER_INTENDENTE: readonly SeccionNav[] = [
       { a: '/cierres-obra', etiqueta: 'Cierres de obra', icono: ShieldCheck },
       { a: '/incidencias', etiqueta: 'Incidencias', icono: ClipboardList },
       { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
+      // Precio por m² pactado de la obra: la referencia con la que se cotizan las ampliaciones (S5)
+      { a: '/precio-m2', etiqueta: 'Precio por m²', icono: FileSpreadsheet },
       { a: '/control-cambio', etiqueta: 'Control de cambio', icono: FileEdit },
       { a: '/comprobaciones', etiqueta: 'Comprobación', icono: ClipboardCheck },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
@@ -288,6 +292,8 @@ const COSTOS: readonly SeccionNav[] = [
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
       // Entrega de lo autorizado por solicitudes de cambio al ERP externo (S6, D-660)
       { a: '/entrega-al-erp', etiqueta: 'Entrega al ERP', icono: FileText },
+      // Precio por m² pactado de la obra (S5): referencia de las ampliaciones
+      { a: '/precio-m2', etiqueta: 'Precio por m²', icono: FileSpreadsheet },
     ],
   },
 ];
