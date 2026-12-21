@@ -23,8 +23,13 @@ from typing import Any
 from obractrl.domain.obras.ingenieria_de_solicitud import folio_legible
 
 __all__ = [
+    "CABECERA_INSUMOS",
+    "CABECERA_REQUISICIONES",
     "CONTENT_TYPE_CSV",
+    "filas_de_insumos",
+    "filas_de_requisiciones",
     "insumos_a_csv",
+    "nombre_base",
     "nombre_de_archivo",
     "requisiciones_a_csv",
 ]
@@ -33,7 +38,7 @@ CONTENT_TYPE_CSV = "text/csv; charset=utf-8"
 
 SIN_PROVEEDOR = "SIN PROVEEDOR"
 
-_CABECERA_INSUMOS = (
+CABECERA_INSUMOS = (
     "OBRA",
     "SOLICITUD",
     "ORDEN_CAMBIO",
@@ -50,7 +55,7 @@ _CABECERA_INSUMOS = (
     "IMPORTE",
 )
 
-_CABECERA_REQUISICIONES = (
+CABECERA_REQUISICIONES = (
     "OBRA",
     "SOLICITUD",
     "ORDEN_CAMBIO",
@@ -87,47 +92,43 @@ def _escribir(cabecera: Sequence[str], filas: Iterable[Sequence[str]]) -> str:
     return "\ufeff" + salida.getvalue()
 
 
-def insumos_a_csv(
+def filas_de_insumos(
     *,
     obra: str,
     solicitud_id: str,
     orden_cambio: str | None,
     insumos: Iterable[Mapping[str, Any]],
-) -> str:
-    """La lista de insumos de lo adicional, un renglón por insumo y línea."""
-    return _escribir(
-        _CABECERA_INSUMOS,
+) -> list[tuple[str, ...]]:
+    """Las filas de la lista de insumos (una por insumo y línea), ya como texto y sin fórmulas."""
+    return [
         (
-            (
-                _texto(obra),
-                solicitud_id,
-                _texto(orden_cambio),
-                str(int(i.get("orden") or 0) + 1),
-                _texto(i["insumo_clave"]),
-                _texto(i["descripcion"]),
-                _texto(i["tipo"]),
-                _texto(i.get("unidad")),
-                _texto(i.get("proveedor") or ""),
-                _numero(i["cantidad_adicional"]),
-                _numero(i["cantidad_por_unidad"]),
-                _numero(i["cantidad"]),
-                _numero(i["costo_unitario"]),
-                _numero(i["importe"]),
-            )
-            for i in insumos
-        ),
-    )
+            _texto(obra),
+            solicitud_id,
+            _texto(orden_cambio),
+            str(int(i.get("orden") or 0) + 1),
+            _texto(i["insumo_clave"]),
+            _texto(i["descripcion"]),
+            _texto(i["tipo"]),
+            _texto(i.get("unidad")),
+            _texto(i.get("proveedor") or ""),
+            _numero(i["cantidad_adicional"]),
+            _numero(i["cantidad_por_unidad"]),
+            _numero(i["cantidad"]),
+            _numero(i["costo_unitario"]),
+            _numero(i["importe"]),
+        )
+        for i in insumos
+    ]
 
 
-def requisiciones_a_csv(
+def filas_de_requisiciones(
     *,
     obra: str,
     solicitud_id: str,
     orden_cambio: str | None,
     requisiciones: Iterable[Mapping[str, Any]],
-) -> str:
-    """Las requisiciones por proveedor, un renglón por insumo. Las anuladas no salen:
-    no piden nada."""
+) -> list[tuple[str, ...]]:
+    """Las filas de las requisiciones, una por insumo. Las anuladas no salen: no piden nada."""
     filas: list[tuple[str, ...]] = []
     for req in requisiciones:
         if str(req["estatus"]) == "anulada":
@@ -149,10 +150,51 @@ def requisiciones_a_csv(
                     _numero(r["importe"]),
                 )
             )
-    return _escribir(_CABECERA_REQUISICIONES, filas)
+    return filas
+
+
+def insumos_a_csv(
+    *,
+    obra: str,
+    solicitud_id: str,
+    orden_cambio: str | None,
+    insumos: Iterable[Mapping[str, Any]],
+) -> str:
+    """La lista de insumos de lo adicional, un renglón por insumo y línea."""
+    return _escribir(
+        CABECERA_INSUMOS,
+        filas_de_insumos(
+            obra=obra, solicitud_id=solicitud_id, orden_cambio=orden_cambio, insumos=insumos
+        ),
+    )
+
+
+def requisiciones_a_csv(
+    *,
+    obra: str,
+    solicitud_id: str,
+    orden_cambio: str | None,
+    requisiciones: Iterable[Mapping[str, Any]],
+) -> str:
+    """Las requisiciones por proveedor, un renglón por insumo. Las anuladas no salen:
+    no piden nada."""
+    return _escribir(
+        CABECERA_REQUISICIONES,
+        filas_de_requisiciones(
+            obra=obra,
+            solicitud_id=solicitud_id,
+            orden_cambio=orden_cambio,
+            requisiciones=requisiciones,
+        ),
+    )
 
 
 def nombre_de_archivo(obra: str, tipo: str, solicitud_id: str) -> str:
     """`ingenieria-insumos-OBRA01-1a2b3c4d.csv`: solo caracteres seguros para una cabecera."""
+    return f"{nombre_base(obra, tipo, solicitud_id)}.csv"
+
+
+def nombre_base(obra: str, tipo: str, solicitud_id: str) -> str:
+    """El nombre sin extensión; el CSV y el Excel comparten el resto."""
     seguro = "".join(c if c.isalnum() else "-" for c in obra).strip("-") or "obra"
-    return f"ingenieria-{tipo}-{seguro}-{solicitud_id[:8]}.csv"
+    return f"ingenieria-{tipo}-{seguro}-{solicitud_id[:8]}"

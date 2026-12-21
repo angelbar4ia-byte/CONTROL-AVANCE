@@ -14,7 +14,8 @@ Lo que solo se ve cruzando router -> caso de uso -> repositorios -> RLS:
  5. la autorización parcial solo calcula las líneas autorizadas;
  6. ven Control, Super intendente y Costos; el residente no; Costos no recalcula;
     otra organización no ve nada;
- 7. el CSV de insumos y el de requisiciones salen con cabeceras, BOM y sin fórmulas;
+ 7. el CSV de insumos y el de requisiciones salen con cabeceras, BOM y sin fórmulas; el Excel
+    trae las dos hojas con las mismas filas;
  8. el proveedor sugerido del insumo agrupa la requisición al recalcular.
 """
 
@@ -533,3 +534,40 @@ async def test_el_proveedor_sugerido_mueve_el_insumo_de_grupo_al_recalcular(
             f"/api/v1/insumos/{uuid.uuid4()}/proveedor-sugerido", json={"proveedor_sugerido": "X"}
         )
     ).status_code == 404
+
+
+async def test_el_excel_trae_insumos_y_requisiciones_con_las_mismas_filas_que_los_csv(
+    escenario: Escenario, catalogo: dict, residente: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    from openpyxl import load_workbook
+
+    solicitud_id = await _pedir(residente, escenario, catalogo)
+    assert (await _autorizar(control, solicitud_id)).status_code == 200
+    await _admin(
+        "update insumo set descripcion = '=SUMA(A1)' where id = :i", i=str(catalogo["arena"])
+    )
+    await control.post(f"/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria/recalcular")
+    base = f"/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria"
+
+    respuesta = await control.get(f"{base}/ingenieria.xlsx")
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    assert respuesta.headers["content-disposition"].startswith(
+        'attachment; filename="ingenieria-compras-'
+    )
+    libro = load_workbook(io.BytesIO(respuesta.content))
+    assert libro.sheetnames == ["Insumos", "Requisiciones"]
+
+    for hoja, csv_url in (("Insumos", "insumos.csv"), ("Requisiciones", "requisiciones.csv")):
+        csv_filas = list(
+            csv.reader(io.StringIO((await control.get(f"{base}/{csv_url}")).content.decode("utf-8-sig")))
+        )
+        xlsx_filas = [
+            ["" if c is None else str(c) for c in fila] for fila in libro[hoja].iter_rows(values_only=True)
+        ]
+        assert xlsx_filas == csv_filas, hoja
+        assert len(xlsx_filas) > 1
+    insumos = {c.value for fila in libro["Insumos"].iter_rows(min_row=2) for c in fila}
+    assert "'=SUMA(A1)" in insumos  # neutralizada igual que en el CSV

@@ -467,19 +467,28 @@ async def test_costos_tambien_entrega_y_lo_ve_la_misma_bitacora(
     assert (await control.get(f"/api/v1/entregas-erp/{r.json()['id']}/descargar")).status_code == 200
 
 
-async def test_solo_control_y_costos(
+async def test_entregan_control_costos_y_super_intendente(
     escenario: Escenario, catalogo: dict, residente: httpx.AsyncClient, control: httpx.AsyncClient,
     supervisor: httpx.AsyncClient, super_intendente: httpx.AsyncClient,
 ) -> None:
     await _autorizar(control, await _pedir(residente, escenario, _lineas(escenario, catalogo)))
     entrega = (await _generar(control, escenario)).json()
-    for cliente in (residente, supervisor, super_intendente):
+    for cliente in (residente, supervisor):
         assert (await cliente.get(f"{_base(escenario)}/entrega-erp/vista-previa")).status_code == 403
         assert (await _generar(cliente, escenario)).status_code == 403
         assert (await cliente.get(f"{_base(escenario)}/entregas-erp")).status_code == 403
         assert (await cliente.get(f"/api/v1/entregas-erp/{entrega['id']}")).status_code == 403
         assert (await cliente.get(f"/api/v1/entregas-erp/{entrega['id']}/descargar")).status_code == 403
         assert (await cliente.get("/api/v1/entrega-erp/diccionario")).status_code == 403
+
+    # El super intendente (decisión del usuario) exporta y ve la bitácora, también en la base.
+    assert (await super_intendente.get(f"{_base(escenario)}/entrega-erp/vista-previa")).status_code == 200
+    propia = await _generar(super_intendente, escenario, confirmar_reexportacion=True, solo_no_exportado=False)
+    assert propia.status_code == 201, propia.text
+    bitacora = (await super_intendente.get(f"{_base(escenario)}/entregas-erp")).json()
+    assert {e["numero"] for e in bitacora} == {entrega["numero"], propia.json()["numero"]}
+    assert (await super_intendente.get(f"/api/v1/entregas-erp/{entrega['id']}/descargar?formato=xlsx")).status_code == 200
+    assert (await super_intendente.get("/api/v1/entrega-erp/diccionario")).status_code == 200
 
 
 async def test_dos_entregas_a_la_vez_de_lo_no_exportado_no_se_llevan_lo_mismo(

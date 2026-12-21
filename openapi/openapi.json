@@ -9306,6 +9306,51 @@
         }
       }
     },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria/ingenieria.xlsx": {
+      "get": {
+        "tags": [
+          "ingenieria-de-solicitud"
+        ],
+        "summary": "Ingeniería para compras de lo adicional (Excel)",
+        "description": "Un solo archivo con la lista de insumos y las requisiciones vigentes. Las mismas filas\nque los dos CSV; la lista de compras es solo descarga (no hay catálogo de proveedores ni\nrol de Compras todavía).",
+        "operationId": "ingenieria_en_excel_api_v1_solicitudes_cambio__solicitud_id__ingenieria_ingenieria_xlsx_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Un libro con las hojas «Insumos» y «Requisiciones»",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/insumos/{insumo_id}/proveedor-sugerido": {
       "put": {
         "tags": [

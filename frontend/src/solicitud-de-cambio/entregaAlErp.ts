@@ -4,13 +4,14 @@
  * El ERP que lleva el control de cambios y extraordinarios es externo y no se puede modificar:
  * ObraCtrl **entrega** un archivo con lo que ya se autorizó. Nada de aquí lo llama ni escribe en él.
  *
- * Entregan Control de obra y Costos; el resto de los roles no ve la sección. La frontera real es el
+ * Entregan Control de obra, Costos y el Super intendente (este último solo en las obras a su cargo; no gana
+ * ningún otro permiso); el resto de los roles no ve la sección. La frontera real es el
  * servidor y la base: esto solo evita mostrar un botón que daría 403.
  */
 
 import type { Rol } from '@/shell/navegacion';
 
-export const ROLES_QUE_ENTREGAN: readonly Rol[] = ['control_obra', 'costos'];
+export const ROLES_QUE_ENTREGAN: readonly Rol[] = ['control_obra', 'costos', 'super_intendente'];
 
 export function puedeEntregar(rol: Rol): boolean {
   return ROLES_QUE_ENTREGAN.includes(rol);

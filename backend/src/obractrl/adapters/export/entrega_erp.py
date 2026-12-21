@@ -23,6 +23,7 @@ import csv
 import io
 import json
 import re
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any, Final
 
@@ -39,6 +40,8 @@ __all__ = [
     "a_csv",
     "a_json",
     "a_xlsx",
+    "a_xlsx_de_filas",
+    "escribir_hoja",
     "extension_de",
     "hojas_de",
     "nombre_de_archivo",
@@ -144,6 +147,39 @@ def a_json(entrega: dict[str, Any]) -> bytes:
     return json.dumps(paquete, ensure_ascii=False, indent=2).encode("utf-8")
 
 
+def escribir_hoja(hoja_xlsx: Any, encabezados: Sequence[str], cuerpo: Sequence[Sequence[str]]) -> None:
+    """Encabezado en negrita, panel congelado y anchos de columna; el cuerpo ya viene como texto.
+
+    Lo comparten la entrega al ERP (S6) y la ingeniería para compras (S4).
+    """
+    hoja_xlsx.append(list(encabezados))
+    for celda in hoja_xlsx[1]:
+        celda.font = Font(bold=True)
+        celda.alignment = Alignment(vertical="top")
+    for fila in cuerpo:
+        hoja_xlsx.append(list(fila))
+    hoja_xlsx.freeze_panes = "A2"
+    for i, titulo in enumerate(encabezados, start=1):
+        ancho = max(len(titulo), *(len(f[i - 1]) for f in cuerpo)) if cuerpo else len(titulo)
+        hoja_xlsx.column_dimensions[hoja_xlsx.cell(row=1, column=i).column_letter].width = min(
+            max(ancho + 2, 10), 60
+        )
+
+
+def a_xlsx_de_filas(hojas: Mapping[str, tuple[Sequence[str], Sequence[Sequence[str]]]]) -> bytes:
+    """Un libro con una hoja por entrada: `{nombre: (encabezados, filas de texto)}`."""
+    libro = Workbook()
+    primera = libro.active
+    assert primera is not None  # noqa: S101 — Workbook() siempre crea una hoja
+    for i, (nombre, (encabezados, cuerpo)) in enumerate(hojas.items()):
+        hoja_xlsx = primera if i == 0 else libro.create_sheet(nombre)
+        hoja_xlsx.title = nombre
+        escribir_hoja(hoja_xlsx, encabezados, cuerpo)
+    salida = io.BytesIO()
+    libro.save(salida)
+    return salida.getvalue()
+
+
 def a_xlsx(entrega: dict[str, Any]) -> bytes:
     """Libro con todas las hojas del paquete, el `diccionario` y los datos de la `entrega`."""
     libro = Workbook()
@@ -151,27 +187,15 @@ def a_xlsx(entrega: dict[str, Any]) -> bytes:
     assert primera is not None  # noqa: S101 — Workbook() siempre crea una hoja
     negrita = Font(bold=True)
 
-    def escribir(hoja_xlsx, encabezados: list[str], cuerpo: list[list[str]]) -> None:
-        hoja_xlsx.append(encabezados)
-        for celda in hoja_xlsx[1]:
-            celda.font = negrita
-            celda.alignment = Alignment(vertical="top")
-        for fila in cuerpo:
-            hoja_xlsx.append(fila)
-        hoja_xlsx.freeze_panes = "A2"
-        for i, titulo in enumerate(encabezados, start=1):
-            ancho = max(len(titulo), *(len(f[i - 1]) for f in cuerpo)) if cuerpo else len(titulo)
-            hoja_xlsx.column_dimensions[hoja_xlsx.cell(row=1, column=i).column_letter].width = min(max(ancho + 2, 10), 60)
-
     por_hoja = hojas_de(entrega)
     for i, nombre in enumerate(HOJAS):
         hoja_xlsx = primera if i == 0 else libro.create_sheet(nombre)
         hoja_xlsx.title = nombre
         encabezados, cuerpo = _tabla(nombre, por_hoja[nombre])
-        escribir(hoja_xlsx, encabezados, cuerpo)
+        escribir_hoja(hoja_xlsx, encabezados, cuerpo)
 
     encabezados, cuerpo = _tabla("diccionario", [])
-    escribir(libro.create_sheet("diccionario"), encabezados, cuerpo)
+    escribir_hoja(libro.create_sheet("diccionario"), encabezados, cuerpo)
 
     datos = libro.create_sheet("entrega")
     for clave, valor in {"esquema_version": entrega["esquema_version"], **_encabezado(entrega)}.items():
