@@ -2,7 +2,7 @@
 
 Al autorizar una solicitud se calcula la ingeniería de **lo adicional**: la lista de
 insumos y la requisición por proveedor (borrador, con folio por obra). Aquí se **lee**,
-se **recalcula** y se **exporta a CSV** (el puente hacia el ERP externo, S6). Nada de
+se **recalcula** y se **exporta a CSV o Excel** (el puente hacia el ERP externo, S6). Nada de
 esto escribe en un ERP.
 
 Controlador delgado (§12.11): las reglas viven en `domain.obras.ingenieria_de_solicitud`
@@ -31,11 +31,17 @@ from obractrl.adapters.api.casos_uso import (
 )
 from obractrl.adapters.api.dependencias import exigir_rol
 from obractrl.adapters.export.csv_ingenieria import (
+    CABECERA_INSUMOS,
+    CABECERA_REQUISICIONES,
     CONTENT_TYPE_CSV,
+    filas_de_insumos,
+    filas_de_requisiciones,
     insumos_a_csv,
+    nombre_base,
     nombre_de_archivo,
     requisiciones_a_csv,
 )
+from obractrl.adapters.export.entrega_erp import CONTENT_TYPE_XLSX, a_xlsx_de_filas
 from obractrl.application.casos_uso.ingenieria_de_solicitud import (
     IngenieriaDeSolicitud,
     SolicitudSinIngenieria,
@@ -250,6 +256,48 @@ async def requisiciones_en_csv(
     )
     return _csv(
         cuerpo, nombre_de_archivo(ing.obra_clave, "requisiciones", str(ing.solicitud_id))
+    )
+
+
+@router.get(
+    "/solicitudes-cambio/{solicitud_id}/ingenieria/ingenieria.xlsx",
+    summary="Ingeniería para compras de lo adicional (Excel)",
+    dependencies=[VE],
+    response_class=Response,
+    responses={
+        200: {
+            "content": {CONTENT_TYPE_XLSX: {}},
+            "description": "Un libro con las hojas «Insumos» y «Requisiciones»",
+        }
+    },
+)
+async def ingenieria_en_excel(solicitud_id: UUID, caso_uso: ConsultarIngenieriaDep) -> Response:
+    """Un solo archivo con la lista de insumos y las requisiciones vigentes. Las mismas filas
+    que los dos CSV; la lista de compras es solo descarga (no hay catálogo de proveedores ni
+    rol de Compras todavía)."""
+    try:
+        ing = await caso_uso.ejecutar(solicitud_id)
+    except SolicitudSinIngenieria as error:
+        raise _no_existe(error) from error
+    comunes = {
+        "obra": ing.obra_clave,
+        "solicitud_id": str(ing.solicitud_id),
+        "orden_cambio": ing.orden_cambio,
+    }
+    cuerpo = a_xlsx_de_filas(
+        {
+            "Insumos": (CABECERA_INSUMOS, filas_de_insumos(insumos=ing.insumos, **comunes)),
+            "Requisiciones": (
+                CABECERA_REQUISICIONES,
+                filas_de_requisiciones(requisiciones=ing.requisiciones, **comunes),
+            ),
+        }
+    )
+    nombre = nombre_base(ing.obra_clave, "compras", str(ing.solicitud_id)) + ".xlsx"
+    return Response(
+        content=cuerpo,
+        media_type=CONTENT_TYPE_XLSX,
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
     )
 
 

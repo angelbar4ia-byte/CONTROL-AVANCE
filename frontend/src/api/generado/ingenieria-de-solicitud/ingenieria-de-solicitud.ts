@@ -1698,6 +1698,521 @@ export function useRequisicionesEnCsvApiV1SolicitudesCambioSolicitudIdIngenieria
 }
 
 /**
+ * Un solo archivo con la lista de insumos y las requisiciones vigentes. Las mismas filas
+que los dos CSV; la lista de compras es solo descarga (no hay catálogo de proveedores ni
+rol de Compras todavía).
+ * @summary Ingeniería para compras de lo adicional (Excel)
+ */
+export const ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet =
+  (
+    solicitudId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<unknown>(
+      {
+        url: `/api/v1/solicitudes-cambio/${solicitudId}/ingenieria/ingenieria.xlsx`,
+        method: "GET",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfiniteQueryKey =
+  (solicitudId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/solicitudes-cambio/${solicitudId}/ingenieria/ingenieria.xlsx`,
+    ] as const;
+  };
+
+export const getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetQueryKey =
+  (solicitudId?: string) => {
+    return [
+      `/api/v1/solicitudes-cambio/${solicitudId}/ingenieria/ingenieria.xlsx`,
+    ] as const;
+  };
+
+export const getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+        >
+      >
+    >,
+    TError = HTTPValidationError,
+  >(
+    solicitudId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfiniteQueryKey(
+        solicitudId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+        >
+      >
+    > = ({ signal }) =>
+      ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet(
+        solicitudId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!solicitudId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type IngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >
+  >;
+export type IngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfiniteQueryError =
+  HTTPValidationError;
+
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Ingeniería para compras de lo adicional (Excel)
+ */
+
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetInfiniteQueryOptions(
+      solicitudId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >,
+    TError = HTTPValidationError,
+  >(
+    solicitudId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetQueryKey(
+        solicitudId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+        >
+      >
+    > = ({ signal }) =>
+      ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet(
+        solicitudId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!solicitudId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type IngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+      >
+    >
+  >;
+export type IngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetQueryError =
+  HTTPValidationError;
+
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet<
+  TData = Awaited<
+    ReturnType<
+      typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet<
+  TData = Awaited<
+    ReturnType<
+      typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet<
+  TData = Awaited<
+    ReturnType<
+      typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Ingeniería para compras de lo adicional (Excel)
+ */
+
+export function useIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet<
+  TData = Awaited<
+    ReturnType<
+      typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+    >
+  >,
+  TError = HTTPValidationError,
+>(
+  solicitudId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getIngenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGetQueryOptions(
+      solicitudId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
  * Agrupa las requisiciones futuras. Lo ya calculado cambia al recalcular, no solo.
  * @summary Fijar el proveedor sugerido de un insumo
  */

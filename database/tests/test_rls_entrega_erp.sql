@@ -1,9 +1,9 @@
 -- ============================================================
--- ObraCtrl · Entrega al ERP externo (migración 0210)
+-- ObraCtrl · Entrega al ERP externo (migraciones 0210 y 0212)
 --
 -- Lo que se prueba:
 --   1. Control de obra y Costos registran una entrega, la leen y ven sus líneas.
---   2. Ni el residente (de la obra), ni el supervisor, ni el super intendente ven las entregas ni escriben una.
+--   2. Ni el residente (de la obra) ni el supervisor ven las entregas ni escriben una; el super intendente sí (0212).
 --   3. Otra organización no ve, no cambia, no borra ni escribe a nombre de Alfa.
 --   4. La bitácora solo se agrega: nadie con los roles de la aplicación la actualiza ni la borra (ni siquiera Control).
 --   5. No se registra a nombre de otro usuario; el hash tiene 64 hex; `filas` cuadra con el contenido; las reexportadas no pasan de las filas.
@@ -26,7 +26,11 @@ insert into usuario (id, org_id, nombre, email, rol) values
   ('aaaaaaaa-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Costos', 'er-k@alfa.mx', 'costos'),
   ('aaaaaaaa-0000-0000-0000-000000000005', '11111111-1111-1111-1111-111111111111', 'Sup', 'er-s@alfa.mx', 'supervisor'),
   ('aaaaaaaa-0000-0000-0000-000000000006', '11111111-1111-1111-1111-111111111111', 'SI', 'er-si@alfa.mx', 'super_intendente'),
+  ('aaaaaaaa-0000-0000-0000-000000000007', '11111111-1111-1111-1111-111111111111', 'SI ajeno', 'er-si2@alfa.mx', 'super_intendente'),
   ('bbbbbbbb-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Ctrl B', 'er-c@beta.mx', 'control_obra');
+-- El super intendente 6 tiene a su cargo al residente de la obra; el 7 no tiene a nadie (obra_visible, 0011).
+insert into superintendente_usuario (org_id, superintendente_id, usuario_id) values
+  ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000006', 'aaaaaaaa-0000-0000-0000-000000000001');
 insert into proyecto (id, org_id, clave, nombre) values ('a1000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'MAG', 'Magnolia');
 insert into cluster (id, org_id, proyecto_id, clave, nombre) values
   ('a2000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'a1000000-0000-0000-0000-000000000001', 'FRE', 'Fresno');
@@ -111,9 +115,23 @@ select pg_temp.fallar('El residente no registra una entrega', $q$select pg_temp.
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000005', 'supervisor');
 select pg_temp.esperar('El supervisor no ve entregas', count(*), 0) from entrega_erp;
 select pg_temp.fallar('El supervisor no registra una entrega', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000005')$q$);
+
+-- El super intendente (0212) las ve y registra la suya en las obras a su cargo, pero no puede cambiarlas
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000006', 'super_intendente');
-select pg_temp.esperar('El super intendente no ve entregas', count(*), 0) from entrega_erp;
-select pg_temp.fallar('El super intendente no registra una entrega', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000006')$q$);
+select pg_temp.esperar('El super intendente ve las entregas', count(*), 2) from entrega_erp;
+select pg_temp.esperar('El super intendente ve las líneas entregadas', count(*), 1) from entrega_erp_linea;
+select pg_temp.entregar('b1000000-0000-0000-0000-000000000003', 'aaaaaaaa-0000-0000-0000-000000000006');
+insert into entrega_erp_linea (entrega_id, solicitud_linea_id, org_id)
+values ('b1000000-0000-0000-0000-000000000003', 'a9000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111');
+select pg_temp.esperar('El super intendente registra la suya', count(*), 3) from entrega_erp;
+select pg_temp.fallar('El super intendente no registra a nombre de otro', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000003')$q$);
+select pg_temp.fallar('El super intendente no actualiza una entrega', $q$update entrega_erp set nota = 'reescrita'$q$);
+select pg_temp.fallar('El super intendente no borra una entrega', $q$delete from entrega_erp$q$);
+-- Solo de las obras a su cargo: el super intendente sin residentes en la obra no ve ni registra
+select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000007', 'super_intendente');
+select pg_temp.esperar('Un super intendente sin la obra a su cargo no ve entregas', count(*), 0) from entrega_erp;
+select pg_temp.esperar('Ni las líneas entregadas', count(*), 0) from entrega_erp_linea;
+select pg_temp.fallar('Ni registra una entrega en esa obra', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000007')$q$);
 
 -- 3 · Otra organización
 select pg_temp.como('22222222-2222-2222-2222-222222222222', 'bbbbbbbb-0000-0000-0000-000000000001', 'control_obra');
@@ -128,7 +146,7 @@ select pg_temp.fallar('Control no actualiza una entrega', $q$update entrega_erp 
 select pg_temp.fallar('Control no borra una entrega', $q$delete from entrega_erp$q$);
 select pg_temp.fallar('Control no cambia las líneas entregadas', $q$update entrega_erp_linea set solicitud_linea_id = 'a9000000-0000-0000-0000-000000000002'$q$);
 select pg_temp.fallar('Control no borra las líneas entregadas', $q$delete from entrega_erp_linea$q$);
-select pg_temp.esperar('Nada se perdió', count(*), 2) from entrega_erp;
+select pg_temp.esperar('Nada se perdió', count(*), 3) from entrega_erp;
 
 -- 5 · Lo que no vale
 select pg_temp.fallar('No se registra a nombre de otro usuario', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000004')$q$);

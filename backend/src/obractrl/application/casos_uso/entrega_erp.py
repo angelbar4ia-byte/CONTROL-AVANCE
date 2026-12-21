@@ -1,6 +1,6 @@
 """Casos de uso de la entrega al ERP externo (S6, D-660).
 
-Control de obra y Costos bajan un paquete con lo que ya autorizaron las
+Control de obra, Costos y el Super intendente bajan un paquete con lo que ya autorizaron las
 solicitudes de cambio. **Solo lectura sobre lo autorizado**: ObraCtrl no escribe
 en el ERP ni lo llama; lo único que se agrega es su propia bitácora de entregas.
 

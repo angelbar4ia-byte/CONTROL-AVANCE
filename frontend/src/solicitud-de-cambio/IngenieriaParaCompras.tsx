@@ -11,7 +11,9 @@
  *     del catálogo (sin proveedor, su propio grupo). Es un borrador con folio por obra;
  *     no escribe en ningún ERP.
  *
- * Los dos se bajan a CSV: es el puente hacia el ERP externo (S6).
+ * Se bajan a CSV (uno por vista) o a un solo Excel con las hojas «Insumos» y «Requisiciones»: la lista
+ * para compras es solo descarga mientras no haya catálogo de proveedores ni rol de Compras. Es el
+ * puente hacia el ERP externo (S6).
  *
  * Sin reglas de negocio: todo viene calculado del servidor.
  */
@@ -19,6 +21,7 @@
 import { useState } from 'react';
 
 import {
+  ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet,
   insumosEnCsvApiV1SolicitudesCambioSolicitudIdIngenieriaInsumosCsvGet,
   requisicionesEnCsvApiV1SolicitudesCambioSolicitudIdIngenieriaRequisicionesCsvGet,
   useIngenieriaDeLaSolicitudApiV1SolicitudesCambioSolicitudIdIngenieriaGet,
@@ -48,7 +51,7 @@ export function IngenieriaParaCompras({
   const idempotente = useClavesPorRecurso();
   const [vista, setVista] = useState<Vista>('insumos');
   const [error, setError] = useState<string | null>(null);
-  const [bajando, setBajando] = useState<Vista | null>(null);
+  const [bajando, setBajando] = useState<Vista | 'excel' | null>(null);
 
   const consulta = useIngenieriaDeLaSolicitudApiV1SolicitudesCambioSolicitudIdIngenieriaGet<
     IngenieriaDeSolicitudRespuesta,
@@ -66,16 +69,18 @@ export function IngenieriaParaCompras({
       ...idempotente,
     });
 
-  async function bajar(cual: Vista) {
+  async function bajar(cual: Vista | 'excel') {
     setBajando(cual);
     setError(null);
     try {
       // Una descarga no es estado del servidor que haya que cachear: sin `useQuery`.
-      const archivo = (await (cual === 'insumos'
-        ? insumosEnCsvApiV1SolicitudesCambioSolicitudIdIngenieriaInsumosCsvGet(solicitudId)
-        : requisicionesEnCsvApiV1SolicitudesCambioSolicitudIdIngenieriaRequisicionesCsvGet(
-            solicitudId,
-          ))) as unknown as ArchivoDescargado;
+      const archivo = (await (cual === 'excel'
+        ? ingenieriaEnExcelApiV1SolicitudesCambioSolicitudIdIngenieriaIngenieriaXlsxGet(solicitudId)
+        : cual === 'insumos'
+          ? insumosEnCsvApiV1SolicitudesCambioSolicitudIdIngenieriaInsumosCsvGet(solicitudId)
+          : requisicionesEnCsvApiV1SolicitudesCambioSolicitudIdIngenieriaRequisicionesCsvGet(
+              solicitudId,
+            ))) as unknown as ArchivoDescargado;
       guardarArchivo(archivo);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo bajar el archivo.');
@@ -141,6 +146,15 @@ export function IngenieriaParaCompras({
             : vista === 'insumos'
               ? 'Descargar insumos (CSV)'
               : 'Descargar requisiciones (CSV)'}
+        </button>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          data-testid="ingenieria-excel"
+          disabled={bajando !== null}
+          onClick={() => void bajar('excel')}
+        >
+          {bajando === 'excel' ? 'Descargando…' : 'Descargar Excel (insumos y requisiciones)'}
         </button>
         {puedeRecalcular && (
           <button

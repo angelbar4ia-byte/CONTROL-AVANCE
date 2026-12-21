@@ -166,10 +166,11 @@ def test_el_delta_congelado_de_s4_manda_y_nunca_es_negativo() -> None:
     assert baja["cantidad_delta"] == "0"
 
 
-def test_solo_control_y_costos_entregan() -> None:
+def test_entregan_control_costos_y_super_intendente() -> None:
     exigir_que_entregue(Rol.CONTROL_OBRA)
     exigir_que_entregue(Rol.COSTOS)
-    for rol in (Rol.RESIDENTE, Rol.SUPERVISOR, Rol.SUPER_INTENDENTE):
+    exigir_que_entregue(Rol.SUPER_INTENDENTE)
+    for rol in (Rol.RESIDENTE, Rol.SUPERVISOR):
         with pytest.raises(ErrorDeEntregaAlErp):
             exigir_que_entregue(rol)
 

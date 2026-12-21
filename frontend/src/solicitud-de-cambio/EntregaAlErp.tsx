@@ -15,8 +15,8 @@
  *  4. La **bitácora** lista las entregas y permite bajar el mismo contenido otra vez, en cualquier formato.
  *  5. El **diccionario de campos** explica cada columna.
  *
- * Entregan Control de obra y Costos. Control la ve como una pestaña de «Solicitud de cambio»; Costos,
- * que no resuelve solicitudes, la tiene como pantalla propia.
+ * Entregan Control de obra, Costos y el Super intendente. Control y el Super intendente la ven como una
+ * pestaña de «Solicitud de cambio»; Costos, que no resuelve solicitudes, la tiene como pantalla propia.
  */
 
 import { useMemo, useState } from "react";

@@ -73,10 +73,10 @@ __all__ = [
 ESQUEMA_VERSION: Final = "1.0"
 """Versión del esquema de la entrega. Ver el encabezado del módulo."""
 
-ROLES_QUE_ENTREGAN: Final = (Rol.CONTROL_OBRA, Rol.COSTOS)
-"""Quién baja los datos para el ERP: Control de obra y Costos (decisión del
-usuario, 2026-12). El Super intendente también autoriza solicitudes pero no
-entrega; queda como pregunta abierta."""
+ROLES_QUE_ENTREGAN: Final = (Rol.CONTROL_OBRA, Rol.COSTOS, Rol.SUPER_INTENDENTE)
+"""Quién baja los datos para el ERP: Control de obra, Costos y Super intendente
+(decisión del usuario, 2026-12: el Super intendente exporta al ERP y ve la
+bitácora; eso no le da autorizar ampliaciones ni nada más)."""
 
 
 class ErrorDeEntregaAlErp(ValueError):
@@ -94,8 +94,8 @@ def puede_entregar(rol: Rol) -> bool:
 def exigir_que_entregue(rol: Rol) -> None:
     if not puede_entregar(rol):
         raise ErrorDeEntregaAlErp(
-            f"Un {rol.value} no entrega datos al ERP; lo hacen Control de obra "
-            f"y Costos.",
+            f"Un {rol.value} no entrega datos al ERP; lo hacen Control de obra, "
+            f"Costos y el Super intendente.",
             campo="rol",
         )
 

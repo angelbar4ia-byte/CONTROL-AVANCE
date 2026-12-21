@@ -18,6 +18,8 @@ import { entrarComo, expect, llamarApi, medidasPropias, solicitarApi, test } fro
  *     (mismo contenido), y de la bitácora se baja el JSON con su `esquema_version`.
  *  5. **Costos** entrega desde su propia pantalla y ve la misma bitácora; el **residente** no ve la sección
  *     ni la API le responde 403.
+ *  6. El **Super intendente** (decisión del usuario) ve la pestaña, la bitácora y exporta; **no** gana
+ *     nada más: no puede autorizar una ampliación (eso sigue siendo de Control de obra).
  *
  * Es una obra nueva por corrida: no consume obras de la semilla.
  */
@@ -173,7 +175,60 @@ test.describe('Entrega al ERP externo', () => {
     await seccionCostos.getByLabel('Obra').selectOption(obra.id);
     await expect(seccionCostos.getByTestId('entrega-de-bitacora')).toHaveCount(2);
 
-    // --- 6. El residente no ve la sección y la API le dice que no -----------------------------------
+    // --- 6. El Super intendente exporta al ERP, pero no autoriza ampliaciones -------------------------
+    const superIntendente = await (await browser.newContext({ acceptDownloads: true })).newPage();
+    await entrarComo(superIntendente, 'superIntendente');
+    await superIntendente.goto('/solicitudes-cambio');
+    await superIntendente.getByRole('tab', { name: 'Entrega al ERP' }).click();
+    const seccionSi = superIntendente.getByTestId('entrega-al-erp');
+    await seccionSi.getByLabel('Obra').selectOption(obra.id);
+    await expect(seccionSi.getByTestId('entrega-de-bitacora')).toHaveCount(2);
+    await seccionSi.getByLabel('Solo lo que aún no se ha entregado').uncheck();
+    await expect(seccionSi.getByTestId('fila-de-entrega')).toHaveCount(2);
+    await seccionSi.getByTestId('confirmar-reexportacion').getByRole('checkbox').check();
+    await seccionSi.getByLabel('Formato').selectOption('xlsx');
+    const [descargaSi] = await Promise.all([
+      superIntendente.waitForEvent('download'),
+      seccionSi.getByRole('button', { name: 'Generar y descargar' }).click(),
+    ]);
+    expect(descargaSi.suggestedFilename()).toMatch(/^entrega-erp-ERP-.*-v1\.0\.xlsx$/);
+    await expect(seccionSi.getByTestId('entrega-de-bitacora')).toHaveCount(3);
+    await expect(seccionSi.getByTestId('entrega-de-bitacora').first()).toContainText('Silvia Superintendente');
+
+    // Lo único que gana es exportar: una ampliación sigue siendo de Control de obra.
+    const catalogo = await llamarApi<{ niveles: { id: string }[] }>(
+      request, 'control', 'GET', '/solicitudes-cambio/catalogo',
+    );
+    const ampliacion = await solicitarApi(request, 'residente', 'POST', `/obras/${obra.id}/solicitudes-cambio`, {
+      motivo: `Ampliación ${clave}`,
+      causa_propuesta: 'mejora_de_proyecto',
+      lineas: [
+        {
+          tipo: 'ampliacion',
+          ampliacion_tipo: 'etapa',
+          ampliacion_nivel_id: catalogo.niveles[0]!.id,
+          descripcion: `Cochera ${clave}`,
+          cantidad: '12',
+          justificacion: 'Cochera',
+        },
+      ],
+    });
+    expect(ampliacion.status()).toBe(201);
+    const ampliacionId = (await ampliacion.json()).id as string;
+    const autorizaSi = await solicitarApi(request, 'superIntendente', 'POST', `/solicitudes-cambio/${ampliacionId}/resolver`, {
+      autorizada: true,
+      causa: 'mejora_de_proyecto',
+      impacto: 'Etapa nueva',
+      orden_cambio: `OC-AMP-${clave}`,
+    });
+    expect(autorizaSi.ok()).toBe(false);
+    expect(await autorizaSi.text()).toContain('Control de obra');
+    const sigueSinCrear = await llamarApi<{ etapa_creada_id: string | null }[]>(
+      request, 'control', 'GET', `/solicitudes-cambio/${ampliacionId}/lineas`,
+    );
+    expect(sigueSinCrear.every((l) => l.etapa_creada_id === null)).toBe(true);
+
+    // --- 7. El residente no ve la sección y la API le dice que no -----------------------------------
     const residente = await (await browser.newContext()).newPage();
     await entrarComo(residente, 'residente');
     await residente.goto('/solicitudes-cambio');

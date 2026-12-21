@@ -7,7 +7,7 @@ que se escribe es la bitácora de entregas de ObraCtrl.
 
 ## Quién
 
-**Control de obra** y **Costos**. La base lo repite (política RLS sobre la
+**Control de obra**, **Costos** y **Super intendente**. La base lo repite (política RLS sobre la
 bitácora): un residente o un supervisor no ve las entregas.
 
 ## Cómo se usa
@@ -64,7 +64,7 @@ from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["entrega-erp"])
 
-ENTREGA = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))
+ENTREGA = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS, Rol.SUPER_INTENDENTE))
 
 TipoDeLinea = Literal["extra_catalogo", "alta_catalogo", "fuera_catalogo", "sustitucion"]
 

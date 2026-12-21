@@ -27,10 +27,11 @@ import {
 } from '@/solicitud-de-cambio/entregaAlErp';
 
 describe('quién entrega', () => {
-  it('Control de obra y Costos', () => {
+  it('Control de obra, Costos y el Super intendente', () => {
     expect(puedeEntregar('control_obra')).toBe(true);
     expect(puedeEntregar('costos')).toBe(true);
-    for (const rol of ['residente', 'supervisor', 'super_intendente'] as const) {
+    expect(puedeEntregar('super_intendente')).toBe(true);
+    for (const rol of ['residente', 'supervisor'] as const) {
       expect(puedeEntregar(rol)).toBe(false);
     }
   });
