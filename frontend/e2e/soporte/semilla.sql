@@ -191,6 +191,23 @@ from concepto k, insumo i
 where k.org_id = :org_id and k.clave = 'E2E-CIM'
   and i.org_id = :org_id and i.clave in ('MOA-E2E-01', 'SUB-E2E-01');
 
+-- Ingeniería para compras de la solicitud de cambio (S4): un concepto del catálogo con composición (cemento con proveedor, arena sin
+-- proveedor, mano de obra) para que una partida pedida por solicitud produzca insumos y una requisición por proveedor.
+insert into insumo (org_id, tipo, clave, descripcion, unidad_id, costo_base, proveedor_sugerido) values
+  (:org_id, 'material',  'ICP-CEM', 'Cemento gris (ingeniería)', :'unidad_m2', 200, 'Cementos E2E'),
+  (:org_id, 'material',  'ICP-ARE', 'Arena de río (ingeniería)', :'unidad_m2', 300, null),
+  (:org_id, 'mano_obra', 'ICP-OFI', 'Oficial albañil (ingeniería)', :'unidad_m2', 500, null);
+insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id) values
+  (:org_id, 'concepto', 'E2E-ICP', 'Aplanado con insumos', :'unidad_m2', :'fam_obra');
+insert into explosion (org_id, concepto_id, tipo_hijo, insumo_id, categoria, cantidad, orden)
+select :org_id, k.id, 'insumo', i.id,
+       (case i.clave when 'ICP-OFI' then 'mano_obra' else 'material' end)::categoria_explosion,
+       case i.clave when 'ICP-CEM' then 0.5 when 'ICP-ARE' then 0.1 else 1 end,
+       case i.clave when 'ICP-CEM' then 0 when 'ICP-ARE' then 1 else 2 end
+from concepto k, insumo i
+where k.org_id = :org_id and k.clave = 'E2E-ICP'
+  and i.org_id = :org_id and i.clave in ('ICP-CEM', 'ICP-ARE', 'ICP-OFI');
+
 commit;
 
 select 'semilla e2e lista: ' || count(*) || ' actividades en ' ||

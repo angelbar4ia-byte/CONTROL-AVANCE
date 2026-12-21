@@ -17,6 +17,13 @@ impacto y orden de cambio son de la solicitud (una resolución cubre todas las
 líneas autorizadas) y se exigen cuando hay algo autorizado. En lo fuera de
 catálogo, Control fija el precio al autorizar la línea.
 
+## Ingeniería para compras (S4)
+
+Al autorizar alguna línea se calcula la ingeniería de **lo adicional** (insumos y
+requisición por proveedor en borrador) en la misma transacción; ver
+`ingenieria_de_solicitud`. El delta de cada línea se congela con el techo de antes de
+autorizar.
+
 `autorizada` del comando es la decisión por defecto de las líneas que no se
 nombran: así el camino de S1 (todo o nada) sigue siendo el mismo.
 """
@@ -142,8 +149,11 @@ class SolicitarCambioDeObra:
 class ResolverSolicitudDeCambio:
     """`POST /solicitudes-cambio/{id}/resolver` — Control decide."""
 
-    def __init__(self, *, solicitudes, controles, resolver_control, uow) -> None:
+    def __init__(
+        self, *, solicitudes, controles, resolver_control, uow, ingenieria=None
+    ) -> None:
         self._solicitudes = solicitudes
+        self._ingenieria = ingenieria
         self._controles = controles
         self._resolver_control: ResolverControlDeCambio = resolver_control
         self._uow = uow
@@ -228,6 +238,9 @@ class ResolverSolicitudDeCambio:
                     if str(ln["id"]) in precios
                 ]
                 a_aplicar = await self._con_el_techo_de_hoy(a_aplicar)
+                # S4: el delta se congela con el techo de **antes** de autorizar.
+                if self._ingenieria is not None:
+                    await self._ingenieria.congelar_deltas(a_aplicar)
                 for tipo, grupo in agrupar_por_tipo(a_aplicar):
                     resultado = await self._abrir_y_resolver(
                         solicitud, tipo, grupo, resolucion.orden_cambio, cmd
@@ -235,6 +248,10 @@ class ResolverSolicitudDeCambio:
                     efecto["controles_abiertos"] += 1
                     efecto["actividades_afectadas"] += resultado["actividades_afectadas"]
                     efecto["actividades_creadas"] += resultado["actividades_creadas"]
+                # S4: ingeniería de lo adicional (insumos y requisición en borrador),
+                # en la misma transacción: si algo falla, nada queda autorizado.
+                if self._ingenieria is not None:
+                    await self._ingenieria.recalcular(cmd.solicitud_id)
             await self._uow.commit()
         return efecto
 

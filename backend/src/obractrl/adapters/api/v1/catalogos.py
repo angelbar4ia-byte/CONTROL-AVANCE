@@ -353,6 +353,9 @@ class InsumoRespuesta(BaseModel):
     dias_entrega: int | None = None
     """Plazo de entrega (§10.1, migración 0044). `null` = no capturado, y ahí
     manda la anticipación global de quien consulta."""
+    proveedor_sugerido: str | None = None
+    """Proveedor al que se pide (texto libre; aún no hay catálogo de proveedores, 0208).
+    Agrupa la requisición de una solicitud de cambio."""
     estatus: str = "activo"
 
     @classmethod
@@ -374,6 +377,7 @@ class InsumoRespuesta(BaseModel):
             cuadrilla_id=fila["cuadrilla_id"],
             rendimiento_teorico=fila["rendimiento_teorico"],
             dias_entrega=fila["dias_entrega"],
+            proveedor_sugerido=fila.get("proveedor_sugerido"),
             estatus=fila["estatus"],
         )
 

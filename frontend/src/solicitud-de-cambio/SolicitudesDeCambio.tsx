@@ -53,11 +53,13 @@ import type {
 } from '@/api/generado/modelo';
 import type { ErrorApi } from '@/api/cliente';
 import { useSesion } from '@/app/sesion';
+import type { Rol } from '@/shell/navegacion';
 import { useClavesPorRecurso } from '@/lib/idempotencia';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Modal } from '@/lib/Modal';
 import { SelectorObra } from '@/lib/SelectorObra';
 import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
+import { IngenieriaParaCompras } from './IngenieriaParaCompras';
 import {
   autorizacionCompleta,
   CAUSAS,
@@ -73,9 +75,12 @@ import {
   lineaCompleta,
   lineaParaEnviar,
   lineaVacia,
+  puedeRecalcularIngenieria,
   puedeResolverSolicitud,
+  puedeVerIngenieria,
   pideElPrecio,
   puedeSolicitar,
+  tieneIngenieria,
   solicitudCompleta,
   tonoEstatusDeLinea,
   tonoEstatusSolicitud,
@@ -231,6 +236,7 @@ export default function SolicitudesDeCambio() {
                     obra={claveDeObra.get(s.obra_id) ?? '—'}
                     abierta={abierta === s.id}
                     resuelve={resuelve}
+                    rol={sesion.rol}
                     onAlternar={() => setAbierta(abierta === s.id ? null : s.id)}
                     onAutorizar={() => setDialogo({ tipo: 'autorizar', solicitud: s })}
                     onRechazar={() => setDialogo({ tipo: 'rechazar', solicitud: s })}
@@ -292,6 +298,7 @@ function FilaSolicitud({
   obra,
   abierta,
   resuelve,
+  rol,
   onAlternar,
   onAutorizar,
   onRechazar,
@@ -300,11 +307,15 @@ function FilaSolicitud({
   readonly obra: string;
   readonly abierta: boolean;
   readonly resuelve: boolean;
+  readonly rol: Rol;
   readonly onAlternar: () => void;
   readonly onAutorizar: () => void;
   readonly onRechazar: () => void;
 }) {
-  const detalle = useDetalleDeLineas(solicitud.id, abierta);
+  // Costos solo lee la solicitud: la vista de diferencia del plano es del residente y de Control.
+  const detalle = useDetalleDeLineas(solicitud.id, abierta, rol !== 'costos');
+  const [seccion, setSeccion] = useState<'lineas' | 'ingenieria'>('lineas');
+  const conIngenieria = puedeVerIngenieria(rol) && tieneIngenieria(solicitud.estatus);
 
   // La causa que cuenta es la que confirmó Control; mientras tanto, la que propuso el residente.
   const causa = solicitud.causa ?? solicitud.causa_propuesta;
@@ -382,7 +393,35 @@ function FilaSolicitud({
                     <span className="badge badge--ok">Impacto</span> {solicitud.impacto}
                   </div>
                 )}
-              {detalle.cargando ? (
+              {conIngenieria && (
+                <div className="tabs" role="tablist" aria-label="Detalle de la solicitud">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={seccion === 'lineas'}
+                    className={`tabs__tab${seccion === 'lineas' ? ' is-active' : ''}`}
+                    onClick={() => setSeccion('lineas')}
+                  >
+                    Líneas
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={seccion === 'ingenieria'}
+                    className={`tabs__tab${seccion === 'ingenieria' ? ' is-active' : ''}`}
+                    data-testid="tab-ingenieria-para-compras"
+                    onClick={() => setSeccion('ingenieria')}
+                  >
+                    Ingeniería para compras
+                  </button>
+                </div>
+              )}
+              {conIngenieria && seccion === 'ingenieria' ? (
+                <IngenieriaParaCompras
+                  solicitudId={solicitud.id}
+                  puedeRecalcular={puedeRecalcularIngenieria(rol)}
+                />
+              ) : detalle.cargando ? (
                 <span className="text-mute text-xs">Cargando líneas…</span>
               ) : (
                 detalle.lineas.map((linea) => (
@@ -415,7 +454,7 @@ type Ubicacion = SolicitudEnPlanoRespuesta['ubicaciones'][number];
  * ya aceptada y dónde están las marcas. Las líneas salen de `/lineas`; el aviso y las
  * ubicaciones, de la vista de diferencia (la misma que el residente ve al armar el borrador).
  */
-function useDetalleDeLineas(solicitudId: string, habilitado: boolean) {
+function useDetalleDeLineas(solicitudId: string, habilitado: boolean, conDiferencia = true) {
   const lineasQ = useLineasDeLaSolicitudApiV1SolicitudesCambioSolicitudIdLineasGet<
     LineaDeSolicitudRespuesta[],
     ErrorApi
@@ -423,7 +462,7 @@ function useDetalleDeLineas(solicitudId: string, habilitado: boolean) {
   const diferenciaQ = useDiferenciaDeLaSolicitudApiV1SolicitudesCambioSolicitudIdDiferenciaGet<
     SolicitudEnPlanoRespuesta,
     ErrorApi
-  >(solicitudId, { query: { enabled: habilitado } });
+  >(solicitudId, { query: { enabled: habilitado && conDiferencia } });
   const renglones = useMemo(
     () => new Map<string, Renglon>((diferenciaQ.data?.renglones ?? []).map((r) => [r.id, r])),
     [diferenciaQ.data],

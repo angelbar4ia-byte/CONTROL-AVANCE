@@ -50,7 +50,14 @@ router = APIRouter(tags=["solicitudes-cambio"])
 SOLICITA = Depends(exigir_rol(Rol.RESIDENTE))
 RESUELVE = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE))
 CONSULTA = Depends(
-    exigir_rol(Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE)
+    exigir_rol(
+        Rol.RESIDENTE,
+        Rol.SUPERVISOR,
+        Rol.CONTROL_OBRA,
+        Rol.SUPER_INTENDENTE,
+        # S4: Costos ve las solicitudes (solo lectura) para llegar a su ingeniería para compras.
+        Rol.COSTOS,
+    )
 )
 
 

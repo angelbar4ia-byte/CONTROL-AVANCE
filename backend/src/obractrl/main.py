@@ -241,7 +241,10 @@ def crear_app() -> FastAPI:
         allow_headers=["*"],
         # Sin esto el navegador **no deja leer** el id de una respuesta de
         # error, que es justo cuando el front lo necesita para reportarla.
-        expose_headers=["X-Request-Id"],
+        # `Content-Disposition` por lo mismo: sin exponerla el front no lee el nombre de un
+        # archivo que la API manda a guardar (plantillas, reportes, CSV de compras) y todo
+        # se baja como «descarga» cuando la web y la API viven en orígenes distintos.
+        expose_headers=["X-Request-Id", "Content-Disposition"],
     )
 
     # El orden de `add_middleware` es de adentro hacia afuera: el último que
