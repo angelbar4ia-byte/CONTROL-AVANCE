@@ -119,6 +119,8 @@ const SUPERVISOR: readonly SeccionNav[] = [
       { a: '/torre', etiqueta: 'Torre de control', icono: Building2 },
       { a: '/incidencias', etiqueta: 'Incidencias', icono: ClipboardList },
       { a: '/cierres', etiqueta: 'Solicitudes de cierre', icono: ClipboardCheck },
+      // Precio por m² de la obra: lo consulta, no lo fija (el servidor niega PUT y DELETE)
+      { a: '/precio-m2', etiqueta: 'Precio por m²', icono: FileSpreadsheet, soloLectura: true },
       { a: '/comprobaciones', etiqueta: 'Comprobación', icono: ClipboardCheck },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
       { a: '/cierre-frentes', etiqueta: 'Cierre de frentes', icono: ListChecks },
@@ -232,8 +234,10 @@ const SUPER_INTENDENTE: readonly SeccionNav[] = [
       { a: '/cierres-obra', etiqueta: 'Cierres de obra', icono: ShieldCheck },
       { a: '/incidencias', etiqueta: 'Incidencias', icono: ClipboardList },
       { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
-      // Precio por m² pactado de la obra: la referencia con la que se cotizan las ampliaciones (S5)
-      { a: '/precio-m2', etiqueta: 'Precio por m²', icono: FileSpreadsheet },
+      // Entrega de lo autorizado al ERP externo: el Super intendente exporta (0212), no autoriza (S6)
+      { a: '/entrega-al-erp', etiqueta: 'Entrega al ERP', icono: FileText },
+      // Precio por m² de la obra: lo consulta, no lo fija (el servidor niega PUT y DELETE)
+      { a: '/precio-m2', etiqueta: 'Precio por m²', icono: FileSpreadsheet, soloLectura: true },
       { a: '/control-cambio', etiqueta: 'Control de cambio', icono: FileEdit },
       { a: '/comprobaciones', etiqueta: 'Comprobación', icono: ClipboardCheck },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },

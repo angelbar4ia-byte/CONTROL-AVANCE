@@ -325,6 +325,12 @@ async def test_la_cotizacion_de_referencia_usa_el_precio_pactado_de_la_obra(
     assert fijado.status_code == 200, fijado.text
     assert fijado.json()["origen"] == "pactado"
     assert Decimal(fijado.json()["precio_m2"]) == Decimal("15500.50")
+    # Quién lo fijó: el UUID y, aditivo, su nombre; lo ven también quienes solo leen.
+    assert fijado.json()["fijado_por_nombre"] == "Costos Test"
+    visto_por_el_residente = (await residente.get(f"/api/v1/obras/{escenario.obra_id}/precio-m2")).json()
+    assert visto_por_el_residente["fijado_por"] == fijado.json()["fijado_por"]
+    assert visto_por_el_residente["fijado_por_nombre"] == "Costos Test"
+    assert inicial["fijado_por_nombre"] is None
 
     solicitud_id = await _pedir(residente, escenario, [_nivel_nuevo(cantidad="80")])
     antes = (await _lineas(residente, solicitud_id))[0]
@@ -376,6 +382,46 @@ async def test_solo_control_y_costos_fijan_el_precio_por_m2(
     # El residente y el super intendente sí lo leen.
     assert (await residente.get(f"/api/v1/obras/{escenario.obra_id}/precio-m2")).status_code == 200
     assert (await super_intendente.get(f"/api/v1/obras/{escenario.obra_id}/precio-m2")).status_code == 200
+
+
+async def test_el_precio_por_m2_de_la_organizacion_lo_ven_y_fijan_control_y_costos(
+    escenario: Escenario,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+    costos: httpx.AsyncClient,
+    super_intendente: httpx.AsyncClient,
+) -> None:
+    url = "/api/v1/configuracion/precio-m2-de-la-organizacion"
+    # Sin configurar rige el de lista y lo dice.
+    inicial = (await costos.get(url)).json()
+    assert inicial["configurado"] is False
+    assert Decimal(inicial["precio_m2"]) == PRECIO_DE_LISTA == Decimal(inicial["precio_de_lista"])
+
+    # Costos lo fija (alta de la fila) y Control lo cambia (RLS de `configuracion`, 0213).
+    fijado = await costos.put(url, json={"precio_m2": "16200.50"})
+    assert fijado.status_code == 200, fijado.text
+    assert fijado.json()["configurado"] is True
+    assert Decimal(fijado.json()["precio_m2"]) == Decimal("16200.50")
+    cambiado = await control.put(url, json={"precio_m2": "16500"})
+    assert cambiado.status_code == 200, cambiado.text
+    assert Decimal((await costos.get(url)).json()["precio_m2"]) == 16500
+    assert await _contar(escenario, "configuracion", "clave = 'cotizacion_precio_m2'") == 1
+
+    # Y manda en las obras sin precio pactado.
+    en_la_obra = (await residente.get(f"/api/v1/obras/{escenario.obra_id}/precio-m2")).json()
+    assert en_la_obra["origen"] == "organizacion"
+    assert Decimal(en_la_obra["precio_m2"]) == 16500
+
+    # Valores inválidos: cero, negativo, más de dos decimales.
+    for malo in ("0", "-5", "15000.555"):
+        invalido = await costos.put(url, json={"precio_m2": malo})
+        assert invalido.status_code == 422, (malo, invalido.text)
+    assert Decimal((await costos.get(url)).json()["precio_m2"]) == 16500
+
+    # El residente y el super intendente ni lo ven ni lo fijan por esta ruta.
+    for quien in (residente, super_intendente):
+        assert (await quien.get(url)).status_code == 403
+        assert (await quien.put(url, json={"precio_m2": "1"})).status_code == 403
 
 
 async def test_el_super_intendente_rechaza_pero_no_autoriza_una_ampliacion(

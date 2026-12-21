@@ -13,7 +13,8 @@
  *     quién se pactó, o **quitan** el pactado para que la obra vuelva al de la organización.
  *  4. Una **vista del efecto** cotiza de ejemplo N m² con el precio vigente.
  *
- * Quien no fija lo ve solo de lectura. La frontera real es el servidor (403).
+ * Quien no fija (residente, supervisor, super intendente) lo ve solo de lectura. La frontera real es el servidor (403).
+ * Control de obra y Costos además ven y fijan arriba el **valor de la organización** (el de las obras sin pactado).
  */
 
 import { useState } from 'react';
@@ -39,9 +40,13 @@ import {
   leerMetros,
   leerPrecio,
   precioParaEnviar,
+  ETIQUETA_DE_ROL_EN_PRECIO_M2,
   puedeFijarPrecioM2,
+  puedeFijarPrecioM2DeLaOrganizacion,
+  quienFijoElPrecio,
   type OrigenPrecioM2,
 } from './precioM2';
+import { PrecioM2DeLaOrganizacion } from './PrecioM2DeLaOrganizacion';
 
 /** Pantalla completa, con su propia ruta (`/precio-m2`). */
 export default function PrecioM2DeLaObraPagina() {
@@ -53,7 +58,7 @@ export default function PrecioM2DeLaObraPagina() {
     <div className="page">
       <div className="page__header">
         <div className="page__titlewrap">
-          <div className="page__eyebrow mono">{sesion.rol === 'costos' ? 'Costos' : 'Control de obra'}</div>
+          <div className="page__eyebrow mono">{ETIQUETA_DE_ROL_EN_PRECIO_M2[sesion.rol] ?? 'Control de obra'}</div>
           <h1 className="page__title">Precio por m² de la obra</h1>
           <div className="page__subtitle">
             Lo que el cliente paga por cada m² de una ampliación, con IVA. Con él se cotiza de referencia lo que
@@ -61,6 +66,7 @@ export default function PrecioM2DeLaObraPagina() {
           </div>
         </div>
       </div>
+      {puedeFijarPrecioM2DeLaOrganizacion(sesion.rol) && <PrecioM2DeLaOrganizacion />}
       <div className="card mb-8">
         <div className="card__body">
           <SelectorObra id="precio-m2-obra" etiqueta="Obra" valor={obraId} onCambio={setObraId} />
@@ -118,12 +124,7 @@ export function PrecioM2DeLaObra({ obraId }: { readonly obraId: string }) {
   const errorDePrecio = errorDelPrecio(precio);
   const m2 = leerMetros(metros);
   const ocupado = fijar.isPending || quitar.isPending;
-  const quien =
-    actual?.fijado_por == null
-      ? 'Lo fijó alguien'
-      : actual.fijado_por === sesion.usuarioId
-        ? 'Lo fijaste tú'
-        : 'Lo fijó otra persona de Control o Costos';
+  const quien = quienFijoElPrecio(actual?.fijado_por, actual?.fijado_por_nombre, sesion.usuarioId);
 
   return (
     <section aria-label="Precio por m² de la obra" data-testid="precio-m2-de-la-obra" className="col gap-8">

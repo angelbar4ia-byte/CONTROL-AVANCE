@@ -27,6 +27,8 @@ import type {
 
 import type {
   HTTPValidationError,
+  PrecioM2DeLaOrganizacionPeticion,
+  PrecioM2DeLaOrganizacionRespuesta,
   PrecioM2Peticion,
   PrecioM2Respuesta,
 } from ".././modelo";
@@ -573,3 +575,599 @@ export const useQuitarPrecioM2ApiV1ObrasObraIdPrecioM2Delete = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * @summary El precio por m² de la organización
+ */
+export const verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet =
+  (options?: SecondParameter<typeof peticion>, signal?: AbortSignal) => {
+    return peticion<PrecioM2DeLaOrganizacionRespuesta>(
+      {
+        url: `/api/v1/configuracion/precio-m2-de-la-organizacion`,
+        method: "GET",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfiniteQueryKey =
+  () => {
+    return [
+      "infinite",
+      `/api/v1/configuracion/precio-m2-de-la-organizacion`,
+    ] as const;
+  };
+
+export const getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetQueryKey =
+  () => {
+    return [`/api/v1/configuracion/precio-m2-de-la-organizacion`] as const;
+  };
+
+export const getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+        >
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+        >
+      >
+    > = ({ signal }) =>
+      verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >
+  >;
+export type VerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfiniteQueryError =
+  unknown;
+
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El precio por m² de la organización
+ */
+
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+        >
+      >
+    > = ({ signal }) =>
+      verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+      >
+    >
+  >;
+export type VerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetQueryError =
+  unknown;
+
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El precio por m² de la organización
+ */
+
+export function useVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionGetQueryOptions(
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Solo Control de obra y Costos. Vale en toda obra sin precio pactado; no cambia lo ya cotizado.
+ * @summary Fijar el precio por m² de la organización
+ */
+export const fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut =
+  (
+    precioM2DeLaOrganizacionPeticion: PrecioM2DeLaOrganizacionPeticion,
+    options?: SecondParameter<typeof peticion>,
+  ) => {
+    return peticion<PrecioM2DeLaOrganizacionRespuesta>(
+      {
+        url: `/api/v1/configuracion/precio-m2-de-la-organizacion`,
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        data: precioM2DeLaOrganizacionPeticion,
+      },
+      options,
+    );
+  };
+
+export const getFijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPutMutationOptions =
+  <TError = HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut
+        >
+      >,
+      TError,
+      { data: PrecioM2DeLaOrganizacionPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut
+      >
+    >,
+    TError,
+    { data: PrecioM2DeLaOrganizacionPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut
+        >
+      >,
+      { data: PrecioM2DeLaOrganizacionPeticion }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type FijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut
+      >
+    >
+  >;
+export type FijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPutMutationBody =
+  PrecioM2DeLaOrganizacionPeticion;
+export type FijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPutMutationError =
+  HTTPValidationError;
+
+/**
+ * @summary Fijar el precio por m² de la organización
+ */
+export const useFijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut =
+  <TError = HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut
+          >
+        >,
+        TError,
+        { data: PrecioM2DeLaOrganizacionPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof fijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPut
+      >
+    >,
+    TError,
+    { data: PrecioM2DeLaOrganizacionPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getFijarPrecioM2DeLaOrganizacionApiV1ConfiguracionPrecioM2DeLaOrganizacionPutMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };

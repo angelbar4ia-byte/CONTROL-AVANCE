@@ -138,3 +138,26 @@ describe('formato es-MX (§12.10)', () => {
     expect(colorAvance(10)).toBe('danger');
   });
 });
+
+describe('precio por m² y entrega al ERP en el menú (ajustes después de S6)', () => {
+  const entrada = (rol: Rol, ruta: string) =>
+    navegacionDe(rol)
+      .flatMap((s) => s.items)
+      .find((i) => i.a === ruta);
+
+  it('supervisor y super intendente consultan el precio por m², en solo lectura; el residente no lo tiene', () => {
+    expect(entrada('supervisor', '/precio-m2')?.soloLectura).toBe(true);
+    expect(entrada('super_intendente', '/precio-m2')?.soloLectura).toBe(true);
+    expect(rutaPermitida('residente', '/precio-m2')).toBe(false);
+    // Control de obra y Costos lo fijan: sin etiqueta de solo lectura.
+    expect(entrada('control_obra', '/precio-m2')?.soloLectura).toBeUndefined();
+    expect(entrada('costos', '/precio-m2')?.soloLectura).toBeUndefined();
+  });
+
+  it('el super intendente tiene su entrada propia a la entrega al ERP; supervisor y residente no', () => {
+    expect(entrada('super_intendente', '/entrega-al-erp')?.etiqueta).toBe('Entrega al ERP');
+    expect(entrada('costos', '/entrega-al-erp')).toBeDefined();
+    expect(rutaPermitida('supervisor', '/entrega-al-erp')).toBe(false);
+    expect(rutaPermitida('residente', '/entrega-al-erp')).toBe(false);
+  });
+});

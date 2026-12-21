@@ -18,7 +18,8 @@ import { entrarComo, expect, llamarApi, medidasPropias, solicitarApi, test } fro
  *     (mismo contenido), y de la bitácora se baja el JSON con su `esquema_version`.
  *  5. **Costos** entrega desde su propia pantalla y ve la misma bitácora; el **residente** no ve la sección
  *     ni la API le responde 403.
- *  6. El **Super intendente** (decisión del usuario) ve la pestaña, la bitácora y exporta; **no** gana
+ *  6. El **Super intendente** (decisión del usuario) tiene entrada propia «Entrega al ERP» en su menú, ve la
+ *     bitácora y exporta; **no** gana
  *     nada más: no puede autorizar una ampliación (eso sigue siendo de Control de obra).
  *
  * Es una obra nueva por corrida: no consume obras de la semilla.
@@ -178,8 +179,11 @@ test.describe('Entrega al ERP externo', () => {
     // --- 6. El Super intendente exporta al ERP, pero no autoriza ampliaciones -------------------------
     const superIntendente = await (await browser.newContext({ acceptDownloads: true })).newPage();
     await entrarComo(superIntendente, 'superIntendente');
-    await superIntendente.goto('/solicitudes-cambio');
-    await superIntendente.getByRole('tab', { name: 'Entrega al ERP' }).click();
+    // Entrada propia en su menú (no solo la pestaña de «Solicitud de cambio»): lleva a la pantalla de entrega.
+    await superIntendente.goto('/torre');
+    await superIntendente.getByRole('link', { name: 'Entrega al ERP' }).click();
+    await expect(superIntendente).toHaveURL(/\/entrega-al-erp$/);
+    await expect(superIntendente.getByRole('heading', { name: 'Entrega al ERP', level: 1 })).toBeVisible();
     const seccionSi = superIntendente.getByTestId('entrega-al-erp');
     await seccionSi.getByLabel('Obra').selectOption(obra.id);
     await expect(seccionSi.getByTestId('entrega-de-bitacora')).toHaveCount(2);

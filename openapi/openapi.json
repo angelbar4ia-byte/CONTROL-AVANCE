@@ -9112,6 +9112,77 @@
         }
       }
     },
+    "/api/v1/configuracion/precio-m2-de-la-organizacion": {
+      "get": {
+        "tags": [
+          "precio-m2-de-la-obra"
+        ],
+        "summary": "El precio por m² de la organización",
+        "operationId": "ver_precio_m2_de_la_organizacion_api_v1_configuracion_precio_m2_de_la_organizacion_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecioM2DeLaOrganizacionRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "precio-m2-de-la-obra"
+        ],
+        "summary": "Fijar el precio por m² de la organización",
+        "description": "Solo Control de obra y Costos. Vale en toda obra sin precio pactado; no cambia lo ya cotizado.",
+        "operationId": "fijar_precio_m2_de_la_organizacion_api_v1_configuracion_precio_m2_de_la_organizacion_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrecioM2DeLaOrganizacionPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrecioM2DeLaOrganizacionRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria": {
       "get": {
         "tags": [
@@ -84690,6 +84761,58 @@
         "title": "PrecioEnsambleRespuesta",
         "description": "Costo de un ensamble con su desglose de destajo (§7.3, skill §4).\n\nNo se llama `PrecioUnitarioRespuesta` aunque se parezca al de\n`catalogos.py`: OpenAPI nombra los esquemas por la clase, y con dos\nhomónimos FastAPI **renombra el que ya estaba publicado** (prefijo de\nmódulo), lo que cambia los tipos que Orval genera para el front y el\nmóvil. Un nombre propio deja el contrato existente intacto."
       },
+      "PrecioM2DeLaOrganizacionPeticion": {
+        "properties": {
+          "precio_m2": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$"
+              }
+            ],
+            "title": "Precio M2",
+            "description": "Pesos por m², IVA incluido, máximo dos decimales."
+          }
+        },
+        "type": "object",
+        "required": [
+          "precio_m2"
+        ],
+        "title": "PrecioM2DeLaOrganizacionPeticion"
+      },
+      "PrecioM2DeLaOrganizacionRespuesta": {
+        "properties": {
+          "precio_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio M2",
+            "description": "El que vale en las obras sin precio pactado."
+          },
+          "configurado": {
+            "type": "boolean",
+            "title": "Configurado",
+            "description": "`false`: nadie lo ha fijado y rige el valor de lista."
+          },
+          "precio_de_lista": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio De Lista",
+            "description": "El valor de lista de ObraCtrl (17,000), cuando no hay configurado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "precio_m2",
+          "configurado",
+          "precio_de_lista"
+        ],
+        "title": "PrecioM2DeLaOrganizacionRespuesta"
+      },
       "PrecioM2Peticion": {
         "properties": {
           "precio_m2": {
@@ -84771,6 +84894,18 @@
               }
             ],
             "title": "Fijado Por"
+          },
+          "fijado_por_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fijado Por Nombre",
+            "description": "Nombre de quien lo fijó; `null` si no se puede resolver (la persona ya no existe o no se ve)."
           },
           "actualizado_en": {
             "anyOf": [
