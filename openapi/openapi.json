@@ -9759,6 +9759,365 @@
         }
       }
     },
+    "/api/v1/entrega-erp/diccionario": {
+      "get": {
+        "tags": [
+          "entrega-erp"
+        ],
+        "summary": "Diccionario de campos de la entrega al ERP",
+        "description": "Qué es cada campo del paquete, de qué tipo y con qué valores. Es el mismo que\nviaja dentro de cada descarga (hoja `diccionario`).",
+        "operationId": "diccionario_de_la_entrega_api_v1_entrega_erp_diccionario_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiccionarioRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/obras/{obra_id}/entrega-erp/vista-previa": {
+      "get": {
+        "tags": [
+          "entrega-erp"
+        ],
+        "summary": "Vista previa de lo que se entregaría al ERP",
+        "description": "No registra nada: solo dice qué saldría y cuántas líneas ya se habían entregado.",
+        "operationId": "vista_previa_de_la_entrega_api_v1_obras__obra_id__entrega_erp_vista_previa_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "tipos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "extra_catalogo",
+                      "alta_catalogo",
+                      "fuera_catalogo",
+                      "sustitucion"
+                    ],
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipos"
+            }
+          },
+          {
+            "name": "solo_no_exportado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true,
+              "title": "Solo No Exportado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rango de fechas o tipo inválido."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/entregas-erp": {
+      "post": {
+        "tags": [
+          "entrega-erp"
+        ],
+        "summary": "Generar y registrar una entrega al ERP",
+        "description": "Registra quién, cuándo, con qué filtros, el hash y las filas; marca las líneas como\nentregadas. **No escribe en el ERP**: el archivo se baja con `GET /entregas-erp/{id}/descargar`.",
+        "operationId": "generar_entrega_al_erp_api_v1_obras__obra_id__entregas_erp_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerarEntregaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaGeneradaRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Hay líneas que ya se entregaron y no se confirmó la re-exportación."
+          },
+          "422": {
+            "description": "No hay líneas por entregar con esos filtros, o filtros inválidos."
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "entrega-erp"
+        ],
+        "summary": "Bitácora de entregas al ERP de una obra",
+        "operationId": "bitacora_de_entregas_api_v1_obras__obra_id__entregas_erp_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EntregaRespuesta"
+                  },
+                  "title": "Response Bitacora De Entregas Api V1 Obras  Obra Id  Entregas Erp Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entregas-erp/{entrega_id}": {
+      "get": {
+        "tags": [
+          "entrega-erp"
+        ],
+        "summary": "Una entrega al ERP (sin el contenido)",
+        "operationId": "obtener_entrega_api_v1_entregas_erp__entrega_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entrega_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entrega Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntregaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entregas-erp/{entrega_id}/descargar": {
+      "get": {
+        "tags": [
+          "entrega-erp"
+        ],
+        "summary": "Descargar una entrega al ERP",
+        "description": "El contenido se guardó al generar la entrega: bajarla otra vez da el mismo archivo y el\nmismo hash, aunque el catálogo haya cambiado.",
+        "operationId": "descargar_entrega_api_v1_entregas_erp__entrega_id__descargar_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "entrega_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Entrega Id"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "json",
+                "xlsx"
+              ],
+              "type": "string",
+              "default": "csv",
+              "title": "Formato"
+            }
+          },
+          {
+            "name": "hoja",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Solo en CSV: `lineas` (por defecto), `insumos_compras`, `requisiciones` o `diccionario`. JSON y Excel traen todas las hojas.",
+              "default": "lineas",
+              "title": "Hoja"
+            },
+            "description": "Solo en CSV: `lineas` (por defecto), `insumos_compras`, `requisiciones` o `diccionario`. JSON y Excel traen todas las hojas."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo, tal como salió la primera vez (CSV con BOM, JSON o Excel)."
+          },
+          "404": {
+            "description": "No existe o no está en tu alcance."
+          },
+          "422": {
+            "description": "Hoja desconocida."
+          }
+        }
+      }
+    },
     "/api/v1/evaluaciones": {
       "post": {
         "tags": [
@@ -44273,6 +44632,44 @@
         "title": "CaminoDeColadoYCimbra",
         "description": "Cómo se registraría después el concepto nuevo de colado y cimbra y el destajo por ml. No registra nada."
       },
+      "CampoDelDiccionario": {
+        "properties": {
+          "campo": {
+            "type": "string",
+            "title": "Campo"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "obligatorio": {
+            "type": "string",
+            "title": "Obligatorio"
+          },
+          "valores": {
+            "type": "string",
+            "title": "Valores"
+          },
+          "ejemplo": {
+            "type": "string",
+            "title": "Ejemplo"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campo",
+          "tipo",
+          "obligatorio",
+          "valores",
+          "ejemplo",
+          "descripcion"
+        ],
+        "title": "CampoDelDiccionario"
+      },
       "CampoQueCambia": {
         "properties": {
           "campo": {
@@ -57807,6 +58204,30 @@
         ],
         "title": "DesviacionRespuesta"
       },
+      "DiccionarioRespuesta": {
+        "properties": {
+          "esquema_version": {
+            "type": "string",
+            "title": "Esquema Version"
+          },
+          "hojas": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/CampoDelDiccionario"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Hojas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "esquema_version",
+          "hojas"
+        ],
+        "title": "DiccionarioRespuesta"
+      },
       "DiferenciaDelDiseno": {
         "properties": {
           "actividad_id": {
@@ -62322,6 +62743,166 @@
         "title": "EntradaBitacora",
         "description": "Un renglón: quién, cuándo, qué y sobre qué (§7.9)."
       },
+      "EntregaGeneradaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "generado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generado En"
+          },
+          "esquema_version": {
+            "type": "string",
+            "title": "Esquema Version"
+          },
+          "formato": {
+            "type": "string",
+            "title": "Formato"
+          },
+          "filas": {
+            "type": "integer",
+            "title": "Filas"
+          },
+          "filas_reexportadas": {
+            "type": "integer",
+            "title": "Filas Reexportadas"
+          },
+          "hash_contenido": {
+            "type": "string",
+            "title": "Hash Contenido"
+          },
+          "filas_por_hoja": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Filas Por Hoja"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "generado_en",
+          "esquema_version",
+          "formato",
+          "filas",
+          "filas_reexportadas",
+          "hash_contenido"
+        ],
+        "title": "EntregaGeneradaRespuesta"
+      },
+      "EntregaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "obra_clave": {
+            "type": "string",
+            "title": "Obra Clave"
+          },
+          "esquema_version": {
+            "type": "string",
+            "title": "Esquema Version"
+          },
+          "formato": {
+            "type": "string",
+            "title": "Formato"
+          },
+          "filtros": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Filtros"
+          },
+          "filas": {
+            "type": "integer",
+            "title": "Filas"
+          },
+          "hash_contenido": {
+            "type": "string",
+            "title": "Hash Contenido"
+          },
+          "filas_reexportadas": {
+            "type": "integer",
+            "title": "Filas Reexportadas"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "generado_por": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Generado Por"
+          },
+          "generado_por_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generado Por Nombre"
+          },
+          "generado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generado En"
+          },
+          "filas_por_hoja": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Filas Por Hoja",
+            "description": "Filas de cada hoja del paquete."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "obra_id",
+          "obra_clave",
+          "esquema_version",
+          "formato",
+          "filtros",
+          "filas",
+          "hash_contenido",
+          "filas_reexportadas",
+          "generado_por",
+          "generado_en"
+        ],
+        "title": "EntregaRespuesta"
+      },
       "EquivalenciaPeticion": {
         "properties": {
           "equivalencia": {
@@ -65796,6 +66377,31 @@
         ],
         "title": "FilaDeCuadro1Usada"
       },
+      "FilaDeEntrega": {
+        "properties": {
+          "ya_exportada": {
+            "type": "boolean",
+            "title": "Ya Exportada",
+            "default": false
+          },
+          "ultima_entrega": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Entrega",
+            "description": "Número de la última entrega en que viajó esta línea."
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "FilaDeEntrega",
+        "description": "La fila del esquema, todo en texto, más lo que solo importa en pantalla."
+      },
       "FilaDeHilera": {
         "properties": {
           "orientacion": {
@@ -66978,6 +67584,88 @@
           "nombre"
         ],
         "title": "GenerarDesdeEnsamblePeticion"
+      },
+      "GenerarEntregaPeticion": {
+        "properties": {
+          "desde": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desde",
+            "description": "Primer día (UTC, inclusivo) en que Control autorizó la línea."
+          },
+          "hasta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta",
+            "description": "Último día (UTC, inclusivo) en que Control autorizó la línea."
+          },
+          "tipos": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "extra_catalogo",
+                "alta_catalogo",
+                "fuera_catalogo",
+                "sustitucion"
+              ]
+            },
+            "type": "array",
+            "title": "Tipos",
+            "description": "Vacío = todos los tipos."
+          },
+          "solo_no_exportado": {
+            "type": "boolean",
+            "title": "Solo No Exportado",
+            "description": "`true`: solo lo que aún no se entregó. `false`: también lo ya entregado (re-exportación).",
+            "default": true
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "json",
+              "xlsx"
+            ],
+            "title": "Formato",
+            "description": "El formato que se pidió; el contenido se puede bajar en cualquiera.",
+            "default": "csv"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Para qué o para quién se entrega."
+          },
+          "confirmar_reexportacion": {
+            "type": "boolean",
+            "title": "Confirmar Reexportacion",
+            "description": "Obligatorio si entre las líneas hay alguna que ya se entregó.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "GenerarEntregaPeticion"
       },
       "GenerarEstimacionPeticion": {
         "properties": {
@@ -99679,6 +100367,69 @@
         "type": "object",
         "title": "VistaPeticion",
         "description": "Cómo se ve el plano (migración 0087). Solo presentación: ninguna cantidad cambia."
+      },
+      "VistaPreviaRespuesta": {
+        "properties": {
+          "esquema_version": {
+            "type": "string",
+            "title": "Esquema Version"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Líneas que saldrían con esos filtros."
+          },
+          "nuevas": {
+            "type": "integer",
+            "title": "Nuevas",
+            "description": "De ellas, las que nunca se han entregado."
+          },
+          "ya_exportadas": {
+            "type": "integer",
+            "title": "Ya Exportadas",
+            "description": "De ellas, las que ya salieron en otra entrega."
+          },
+          "hash_contenido": {
+            "type": "string",
+            "title": "Hash Contenido",
+            "description": "El hash que tendría la entrega si se generara ahora."
+          },
+          "filas_por_hoja": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Filas Por Hoja",
+            "description": "Filas que llevaría cada hoja del paquete (`lineas`, `insumos_compras`, `requisiciones`)."
+          },
+          "filas": {
+            "items": {
+              "$ref": "#/components/schemas/FilaDeEntrega"
+            },
+            "type": "array",
+            "title": "Filas",
+            "description": "Hasta 200 filas; el total es de todo."
+          },
+          "campos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Campos",
+            "description": "Los encabezados fijos, en orden."
+          }
+        },
+        "type": "object",
+        "required": [
+          "esquema_version",
+          "total",
+          "nuevas",
+          "ya_exportadas",
+          "hash_contenido",
+          "filas",
+          "campos"
+        ],
+        "title": "VistaPreviaRespuesta"
       },
       "VistasDelMuro": {
         "properties": {

@@ -74,6 +74,7 @@ from obractrl.adapters.api.v1.elementos_parametricos import (
 )
 from obractrl.adapters.api.v1.enlaces_de_hoja import router as router_enlaces_de_hoja
 from obractrl.adapters.api.v1.ensambles import router as router_ensambles
+from obractrl.adapters.api.v1.entrega_erp import router as router_entrega_erp
 from obractrl.adapters.api.v1.escaleras import router as router_escaleras
 from obractrl.adapters.api.v1.espacios import router as router_espacios
 from obractrl.adapters.api.v1.espacios_prototipo import (
@@ -187,6 +188,7 @@ api_v1.include_router(router_solicitudes_cambio)
 api_v1.include_router(router_precio_m2_de_la_obra)
 api_v1.include_router(router_ingenieria_de_solicitud)
 api_v1.include_router(router_solicitud_en_plano)
+api_v1.include_router(router_entrega_erp)
 api_v1.include_router(router_evaluaciones)
 api_v1.include_router(router_revisiones)
 api_v1.include_router(router_evidencias)

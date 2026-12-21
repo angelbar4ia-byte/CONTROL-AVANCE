@@ -243,8 +243,9 @@ def crear_app() -> FastAPI:
         # error, que es justo cuando el front lo necesita para reportarla.
         # `Content-Disposition` por lo mismo: sin exponerla el front no lee el nombre de un
         # archivo que la API manda a guardar (plantillas, reportes, CSV de compras) y todo
-        # se baja como «descarga» cuando la web y la API viven en orígenes distintos.
-        expose_headers=["X-Request-Id", "Content-Disposition"],
+        # se baja como «descarga» cuando la web y la API viven en orígenes distintos. Los dos
+        # `X-` son la versión de esquema y la huella de la entrega al ERP (S6).
+        expose_headers=["X-Request-Id", "Content-Disposition", "X-Esquema-Version", "X-Hash-Contenido"],
     )
 
     # El orden de `add_middleware` es de adentro hacia afuera: el último que

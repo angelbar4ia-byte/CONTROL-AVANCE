@@ -60,6 +60,8 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Modal } from '@/lib/Modal';
 import { SelectorObra } from '@/lib/SelectorObra';
 import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
+import { EntregaAlErp } from './EntregaAlErp';
+import { puedeEntregar } from './entregaAlErp';
 import { IngenieriaParaCompras } from './IngenieriaParaCompras';
 import {
   autorizacionCompleta,
@@ -93,6 +95,8 @@ import {
   type TipoDeLinea,
 } from './reglas';
 
+const TAB_ENTREGA = 'entrega-erp';
+
 const TABS: readonly { readonly valor: string; readonly etiqueta: string }[] = [
   { valor: 'solicitada', etiqueta: 'Por resolver' },
   { valor: 'autorizada', etiqueta: 'Autorizadas' },
@@ -120,7 +124,10 @@ export default function SolicitudesDeCambio() {
   const consulta = useListarSolicitudesDeCambioApiV1SolicitudesCambioGet<
     SolicitudRespuesta[],
     ErrorApi
-  >({ estatus: tab === 'todas' ? undefined : tab });
+  >(
+    { estatus: tab === 'todas' || tab === TAB_ENTREGA ? undefined : tab },
+    { query: { enabled: tab !== TAB_ENTREGA } },
+  );
   const obrasQ = useListarObrasApiV1ObrasGet();
   const clienteDeConsultas = useQueryClient();
   const claveDeObra = useMemo(
@@ -155,6 +162,8 @@ export default function SolicitudesDeCambio() {
   const resuelve = puedeResolverSolicitud(sesion.rol);
   const solicita = puedeSolicitar(sesion.rol);
   const solicitudes = consulta.data ?? [];
+  const entrega = puedeEntregar(sesion.rol);
+  const tabs = entrega ? [...TABS, { valor: TAB_ENTREGA, etiqueta: 'Entrega al ERP' }] : TABS;
 
   return (
     <div className="page">
@@ -188,7 +197,7 @@ export default function SolicitudesDeCambio() {
       )}
 
       <div className="tabs mb-8" role="tablist" aria-label="Solicitudes de cambio">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.valor}
             type="button"
@@ -202,7 +211,9 @@ export default function SolicitudesDeCambio() {
         ))}
       </div>
 
-      {consulta.isLoading ? (
+      {tab === TAB_ENTREGA ? (
+        <EntregaAlErp />
+      ) : consulta.isLoading ? (
         <div className="text-mute text-sm" style={{ padding: 24 }}>
           Cargando…
         </div>
