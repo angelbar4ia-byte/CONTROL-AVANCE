@@ -55,7 +55,7 @@ class RepositorioSolicitudCambioSQL:
                         (org_id, solicitud_cambio_id, orden, tipo, actividad_id,
                          concepto_id, descripcion, cantidad, unidad_id,
                          precio_unitario, sustituye_a, justificacion,
-                         adjunto_url)
+                         adjunto_url, ampliacion_tipo, ampliacion_nivel_id)
                     values
                         (cast(current_setting('app.org_id') as uuid),
                          :solicitud_id, :orden, cast(:tipo as tipo_control_cambio),
@@ -63,7 +63,8 @@ class RepositorioSolicitudCambioSQL:
                          cast(:concepto_id as uuid), :descripcion, :cantidad,
                          cast(:unidad_id as uuid), :precio_unitario,
                          cast(:sustituye_a as uuid), :justificacion,
-                         :adjunto_url)
+                         :adjunto_url, :ampliacion_tipo,
+                         cast(:ampliacion_nivel_id as uuid))
                     """
                 ),
                 {
@@ -79,9 +80,17 @@ class RepositorioSolicitudCambioSQL:
                     "sustituye_a": _o_nulo(linea.get("sustituye_a")),
                     "justificacion": linea["justificacion"],
                     "adjunto_url": linea.get("adjunto_url"),
+                    "ampliacion_tipo": linea.get("ampliacion_tipo"),
+                    "ampliacion_nivel_id": _o_nulo(linea.get("ampliacion_nivel_id")),
                 },
             )
         return solicitud_id
+
+    async def nivel_existe(self, nivel_id: UUID) -> bool:
+        """¿El nivel del catálogo existe y es de mi organización? (de él cuelga la etapa de una ampliación)"""
+        return bool(
+            (await self._sesion.execute(text("select 1 from nivel where id = :id"), {"id": str(nivel_id)})).scalar()
+        )
 
     async def obtener(self, solicitud_id: UUID) -> dict[str, Any] | None:
         fila = (
@@ -104,6 +113,15 @@ class RepositorioSolicitudCambioSQL:
                            l.precio_unitario, l.sustituye_a, l.justificacion,
                            l.adjunto_url, l.origen, l.cantidad_medida,
                            l.estatus, l.nota_resolucion, l.precio_autorizado,
+                           l.ampliacion_tipo, l.ampliacion_nivel_id,
+                           l.nivel_creado_id, l.etapa_creada_id,
+                           l.precio_m2_referencia, l.cotizacion_referencia,
+                           niv.descripcion as ampliacion_nivel_descripcion,
+                           nc.clave as nivel_creado_clave,
+                           nc.descripcion as nivel_creado_descripcion,
+                           ec.clave as etapa_creada_clave,
+                           ec.descripcion as etapa_creada_descripcion,
+                           ndo.id as nivel_creado_de_obra_id,
                            act.cant_base, act.cant_programada, act.cant_ejecutada,
                            act.tolerancia_pct, act.cant_autorizada,
                            act.cant_programada_respetada,
@@ -119,6 +137,10 @@ class RepositorioSolicitudCambioSQL:
                       left join unidad u  on u.id = l.unidad_id
                       left join unidad uc on uc.id = con.unidad_id
                       left join actividad sus on sus.id = l.sustituye_a
+                      left join nivel niv on niv.id = l.ampliacion_nivel_id
+                      left join nivel nc on nc.id = l.nivel_creado_id
+                      left join etapa_constructiva ec on ec.id = l.etapa_creada_id
+                      left join nivel_de_obra ndo on ndo.nivel_id = l.nivel_creado_id
                      where l.solicitud_cambio_id = :id
                      order by l.orden, l.id
                     """

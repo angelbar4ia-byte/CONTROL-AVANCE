@@ -11,6 +11,18 @@ import type { LineaDeSolicitudRespuestaDescripcion } from "./lineaDeSolicitudRes
 import type { LineaDeSolicitudRespuestaUnidadId } from "./lineaDeSolicitudRespuestaUnidadId";
 import type { LineaDeSolicitudRespuestaSustituyeA } from "./lineaDeSolicitudRespuestaSustituyeA";
 import type { LineaDeSolicitudRespuestaAdjuntoUrl } from "./lineaDeSolicitudRespuestaAdjuntoUrl";
+import type { LineaDeSolicitudRespuestaAmpliacionTipo } from "./lineaDeSolicitudRespuestaAmpliacionTipo";
+import type { LineaDeSolicitudRespuestaAmpliacionNivelId } from "./lineaDeSolicitudRespuestaAmpliacionNivelId";
+import type { LineaDeSolicitudRespuestaAmpliacionNivelDescripcion } from "./lineaDeSolicitudRespuestaAmpliacionNivelDescripcion";
+import type { LineaDeSolicitudRespuestaNivelCreadoId } from "./lineaDeSolicitudRespuestaNivelCreadoId";
+import type { LineaDeSolicitudRespuestaNivelCreadoDeObraId } from "./lineaDeSolicitudRespuestaNivelCreadoDeObraId";
+import type { LineaDeSolicitudRespuestaNivelCreadoClave } from "./lineaDeSolicitudRespuestaNivelCreadoClave";
+import type { LineaDeSolicitudRespuestaNivelCreadoDescripcion } from "./lineaDeSolicitudRespuestaNivelCreadoDescripcion";
+import type { LineaDeSolicitudRespuestaEtapaCreadaId } from "./lineaDeSolicitudRespuestaEtapaCreadaId";
+import type { LineaDeSolicitudRespuestaEtapaCreadaClave } from "./lineaDeSolicitudRespuestaEtapaCreadaClave";
+import type { LineaDeSolicitudRespuestaEtapaCreadaDescripcion } from "./lineaDeSolicitudRespuestaEtapaCreadaDescripcion";
+import type { LineaDeSolicitudRespuestaPrecioM2Referencia } from "./lineaDeSolicitudRespuestaPrecioM2Referencia";
+import type { LineaDeSolicitudRespuestaCotizacionReferencia } from "./lineaDeSolicitudRespuestaCotizacionReferencia";
 import type { LineaDeSolicitudRespuestaCantidadMedida } from "./lineaDeSolicitudRespuestaCantidadMedida";
 import type { LineaDeSolicitudRespuestaNotaResolucion } from "./lineaDeSolicitudRespuestaNotaResolucion";
 import type { LineaDeSolicitudRespuestaPrecioAutorizado } from "./lineaDeSolicitudRespuestaPrecioAutorizado";
@@ -39,6 +51,24 @@ export interface LineaDeSolicitudRespuesta {
   sustituye_a?: LineaDeSolicitudRespuestaSustituyeA;
   justificacion: string;
   adjunto_url?: LineaDeSolicitudRespuestaAdjuntoUrl;
+  /** En una línea `ampliacion`: `nivel` o `etapa` (el nombre va en `descripcion`; `cantidad` son los m² estimados). */
+  ampliacion_tipo?: LineaDeSolicitudRespuestaAmpliacionTipo;
+  ampliacion_nivel_id?: LineaDeSolicitudRespuestaAmpliacionNivelId;
+  ampliacion_nivel_descripcion?: LineaDeSolicitudRespuestaAmpliacionNivelDescripcion;
+  /** El nivel del catálogo que se dio de alta al autorizar la ampliación. */
+  nivel_creado_id?: LineaDeSolicitudRespuestaNivelCreadoId;
+  /** El mismo nivel ya puesto en la obra (nivel de obra): a donde lleva «Ir a cuantificar». */
+  nivel_creado_de_obra_id?: LineaDeSolicitudRespuestaNivelCreadoDeObraId;
+  nivel_creado_clave?: LineaDeSolicitudRespuestaNivelCreadoClave;
+  nivel_creado_descripcion?: LineaDeSolicitudRespuestaNivelCreadoDescripcion;
+  /** La etapa constructiva que se dio de alta al autorizar la ampliación. */
+  etapa_creada_id?: LineaDeSolicitudRespuestaEtapaCreadaId;
+  etapa_creada_clave?: LineaDeSolicitudRespuestaEtapaCreadaClave;
+  etapa_creada_descripcion?: LineaDeSolicitudRespuestaEtapaCreadaDescripcion;
+  /** El precio por m² con el que se cotiza la ampliación de referencia (solo si la causa es la petición nueva del cliente). */
+  precio_m2_referencia?: LineaDeSolicitudRespuestaPrecioM2Referencia;
+  /** m² estimados por el precio por m²: una **referencia**, no se cobra ni se factura. Antes de autorizar se calcula con el precio de hoy; al autorizar queda fija. */
+  cotizacion_referencia?: LineaDeSolicitudRespuestaCotizacionReferencia;
   /** `tecleada` (S1) o `plano` (S2: se armó con marcas sobre el plano). */
   origen?: string;
   /** En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide. */

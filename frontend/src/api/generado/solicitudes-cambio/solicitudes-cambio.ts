@@ -1194,7 +1194,8 @@ export function useListarSolicitudesDeCambioApiV1SolicitudesCambioGet<
 }
 
 /**
- * Con la actividad afectada resuelta: base, programada y techo.
+ * Con la actividad afectada resuelta: base, programada y techo. En una ampliación, el nivel o la etapa que dio de alta y su
+cotización de referencia al precio por m² (solo si la causa es la petición nueva del cliente).
  * @summary Las líneas de una solicitud de cambio
  */
 export const lineasDeLaSolicitudApiV1SolicitudesCambioSolicitudIdLineasGet = (

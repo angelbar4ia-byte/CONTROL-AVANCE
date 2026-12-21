@@ -17,6 +17,14 @@ impacto y orden de cambio son de la solicitud (una resolución cubre todas las
 líneas autorizadas) y se exigen cuando hay algo autorizado. En lo fuera de
 catálogo, Control fija el precio al autorizar la línea.
 
+## Ampliación (S5)
+
+Una línea `ampliacion` no abre control de cambio ni toca cantidades: al autorizarla se da de alta el **nivel o la etapa
+nueva** de la misma obra (`DarDeAltaAmpliaciones`, en esta misma transacción) y, si la causa es la petición nueva del
+cliente, la línea guarda su cotización de referencia al precio por m². Rechazarla no crea nada. Autorizar es de Control
+de obra; el Super intendente puede rechazarla. Autorizar dos veces no duplica: la solicitud ya resuelta se rechaza con
+404 y la línea que ya dio de alta su nivel o su etapa no lo repite.
+
 ## Ingeniería para compras (S4)
 
 Al autorizar alguna línea se calcula la ingeniería de **lo adicional** (insumos y
@@ -35,13 +43,18 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.casos_uso.ampliacion_de_obra import DarDeAltaAmpliaciones
 from obractrl.application.casos_uso.gestionar_control_cambio import (
     ComandoResolverCambio,
     ControlDeCambioNoResoluble,
     ResolverControlDeCambio,
 )
 from obractrl.domain.cuantificacion.solicitud_en_plano import total_pedido
-from obractrl.domain.obras.control_cambio import TipoControlCambio
+from obractrl.domain.obras.ampliacion_de_obra import (
+    es_ampliacion,
+    exigir_que_pueda_ampliar,
+)
+from obractrl.domain.obras.control_cambio import ErrorDeControlDeCambio, TipoControlCambio
 from obractrl.domain.obras.solicitud_de_cambio import (
     DecisionDeLinea,
     EstatusSolicitudCambio,
@@ -112,6 +125,12 @@ class SolicitarCambioDeObra:
             etapa_id=str(cmd.etapa_id) if cmd.etapa_id else None,
             causa_propuesta=cmd.causa_propuesta,
         )
+        for ln in solicitud.lineas:
+            if ln.ampliacion_nivel_id and not await self._solicitudes.nivel_existe(UUID(ln.ampliacion_nivel_id)):
+                raise ErrorDeControlDeCambio(
+                    "El nivel del que cuelga la etapa no existe o está fuera de tu alcance.",
+                    campo="ampliacion_nivel_id",
+                )
         async with self._uow:
             solicitud_id = await self._solicitudes.crear(
                 {
@@ -137,6 +156,8 @@ class SolicitarCambioDeObra:
                             "sustituye_a": ln.sustituye_a,
                             "justificacion": ln.justificacion.strip(),
                             "adjunto_url": ln.adjunto_url,
+                            "ampliacion_tipo": ln.ampliacion_tipo,
+                            "ampliacion_nivel_id": ln.ampliacion_nivel_id,
                         }
                         for ln in solicitud.lineas
                     ],
@@ -150,12 +171,13 @@ class ResolverSolicitudDeCambio:
     """`POST /solicitudes-cambio/{id}/resolver` — Control decide."""
 
     def __init__(
-        self, *, solicitudes, controles, resolver_control, uow, ingenieria=None
+        self, *, solicitudes, controles, resolver_control, ampliaciones, uow, ingenieria=None
     ) -> None:
         self._solicitudes = solicitudes
         self._ingenieria = ingenieria
         self._controles = controles
         self._resolver_control: ResolverControlDeCambio = resolver_control
+        self._ampliaciones: DarDeAltaAmpliaciones = ampliaciones
         self._uow = uow
 
     async def ejecutar(self, cmd: ComandoResolverSolicitud) -> dict[str, Any]:
@@ -191,6 +213,10 @@ class ResolverSolicitudDeCambio:
             nota=cmd.nota,
         )
         autorizadas = [d for d in decisiones if d.autorizada]
+        ids_de_ampliacion = {str(ln["id"]) for ln in lineas if es_ampliacion(ln)}
+        if any(d.linea_id in ids_de_ampliacion for d in autorizadas):
+            # Antes de escribir nada: dar de alta un nivel en la obra es de Control de obra.
+            exigir_que_pueda_ampliar(cmd.rol)
 
         efecto: dict[str, Any] = {
             "estatus": str(estatus),
@@ -199,6 +225,8 @@ class ResolverSolicitudDeCambio:
             "actividades_creadas": 0,
             "lineas_autorizadas": len(autorizadas),
             "lineas_rechazadas": len(decisiones) - len(autorizadas),
+            "niveles_creados": 0,
+            "etapas_creadas": 0,
         }
         async with self._uow:
             resuelta = await self._solicitudes.resolver(
@@ -235,8 +263,20 @@ class ResolverSolicitudDeCambio:
                     if precios.get(str(ln["id"])) is not None
                     else ln
                     for ln in lineas
-                    if str(ln["id"]) in precios
+                    if str(ln["id"]) in precios and not es_ampliacion(ln)
                 ]
+                # Las ampliaciones autorizadas dan de alta su nivel o su etapa (no abren control de cambio).
+                nuevas = [ln for ln in lineas if str(ln["id"]) in precios and es_ampliacion(ln)]
+                if nuevas:
+                    alta = await self._ampliaciones.aplicar(
+                        obra_id=UUID(str(solicitud["obra_id"])),
+                        lineas=nuevas,
+                        causa=str(resolucion.causa) if resolucion.causa else None,
+                        rol=cmd.rol,
+                        usuario_id=cmd.usuario_id,
+                    )
+                    efecto["niveles_creados"] += alta["niveles_creados"]
+                    efecto["etapas_creadas"] += alta["etapas_creadas"]
                 a_aplicar = await self._con_el_techo_de_hoy(a_aplicar)
                 # S4: el delta se congela con el techo de **antes** de autorizar.
                 if self._ingenieria is not None:

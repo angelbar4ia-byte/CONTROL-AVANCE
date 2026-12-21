@@ -38,6 +38,7 @@ from obractrl.adapters.repos.actividades_sql import RepositorioActividadesSQL
 from obractrl.adapters.repos.alineacion_de_hojas_sql import (
     RepositorioAlineacionDeHojasSQL,
 )
+from obractrl.adapters.repos.ampliacion_de_obra_sql import RepositorioAmpliacionesSQL
 from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
 from obractrl.adapters.repos.arbol_sql import RepositorioArbolSQL
 from obractrl.adapters.repos.asignaciones_sql import RepositorioAsignacionesSQL
@@ -184,6 +185,10 @@ from obractrl.application.casos_uso.aceptacion_de_partes import (
 )
 from obractrl.application.casos_uso.alineacion_de_hojas import (
     GestionarAlineacionDeHojas,
+)
+from obractrl.application.casos_uso.ampliacion_de_obra import (
+    DarDeAltaAmpliaciones,
+    GestionarPrecioM2DeLaObra,
 )
 from obractrl.application.casos_uso.aplicar_carga import (
     AplicadorAlmacen,
@@ -745,6 +750,7 @@ __all__ = [
     "ObservarReprogramacionDep",
     "ObtenerCPUDep",
     "ParticiparEnCierreDep",
+    "PrecioM2DeLaObraDep",
     "PrepararObraNuevaDep",
     "ProgramarIncidenciaDep",
     "ProgramarNodoDelArbolDep",
@@ -2513,6 +2519,10 @@ def obtener_resolver_solicitud_de_cambio(
         # Autorizar abre un control de cambio por tipo y los resuelve con el
         # caso de uso de siempre, en la misma transacción.
         resolver_control=obtener_resolver_control_de_cambio(sesion),
+        # Una línea de ampliación autorizada da de alta su nivel o su etapa en esta misma transacción (S5).
+        ampliaciones=DarDeAltaAmpliaciones(
+            ampliaciones=RepositorioAmpliacionesSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+        ),
         uow=UnidadDeTrabajoSQL(sesion),
         # S4: al autorizar se calcula la ingeniería de lo adicional para compras.
         ingenieria=_calculo_de_ingenieria(sesion),
@@ -2545,6 +2555,10 @@ def obtener_fijar_proveedor(sesion: SesionRLS) -> FijarProveedorDeInsumo:
         ingenieria=RepositorioIngenieriaDeSolicitudSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
+
+
+def obtener_precio_m2_de_la_obra(sesion: SesionRLS) -> GestionarPrecioM2DeLaObra:
+    return GestionarPrecioM2DeLaObra(ampliaciones=RepositorioAmpliacionesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
 def obtener_marcar_en_solicitud(sesion: SesionRLS) -> MarcarEnSolicitud:
@@ -2593,6 +2607,7 @@ SolicitarCambioDeObraDep = Annotated[
 ResolverSolicitudDeCambioDep = Annotated[
     ResolverSolicitudDeCambio, Depends(obtener_resolver_solicitud_de_cambio)
 ]
+PrecioM2DeLaObraDep = Annotated[GestionarPrecioM2DeLaObra, Depends(obtener_precio_m2_de_la_obra)]
 RecalcularIngenieriaDep = Annotated[
     RecalcularIngenieriaDeSolicitud, Depends(obtener_recalcular_ingenieria)
 ]

@@ -14,4 +14,8 @@ export interface EfectoDeSolicitudRespuesta {
   controles_abiertos: number;
   actividades_afectadas: number;
   actividades_creadas: number;
+  /** Niveles nuevos que las ampliaciones autorizadas dieron de alta en la obra. */
+  niveles_creados?: number;
+  /** Etapas nuevas que las ampliaciones autorizadas dieron de alta. */
+  etapas_creadas?: number;
 }

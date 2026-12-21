@@ -5,7 +5,7 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
-import type { TipoControlCambio } from "./tipoControlCambio";
+import type { TipoDeLineaDeSolicitud } from "./tipoDeLineaDeSolicitud";
 import type { LineaDeSolicitudPeticionCantidad } from "./lineaDeSolicitudPeticionCantidad";
 import type { LineaDeSolicitudPeticionActividadId } from "./lineaDeSolicitudPeticionActividadId";
 import type { LineaDeSolicitudPeticionConceptoId } from "./lineaDeSolicitudPeticionConceptoId";
@@ -14,10 +14,12 @@ import type { LineaDeSolicitudPeticionUnidadId } from "./lineaDeSolicitudPeticio
 import type { LineaDeSolicitudPeticionPrecioUnitario } from "./lineaDeSolicitudPeticionPrecioUnitario";
 import type { LineaDeSolicitudPeticionSustituyeA } from "./lineaDeSolicitudPeticionSustituyeA";
 import type { LineaDeSolicitudPeticionAdjuntoUrl } from "./lineaDeSolicitudPeticionAdjuntoUrl";
+import type { LineaDeSolicitudPeticionAmpliacionTipo } from "./lineaDeSolicitudPeticionAmpliacionTipo";
+import type { LineaDeSolicitudPeticionAmpliacionNivelId } from "./lineaDeSolicitudPeticionAmpliacionNivelId";
 
 export interface LineaDeSolicitudPeticion {
-  tipo: TipoControlCambio;
-  /** En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en las demás, la del trabajo nuevo. */
+  tipo: TipoDeLineaDeSolicitud;
+  /** En `extra_catalogo`, la cantidad **total** que se necesita (el techo que Control firmaría); en `ampliacion`, los **m² estimados**; en las demás, la del trabajo nuevo. */
   cantidad: LineaDeSolicitudPeticionCantidad;
   /**
    * Por qué esta línea.
@@ -28,7 +30,7 @@ export interface LineaDeSolicitudPeticion {
   actividad_id?: LineaDeSolicitudPeticionActividadId;
   /** Obligatorio al traer algo del catálogo. */
   concepto_id?: LineaDeSolicitudPeticionConceptoId;
-  /** Obligatoria fuera de catálogo: no hay concepto ni se inventa clave. */
+  /** Obligatoria fuera de catálogo: no hay concepto ni se inventa clave. En `ampliacion` es el **nombre** del nivel o la etapa nuevos. */
   descripcion?: LineaDeSolicitudPeticionDescripcion;
   /** Obligatoria fuera de catálogo. */
   unidad_id?: LineaDeSolicitudPeticionUnidadId;
@@ -38,4 +40,8 @@ export interface LineaDeSolicitudPeticion {
   sustituye_a?: LineaDeSolicitudPeticionSustituyeA;
   /** Referencia a un adjunto (foto, plano marcado). */
   adjunto_url?: LineaDeSolicitudPeticionAdjuntoUrl;
+  /** Obligatoria en `ampliacion`: `nivel` (un nivel nuevo de la obra) o `etapa` (una etapa nueva bajo un nivel). */
+  ampliacion_tipo?: LineaDeSolicitudPeticionAmpliacionTipo;
+  /** Obligatoria en una ampliación `etapa`: el nivel del catálogo del que cuelga. No va en un `nivel`. */
+  ampliacion_nivel_id?: LineaDeSolicitudPeticionAmpliacionNivelId;
 }

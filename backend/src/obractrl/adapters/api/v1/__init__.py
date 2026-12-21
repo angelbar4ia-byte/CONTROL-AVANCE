@@ -123,6 +123,9 @@ from obractrl.adapters.api.v1.planeacion import router as router_planeacion
 from obractrl.adapters.api.v1.plantillas_de_muro import (
     router as router_plantillas_de_muro,
 )
+from obractrl.adapters.api.v1.precio_m2_de_la_obra import (
+    router as router_precio_m2_de_la_obra,
+)
 from obractrl.adapters.api.v1.presupuesto import router as router_presupuesto
 from obractrl.adapters.api.v1.procesos import router as router_procesos
 from obractrl.adapters.api.v1.programacion import router as router_programacion
@@ -181,6 +184,7 @@ api_v1.include_router(router_insumos)
 api_v1.include_router(router_planeacion)
 api_v1.include_router(router_control_cambio)
 api_v1.include_router(router_solicitudes_cambio)
+api_v1.include_router(router_precio_m2_de_la_obra)
 api_v1.include_router(router_ingenieria_de_solicitud)
 api_v1.include_router(router_solicitud_en_plano)
 api_v1.include_router(router_evaluaciones)

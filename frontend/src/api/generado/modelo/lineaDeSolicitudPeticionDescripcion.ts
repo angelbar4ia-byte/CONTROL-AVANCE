@@ -7,6 +7,6 @@
  */
 
 /**
- * Obligatoria fuera de catálogo: no hay concepto ni se inventa clave.
+ * Obligatoria fuera de catálogo: no hay concepto ni se inventa clave. En `ampliacion` es el **nombre** del nivel o la etapa nuevos.
  */
 export type LineaDeSolicitudPeticionDescripcion = string | null;

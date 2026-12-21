@@ -262,6 +262,8 @@ async def test_autorizar_aplica_el_efecto_de_siempre_y_no_toca_la_base(
         "controles_abiertos": 4,
         "actividades_afectadas": 2,  # sube el techo de una + da de baja la sustituida
         "actividades_creadas": 3,  # alta, fuera de catálogo y la nueva de la sustitución
+        "niveles_creados": 0,
+        "etapas_creadas": 0,
     }
 
     # Más cantidad: sube el techo, NUNCA la base.
@@ -324,6 +326,8 @@ async def test_rechazar_deja_el_rastro_y_no_toca_la_obra(
         "controles_abiertos": 0,
         "actividades_afectadas": 0,
         "actividades_creadas": 0,
+        "niveles_creados": 0,
+        "etapas_creadas": 0,
     }
 
     # El residente lee el motivo; sus líneas siguen ahí.
@@ -551,6 +555,8 @@ async def test_autorizar_parcialmente_abre_controles_solo_de_lo_autorizado(
         "controles_abiertos": 2,
         "actividades_afectadas": 1,
         "actividades_creadas": 1,
+        "niveles_creados": 0,
+        "etapas_creadas": 0,
     }
 
     # Efecto solo de lo autorizado: sube el techo (la base NO), y se da de alta lo fuera de catálogo.

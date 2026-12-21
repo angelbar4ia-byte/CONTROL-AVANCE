@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -31,6 +32,7 @@ from obractrl.adapters.api.casos_uso import (
     SolicitarCambioDeObraDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
+from obractrl.adapters.repos.ampliacion_de_obra_sql import RepositorioAmpliacionesSQL
 from obractrl.adapters.repos.solicitud_cambio_sql import RepositorioSolicitudCambioSQL
 from obractrl.application.casos_uso.gestionar_solicitud_de_cambio import (
     ComandoResolverSolicitud,
@@ -38,6 +40,13 @@ from obractrl.application.casos_uso.gestionar_solicitud_de_cambio import (
     SolicitudNoResoluble,
 )
 from obractrl.domain.desviacion.nueve_causas import CausaRaiz
+from obractrl.domain.obras.ampliacion_de_obra import (
+    TIPO_DE_LINEA_AMPLIACION,
+    TipoDeAmpliacion,
+    cotizacion_de_referencia,
+    es_ampliacion,
+    precio_m2_vigente,
+)
 from obractrl.domain.obras.control_cambio import (
     ErrorDeControlDeCambio,
     TipoControlCambio,
@@ -61,13 +70,23 @@ CONSULTA = Depends(
 )
 
 
+class TipoDeLineaDeSolicitud(StrEnum):
+    """Lo que se puede pedir en una línea: los cuatro tipos de control de cambio y la ampliación (S5, 0209)."""
+
+    EXTRA_CATALOGO = "extra_catalogo"
+    FUERA_CATALOGO = "fuera_catalogo"
+    SUSTITUCION = "sustitucion"
+    ALTA_CATALOGO = "alta_catalogo"
+    AMPLIACION = TIPO_DE_LINEA_AMPLIACION
+
+
 class LineaDeSolicitudPeticion(BaseModel):
-    tipo: TipoControlCambio
+    tipo: TipoDeLineaDeSolicitud
     cantidad: Decimal = Field(
         gt=0,
         description=(
             "En `extra_catalogo`, la cantidad **total** que se necesita (el "
-            "techo que Control firmaría); en las demás, la del trabajo nuevo."
+            "techo que Control firmaría); en `ampliacion`, los **m² estimados**; en las demás, la del trabajo nuevo."
         ),
     )
     justificacion: str = Field(min_length=1, description="Por qué esta línea.")
@@ -79,7 +98,10 @@ class LineaDeSolicitudPeticion(BaseModel):
     )
     descripcion: str | None = Field(
         default=None,
-        description="Obligatoria fuera de catálogo: no hay concepto ni se inventa clave.",
+        description=(
+            "Obligatoria fuera de catálogo: no hay concepto ni se inventa clave. En `ampliacion` es el **nombre** "
+            "del nivel o la etapa nuevos."
+        ),
     )
     unidad_id: UUID | None = Field(
         default=None, description="Obligatoria fuera de catálogo."
@@ -92,6 +114,14 @@ class LineaDeSolicitudPeticion(BaseModel):
     )
     adjunto_url: str | None = Field(
         default=None, description="Referencia a un adjunto (foto, plano marcado)."
+    )
+    ampliacion_tipo: TipoDeAmpliacion | None = Field(
+        default=None,
+        description="Obligatoria en `ampliacion`: `nivel` (un nivel nuevo de la obra) o `etapa` (una etapa nueva bajo un nivel).",
+    )
+    ampliacion_nivel_id: UUID | None = Field(
+        default=None,
+        description="Obligatoria en una ampliación `etapa`: el nivel del catálogo del que cuelga. No va en un `nivel`.",
     )
 
 
@@ -199,6 +229,32 @@ class LineaDeSolicitudRespuesta(BaseModel):
     sustituye_a: UUID | None = None
     justificacion: str
     adjunto_url: str | None = None
+    ampliacion_tipo: str | None = Field(
+        default=None, description="En una línea `ampliacion`: `nivel` o `etapa` (el nombre va en `descripcion`; `cantidad` son los m² estimados)."
+    )
+    ampliacion_nivel_id: UUID | None = None
+    ampliacion_nivel_descripcion: str | None = None
+    nivel_creado_id: UUID | None = Field(
+        default=None, description="El nivel del catálogo que se dio de alta al autorizar la ampliación."
+    )
+    nivel_creado_de_obra_id: UUID | None = Field(
+        default=None, description="El mismo nivel ya puesto en la obra (nivel de obra): a donde lleva «Ir a cuantificar»."
+    )
+    nivel_creado_clave: str | None = None
+    nivel_creado_descripcion: str | None = None
+    etapa_creada_id: UUID | None = Field(
+        default=None, description="La etapa constructiva que se dio de alta al autorizar la ampliación."
+    )
+    etapa_creada_clave: str | None = None
+    etapa_creada_descripcion: str | None = None
+    precio_m2_referencia: Decimal | None = Field(
+        default=None,
+        description="El precio por m² con el que se cotiza la ampliación de referencia (solo si la causa es la petición nueva del cliente).",
+    )
+    cotizacion_referencia: Decimal | None = Field(
+        default=None,
+        description="m² estimados por el precio por m²: una **referencia**, no se cobra ni se factura. Antes de autorizar se calcula con el precio de hoy; al autorizar queda fija.",
+    )
     origen: str = Field(default="tecleada", description="`tecleada` (S1) o `plano` (S2: se armó con marcas sobre el plano).")
     cantidad_medida: Decimal | None = Field(
         default=None, description="En una línea del plano, lo que las marcas AGREGAN al proyecto; `cantidad` es el total que se pide."
@@ -255,6 +311,8 @@ class EfectoDeSolicitudRespuesta(BaseModel):
     controles_abiertos: int
     actividades_afectadas: int
     actividades_creadas: int
+    niveles_creados: int = Field(default=0, description="Niveles nuevos que las ampliaciones autorizadas dieron de alta en la obra.")
+    etapas_creadas: int = Field(default=0, description="Etapas nuevas que las ampliaciones autorizadas dieron de alta.")
 
 
 def _no_cumple(error: ErrorDeControlDeCambio) -> HTTPException:
@@ -286,6 +344,11 @@ async def solicitar_cambio_de_obra(
     return {"id": str(solicitud_id)}
 
 
+def _tipo_de_linea(tipo: TipoDeLineaDeSolicitud) -> TipoControlCambio | str:
+    """Los cuatro de siempre siguen siendo `TipoControlCambio`; la ampliación viaja como su texto (no es un control de cambio)."""
+    return TIPO_DE_LINEA_AMPLIACION if tipo is TipoDeLineaDeSolicitud.AMPLIACION else TipoControlCambio(tipo.value)
+
+
 async def _pedir(caso_uso, obra_id, peticion, ctx) -> UUID:
     return await caso_uso.ejecutar(
         ComandoSolicitarCambioDeObra(
@@ -293,7 +356,7 @@ async def _pedir(caso_uso, obra_id, peticion, ctx) -> UUID:
             motivo=peticion.motivo,
             lineas=tuple(
                 LineaDeSolicitud(
-                    tipo=linea.tipo,
+                    tipo=_tipo_de_linea(linea.tipo),
                     cantidad=linea.cantidad,
                     justificacion=linea.justificacion,
                     actividad_id=str(linea.actividad_id) if linea.actividad_id else None,
@@ -303,6 +366,8 @@ async def _pedir(caso_uso, obra_id, peticion, ctx) -> UUID:
                     precio_unitario=linea.precio_unitario,
                     sustituye_a=str(linea.sustituye_a) if linea.sustituye_a else None,
                     adjunto_url=linea.adjunto_url,
+                    ampliacion_tipo=str(linea.ampliacion_tipo) if linea.ampliacion_tipo else None,
+                    ampliacion_nivel_id=str(linea.ampliacion_nivel_id) if linea.ampliacion_nivel_id else None,
                 )
                 for linea in peticion.lineas
             ),
@@ -413,6 +478,36 @@ async def listar_solicitudes_de_cambio(
 async def lineas_de_la_solicitud(
     solicitud_id: UUID, sesion: SesionRLS
 ) -> list[LineaDeSolicitudRespuesta]:
-    """Con la actividad afectada resuelta: base, programada y techo."""
-    filas = await RepositorioSolicitudCambioSQL(sesion).lineas_de(solicitud_id)
+    """Con la actividad afectada resuelta: base, programada y techo. En una ampliación, el nivel o la etapa que dio de alta y su
+    cotización de referencia al precio por m² (solo si la causa es la petición nueva del cliente)."""
+    repo = RepositorioSolicitudCambioSQL(sesion)
+    filas = await repo.lineas_de(solicitud_id)
+    if any(es_ampliacion(f) for f in filas):
+        await _con_la_cotizacion_de_referencia(sesion, repo, solicitud_id, filas)
     return [LineaDeSolicitudRespuesta.desde_fila(fila) for fila in filas]
+
+
+async def _con_la_cotizacion_de_referencia(
+    sesion: SesionRLS, repo: RepositorioSolicitudCambioSQL, solicitud_id: UUID, filas: list[dict[str, Any]]
+) -> None:
+    """Pone la cotización de referencia en las ampliaciones que aún no la tienen fija: con la causa que confirmó Control o,
+    mientras tanto, la que propuso el residente, y el precio por m² de hoy. Una línea ya autorizada conserva la suya."""
+    solicitud = await repo.obtener(solicitud_id)
+    if solicitud is None:
+        return
+    ampliaciones = RepositorioAmpliacionesSQL(sesion)
+    pactado = await ampliaciones.precio_pactado(UUID(str(solicitud["obra_id"])))
+    precio = precio_m2_vigente(
+        pactado=Decimal(str(pactado["precio_m2"])) if pactado else None,
+        de_la_organizacion=await ampliaciones.precio_de_la_organizacion(),
+    )
+    causa = solicitud.get("causa") or solicitud.get("causa_propuesta")
+    for fila in filas:
+        if not es_ampliacion(fila) or fila.get("cotizacion_referencia") is not None or fila.get("estatus") == "rechazada":
+            continue
+        cotizacion = cotizacion_de_referencia(
+            causa=causa, m2=Decimal(str(fila["cantidad"])), precio_m2=precio.precio
+        )
+        if cotizacion is not None:
+            fila["precio_m2_referencia"] = precio.precio
+            fila["cotizacion_referencia"] = cotizacion

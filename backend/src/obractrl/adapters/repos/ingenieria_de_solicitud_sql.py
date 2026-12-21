@@ -55,6 +55,7 @@ class RepositorioIngenieriaDeSolicitudSQL:
                       left join unidad u  on u.id = l.unidad_id
                       left join unidad uc on uc.id = con.unidad_id
                      where l.solicitud_cambio_id = :id and l.estatus = 'autorizada'
+                       and l.tipo::text <> 'ampliacion'  -- una ampliación no compra insumos: es obra nueva por cuantificar
                      order by l.orden, l.id
                     """
                 ),
