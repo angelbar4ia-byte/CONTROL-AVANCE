@@ -83,7 +83,9 @@ export default function EntregaAlErpPagina() {
     <div className="page">
       <div className="page__header">
         <div className="page__titlewrap">
-          <div className="page__eyebrow mono">Costos</div>
+          <div className="page__eyebrow mono">
+            {sesion.rol === 'super_intendente' ? 'Super intendente' : sesion.rol === 'control_obra' ? 'Control de obra' : 'Costos'}
+          </div>
           <h1 className="page__title">Entrega al ERP</h1>
         </div>
       </div>

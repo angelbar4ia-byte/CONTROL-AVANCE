@@ -15,6 +15,33 @@ export function puedeFijarPrecioM2(rol: Rol): boolean {
   return ROLES_QUE_FIJAN_PRECIO_M2.includes(rol);
 }
 
+/** El valor de toda la organización (`cotizacion_precio_m2`) lo ven y fijan los mismos roles que fijan el de la obra. */
+export function puedeFijarPrecioM2DeLaOrganizacion(rol: Rol): boolean {
+  return ROLES_QUE_FIJAN_PRECIO_M2.includes(rol);
+}
+
+/**
+ * Quién fijó el precio pactado, para la línea «quién y cuándo». Usa el nombre que da el servidor; si no se pudo
+ * resolver (la persona ya no existe o no se ve), cae al respaldo genérico.
+ */
+export function quienFijoElPrecio(
+  fijadoPor: string | null | undefined,
+  fijadoPorNombre: string | null | undefined,
+  usuarioId: string,
+): string {
+  if (fijadoPor == null) return 'Lo fijó alguien';
+  if (fijadoPor === usuarioId) return 'Lo fijaste tú';
+  const nombre = fijadoPorNombre?.trim();
+  return nombre ? `Lo fijó ${nombre}` : 'Lo fijó otra persona de Control o Costos';
+}
+
+export const ETIQUETA_DE_ROL_EN_PRECIO_M2: Partial<Record<Rol, string>> = {
+  costos: 'Costos',
+  control_obra: 'Control de obra',
+  super_intendente: 'Super intendente',
+  supervisor: 'Supervisor',
+};
+
 export type OrigenPrecioM2 = 'pactado' | 'organizacion' | 'lista';
 
 export const ETIQUETA_DE_ORIGEN: Record<OrigenPrecioM2, string> = {

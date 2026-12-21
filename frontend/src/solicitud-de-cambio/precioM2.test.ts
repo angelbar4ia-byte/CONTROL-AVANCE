@@ -9,6 +9,8 @@ import {
   leerPrecio,
   precioParaEnviar,
   puedeFijarPrecioM2,
+  puedeFijarPrecioM2DeLaOrganizacion,
+  quienFijoElPrecio,
 } from './precioM2';
 
 describe('precio por m² de la obra', () => {
@@ -64,5 +66,23 @@ describe('precio por m² de la obra', () => {
 
   it('arma la dirección con la obra', () => {
     expect(direccionDelPrecioM2('abc')).toBe('/precio-m2?obra=abc');
+  });
+});
+
+describe('quién fijó el precio', () => {
+  it('con nombre: lo dice; tú mismo: «tú»; sin nombre: respaldo; sin nadie: «alguien»', () => {
+    expect(quienFijoElPrecio('u2', 'Carlos Control', 'u1')).toBe('Lo fijó Carlos Control');
+    expect(quienFijoElPrecio('u1', 'Ana', 'u1')).toBe('Lo fijaste tú');
+    expect(quienFijoElPrecio('u2', null, 'u1')).toBe('Lo fijó otra persona de Control o Costos');
+    expect(quienFijoElPrecio('u2', '  ', 'u1')).toBe('Lo fijó otra persona de Control o Costos');
+    expect(quienFijoElPrecio(null, null, 'u1')).toBe('Lo fijó alguien');
+  });
+
+  it('el valor de la organización lo fijan los mismos dos roles', () => {
+    expect(puedeFijarPrecioM2DeLaOrganizacion('control_obra')).toBe(true);
+    expect(puedeFijarPrecioM2DeLaOrganizacion('costos')).toBe(true);
+    for (const rol of ['residente', 'supervisor', 'super_intendente'] as const) {
+      expect(puedeFijarPrecioM2DeLaOrganizacion(rol)).toBe(false);
+    }
   });
 });

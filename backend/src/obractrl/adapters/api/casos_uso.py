@@ -189,6 +189,7 @@ from obractrl.application.casos_uso.alineacion_de_hojas import (
 from obractrl.application.casos_uso.ampliacion_de_obra import (
     DarDeAltaAmpliaciones,
     GestionarPrecioM2DeLaObra,
+    GestionarPrecioM2DeLaOrganizacion,
 )
 from obractrl.application.casos_uso.aplicar_carga import (
     AplicadorAlmacen,
@@ -751,6 +752,7 @@ __all__ = [
     "ObtenerCPUDep",
     "ParticiparEnCierreDep",
     "PrecioM2DeLaObraDep",
+    "PrecioM2DeLaOrganizacionDep",
     "PrepararObraNuevaDep",
     "ProgramarIncidenciaDep",
     "ProgramarNodoDelArbolDep",
@@ -2561,6 +2563,14 @@ def obtener_precio_m2_de_la_obra(sesion: SesionRLS) -> GestionarPrecioM2DeLaObra
     return GestionarPrecioM2DeLaObra(ampliaciones=RepositorioAmpliacionesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
+def obtener_precio_m2_de_la_organizacion(sesion: SesionRLS) -> GestionarPrecioM2DeLaOrganizacion:
+    return GestionarPrecioM2DeLaOrganizacion(
+        ampliaciones=RepositorioAmpliacionesSQL(sesion),
+        configuracion=RepositorioConfiguracionSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_marcar_en_solicitud(sesion: SesionRLS) -> MarcarEnSolicitud:
     return MarcarEnSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
@@ -2608,6 +2618,9 @@ ResolverSolicitudDeCambioDep = Annotated[
     ResolverSolicitudDeCambio, Depends(obtener_resolver_solicitud_de_cambio)
 ]
 PrecioM2DeLaObraDep = Annotated[GestionarPrecioM2DeLaObra, Depends(obtener_precio_m2_de_la_obra)]
+PrecioM2DeLaOrganizacionDep = Annotated[
+    GestionarPrecioM2DeLaOrganizacion, Depends(obtener_precio_m2_de_la_organizacion)
+]
 RecalcularIngenieriaDep = Annotated[
     RecalcularIngenieriaDeSolicitud, Depends(obtener_recalcular_ingenieria)
 ]

@@ -5,6 +5,8 @@
   (ni la solicitud autorizada ni un nivel a medias). **No toca cantidades** (`cant_base`, `cant_autorizada`).
 - `GestionarPrecioM2DeLaObra`: el precio por m² pactado de la obra, con el que se cotiza de referencia una ampliación
   pedida por el cliente (D-535). Lo fijan Control de obra y Costos.
+- `GestionarPrecioM2DeLaOrganizacion`: el precio por m² de toda la organización (`cotizacion_precio_m2`, 0213), el que
+  vale en las obras sin precio pactado. Lo ven y lo fijan Control de obra y Costos.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.casos_uso.cotizacion_al_cliente import CLAVE_PRECIO_M2
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.obras.ampliacion_de_obra import (
@@ -28,12 +31,14 @@ from obractrl.domain.obras.ampliacion_de_obra import (
     validar_precio_m2,
 )
 from obractrl.domain.obras.control_cambio import ErrorDeControlDeCambio
+from obractrl.domain.partes.cotizacion import PRECIO_M2_POR_DEFECTO
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = [
     "ComandoFijarPrecioM2",
     "DarDeAltaAmpliaciones",
     "GestionarPrecioM2DeLaObra",
+    "GestionarPrecioM2DeLaOrganizacion",
 ]
 
 
@@ -171,6 +176,7 @@ class GestionarPrecioM2DeLaObra:
             "origen": str(vigente.origen),
             "nota": pactado["nota"] if pactado else None,
             "fijado_por": pactado["fijado_por"] if pactado else None,
+            "fijado_por_nombre": pactado.get("fijado_por_nombre") if pactado else None,
             "actualizado_en": pactado["updated_at"] if pactado else None,
         }
 
@@ -193,3 +199,42 @@ class GestionarPrecioM2DeLaObra:
                 )
             await self._uow.commit()
         return await self.ver(cmd.obra_id)
+
+
+class GestionarPrecioM2DeLaOrganizacion:
+    """`GET/PUT /configuracion/precio-m2-de-la-organizacion`: el valor de toda la organización (0213).
+
+    Se guarda en `configuracion` (clave `cotizacion_precio_m2`, la misma que ya leen la cotización al cliente y la
+    ampliación): no hay tabla nueva. Sin él manda el valor de lista.
+    """
+
+    def __init__(self, *, ampliaciones: Any, configuracion: Any, uow: UnidadDeTrabajo) -> None:
+        self._ampliaciones = ampliaciones
+        self._config = configuracion
+        self._uow = uow
+
+    async def ver(self) -> dict[str, Any]:
+        valor = await self._ampliaciones.precio_de_la_organizacion()
+        configurado = valor is not None and valor > 0
+        vigente = precio_m2_vigente(pactado=None, de_la_organizacion=valor)
+        return {
+            "precio_m2": vigente.precio,
+            "configurado": configurado,
+            "precio_de_lista": PRECIO_M2_POR_DEFECTO,
+        }
+
+    async def fijar(self, *, precio_m2: Decimal, rol: Rol) -> dict[str, Any]:
+        if rol not in (Rol.CONTROL_OBRA, Rol.COSTOS):
+            raise ErrorDeControlDeCambio(
+                f"Un {rol.value} no fija el precio por m² de la organización; lo hacen Control de obra y Costos.",
+                campo="rol",
+            )
+        if precio_m2 != validar_precio_m2(precio_m2):
+            raise ErrorDeControlDeCambio(
+                "El precio por m² de la organización lleva máximo dos decimales.", campo="precio_m2"
+            )
+        async with self._uow:
+            # A jsonb como número: `str(0.16)` es exacto al leerlo (ver `RepositorioConfiguracionSQL.decimal`).
+            await self._config.fijar(CLAVE_PRECIO_M2, float(precio_m2))
+            await self._uow.commit()
+        return await self.ver()

@@ -171,8 +171,16 @@ class RepositorioAmpliacionesSQL:
     async def precio_pactado(self, obra_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
+                # `usuario` también está bajo RLS: el nombre solo llega si quien consulta puede ver a esa persona
+                # (hoy, de su organización); si no, queda en `None` y la pantalla usa su respaldo.
                 text(
-                    "select obra_id, precio_m2, nota, fijado_por, updated_at from obra_precio_m2 where obra_id = :o"
+                    """
+                    select p.obra_id, p.precio_m2, p.nota, p.fijado_por, p.updated_at,
+                           u.nombre as fijado_por_nombre
+                      from obra_precio_m2 p
+                      left join usuario u on u.id = p.fijado_por
+                     where p.obra_id = :o
+                    """
                 ),
                 {"o": str(obra_id)},
             )

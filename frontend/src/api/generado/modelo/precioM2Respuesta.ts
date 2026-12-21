@@ -8,6 +8,7 @@
 import type { PrecioM2RespuestaOrigen } from "./precioM2RespuestaOrigen";
 import type { PrecioM2RespuestaNota } from "./precioM2RespuestaNota";
 import type { PrecioM2RespuestaFijadoPor } from "./precioM2RespuestaFijadoPor";
+import type { PrecioM2RespuestaFijadoPorNombre } from "./precioM2RespuestaFijadoPorNombre";
 import type { PrecioM2RespuestaActualizadoEn } from "./precioM2RespuestaActualizadoEn";
 
 export interface PrecioM2Respuesta {
@@ -21,5 +22,7 @@ export interface PrecioM2Respuesta {
   origen: PrecioM2RespuestaOrigen;
   nota?: PrecioM2RespuestaNota;
   fijado_por?: PrecioM2RespuestaFijadoPor;
+  /** Nombre de quien lo fijó; `null` si no se puede resolver (la persona ya no existe o no se ve). */
+  fijado_por_nombre?: PrecioM2RespuestaFijadoPorNombre;
   actualizado_en?: PrecioM2RespuestaActualizadoEn;
 }
