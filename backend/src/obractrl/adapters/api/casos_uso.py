@@ -103,6 +103,9 @@ from obractrl.adapters.repos.generacion_ensamble_sql import (
     RepositorioGeneracionDePresupuestoSQL,
 )
 from obractrl.adapters.repos.incidencias_sql import RepositorioIncidenciasSQL
+from obractrl.adapters.repos.ingenieria_de_solicitud_sql import (
+    RepositorioIngenieriaDeSolicitudSQL,
+)
 from obractrl.adapters.repos.ingenieria_lote_insumos_sql import (
     RepositorioIngenieriaLoteInsumosSQL,
 )
@@ -453,6 +456,12 @@ from obractrl.application.casos_uso.gestionar_usuarios import (
     CrearUsuario,
     ResetearContrasena,
 )
+from obractrl.application.casos_uso.ingenieria_de_solicitud import (
+    CalcularIngenieriaDeSolicitud,
+    ConsultarIngenieriaDeSolicitud,
+    FijarProveedorDeInsumo,
+    RecalcularIngenieriaDeSolicitud,
+)
 from obractrl.application.casos_uso.instalacion_electrica_de_zona import (
     GestionarInstalacionesElectricas,
     GestionarPropuestasDeInstalacionElectrica,
@@ -630,6 +639,7 @@ __all__ = [
     "ConsultarExpedienteDep",
     "ConsultarFachadaPorBandasDep",
     "ConsultarFrentesDeObraDep",
+    "ConsultarIngenieriaDep",
     "ConsultarInsumosProgramadosDep",
     "ConsultarMatricesDep",
     "ConsultarModificacionesDep",
@@ -675,6 +685,7 @@ __all__ = [
     "FijarDesfaseDePartesDep",
     "FijarPlantasDeObraDep",
     "FijarPlantasDePrototipoDep",
+    "FijarProveedorDeInsumoDep",
     "FijarVistaDePlanoDep",
     "FlujoDeConceptosNuevosDep",
     "GenerarDesdeEnsambleDep",
@@ -748,6 +759,7 @@ __all__ = [
     "PublicarDisenoDePrototipoDep",
     "PublicarVersionCPUDep",
     "QuitarHuecoDep",
+    "RecalcularIngenieriaDep",
     "RecalcularRutaCriticaDep",
     "RechazarCierreDeFrenteDep",
     "RechazarCierreDep",
@@ -2512,6 +2524,36 @@ def obtener_resolver_solicitud_de_cambio(
             ampliaciones=RepositorioAmpliacionesSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
         ),
         uow=UnidadDeTrabajoSQL(sesion),
+        # S4: al autorizar se calcula la ingeniería de lo adicional para compras.
+        ingenieria=_calculo_de_ingenieria(sesion),
+    )
+
+
+def _calculo_de_ingenieria(sesion: SesionRLS) -> CalcularIngenieriaDeSolicitud:
+    return CalcularIngenieriaDeSolicitud(
+        solicitudes=RepositorioSolicitudCambioSQL(sesion),
+        ingenieria=RepositorioIngenieriaDeSolicitudSQL(sesion),
+        conceptos=RepositorioConceptosSQL(sesion),
+    )
+
+
+def obtener_recalcular_ingenieria(sesion: SesionRLS) -> RecalcularIngenieriaDeSolicitud:
+    return RecalcularIngenieriaDeSolicitud(
+        calculo=_calculo_de_ingenieria(sesion), uow=UnidadDeTrabajoSQL(sesion)
+    )
+
+
+def obtener_consultar_ingenieria(sesion: SesionRLS) -> ConsultarIngenieriaDeSolicitud:
+    return ConsultarIngenieriaDeSolicitud(
+        solicitudes=RepositorioSolicitudCambioSQL(sesion),
+        ingenieria=RepositorioIngenieriaDeSolicitudSQL(sesion),
+    )
+
+
+def obtener_fijar_proveedor(sesion: SesionRLS) -> FijarProveedorDeInsumo:
+    return FijarProveedorDeInsumo(
+        ingenieria=RepositorioIngenieriaDeSolicitudSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
@@ -2566,6 +2608,13 @@ ResolverSolicitudDeCambioDep = Annotated[
     ResolverSolicitudDeCambio, Depends(obtener_resolver_solicitud_de_cambio)
 ]
 PrecioM2DeLaObraDep = Annotated[GestionarPrecioM2DeLaObra, Depends(obtener_precio_m2_de_la_obra)]
+RecalcularIngenieriaDep = Annotated[
+    RecalcularIngenieriaDeSolicitud, Depends(obtener_recalcular_ingenieria)
+]
+ConsultarIngenieriaDep = Annotated[
+    ConsultarIngenieriaDeSolicitud, Depends(obtener_consultar_ingenieria)
+]
+FijarProveedorDeInsumoDep = Annotated[FijarProveedorDeInsumo, Depends(obtener_fijar_proveedor)]
 MarcarEnSolicitudDep = Annotated[MarcarEnSolicitud, Depends(obtener_marcar_en_solicitud)]
 QuitarMarcaDeSolicitudDep = Annotated[QuitarMarcaDeSolicitud, Depends(obtener_quitar_marca_de_solicitud)]
 ActualizarBorradorDeSolicitudDep = Annotated[ActualizarBorradorDeSolicitud, Depends(obtener_actualizar_borrador_de_solicitud)]

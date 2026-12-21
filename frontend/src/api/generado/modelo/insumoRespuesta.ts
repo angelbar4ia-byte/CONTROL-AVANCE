@@ -15,6 +15,7 @@ import type { InsumoRespuestaIvaAplica } from "./insumoRespuestaIvaAplica";
 import type { InsumoRespuestaCuadrillaId } from "./insumoRespuestaCuadrillaId";
 import type { InsumoRespuestaRendimientoTeorico } from "./insumoRespuestaRendimientoTeorico";
 import type { InsumoRespuestaDiasEntrega } from "./insumoRespuestaDiasEntrega";
+import type { InsumoRespuestaProveedorSugerido } from "./insumoRespuestaProveedorSugerido";
 
 export interface InsumoRespuesta {
   id: string;
@@ -35,5 +36,6 @@ export interface InsumoRespuesta {
   cuadrilla_id?: InsumoRespuestaCuadrillaId;
   rendimiento_teorico?: InsumoRespuestaRendimientoTeorico;
   dias_entrega?: InsumoRespuestaDiasEntrega;
+  proveedor_sugerido?: InsumoRespuestaProveedorSugerido;
   estatus?: string;
 }

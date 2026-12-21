@@ -89,6 +89,9 @@ from obractrl.adapters.api.v1.fachada_por_bandas import (
 )
 from obractrl.adapters.api.v1.identidad import router as router_identidad
 from obractrl.adapters.api.v1.incidencias import router as router_incidencias
+from obractrl.adapters.api.v1.ingenieria_de_solicitud import (
+    router as router_ingenieria_de_solicitud,
+)
 from obractrl.adapters.api.v1.instalaciones_autotrazadas import (
     router as router_instalaciones_autotrazadas,
 )
@@ -182,6 +185,7 @@ api_v1.include_router(router_planeacion)
 api_v1.include_router(router_control_cambio)
 api_v1.include_router(router_solicitudes_cambio)
 api_v1.include_router(router_precio_m2_de_la_obra)
+api_v1.include_router(router_ingenieria_de_solicitud)
 api_v1.include_router(router_solicitud_en_plano)
 api_v1.include_router(router_evaluaciones)
 api_v1.include_router(router_revisiones)

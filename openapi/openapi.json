@@ -9112,6 +9112,262 @@
         }
       }
     },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria": {
+      "get": {
+        "tags": [
+          "ingenieria-de-solicitud"
+        ],
+        "summary": "Ingeniería para compras de lo adicional de una solicitud",
+        "description": "La lista de insumos del delta autorizado y la requisición por proveedor.",
+        "operationId": "ingenieria_de_la_solicitud_api_v1_solicitudes_cambio__solicitud_id__ingenieria_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngenieriaDeSolicitudRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria/recalcular": {
+      "post": {
+        "tags": [
+          "ingenieria-de-solicitud"
+        ],
+        "summary": "Recalcular la ingeniería para compras",
+        "description": "Vuelve a calcular con las líneas autorizadas **hoy** y el catálogo de hoy.\n\nIdempotente: reemplaza la lista y conserva los folios. Si una línea dejó de estar\nautorizada, sus insumos salen y una requisición sin materiales queda `anulada`.",
+        "operationId": "recalcular_ingenieria_api_v1_solicitudes_cambio__solicitud_id__ingenieria_recalcular_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngenieriaDeSolicitudRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe, no la ves o aún no se resuelve."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria/insumos.csv": {
+      "get": {
+        "tags": [
+          "ingenieria-de-solicitud"
+        ],
+        "summary": "Lista de insumos de lo adicional (CSV)",
+        "description": "Un renglón por insumo y línea; el puente hacia el ERP externo (S6).",
+        "operationId": "insumos_en_csv_api_v1_solicitudes_cambio__solicitud_id__ingenieria_insumos_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV de insumos",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-cambio/{solicitud_id}/ingenieria/requisiciones.csv": {
+      "get": {
+        "tags": [
+          "ingenieria-de-solicitud"
+        ],
+        "summary": "Requisiciones por proveedor (CSV)",
+        "description": "Un renglón por insumo de cada requisición vigente (las anuladas no salen).",
+        "operationId": "requisiciones_en_csv_api_v1_solicitudes_cambio__solicitud_id__ingenieria_requisiciones_csv_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV de requisiciones",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/insumos/{insumo_id}/proveedor-sugerido": {
+      "put": {
+        "tags": [
+          "ingenieria-de-solicitud"
+        ],
+        "summary": "Fijar el proveedor sugerido de un insumo",
+        "description": "Agrupa las requisiciones futuras. Lo ya calculado cambia al recalcular, no solo.",
+        "operationId": "fijar_proveedor_sugerido_api_v1_insumos__insumo_id__proveedor_sugerido_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "insumo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Insumo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProveedorPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProveedorRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o no tienes permiso sobre el catálogo."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/marcas-de-solicitud": {
       "post": {
         "tags": [
@@ -68258,6 +68514,85 @@
         "title": "InclinacionDeLaLosa",
         "description": "Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa."
       },
+      "IngenieriaDeSolicitudRespuesta": {
+        "properties": {
+          "solicitud_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Solicitud Id"
+          },
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "obra_clave": {
+            "type": "string",
+            "title": "Obra Clave"
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus"
+          },
+          "orden_cambio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orden Cambio"
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoAdicionalRespuesta"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "requisiciones": {
+            "items": {
+              "$ref": "#/components/schemas/RequisicionRespuesta"
+            },
+            "type": "array",
+            "title": "Requisiciones"
+          },
+          "lineas_sin_insumos": {
+            "items": {
+              "$ref": "#/components/schemas/LineaSinInsumosRespuesta"
+            },
+            "type": "array",
+            "title": "Lineas Sin Insumos"
+          },
+          "importe_insumos": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Insumos",
+            "description": "Suma de los insumos de lo adicional."
+          },
+          "importe_fuera_de_catalogo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Fuera De Catalogo",
+            "description": "Importe de lo fuera de catálogo, que no tiene insumos."
+          }
+        },
+        "type": "object",
+        "required": [
+          "solicitud_id",
+          "obra_id",
+          "obra_clave",
+          "estatus",
+          "insumos",
+          "requisiciones",
+          "lineas_sin_insumos",
+          "importe_insumos",
+          "importe_fuera_de_catalogo"
+        ],
+        "title": "IngenieriaDeSolicitudRespuesta"
+      },
       "IniciarObraPeticion": {
         "properties": {
           "fecha": {
@@ -70265,6 +70600,104 @@
         "type": "object",
         "title": "InstanciarProgramaPeticion"
       },
+      "InsumoAdicionalRespuesta": {
+        "properties": {
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "insumo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insumo Id"
+          },
+          "insumo_clave": {
+            "type": "string",
+            "title": "Insumo Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo",
+            "description": "`material`, `mano_obra`, `equipo`…"
+          },
+          "proveedor": {
+            "type": "string",
+            "title": "Proveedor",
+            "description": "Vacío = sin proveedor.",
+            "default": ""
+          },
+          "cantidad_adicional": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad Adicional",
+            "description": "El delta de la línea (lo que se agrega)."
+          },
+          "cantidad_por_unidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad Por Unidad",
+            "description": "Consumo por unidad del concepto."
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad",
+            "description": "Lo que hace falta de este insumo para el delta."
+          },
+          "costo_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Unitario"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden",
+            "description": "Posición de la línea en la solicitud, desde 0.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "linea_id",
+          "insumo_clave",
+          "descripcion",
+          "tipo",
+          "cantidad_adicional",
+          "cantidad_por_unidad",
+          "cantidad",
+          "costo_unitario",
+          "importe"
+        ],
+        "title": "InsumoAdicionalRespuesta"
+      },
       "InsumoAgregado": {
         "properties": {
           "id": {
@@ -71371,6 +71804,17 @@
               }
             ],
             "title": "Dias Entrega"
+          },
+          "proveedor_sugerido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Sugerido"
           },
           "estatus": {
             "type": "string",
@@ -73348,6 +73792,72 @@
         ],
         "title": "LineaPeticion",
         "description": "Una actividad dentro de la solicitud.\n\nVarias a propósito: el residente pide por sub-frente, y si se le agotó el\ncemento en tres actividades de albañilería manda **una** solicitud con tres\nrenglones, no tres que alguien tenga que relacionar después."
+      },
+      "LineaSinInsumosRespuesta": {
+        "properties": {
+          "linea_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Linea Id"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo",
+            "description": "`fuera_de_catalogo` (solo concepto e importe), `sin_composicion` (el concepto aún no tiene APU), `sin_cantidad` (lo pedido cabía en el techo) o `sin_delta` (autorizada antes de S4)."
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad_adicional": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad Adicional"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe",
+            "description": "Cantidad × precio de Control; solo fuera de catálogo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "linea_id",
+          "motivo",
+          "cantidad_adicional",
+          "importe"
+        ],
+        "title": "LineaSinInsumosRespuesta"
       },
       "LosaCalculada": {
         "properties": {
@@ -85286,6 +85796,56 @@
         ],
         "title": "PrototipoRespuesta"
       },
+      "ProveedorPeticion": {
+        "properties": {
+          "proveedor_sugerido": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Sugerido",
+            "description": "El proveedor al que se pide este insumo; vacío o nulo lo quita."
+          }
+        },
+        "type": "object",
+        "title": "ProveedorPeticion"
+      },
+      "ProveedorRespuesta": {
+        "properties": {
+          "insumo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Insumo Id"
+          },
+          "proveedor_sugerido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proveedor Sugerido"
+          },
+          "actualizado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Actualizado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "insumo_id",
+          "actualizado_en"
+        ],
+        "title": "ProveedorRespuesta"
+      },
       "ProyectoRespuesta": {
         "properties": {
           "id": {
@@ -88020,6 +88580,65 @@
         ],
         "title": "RenglonDeHerramientaCalculado"
       },
+      "RenglonDeRequisicionRespuesta": {
+        "properties": {
+          "insumo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insumo Id"
+          },
+          "insumo_clave": {
+            "type": "string",
+            "title": "Insumo Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "costo_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Unitario"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "insumo_clave",
+          "descripcion",
+          "cantidad",
+          "costo_unitario",
+          "importe"
+        ],
+        "title": "RenglonDeRequisicionRespuesta"
+      },
       "RenglonDeSolicitudRespuesta": {
         "properties": {
           "id": {
@@ -89027,6 +89646,68 @@
           "propuesta_rol"
         ],
         "title": "ReprogramacionRespuesta"
+      },
+      "RequisicionRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "folio": {
+            "type": "integer",
+            "title": "Folio"
+          },
+          "folio_texto": {
+            "type": "string",
+            "title": "Folio Texto",
+            "description": "`REQ-0007`: el folio es por obra."
+          },
+          "proveedor": {
+            "type": "string",
+            "title": "Proveedor",
+            "description": "Vacío = grupo «sin proveedor»."
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus",
+            "description": "`borrador` o `anulada` (una línea dejó de estar autorizada)."
+          },
+          "orden_cambio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orden Cambio"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDeRequisicionRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folio",
+          "folio_texto",
+          "proveedor",
+          "estatus",
+          "importe",
+          "renglones"
+        ],
+        "title": "RequisicionRespuesta"
       },
       "ResetearContrasenaPeticion": {
         "properties": {

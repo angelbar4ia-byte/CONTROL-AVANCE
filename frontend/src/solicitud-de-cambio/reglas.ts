@@ -278,3 +278,52 @@ export function direccionDelPlano(obraId: string, planoId: string, solicitudId: 
   const q = new URLSearchParams({ obra: obraId, plano: planoId, solicitud: solicitudId, linea: lineaId });
   return `/cuantificador?${q.toString()}`;
 }
+
+// ---------------------------------------------------------------------------
+// Ingeniería para compras (S4, 0208)
+// ---------------------------------------------------------------------------
+
+/** Ven la ingeniería para compras Control de obra, el Super intendente y Costos (no hay un rol «Compras» todavía). */
+export function puedeVerIngenieria(rol: Rol): boolean {
+  return rol === 'control_obra' || rol === 'super_intendente' || rol === 'costos';
+}
+
+/** Recalcula quien autoriza (Costos solo lee). */
+export function puedeRecalcularIngenieria(rol: Rol): boolean {
+  return puedeResolverSolicitud(rol);
+}
+
+/** Hay ingeniería que mostrar solo cuando Control autorizó algo. */
+export function tieneIngenieria(estatus: string): boolean {
+  return estatus === 'autorizada' || estatus === 'parcial';
+}
+
+const ETIQUETA_TIPO_DE_INSUMO: Record<string, string> = {
+  material: 'Material',
+  mano_obra: 'Mano de obra',
+  equipo: 'Equipo',
+  herramienta: 'Herramienta',
+  subcontrato: 'Subcontrato',
+  acarreo: 'Acarreo',
+};
+
+export function etiquetaTipoDeInsumo(tipo: string): string {
+  return ETIQUETA_TIPO_DE_INSUMO[tipo] ?? tipo;
+}
+
+/** Un proveedor vacío es el grupo «sin proveedor»: se dice, no se deja en blanco. */
+export function etiquetaProveedor(proveedor: string | null | undefined): string {
+  return proveedor && proveedor.trim() !== '' ? proveedor : 'Sin proveedor';
+}
+
+const ETIQUETA_MOTIVO_SIN_INSUMOS: Record<string, string> = {
+  fuera_de_catalogo:
+    'Fuera de catálogo: no tiene composición, solo el concepto y su importe. No se inventan insumos.',
+  sin_composicion: 'El concepto aún no tiene APU cargado en el catálogo.',
+  sin_cantidad: 'Lo pedido cabía en el techo que ya había: no hay cantidad adicional.',
+  sin_delta: 'Se autorizó antes de que se guardara la cantidad adicional: no se reconstruye.',
+};
+
+export function etiquetaMotivoSinInsumos(motivo: string): string {
+  return ETIQUETA_MOTIVO_SIN_INSUMOS[motivo] ?? motivo;
+}

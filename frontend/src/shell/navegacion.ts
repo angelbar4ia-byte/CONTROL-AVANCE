@@ -281,6 +281,8 @@ const COSTOS: readonly SeccionNav[] = [
     items: [
       { a: '/obras', etiqueta: 'Obras', icono: Home, soloLectura: true },
       { a: '/cuantificador', etiqueta: 'Cuantificador', icono: Ruler },
+      // S4: Costos ve la ingeniería para compras de lo que Control autorizó (solo lectura).
+      { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit, soloLectura: true },
       { a: '/partes', etiqueta: 'Partes', icono: Layers },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
