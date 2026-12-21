@@ -12,8 +12,9 @@ en el ERP ni lo llama; lo único que se agrega es su propia bitácora de entrega
 * `ListarEntregasAlErp` / `ObtenerEntregaAlErp` — la bitácora y el contenido de
   una entrega, tal como salió.
 
-El punto de extensión de S4 (insumos y requisición para compras) es
-`domain.obras.entrega_erp.HOJAS`: se agrega su hoja y aquí se le pasan sus filas.
+El paquete lleva la hoja `lineas` y, de S4 (ingeniería para compras), las hojas
+`insumos_compras` y `requisiciones` de las solicitudes de esas líneas. Otra hoja
+futura se agrega en `domain.obras.entrega_erp.HOJAS` y en `_armar_paquete`.
 """
 
 from __future__ import annotations
@@ -25,11 +26,14 @@ from uuid import UUID
 
 from obractrl.domain.obras.entrega_erp import (
     ESQUEMA_VERSION,
+    HOJAS_ADICIONALES,
     ErrorDeEntregaAlErp,
     armar_fila,
+    armar_fila_insumo,
+    armar_fila_requisicion,
     exigir_que_entregue,
     exigir_rango,
-    hash_del_contenido,
+    hash_del_paquete,
 )
 from obractrl.domain.shared.diccionario import Rol
 
@@ -103,6 +107,8 @@ class VistaPrevia:
     nuevas: int
     ya_exportadas: int
     hash_contenido: str
+    filas_por_hoja: dict[str, int] = field(default_factory=dict)
+    """Cuántas filas llevaría cada hoja del paquete (`lineas` y las de compras)."""
     filas: list[dict[str, Any]] = field(default_factory=list)
     """Hasta `FILAS_DE_VISTA_PREVIA`; cada una con `ya_exportada` y `ultima_entrega`."""
 
@@ -123,6 +129,32 @@ def _incluidas(registros: list[dict[str, Any]], solo_no_exportado: bool) -> list
     return registros
 
 
+@dataclass(frozen=True, slots=True)
+class Paquete:
+    lineas: list[dict[str, str]]
+    adicionales: dict[str, list[dict[str, str]]]
+    hash_contenido: str
+
+    @property
+    def filas_por_hoja(self) -> dict[str, int]:
+        return {"lineas": len(self.lineas), **{n: len(f) for n, f in self.adicionales.items()}}
+
+
+async def _armar_paquete(entregas, incluidas: list[dict[str, Any]]) -> Paquete:
+    """La hoja `lineas` y las de compras (S4) de las líneas incluidas."""
+    lineas = [armar_fila(r) for r in incluidas]
+    linea_ids = [r["id"] for r in incluidas]
+    solicitud_ids = list({r["solicitud_id"] for r in incluidas})
+    insumos = await entregas.insumos_de_lineas(linea_ids)
+    requisiciones = await entregas.requisiciones_de_solicitudes(solicitud_ids)
+    adicionales = {
+        "insumos_compras": [armar_fila_insumo(r) for r in insumos],
+        "requisiciones": [armar_fila_requisicion(r) for r in requisiciones],
+    }
+    assert tuple(adicionales) == HOJAS_ADICIONALES
+    return Paquete(lineas, adicionales, hash_del_paquete({"lineas": lineas, **adicionales}))
+
+
 class ConsultarEntregaAlErp:
     """`GET /obras/{id}/entrega-erp/vista-previa` — qué saldría, sin registrar nada."""
 
@@ -136,13 +168,15 @@ class ConsultarEntregaAlErp:
             filtros.obra_id, desde=filtros.desde, hasta=filtros.hasta, tipos=filtros.tipos
         )
         incluidas = _incluidas(registros, filtros.solo_no_exportado)
-        filas = [armar_fila(r) for r in incluidas]
+        paquete = await _armar_paquete(self._entregas, incluidas)
+        filas = paquete.lineas
         return VistaPrevia(
             esquema_version=ESQUEMA_VERSION,
             total=len(incluidas),
             nuevas=sum(1 for r in incluidas if not r["ya_exportada"]),
             ya_exportadas=sum(1 for r in incluidas if r["ya_exportada"]),
-            hash_contenido=hash_del_contenido("lineas", filas),
+            hash_contenido=paquete.hash_contenido,
+            filas_por_hoja=paquete.filas_por_hoja,
             filas=[
                 {**fila, "ya_exportada": r["ya_exportada"], "ultima_entrega": r["ultima_entrega"]}
                 for fila, r in zip(filas[:FILAS_DE_VISTA_PREVIA], incluidas, strict=False)
@@ -187,8 +221,9 @@ class GenerarEntregaAlErp:
                     ya_exportadas=reexportadas,
                     total=len(incluidas),
                 )
-            filas = [armar_fila(r) for r in incluidas]
-            hash_contenido = hash_del_contenido("lineas", filas)
+            paquete = await _armar_paquete(self._entregas, incluidas)
+            filas = paquete.lineas
+            hash_contenido = paquete.hash_contenido
             registro = await self._entregas.registrar(
                 {
                     "obra_id": cmd.filtros.obra_id,
@@ -199,6 +234,7 @@ class GenerarEntregaAlErp:
                     "filas_reexportadas": reexportadas,
                     "nota": (cmd.nota or "").strip() or None,
                     "contenido": filas,
+                    "hojas_adicionales": paquete.adicionales,
                     "linea_ids": [r["id"] for r in incluidas],
                     "generado_por": cmd.usuario_id,
                 }
@@ -213,6 +249,7 @@ class GenerarEntregaAlErp:
             "filas": len(filas),
             "filas_reexportadas": reexportadas,
             "hash_contenido": hash_contenido,
+            "filas_por_hoja": paquete.filas_por_hoja,
         }
 
 

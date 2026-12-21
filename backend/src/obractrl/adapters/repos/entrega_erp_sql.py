@@ -68,7 +68,7 @@ class RepositorioEntregaErpSQL:
                     )
                     select l.id, l.orden, l.tipo::text as tipo, l.cantidad,
                            l.cantidad_medida, l.origen, l.precio_unitario,
-                           l.precio_autorizado, l.justificacion,
+                           l.precio_autorizado, l.cantidad_adicional, l.justificacion,
                            l.resuelto_en as autorizado_en,
                            s.id as solicitud_id, s.folio,
                            s.estatus::text as estatus_solicitud, s.motivo,
@@ -139,6 +139,60 @@ class RepositorioEntregaErpSQL:
         ).mappings().all()
         return [dict(fila) for fila in filas]
 
+    async def insumos_de_lineas(self, linea_ids: list[UUID]) -> list[dict[str, Any]]:
+        """Los insumos del delta autorizado de esas líneas (`solicitud_insumo`, S4)."""
+        if not linea_ids:
+            return []
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select si.linea_id, si.insumo_clave, si.descripcion, si.tipo, si.unidad,
+                           si.proveedor, si.cantidad_adicional, si.cantidad_por_unidad,
+                           si.cantidad, si.costo_unitario, si.importe,
+                           l.orden, s.folio, s.orden_cambio, o.clave as obra_clave
+                      from solicitud_insumo si
+                      join solicitud_cambio_linea l on l.id = si.linea_id
+                      join solicitud_cambio s on s.id = l.solicitud_cambio_id
+                      join obra o on o.id = s.obra_id
+                     where si.linea_id = any (cast(:ids as uuid[]))
+                     order by s.folio, l.orden, si.tipo, si.insumo_clave
+                    """
+                ),
+                {"ids": [str(i) for i in linea_ids]},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def requisiciones_de_solicitudes(
+        self, solicitud_ids: list[UUID]
+    ) -> list[dict[str, Any]]:
+        """Los renglones de las requisiciones vigentes (no anuladas) de esas solicitudes (S4)."""
+        if not solicitud_ids:
+            return []
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select r.folio as folio_requisicion, r.proveedor, r.estatus,
+                           r.orden_cambio, s.folio, o.clave as obra_clave,
+                           rl.insumo_clave, rl.descripcion, rl.unidad, rl.cantidad,
+                           rl.costo_unitario, rl.importe
+                      from requisicion r
+                      join requisicion_linea rl on rl.requisicion_id = r.id
+                      join solicitud_cambio s on s.id = r.solicitud_cambio_id
+                      join obra o on o.id = r.obra_id
+                     where r.solicitud_cambio_id = any (cast(:ids as uuid[]))
+                       and r.estatus <> 'anulada'
+                     order by s.folio, (r.proveedor = ''), lower(r.proveedor),
+                              r.folio, rl.insumo_clave
+                    """
+                ),
+                {"ids": [str(i) for i in solicitud_ids]},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
     async def registrar(self, datos: dict[str, Any]) -> dict[str, Any]:
         """Agrega la entrega y las líneas que viajaron en ella."""
         fila = (
@@ -148,13 +202,13 @@ class RepositorioEntregaErpSQL:
                     insert into entrega_erp
                         (org_id, obra_id, esquema_version, formato, filtros, filas,
                          hash_contenido, filas_reexportadas, nota, contenido,
-                         generado_por)
+                         hojas_adicionales, generado_por)
                     values
                         (cast(current_setting('app.org_id') as uuid),
                          cast(:obra_id as uuid), :esquema_version, :formato,
                          cast(:filtros as jsonb), :filas, :hash,
                          :reexportadas, :nota, cast(:contenido as jsonb),
-                         cast(:generado_por as uuid))
+                         cast(:hojas as jsonb), cast(:generado_por as uuid))
                     returning id, numero, generado_en
                     """
                 ),
@@ -168,6 +222,7 @@ class RepositorioEntregaErpSQL:
                     "reexportadas": datos["filas_reexportadas"],
                     "nota": datos.get("nota"),
                     "contenido": json.dumps(datos["contenido"], ensure_ascii=False),
+                    "hojas": json.dumps(datos.get("hojas_adicionales") or {}, ensure_ascii=False),
                     "generado_por": str(datos["generado_por"]),
                 },
             )
@@ -211,7 +266,7 @@ class RepositorioEntregaErpSQL:
             await self._sesion.execute(
                 text(
                     f"""
-                    select {_COLUMNAS_DE_ENTREGA}, e.contenido
+                    select {_COLUMNAS_DE_ENTREGA}, e.contenido, e.hojas_adicionales
                       from entrega_erp e
                       join obra o on o.id = e.obra_id
                       left join usuario u on u.id = e.generado_por
@@ -227,5 +282,10 @@ class RepositorioEntregaErpSQL:
 _COLUMNAS_DE_ENTREGA = """
     e.id, e.numero, e.obra_id, o.clave as obra_clave, e.esquema_version,
     e.formato, e.filtros, e.filas, e.hash_contenido, e.filas_reexportadas,
-    e.nota, e.generado_por, u.nombre as generado_por_nombre, e.generado_en
+    e.nota, e.generado_por, u.nombre as generado_por_nombre, e.generado_en,
+    jsonb_build_object(
+        'lineas', e.filas,
+        'insumos_compras', coalesce(jsonb_array_length(e.hojas_adicionales -> 'insumos_compras'), 0),
+        'requisiciones', coalesce(jsonb_array_length(e.hojas_adicionales -> 'requisiciones'), 0)
+    ) as filas_por_hoja
 """

@@ -10,7 +10,7 @@ import type { DescargarEntregaApiV1EntregasErpEntregaIdDescargarGetFormato } fro
 export type DescargarEntregaApiV1EntregasErpEntregaIdDescargarGetParams = {
   formato?: DescargarEntregaApiV1EntregasErpEntregaIdDescargarGetFormato;
   /**
-   * Solo en CSV: `lineas` (por defecto) o `diccionario`. JSON y Excel traen todo.
+   * Solo en CSV: `lineas` (por defecto), `insumos_compras`, `requisiciones` o `diccionario`. JSON y Excel traen todas las hojas.
    */
   hoja?: string;
 };

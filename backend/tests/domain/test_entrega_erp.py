@@ -16,11 +16,13 @@ from obractrl.domain.obras.entrega_erp import (
     HOJAS,
     ErrorDeEntregaAlErp,
     armar_fila,
+    armar_fila_insumo,
+    armar_fila_requisicion,
     diccionario_de,
     exigir_que_entregue,
     exigir_rango,
     folio_de_solicitud,
-    hash_del_contenido,
+    hash_del_paquete,
     quien_paga_de_la_causa,
 )
 from obractrl.domain.shared.diccionario import Rol
@@ -112,10 +114,56 @@ def test_quien_paga_sigue_d559(causa: str | None, paga: str) -> None:
 def test_el_hash_no_depende_del_formato_ni_de_la_hora_pero_si_del_contenido() -> None:
     filas = [armar_fila(_registro())]
     mismo = [armar_fila(_registro(autorizado_en=datetime(2026, 12, 15, 18, 30, 0, 999, tzinfo=UTC)))]
-    assert hash_del_contenido("lineas", filas) == hash_del_contenido("lineas", mismo)
+    assert hash_del_paquete({"lineas": filas}) == hash_del_paquete({"lineas": mismo})
     otro = [armar_fila(_registro(cantidad=Decimal("131")))]
-    assert hash_del_contenido("lineas", filas) != hash_del_contenido("lineas", otro)
-    assert len(hash_del_contenido("lineas", [])) == 64
+    assert hash_del_paquete({"lineas": filas}) != hash_del_paquete({"lineas": otro})
+    assert len(hash_del_paquete({})) == 64
+
+
+def test_el_hash_cambia_si_cambia_cualquier_hoja_del_paquete() -> None:
+    lineas = [armar_fila(_registro())]
+    sin = hash_del_paquete({"lineas": lineas})
+    con_insumo = hash_del_paquete({"lineas": lineas, "insumos_compras": [armar_fila_insumo(_insumo())]})
+    con_req = hash_del_paquete({"lineas": lineas, "requisiciones": [armar_fila_requisicion(_requisicion())]})
+    assert len({sin, con_insumo, con_req}) == 3
+
+
+def _insumo(**cambios: object) -> dict:
+    base = {
+        "linea_id": "id-linea", "insumo_clave": "CEM-001", "descripcion": "Cemento", "tipo": "material",
+        "unidad": "kg", "proveedor": "", "cantidad_adicional": Decimal("30"),
+        "cantidad_por_unidad": Decimal("0.25"), "cantidad": Decimal("7.5"),
+        "costo_unitario": Decimal("145.2"), "importe": Decimal("1089.00"),
+        "orden": 1, "folio": 123, "orden_cambio": "OC-1", "obra_clave": "FRESNO 01",
+    }
+    return {**base, **cambios}
+
+
+def _requisicion(**cambios: object) -> dict:
+    base = {
+        "folio_requisicion": 7, "proveedor": "Cemex", "estatus": "borrador", "orden_cambio": "OC-1",
+        "folio": 123, "obra_clave": "FRESNO 01", "insumo_clave": "CEM-001", "descripcion": "Cemento",
+        "unidad": "kg", "cantidad": Decimal("15"), "costo_unitario": Decimal("145.2"),
+        "importe": Decimal("2178.00"),
+    }
+    return {**base, **cambios}
+
+
+def test_las_hojas_de_compras_arman_sus_campos_y_los_folios() -> None:
+    insumo = armar_fila_insumo(_insumo())
+    assert list(insumo) == [c.nombre for c in HOJAS["insumos_compras"].campos]
+    assert (insumo["folio_solicitud"], insumo["numero_linea"], insumo["cantidad"]) == ("SC-000123", "2", "7.5")
+    req = armar_fila_requisicion(_requisicion())
+    assert list(req) == [c.nombre for c in HOJAS["requisiciones"].campos]
+    assert (req["folio_requisicion"], req["folio_solicitud"], req["importe"]) == ("REQ-0007", "SC-000123", "2178")
+
+
+def test_el_delta_congelado_de_s4_manda_y_nunca_es_negativo() -> None:
+    fila = armar_fila(_registro(cantidad_adicional=Decimal("18")))
+    assert (fila["cantidad_anterior"], fila["cantidad_delta"]) == ("112", "18")
+    # Una línea que baja el techo no entrega un delta negativo.
+    baja = armar_fila(_registro(cantidad=Decimal("90"), cantidad_techo_anterior=Decimal("100")))
+    assert baja["cantidad_delta"] == "0"
 
 
 def test_solo_control_y_costos_entregan() -> None:
@@ -144,16 +192,17 @@ def test_el_csv_lleva_bom_coma_crlf_y_encabezados_fijos() -> None:
 
 
 def test_el_csv_no_deja_que_un_texto_se_ejecute_como_formula_pero_deja_los_numeros() -> None:
-    fila = armar_fila(_registro(justificacion="=1+1", cantidad=Decimal("90"), cantidad_techo_anterior=Decimal("100")))
+    fila = armar_fila(_registro(justificacion="=1+1"))
+    fila["cantidad_delta"] = "-10"  # un número negativo no es una fórmula
     leido = next(csv.DictReader(io.StringIO(a_csv("lineas", [fila]).decode("utf-8-sig"))))
     assert leido["justificacion"] == "'=1+1"
-    assert leido["cantidad_delta"] == "-10"  # un número negativo no es una fórmula
+    assert leido["cantidad_delta"] == "-10"
 
 
 def test_el_diccionario_tambien_sale_como_csv_y_no_hay_hojas_sin_diccionario() -> None:
     texto = a_csv("diccionario", []).decode("utf-8-sig")
     filas = list(csv.reader(io.StringIO(texto)))
-    assert filas[0] == ["campo", "tipo", "obligatorio", "valores", "ejemplo", "descripcion"]
+    assert filas[0] == ["hoja", "campo", "tipo", "obligatorio", "valores", "ejemplo", "descripcion"]
     assert len(filas) == 1 + sum(len(h.campos) for h in HOJAS.values())
 
 

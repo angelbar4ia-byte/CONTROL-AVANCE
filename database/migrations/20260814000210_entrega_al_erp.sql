@@ -47,17 +47,20 @@ create table entrega_erp (
   -- Lo que se pidió: desde, hasta, tipos, solo_no_exportado.
   filtros          jsonb not null default '{}'::jsonb,
   filas            integer not null check (filas >= 0),
-  -- SHA-256 del contenido canónico (esquema, campos y filas), no del archivo.
+  -- SHA-256 del contenido canónico del paquete (esquema, y campos y filas de cada hoja), no del archivo.
   hash_contenido   text not null check (hash_contenido ~ '^[0-9a-f]{64}$'),
   -- Cuántas de las filas ya se habían entregado antes (re-exportación con aviso).
   filas_reexportadas integer not null default 0 check (filas_reexportadas >= 0 and filas_reexportadas <= filas),
   nota             text,
-  -- Las filas tal como salieron: bajar de nuevo da el mismo archivo y el mismo hash.
+  -- Las filas de la hoja `lineas` tal como salieron: bajar de nuevo da el mismo archivo y el mismo hash.
   contenido        jsonb not null,
+  -- Las demás hojas del paquete (insumos y requisiciones de compras, S4), por nombre: {"insumos_compras": [...], ...}.
+  hojas_adicionales jsonb not null default '{}'::jsonb,
   generado_por     uuid not null references usuario(id),
   generado_en      timestamptz not null default now(),
   constraint ck_entrega_erp_filas_cuadran check (filas = jsonb_array_length(contenido)),
-  constraint ck_entrega_erp_contenido_es_lista check (jsonb_typeof(contenido) = 'array')
+  constraint ck_entrega_erp_contenido_es_lista check (jsonb_typeof(contenido) = 'array'),
+  constraint ck_entrega_erp_hojas_es_objeto check (jsonb_typeof(hojas_adicionales) = 'object')
 );
 create unique index uq_entrega_erp_numero on entrega_erp (numero);
 create index ix_entrega_erp_obra on entrega_erp (org_id, obra_id, generado_en desc);
@@ -66,7 +69,7 @@ create index ix_entrega_erp_hash on entrega_erp (org_id, obra_id, hash_contenido
 comment on table entrega_erp is
   'Bitácora de lo que ObraCtrl entregó al ERP externo (S6, D-660): quién, cuándo, filtros, hash y las filas tal como salieron. Solo se agrega (0210). Nada en esta tabla escribe en el ERP ni lo llama.';
 comment on column entrega_erp.hash_contenido is
-  'SHA-256 del contenido canónico (versión de esquema, campos y filas en orden); el mismo contenido tiene el mismo hash en CSV, JSON y Excel (0210).';
+  'SHA-256 del contenido canónico del paquete (versión de esquema y, de cada hoja, campos y filas en orden); el mismo contenido tiene el mismo hash en CSV, JSON y Excel (0210).';
 comment on column entrega_erp.filas_reexportadas is
   'Filas de esta entrega que ya habían salido en una anterior: quien re-exporta lo hace a sabiendas (0210).';
 

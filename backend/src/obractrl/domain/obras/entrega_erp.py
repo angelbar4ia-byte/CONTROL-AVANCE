@@ -22,12 +22,18 @@ de qué tipo y con qué valores) y con un número de esquema, `ESQUEMA_VERSION`.
   en orden), no del archivo: el mismo contenido tiene el mismo hash en CSV, JSON
   y Excel.
 
-## Punto de extensión
+## Hojas
 
-`HOJAS` es el registro de hojas del paquete. Hoy solo la hoja `lineas`. Las
-salidas de ingeniería para compras (S4: lista de insumos del delta autorizado y
-requisición) entran como una hoja más —con su propio diccionario— sin tocar el
-resto: se agrega aquí su definición y el caso de uso le pasa sus filas.
+`HOJAS` es el registro de hojas del paquete:
+
+* `lineas` — la principal, una fila por línea autorizada.
+* `insumos_compras` — la lista de insumos del delta autorizado (S4): lo que hay
+  que comprar o contratar por cada línea.
+* `requisiciones` — las requisiciones por proveedor de las solicitudes entregadas
+  (S4), en borrador: ObraCtrl no pide nada a nadie ni escribe en ningún ERP.
+
+Una hoja nueva entra agregando aquí su definición y su `armar_fila_*`, y el caso
+de uso le pasa sus filas; el resto del paquete no se toca.
 """
 
 from __future__ import annotations
@@ -42,19 +48,24 @@ from typing import Any, Final
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = [
+    "CAMPOS_DE_INSUMOS",
     "CAMPOS_DE_LINEAS",
+    "CAMPOS_DE_REQUISICIONES",
     "ESQUEMA_VERSION",
     "HOJAS",
+    "HOJAS_ADICIONALES",
     "ROLES_QUE_ENTREGAN",
     "Campo",
     "ErrorDeEntregaAlErp",
     "Hoja",
     "armar_fila",
+    "armar_fila_insumo",
+    "armar_fila_requisicion",
     "diccionario_de",
     "exigir_que_entregue",
     "exigir_rango",
     "folio_de_solicitud",
-    "hash_del_contenido",
+    "hash_del_paquete",
     "puede_entregar",
     "quien_paga_de_la_causa",
 ]
@@ -135,7 +146,7 @@ CAMPOS_DE_LINEAS: Final[tuple[Campo, ...]] = (
     Campo("unidad", "texto", "Clave de la unidad de medida.", obligatorio=False, ejemplo="m2"),
     Campo("cantidad_anterior", "decimal", "Cantidad que ya estaba autorizada antes de esta línea (el techo previo). 0 en lo que no existía.", ejemplo="100"),
     Campo("cantidad_autorizada", "decimal", "Cantidad total autorizada después de esta línea. En `extra_catalogo` es el nuevo techo; en los demás tipos, la cantidad del trabajo nuevo.", ejemplo="130"),
-    Campo("cantidad_delta", "decimal", "Lo que esta línea agrega: `cantidad_autorizada` menos `cantidad_anterior`. Puede ser negativa si el techo bajó.", ejemplo="30"),
+    Campo("cantidad_delta", "decimal", "Lo que esta línea agrega: `cantidad_autorizada` menos `cantidad_anterior`. Nunca es negativa.", ejemplo="30"),
     Campo("precio_unitario", "decimal", "Precio por unidad; vacío si no hay.", obligatorio=False, ejemplo="125.5"),
     Campo(
         "precio_fuente",
@@ -184,14 +195,62 @@ CAMPOS_DE_LINEAS: Final[tuple[Campo, ...]] = (
 )
 """Las columnas de la hoja `lineas`, en el orden del archivo. Agregar solo al final."""
 
+CAMPOS_DE_INSUMOS: Final[tuple[Campo, ...]] = (
+    Campo("folio_solicitud", "texto", "Folio de la solicitud de cambio.", ejemplo="SC-000123"),
+    Campo("numero_linea", "entero", "Línea de la solicitud de la que sale este insumo.", ejemplo="2"),
+    Campo("id_linea", "uuid", "Identificador de la línea de la hoja `lineas`."),
+    Campo("obra", "texto", "Clave de la obra.", ejemplo="FRESNO 01"),
+    Campo("orden_cambio", "texto", "Orden de cambio que documenta la autorización.", ejemplo="OC-2026-014"),
+    Campo("insumo_clave", "texto", "Clave del insumo en el catálogo.", ejemplo="CEM-001"),
+    Campo("insumo_descripcion", "texto", "Descripción del insumo."),
+    Campo("insumo_tipo", "texto", "Tipo del insumo (material, mano de obra, equipo…), tal como está en el catálogo.", obligatorio=False),
+    Campo("unidad", "texto", "Unidad del insumo.", obligatorio=False, ejemplo="kg"),
+    Campo("proveedor_sugerido", "texto", "Proveedor sugerido; vacío = sin proveedor.", obligatorio=False),
+    Campo("cantidad_adicional_linea", "decimal", "El delta autorizado de la línea (`cantidad_delta` de la hoja `lineas`).", ejemplo="30"),
+    Campo("cantidad_por_unidad", "decimal", "Cuánto lleva el insumo por unidad del concepto (composición vigente, con auxiliares anidados).", ejemplo="0.25"),
+    Campo("cantidad", "decimal", "`cantidad_adicional_linea` por `cantidad_por_unidad`: lo que hay que comprar de lo adicional.", ejemplo="7.5"),
+    Campo("costo_unitario", "decimal", "Costo por unidad del insumo.", ejemplo="145.2"),
+    Campo("importe", "decimal", "`cantidad` por `costo_unitario`.", ejemplo="1089"),
+)
+"""La hoja `insumos_compras` (S4): la composición del concepto por el delta autorizado."""
+
+CAMPOS_DE_REQUISICIONES: Final[tuple[Campo, ...]] = (
+    Campo("folio_requisicion", "texto", "Folio de la requisición, continuo por obra (REQ-0007).", ejemplo="REQ-0007"),
+    Campo("folio_solicitud", "texto", "Folio de la solicitud de cambio de la que sale.", ejemplo="SC-000123"),
+    Campo("obra", "texto", "Clave de la obra.", ejemplo="FRESNO 01"),
+    Campo("proveedor", "texto", "Proveedor sugerido; vacío = sin proveedor (su propio grupo).", obligatorio=False),
+    Campo("estatus", "texto", "`borrador`: ObraCtrl no la envía a nadie. Las anuladas no se entregan.", valores=("borrador",), ejemplo="borrador"),
+    Campo("orden_cambio", "texto", "Orden de cambio con la que Control autorizó la solicitud.", ejemplo="OC-2026-014"),
+    Campo("insumo_clave", "texto", "Clave del insumo; consolidado entre las líneas de la solicitud.", ejemplo="CEM-001"),
+    Campo("insumo_descripcion", "texto", "Descripción del insumo."),
+    Campo("unidad", "texto", "Unidad del insumo.", obligatorio=False, ejemplo="kg"),
+    Campo("cantidad", "decimal", "Cantidad total que se pide del insumo.", ejemplo="15"),
+    Campo("costo_unitario", "decimal", "Costo por unidad.", ejemplo="145.2"),
+    Campo("importe", "decimal", "`cantidad` por `costo_unitario`.", ejemplo="2178"),
+)
+"""La hoja `requisiciones` (S4): un renglón por insumo de cada requisición."""
+
 HOJAS: Final[dict[str, Hoja]] = {
     "lineas": Hoja(
         nombre="lineas",
         descripcion="Una fila por línea autorizada de una solicitud de cambio.",
         campos=CAMPOS_DE_LINEAS,
     ),
+    "insumos_compras": Hoja(
+        nombre="insumos_compras",
+        descripcion="Insumos de lo adicional autorizado, por línea (ingeniería para compras, S4).",
+        campos=CAMPOS_DE_INSUMOS,
+    ),
+    "requisiciones": Hoja(
+        nombre="requisiciones",
+        descripcion="Requisiciones por proveedor de las solicitudes entregadas, en borrador (S4).",
+        campos=CAMPOS_DE_REQUISICIONES,
+    ),
 }
-"""Registro de hojas del paquete. Punto de extensión de S4 (insumos y requisición)."""
+"""Registro de hojas del paquete. La principal es `lineas`; las otras dos son de S4."""
+
+HOJAS_ADICIONALES: Final = ("insumos_compras", "requisiciones")
+"""Las hojas que no son `lineas`: viajan en `entrega_erp.hojas_adicionales`."""
 
 
 def diccionario_de(hoja: str) -> list[dict[str, Any]]:
@@ -260,6 +319,27 @@ def _texto(valor: Any) -> str:
     return "" if valor is None else str(valor).strip()
 
 
+def _delta(r: dict[str, Any], tipo: str, cantidad: Decimal) -> Decimal:
+    """Lo que la línea agrega, nunca negativo.
+
+    Manda el delta que la ingeniería para compras congeló al autorizar
+    (`cantidad_adicional`, S4: la cantidad pedida menos el techo de ese momento). En una
+    línea anterior a S4 se deduce: del plano, lo que se midió; de un «más cantidad»
+    tecleado, la cantidad menos el techo previo (la línea anterior autorizada de la misma
+    partida, o la base); en lo nuevo, la cantidad.
+    """
+    if r.get("cantidad_adicional") is not None:
+        return Decimal(str(r["cantidad_adicional"]))
+    if tipo != "extra_catalogo":
+        return cantidad
+    if r.get("origen") == "plano" and r.get("cantidad_medida") is not None:
+        return Decimal(str(r["cantidad_medida"]))
+    previo = r.get("cantidad_techo_anterior")
+    if previo is None:
+        previo = r.get("cant_base")
+    return max(Decimal(0), cantidad - Decimal(str(previo or 0)))
+
+
 def armar_fila(r: dict[str, Any]) -> dict[str, str]:
     """Una fila de la hoja `lineas` desde el registro que lee el repositorio.
 
@@ -268,18 +348,8 @@ def armar_fila(r: dict[str, Any]) -> dict[str, str]:
     """
     tipo = _texto(r["tipo"])
     cantidad = Decimal(str(r["cantidad"]))
-    if tipo == "extra_catalogo":
-        if r.get("origen") == "plano" and r.get("cantidad_medida") is not None:
-            anterior = cantidad - Decimal(str(r["cantidad_medida"]))
-        elif r.get("cantidad_techo_anterior") is not None:
-            anterior = Decimal(str(r["cantidad_techo_anterior"]))
-        elif r.get("cant_base") is not None:
-            anterior = Decimal(str(r["cant_base"]))
-        else:
-            anterior = Decimal(0)
-    else:
-        anterior = Decimal(0)
-    delta = cantidad - anterior
+    delta = _delta(r, tipo, cantidad)
+    anterior = cantidad - delta if tipo == "extra_catalogo" else Decimal(0)
 
     precio: Decimal | None
     if r.get("precio_autorizado") is not None:
@@ -325,19 +395,62 @@ def armar_fila(r: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def hash_del_contenido(hoja: str, filas: list[dict[str, str]]) -> str:
-    """SHA-256 del contenido canónico: versión del esquema, nombres de campo y filas, en orden.
+def armar_fila_insumo(r: dict[str, Any]) -> dict[str, str]:
+    """Un renglón de la hoja `insumos_compras` desde `solicitud_insumo`."""
+    return {
+        "folio_solicitud": folio_de_solicitud(int(r["folio"])),
+        "numero_linea": str(int(r["orden"]) + 1),
+        "id_linea": _texto(r["linea_id"]),
+        "obra": _texto(r["obra_clave"]),
+        "orden_cambio": _texto(r.get("orden_cambio")),
+        "insumo_clave": _texto(r["insumo_clave"]),
+        "insumo_descripcion": _texto(r.get("descripcion")),
+        "insumo_tipo": _texto(r.get("tipo")),
+        "unidad": _texto(r.get("unidad")),
+        "proveedor_sugerido": _texto(r.get("proveedor")),
+        "cantidad_adicional_linea": _decimal(r["cantidad_adicional"]),
+        "cantidad_por_unidad": _decimal(r["cantidad_por_unidad"]),
+        "cantidad": _decimal(r["cantidad"]),
+        "costo_unitario": _decimal(r.get("costo_unitario")),
+        "importe": _decimal(r.get("importe")),
+    }
 
-    No depende del formato del archivo ni de la hora en que se generó: dos
-    entregas con las mismas filas tienen el mismo hash, que es lo que permite
-    decir «esto ya se entregó».
+
+def armar_fila_requisicion(r: dict[str, Any]) -> dict[str, str]:
+    """Un renglón de la hoja `requisiciones` (cabecera de la requisición + su renglón)."""
+    return {
+        "folio_requisicion": f"REQ-{int(r['folio_requisicion']):04d}",
+        "folio_solicitud": folio_de_solicitud(int(r["folio"])),
+        "obra": _texto(r["obra_clave"]),
+        "proveedor": _texto(r.get("proveedor")),
+        "estatus": _texto(r.get("estatus")),
+        "orden_cambio": _texto(r.get("orden_cambio")),
+        "insumo_clave": _texto(r["insumo_clave"]),
+        "insumo_descripcion": _texto(r.get("descripcion")),
+        "unidad": _texto(r.get("unidad")),
+        "cantidad": _decimal(r["cantidad"]),
+        "costo_unitario": _decimal(r.get("costo_unitario")),
+        "importe": _decimal(r.get("importe")),
+    }
+
+
+def hash_del_paquete(hojas: dict[str, list[dict[str, str]]]) -> str:
+    """SHA-256 del paquete completo: versión del esquema y, de **cada** hoja registrada
+    (esté o no vacía), sus campos y sus filas en orden.
+
+    Es lo que identifica una entrega. Como el de una sola hoja, no depende del formato del
+    archivo ni de la hora: las mismas filas dan la misma huella, y cualquier cambio en
+    cualquier hoja la cambia.
     """
-    campos = [c.nombre for c in HOJAS[hoja].campos]
     canon = {
         "esquema_version": ESQUEMA_VERSION,
-        "hoja": hoja,
-        "campos": campos,
-        "filas": [[f.get(c, "") for c in campos] for f in filas],
+        "hojas": {
+            nombre: {
+                "campos": [c.nombre for c in hoja.campos],
+                "filas": [[f.get(c.nombre, "") for c in hoja.campos] for f in hojas.get(nombre, [])],
+            }
+            for nombre, hoja in HOJAS.items()
+        },
     }
     cuerpo = json.dumps(canon, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     return hashlib.sha256(cuerpo.encode("utf-8")).hexdigest()

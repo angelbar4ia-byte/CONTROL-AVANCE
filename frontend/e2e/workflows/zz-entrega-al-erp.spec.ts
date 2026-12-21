@@ -92,6 +92,9 @@ test.describe('Entrega al ERP externo', () => {
     await expect(conteo).toContainText('Líneas 2');
     await expect(conteo).toContainText('Nuevas 2');
     await expect(conteo).toContainText('Ya entregadas 0');
+    // Las hojas de compras (S4) viajan en el paquete; sin composición del catálogo salen vacías.
+    await expect(conteo).toContainText('Insumos para compras 0');
+    await expect(conteo).toContainText('Requisiciones 0');
     const fuera = filas.filter({ hasText: `Registro pluvial ${clave}` });
     await expect(fuera).toContainText('Fuera de catálogo');
     await expect(fuera).toContainText(String(cantidadUnica));
@@ -102,6 +105,7 @@ test.describe('Entrega al ERP externo', () => {
     await seccion.getByRole('button', { name: 'Diccionario de campos' }).click();
     await expect(seccion.getByTestId('diccionario-de-campos')).toContainText('id_linea');
     await expect(seccion.getByTestId('diccionario-de-campos')).toContainText('quien_paga');
+    await expect(seccion.getByTestId('diccionario-de-campos')).toContainText('folio_requisicion');
 
     // --- 3. Generar y descargar: CSV con BOM, coma y encabezados fijos ------------------------------
     await seccion.getByLabel('Nota de la entrega (opcional)').fill('Corte de prueba');
@@ -147,6 +151,8 @@ test.describe('Entrega al ERP externo', () => {
     expect(paquete.entrega.filas_reexportadas).toBe(2);
     expect(paquete.entrega.hash_contenido.startsWith(huella)).toBe(true);
     expect(paquete.hojas.lineas.filas).toHaveLength(2);
+    expect(Object.keys(paquete.hojas)).toEqual(['lineas', 'insumos_compras', 'requisiciones']);
+    expect(paquete.entrega.filas_por_hoja).toEqual({ lineas: 2, insumos_compras: 0, requisiciones: 0 });
     expect(paquete.diccionario.lineas.length).toBe(paquete.hojas.lineas.campos.length);
 
     await expect(bitacora).toHaveCount(2);

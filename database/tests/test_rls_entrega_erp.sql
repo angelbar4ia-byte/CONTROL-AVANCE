@@ -136,6 +136,8 @@ select pg_temp.fallar('El hash tiene 64 caracteres hex', $q$select pg_temp.entre
 select pg_temp.fallar('Las filas cuadran con el contenido', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000003', p_filas => 5)$q$);
 select pg_temp.fallar('Las reexportadas no pasan de las filas', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000003', p_reexportadas => 3)$q$);
 select pg_temp.fallar('El contenido es una lista', $q$select pg_temp.entregar('b1000000-0000-0000-0000-000000000009', 'aaaaaaaa-0000-0000-0000-000000000003', p_filas => 0, p_contenido => '{}'::jsonb)$q$);
+select pg_temp.fallar('Las hojas adicionales son un objeto por hoja',
+  $q$insert into entrega_erp (org_id, obra_id, esquema_version, formato, filas, hash_contenido, contenido, hojas_adicionales, generado_por) values ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', '1.0', 'csv', 0, repeat('a', 64), '[]', '[]'::jsonb, 'aaaaaaaa-0000-0000-0000-000000000003')$q$);
 select pg_temp.fallar('El formato es csv, json o xlsx',
   $q$insert into entrega_erp (org_id, obra_id, esquema_version, formato, filas, hash_contenido, contenido, generado_por) values ('11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', '1.0', 'pdf', 0, repeat('a', 64), '[]', 'aaaaaaaa-0000-0000-0000-000000000003')$q$);
 

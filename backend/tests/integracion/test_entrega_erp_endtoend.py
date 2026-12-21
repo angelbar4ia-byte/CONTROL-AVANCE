@@ -120,6 +120,22 @@ async def catalogo(escenario: Escenario) -> dict[str, uuid.UUID]:
                 ),
                 {"i": str(vieja), "o": str(escenario.org_id), "b": str(escenario.obra_id)},
             )
+            # Una composición para la partida del catálogo: lo que S4 convierte en insumos y requisición.
+            insumo = uuid.uuid4()
+            await conn.execute(
+                text(
+                    "insert into insumo (id, org_id, tipo, clave, descripcion, unidad_id, costo_base, proveedor_sugerido) "
+                    "values (:i, :o, 'material', :k, 'Cemento gris', :u, 200, 'Cementos del Norte')"
+                ),
+                {"i": str(insumo), "o": str(escenario.org_id), "k": f"CEM-{sufijo}", "u": str(unidad)},
+            )
+            await conn.execute(
+                text(
+                    "insert into explosion (org_id, concepto_id, tipo_hijo, insumo_id, categoria, cantidad, orden) "
+                    "values (:o, :c, 'insumo', :i, 'material', 2, 0)"
+                ),
+                {"o": str(escenario.org_id), "c": str(concepto), "i": str(insumo)},
+            )
     finally:
         await engine.dispose()
     return {"unidad": unidad, "concepto": concepto, "vieja": vieja}
@@ -382,22 +398,41 @@ async def test_los_archivos_son_el_mismo_contenido_en_cada_formato(
     assert [list(f.values()) for f in j["hojas"]["lineas"]["filas"]] == filas_csv[1:]
     assert [c["campo"] for c in j["diccionario"]["lineas"]] == ENCABEZADOS
 
+    # Las hojas de compras (S4): el cemento de la partida del catálogo (25 por 2) y su requisición.
+    assert set(j["hojas"]) == {"lineas", "insumos_compras", "requisiciones"}
+    insumos = j["hojas"]["insumos_compras"]["filas"]
+    assert [list(f) for f in insumos] == [j["hojas"]["insumos_compras"]["campos"]] * len(insumos)
+    assert len(insumos) == 1
+    assert insumos[0]["cantidad_adicional_linea"] == "25" and insumos[0]["cantidad"] == "50"
+    assert insumos[0]["proveedor_sugerido"] == "Cementos del Norte"
+    reqs = j["hojas"]["requisiciones"]["filas"]
+    assert len(reqs) == 1 and reqs[0]["folio_requisicion"] == "REQ-0001" and reqs[0]["cantidad"] == "50"
+    assert reqs[0]["folio_solicitud"] == insumos[0]["folio_solicitud"]
+    assert j["entrega"]["filas_por_hoja"] == {"lineas": 4, "insumos_compras": 1, "requisiciones": 1}
+    for hoja, n in (("insumos_compras", 1), ("requisiciones", 1)):
+        h = await control.get(ruta, params={"formato": "csv", "hoja": hoja})
+        assert h.status_code == 200 and h.content.startswith(b"\xef\xbb\xbf")
+        assert len(list(csv.reader(io.StringIO(h.content.decode("utf-8-sig"))))) == 1 + n
+
     # Excel: lineas, diccionario y entrega.
     x = await control.get(ruta, params={"formato": "xlsx"})
     libro = load_workbook(io.BytesIO(x.content))
-    assert libro.sheetnames == ["lineas", "diccionario", "entrega"]
+    assert libro.sheetnames == ["lineas", "insumos_compras", "requisiciones", "diccionario", "entrega"]
     assert [c.value for c in libro["lineas"][1]] == ENCABEZADOS
     assert libro["lineas"].max_row == 5
-    assert libro["diccionario"].max_row == 1 + len(ENCABEZADOS)
+    assert libro["insumos_compras"].max_row == 2 and libro["requisiciones"].max_row == 2
+    assert libro["diccionario"].max_row > 1 + len(ENCABEZADOS)
 
     # El diccionario como CSV y por la API.
     d = await control.get(ruta, params={"formato": "csv", "hoja": "diccionario"})
     tabla = list(csv.reader(io.StringIO(d.content.decode("utf-8-sig"))))
-    assert tabla[0] == ["campo", "tipo", "obligatorio", "valores", "ejemplo", "descripcion"]
-    assert [f[0] for f in tabla[1:]] == ENCABEZADOS
+    assert tabla[0] == ["hoja", "campo", "tipo", "obligatorio", "valores", "ejemplo", "descripcion"]
+    assert [f[1] for f in tabla[1:] if f[0] == "lineas"] == ENCABEZADOS
+    assert {f[0] for f in tabla[1:]} == {"lineas", "insumos_compras", "requisiciones"}
     api = (await control.get("/api/v1/entrega-erp/diccionario")).json()
     assert api["esquema_version"] == "1.0"
     assert [c["campo"] for c in api["hojas"]["lineas"]] == ENCABEZADOS
+    assert set(api["hojas"]) == {"lineas", "insumos_compras", "requisiciones"}
 
     malo = await control.get(ruta, params={"formato": "csv", "hoja": "secreta"})
     assert malo.status_code == 422
@@ -473,3 +508,17 @@ async def test_entregar_no_cambia_nada_de_lo_autorizado(
     assert (await control.get(f"/api/v1/solicitudes-cambio/{solicitud_id}/lineas")).json() == antes
     assert (await control.get("/api/v1/solicitudes-cambio")).json() == solicitud_antes
     assert (await control.get(f"/api/v1/actividades/{escenario.actividad_id}")).json() == actividad_antes
+
+
+async def test_la_vista_previa_cuenta_las_filas_de_cada_hoja_y_su_hash_es_el_de_la_entrega(
+    escenario: Escenario, catalogo: dict, residente: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    await _autorizar(control, await _pedir(residente, escenario, _lineas(escenario, catalogo)))
+    vista = await _vista(control, escenario)
+    assert vista["filas_por_hoja"] == {"lineas": 4, "insumos_compras": 1, "requisiciones": 1}
+    entrega = (await _generar(control, escenario, formato="json")).json()
+    assert entrega["filas_por_hoja"] == vista["filas_por_hoja"]
+    # El hash del paquete (todas las hojas) es el mismo que anunció la vista previa.
+    assert entrega["hash_contenido"] == vista["hash_contenido"]
+    detalle = (await control.get(f"/api/v1/entregas-erp/{entrega['id']}")).json()
+    assert detalle["filas_por_hoja"] == vista["filas_por_hoja"]

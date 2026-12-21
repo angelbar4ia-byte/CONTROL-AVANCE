@@ -9,7 +9,7 @@ no depende del formato.
   nombres de campo del diccionario, en su orden. Un archivo por hoja.
 * **JSON:** un solo documento con `esquema_version`, los datos de la entrega, las
   hojas y el diccionario.
-* **Excel:** un libro con las hojas, `diccionario` y `entrega`.
+* **Excel:** un libro con todas las hojas, `diccionario` y `entrega`.
 
 Los textos que un programa de hojas de cálculo tomaría por fórmula (`=`, `+`, `@`
 o tabulador al inicio) llevan un apóstrofo delante en CSV y Excel; en JSON van tal
@@ -40,6 +40,7 @@ __all__ = [
     "a_json",
     "a_xlsx",
     "extension_de",
+    "hojas_de",
     "nombre_de_archivo",
 ]
 
@@ -55,7 +56,7 @@ HOJAS_DESCARGABLES: Final = (*HOJAS, "diccionario")
 _BOM: Final = "\ufeff"
 _PELIGROSOS: Final = ("=", "+", "@", "\t", "\r")
 _COLUMNAS_DEL_DICCIONARIO: Final = (
-    "campo", "tipo", "obligatorio", "valores", "ejemplo", "descripcion",
+    "hoja", "campo", "tipo", "obligatorio", "valores", "ejemplo", "descripcion",
 )
 _TIPOS_NUMERICOS: Final = ("decimal", "entero")
 
@@ -65,11 +66,25 @@ def _proteger(valor: str) -> str:
     return f"'{valor}" if valor.startswith(_PELIGROSOS) else valor
 
 
+def hojas_de(entrega: dict[str, Any]) -> dict[str, list[dict[str, str]]]:
+    """Las filas de cada hoja de la entrega, con las llaves en el orden del esquema.
+
+    `contenido` y `hojas_adicionales` viajan como jsonb, que no conserva el orden de las
+    llaves; aquí se reordenan por los campos de cada hoja. Una hoja que la entrega no trae
+    (una entrega anterior a que existiera) sale vacía.
+    """
+    guardadas = {"lineas": entrega["contenido"], **(entrega.get("hojas_adicionales") or {})}
+    return {
+        nombre: [{c.nombre: f.get(c.nombre, "") for c in hoja.campos} for f in guardadas.get(nombre, [])]
+        for nombre, hoja in HOJAS.items()
+    }
+
+
 def _tabla(hoja: str, filas: list[dict[str, str]]) -> tuple[list[str], list[list[str]]]:
     """Encabezados y filas de una hoja; `diccionario` es la descripción de los campos."""
     if hoja == "diccionario":
         # El diccionario describe todas las hojas del paquete.
-        registros = [r for nombre in HOJAS for r in diccionario_de(nombre)]
+        registros = [{"hoja": nombre, **r} for nombre in HOJAS for r in diccionario_de(nombre)]
         return list(_COLUMNAS_DEL_DICCIONARIO), [
             [_proteger(str(r[c])) for c in _COLUMNAS_DEL_DICCIONARIO] for r in registros
         ]
@@ -104,17 +119,15 @@ def _encabezado(entrega: dict[str, Any]) -> dict[str, Any]:
         "filas": entrega["filas"],
         "filas_reexportadas": entrega["filas_reexportadas"],
         "hash_contenido": entrega["hash_contenido"],
-        "algoritmo_hash": "sha256 del contenido canónico (esquema, campos y filas en orden)",
+        "algoritmo_hash": "sha256 del contenido canónico (esquema y, de cada hoja, campos y filas en orden)",
+        "filas_por_hoja": {nombre: len(f) for nombre, f in hojas_de(entrega).items()},
         "nota": entrega.get("nota") or "",
     }
 
 
 def a_json(entrega: dict[str, Any]) -> bytes:
     """El paquete completo: entrega, hojas y diccionario."""
-    # `contenido` viaja como jsonb, que no conserva el orden de las llaves: se
-    # ordenan aquí por el esquema, para que el JSON se lea igual que el CSV.
-    nombres = [c.nombre for c in HOJAS["lineas"].campos]
-    filas = [{n: f.get(n, "") for n in nombres} for f in entrega["contenido"]]
+    por_hoja = hojas_de(entrega)
     paquete = {
         "esquema_version": entrega["esquema_version"],
         "entrega": _encabezado(entrega),
@@ -122,7 +135,7 @@ def a_json(entrega: dict[str, Any]) -> bytes:
             nombre: {
                 "descripcion": hoja.descripcion,
                 "campos": [c.nombre for c in hoja.campos],
-                "filas": filas if nombre == "lineas" else [],
+                "filas": por_hoja[nombre],
             }
             for nombre, hoja in HOJAS.items()
         },
@@ -132,7 +145,7 @@ def a_json(entrega: dict[str, Any]) -> bytes:
 
 
 def a_xlsx(entrega: dict[str, Any]) -> bytes:
-    """Libro con la hoja `lineas`, el `diccionario` y los datos de la `entrega`."""
+    """Libro con todas las hojas del paquete, el `diccionario` y los datos de la `entrega`."""
     libro = Workbook()
     primera = libro.active
     assert primera is not None  # noqa: S101 — Workbook() siempre crea una hoja
@@ -150,9 +163,12 @@ def a_xlsx(entrega: dict[str, Any]) -> bytes:
             ancho = max(len(titulo), *(len(f[i - 1]) for f in cuerpo)) if cuerpo else len(titulo)
             hoja_xlsx.column_dimensions[hoja_xlsx.cell(row=1, column=i).column_letter].width = min(max(ancho + 2, 10), 60)
 
-    primera.title = "lineas"
-    encabezados, cuerpo = _tabla("lineas", entrega["contenido"])
-    escribir(primera, encabezados, cuerpo)
+    por_hoja = hojas_de(entrega)
+    for i, nombre in enumerate(HOJAS):
+        hoja_xlsx = primera if i == 0 else libro.create_sheet(nombre)
+        hoja_xlsx.title = nombre
+        encabezados, cuerpo = _tabla(nombre, por_hoja[nombre])
+        escribir(hoja_xlsx, encabezados, cuerpo)
 
     encabezados, cuerpo = _tabla("diccionario", [])
     escribir(libro.create_sheet("diccionario"), encabezados, cuerpo)

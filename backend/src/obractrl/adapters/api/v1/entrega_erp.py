@@ -38,6 +38,7 @@ from obractrl.adapters.export.entrega_erp import (
     a_csv,
     a_json,
     a_xlsx,
+    hojas_de,
     nombre_de_archivo,
 )
 from obractrl.adapters.repos.entrega_erp_sql import RepositorioEntregaErpSQL
@@ -112,6 +113,10 @@ class VistaPreviaRespuesta(BaseModel):
     nuevas: int = Field(description="De ellas, las que nunca se han entregado.")
     ya_exportadas: int = Field(description="De ellas, las que ya salieron en otra entrega.")
     hash_contenido: str = Field(description="El hash que tendría la entrega si se generara ahora.")
+    filas_por_hoja: dict[str, int] = Field(
+        default_factory=dict,
+        description="Filas que llevaría cada hoja del paquete (`lineas`, `insumos_compras`, `requisiciones`).",
+    )
     filas: list[FilaDeEntrega] = Field(description="Hasta 200 filas; el total es de todo.")
     campos: list[str] = Field(description="Los encabezados fijos, en orden.")
 
@@ -125,6 +130,7 @@ class EntregaGeneradaRespuesta(BaseModel):
     filas: int
     filas_reexportadas: int
     hash_contenido: str
+    filas_por_hoja: dict[str, int] = Field(default_factory=dict)
 
 
 class EntregaRespuesta(BaseModel):
@@ -142,6 +148,9 @@ class EntregaRespuesta(BaseModel):
     generado_por: UUID
     generado_por_nombre: str | None = None
     generado_en: datetime
+    filas_por_hoja: dict[str, int] = Field(
+        default_factory=dict, description="Filas de cada hoja del paquete."
+    )
 
 
 class CampoDelDiccionario(BaseModel):
@@ -224,6 +233,7 @@ async def vista_previa_de_la_entrega(
         nuevas=vista.nuevas,
         ya_exportadas=vista.ya_exportadas,
         hash_contenido=vista.hash_contenido,
+        filas_por_hoja=vista.filas_por_hoja,
         filas=[FilaDeEntrega(**f) for f in vista.filas],
         campos=[c.nombre for c in HOJAS["lineas"].campos],
     )
@@ -306,7 +316,7 @@ async def _entrega(entrega_id: UUID, ctx: ContextoActual, sesion: SesionRLS) -> 
 )
 async def obtener_entrega(entrega_id: UUID, ctx: ContextoActual, sesion: SesionRLS) -> dict[str, Any]:
     entrega = await _entrega(entrega_id, ctx, sesion)
-    return {k: v for k, v in entrega.items() if k != "contenido"}
+    return {k: v for k, v in entrega.items() if k not in ("contenido", "hojas_adicionales")}
 
 
 @router.get(
@@ -327,7 +337,10 @@ async def descargar_entrega(
     formato: Annotated[Literal["csv", "json", "xlsx"], Query()] = "csv",
     hoja: Annotated[
         str,
-        Query(description="Solo en CSV: `lineas` (por defecto) o `diccionario`. JSON y Excel traen todo."),
+        Query(
+            description="Solo en CSV: `lineas` (por defecto), `insumos_compras`, `requisiciones` "
+            "o `diccionario`. JSON y Excel traen todas las hojas."
+        ),
     ] = "lineas",
 ) -> Response:
     """El contenido se guardó al generar la entrega: bajarla otra vez da el mismo archivo y el
@@ -339,7 +352,7 @@ async def descargar_entrega(
                 status_code=422,
                 detail=f"Hoja desconocida: {hoja}. Usa {', '.join(HOJAS_DESCARGABLES)}.",
             )
-        contenido, tipo = a_csv(hoja, entrega["contenido"]), CONTENT_TYPE_CSV
+        contenido, tipo = a_csv(hoja, hojas_de(entrega).get(hoja, [])), CONTENT_TYPE_CSV
     elif formato == "json":
         contenido, tipo = a_json(entrega), CONTENT_TYPE_JSON
     else:

@@ -8,6 +8,7 @@
 import type { EntregaRespuestaFiltros } from "./entregaRespuestaFiltros";
 import type { EntregaRespuestaNota } from "./entregaRespuestaNota";
 import type { EntregaRespuestaGeneradoPorNombre } from "./entregaRespuestaGeneradoPorNombre";
+import type { EntregaRespuestaFilasPorHoja } from "./entregaRespuestaFilasPorHoja";
 
 export interface EntregaRespuesta {
   id: string;
@@ -24,4 +25,6 @@ export interface EntregaRespuesta {
   generado_por: string;
   generado_por_nombre?: EntregaRespuestaGeneradoPorNombre;
   generado_en: string;
+  /** Filas de cada hoja del paquete. */
+  filas_por_hoja?: EntregaRespuestaFilasPorHoja;
 }

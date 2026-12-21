@@ -9938,11 +9938,11 @@
             "required": false,
             "schema": {
               "type": "string",
-              "description": "Solo en CSV: `lineas` (por defecto) o `diccionario`. JSON y Excel traen todo.",
+              "description": "Solo en CSV: `lineas` (por defecto), `insumos_compras`, `requisiciones` o `diccionario`. JSON y Excel traen todas las hojas.",
               "default": "lineas",
               "title": "Hoja"
             },
-            "description": "Solo en CSV: `lineas` (por defecto) o `diccionario`. JSON y Excel traen todo."
+            "description": "Solo en CSV: `lineas` (por defecto), `insumos_compras`, `requisiciones` o `diccionario`. JSON y Excel traen todas las hojas."
           }
         ],
         "responses": {
@@ -62606,6 +62606,13 @@
           "hash_contenido": {
             "type": "string",
             "title": "Hash Contenido"
+          },
+          "filas_por_hoja": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Filas Por Hoja"
           }
         },
         "type": "object",
@@ -62697,6 +62704,14 @@
             "type": "string",
             "format": "date-time",
             "title": "Generado En"
+          },
+          "filas_por_hoja": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Filas Por Hoja",
+            "description": "Filas de cada hoja del paquete."
           }
         },
         "type": "object",
@@ -99915,6 +99930,14 @@
             "type": "string",
             "title": "Hash Contenido",
             "description": "El hash que tendría la entrega si se generara ahora."
+          },
+          "filas_por_hoja": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Filas Por Hoja",
+            "description": "Filas que llevaría cada hoja del paquete (`lineas`, `insumos_compras`, `requisiciones`)."
           },
           "filas": {
             "items": {
