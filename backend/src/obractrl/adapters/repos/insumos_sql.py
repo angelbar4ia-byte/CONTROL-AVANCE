@@ -37,7 +37,8 @@ _COLUMNAS = """
     cuadrilla_id, rendimiento_teorico, dias_entrega,
     desglosable, comentarios, costo_base_me, costo_unitario, fecha_costo,
     tipo_opus, revisar,
-    origen_rendimiento, ref_descripcion, ref_unidad, ref_costo_unitario
+    origen_rendimiento, ref_descripcion, ref_unidad, ref_costo_unitario,
+    proveedor_sugerido
 """
 
 _CAMPOS_EDITABLES: dict[str, str] = {
@@ -61,6 +62,7 @@ _CAMPOS_EDITABLES: dict[str, str] = {
         "rendimiento_teorico = cast(:rendimiento_teorico as numeric)"
     ),
     "dias_entrega": "dias_entrega = cast(:dias_entrega as smallint)",
+    "proveedor_sugerido": "proveedor_sugerido = :proveedor_sugerido",
     "desglosable": "desglosable = cast(:desglosable as boolean)",
     "comentarios": "comentarios = :comentarios",
     "costo_base_me": "costo_base_me = cast(:costo_base_me as numeric)",

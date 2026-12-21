@@ -105,6 +105,15 @@ class TestIdDePeticion:
         expuestas = respuesta.headers.get("access-control-expose-headers", "")
         assert "X-Request-Id" in expuestas
 
+    def test_el_navegador_puede_leer_el_nombre_de_un_archivo_entre_origenes(
+        self, cliente: TestClient
+    ) -> None:
+        """Sin `Content-Disposition` expuesta, un CSV o una plantilla se baja como
+        «descarga»: el nombre que manda la API no se alcanza a leer."""
+        respuesta = cliente.get("/health", headers={"Origin": "http://localhost:5173"})
+        expuestas = respuesta.headers.get("access-control-expose-headers", "")
+        assert "Content-Disposition" in expuestas
+
 
 class TestSaneadoDelIdEntrante:
     @pytest.mark.parametrize(
