@@ -34,6 +34,7 @@ __all__ = [
     "acero_del_nivel",
     "etiqueta_del_nivel",
     "exigir_altura_del_nivel",
+    "nivel_de_cada_muro",
     "nivel_del_elemento",
     "resolver_niveles",
     "sugerir_partida",
@@ -311,6 +312,27 @@ def nivel_del_elemento(
     if len(propios) == 1:
         return propios[0], "unico"
     return None, None
+
+
+def nivel_de_cada_muro(niveles: Sequence[NivelDePisoATecho], muros: Iterable[Mapping[str, Any]]) -> dict[str, tuple[NivelDePisoATecho | None, str | None]]:
+    """El nivel de cada muro (``trazo_id`` → nivel y origen) con la regla única de ``nivel_del_elemento``. De cada muro llega la planta de su hoja (``planta_id``), el nivel que se
+    eligió al trazar (``nivel_piso_techo_id``) y las losas dibujadas que lo cubren (``cubiertos``: ``zona_id`` y la fracción de su largo que cubre cada una). Lo cubren las losas que
+    cubren la mitad o más de su largo (un muro en el límite entre dos las cubre las dos); si ninguna llega a la mitad, la que cubre la mayor parte."""
+    por_id = {n.id: n for n in niveles if n.id is not None}
+    de_planta: dict[str, list[NivelDePisoATecho]] = {}
+    for n in niveles:
+        de_planta.setdefault(n.planta_id, []).append(n)
+    salida: dict[str, tuple[NivelDePisoATecho | None, str | None]] = {}
+    for m in muros:
+        cubiertas = [(str(c["zona_id"]), float(c["fraccion"])) for c in (m.get("cubiertos") or []) if str(c["zona_id"]) in por_id]
+        con_mitad = [z for z, f in cubiertas if f >= 0.5 - 1e-6]
+        if not con_mitad and cubiertas:
+            con_mitad = [max(cubiertas, key=lambda c: c[1])[0]]
+        elegido = por_id.get(str(m["nivel_piso_techo_id"])) if m.get("nivel_piso_techo_id") else None
+        salida[str(m["trazo_id"])] = nivel_del_elemento(
+            cubiertos=[por_id[z] for z in con_mitad], elegido=elegido, de_su_planta=de_planta.get(str(m["planta_id"]), []) if m.get("planta_id") else []
+        )
+    return salida
 
 
 # ── El acero del castillo va a la losa donde arranca ───────────────────────────────────────────────────────

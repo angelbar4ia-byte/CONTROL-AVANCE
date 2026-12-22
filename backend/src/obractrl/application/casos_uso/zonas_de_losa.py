@@ -51,6 +51,7 @@ def _zona_de_dominio(z: dict[str, Any]) -> ZonaDeLosa:
     return ZonaDeLosa(
         id=str(z["id"]), nombre=z["nombre"], altura_libre_m=Decimal(str(z["altura_libre_m"])), espesor_m=Decimal(str(z["espesor_m"])),
         cota_piso_m=Decimal(str(z["cota_piso_m"])), nivel=z.get("nivel"),
+        arranca_en=tuple(str(a) for a in z["arranca_en"]) if z.get("arranca_en") else None,
     )
 
 
@@ -211,9 +212,10 @@ class GestionarZonasDeLosa:
         )
         if datos["inclinacion"] is not None:
             # Si la zona ya tiene polígonos, lo capturado tiene que caber en ellos (p. ej. una cumbrera dentro de la losa).
-            plano = await self._zonas.plano(zona["plano_id"])
+            plano = await self._zonas.plano(zona["plano_id"]) if zona["plano_id"] else None
             escala = float(plano["escala_m_por_unidad"]) if plano and plano["escala_m_por_unidad"] is not None else 1.0
-            inclinacion_de_la_zona({**zona, "inclinacion": datos["inclinacion"], "sin_losa": False}, await self._zonas.losas(zona["plano_id"]), escala)
+            if zona["plano_id"]:
+                inclinacion_de_la_zona({**zona, "inclinacion": datos["inclinacion"], "sin_losa": False}, await self._zonas.losas(zona["plano_id"]), escala)
         if datos["sin_losa"] and not zona["sin_losa"] and await self._zonas.cuantos_elementos(zona_id):
             raise ErrorDeZonaDeLosa(
                 f"La zona «{zona['nombre']}» ya tiene elementos de losa (trabes, nervaduras): quítalos antes de marcarla sin losa."
@@ -241,7 +243,15 @@ class GestionarZonasDeLosa:
             if trazo["tipo"] not in ("POLYGON", "MULTIPOLYGON") or trazo["hueco_de"] is not None:
                 raise ErrorDeZonaDeLosa("Solo un polígono (no un hueco) puede ser una losa: dibuja el área de la losa.")
             zona = await self._zona_existente(zona_id)
-            if zona["plano_id"] != trazo["plano_id"]:
+            if zona["plano_id"] is None:
+                # El nivel nació sin hoja (0214): la primera losa que se dibuja le da la suya, si es de su planta.
+                hoja = await self._zonas.plano(trazo["plano_id"])
+                if hoja is None or str(hoja.get("nivel_de_obra_id") or "") != str(zona["nivel_de_obra_id"]):
+                    raise ErrorDeZonaDeLosa("La hoja no es de la planta de este nivel.")
+                async with self._uow:
+                    await self._zonas.fijar_hoja(zona_id, trazo["plano_id"])
+                    await self._uow.commit()
+            elif zona["plano_id"] != trazo["plano_id"]:
                 raise ErrorDeZonaDeLosa("La zona es de otro plano.")
             if espesor_m is not None and not 0 < espesor_m <= ESPESOR_MAXIMO_M:
                 raise ErrorDeZonaDeLosa(f"El espesor de la subzona va de más de 0 a {ESPESOR_MAXIMO_M} m.")

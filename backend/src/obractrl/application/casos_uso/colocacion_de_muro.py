@@ -494,7 +494,8 @@ class ColocarElementosDeMuro(GestionarVanos):
         return Decimal(str(await self._elementos.descuento_de_castillos(trazo_id)))
 
     async def fijar_contexto(
-        self, trazo_id: UUID, *, nivel_id: UUID | None, etapa_id: UUID | None, rol: Rol, autor_id: UUID, detectada_en: datetime
+        self, trazo_id: UUID, *, nivel_id: UUID | None, etapa_id: UUID | None, rol: Rol, autor_id: UUID, detectada_en: datetime,
+        nivel_piso_techo_id: UUID | None = None, quitar_nivel_piso_techo: bool = False,
     ) -> dict[str, Any]:
         """Fija el nivel y la etapa EXPLÍCITOS del muro (0154, F3): con ellos el concepto de cada parte y la partida donde se mide ya no dependen del primer
         enlace. Rehace las tomas de la obra. `None` en uno de los dos lo deja como estaba."""
@@ -505,11 +506,15 @@ class ColocarElementosDeMuro(GestionarVanos):
 
         async def guardar() -> UUID:
             await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=nivel_id, etapa_id=etapa_id, conservar=True)
+            # El nivel de piso a techo (0214) se corrige aquí mismo: cambia la altura con que nacen los muros nuevos y a qué losa llega el acero, no la altura ya guardada.
+            if nivel_piso_techo_id is not None or quitar_nivel_piso_techo:
+                await self._trazos.fijar_nivel_piso_techo(trazo_id, None if quitar_nivel_piso_techo else nivel_piso_techo_id)
             return trazo_id
 
         await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
         contexto = await self._elementos.contexto_de_trazo(trazo_id) or {}
         return {
+            "nivel_piso_techo_id": contexto.get("nivel_piso_techo_id"),
             "nivel_id": contexto.get("nivel_id"), "etapa_id": contexto.get("etapa_id"), "nivel": nivel_para_conceptos(contexto.get("numero_de_nivel")),
             "nivel_inferido": bool(contexto.get("nivel_inferido")), "etapa_inferida": bool(contexto.get("etapa_inferida")),
         }

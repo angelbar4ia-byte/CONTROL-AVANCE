@@ -442,7 +442,7 @@ class RepositorioElementosParametricosSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select p.obra_id, t.muro_ubicacion as ubicacion, t.muro_plantilla_id,
+                    select p.obra_id, t.muro_ubicacion as ubicacion, t.muro_plantilla_id, t.nivel_piso_techo_id,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
                            n.id as nivel_id, app.numero_de_nivel(n.id) as numero_de_nivel, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
                            (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
