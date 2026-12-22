@@ -30,6 +30,7 @@ __all__ = [
     "Aporte",
     "AvisoDeToma",
     "Candidata",
+    "Cubeta",
     "FuenteDeAporte",
     "LoMedido",
     "Reparto",
@@ -42,6 +43,7 @@ __all__ = [
     "avisos_de_tomas_ambiguas",
     "cantidad_de_la_actividad",
     "cantidades_a_publicar",
+    "componentes_de_la_toma",
     "conceptos_ambiguos",
     "conceptos_ambiguos_por_nivel",
     "lo_medido",
@@ -103,6 +105,11 @@ class Aporte:
     origen_nombre: str | None = None
     """Cómo se llama lo que origina el aporte (el elemento), para los avisos."""
     concepto_clave: str | None = None
+    trazo_id: UUID | None = None
+    """**Rastro, no regla**: el trazo, la plantilla (versión) y el elemento de la plantilla de donde sale. Ninguna regla los usa para decidir; solo sirven para
+    explicar qué aporta cada artefacto y qué se queda sin sumar."""
+    plantilla_id: UUID | None = None
+    elemento_uid: str | None = None
 
 
 def aporte_de_enlace(
@@ -236,6 +243,10 @@ def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unid
     cubo[concepto_id] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
 
 
+Cubeta = tuple[str, UUID | None, UUID]
+"""Dónde cae un aporte dentro del reparto: `(partida | enrutada | nivel | sin, partida o nivel, concepto)`."""
+
+
 @dataclass
 class Reparto:
     """A dónde va lo que se toma de lo colocado en la obra (regla H1, fase 0.4 paso B, y fase 1.2: **un aporte se escribe solo donde cae**).
@@ -253,6 +264,10 @@ class Reparto:
     enrutadas: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     por_nivel: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     sin_contexto: dict[UUID, Toma] = field(default_factory=dict)
+    de: dict[Cubeta, list[Aporte]] = field(default_factory=dict, compare=False)
+    """De qué aportes se compone cada toma (rastro)."""
+    sustituidos: list[tuple[Cubeta, Aporte]] = field(default_factory=list, compare=False)
+    """Los aportes que otra fuente del mismo concepto con la unidad escrita distinto sustituyó (`_acumular`)."""
 
 
 def _ubicable_en_partida(a: Aporte, partidas_de_espacio: set[UUID], partidas_con_actividad: set[UUID] | None) -> bool:
@@ -279,13 +294,20 @@ def repartir_aportes(
     for a in aportes:
         if a.concepto_id is None or a.unidad is None:
             continue
+        cubeta: Cubeta
         if a.partida_id is not None and _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
-            destino = reparto.por_partida[a.partida_id] if a.partida_id in partidas_de_espacio else reparto.enrutadas.setdefault(a.partida_id, {})
+            if a.partida_id in partidas_de_espacio:
+                destino, cubeta = reparto.por_partida[a.partida_id], ("partida", a.partida_id, a.concepto_id)
+            else:
+                destino, cubeta = reparto.enrutadas.setdefault(a.partida_id, {}), ("enrutada", a.partida_id, a.concepto_id)
         elif a.nivel_id is not None:
-            destino = reparto.por_nivel.setdefault(a.nivel_id, {})
+            destino, cubeta = reparto.por_nivel.setdefault(a.nivel_id, {}), ("nivel", a.nivel_id, a.concepto_id)
         else:
-            _acumular(reparto.sin_contexto, a.concepto_id, a.cantidad, a.unidad)
-            continue
+            destino, cubeta = reparto.sin_contexto, ("sin", None, a.concepto_id)
+        antes = destino.get(a.concepto_id)
+        if antes is not None and antes[1] != a.unidad:
+            reparto.sustituidos.extend((cubeta, x) for x in reparto.de.pop(cubeta, []))
+        reparto.de.setdefault(cubeta, []).append(a)
         _acumular(destino, a.concepto_id, a.cantidad, a.unidad)
     return reparto
 
@@ -375,31 +397,58 @@ def toma_para_actividad(
 
     Lo ubicado por **nivel** (un elemento sin espacio ni partida, decisión 9) solo llega si `unica_en_nivel`: el concepto tiene UNA sola actividad en ese nivel; con varias es
     ambiguo y no cuenta (`conceptos_ambiguos_por_nivel`)."""
+    return componentes_de_la_toma(
+        reparto, nodo_id, concepto_id, nivel_id=nivel_id, unica=unica, unica_en_nivel=unica_en_nivel
+    )[0]
+
+
+def componentes_de_la_toma(
+    reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID, *, nivel_id: UUID | None = None, unica: bool = True, unica_en_nivel: bool = True
+) -> tuple[Toma | None, list[Cubeta], list[Cubeta]]:
+    """`toma_para_actividad` con su rastro: `(toma, cubetas que la componen, cubetas que quedaron fuera por venir en otra unidad)`."""
     propias = reparto.por_partida.get(nodo_id) if nodo_id is not None else None
     enrutada = reparto.enrutadas.get(nodo_id, {}) if nodo_id is not None else {}
     de_espacio = propias is not None
-    general: Toma | None = None
+    lo_general: list[tuple[Cubeta, Toma | None]] = []
     if not de_espacio:
         if nivel_id is not None and unica_en_nivel:
-            general = reparto.por_nivel.get(nivel_id, {}).get(concepto_id)
+            lo_general.append((("nivel", nivel_id, concepto_id), reparto.por_nivel.get(nivel_id, {}).get(concepto_id)))
         if unica:
-            general = _sumar(general, reparto.sin_contexto.get(concepto_id))
-    de_la_partida = (propias or {}).get(concepto_id)
-    de_la_partida = _sumar(de_la_partida, enrutada.get(concepto_id))
+            lo_general.append((("sin", None, concepto_id), reparto.sin_contexto.get(concepto_id)))
+    de_lo_suyo: list[tuple[Cubeta, Toma | None]] = []
+    if nodo_id is not None:
+        de_lo_suyo = [
+            (("partida", nodo_id, concepto_id), (propias or {}).get(concepto_id)),
+            (("enrutada", nodo_id, concepto_id), enrutada.get(concepto_id)),
+        ]
+    fuera: list[Cubeta] = []
+    general, de_general = _juntar(lo_general, fuera)
+    de_la_partida, de_partida = _juntar(de_lo_suyo, fuera)
     if de_la_partida is None:
-        return general
+        return general, de_general, fuera
     if general is None:
-        return de_la_partida
-    return (general[0] + de_la_partida[0], general[1]) if general[1] == de_la_partida[1] else general
+        return de_la_partida, de_partida, fuera
+    if general[1] == de_la_partida[1]:
+        return (general[0] + de_la_partida[0], general[1]), [*de_general, *de_partida], fuera
+    return general, de_general, [*fuera, *de_partida]
 
 
-def _sumar(a: Toma | None, b: Toma | None) -> Toma | None:
-    """Suma dos tomas de un mismo concepto (la unidad es la de la primera; si no coinciden, gana la primera)."""
-    if a is None:
-        return b
-    if b is None:
-        return a
-    return (a[0] + b[0], a[1]) if a[1] == b[1] else a
+def _juntar(partes: Sequence[tuple[Cubeta, Toma | None]], fuera: list[Cubeta]) -> tuple[Toma | None, list[Cubeta]]:
+    """Suma las tomas de un mismo concepto (la unidad es la de la primera; la que venga en otra no suma y se anota en `fuera`)."""
+    total: Toma | None = None
+    usadas: list[Cubeta] = []
+    for cubeta, toma in partes:
+        if toma is None:
+            continue
+        if total is None:
+            total = toma
+        elif total[1] == toma[1]:
+            total = (total[0] + toma[0], total[1])
+        else:
+            fuera.append(cubeta)
+            continue
+        usadas.append(cubeta)
+    return total, usadas
 
 
 @dataclass(frozen=True)

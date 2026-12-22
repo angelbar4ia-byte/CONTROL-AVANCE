@@ -53,6 +53,7 @@ import type {
   PlanoDetalleRespuesta,
   PlanoPeticion,
   PlanoRespuesta,
+  RastroDeArtefactosRespuesta,
   ReemplazarEnlacePeticion,
   ResultadoRecalculoRespuesta,
   RevestimientoPeticion,
@@ -86,6 +87,475 @@ import type {
 import { peticion } from "../../cliente";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * Solo lee: no cambia ninguna cantidad.
+ * @summary Qué aporta cada artefacto a la obra y qué se está quedando sin sumar
+ */
+export const rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<RastroDeArtefactosRespuesta>(
+    { url: `/api/v1/obras/${obraId}/artefactos/rastro`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return ["infinite", `/api/v1/obras/${obraId}/artefactos/rastro`] as const;
+  };
+
+export const getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryKey =
+  (obraId?: string) => {
+    return [`/api/v1/obras/${obraId}/artefactos/rastro`] as const;
+  };
+
+export const getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+      >
+    > = ({ signal }) =>
+      rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type RastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >
+  >;
+export type RastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué aporta cada artefacto a la obra y qué se está quedando sin sumar
+ */
+
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryKey(obraId);
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+      >
+    > = ({ signal }) =>
+      rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type RastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+    >
+  >;
+export type RastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryError =
+  void | HTTPValidationError;
+
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet<
+  TData = Awaited<
+    ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet<
+  TData = Awaited<
+    ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet<
+  TData = Awaited<
+    ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué aporta cada artefacto a la obra y qué se está quedando sin sumar
+ */
+
+export function useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet<
+  TData = Awaited<
+    ReturnType<typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof rastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
 
 /**
  * Metadatos del plano; el binario ya está en R2 (§12.2). Subir un

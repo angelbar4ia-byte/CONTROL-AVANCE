@@ -44,6 +44,7 @@ __all__ = [
     "normalizar_clave_propuesta",
     "normalizar_descripcion",
     "normalizar_toma",
+    "partes_sin_concepto",
     "ranura_de",
     "resolver",
     "validar_alta",
@@ -282,6 +283,14 @@ def resolver(
         if c not in elegidos:
             elegidos.append(c)
     return ResolucionDeContexto(por_parte=por_parte, elegidos=elegidos, avisos=list(dict.fromkeys(avisos)))
+
+
+def partes_sin_concepto(
+    conceptos: Iterable[ConceptoDeElemento], *, nivel: int | None = None, ubicacion: str | None = None, alto_m: Decimal | None = None
+) -> list[str]:
+    """Las partes (acero, concreto, cimbra) que ningún concepto del elemento paga en este nivel y ubicación: la misma decisión de `resolver`, dicha como dato."""
+    elegidas = resolver(conceptos, nivel=nivel, ubicacion=ubicacion if ubicacion in UBICACIONES else None, alto_m=alto_m).por_parte
+    return [p for p in ("acero", "concreto", "cimbra") if p not in elegidas]
 
 
 def avisos_de_altura(conceptos: Sequence[ConceptoDeElemento], alto_m: Decimal) -> list[str]:
