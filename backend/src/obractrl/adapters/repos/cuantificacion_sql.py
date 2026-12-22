@@ -139,16 +139,7 @@ _VANOS_DISPONIBLES = False
 
 
 async def _hay_hoja(sesion: AsyncSession) -> bool:
-    return bool(
-        (
-            await sesion.execute(
-                text(
-                    "select exists (select 1 from information_schema.columns "
-                    "where table_schema = 'public' and table_name = 'vano' and column_name = 'apertura_grados')"
-                )
-            )
-        ).scalar_one()
-    )
+    return await _hay_columna(sesion, "vano", "apertura_grados")
 
 
 async def _hay_conversion(sesion: AsyncSession) -> bool:
@@ -166,7 +157,11 @@ async def _hay_conversion(sesion: AsyncSession) -> bool:
 
 
 async def _hay_columna(sesion: AsyncSession, tabla: str, columna: str) -> bool:
-    return bool(
+    # Lo que ya existe no se vuelve a preguntar en la misma sesión: leer la obra entera lo preguntaba cientos de veces (una o más por muro).
+    vistas: set[tuple[str, str]] = sesion.info.setdefault("columnas_que_existen", set())
+    if (tabla, columna) in vistas:
+        return True
+    hay = bool(
         (
             await sesion.execute(
                 text(
@@ -177,6 +172,9 @@ async def _hay_columna(sesion: AsyncSession, tabla: str, columna: str) -> bool:
             )
         ).scalar_one()
     )
+    if hay:
+        vistas.add((tabla, columna))
+    return hay
 
 
 async def _hay_tabla(sesion: AsyncSession, nombre: str) -> bool:
@@ -184,16 +182,7 @@ async def _hay_tabla(sesion: AsyncSession, nombre: str) -> bool:
 
 
 async def _hay_muro(sesion: AsyncSession) -> bool:
-    return bool(
-        (
-            await sesion.execute(
-                text(
-                    "select exists (select 1 from information_schema.columns "
-                    "where table_schema = 'public' and table_name = 'trazo' and column_name = 'muro_caras')"
-                )
-            )
-        ).scalar_one()
-    )
+    return await _hay_columna(sesion, "trazo", "muro_caras")
 
 
 async def _medida_valor_sql(sesion: AsyncSession) -> str:
