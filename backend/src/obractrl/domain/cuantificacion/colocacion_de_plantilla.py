@@ -42,12 +42,14 @@ from obractrl.domain.cuantificacion.conceptos_de_elemento import (
     ConceptoDeElemento,
     resolver,
 )
+from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import AceroDelNivel
 from obractrl.domain.cuantificacion.partidas_de_obra import (
     Contexto as ContextoDeMedida,
 )
 from obractrl.domain.cuantificacion.partidas_de_obra import (
     Partida,
     partida_en_capa,
+    partida_en_rama,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
@@ -409,6 +411,7 @@ def conceptos_de_instancia(
     etapa_id: UUID | None,
     metros: Decimal | None = None,
     espacio_id: UUID | None = None,
+    acero: AceroDelNivel | None = None,
 ) -> tuple[list[ConceptoColocado], list[str]]:
     """Los conceptos que paga un castillo colocado (`piezas` de `alto_m`) o una cadena (`metros`, sin alto) en este nivel y esta ubicación.
 
@@ -417,6 +420,9 @@ def conceptos_de_instancia(
     está en el árbol de la obra en ese nivel y etapa; si falta la partida, **avisa y no cuenta**. Un concepto propuesto (sin autorizar) tampoco cuenta.
 
     Una **cadena** (`metros` = lo que mide en el muro, sin alto) se cuenta solo en ml: un concepto suyo en pza o m² avisa y no cuenta.
+
+    **El acero de un castillo** (la parte `acero`) se paga en la losa donde arranca el nivel del muro (0214): con `acero` (las ramas de esas losas), se busca primero dentro de esas ramas;
+    si ahí no está, se busca en el nivel y la etapa del muro como siempre; y si tampoco, avisa y no cuenta, diciendo qué falta. Con dos losas de arranque que dan partidas distintas no se adivina.
     """
     ubic_concepto = ubicacion if ubicacion in UBICACIONES_DE_CONCEPTO else None
     ctx = ContextoDeMedida(nivel_id, etapa_id, espacio_id)
@@ -444,12 +450,12 @@ def conceptos_de_instancia(
                 )
             )
             continue
-        partida = partida_en_capa(partidas, concepto_id, ctx)
+        partida, aviso_del_acero = _partida_del_concepto(partidas, concepto_id, clave, ctx, acero if ranura == "acero" and metros is None else None)
         if partida is None:
             salida.append(
                 ConceptoColocado(
                     ranura, concepto_id, clave, unidad, cantidad, False, "contexto", "falta_partida",
-                    f"El concepto {clave} no está en el árbol de la obra en este nivel: agrégalo; mientras tanto no cuenta.",
+                    aviso_del_acero or f"El concepto {clave} no está en el árbol de la obra en este nivel: agrégalo; mientras tanto no cuenta.",
                     None, espacio_id,
                 )
             )
@@ -458,6 +464,36 @@ def conceptos_de_instancia(
             ConceptoColocado(ranura, concepto_id, clave, unidad, cantidad, True, "contexto", "cuenta", None, partida.id, espacio_id)
         )
     return salida, list(dict.fromkeys(avisos + [x.aviso for x in salida if x.aviso]))
+
+
+def _partida_del_concepto(
+    partidas: Sequence[Partida], concepto_id: UUID, clave: str, ctx: ContextoDeMedida, acero: AceroDelNivel | None
+) -> tuple[Partida | None, str | None]:
+    """La partida donde se mide el concepto y, si no hay, el aviso. Sin `acero` es la de siempre (nivel y etapa del muro); con él se busca primero en las ramas de las losas donde arranca el
+    nivel del castillo (0214)."""
+    if acero is None:
+        return partida_en_capa(partidas, concepto_id, ctx), None
+    encontradas: dict[UUID, Partida] = {}
+    for rama in acero.nodos:
+        p = partida_en_rama(partidas, concepto_id, UUID(str(rama)), ctx.espacio_id)
+        if p is not None:
+            encontradas[p.id] = p
+    if len(encontradas) == 1:
+        return next(iter(encontradas.values())), None
+    if len(encontradas) > 1:
+        donde = " y ".join(acero.losas)
+        return None, (
+            f"El acero {clave} del nivel {acero.nivel_numero} está en {donde} y no es la misma partida: no se sabe en cuál va. "
+            f"Di sobre qué losa arranca el nivel {acero.nivel_numero}."
+        )
+    # Ni en la rama de la losa: se busca donde siempre (nivel y etapa del muro).
+    como_siempre = partida_en_capa(partidas, concepto_id, ctx)
+    if como_siempre is not None:
+        return como_siempre, None
+    if acero.motivo:
+        return None, f"El acero {clave} del castillo no cuenta: {acero.motivo[0].lower()}{acero.motivo[1:]}"
+    donde = " y ".join(acero.losas)
+    return None, f"El acero {clave} del castillo del nivel {acero.nivel_numero} se paga en {donde}: agrégalo ahí; mientras tanto no cuenta."
 
 
 def m2_de_castillos_estimados(

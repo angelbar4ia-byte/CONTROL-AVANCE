@@ -116,6 +116,9 @@ from obractrl.adapters.api.v1.muros_de_concreto import router as router_muros_de
 from obractrl.adapters.api.v1.muros_de_sillar import router as router_muros_de_sillar
 from obractrl.adapters.api.v1.muros_de_tabique import router as router_muros_de_tabique
 from obractrl.adapters.api.v1.niveles_de_obra import router as router_niveles_de_obra
+from obractrl.adapters.api.v1.niveles_de_piso_a_techo import (
+    router as router_niveles_de_piso_a_techo,
+)
 from obractrl.adapters.api.v1.obras import router as router_obras
 from obractrl.adapters.api.v1.organizacion import router as router_organizacion
 from obractrl.adapters.api.v1.parametrico import router as router_parametrico
@@ -230,6 +233,7 @@ api_v1.include_router(router_zonas_de_losa)
 api_v1.include_router(router_espacios)
 api_v1.include_router(router_tipos_de_espacio)
 api_v1.include_router(router_niveles_de_obra)
+api_v1.include_router(router_niveles_de_piso_a_techo)
 api_v1.include_router(router_red_de_muros)
 api_v1.include_router(router_cimentacion_de_red)
 api_v1.include_router(router_castillos_de_la_red)

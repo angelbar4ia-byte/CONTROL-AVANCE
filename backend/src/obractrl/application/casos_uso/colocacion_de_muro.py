@@ -187,7 +187,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         # Los castillos (estimados y ubicados) y las cadenas alimentan conceptos: la cadena cuenta el largo del muro en ml (no se coloca).
         grupos = [
             {
-                "elemento_id": catalogo[i.ref]["id"], "ref": i.ref, "uid": i.uid,
+                "elemento_id": catalogo[i.ref]["id"], "ref": i.ref, "uid": i.uid, "trazo_id": trazo_id,
                 "numero_de_nivel": contexto.get("numero_de_nivel"), "nivel_id": contexto.get("nivel_id"), "etapa_id": contexto.get("etapa_id"),
                 "ubicacion": contexto.get("ubicacion"),
                 "espacio_id": contexto.get("espacio_id"), "espacio_comparte_id": contexto.get("espacio_comparte_id"),

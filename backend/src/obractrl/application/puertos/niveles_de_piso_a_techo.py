@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -36,11 +37,7 @@ class RepositorioNivelesDePisoATecho(Protocol):
         """Cuántos polígonos de losa tiene dibujados cada nivel."""
         ...
 
-    async def nivel_del_catalogo(self, nivel_id: UUID) -> dict[str, Any] | None: ...
-
     async def planta_de_la_hoja(self, plano_id: UUID) -> dict[str, Any] | None: ...
-
-    async def dar_de_alta_planta(self, obra_id: UUID, nivel_id: UUID, tipo: str, *, autor_id: UUID) -> UUID: ...
 
     async def fijar_hoja_de_la_planta(self, plano_id: UUID, planta_id: UUID) -> None: ...
 
@@ -54,6 +51,6 @@ class RepositorioNivelesDePisoATecho(Protocol):
         """Las ramas del árbol de la obra que pueden ser la partida de una losa: `id`, `nombre`, `tipo`, `ruta`."""
         ...
 
-    async def muros_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+    async def muros_de_la_obra(self, obra_id: UUID, trazos: Sequence[str] | None = None) -> list[dict[str, Any]]:
         """Los muros con lo que decide su nivel: `trazo_id`, `plano_id`, `planta_id`, `nivel_piso_techo_id`, `cubiertos`."""
         ...

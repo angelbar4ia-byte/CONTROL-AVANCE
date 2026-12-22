@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -166,6 +167,12 @@ class RepositorioParametricoSQL:
             {"e": estado, "d": str(decidio_id), "r": decidio_rol, "m": motivo, "i": str(propuesta_id)},
         )
 
+    async def acero_por_trazo(self, obra_id: UUID, trazos: Sequence[str]) -> dict[str, Any]:
+        """Dónde se busca el acero de los castillos de estos muros: las losas donde arranca el nivel de cada uno (0214). Vacío en una obra sin niveles dados de alta."""
+        from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import acero_por_muro
+
+        return await acero_por_muro(self._sesion, obra_id, trazos)
+
     async def partidas(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Los nodos de concepto del árbol de la obra, con el nivel, la etapa y el espacio del ancestro más cercano que los fija (el espacio sale de
         `espacio_nodo`, la rama del árbol que la obra asignó a un espacio; sin él, la partida es general)."""
@@ -179,13 +186,13 @@ class RepositorioParametricoSQL:
                         left join espacio_nodo en on en.prototipo_nodo_id = n.id and en.obra_id = o.id
                        where o.id = :o
                     ), subida as (
-                      select id as hoja, parent_id, nivel_id, etapa_id, espacio_id from nodos where tipo = 'concepto'
+                      select id as hoja, parent_id, nivel_id, etapa_id, espacio_id, array[id] as ruta from nodos where tipo = 'concepto'
                       union all
                       select s.hoja, p.parent_id, coalesce(s.nivel_id, p.nivel_id), coalesce(s.etapa_id, p.etapa_id),
-                             coalesce(s.espacio_id, p.espacio_id)
+                             coalesce(s.espacio_id, p.espacio_id), s.ruta || p.id
                         from subida s join nodos p on p.id = s.parent_id
                     )
-                    select h.id, h.concepto_id, h.nombre, h.orden, s.nivel_id, s.etapa_id, s.espacio_id,
+                    select h.id, h.concepto_id, h.nombre, h.orden, s.nivel_id, s.etapa_id, s.espacio_id, s.ruta,
                            c.clave as concepto_clave, c.descripcion as concepto_descripcion
                       from nodos h join subida s on s.hoja = h.id and s.parent_id is null
                       join concepto c on c.id = h.concepto_id

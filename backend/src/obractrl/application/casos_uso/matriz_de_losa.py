@@ -329,10 +329,10 @@ class GestionarMatrizDeLosa:
             clave = c["concepto"]["clave"]
             c["propuesta"] = await self._propuestas.estado_de(clave) if c["concepto"]["provisional"] else None
         r["conciliacion"] = await self._conciliar(concepto_clave, r) if concepto_clave else None
-        r["por_espacio"] = await self._por_espacio(obra_id, r["por_espacio"])
+        r["por_espacio"] = await self._por_espacio(obra_id, r["por_espacio"], rama_id=UUID(str(zona["nodo_id"])) if zona.get("nodo_id") else None)
         return r
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]], rama_id: UUID | None = None) -> list[dict[str, Any]]:
         """Anota, por espacio, en qué partida del árbol se mide cada concepto de la matriz (o por qué no cuenta). Sin el Paramétrico no hay árbol que
         consultar y los conceptos quedan sin resolución (`falta_partida` para lo que sí tiene espacio)."""
         nombres: dict[UUID, str] = {}
@@ -343,7 +343,7 @@ class GestionarMatrizDeLosa:
             partidas = [
                 Partida(
                     id=f["id"], concepto_id=f["concepto_id"], nivel_id=f["nivel_id"], etapa_id=f["etapa_id"], nombre=f["nombre"],
-                    orden=f["orden"], espacio_id=f.get("espacio_id"),
+                    orden=f["orden"], espacio_id=f.get("espacio_id"), ruta=tuple(f["ruta"]) if f.get("ruta") else (),
                 )
                 for f in await self._parametrico.partidas(obra_id)
             ]
@@ -351,7 +351,7 @@ class GestionarMatrizDeLosa:
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, rama_id=rama_id)
 
     async def _conciliar(self, concepto_clave: str, r: dict[str, Any]) -> dict[str, Any]:
         """El total de la zona contra la composición real de un concepto del catálogo vigente (auxiliares expandidos hasta los insumos). El

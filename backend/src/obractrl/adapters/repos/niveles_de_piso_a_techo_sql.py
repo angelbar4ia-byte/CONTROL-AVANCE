@@ -4,6 +4,7 @@ altas, cambios y bajas de un nivel. RLS por organización."""
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -13,14 +14,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
+    AceroDelNivel,
     ErrorDeNivelDePisoATecho,
     NivelDePisoATecho,
     PlantaDeObra,
     ZonaComoNivel,
+    acero_del_nivel,
+    nivel_de_cada_muro,
     resolver_niveles,
 )
 
-__all__ = ["RepositorioNivelesDePisoATechoSQL", "niveles_de_la_obra"]
+__all__ = ["RepositorioNivelesDePisoATechoSQL", "acero_por_muro", "niveles_de_la_obra"]
 
 
 def _d(valor: Any) -> Decimal | None:
@@ -76,6 +80,28 @@ async def niveles_de_la_obra(sesion: AsyncSession, obra_id: UUID) -> list[NivelD
     )
 
 
+async def acero_por_muro(sesion: AsyncSession, obra_id: UUID, trazos: Sequence[str] | None = None) -> dict[str, AceroDelNivel]:
+    """Dónde se busca el acero de los castillos de cada muro (``trazo_id`` → ramas de las losas donde arranca su nivel, o lo que falta para saberlo). Los muros que no están en un nivel dado
+    de alta (obras de hoy) no salen: su acero se busca como siempre."""
+    niveles = await niveles_de_la_obra(sesion, obra_id)
+    reales = {n.id: n for n in niveles if n.id is not None}
+    if not reales:
+        return {}
+    ramas = {
+        str(f["id"]): str(f["nombre"])
+        for f in (
+            await sesion.execute(text("select n.id, n.nombre from prototipo_nodo n join obra o on o.prototipo_id = n.prototipo_id where o.id = :o"), {"o": str(obra_id)})
+        ).mappings().all()
+    }
+    muros = await RepositorioNivelesDePisoATechoSQL(sesion).muros_de_la_obra(obra_id, trazos)
+    salida: dict[str, AceroDelNivel] = {}
+    for trazo_id, (nivel, _origen) in nivel_de_cada_muro(niveles, muros).items():
+        acero = acero_del_nivel(nivel, reales, ramas)
+        if acero is not None:
+            salida[trazo_id] = acero
+    return salida
+
+
 class RepositorioNivelesDePisoATechoSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
@@ -108,14 +134,6 @@ class RepositorioNivelesDePisoATechoSQL:
             )
         ).mappings().all()
         return [dict(f) for f in filas]
-
-    async def nivel_del_catalogo(self, nivel_id: UUID) -> dict[str, Any] | None:
-        fila = (
-            await self._sesion.execute(
-                text("select id, clave, descripcion, app.numero_de_nivel(id) as numero_de_nivel from nivel where id = :n"), {"n": str(nivel_id)}
-            )
-        ).mappings().one_or_none()
-        return dict(fila) if fila else None
 
     async def catalogo_de_plantas(self) -> list[dict[str, Any]]:
         filas = (
@@ -150,21 +168,6 @@ class RepositorioNivelesDePisoATechoSQL:
             await self._sesion.execute(text("select id, obra_id, nivel_de_obra_id from plano where id = :p"), {"p": str(plano_id)})
         ).mappings().one_or_none()
         return dict(fila) if fila else None
-
-    async def dar_de_alta_planta(self, obra_id: UUID, nivel_id: UUID, tipo: str, *, autor_id: UUID) -> UUID:
-        return UUID(
-            str(
-                (
-                    await self._sesion.execute(
-                        text(
-                            "insert into nivel_de_obra (org_id, obra_id, nivel_id, tipo, autor_id) values (app.current_org_id(), :o, :n, :t, :a) "
-                            "on conflict (obra_id, nivel_id) do update set tipo = nivel_de_obra.tipo returning id"
-                        ),
-                        {"o": str(obra_id), "n": str(nivel_id), "t": tipo, "a": str(autor_id)},
-                    )
-                ).scalar_one()
-            )
-        )
 
     async def fijar_hoja_de_la_planta(self, plano_id: UUID, planta_id: UUID) -> None:
         await self._sesion.execute(text("update plano set nivel_de_obra_id = :n where id = :p"), {"n": str(planta_id), "p": str(plano_id)})
@@ -251,7 +254,7 @@ class RepositorioNivelesDePisoATechoSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
-    async def muros_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+    async def muros_de_la_obra(self, obra_id: UUID, trazos: Sequence[str] | None = None) -> list[dict[str, Any]]:
         """Los muros (líneas con grosor) de la obra con lo que decide a qué nivel pertenecen: la planta de su hoja, el nivel que se eligió al trazar y las losas dibujadas que lo
         cubren (`cubiertos`: zona y qué fracción de su largo cubre cada una)."""
         filas = (
@@ -273,11 +276,12 @@ class RepositorioNivelesDePisoATechoSQL:
                       join plano p on p.id = t.plano_id
                      cross join lateral (select app.geometria_efectiva(t.id, t.geometria) as geom) g
                      where p.obra_id = :o and geometrytype(t.geometria) = 'LINESTRING' and t.grosor_m is not null
+                       and (cast(:ids as uuid[]) is null or t.id = any(cast(:ids as uuid[])))
                        and t.hueco_de is null and not t.propuesta and t.revestimiento_de is null
                      order by t.created_at, t.id
                     """
                 ),
-                {"o": str(obra_id)},
+                {"o": str(obra_id), "ids": [str(t) for t in trazos] if trazos is not None else None},
             )
         ).mappings().all()
         salida = []

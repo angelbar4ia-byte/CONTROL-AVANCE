@@ -42,6 +42,10 @@ class AplicarZonaAlMuro:
         self._conversiones = conversiones
         self._vanos = vanos
 
+    async def resolucion(self, trazo_id: UUID) -> dict[str, Any]:
+        """Lo que resolvería para el muro (zona, altura, altura guardada), sin cambiar nada: la vista previa de «actualizar los muros del nivel»."""
+        return await self._zonas.resolver_muro(trazo_id)
+
     async def reevaluar(self, trazo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime, con_nivel: bool = False) -> bool:
         """Reevalúa la altura de un tramo de la red que cambió de lugar (fase 2.1) contra la cadena trazo > losa > nivel > artefacto > herramienta, SIN fijar la altura en el muro
         (una altura que el usuario fijó a mano manda y no se toca). Devuelve si cambió la conversión de algún enlace. Con losa, el tramo toma su altura (o sus tramos lógicos y trapecios);
