@@ -149,6 +149,9 @@ from obractrl.adapters.repos.propuestas_de_estructura_sql import (
 from obractrl.adapters.repos.prototipo_nodo_sql import RepositorioPrototipoNodoSQL
 from obractrl.adapters.repos.prototipos_sql import RepositorioPrototiposSQL
 from obractrl.adapters.repos.proyectos_sql import RepositorioProyectosSQL
+from obractrl.adapters.repos.rastro_de_artefactos_sql import (
+    RepositorioRastroDeArtefactosSQL,
+)
 from obractrl.adapters.repos.recintos_sql import RepositorioRecintosSQL
 from obractrl.adapters.repos.red_de_muros_sql import RepositorioRedDeMurosSQL
 from obractrl.adapters.repos.relleno_de_zona_sql import RepositorioRellenosDeZonaSQL
@@ -522,6 +525,7 @@ from obractrl.application.casos_uso.propuestas_de_sillar import (
 from obractrl.application.casos_uso.propuestas_de_tabique import (
     GestionarPropuestasDeTabique,
 )
+from obractrl.application.casos_uso.rastro_de_artefactos import RastroDeArtefactos
 from obractrl.application.casos_uso.recintos import GestionarRecintos, SincronizarRecintos
 from obractrl.application.casos_uso.red_de_muros import GestionarRedDeMuros
 from obractrl.application.casos_uso.registrar_revision_fisica import (
@@ -1184,6 +1188,25 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         carpinteria=TomasDeCarpinteria(carpinteria=RepositorioCarpinteriaSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         acabados=TomasDeAcabados(medidor=_medidor_de_acabados(sesion)),
+    )
+
+
+def obtener_rastro_de_artefactos(sesion: SesionRLS) -> RastroDeArtefactos:
+    """Solo lee: las mismas piezas con que se escriben las cantidades, puestas a explicar (no se le da unidad de trabajo)."""
+    return RastroDeArtefactos(
+        tomas=_sincronizador_de_tomas(sesion),
+        matrices=RepositorioMatricesSQL(sesion),
+        elementos=RepositorioElementosParametricosSQL(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
+        enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        castillos_de_la_red=RepositorioCastillosDeRedSQL(sesion),
+        mamposteria=_mamposteria_del_muro(sesion),
+        rastro=RepositorioRastroDeArtefactosSQL(sesion),
+        planos=RepositorioPlanosSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        tramos_de_zona=GestionarZonasDeLosa(
+            zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+        ).tramos_del_muro_nuevo,
     )
 
 
@@ -2153,6 +2176,7 @@ DriversDeObraDep = Annotated[DriversDeObraPerezosos, Depends(obtener_drivers_de_
 GestionarConceptosDeElementoDep = Annotated[
     GestionarConceptosDeElemento, Depends(obtener_gestionar_conceptos_de_elemento)
 ]
+RastroDeArtefactosDep = Annotated[RastroDeArtefactos, Depends(obtener_rastro_de_artefactos)]
 GestionarVanosDep = Annotated[GestionarVanos, Depends(obtener_gestionar_vanos)]
 ColocarElementosDeMuroDep = Annotated[ColocarElementosDeMuro, Depends(obtener_colocar_elementos_de_muro)]
 GestionarPlantillasDeMuroDep = Annotated[GestionarPlantillasDeMuro, Depends(obtener_gestionar_plantillas_de_muro)]
