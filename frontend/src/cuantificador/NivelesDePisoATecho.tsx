@@ -7,11 +7,10 @@
  */
 
 import { Settings } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import { queryClient } from '@/app/queryClient';
-import { useGuardarNivelDeObraApiV1ObrasObraIdNivelesNivelIdPut } from '@/api/generado/niveles-de-obra/niveles-de-obra';
 import {
   useActualizarMurosDelNivelApiV1NivelesDePisoATechoNivelIdMurosActualizarPost,
   useCambiarNivelApiV1NivelesDePisoATechoNivelIdPut,
@@ -118,10 +117,13 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
   const [alturaAnterior, setAlturaAnterior] = useState<string | null>(null);
   const [verMuros, setVerMuros] = useState(false);
   const [confirmarBaja, setConfirmarBaja] = useState<string | null>(null);
+  // Enter y salir del campo mandan el mismo valor: solo se guarda una vez (si no, la segunda respuesta, ya sin muros atrasados, borraría el aviso).
+  const enviada = useRef<string | null>(null);
 
   const alturaGuardada = textoDeAltura(nivel);
   useEffect(() => {
     setAltura(alturaGuardada);
+    enviada.current = null;
   }, [nivel.id, alturaGuardada]);
 
   if (nivel.id === null) {
@@ -154,6 +156,7 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
       setAlturaAnterior(previo ?? null);
       onAviso(`Nivel ${r.numero} guardado.`);
     } catch (err) {
+      enviada.current = null;
       setError(mensaje(err, 'No se pudo guardar el nivel.'));
     }
   }
@@ -164,7 +167,8 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
       setError(t.error);
       return;
     }
-    if (t.valor === null || Number(t.valor) === Number(nivel.altura_m)) return;
+    if (t.valor === null || Number(t.valor) === Number(nivel.altura_m) || enviada.current === t.valor) return;
+    enviada.current = t.valor;
     void guardar({ altura_libre_m: t.valor }, nivel.altura_m);
   }
 
@@ -423,15 +427,16 @@ interface AltaProps {
   readonly planoId: string;
   readonly onCerrar: () => void;
   readonly onCreado: (nivel: NivelDePisoATecho) => void;
+  /** Una planta del catálogo que la obra aún no usa se da de alta con sus cotas (la hoja de cotas de la planta), no aquí. */
+  readonly onAltaDePlanta: (catalogoId: string) => void;
   readonly onAviso: (texto: string) => void;
 }
 
 /** «+ Nivel»: planta, hoja, sobre qué losa arranca, altura de piso a techo y partida. El número sale solo. */
-export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCreado, onAviso }: AltaProps) {
+export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCreado, onAltaDePlanta, onAviso }: AltaProps) {
   const [b, setB] = useState<BorradorDeAlta>({ ...ALTA_VACIA, plantaId: plantaId ?? '', planoId });
   const [error, setError] = useState<string | null>(null);
   const crear = useDarDeAltaNivelApiV1ObrasObraIdNivelesDePisoATechoPost<ErrorApi>();
-  const guardarPlanta = useGuardarNivelDeObraApiV1ObrasObraIdNivelesNivelIdPut<ErrorApi>();
   const porDarDeAlta = plantasPorDarDeAlta(niveles.catalogo, niveles.plantas);
   const cambiar = (parcial: Partial<BorradorDeAlta>) => setB((x) => ({ ...x, ...parcial }));
   const esDelCatalogo = b.plantaId.startsWith('catalogo:');
@@ -443,17 +448,15 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
   async function alEnviar(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    let plantaDeAlta = b.plantaId;
     try {
       if (esDelCatalogo) {
-        // La planta del catálogo que la obra aún no usa se da de alta primero (cimentación = 0, azotea la numera el sistema); sin cotas: el nivel trae su altura.
         const c = niveles.catalogo.find((x) => `catalogo:${x.id}` === b.plantaId);
         if (!c) return;
-        const tipo = c.numero_de_nivel === 0 ? 'cimentacion' : 'planta';
-        const r = await guardarPlanta.mutateAsync({ obraId, nivelId: c.id, data: { tipo } });
-        plantaDeAlta = r.id;
+        onCerrar();
+        onAltaDePlanta(c.id);
+        return;
       }
-      const p = peticionDeAlta({ ...b, plantaId: plantaDeAlta }, esDelCatalogo ? null : planta);
+      const p = peticionDeAlta(b, planta);
       if (!p.ok) {
         setError(p.error);
         return;
@@ -487,7 +490,7 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
               ))}
               {porDarDeAlta.map((c) => (
                 <option key={c.id} value={`catalogo:${c.id}`}>
-                  {nombreDeLaPlanta(c)} (se da de alta en la obra)
+                  {nombreDeLaPlanta(c)} (falta darla de alta en la obra)
                 </option>
               ))}
             </select>
@@ -553,8 +556,8 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
           <button type="button" className="btn btn--ghost" onClick={onCerrar}>
             Cancelar
           </button>
-          <button type="submit" className="btn btn--primary" disabled={crear.isPending || guardarPlanta.isPending}>
-            {crear.isPending ? 'Agregando…' : 'Agregar nivel'}
+          <button type="submit" className="btn btn--primary" disabled={crear.isPending}>
+            {crear.isPending ? 'Agregando…' : esDelCatalogo ? 'Dar de alta la planta' : 'Agregar nivel'}
           </button>
         </div>
       </form>

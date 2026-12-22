@@ -5006,6 +5006,7 @@ export function EspacioDeTrazo({
           planoId={planoElegido}
           onCerrar={() => setAltaDeNivelAbierta(false)}
           onCreado={(n) => setNivelElegidoId(n.id)}
+          onAltaDePlanta={(catalogoId) => setNivelEnEdicion(catalogoId)}
           onAviso={setAviso}
         />
       )}
