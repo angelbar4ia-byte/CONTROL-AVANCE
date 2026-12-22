@@ -166,7 +166,7 @@ def planear_escritura(
                 continue
             escrituras.append(
                 Escritura(
-                    d.actividad_id, concepto_id, toma[0], toma[1], propia,
+                    d.actividad_id, concepto_id, toma[0], unidad or toma[1], propia,
                     tuple(a for cubeta in usadas for a in reparto.de.get(cubeta, [])),
                 )
             )

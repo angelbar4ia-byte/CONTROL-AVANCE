@@ -185,3 +185,20 @@ def test_solo_lo_aceptado_pasa_a_un_prototipo_nuevo() -> None:
     ]
     assert partidas_aceptadas(filas) == {a}
     assert partidas_aceptadas([]) == set()
+
+
+def test_m_y_ml_son_la_misma_unidad_y_se_suman() -> None:
+    """D-661: la misma cadena en una barda (6 ml) y en cimentación (10 m) suma 16, en cualquier orden y en cualquier cubeta."""
+    k, p = uuid4(), uuid4()
+    for primero, segundo in (("ml", "m"), ("m", "ml")):
+        r = repartir_aportes([_ap(FuenteDeAporte.ZONA, k, "6", partida=p, unidad=primero), _ap(FuenteDeAporte.ELEMENTO, k, "10", partida=p, unidad=segundo)], set())
+        assert r.enrutadas[p][k] == (D(16), primero)
+        assert r.sustituidos == []
+        assert len(r.de[("enrutada", p, k)]) == 2
+
+
+def test_solo_m_y_ml_son_equivalentes() -> None:
+    k, p = uuid4(), uuid4()
+    r = repartir_aportes([_ap(FuenteDeAporte.ZONA, k, "6", partida=p, unidad="m²"), _ap(FuenteDeAporte.ELEMENTO, k, "10", partida=p, unidad="m")], set())
+    assert r.enrutadas[p][k] == (D(10), "m")
+    assert len(r.sustituidos) == 1

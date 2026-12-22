@@ -98,15 +98,23 @@ def test_unidad_distinta_de_la_partida() -> None:
 def test_dos_fuentes_con_la_unidad_escrita_distinto_la_ultima_sustituye_y_se_dice_lo_perdido() -> None:
     """La regla de siempre (`_acumular`): no suma, sustituye. El plan NO la cambia; la explica."""
     k, nodo = uuid4(), uuid4()
-    plan = planear_escritura([_aporte(k, 10, "m", partida_id=nodo), _aporte(k, 5, "ml", partida_id=nodo)], set(), [_actividad(k, "m", nodo=nodo)], SIN_TRAZOS)
-    assert _resumen(plan) == [(k, D(5), "ml", True)]
+    plan = planear_escritura([_aporte(k, 10, "m²", partida_id=nodo), _aporte(k, 5, "ml", partida_id=nodo)], set(), [_actividad(k, "m", nodo=nodo)], SIN_TRAZOS)
+    assert _resumen(plan) == [(k, D(5), "m", True)]
     (o,) = plan.omitidos
     assert o.motivo is MotivoDeEscritura.UNIDAD_DISTINTA and o.aporte.cantidad == D(10) and o.unidad_de_la_partida == "ml"
 
 
+def test_m_y_ml_se_suman_y_la_unidad_que_se_dice_es_la_del_concepto() -> None:
+    """D-661: «m» y «ml» son la misma unidad; nada se pierde y se muestra la del concepto."""
+    k, nodo = uuid4(), uuid4()
+    plan = planear_escritura([_aporte(k, 10, "m", partida_id=nodo), _aporte(k, 5, "ml", partida_id=nodo)], set(), [_actividad(k, "m", nodo=nodo)], SIN_TRAZOS)
+    assert _resumen(plan) == [(k, D(15), "m", True)]
+    assert plan.omitidos == ()
+
+
 def test_lo_de_su_partida_en_otra_unidad_que_lo_general_tambien_se_dice() -> None:
     k, nodo, nivel = uuid4(), uuid4(), uuid4()
-    aportes = [_aporte(k, 10, "m", partida_id=nodo), _aporte(k, 5, "ml", nivel_id=nivel)]
+    aportes = [_aporte(k, 10, "m²", partida_id=nodo), _aporte(k, 5, "ml", nivel_id=nivel)]
     plan = planear_escritura(aportes, set(), [_actividad(k, "ml", nodo=nodo, nivel=nivel)], SIN_TRAZOS)
     assert _resumen(plan) == [(k, D(5), "ml", True)]
     assert [(o.motivo, o.aporte.cantidad) for o in plan.omitidos] == [(MotivoDeEscritura.UNIDAD_DISTINTA, D(10))]
