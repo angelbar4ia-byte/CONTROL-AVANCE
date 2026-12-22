@@ -61,6 +61,7 @@ __all__ = [
     "alto_de_castillo",
     "colocar_plantilla",
     "conceptos_de_instancia",
+    "m2_de_castillos_estimados",
     "piezas_de_castillo",
     "piezas_en_texto",
     "piezas_exactas_de_castillo",
@@ -297,7 +298,7 @@ def colocar_plantilla(
             )
             if not ubicado:
                 salida.avisos.append(
-                    f"Los castillos {ref} son estimados ({exactas:g} piezas): se cuentan pero no se restan de la mampostería."
+                    f"Los castillos {ref} son estimados ({exactas:g} piezas): se cuentan sin colocarse en el plano."
                     if sembradas == 0
                     else f"Castillos {ref}: estimados {piezas_en_texto(estimadas)}, sembrados {piezas_en_texto(sembradas)}, contados {piezas_en_texto(exactas)}: "
                     "los sembrados no se cuentan dos veces."
@@ -457,3 +458,36 @@ def conceptos_de_instancia(
             ConceptoColocado(ranura, concepto_id, clave, unidad, cantidad, True, "contexto", "cuenta", None, partida.id, espacio_id)
         )
     return salida, list(dict.fromkeys(avisos + [x.aviso for x in salida if x.aviso]))
+
+
+def m2_de_castillos_estimados(
+    elementos: Sequence[Mapping[str, Any]],
+    *,
+    tipo_de_muro: str | None,
+    anchos_m: Mapping[str, Decimal],
+    largo_m: Decimal,
+    altura_m: Decimal,
+    separacion_m: Decimal | None,
+    area_m2: Decimal,
+    sembrados: Mapping[str, Decimal] | None = None,
+) -> Decimal:
+    """Los m² por cara que los castillos **estimados** de un muro confinado le restan a su mampostería (ancho × alto × piezas).
+
+    Es la única cuenta: la usan el muro trazado (se guarda en `trazo.muro_castillos_m2`, 0154) y la composición del artefacto. Un muro que no es confinado, o
+    sin castillos estimados, no resta nada. `anchos_m` es lo que ocupa cada castillo a lo largo del muro, por clave del elemento; el que no esté no resta.
+    Levanta `ErrorDeCuantificacion` si la plantilla no se puede colocar en el muro."""
+    estimados = [e for e in elementos if e.get("clase") == "castillo" and e.get("modo") == "estimado"]
+    if tipo_de_muro != "confinado" or not estimados:
+        return Decimal(0)
+    colocacion = colocar_plantilla(
+        estimados, largo_m=largo_m, altura_m=altura_m, anchos_m={}, separacion_m=separacion_m, area_m2=area_m2, sembrados=sembrados or {},
+    )
+    total = sum(
+        (
+            anchos_m[i.ref] * i.alto_m * i.piezas_exactas
+            for i in colocacion.instancias
+            if i.ref in anchos_m and i.clase == "castillo" and i.alto_m is not None and i.piezas_exactas > 0
+        ),
+        Decimal(0),
+    )
+    return total.quantize(Decimal("0.000001"))

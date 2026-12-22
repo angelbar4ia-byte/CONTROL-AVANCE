@@ -8,6 +8,7 @@
 import type { ComposicionDelArtefactoNivel } from "./composicionDelArtefactoNivel";
 import type { MamposteriaDeComposicion } from "./mamposteriaDeComposicion";
 import type { ElementoDeComposicion } from "./elementoDeComposicion";
+import type { ComposicionDelArtefactoCosto } from "./composicionDelArtefactoCosto";
 
 export interface ComposicionDelArtefacto {
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
@@ -20,4 +21,6 @@ export interface ComposicionDelArtefacto {
   mamposteria: MamposteriaDeComposicion;
   elementos: ElementoDeComposicion[];
   avisos: string[];
+  /** Lo que cuesta; `null` para quien no puede ver precios. */
+  costo?: ComposicionDelArtefactoCosto;
 }

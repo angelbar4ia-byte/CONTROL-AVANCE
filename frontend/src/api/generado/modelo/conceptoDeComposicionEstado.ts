@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * `sin_obra`: se preguntó sin obra, así que no se sabe en qué partida se mide.
+ */
 export type ConceptoDeComposicionEstado =
   (typeof ConceptoDeComposicionEstado)[keyof typeof ConceptoDeComposicionEstado];
 
@@ -15,4 +18,5 @@ export const ConceptoDeComposicionEstado = {
   falta_partida: "falta_partida",
   propuesto: "propuesto",
   unidad_no_admitida: "unidad_no_admitida",
+  sin_obra: "sin_obra",
 } as const;

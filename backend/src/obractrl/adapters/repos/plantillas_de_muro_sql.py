@@ -178,6 +178,46 @@ class RepositorioPlantillasDeMuroSQL:
         ).mappings().all()
         return {str(f["clave"]): dict(f) for f in filas}
 
+    async def precios_de_conceptos(self, obra_id: UUID | None, claves: list[str]) -> list[dict[str, Any]]:
+        """En UNA consulta, para todas las claves: la ficha del concepto, el precio de su CPU vigente (sin variante, la última versión) y, con obra, una fila por
+        cada partida (actividad) de la obra que lo mide, con su precio y su nivel (el propio o el del ancestro más cercano del árbol)."""
+        if not claves:
+            return []
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    with recursive c as (
+                      select c.id, upper(c.clave) as clave, c.descripcion, u.clave as unidad
+                        from concepto c left join unidad u on u.id = c.unidad_id
+                       where upper(c.clave) = any(cast(:k as text[]))
+                    ), subida as (
+                      select a.id, a.concepto_id, a.precio_unitario, a.prototipo_nodo_id, pn.parent_id, coalesce(a.nivel_id, pn.nivel_id) as nivel_id
+                        from actividad a join c on c.id = a.concepto_id
+                        left join prototipo_nodo pn on pn.id = a.prototipo_nodo_id
+                       where a.obra_id = cast(:o as uuid)
+                      union all
+                      select s.id, s.concepto_id, s.precio_unitario, s.prototipo_nodo_id, p.parent_id, p.nivel_id
+                        from subida s join prototipo_nodo p on p.id = s.parent_id
+                       where s.nivel_id is null
+                    ), partida as (
+                      select distinct on (id) concepto_id, precio_unitario, prototipo_nodo_id, nivel_id
+                        from subida order by id, (nivel_id is null)
+                    )
+                    select c.clave, c.descripcion, c.unidad, k.precio_unitario as precio_de_catalogo,
+                           pa.concepto_id is not null as hay_partida, pa.precio_unitario as precio_de_obra, pa.prototipo_nodo_id as nodo_id,
+                           app.numero_de_nivel(pa.nivel_id) as numero_de_nivel
+                      from c
+                      left join lateral (select precio_unitario from cpu where concepto_id = c.id and vigente and variante is null
+                                          order by version desc limit 1) k on true
+                      left join partida pa on pa.concepto_id = c.id
+                    """
+                ),
+                {"k": [x.upper() for x in claves], "o": str(obra_id) if obra_id else None},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
     async def retirar(self, plantilla_id: UUID) -> None:
         """La versión deja de ser la vigente (sigue existiendo para los trazos que la usan)."""
         await self._sesion.execute(text("update muro_plantilla set vigente = false where id = :i"), {"i": str(plantilla_id)})
