@@ -343,7 +343,7 @@ async def test_m_y_ml_son_la_misma_unidad_la_cadena_de_la_barda_y_la_de_la_cimen
         return float(sum(f["cantidad_medida"] for f in await _sql("select cantidad_medida from actividad_matriz where obra_id = :o and origen = 'elemento'", o=obra)))
 
     barda = await _plantilla_confinada(control, nombre="Barda con desplante", ubicacion="barda", elementos=[{"ref": "CD-1"}])
-    muro = await _muro_con_plantilla(control, pb, barda, nivel=nivel, wkt="LINESTRING(0 0, 6 0)")
+    await _muro_con_plantilla(control, pb, barda, nivel=nivel, wkt="LINESTRING(0 0, 6 0)")
     assert await escrito() == 6  # sola, la barda suma sus 6 m
 
     tramo = await control.post(f"{API}/planos/{cim}/red-de-muros/tramos", json={"version_plano": 1, "desde": {"x": 0, "y": 5}, "hasta": {"x": 10, "y": 5}, "grosor_m": "0.15"})
