@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 from obractrl.application.casos_uso.castillos_por_reglas import (
     ancho_del_elemento,
     guardado_de,
+    planes_de_la_hoja,
     reglas_de,
     rehacer_castillos,
 )
@@ -46,6 +47,7 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
     ErrorDeCastillo,
     ReglasDeCastillos,
     apoyos_de_tramo,
+    tramo_de_cargo,
 )
 from obractrl.domain.cuantificacion.red_de_muros import RedDeMuros
 from obractrl.domain.shared.diccionario import Rol
@@ -117,8 +119,14 @@ class GestionarCastillosDeLaRed:
         avisos: list[str] = []
         if elemento is None:
             avisos.append(f"El castillo {reglas.elemento_ref} no está en la biblioteca de elementos: las reglas no colocan nada hasta que exista (carga la semilla o elige otro).")
+        hoja = await planes_de_la_hoja(self._castillos, plano_id, version_plano, dominio)
+        avisos.extend(a for a in hoja.avisos if a not in avisos)
         filas = []
         for f in await self._castillos.de_la_hoja(plano_id, version_plano):
+            fuente = "a_mano"
+            if f["origen"] == ORIGEN_REGLA:
+                de = tramo_de_cargo(dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None)
+                fuente = "artefacto" if de is not None and hoja.planes.get(de) is not None and hoja.planes[de].con_artefacto else "hoja"
             x = y = None
             tramo_id = str(f["tramo_id"]) if f["tramo_id"] else None
             if f["nodo_id"] and str(f["nodo_id"]) in dominio.nodos:
@@ -130,7 +138,7 @@ class GestionarCastillosDeLaRed:
                 largo = dominio.largo_m(t, escala)
                 k = min(max(float(f["distancia_m"]) / largo, 0.0), 1.0) if largo > 0 else 0.0
                 x, y = a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k
-            filas.append({**f, "x": x, "y": y})
+            filas.append({**f, "x": x, "y": y, "fuente": fuente})
         return {
             "plano_id": plano_id, "version_plano": version_plano, "reglas": reglas, "elemento": ({"clave": elemento["clave"], "nombre": elemento["nombre"], "ancho_m": ancho_del_elemento(elemento)} if elemento else None),
             "castillos": filas, "avisos": avisos,
@@ -178,14 +186,24 @@ class GestionarCastillosDeLaRed:
             r.avisos.append(f"El castillo {reglas.elemento_ref} no está en la biblioteca de elementos: las reglas no colocan nada.")
         return r
 
-    async def _ancho_y_ref(self, elemento_ref: str | None, plano_id: UUID) -> tuple[str, Decimal]:
-        ref = (elemento_ref or reglas_de(await self._castillos.reglas(plano_id)).elemento_ref or ELEMENTO_POR_DEFECTO).strip()
+    async def _ancho_y_ref(self, elemento_ref: str | None, plano_id: UUID, *, por_defecto: str | None = None) -> tuple[str, Decimal]:
+        ref = (elemento_ref or por_defecto or reglas_de(await self._castillos.reglas(plano_id)).elemento_ref or ELEMENTO_POR_DEFECTO).strip()
         elemento = await self._castillos.elemento(ref)
         if elemento is None:
             raise ErrorDeCastillo(f"El castillo {ref} no está en la biblioteca de elementos.")
         if str(elemento["tipo"]) != "castillo":
             raise ErrorDeCastillo(f"El elemento {ref} no es un castillo.")
         return str(elemento["clave"]), ancho_del_elemento(elemento)
+
+    async def _tipo_del_artefacto(self, plano_id: UUID, version_plano: int, dominio: RedDeMuros, *, nodo_id: UUID | None, tramo_id: UUID | None) -> str | None:
+        """El tipo de castillo que pide el artefacto donde se va a colocar uno: el del tramo, o el del nodo (el del tramo que lo carga). `None` = no hay artefacto que lo pida (vale el de la hoja)."""
+        hoja = await planes_de_la_hoja(self._castillos, plano_id, version_plano, dominio)
+        if tramo_id is not None:
+            plan = hoja.planes.get(str(tramo_id))
+            return plan.nodo_ref if plan is not None and plan.con_artefacto and plan.pide else None
+        cargo = tramo_de_cargo(dominio, nodo_id=str(nodo_id))
+        candidatos = ([dominio.tramos[cargo]] if cargo in dominio.tramos else []) + [t for t in dominio.tramos_en(str(nodo_id)) if t.id != cargo]
+        return next((hoja.planes[t.id].nodo_ref for t in candidatos if hoja.planes[t.id].con_artefacto and hoja.planes[t.id].pide and hoja.planes[t.id].nodo_ref), None)
 
     async def _exigir_fuera_de_los_vanos(self, tramo_id: UUID, distancia_m: Decimal, ancho_m: Decimal, *, que: str) -> None:
         """Un castillo (o el nodo de un corte) no cae sobre un vano del tramo (fase 2.3): ahí no hay muro. El mensaje dice cuál vano es."""
@@ -208,8 +226,11 @@ class GestionarCastillosDeLaRed:
         if tramo_id is not None and distancia_m is None:
             raise ErrorDeCastillo("Un castillo sobre un tramo lleva su distancia al nodo inicial.")
         plano = await self._plano(plano_id)
-        ref, ancho = await self._ancho_y_ref(elemento_ref, plano_id)
         dominio, tramos = await self._dominio(plano_id, version_plano)
+        # Sin elegir el tipo, el castillo nuevo es del tipo que pide el artefacto del tramo (y, si no hay artefacto, el de la hoja).
+        ref, ancho = await self._ancho_y_ref(
+            elemento_ref, plano_id, por_defecto=await self._tipo_del_artefacto(plano_id, version_plano, dominio, nodo_id=nodo_id, tramo_id=tramo_id)
+        )
         if nodo_id is not None:
             if str(nodo_id) not in dominio.nodos:
                 raise NodoNoEncontrado(f"El nodo {nodo_id} no existe en esta hoja y versión del plano.")
@@ -256,16 +277,26 @@ class GestionarCastillosDeLaRed:
         self._exigir_que_toca([t for t in tramos if str(t["trazo_id"]) in ids], rol, usuario_id)
 
     async def mover(
-        self, castillo_id: UUID, *, nodo_id: UUID | None, tramo_id: UUID | None, distancia_m: Decimal | None, rol: Rol, usuario_id: UUID, detectada_en: datetime
+        self, castillo_id: UUID, *, nodo_id: UUID | None = None, tramo_id: UUID | None = None, distancia_m: Decimal | None = None, elemento_ref: str | None = None,
+        rol: Rol, usuario_id: UUID, detectada_en: datetime,
     ) -> ResultadoDeCastillos:
-        """Mueve un castillo: a otro nodo, o a otra distancia (de este tramo o de otro). Uno de regla queda `movido`: las reglas ya no lo tocan; uno manual simplemente se mueve."""
-        if (nodo_id is None) == (tramo_id is None):
+        """Mueve un castillo (a otro nodo, o a otra distancia de este tramo o de otro), le cambia el tipo (`elemento_ref`), o las dos cosas.
+
+        Uno de regla que se mueve queda `movido` y uno cuyo tipo se cambia queda con el tipo a mano: las reglas y el artefacto ya no lo tocan hasta restaurarlo. Uno manual simplemente
+        cambia. Es del muro: no crea versión del artefacto ni toca otros muros."""
+        hay_lugar = nodo_id is not None or tramo_id is not None
+        if not hay_lugar and elemento_ref is None:
+            raise ErrorDeCastillo("Di a dónde se mueve el castillo (un nodo, o un tramo con su distancia) o qué tipo de castillo es.")
+        if hay_lugar and (nodo_id is None) == (tramo_id is None):
             raise ErrorDeCastillo("Un castillo se mueve a un nodo o a una distancia de un tramo, no a los dos ni a ninguno.")
         if tramo_id is not None and distancia_m is None:
             raise ErrorDeCastillo("Un castillo sobre un tramo lleva su distancia al nodo inicial.")
         c, plano = await self._del_castillo(castillo_id)
         plano_id, version = UUID(str(c["plano_id"])), int(c["version_plano"])
         dominio, tramos = await self._dominio(plano_id, version)
+        nuevo: tuple[str, Decimal] | None = None
+        if elemento_ref is not None:
+            nuevo = await self._ancho_y_ref(elemento_ref, plano_id)
         if nodo_id is not None and str(nodo_id) not in dominio.nodos:
             raise NodoNoEncontrado(f"El nodo {nodo_id} no existe en esta hoja y versión del plano.")
         if tramo_id is not None:
@@ -275,13 +306,17 @@ class GestionarCastillosDeLaRed:
             assert distancia_m is not None
             if distancia_m < 0 or distancia_m > largo:
                 raise ErrorDeCastillo(f"La distancia debe estar entre 0 y {largo:.3f} m (el largo del tramo).")
-            await self._exigir_fuera_de_los_vanos(tramo_id, distancia_m, Decimal(str(c.get("ancho_m") or "0.15")), que="El castillo")
+            ancho = nuevo[1] if nuevo is not None else Decimal(str(c.get("ancho_m") or "0.15"))
+            await self._exigir_fuera_de_los_vanos(tramo_id, distancia_m, ancho, que="El castillo")
         await self._exigir_sus_tramos(c, dominio, tramos, rol, usuario_id)
         async with self._uow:
-            await self._castillos.poner_donde(
-                castillo_id, nodo_id=nodo_id, tramo_id=tramo_id, distancia_m=distancia_m.quantize(Decimal("0.001")) if distancia_m is not None else None,
-                movido=True if c["origen"] == ORIGEN_REGLA else None,
-            )
+            if hay_lugar:
+                await self._castillos.poner_donde(
+                    castillo_id, nodo_id=nodo_id, tramo_id=tramo_id, distancia_m=distancia_m.quantize(Decimal("0.001")) if distancia_m is not None else None,
+                    movido=True if c["origen"] == ORIGEN_REGLA else None,
+                )
+            if nuevo is not None:
+                await self._castillos.fijar_elemento(castillo_id, elemento_ref=nuevo[0], ancho_m=nuevo[1], tipo_a_mano=True if c["origen"] == ORIGEN_REGLA else None)
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=castillo_id)
             await self._uow.commit()
@@ -312,8 +347,31 @@ class GestionarCastillosDeLaRed:
         dominio, tramos = await self._dominio(plano_id, version)
         await self._exigir_sus_tramos(c, dominio, tramos, rol, usuario_id)
         async with self._uow:
-            await self._castillos.fijar_estado(castillo_id, suprimido=False, movido=False)
+            await self._castillos.fijar_estado(castillo_id, suprimido=False, movido=False, tipo_a_mano=False)
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en, castillo_id=castillo_id)
+            await self._uow.commit()
+        return r
+
+    async def restaurar_del_muro(self, trazo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> ResultadoDeCastillos:
+        """«Restaurar los del artefacto»: todos los castillos de regla que carga este muro vuelven a lo que dicen su artefacto y la hoja (lugar, tipo y los quitados). Los que se
+        agregaron a mano se quedan (no vienen del artefacto); los de otros muros no se tocan."""
+        tramo = await self._red.tramo(trazo_id)
+        if tramo is None:
+            raise NodoNoEncontrado(f"El tramo {trazo_id} no existe o no está en tu alcance.")
+        plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
+        plano = await self._plano(plano_id)
+        dominio, tramos = await self._dominio(plano_id, version)
+        self._exigir_que_toca([t for t in tramos if str(t["trazo_id"]) == str(trazo_id)], rol, usuario_id)
+        async with self._uow:
+            for c in await self._castillos.de_la_hoja(plano_id, version):
+                if c["origen"] != ORIGEN_REGLA:
+                    continue
+                if tramo_de_cargo(dominio, nodo_id=str(c["nodo_id"]) if c["nodo_id"] else None, tramo_id=str(c["tramo_id"]) if c["tramo_id"] else None) != str(trazo_id):
+                    continue
+                if c["suprimido"] or c["movido"] or c.get("tipo_a_mano"):
+                    await self._castillos.fijar_estado(UUID(str(c["id"])), suprimido=False, movido=False, tipo_a_mano=False)
+            cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
+            r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en)
             await self._uow.commit()
         return r

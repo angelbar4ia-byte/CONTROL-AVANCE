@@ -9,10 +9,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.domain.cuantificacion.drivers import definicion_de, resolver
+
 __all__ = ["RepositorioCastillosDeRedSQL"]
 
 _COLUMNAS = (
-    "id, plano_id, version_plano, nodo_id, tramo_id, distancia_m, cargo_tramo_id, elemento_ref, ancho_m, origen, regla, clave, suprimido, movido, vano_id, lado"
+    "id, plano_id, version_plano, nodo_id, tramo_id, distancia_m, cargo_tramo_id, elemento_ref, ancho_m, origen, regla, clave, suprimido, movido, vano_id, lado, tipo_a_mano"
 )
 
 
@@ -108,15 +110,53 @@ class RepositorioCastillosDeRedSQL:
             {"i": str(castillo_id), "n": str(nodo_id) if nodo_id else None, "t": str(tramo_id) if tramo_id else None, "d": distancia_m, "m": movido},
         )
 
-    async def fijar_estado(self, castillo_id: UUID, *, suprimido: bool, movido: bool) -> None:
+    async def fijar_estado(self, castillo_id: UUID, *, suprimido: bool, movido: bool, tipo_a_mano: bool | None = None) -> None:
         await self._sesion.execute(
-            text("update muro_castillo set suprimido = :s, movido = :m where id = :i"), {"i": str(castillo_id), "s": suprimido, "m": movido}
+            text("update muro_castillo set suprimido = :s, movido = :m, tipo_a_mano = coalesce(:t, tipo_a_mano) where id = :i"),
+            {"i": str(castillo_id), "s": suprimido, "m": movido, "t": tipo_a_mano},
         )
 
-    async def fijar_elemento(self, castillo_id: UUID, *, elemento_ref: str, ancho_m: Decimal) -> None:
+    async def fijar_elemento(self, castillo_id: UUID, *, elemento_ref: str, ancho_m: Decimal, tipo_a_mano: bool | None = None) -> None:
         await self._sesion.execute(
-            text("update muro_castillo set elemento_ref = :e, ancho_m = :a where id = :i"), {"i": str(castillo_id), "e": elemento_ref, "a": ancho_m}
+            text("update muro_castillo set elemento_ref = :e, ancho_m = :a, tipo_a_mano = coalesce(:t, tipo_a_mano) where id = :i"),
+            {"i": str(castillo_id), "e": elemento_ref, "a": ancho_m, "t": tipo_a_mano},
         )
+
+    async def artefactos_de_los_tramos(self, plano_id: UUID, version_plano: int) -> dict[UUID, list[dict[str, Any]]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select t.id as trazo_id, mp.elementos
+                      from muro_tramo mt join trazo t on t.id = mt.trazo_id join muro_plantilla mp on mp.id = t.muro_plantilla_id
+                     where t.plano_id = :p and t.version_plano = :v and t.hueco_de is null
+                    """
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        return {UUID(str(f["trazo_id"])): list(f["elementos"] or []) for f in filas}
+
+    async def separacion_del_driver(self, plano_id: UUID) -> Decimal | None:
+        """El driver `separacion_castillos` vigente en la obra de la hoja (el valor de la obra si el driver es ajustable y lo tiene; si no, el de la organización o el inicial)."""
+        definicion = definicion_de("separacion_castillos")
+        if definicion is None:
+            return None
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select v.nivel, v.valor, v.modo from driver_valor v join plano p on p.id = :p "
+                    "where v.clave = 'separacion_castillos' and (v.nivel = 'global' or (v.nivel = 'obra' and v.obra_id = p.obra_id))"
+                ),
+                {"p": str(plano_id)},
+            )
+        ).mappings().all()
+        g = next((f for f in filas if f["nivel"] == "global"), None)
+        o = next((f for f in filas if f["nivel"] == "obra"), None)
+        vigente = resolver(
+            definicion, valor_global=g["valor"] if g else None, modo_global=g["modo"] if g else None, valor_obra=o["valor"] if o else None
+        )
+        return Decimal(str(vigente.valor))
 
     async def fijar_regla(self, castillo_id: UUID, regla: str) -> None:
         await self._sesion.execute(text("update muro_castillo set regla = :r where id = :i and origen = 'regla'"), {"i": str(castillo_id), "r": regla})

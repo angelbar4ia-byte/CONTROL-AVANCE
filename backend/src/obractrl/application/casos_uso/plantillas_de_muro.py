@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -124,8 +125,11 @@ class GestionarPlantillasDeMuro:
         tomas: Any | None = None,
         mamposteria: Any | None = None,
         catalogos: Any | None = None,
+        red: Any | None = None,
     ) -> None:
         self._plantillas = plantillas
+        # La red de muros: los castillos de un tramo salen de su artefacto, así que al elegirlo, cambiarlo o quitarlo se rehacen (D-661).
+        self._red = red
         self._elementos = elementos
         self._conceptos = conceptos
         self._trazos = trazos
@@ -375,6 +379,15 @@ class GestionarPlantillasDeMuro:
             )
         return salida
 
+    async def _rehacer_castillos(self, trazo_id: UUID) -> None:
+        """Los castillos de la red salen del artefacto del tramo (tipo y separación): al elegirlo, cambiarlo o quitarlo se rehacen y lo que mide cada tramo cuyo ancho cargado cambió se
+        recalcula, dentro de la misma transacción. Un muro que no es tramo de la red no cambia."""
+        if self._red is None or not await self._red.es_tramo(trazo_id):
+            return
+        cambiados = await self._red.rehacer_castillos_del_tramo(trazo_id)
+        if cambiados:
+            await self._red.recalcular(await self._red.nodos_de_cuantificacion(cambiados), datetime.now(UTC))
+
     async def _rehacer_tomas(self, trazo_id: UUID) -> None:
         """Elegir o desligar la plantilla cambia lo que sus conceptos toman (castillos estimados y cadenas): se rehace dentro de la transacción."""
         if self._tomas is not None:
@@ -402,6 +415,7 @@ class GestionarPlantillasDeMuro:
                     trazo_id=trazo_id, tipo=actual["tipo"], acabado=actual["acabado"], material=actual["material"],
                     ubicacion=actual["ubicacion"], plantilla_id=None,
                 )
+                await self._rehacer_castillos(trazo_id)
                 await self._rehacer_tomas(trazo_id)
                 await self._uow.commit()
         else:
@@ -417,6 +431,7 @@ class GestionarPlantillasDeMuro:
                     await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=nivel_id, etapa_id=etapa_id, conservar=True)
                 if self._mamposteria is not None:
                     mamposteria = await self._mamposteria.asegurar(trazo_id)
+                await self._rehacer_castillos(trazo_id)
                 await self._rehacer_tomas(trazo_id)
                 await self._uow.commit()
         c = await self._trazos.clasificacion_de_muro(trazo_id)

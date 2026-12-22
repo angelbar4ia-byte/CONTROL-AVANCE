@@ -809,13 +809,14 @@ class RegistrarTrazoConEnlaces:
                 pendiente_pct=cmd.pendiente_pct,
             )
             vecinos: list[UUID] = []
+            if cmd.muro_plantilla_id is not None:
+                # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta). Y va ANTES de dar de alta el tramo: los castillos de
+                # la red salen del artefacto del muro (su tipo y su separación) y se rehacen al nacer el tramo.
+                await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
             if plan_de_tramo is not None:
                 # El tramo y sus nodos nacen con el trazo; los recortes se escriben ANTES de medir (la cantidad se lee de la base).
                 vecinos = await self._red.dar_de_alta(trazo_id, plan_de_tramo)
                 await self._red.exigir_gobierno_de_vecinos(vecinos, cmd.rol)
-            if cmd.muro_plantilla_id is not None:
-                # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta).
-                await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
             if (cmd.muro_nivel_id is not None or cmd.muro_etapa_id is not None) and self._mamposteria is not None:
                 await self._mamposteria.fijar_contexto(trazo_id, nivel_id=cmd.muro_nivel_id, etapa_id=cmd.muro_etapa_id)
             if cmd.revestimiento_muro_id is not None:

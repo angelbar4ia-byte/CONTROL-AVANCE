@@ -50,6 +50,7 @@ __all__ = [
     "CastilloDeRegla",
     "CastilloGuardado",
     "ErrorDeCastillo",
+    "PlanDeTramo",
     "PuntoDeCorte",
     "Reconciliacion",
     "ReglaDeCastillo",
@@ -57,6 +58,7 @@ __all__ = [
     "VanoParaJamba",
     "apoyos_de_tramo",
     "partir_logicos",
+    "plan_del_tramo",
     "punto_de_corte",
     "reconciliar",
     "repartir_al_partir",
@@ -147,6 +149,8 @@ class CastilloDeRegla:
     distancia_m: Decimal | None = None
     vano_id: str | None = None
     lado: int | None = None
+    elemento_ref: str | None = None
+    """El tipo de castillo que pone la regla aquí (el del artefacto del tramo, o el de la hoja)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +178,84 @@ class Reconciliacion:
     """(id, distancia) castillos sobre un tramo que se acortó: quedan en su extremo."""
     reclasificar: list[tuple[str, str]] = field(default_factory=list)
     """(id, regla) castillos de regla cuyo nodo cambió de tipo (un extremo que se volvió esquina): conservan su clave y su estado, solo cambia qué regla los pone."""
+    tipos: dict[str, str] = field(default_factory=dict)
+    """clave → el tipo de castillo (clave del elemento) que ponen las reglas ahí: lo que sigue un castillo de regla mientras su tipo no se haya puesto a mano."""
+
+
+@dataclass(frozen=True, slots=True)
+class PlanDeTramo:
+    """Qué castillos pide un tramo de la red. Salen del artefacto del muro (su tipo y su separación) y, sin artefacto, de la regla de la hoja (D-661).
+
+    - `pide`: el tramo pide castillos. Un artefacto sin castillos (el tabique) no los pide: ni en sus nodos ni entre ellos.
+    - `nodo_ref`: el tipo que pone en los nodos donde llega (extremo, esquina, T, cruce); `None` = ninguno.
+    - `inter_ref` y `inter_sep_m`: el tipo y la separación máxima de los que va poniendo a lo largo del tramo; `None` = ninguno.
+    - `jamba_ref`: el tipo de las jambas de sus vanos.
+    - `con_artefacto`: de dónde salen: del artefacto (verdadero) o de la hoja."""
+
+    pide: bool = True
+    nodo_ref: str | None = None
+    inter_ref: str | None = None
+    inter_sep_m: Decimal | None = None
+    jamba_ref: str | None = None
+    con_artefacto: bool = False
+
+    @staticmethod
+    def de_la_hoja(reglas: ReglasDeCastillos) -> PlanDeTramo:
+        sep = reglas.separacion_max_m
+        return PlanDeTramo(True, reglas.elemento_ref, reglas.elemento_ref if sep is not None else None, sep, reglas.elemento_ref, False)
+
+
+def plan_del_tramo(
+    elementos: Sequence[Mapping[str, object]] | None, reglas: ReglasDeCastillos, *, separacion_del_driver: Decimal | None = None
+) -> tuple[PlanDeTramo, list[str]]:
+    """El plan de castillos de un tramo y los avisos que merece. `elementos` son los de la plantilla del muro (`None` = el muro no tiene artefacto).
+
+    | El tramo tiene | Tipo | Separación |
+    |---|---|---|
+    | Artefacto con castillo por separación | el del artefacto | la del artefacto (`sep_m`; sin ella, el driver de la obra; sin él, la de la hoja) |
+    | Artefacto con castillo en extremos | el del artefacto | ninguna intermedia |
+    | Artefacto con castillo «por ml» o «total» | el del artefacto | la de la hoja (esas reglas no dicen dónde va cada uno) |
+    | Artefacto sin castillos | ninguno | ninguna |
+    | Sin artefacto | el de la hoja | la de la hoja |
+
+    Con un castillo para extremos y otro por separación, el primero va en los nodos y el segundo entre ellos. Con dos por separación se coloca el primero y se avisa."""
+    if elementos is None:
+        return PlanDeTramo.de_la_hoja(reglas), []
+    castillos = [e for e in elementos if e.get("clase") == "castillo" and str(e.get("ref") or "").strip()]
+    if not castillos:
+        return PlanDeTramo(False, None, None, None, None, True), []
+    avisos: list[str] = []
+
+    def regla(e: Mapping[str, object]) -> str:
+        r = str(e.get("regla") or "")
+        return r or ("separacion" if e.get("sep_m") not in (None, "") else "extremos")
+
+    def ref(e: Mapping[str, object]) -> str:
+        return str(e["ref"]).strip()
+
+    extremos = [e for e in castillos if regla(e) == "extremos"]
+    separados = [e for e in castillos if regla(e) == "separacion"]
+    otros = [e for e in castillos if regla(e) in ("por_ml", "total")]
+    nodo = (extremos or separados or otros)[0]
+    if len(separados) > 1:
+        avisos.append(f"El artefacto trae {len(separados)} castillos por separación: se coloca el primero ({ref(separados[0])}).")
+    if len(extremos) > 1:
+        avisos.append(f"El artefacto trae {len(extremos)} castillos en extremos: se coloca el primero ({ref(extremos[0])}).")
+    inter: Mapping[str, object] | None = (separados or otros or [None])[0]
+    inter_sep: Decimal | None = None
+    if inter is not None:
+        if regla(inter) == "separacion" and inter.get("sep_m") not in (None, ""):
+            inter_sep = Decimal(str(inter["sep_m"]))
+        elif regla(inter) == "separacion" and separacion_del_driver is not None:
+            inter_sep = separacion_del_driver
+        else:
+            inter_sep = reglas.separacion_max_m
+        if inter_sep is not None:
+            inter_sep = max(inter_sep, SEPARACION_MINIMA_M)
+    return (
+        PlanDeTramo(True, ref(nodo), ref(inter) if inter is not None and inter_sep is not None else None, inter_sep, ref(nodo), True),
+        avisos,
+    )
 
 
 def _q(valor: Decimal) -> Decimal:
@@ -235,17 +317,33 @@ def reconciliar(
     escala: float,
     ancho_m: Decimal,
     vanos: Sequence[VanoParaJamba] = (),
+    planes: Mapping[str, PlanDeTramo] | None = None,
+    anchos: Mapping[str, Decimal] | None = None,
 ) -> Reconciliacion:
-    """Lo que hay que hacer con los castillos guardados de una hoja para que cumplan las reglas. `ancho_m` es lo que mide a lo largo del muro el castillo de las reglas."""
+    """Lo que hay que hacer con los castillos guardados de una hoja para que cumplan las reglas. `ancho_m` es lo que mide a lo largo del muro el castillo de las reglas de la hoja.
+
+    `planes` dice, por tramo, qué castillos pide (su artefacto, o la hoja si no tiene) y `anchos` lo que mide cada tipo de castillo (clave del elemento → ancho): cada castillo ocupa el
+    ancho de SU tipo. Un tipo que no está en `anchos` (no existe en la biblioteca) no se coloca. Sin `planes`, todos los tramos siguen la hoja (como antes del artefacto)."""
     reglas.validar()
+    anchos = dict(anchos) if anchos is not None else {reglas.elemento_ref: ancho_m}
+    de_la_hoja = PlanDeTramo.de_la_hoja(reglas)
+
+    def plan_de(tramo_id: str) -> PlanDeTramo:
+        return (planes or {}).get(tramo_id, de_la_hoja)
+
     por_clave = {c.clave: c for c in guardados if c.clave}
     deseados: dict[str, CastilloDeRegla] = {}
-    # 1 · Nodos.
+    # 1 · Nodos: la hoja dice en qué tipos de nodo van; el tipo es el del tramo que lo carga y, si ese no pide castillo, el del primer tramo que sí lo pide (en el orden de la red).
     for nodo_id in sorted(red.nodos):
         regla = reglas.del_nodo(red.tipo_de_nodo(nodo_id)) if red.grado(nodo_id) else None
-        if regla is not None:
+        if regla is None:
+            continue
+        cargo = tramo_de_cargo(red, nodo_id=nodo_id)
+        candidatos = ([red.tramos[cargo]] if cargo in red.tramos else []) + sorted((t for t in red.tramos_en(nodo_id) if t.id != cargo), key=lambda t: (t.orden, t.id))
+        ref = next((plan_de(t.id).nodo_ref for t in candidatos if plan_de(t.id).pide and plan_de(t.id).nodo_ref in anchos), None)
+        if ref is not None:
             clave = f"nodo:{nodo_id}"
-            deseados[clave] = CastilloDeRegla(clave, regla, nodo_id=nodo_id)
+            deseados[clave] = CastilloDeRegla(clave, regla, nodo_id=nodo_id, elemento_ref=ref)
     # 2 · Jambas (fase 2.3): a cada lado del vano que las pide (o de todos, con la regla de la hoja), sin salirse del tramo, sin encimarse con el castillo de un extremo ni con otro vano.
     huecos: dict[str, list[tuple[Decimal, Decimal]]] = {}
     for v in vanos:
@@ -254,22 +352,24 @@ def reconciliar(
         if not (reglas.jambas or v.con_jambas):
             continue
         tramo = red.tramos.get(v.tramo_id)
-        if tramo is None:
+        plan = plan_de(v.tramo_id)
+        if tramo is None or not plan.pide or plan.jamba_ref not in anchos:
             continue
+        ancho = anchos[plan.jamba_ref]
         largo = _largo(red, tramo, escala)
         for lado in (-1, 1):
-            d = _q(v.posicion_m + lado * (v.ancho_m / 2 + ancho_m / 2))
-            if d - ancho_m / 2 < -_EPS or d + ancho_m / 2 > largo + _EPS:
+            d = _q(v.posicion_m + lado * (v.ancho_m / 2 + ancho / 2))
+            if d - ancho / 2 < -_EPS or d + ancho / 2 > largo + _EPS:
                 continue
             encima = any(
-                f"nodo:{n}" in deseados and abs(d - donde) < ancho_m - _EPS
+                f"nodo:{n}" in deseados and abs(d - donde) < (ancho + anchos[deseados[f"nodo:{n}"].elemento_ref or reglas.elemento_ref]) / 2 - _EPS
                 for n, donde in ((tramo.nodo_ini, Decimal(0)), (tramo.nodo_fin, largo))
             )
-            en_otro_vano = any(a + _EPS < d + ancho_m / 2 and d - ancho_m / 2 < b - _EPS for a, b in huecos.get(v.tramo_id, ()))
+            en_otro_vano = any(a + _EPS < d + ancho / 2 and d - ancho / 2 < b - _EPS for a, b in huecos.get(v.tramo_id, ()))
             if encima or en_otro_vano:
                 continue
             clave = f"jamba:{v.id}:{lado}"
-            deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.JAMBA, tramo_id=tramo.id, distancia_m=d, vano_id=v.id, lado=lado)
+            deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.JAMBA, tramo_id=tramo.id, distancia_m=d, vano_id=v.id, lado=lado, elemento_ref=plan.jamba_ref)
 
     def efectivo(clave: str, regla: CastilloDeRegla) -> tuple[bool, tuple[str | None, str | None, Decimal | None]]:
         """(cuenta, dónde): lo guardado manda si se movió; si se quitó, no cuenta; si no hay nada guardado o está sin tocar, manda la regla."""
@@ -291,27 +391,30 @@ def reconciliar(
         es_ancla = g.origen == ORIGEN_MANUAL or (g.movido and g.clave not in deseados)
         if g.tramo_id in anclajes and g.distancia_m is not None and not g.suprimido and es_ancla and not (g.clave or "").startswith("sep:"):
             anclajes[g.tramo_id].add(g.distancia_m)
-    if reglas.separacion_max_m is not None:
-        sep = reglas.separacion_max_m
-        for tramo in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
-            vacios = huecos.get(tramo.id, [])
-            puntos = sorted(anclajes[tramo.id])
-            n = 0
-            for a, b in pairwise(puntos):
-                hueco = b - a
-                if hueco <= sep:
+    for tramo in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
+        plan = plan_de(tramo.id)
+        if not plan.pide or plan.inter_sep_m is None or plan.inter_ref not in anchos:
+            continue
+        sep, ancho = plan.inter_sep_m, anchos[plan.inter_ref]
+        vacios = huecos.get(tramo.id, [])
+        puntos = sorted(anclajes[tramo.id])
+        n = 0
+        for a, b in pairwise(puntos):
+            hueco = b - a
+            if hueco <= sep:
+                continue
+            faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
+            for j in range(1, faltan + 1):
+                n += 1
+                donde = _q(a + hueco * j / (faltan + 1))
+                # Un castillo de separación no cae dentro de un vano (el vano manda: ahí no hay muro); el número `n` se conserva para no mover la clave de los demás.
+                if any(va + _EPS < donde + ancho / 2 and donde - ancho / 2 < vb - _EPS for va, vb in vacios):
                     continue
-                faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
-                for j in range(1, faltan + 1):
-                    n += 1
-                    donde = _q(a + hueco * j / (faltan + 1))
-                    # Un castillo de separación no cae dentro de un vano (el vano manda: ahí no hay muro); el número `n` se conserva para no mover la clave de los demás.
-                    if any(va + _EPS < donde + ancho_m / 2 and donde - ancho_m / 2 < vb - _EPS for va, vb in vacios):
-                        continue
-                    clave = f"sep:{tramo.id}:{n}"
-                    deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, tramo_id=tramo.id, distancia_m=donde)
+                clave = f"sep:{tramo.id}:{n}"
+                deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, tramo_id=tramo.id, distancia_m=donde, elemento_ref=plan.inter_ref)
 
     resultado = Reconciliacion()
+    resultado.tipos = {c: r.elemento_ref or reglas.elemento_ref for c, r in deseados.items()}
     for clave in sorted(deseados):
         regla = deseados[clave]
         g = por_clave.get(clave)
