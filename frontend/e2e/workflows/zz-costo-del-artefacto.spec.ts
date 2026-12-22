@@ -11,7 +11,7 @@ import { entrarComo, expect, llamarApi, medidasPropias, test } from '../infraest
  * $90 y la cadena sin precio, que deja el costo «Incompleto». La mampostería (EST-02010, compartido) lleva su partida de $200; el total se comprueba contra los
  * renglones, no contra un número fijo.
  *
- * Rango de alto de castillo reservado: 34.0. Las medidas de sus dos elementos salen de `medidasPropias()`, así dos repeticiones a la vez nunca chocan.
+ * Rango de alto de castillo reservado: 35.0. Las medidas de sus dos elementos salen de `medidasPropias()`, así dos repeticiones a la vez nunca chocan.
  */
 
 const PARTES = [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }];
@@ -78,7 +78,7 @@ async function prepararEscena(request: APIRequestContext): Promise<Escena> {
   const castillo = `KC${sufijo}`.slice(0, 20);
   const cadena = `CC${sufijo}`.slice(0, 20);
   const elemento = (cuerpo: Record<string, unknown>) => llamarApi<{ id: string }>(request, 'control', 'POST', '/elementos-parametricos', cuerpo);
-  const k = await elemento({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15 + delCastillo.b, alto: Number((34 + delCastillo.a - 0.15).toFixed(6)) } });
+  const k = await elemento({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15 + delCastillo.b, alto: Number((35 + delCastillo.a - 0.15).toFixed(6)) } });
   const ce = await elemento({ clave: cadena, nombre: `Cadena ${cadena}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'intermedia', parametros: { ancho, alto: 0.2 + extraAlto } });
   const enlazar = (id: string, cuerpo: Record<string, unknown>) => llamarApi(request, 'control', 'POST', `/elementos-parametricos/${id}/conceptos-por-contexto`, cuerpo);
   await enlazar(k.id, { concepto_id: ids.get(porPieza), unidad: 'pza', toma: { acero: true, estribos: true, alambre: true }, alto_hasta_m: 4 });

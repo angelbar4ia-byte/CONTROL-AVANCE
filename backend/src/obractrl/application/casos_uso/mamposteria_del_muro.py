@@ -34,9 +34,9 @@ from obractrl.domain.cuantificacion.muro_tabique import ELEMENTOS_DE_TABIQUE
 from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
 from obractrl.domain.cuantificacion.reglas import TipoNodoCuantificacion
 
-__all__ = ["MamposteriaDelMuro", "es_concepto_de_mamposteria"]
+__all__ = ["CONCEPTOS_DE_MAMPOSTERIA", "MamposteriaDelMuro", "es_concepto_de_mamposteria"]
 
-_CONCEPTOS_DE_MAMPOSTERIA = frozenset(
+CONCEPTOS_DE_MAMPOSTERIA = frozenset(
     {str(m["concepto"]).upper() for m in MATERIALES_DE_MURO.values() if m["concepto"]}
     | {"EST-02011"}
     | {k.upper() for k, e in ELEMENTOS_DE_TABIQUE.items() if e.categoria[0] == "muros"}
@@ -46,7 +46,7 @@ _CONCEPTOS_DE_MAMPOSTERIA = frozenset(
 
 def es_concepto_de_mamposteria(clave: str | None) -> bool:
     """El concepto es el de un muro de mampostería (tabique, sillar o cantera) del catálogo o de los elementos."""
-    return clave is not None and clave.upper() in _CONCEPTOS_DE_MAMPOSTERIA
+    return clave is not None and clave.upper() in CONCEPTOS_DE_MAMPOSTERIA
 
 
 class MamposteriaDelMuro:
@@ -88,9 +88,9 @@ class MamposteriaDelMuro:
         """El nivel y la etapa EXPLÍCITOS del muro (0154), dentro de la transacción de quien llama."""
         await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=nivel_id, etapa_id=etapa_id, conservar=True)
 
-    async def asegurar(self, trazo_id: UUID, *, detectada_en: datetime | None = None) -> dict[str, Any]:
-        """Enlaza la mampostería del muro si no la trae. Devuelve `{estado, concepto, avisos}`; `estado` es `creado`, `ya_tenia`, `sin_plantilla`,
-        `sin_concepto`, `falta_actividad` o `falta_nivel`."""
+    async def decidir(self, trazo_id: UUID) -> dict[str, Any]:
+        """Qué haría `asegurar` con la mampostería de este muro, **sin escribir nada**: `{estado, concepto, avisos}`. `estado` es `sin_plantilla`, `ya_tenia`,
+        `sin_concepto`, `falta_actividad`, `falta_nivel` o `por_enlazar` (hay actividad y todavía no hay enlace; trae además `actividad`, `contexto` y `origen`)."""
         plantilla = await self._trazos.plantilla_de_muro(trazo_id)
         if plantilla is None:
             return {"estado": "sin_plantilla", "concepto": None, "avisos": []}
@@ -129,7 +129,15 @@ class MamposteriaDelMuro:
             return {"estado": "falta_nivel", "concepto": decidido, "avisos": list(dict.fromkeys(avisos))}
         if len(elegibles) > 1:
             avisos.append(f"Hay {len(elegibles)} actividades de {decidido} en ese nivel y esa etapa: se enlazó la primera del presupuesto.")
-        actividad = elegibles[0]
+        return {"estado": "por_enlazar", "concepto": decidido, "origen": origen, "avisos": avisos, "actividad": elegibles[0], "contexto": contexto}
+
+    async def asegurar(self, trazo_id: UUID, *, detectada_en: datetime | None = None) -> dict[str, Any]:
+        """Enlaza la mampostería del muro si no la trae. Devuelve `{estado, concepto, avisos}`; `estado` es `creado`, `ya_tenia`, `sin_plantilla`,
+        `sin_concepto`, `falta_actividad` o `falta_nivel`."""
+        d = await self.decidir(trazo_id)
+        if d["estado"] != "por_enlazar":
+            return d
+        decidido, origen, avisos, actividad, contexto = d["concepto"], d["origen"], d["avisos"], d["actividad"], d["contexto"]
         # Con una sola actividad posible, su nivel y su etapa quedan como los del muro: explícitos, no inferidos (y se avisa).
         if contexto.get("nivel_explicito") is not True and (actividad["nivel_id"] is not None or actividad["etapa_id"] is not None):
             await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=actividad["nivel_id"], etapa_id=actividad["etapa_id"], conservar=True)

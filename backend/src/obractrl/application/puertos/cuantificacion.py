@@ -17,6 +17,7 @@ from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
 from obractrl.domain.cuantificacion.aportes import Aporte, AvisoDeToma
+from obractrl.domain.cuantificacion.plan_de_escritura import PlanDeEscritura
 
 __all__ = [
     "RepositorioEnlacesCuantificacion",
@@ -438,6 +439,10 @@ class RepositorioMatrices(Protocol):
         """La escritura única (fase 0.4): aplica los aportes de elementos, zonas y espacios a las matrices de la obra (D-639) y devuelve las actividades a recalcular.
         `partidas_de_espacio` (0143) son las partidas del árbol que están dentro de un espacio: lo que cae en una se escribe solo en ella. Las reglas contra el doble
         conteo (R1 lo medido manda, R2 partida de espacio exclusiva, R3 enrutadas) son las de `domain.cuantificacion.aportes`."""
+        ...
+
+    async def planear_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> PlanDeEscritura:
+        """El plan que `aplicar_aportes` ejecuta (qué se escribe y qué se queda fuera, con su motivo), sin escribir nada."""
         ...
 
     async def avisos_de_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> list[AvisoDeToma]:

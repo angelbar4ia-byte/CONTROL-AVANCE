@@ -3533,6 +3533,58 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/artefactos/rastro": {
+      "get": {
+        "tags": [
+          "cuantificacion"
+        ],
+        "summary": "Qué aporta cada artefacto a la obra y qué se está quedando sin sumar",
+        "description": "Solo lee: no cambia ninguna cantidad.",
+        "operationId": "rastro_de_artefactos_api_v1_obras__obra_id__artefactos_rastro_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RastroDeArtefactosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ensambles": {
       "get": {
         "tags": [
@@ -39490,6 +39542,37 @@
         ],
         "title": "ArranqueRespuesta"
       },
+      "ArtefactoDeLaFila": {
+        "properties": {
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "raiz_id",
+          "clave",
+          "nombre"
+        ],
+        "title": "ArtefactoDeLaFila"
+      },
       "ArtefactoDeLaSalida": {
         "properties": {
           "clave": {
@@ -39515,6 +39598,104 @@
           "partes"
         ],
         "title": "ArtefactoDeLaSalida"
+      },
+      "ArtefactoDelRastro": {
+        "properties": {
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "por_validar": {
+            "type": "boolean",
+            "title": "Por Validar"
+          },
+          "versiones": {
+            "items": {
+              "$ref": "#/components/schemas/VersionDelArtefacto"
+            },
+            "type": "array",
+            "title": "Versiones"
+          },
+          "muros_total": {
+            "type": "integer",
+            "title": "Muros Total"
+          },
+          "metros": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Metros"
+          },
+          "m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "M2"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDelRastro"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "muros": {
+            "items": {
+              "$ref": "#/components/schemas/MuroDelRastro"
+            },
+            "type": "array",
+            "title": "Muros"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "raiz_id",
+          "clave",
+          "nombre",
+          "por_validar",
+          "versiones",
+          "muros_total",
+          "metros",
+          "m2",
+          "importe",
+          "conceptos",
+          "muros",
+          "avisos"
+        ],
+        "title": "ArtefactoDelRastro"
       },
       "AsignacionCreada": {
         "properties": {
@@ -48754,6 +48935,44 @@
         ],
         "title": "ConceptoDeLaFicha"
       },
+      "ConceptoDeLaFila": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "descripcion"
+        ],
+        "title": "ConceptoDeLaFila"
+      },
       "ConceptoDeLaInstalacion": {
         "properties": {
           "parte": {
@@ -50310,6 +50529,64 @@
           "materiales"
         ],
         "title": "ConceptoDelPlanoRespuesta"
+      },
+      "ConceptoDelRastro": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad",
+            "description": "Lo que este artefacto SÍ suma a la obra."
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe",
+            "description": "Cantidad × precio de la partida (o de la matriz interna) que la recibe; `null` si tu rol no ve costos."
+          },
+          "partidas": {
+            "items": {
+              "$ref": "#/components/schemas/PartidaDelRastro"
+            },
+            "type": "array",
+            "title": "Partidas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "unidad",
+          "cantidad",
+          "importe",
+          "partidas"
+        ],
+        "title": "ConceptoDelRastro"
       },
       "ConceptoDelRelleno": {
         "properties": {
@@ -67240,6 +67517,160 @@
         ],
         "title": "FilaDelPlanDeApu"
       },
+      "FilaSinSumar": {
+        "properties": {
+          "origen": {
+            "type": "string",
+            "title": "Origen",
+            "description": "`muro`, `elemento`, `zona`, `espacio`, `vano`, `acabado`, `domo`, `cancel_de_bano`…"
+          },
+          "origen_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "hoja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja"
+          },
+          "plano_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtefactoDeLaFila"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parte": {
+            "type": "string",
+            "title": "Parte"
+          },
+          "concepto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConceptoDeLaFila"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "motivo": {
+            "$ref": "#/components/schemas/MotivoSinSumar"
+          },
+          "titulo": {
+            "type": "string",
+            "title": "Titulo"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "que_hacer": {
+            "type": "string",
+            "title": "Que Hacer"
+          },
+          "trazo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trazo Id",
+            "description": "Para ubicarlo en el plano; `null` si no es un trazo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "origen",
+          "origen_id",
+          "nombre",
+          "hoja",
+          "plano_id",
+          "nivel",
+          "artefacto",
+          "parte",
+          "concepto",
+          "cantidad",
+          "unidad",
+          "motivo",
+          "titulo",
+          "texto",
+          "que_hacer",
+          "trazo_id"
+        ],
+        "title": "FilaSinSumar"
+      },
       "FiltroDelDren": {
         "properties": {
           "espesor_cm": {
@@ -77228,6 +77659,26 @@
         ],
         "title": "ModoRespuesta"
       },
+      "MotivoSinSumar": {
+        "type": "string",
+        "enum": [
+          "falta_partida",
+          "concepto_en_solicitud",
+          "unidad_no_admitida",
+          "sin_concepto",
+          "plantilla_no_cabe",
+          "elemento_fuera_del_catalogo",
+          "castillo_sin_altura",
+          "mamposteria_sin_concepto",
+          "mamposteria_sin_partida",
+          "muro_sin_nivel",
+          "varias_partidas",
+          "ninguna_partida",
+          "lo_medido_manda",
+          "unidad_distinta"
+        ],
+        "title": "MotivoSinSumar"
+      },
       "MoverNodoDeRedPeticion": {
         "properties": {
           "x": {
@@ -77634,6 +78085,80 @@
           "trazo_id"
         ],
         "title": "MuroDeConcretoDeLaZonaPeticion"
+      },
+      "MuroDelRastro": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "hoja": {
+            "type": "string",
+            "title": "Hoja"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "metros": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metros"
+          },
+          "m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M2",
+            "description": "M² netos (largo × alto menos vanos)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "nombre",
+          "plano_id",
+          "hoja",
+          "nivel",
+          "version",
+          "metros",
+          "m2"
+        ],
+        "title": "MuroDelRastro"
       },
       "MuroDelTrazoPeticion": {
         "properties": {
@@ -82600,6 +83125,51 @@
         "type": "object",
         "title": "ParticiparPeticion"
       },
+      "PartidaDelRastro": {
+        "properties": {
+          "actividad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "nombre",
+          "cantidad",
+          "importe"
+        ],
+        "title": "PartidaDelRastro"
+      },
       "PartidaExistenteRespuesta": {
         "properties": {
           "actual": {
@@ -87392,6 +87962,49 @@
         ],
         "title": "RampaDeLaEscalera"
       },
+      "RastroDeArtefactosRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "importes": {
+            "type": "string",
+            "enum": [
+              "visibles",
+              "ocultos"
+            ],
+            "title": "Importes"
+          },
+          "artefactos": {
+            "items": {
+              "$ref": "#/components/schemas/ArtefactoDelRastro"
+            },
+            "type": "array",
+            "title": "Artefactos"
+          },
+          "sin_sumar": {
+            "items": {
+              "$ref": "#/components/schemas/FilaSinSumar"
+            },
+            "type": "array",
+            "title": "Sin Sumar"
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/ResumenDelRastro"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "importes",
+          "artefactos",
+          "sin_sumar",
+          "resumen"
+        ],
+        "title": "RastroDeArtefactosRespuesta"
+      },
       "ReasignarConceptoPeticion": {
         "properties": {
           "concepto_id": {
@@ -91944,6 +92557,34 @@
         ],
         "title": "ResumenDeObraRespuesta",
         "description": "Un renglón de «Presupuesto de obras» (§5.1)."
+      },
+      "ResumenDelRastro": {
+        "properties": {
+          "artefactos": {
+            "type": "integer",
+            "title": "Artefactos"
+          },
+          "muros_con_artefacto": {
+            "type": "integer",
+            "title": "Muros Con Artefacto"
+          },
+          "muros_sin_artefacto": {
+            "type": "integer",
+            "title": "Muros Sin Artefacto"
+          },
+          "pendientes": {
+            "type": "integer",
+            "title": "Pendientes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefactos",
+          "muros_con_artefacto",
+          "muros_sin_artefacto",
+          "pendientes"
+        ],
+        "title": "ResumenDelRastro"
       },
       "ReversaRespuesta": {
         "properties": {
@@ -100399,6 +101040,29 @@
           "antepecho_m"
         ],
         "title": "VersionDeVanoRespuesta"
+      },
+      "VersionDelArtefacto": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "validacion": {
+            "type": "string",
+            "title": "Validacion"
+          },
+          "muros": {
+            "type": "integer",
+            "title": "Muros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "validacion",
+          "muros"
+        ],
+        "title": "VersionDelArtefacto"
       },
       "VersionDelPresupuestoRespuesta": {
         "properties": {

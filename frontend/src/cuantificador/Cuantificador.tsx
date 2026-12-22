@@ -114,6 +114,7 @@ import { bloqueDeTipo, NOMBRE_DE_TIPO, tipoDeMedicion } from './tipos';
 import { girar, rotacionValida, type VistaDelPlano } from './vista';
 import { AltaPlano } from './AltaPlano';
 import { ArtefactosDelPresupuesto } from './panel-lateral/ArtefactosDelPresupuesto';
+import { PANEL_DE_ARTEFACTOS_INICIAL, PanelDeArtefactos } from './panel-lateral/PanelDeArtefactos';
 import { ElegirConcepto, type ModoDeElegir, ReasignarConcepto } from './ElegirConcepto';
 import { AltaTrazo, type NodoDePrototipo } from './AltaTrazo';
 import {
@@ -611,6 +612,7 @@ export function EspacioDeTrazo({
   const [guardando, setGuardando] = useState(false);
   const [subiendoPlano, setSubiendoPlano] = useState(false);
   const [seleccion, setSeleccion] = useState<Seleccion | null>(null);
+  const [panelDeArtefactos, setPanelDeArtefactos] = useState(PANEL_DE_ARTEFACTOS_INICIAL);
   /** Los demás trazos de una multiselección (Mayús o Ctrl + clic), además de `seleccion`. */
   const [extras, setExtras] = useState<ReadonlySet<string>>(new Set());
   const [notaPunto, setNotaPunto] = useState<Punto | null>(null);
@@ -1926,6 +1928,18 @@ export function EspacioDeTrazo({
   }
 
   function irAlTrazoDelVano(trazoId: string) {
+    setVanoElegidoId(null);
+    setSeleccion({ tipo: 'trazo', id: trazoId });
+    setExtras(new Set());
+  }
+
+  /** Desde «En la obra» o «Sin sumar»: elige el trazo en el plano, en su hoja. */
+  function ubicarTrazo(planoId: string, trazoId: string) {
+    if (planoId !== planoElegido) {
+      setPlanoElegido(planoId);
+      setBorrador([]);
+    }
+    cambiarHerramienta('seleccionar');
     setVanoElegidoId(null);
     setSeleccion({ tipo: 'trazo', id: trazoId });
     setExtras(new Set());
@@ -3470,10 +3484,12 @@ export function EspacioDeTrazo({
             )}
           </>
         ) : pestana === 'presupuesto' ? (
-          <ArtefactosDelPresupuesto
-            elegida={muroNuevo.plantillaId ?? null}
-            planoId={planoElegido}
-            onElegir={elegirArtefacto}
+          <PanelDeArtefactos
+            obraId={obraId}
+            estado={panelDeArtefactos}
+            onEstado={setPanelDeArtefactos}
+            onUbicar={ubicarTrazo}
+            catalogo={<ArtefactosDelPresupuesto elegida={muroNuevo.plantillaId ?? null} planoId={planoElegido} onElegir={elegirArtefacto} />}
           />
         ) : (
           <div className="text-mute text-sm">

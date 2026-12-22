@@ -518,6 +518,9 @@ class RepositorioElementosParametricosSQL:
                 text(
                     """
                     select t.id as trazo_id, mp.elementos, mp.tipo as tipo_de_plantilla, t.muro_castillos_m2, t.muro_ubicacion as ubicacion,
+                           mp.id as plantilla_id, mp.raiz_id as plantilla_raiz_id, to_jsonb(mp)->>'clave' as plantilla_clave, mp.nombre as plantilla_nombre,
+                           mp.version as plantilla_version, mp.validacion as plantilla_validacion,
+                           p.id as plano_id, p.nombre as hoja, t.rotulo, t.created_at, n.descripcion as nivel_nombre,
                            app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
                            (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,

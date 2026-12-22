@@ -9,6 +9,7 @@ actividad se rehace con ella.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -18,6 +19,7 @@ from obractrl.application.casos_uso.castillos_de_la_red import apoyos_del_tramo
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
     ancho_de_castillo,
     conceptos_de_lo_colocado,
+    nivel_para_conceptos,
     por_espacio,
 )
 from obractrl.application.casos_uso.cuantificar import (
@@ -42,6 +44,7 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     m2_de_castillos_estimados,
     sembrados_por_tipo,
 )
+from obractrl.domain.cuantificacion.conceptos_de_elemento import partes_sin_concepto
 from obractrl.domain.cuantificacion.elementos_parametricos import (
     MATERIALES_DE_UN_ELEMENTO,
     lados_por_defecto,
@@ -50,6 +53,7 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
     toma_por_unidad,
 )
 from obractrl.domain.cuantificacion.partidas_de_obra import Contexto, partida_en_capa
+from obractrl.domain.cuantificacion.rastro import MotivoSinSumar, Omision
 from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
     TipoNodoCuantificacion,
@@ -126,6 +130,34 @@ def filas_de_toma(
     return filas
 
 
+def _uuid(valor: Any) -> UUID | None:
+    return UUID(str(valor)) if valor else None
+
+
+_PARTES = ("acero", "concreto", "cimbra")
+
+
+def _nombre_de_la_parte(instancia: dict[str, Any]) -> str:
+    return f"{'Cadena' if instancia.get('metros') is not None else 'Castillo'} {instancia.get('ref') or ''}".strip()
+
+
+def _medida_de_la_instancia(instancia: dict[str, Any], unidad: str | None = None) -> tuple[Decimal, str]:
+    """Cuánto es lo colocado, para decirlo cuando no suma: en la unidad del concepto si la admite y, si no, en la natural (metros la cadena, piezas el castillo)."""
+    if instancia.get("metros") is not None:
+        return Decimal(str(instancia["metros"])), "ml"
+    piezas = Decimal(str(instancia["piezas"]))
+    if unidad == "ml" and instancia.get("alto_m") is not None:
+        return piezas * Decimal(str(instancia["alto_m"])), "ml"
+    return piezas, "pza"
+
+
+_ESTADOS = {
+    "falta_partida": MotivoSinSumar.FALTA_PARTIDA,
+    "propuesto": MotivoSinSumar.CONCEPTO_EN_SOLICITUD,
+    "unidad_no_admitida": MotivoSinSumar.UNIDAD_NO_ADMITIDA,
+}
+
+
 def _aporte_de_lo_colocado(instancia: dict[str, Any], c: Any) -> Aporte:
     """El aporte de un concepto que paga lo colocado en un muro: de un espacio si el muro está en uno (o compartido), y si no, del elemento."""
     return Aporte(
@@ -134,6 +166,8 @@ def _aporte_de_lo_colocado(instancia: dict[str, Any], c: Any) -> Aporte:
         origen_id=UUID(str(instancia["elemento_id"])) if instancia.get("elemento_id") else None, espacio_id=c.espacio_id,
         # El nivel del muro (fase 1.2): si su partida no tiene actividades, el aporte se ubica por él y no en todas las actividades del concepto.
         nivel_id=UUID(str(instancia["nivel_id"])) if instancia.get("nivel_id") else None,
+        trazo_id=_uuid(instancia.get("trazo_id")), plantilla_id=_uuid(instancia.get("plantilla_id")), elemento_uid=instancia.get("uid") or instancia.get("elemento_uid"),
+        concepto_clave=c.clave,
     )
 
 
@@ -213,7 +247,16 @@ class SincronizarTomas:
             return set()
         return {UUID(str(f["id"])) for f in await self._parametrico.partidas(obra_id) if f.get("espacio_id")}
 
-    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+    async def muros_con_plantilla(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los muros de la obra que eligieron un artefacto, con su plantilla (la versión elegida), hoja y nivel."""
+        if self._parametrico is None or self._trazos is None:
+            return []
+        return await self._elementos.trazos_con_plantilla_de_la_obra(obra_id)
+
+    async def partidas_de_espacio(self, obra_id: UUID) -> set[UUID]:
+        return await self._partidas_de_espacio(obra_id)
+
+    async def aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
         """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
         1. Los elementos colocados en el plano (sin partida: la toma es general).
@@ -245,15 +288,59 @@ class SincronizarTomas:
                         partida_id=partida.id if partida is not None else None, espacio_id=UUID(str(espacio_id)) if espacio_id is not None else None,
                         nivel_id=UUID(str(nivel_id)) if nivel_id is not None else None,
                         origen_nombre=str(elementos[f["elemento_id"]]["nombre"]) if f["elemento_id"] in elementos else None, concepto_clave=str(f["clave"]),
+                        trazo_id=_uuid(next((t.get("id") for t in trazos if t["elemento_parametrico_id"] == f["elemento_id"]), None)),
                     )
                 )
-        aportes.extend([*await self._tomas_de_castillos_colocados(obra_id), *await self._tomas_de_castillos_de_la_red(obra_id), *await self._tomas_de_plantillas(obra_id), *await self._tomas_de_vanos(obra_id)])
+        muros = await self.muros_con_plantilla(obra_id)
+        plantilla_de = {f["trazo_id"]: f.get("plantilla_id") for f in muros}
+        aportes.extend([
+            *await self._tomas_de_castillos_colocados(obra_id, plantilla_de, omisiones), *await self._tomas_de_castillos_de_la_red(obra_id, plantilla_de, omisiones),
+            *await self._tomas_de_plantillas(obra_id, muros, omisiones), *await self._tomas_de_vanos(obra_id),
+        ])
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._cadenas_de_desplante, self._carpinteria, self._acabados, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
                 aportes.extend(await fuente.aportes_de_la_obra(obra_id))
         return aportes
 
-    async def _tomas_de_plantillas(self, obra_id: UUID) -> list[Aporte]:
+    async def _aportes_de_instancias(self, obra_id: UUID, instancias: Any, omisiones: list[Omision] | None) -> list[Aporte]:
+        """Los aportes de lo colocado en muros. Con `omisiones`, además anota lo que no cuenta (concepto sin partida, en solicitud, de otra unidad o que falta)."""
+        # Import aquí: `conceptos_de_elemento` llega a este módulo y un import arriba cerraría el círculo.
+        from obractrl.application.casos_uso.conceptos_de_elemento import _concepto
+
+        salida: list[Aporte] = []
+        cache: dict[Any, list[Any]] = {}
+        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
+            elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=instancias
+        ):
+            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
+            if omisiones is None:
+                continue
+            trazo_id, parte = _uuid(instancia.get("trazo_id")), _nombre_de_la_parte(instancia)
+            for c in conceptos:
+                if c.cuenta:
+                    continue
+                cantidad, unidad = _medida_de_la_instancia(instancia, c.unidad)
+                if c.estado == "falta_partida":
+                    cantidad, unidad = c.cantidad, c.unidad
+                omisiones.append(Omision(_ESTADOS[c.estado], parte, c.aviso or "", trazo_id, c.concepto_id, c.clave, cantidad, unidad))
+            eid = instancia["elemento_id"]
+            if eid not in cache:
+                cache[eid] = [_concepto(f) for f in await self._elementos.conceptos_por_contexto(eid)]
+            sin = partes_sin_concepto(
+                cache[eid], nivel=nivel_para_conceptos(instancia.get("numero_de_nivel")), ubicacion=instancia.get("ubicacion"),
+                alto_m=Decimal(str(instancia["alto_m"])) if instancia.get("alto_m") is not None else None,
+            )
+            if sin:
+                cantidad, unidad = _medida_de_la_instancia(instancia)
+                omisiones.append(
+                    Omision(
+                        MotivoSinSumar.SIN_CONCEPTO, parte, f"Ningún concepto de {instancia.get('ref')} paga {', '.join(sin)} en este nivel y ubicación.",
+                        trazo_id, None, None, cantidad, unidad,
+                    )
+                )
+        return salida
+
+    async def _tomas_de_plantillas(self, obra_id: UUID, filas: list[dict[str, Any]], omisiones: list[Omision] | None = None) -> list[Aporte]:
         """Lo que toman los conceptos de lo que trae la plantilla de cada muro de la obra **sin colocarse en el plano**: las cadenas (el largo
         del muro, en ml) y los castillos estimados del muro confinado (sus piezas por la regla de la plantilla). Los castillos ubicados salen
         de lo colocado (`_tomas_de_castillos_colocados`), así que no se cuentan dos veces. Si el concepto no cuenta (propuesto, sin partida
@@ -264,10 +351,7 @@ class SincronizarTomas:
         tomas), que se dispara al elegir o cambiar la plantilla, al colocar o quitar sus castillos, al reemplazar el enlace del muro (aplicar una
         conversión o altura, cambiar de nivel), al fijar su nivel y su etapa, al mover o girar el muro, al registrar un muro con plantilla y al pedirla
         (`POST /obras/{id}/tomas/sincronizar`)."""
-        if self._parametrico is None or self._trazos is None:
-            return []
-        filas = await self._elementos.trazos_con_plantilla_de_la_obra(obra_id)
-        if not filas:
+        if self._parametrico is None or self._trazos is None or not filas:
             return []
         catalogo = {str(e["clave"]): e for e in await self._elementos.listar_todos()}
         vigentes = await vigentes_de_obra(self._parametrico, obra_id)
@@ -282,6 +366,7 @@ class SincronizarTomas:
             ]
             if not elementos:
                 continue
+            largo = None
             try:
                 largo = await self._trazos.largo_del_eje(f["trazo_id"])
                 altura = await altura_del_muro(self._trazos, f["trazo_id"])
@@ -298,27 +383,40 @@ class SincronizarTomas:
                     separacion_m=separacion.valor if separacion is not None else None, area_m2=neta,
                     sembrados=sembrados_por_tipo(vanos_guardados, f["elementos"] or []), vanos=aberturas, apoyos=apoyos,
                 )
-            except ErrorDeCuantificacion:
+            except ErrorDeCuantificacion as error:
+                if omisiones is not None:
+                    omisiones.append(
+                        Omision(
+                            MotivoSinSumar.PLANTILLA_NO_CABE, "Cadenas y castillos del artefacto", str(error), _uuid(f["trazo_id"]), cantidad=largo,
+                            unidad="ml" if largo is not None else None,
+                        )
+                    )
                 continue
             for i in colocacion.instancias:
                 el = catalogo.get(i.ref)
-                if el is None or (i.clase == "castillo" and i.piezas_exactas <= 0) or (i.clase == "cadena" and i.metros <= 0):
+                if (i.clase == "castillo" and i.piezas_exactas <= 0) or (i.clase == "cadena" and i.metros <= 0):
+                    continue
+                if el is None:
+                    if omisiones is not None:
+                        castillo = i.clase == "castillo"
+                        omisiones.append(
+                            Omision(
+                                MotivoSinSumar.ELEMENTO_FUERA_DEL_CATALOGO, f"{'Castillo' if castillo else 'Cadena'} {i.ref}",
+                                f"El artefacto pide {i.ref} y ese elemento ya no está en el catálogo.", _uuid(f["trazo_id"]),
+                                cantidad=i.piezas_exactas if castillo else i.metros, unidad="pza" if castillo else "ml",
+                            )
+                        )
                     continue
                 grupos.append(
                     {
                         "elemento_id": el["id"], "ref": i.ref, "uid": i.uid, "clase": i.clase, "numero_de_nivel": f.get("numero_de_nivel"),
                         "nivel_id": f.get("nivel_id"), "etapa_id": f.get("etapa_id"), "ubicacion": f.get("ubicacion"),
                         "espacio_id": f.get("espacio_id"), "espacio_comparte_id": f.get("espacio_comparte_id"),
-                        "espacio_reparto_pct": f.get("espacio_reparto_pct"),
+                        "espacio_reparto_pct": f.get("espacio_reparto_pct"), "trazo_id": f["trazo_id"], "plantilla_id": f.get("plantilla_id"),
                         **({"alto_m": i.alto_m, "piezas": i.piezas_exactas} if i.clase == "castillo" else {"alto_m": None, "piezas": 1, "metros": i.metros}),
                     }
                 )
-        salida: list[Aporte] = []
-        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
-            elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos
-        ):
-            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
-        return salida
+        return await self._aportes_de_instancias(obra_id, grupos, omisiones)
 
     async def _tomas_de_vanos(self, obra_id: UUID) -> list[Aporte]:
         """Lo que toman los conceptos por pieza de las puertas y ventanas colocadas sobre los tramos de la red (fase 2.3): cada vano aporta sus piezas, en pza, al concepto de su tipo
@@ -347,7 +445,7 @@ class SincronizarTomas:
                 partida = partida_en_capa(partidas, concepto_id, ctx) if concepto_id is not None else None
                 partida_sub = partida_en_capa(partidas, subcontrato_id, ctx) if subcontrato_id is not None else None
                 salida.extend(
-                    aportes_de_pieza(
+                    replace(a, trazo_id=_uuid(f.get("trazo_id"))) for a in aportes_de_pieza(
                         fuente=FuenteDeAporte.VANO, origen_id=UUID(str(f["vano_id"])), nombre=f"El vano {f['clave']}", concepto_id=concepto_id,
                         concepto_clave=str(f["concepto_clave"]) if concepto_ok else None, piezas=parte["piezas"], subcontrato_id=subcontrato_id,
                         subcontrato_clave=str(f["subcontrato_clave"]) if subcontrato_ok else None, m2=parte["metros"],
@@ -357,7 +455,9 @@ class SincronizarTomas:
                 )
         return salida
 
-    async def _tomas_de_castillos_de_la_red(self, obra_id: UUID) -> list[Aporte]:
+    async def _tomas_de_castillos_de_la_red(
+        self, obra_id: UUID, plantilla_de: dict[Any, Any], omisiones: list[Omision] | None = None
+    ) -> list[Aporte]:
         """Lo que toman los conceptos de los castillos de la red (tabla `muro_castillo`, fase 2.2): por cada tramo al que se cargan y alto, el concepto lo eligen el nivel, la
         ubicación y el alto entre los conceptos del elemento, igual que con los castillos de la plantilla. Un castillo quitado no cuenta."""
         if self._parametrico is None or self._castillos_de_red is None or self._trazos is None:
@@ -375,17 +475,23 @@ class SincronizarTomas:
                     altos[f["trazo_id"]] = None
             alto = altos[f["trazo_id"]]
             if alto is None or alto <= 0:
+                if omisiones is not None:
+                    omisiones.append(
+                        Omision(
+                            MotivoSinSumar.CASTILLO_SIN_ALTURA, f"Castillo {f['ref']}", "El muro no tiene altura: no se sabe cuánto sube el castillo.",
+                            _uuid(f["trazo_id"]), cantidad=Decimal(1), unidad="pza",
+                        )
+                    )
                 continue
-            g = grupos.setdefault((f["trazo_id"], f["elemento_id"], alto), {**f, "alto_m": alto, "piezas": 0})
+            g = grupos.setdefault(
+                (f["trazo_id"], f["elemento_id"], alto), {**f, "alto_m": alto, "piezas": 0, "plantilla_id": plantilla_de.get(f["trazo_id"])}
+            )
             g["piezas"] += 1
-        salida: list[Aporte] = []
-        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
-            elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos.values()
-        ):
-            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
-        return salida
+        return await self._aportes_de_instancias(obra_id, grupos.values(), omisiones)
 
-    async def _tomas_de_castillos_colocados(self, obra_id: UUID) -> list[Aporte]:
+    async def _tomas_de_castillos_colocados(
+        self, obra_id: UUID, plantilla_de: dict[Any, Any], omisiones: list[Omision] | None = None
+    ) -> list[Aporte]:
         """Lo que toman los conceptos de los castillos colocados desde la plantilla de un muro (0135): por cada muro y alto, el concepto lo
         eligen el nivel, la ubicación y el alto (2A) entre los conceptos del elemento. Si la partida no está en el árbol de la
         obra, avisa (en el reporte de lo colocado) y no cuenta. Sin castillos colocados no hay nada."""
@@ -397,14 +503,9 @@ class SincronizarTomas:
         grupos: dict[tuple[Any, ...], dict[str, Any]] = {}
         for f in filas:
             clave = (f["trazo_id"], f["elemento_id"], Decimal(str(f["alto_m"])))
-            g = grupos.setdefault(clave, {**f, "piezas": 0})
+            g = grupos.setdefault(clave, {**f, "piezas": 0, "plantilla_id": plantilla_de.get(f["trazo_id"])})
             g["piezas"] += int(f["piezas"])
-        salida: list[Aporte] = []
-        for instancia, conceptos, _avisos in await conceptos_de_lo_colocado(
-            elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos.values()
-        ):
-            salida.extend(_aporte_de_lo_colocado(instancia, c) for c in conceptos if c.cuenta and c.concepto_id is not None)
-        return salida
+        return await self._aportes_de_instancias(obra_id, grupos.values(), omisiones)
 
     async def recalcular_enlaces_del_trazo(self, trazo_id: UUID) -> None:
         """Rehace los nodos que mide el enlace de un trazo (H3): al marcarlo como elemento su enlace directo deja de sumar (el elemento manda) y al quitarle la
