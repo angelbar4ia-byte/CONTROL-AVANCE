@@ -129,17 +129,17 @@ export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubi
                       {onAsignarNivel && (dados.length > 0 || p.nivel_de_obra_id != null) && (
                         <div className="planos__nivel">
                           <label className="text-xs text-mute" htmlFor={`nivel-de-${p.id}`}>
-                            Nivel
+                            Planta
                           </label>
                           <select
                             id={`nivel-de-${p.id}`}
                             className="select"
-                            aria-label={`Nivel de la hoja ${p.nombre}${g.versiones.length > 1 ? ` v${p.version}` : ''}`}
+                            aria-label={`Planta de la hoja ${p.nombre}${g.versiones.length > 1 ? ` v${p.version}` : ''}`}
                             value={p.nivel_de_obra_id ?? ''}
                             disabled={!puedeAsignarNivel}
                             onChange={(e) => onAsignarNivel(p.id, e.target.value === '' ? null : e.target.value)}
                           >
-                            <option value="">Sin nivel</option>
+                            <option value="">Sin planta</option>
                             {dados.map((n) => (
                               <option key={n.deObra.id} value={n.deObra.id}>
                                 {n.clave} · {n.descripcion}
@@ -150,8 +150,8 @@ export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubi
                             <button
                               type="button"
                               className="btn-icono"
-                              aria-label={`Cotas del nivel de la hoja ${p.nombre}${g.versiones.length > 1 ? ` v${p.version}` : ''}`}
-                              title="Cotas del nivel de esta hoja"
+                              aria-label={`Cotas de la planta de la hoja ${p.nombre}${g.versiones.length > 1 ? ` v${p.version}` : ''}`}
+                              title="Cotas de la planta de esta hoja"
                               onClick={() => {
                                 const fila = dados.find((n) => n.deObra.id === p.nivel_de_obra_id);
                                 if (fila) onCotas(fila);

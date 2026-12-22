@@ -3255,6 +3255,26 @@ a { color: inherit; text-decoration: none; }
 .niveles__numero { font-size: var(--fs-xs); font-weight: 400; color: var(--c-text-mute); }
 .niveles__engrane { width: 22px; height: 22px; }
 .niveles__alta { height: 24px; min-height: 0; padding-top: 0; padding-bottom: 0; width: auto; font-size: var(--fs-sm); }
+.niveles__mas { height: 24px; min-height: 0; padding: 0 8px; font-size: var(--fs-sm); }
+/* La fila del nivel activo (D-662): hoja, arranque, piso a techo, piso y partida; se acomoda en renglones en pantallas angostas. */
+.nivel-datos { display: grid; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--c-line); background: var(--c-surface); min-width: 0; }
+.nivel-datos__titulo { min-width: 0; overflow-wrap: anywhere; }
+.nivel-datos__campos { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; min-width: 0; }
+.nivel-datos__campo { display: grid; gap: 2px; min-width: 0; }
+.nivel-datos__campo .select { height: 28px; min-height: 0; padding-top: 0; padding-bottom: 0; max-width: 100%; min-width: 0; width: auto; font-size: var(--fs-sm); }
+.nivel-datos__valor { display: inline-flex; align-items: center; gap: 4px; }
+.nivel-datos__num { width: 72px; height: 28px; min-height: 0; padding-top: 0; padding-bottom: 0; text-align: right; }
+.nivel-datos__nota { color: var(--c-text-mute); overflow-wrap: anywhere; }
+.nivel-datos__faltas { margin: 0; padding-left: 16px; color: var(--c-danger, #b42318); }
+.nivel-datos__aviso { padding: 6px 8px; border: 1px solid var(--c-accent); border-radius: var(--r-md); background: var(--c-accent-soft); }
+.nivel-datos__acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.nivel-datos__acciones .btn { height: 26px; min-height: 0; padding: 0 8px; font-size: var(--fs-sm); }
+.nivel-datos--compacta { border: 1px solid var(--c-line); border-radius: var(--r-md); margin-top: 6px; }
+.planos__niveles { display: grid; gap: 4px; padding: 8px 6px; border-top: 1px solid var(--c-line); }
+@media (max-width: 640px) {
+  .nivel-datos__campos { gap: 8px; }
+  .nivel-datos__campo .select { max-width: 150px; }
+}
 /* Nivel de cada hoja en la pestaña Planos */
 .planos__nivel { display: flex; align-items: center; gap: 6px; padding: 2px 6px 6px; }
 .planos__nivel .select { height: 24px; min-height: 0; padding-top: 0; padding-bottom: 0; flex: 1; min-width: 0; }

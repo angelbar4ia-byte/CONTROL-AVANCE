@@ -5,11 +5,14 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { ContextoDelMuroRespuestaNivelPisoTechoId } from "./contextoDelMuroRespuestaNivelPisoTechoId";
 import type { ContextoDelMuroRespuestaNivelId } from "./contextoDelMuroRespuestaNivelId";
 import type { ContextoDelMuroRespuestaEtapaId } from "./contextoDelMuroRespuestaEtapaId";
 import type { ContextoDelMuroRespuestaNivel } from "./contextoDelMuroRespuestaNivel";
 
 export interface ContextoDelMuroRespuesta {
+  /** El nivel de piso a techo elegido para el muro (0214). */
+  nivel_piso_techo_id?: ContextoDelMuroRespuestaNivelPisoTechoId;
   nivel_id: ContextoDelMuroRespuestaNivelId;
   etapa_id: ContextoDelMuroRespuestaEtapaId;
   /** El número de nivel con que se eligen los conceptos (PB = 1). */

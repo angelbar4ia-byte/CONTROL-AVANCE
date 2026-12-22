@@ -4,6 +4,7 @@ import type { PlanoDetalleRespuesta } from '@/api/generado/modelo';
 
 import { NavegadorDePlanos } from '../NavegadorDePlanos';
 import type { FilaDeNivel } from '../niveles';
+import { ListaDeNivelesDeLaObra } from '../NivelesDePisoATecho';
 
 interface Props {
   readonly planos: readonly PlanoDetalleRespuesta[];
@@ -16,10 +17,30 @@ interface Props {
   readonly puedeAsignarNivel: boolean;
   readonly onAsignarNivel: (planoId: string, nivelDeObraId: string | null) => void;
   readonly onCotas: (fila: FilaDeNivel) => void;
+  /** Los niveles por altura de piso a techo se ven y se editan aquí igual que en el Trazo. */
+  readonly obraId: string;
+  readonly onCotasDeLaPlanta: (plantaId: string) => void;
+  readonly onAgregarNivel: () => void;
+  readonly onAviso: (texto: string) => void;
 }
 
-export function PestanaPlanos({ planos, cargando, planoElegido, onElegirPlano, onSubir, niveles, puedeAsignarNivel, onAsignarNivel, onCotas }: Props) {
+export function PestanaPlanos({
+  planos,
+  cargando,
+  planoElegido,
+  onElegirPlano,
+  onSubir,
+  niveles,
+  puedeAsignarNivel,
+  onAsignarNivel,
+  onCotas,
+  obraId,
+  onCotasDeLaPlanta,
+  onAgregarNivel,
+  onAviso,
+}: Props) {
   return (
+    <>
     <NavegadorDePlanos
       planos={planos}
       cargando={cargando}
@@ -31,5 +52,9 @@ export function PestanaPlanos({ planos, cargando, planoElegido, onElegirPlano, o
       onAsignarNivel={onAsignarNivel}
       onCotas={onCotas}
     />
+    {obraId !== '' && (
+      <ListaDeNivelesDeLaObra obraId={obraId} puedeEditar={puedeAsignarNivel} onPlanta={onCotasDeLaPlanta} onAviso={onAviso} onAgregar={onAgregarNivel} />
+    )}
+    </>
   );
 }
