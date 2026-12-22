@@ -298,7 +298,7 @@ def colocar_plantilla(
             )
             if not ubicado:
                 salida.avisos.append(
-                    f"Los castillos {ref} son estimados ({exactas:g} piezas): se cuentan pero no se restan de la mampostería."
+                    f"Los castillos {ref} son estimados ({exactas:g} piezas): se cuentan sin colocarse en el plano."
                     if sembradas == 0
                     else f"Castillos {ref}: estimados {piezas_en_texto(estimadas)}, sembrados {piezas_en_texto(sembradas)}, contados {piezas_en_texto(exactas)}: "
                     "los sembrados no se cuentan dos veces."

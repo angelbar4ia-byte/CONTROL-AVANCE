@@ -3134,6 +3134,7 @@ a { color: inherit; text-decoration: none; }
 .paleta__artefacto.is-sin-plantilla { background: var(--c-warn-soft); border-color: var(--c-warn); color: var(--c-text); }
 .chip--sm { font-size: var(--fs-xs); padding: 1px 8px; min-height: 0; }
 .artefacto__composicion { min-width: 0; }
+.artefacto__composicion .mct__tabla .n { white-space: nowrap; }
 .artefacto__costo { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 4px 0; }
 .artefacto__costo .badge { white-space: normal; height: auto; }
 .artefacto__zonas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 12px; align-content: start; align-items: start; }
