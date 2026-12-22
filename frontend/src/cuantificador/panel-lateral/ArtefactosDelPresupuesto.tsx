@@ -8,10 +8,14 @@
 import {
   useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet,
   useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet,
+  useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet,
   useListarPlantillasApiV1MuroPlantillasGet,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
-import type { ConceptoDelAlcance, PlantillaDeMuro } from '@/api/generado/modelo';
+import type { ConceptoDelAlcance, CostoDePlantillaDeMuro, PlantillaDeMuro } from '@/api/generado/modelo';
+import { useSesion } from '@/app/sesion';
+import { fmtMXN, fmtNum } from '@/lib/formato';
 
+import { faltantesDelCosto } from '../elementos/ComposicionDelArtefacto';
 import { descriptorDelArtefacto, estadoDelArtefacto } from '../elementos/nombreDelArtefacto';
 
 interface Props {
@@ -19,6 +23,20 @@ interface Props {
   readonly onElegir: (plantilla: PlantillaDeMuro) => void;
   /** La hoja de plano donde se traza: de ella sale el nivel que identifica el artefacto. */
   readonly planoId: string;
+}
+
+/** El costo por m² de un artefacto, en la segunda línea de su renglón (el panel es angosto: no lleva columna). */
+function CostoDelRenglon({ costo }: { readonly costo: CostoDePlantillaDeMuro }) {
+  return (
+    <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }} data-testid="costo-del-artefacto">
+      <span className="text-xs">{costo.costo_m2 != null ? `${fmtMXN(costo.costo_m2)} por m²` : 'Sin costo'}</span>
+      {!costo.completo && (
+        <span className="badge badge--warn" title={faltantesDelCosto(costo) || costo.avisos.join(' ')}>
+          Incompleto
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** Por qué un concepto del alcance no sumará todavía, en palabras; `null` si cuenta. */
@@ -96,6 +114,12 @@ function AlcanceDelArtefacto({ plantillaId, planoId }: { readonly plantillaId: s
 export function ArtefactosDelPresupuesto({ elegida, onElegir, planoId }: Props) {
   const consulta = useListarPlantillasApiV1MuroPlantillasGet();
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
+  const { sesion } = useSesion();
+  // El servidor es quien manda (a los demás roles les responde 403); aquí solo se evita pedir lo que se va a negar.
+  const vePrecios = sesion?.rol === 'control_obra' || sesion?.rol === 'costos' || sesion?.rol === 'super_intendente';
+  const costos = useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet(planoId === '' ? undefined : { plano_id: planoId }, {
+    query: { enabled: vePrecios, refetchOnMount: 'always' },
+  });
   if (consulta.isLoading) return <p className="text-mute text-sm">Cargando los artefactos…</p>;
   if (consulta.isError)
     return (
@@ -140,6 +164,10 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, planoId }: Props) 
                   </span>
                 </button>
                 <span className="text-mute text-xs">{descriptorDelArtefacto(p, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}</span>
+                {(() => {
+                  const costo = vePrecios ? costos.data?.plantillas.find((x) => x.plantilla_id === p.id) : undefined;
+                  return costo ? <CostoDelRenglon costo={costo} /> : null;
+                })()}
               </td>
               <td className={p.unidad ? undefined : 'text-mute'}>{p.unidad ?? '—'}</td>
               <td className={p.familia ? 'text-xs' : 'text-mute text-xs'}>{p.familia ?? '—'}</td>
@@ -147,6 +175,11 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, planoId }: Props) 
           ))}
         </tbody>
       </table>
+      {vePrecios && costos.data && (
+        <p className="text-mute text-xs" data-testid="muro-de-muestra-del-costo">
+          Costo por m² con un muro de muestra de {fmtNum(costos.data.largo_m)} m × la altura base del artefacto (3 m si no la tiene), {costos.data.nivel ? `nivel ${costos.data.nivel}` : 'sin nivel'}. P.U. sin desglose de IVA.
+        </p>
+      )}
       {elegidaVigente && <AlcanceDelArtefacto plantillaId={elegida} planoId={planoId} />}
     </>
   );

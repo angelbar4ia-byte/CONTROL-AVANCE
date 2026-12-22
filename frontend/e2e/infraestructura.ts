@@ -455,7 +455,8 @@ export async function cajaEstable(
  *   30.0 zz-carpinteria (reservado: el spec no crea castillos hoy; si coloca uno lo hace con `altoPropio(30.0)`) ·
  *   31.0 zz-artefacto-visible (el castillo de la plantilla «Muro confinado tipo …», un alto al azar dentro de 31.0 a 31.09) ·
  *   32.0 zz-presupuesto-por-artefacto (el castillo de la plantilla que se traza desde el catálogo de artefactos, `altoPropio(32)`) ·
- *   33.0 zz-catalogo-decisiones (reservado: el spec no crea castillos; si coloca uno lo hace con `altoPropio(33.0)`).
+ *   33.0 zz-catalogo-decisiones (reservado: el spec no crea castillos; si coloca uno lo hace con `altoPropio(33.0)`) ·
+ *   34.0 zz-costo-del-artefacto (el castillo de la plantilla que se cuesta: 34 + la parte variable de `medidasPropias()`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */

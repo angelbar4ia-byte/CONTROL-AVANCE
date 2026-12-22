@@ -5,6 +5,9 @@
  * No calcula nada aquí: manda la plantilla que se está tecleando (guardada o en borrador) y el muro de muestra a
  * `/muro-artefacto/composicion` y dibuja lo que responde, la misma cuenta que hace el muro trazado. Al cambiar un parámetro (columna derecha)
  * se vuelve a pedir y las cantidades se ven recalculadas. Una parte sin concepto en el catálogo se avisa.
+ *
+ * A quien puede ver precios el servidor le manda además el costo: precio e importe por concepto, el total y el costo por m² del muro de muestra.
+ * Sin ese permiso `costo` llega en `null` y no aparece nada de precios (ni columnas vacías).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -12,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ErrorApi } from '@/api/cliente';
 import { useComposicionDelArtefactoApiV1MuroArtefactoComposicionPost as useComponer } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 import type { ComposicionDelArtefacto, ComposicionPeticion } from '@/api/generado/modelo';
-import { fmtNum } from '@/lib/formato';
+import { fmtMXN, fmtNum } from '@/lib/formato';
 
 import { type Borrador, peticionDe } from './plantillaDeMuro';
 
@@ -29,6 +32,45 @@ interface Props {
 }
 
 const RANURA: Readonly<Record<string, string>> = { acero: 'acero', colado: 'colado y cimbra', completo: 'completo' };
+
+const ORIGEN: Readonly<Record<string, string>> = { obra: 'de la obra', catalogo: 'del catálogo' };
+
+interface Precio {
+  readonly precio?: string | null;
+  readonly importe?: string | null;
+  readonly origen_precio?: string | null;
+}
+
+/** Las celdas «Precio» e «Importe» de un concepto; sin precio se dice, nunca $0.00. */
+function CeldasDePrecio({ de }: { readonly de: Precio }) {
+  return (
+    <>
+      <td className="n" data-celda="precio">
+        {de.precio != null ? (
+          <>
+            {fmtMXN(de.precio)}
+            <div className="text-mute text-xs">{ORIGEN[de.origen_precio ?? ''] ?? ''}</div>
+          </>
+        ) : (
+          <span className="text-mute text-xs">Sin precio</span>
+        )}
+      </td>
+      <td className="n" data-celda="importe">
+        {de.importe != null ? fmtMXN(de.importe) : <span className="text-mute">—</span>}
+      </td>
+    </>
+  );
+}
+
+/** La marca de lo que le falta al costo para estar completo, y cuáles son. */
+export function faltantesDelCosto(c: { readonly sin_precio: readonly string[]; readonly no_admitidos: readonly string[] }): string {
+  return [
+    c.sin_precio.length > 0 ? `${c.sin_precio.length} sin precio (${c.sin_precio.join(', ')})` : '',
+    c.no_admitidos.length > 0 ? `${c.no_admitidos.length} con unidad no admitida (${c.no_admitidos.join(', ')})` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 
 function aNumero(t: string): number | null {
   const n = Number(t.replace(',', '.'));
@@ -82,12 +124,15 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
   const motivo = peticion.motivo ?? null;
   const m = composicion?.mamposteria;
   const sinConcepto = (composicion?.elementos ?? []).filter((e) => e.conceptos.length === 0);
+  const costo = composicion?.costo ?? null;
+  const conUbicados = (composicion?.elementos ?? []).some((e) => e.modo === 'ubicado');
 
   return (
     <section className="mct__bloque artefacto__composicion" aria-label="Elementos y conceptos que intervienen" data-testid="composicion-del-artefacto">
       <h3>Elementos y conceptos que intervienen</h3>
-      <p className="text-mute text-xs">
-        Cantidades en un muro de muestra de {muestra.largo || '—'} m de largo y {muestra.alto ? `${muestra.alto} m` : 'la altura base'} de alto: son las mismas que da el muro trazado. Cambia un parámetro de la derecha y se recalculan.
+      <p className="text-mute text-xs" data-testid="nota-de-la-composicion">
+        Cantidades en un muro de muestra de {muestra.largo || '—'} m de largo y {muestra.alto ? `${muestra.alto} m` : 'la altura base'} de alto, sin vanos, como las de una línea trazada con el artefacto. Con «Trazar muro» los castillos los ponen las reglas de la hoja: castillos y mampostería pueden diferir.
+        {conUbicados && ' Los castillos ubicados cuentan en el plano al colocarlos, y ahí restan de la mampostería (aquí no).'}
       </p>
       {motivo && (
         <p className="text-sm mct__aviso" role="status">
@@ -99,6 +144,19 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
           {error}
         </p>
       )}
+      {composicion && costo && (
+        <p className="artefacto__costo" data-testid="costo-por-m2">
+          <span>
+            Costo por m² de muro: <strong>{costo.costo_m2 != null ? fmtMXN(costo.costo_m2) : 'sin precios'}</strong>
+          </span>
+          {!costo.completo && (
+            <span className="badge badge--warn" data-testid="costo-incompleto">
+              Incompleto: {faltantesDelCosto(costo) || 'sin conceptos'}
+            </span>
+          )}
+          <span className="text-mute text-xs">P.U. sin desglose de IVA</span>
+        </p>
+      )}
       {composicion && m && (
         <div className="mct__tabla-caja">
           <table className="mct__tabla" aria-label="Composición del artefacto">
@@ -107,14 +165,17 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
                 <th>Elemento</th>
                 <th>Concepto del catálogo</th>
                 <th className="n">Cantidad</th>
-                <th>Fórmula</th>
+                {costo && <th className="n">Precio</th>}
+                {costo && <th className="n">Importe</th>}
+                {!costo && <th>Fórmula</th>}
               </tr>
             </thead>
-            <tbody>
-              <tr data-fila="mamposteria">
+            <tbody data-fila="mamposteria">
+              <tr>
                 <td>
                   <strong>Mampostería</strong>
                   <div className="text-mute text-xs">{m.material_nombre ?? m.material}</div>
+                  {costo && <div className="text-xs">{m.formula}</div>}
                 </td>
                 <td data-testid="concepto-de-mamposteria">
                   {m.concepto_clave ? <span className="mono">{m.concepto_clave}</span> : <span className="badge badge--warn">Sin concepto en el catálogo</span>}
@@ -122,48 +183,69 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
                 <td className="n">
                   {fmtNum(m.cantidad)} m²
                 </td>
-                <td className="text-xs">{m.formula}</td>
+                {costo && <CeldasDePrecio de={m} />}
+                {!costo && <td className="text-xs">{m.formula}</td>}
               </tr>
-              {composicion.elementos.map((e) => (
-                <tr key={e.uid} data-fila={e.uid} data-elemento={e.uid}>
-                  <td>
-                    <strong className="mono">{e.uid}</strong> <span className="badge badge--outline">{e.clase}</span>
-                    <div className="text-mute text-xs">{e.nombre}</div>
-                  </td>
-                  <td>
-                    {e.conceptos.length === 0 ? (
-                      <span className="badge badge--warn" data-testid={`sin-concepto-de-${e.uid}`}>
-                        Sin concepto para este contexto
-                      </span>
-                    ) : (
-                      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
-                        {e.conceptos.map((c) => (
-                          <li key={`${c.ranura}-${c.clave}`} data-concepto={c.clave} data-cuenta={c.cuenta ? 'si' : 'no'} className="text-xs">
-                            <span className="mono">{c.clave}</span>
-                            {c.descripcion ? ` · ${c.descripcion}` : ''}
-                            {c.ranura ? ` (${RANURA[c.ranura] ?? c.ranura})` : ''}
-                            {!c.cuenta && <span className="mct__aviso"> · no cuenta: {c.aviso ?? c.estado}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td className="n">
-                    {e.conceptos.length === 0
-                      ? `${fmtNum(e.metros)} ml`
-                      : e.conceptos.map((c) => (
-                          <div key={`${c.ranura}-${c.clave}`} className="text-xs">
-                            {fmtNum(c.cantidad)} {c.unidad}
-                          </div>
-                        ))}
-                  </td>
-                  <td className="text-xs">{e.formula}</td>
-                </tr>
-              ))}
             </tbody>
+            {composicion.elementos.map((e) => {
+              const filas = e.conceptos.length === 0 ? [null] : e.conceptos;
+              return (
+                <tbody key={e.uid} data-fila={e.uid} data-elemento={e.uid}>
+                  {filas.map((c, n) => (
+                    <tr key={c === null ? 'sin' : `${c.ranura}-${c.clave}`}>
+                      {n === 0 && (
+                        <td rowSpan={filas.length}>
+                          <strong className="mono">{e.uid}</strong> <span className="badge badge--outline">{e.clase}</span>
+                          <div className="text-mute text-xs">{e.nombre}</div>
+                          {costo && <div className="text-xs">{e.formula}</div>}
+                        </td>
+                      )}
+                      {c === null ? (
+                        <td>
+                          <span className="badge badge--warn" data-testid={`sin-concepto-de-${e.uid}`}>
+                            Sin concepto para este contexto
+                          </span>
+                        </td>
+                      ) : (
+                        <td className="text-xs" data-concepto={c.clave} data-cuenta={c.cuenta ? 'si' : 'no'}>
+                          <span className="mono">{c.clave}</span>
+                          {c.descripcion ? ` · ${c.descripcion}` : ''}
+                          {c.ranura ? ` (${RANURA[c.ranura] ?? c.ranura})` : ''}
+                          {!c.cuenta && c.estado !== 'sin_obra' && <span className="mct__aviso"> · no cuenta: {c.aviso ?? c.estado}</span>}
+                        </td>
+                      )}
+                      <td className="n">{c === null ? `${fmtNum(e.metros)} ml` : `${fmtNum(c.cantidad)} ${c.unidad}`}</td>
+                      {costo && (c === null ? <CeldasDePrecio de={{}} /> : <CeldasDePrecio de={c} />)}
+                      {!costo && n === 0 && (
+                        <td className="text-xs" rowSpan={filas.length}>
+                          {e.formula}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              );
+            })}
+            {costo && (
+              <tfoot>
+                <tr data-testid="total-del-costo">
+                  <th colSpan={4} scope="row">
+                    Total del muro de muestra ({fmtNum(composicion.area_m2)} m²){costo.completo ? '' : ', incompleto'}
+                  </th>
+                  <td className="n">
+                    <strong>{costo.total != null ? fmtMXN(costo.total) : '—'}</strong>
+                  </td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       )}
+      {costo?.avisos.map((a) => (
+        <p key={a} className="text-xs mct__aviso" role="status">
+          {a}
+        </p>
+      ))}
       {composicion?.avisos.map((a) => (
         <p key={a} className="text-xs mct__aviso" role="status">
           {a}
