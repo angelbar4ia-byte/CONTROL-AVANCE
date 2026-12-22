@@ -51,7 +51,7 @@ def guardado_de(f: dict[str, Any]) -> CastilloGuardado:
         id=str(f["id"]), ancho_m=Decimal(str(f["ancho_m"])), origen=str(f["origen"]), clave=f.get("clave"), suprimido=bool(f["suprimido"]), movido=bool(f["movido"]),
         nodo_id=str(f["nodo_id"]) if f.get("nodo_id") else None, tramo_id=str(f["tramo_id"]) if f.get("tramo_id") else None,
         distancia_m=Decimal(str(f["distancia_m"])) if f.get("distancia_m") is not None else None,
-        regla=f.get("regla"),
+        regla=f.get("regla"), tipo_a_mano=bool(f.get("tipo_a_mano")),
     )
 
 

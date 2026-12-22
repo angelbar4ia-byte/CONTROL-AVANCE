@@ -690,8 +690,8 @@ export const useGuardarReglasApiV1PlanosPlanoIdCastillosReglasPut = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * Uno de regla queda `movido`: las reglas ya no lo tocan. Uno manual simplemente se mueve.
- * @summary Mover un castillo
+ * Uno de regla queda `movido` (y con el tipo a mano si se cambió `elemento_ref`): las reglas y el artefacto ya no lo tocan. Uno manual simplemente cambia.
+ * @summary Mover un castillo o cambiarle el tipo
  */
 export const moverCastilloApiV1CastillosCastilloIdPatch = (
   castilloId: string,
@@ -760,7 +760,7 @@ export type MoverCastilloApiV1CastillosCastilloIdPatchMutationBody =
 export type MoverCastilloApiV1CastillosCastilloIdPatchMutationError = void;
 
 /**
- * @summary Mover un castillo
+ * @summary Mover un castillo o cambiarle el tipo
  */
 export const useMoverCastilloApiV1CastillosCastilloIdPatch = <
   TError = void,
@@ -993,3 +993,124 @@ export const useRestaurarCastilloApiV1CastillosCastilloIdRestaurarPost = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * Los castillos de regla que carga el muro vuelven a su lugar, a su tipo y los quitados reaparecen. Los agregados a mano se quedan; los de otros muros no se tocan.
+ * @summary Restaurar los castillos del artefacto de un muro
+ */
+export const restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost =
+  (
+    trazoId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<CambioDeCastillosRespuesta>(
+      {
+        url: `/api/v1/trazos/${trazoId}/castillos/restaurar`,
+        method: "POST",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getRestaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost
+        >
+      >,
+      TError,
+      { trazoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost
+      >
+    >,
+    TError,
+    { trazoId: string },
+    TContext
+  > => {
+    const mutationKey = [
+      "restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost
+        >
+      >,
+      { trazoId: string }
+    > = (props) => {
+      const { trazoId } = props ?? {};
+
+      return restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost(
+        trazoId,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type RestaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost
+      >
+    >
+  >;
+
+export type RestaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Restaurar los castillos del artefacto de un muro
+ */
+export const useRestaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost =
+  <TError = void | HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost
+          >
+        >,
+        TError,
+        { trazoId: string },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof restaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPost
+      >
+    >,
+    TError,
+    { trazoId: string },
+    TContext
+  > => {
+    const mutationOptions =
+      getRestaurarCastillosDelMuroApiV1TrazosTrazoIdCastillosRestaurarPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };

@@ -36,6 +36,7 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["RastroDeArtefactos"]
 
+AVISO_DE_ARTEFACTO_SIN_AUTORIZAR = "Este artefacto no está autorizado: sus muros se conservan y suman, pero falta que Control de obra lo valide y le ponga clave."
 _CERO = Decimal(0)
 _CENT = Decimal("0.01")
 _SEIS = Decimal("0.000001")
@@ -270,6 +271,9 @@ class RastroDeArtefactos:
             filas_conceptos.sort(key=lambda x: (x["clave"], x["unidad"]))
 
             avisos = self._avisos_de_castillos(trazos, muros, de_la_hoja, lineas)
+            # D-661: un muro trazado con un artefacto que no está autorizado (validado y con clave) se conserva y suma, pero se dice en su rastro.
+            if any(v["validacion"] != "validada" for v in versiones.values()) or not ultima["plantilla_clave"]:
+                avisos = [AVISO_DE_ARTEFACTO_SIN_AUTORIZAR, *avisos]
             total = sum((sum(c.importes.values(), _CERO) for c in por_raiz.get(raiz, {}).values()), _CERO)
             salida.append(
                 {
@@ -288,7 +292,7 @@ class RastroDeArtefactos:
     def _avisos_de_castillos(
         self, trazos: list[UUID], muros: dict[UUID, dict[str, Any]], de_la_hoja: dict[UUID, set[str]], lineas: dict[UUID, dict[str, Any]]
     ) -> list[str]:
-        """El artefacto pide un castillo y las reglas de la hoja colocaron otro: se suma el de la hoja. Solo se dice."""
+        """El artefacto pide un castillo y en el plano hay otro (la hoja lo colocó, o se le cambió el tipo a mano): se suma el que hay en el plano. Solo se dice."""
         distintos: dict[tuple[str, str], int] = {}
         for t in trazos:
             pide = sorted({str(e.get("ref")) for e in muros[t]["elementos"] or [] if e.get("clase") == "castillo" and e.get("ref")})
@@ -299,7 +303,7 @@ class RastroDeArtefactos:
                 llave = (_lista(pide), _lista(otros))
                 distintos[llave] = distintos.get(llave, 0) + 1
         return [
-            f"El artefacto pide {pide} y la hoja colocó {puso} en {n} {'muro' if n == 1 else 'muros'}: se suma lo que puso la hoja."
+            f"El artefacto pide {pide} y en el plano hay {puso} en {n} {'muro' if n == 1 else 'muros'}: se suma lo que hay en el plano."
             for (pide, puso), n in sorted(distintos.items())
         ]
 

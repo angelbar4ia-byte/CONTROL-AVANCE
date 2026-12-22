@@ -26763,8 +26763,8 @@
         "tags": [
           "castillos de la red"
         ],
-        "summary": "Mover un castillo",
-        "description": "Uno de regla queda `movido`: las reglas ya no lo tocan. Uno manual simplemente se mueve.",
+        "summary": "Mover un castillo o cambiarle el tipo",
+        "description": "Uno de regla queda `movido` (y con el tipo a mano si se cambió `elemento_ref`): las reglas y el artefacto ya no lo tocan. Uno manual simplemente cambia.",
         "operationId": "mover_castillo_api_v1_castillos__castillo_id__patch",
         "security": [
           {
@@ -26912,6 +26912,61 @@
           },
           "403": {
             "description": "Algún tramo no es tuyo o ya está aprobado."
+          }
+        }
+      }
+    },
+    "/api/v1/trazos/{trazo_id}/castillos/restaurar": {
+      "post": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Restaurar los castillos del artefacto de un muro",
+        "description": "Los castillos de regla que carga el muro vuelven a su lugar, a su tipo y los quitados reaparecen. Los agregados a mano se quedan; los de otros muros no se tocan.",
+        "operationId": "restaurar_castillos_del_muro_api_v1_trazos__trazo_id__castillos_restaurar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "El muro no es tuyo o ya está aprobado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -40032,6 +40087,79 @@
         "type": "object",
         "title": "AutorizacionDeLaPropuesta"
       },
+      "AutorizacionDelArtefacto": {
+        "properties": {
+          "autorizado": {
+            "type": "boolean",
+            "title": "Autorizado",
+            "description": "Alguna versión del artefacto está validada y con clave definitiva: se puede trazar con ella."
+          },
+          "se_traza_con_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Id",
+            "description": "La versión con que se traza: la última autorizada (la vigente si lo está; si no, la anterior mientras la nueva se aprueba). `null` = no se traza."
+          },
+          "se_traza_con_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Version"
+          },
+          "en_revision": {
+            "type": "boolean",
+            "title": "En Revision",
+            "description": "La versión vigente espera aprobación y se traza con una anterior."
+          },
+          "falta": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "validarlo",
+                "ponerle clave"
+              ]
+            },
+            "type": "array",
+            "title": "Falta",
+            "description": "Lo que le falta a la versión vigente para quedar autorizada."
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso",
+            "description": "Lo que se dice a quien lo elige («Se traza con la v2; la v3 está en revisión» o qué falta)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "autorizado",
+          "se_traza_con_id",
+          "se_traza_con_version",
+          "en_revision",
+          "falta",
+          "aviso"
+        ],
+        "title": "AutorizacionDelArtefacto",
+        "description": "Si el artefacto se puede trazar (D-661): autorizado = validado por Control de obra y con clave definitiva."
+      },
       "AutorizacionDelElemento": {
         "properties": {
           "elemento_id": {
@@ -45975,6 +46103,20 @@
               }
             ],
             "title": "Distancia M"
+          },
+          "elemento_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Ref",
+            "description": "El tipo de castillo (clave de la biblioteca): con o sin lugar nuevo. Uno de regla queda con el tipo a mano hasta restaurarlo."
           }
         },
         "type": "object",
@@ -46069,6 +46211,18 @@
           "movido": {
             "type": "boolean",
             "title": "Movido"
+          },
+          "tipo_a_mano": {
+            "type": "boolean",
+            "title": "Tipo A Mano",
+            "description": "Su tipo lo eligió quien cuantifica: ni el artefacto ni la hoja lo devuelven al suyo hasta restaurarlo.",
+            "default": false
+          },
+          "fuente": {
+            "type": "string",
+            "title": "Fuente",
+            "description": "De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica).",
+            "default": "hoja"
           },
           "x": {
             "anyOf": [
@@ -84537,6 +84691,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "autorizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutorizacionDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si se puede trazar y con qué versión (D-661)."
           }
         },
         "type": "object",
@@ -84841,6 +85006,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "autorizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutorizacionDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si se puede trazar y con qué versión (D-661)."
           },
           "version_nueva": {
             "type": "boolean",

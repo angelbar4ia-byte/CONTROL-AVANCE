@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, llamarApi, medidasPropias, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, medidasPropias, ponerClaveAlArtefacto, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Artefacto (Ola 4A): la plantilla de muro (tipo, material, ubicación con caras A y B, partes de altura y elementos) se crea en la
@@ -126,6 +126,8 @@ test.describe('Cuantificador · Artefacto de muros', () => {
     await validar.click();
     await expect(area.getByText('Plantilla validada.')).toBeVisible();
     await expect(area.locator('[data-validacion="validada"]')).toBeVisible();
+    // D-661: validada no basta para trazar; Control de obra le pone su clave definitiva.
+    await ponerClaveAlArtefacto(request, creada.id, `AM-${sufijo}`.slice(0, 40));
 
     // --- 4. El Cuantificador elige la plantilla para el trazo ---------------------------------------------------------------
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();

@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 
-import { cajaEstable, entrarComo, expect, llamarApi, test, type Rol } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test, type Rol, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Presupuesto como catálogo guía para cuantificar (P1).
@@ -164,7 +164,7 @@ test.describe('Cuantificador · presupuesto como catálogo guía', () => {
     test(`el panel derecho lista artefactos y «Trazando con» queda visible a ${ancho} px`, async ({ page, request }) => {
       const e = await prepararObra(request, 'PGA');
       const nombre = `Muro guía ${e.sufijo}`;
-      await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
+      await crearArtefactoAutorizado(request, {
         nombre,
         tipo: 'con_cadena',
         material: 'tabique_rojo',

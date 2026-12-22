@@ -25,6 +25,7 @@ import type { PlantillaDeMuroPropusoNombre } from "./plantillaDeMuroPropusoNombr
 import type { PlantillaDeMuroPropusoRol } from "./plantillaDeMuroPropusoRol";
 import type { PlantillaDeMuroValidadaPorNombre } from "./plantillaDeMuroValidadaPorNombre";
 import type { PlantillaDeMuroValidadaEn } from "./plantillaDeMuroValidadaEn";
+import type { PlantillaDeMuroAutorizacion } from "./plantillaDeMuroAutorizacion";
 
 export interface PlantillaDeMuro {
   /** La versión de la plantilla; los trazos apuntan a esta fila. */
@@ -66,4 +67,6 @@ export interface PlantillaDeMuro {
   trazos: number;
   created_at: string;
   updated_at: string;
+  /** Si se puede trazar y con qué versión (D-661). */
+  autorizacion?: PlantillaDeMuroAutorizacion;
 }

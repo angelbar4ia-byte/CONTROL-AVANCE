@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Artefacto del muro de sillar y de cantera rosa (decisión del usuario 2026-11-22: «primero como elemento y después realizamos el artefacto; los
@@ -29,7 +29,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
       archivo_url: 'planos/artefacto-de-sillar.dwg',
     });
     const nombre = `Barda de cantera ${sufijo}`;
-    await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
+    await crearArtefactoAutorizado(request, {
       nombre, tipo: 'tabique', material: 'cantera_rosa', ubicacion: 'barda', altura_m: '2.6', elementos: [{ ref: 'EJ-840' }],
     });
 
@@ -98,7 +98,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
     });
     const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: 'Block hueco', archivo_url: 'planos/block.dwg' });
     const nombre = `Barda de block ${sufijo}`;
-    await llamarApi(request, 'control', 'POST', '/muro-plantillas', { nombre, tipo: 'tabique', material: 'block_hueco', ubicacion: 'barda', altura_m: '2.6', elementos: [] });
+    await crearArtefactoAutorizado(request, { nombre, tipo: 'tabique', material: 'block_hueco', ubicacion: 'barda', altura_m: '2.6', elementos: [] });
     await page.setViewportSize({ width: 1400, height: 1100 });
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
@@ -137,7 +137,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
       })
     ).trazo_id;
     const nombre = `Barda de cantera con castillo ${sufijo}`;
-    const plantilla = await llamarApi<{ id: string; elementos: { ref: string; junta_cm: string | null }[] }>(request, 'control', 'POST', '/muro-plantillas', {
+    const plantilla = await crearArtefactoAutorizado<{ id: string; elementos: { ref: string; junta_cm: string | null }[] }>(request, {
       nombre, tipo: 'confinado', material: 'cantera_rosa', ubicacion: 'barda', altura_m: '2.6',
       elementos: [{ ref: castillo }, { ref: 'EJ-840', junta_cm: '1.5' }],
     });

@@ -25,6 +25,7 @@ import type { PlantillaDeMuroGuardadaPropusoNombre } from "./plantillaDeMuroGuar
 import type { PlantillaDeMuroGuardadaPropusoRol } from "./plantillaDeMuroGuardadaPropusoRol";
 import type { PlantillaDeMuroGuardadaValidadaPorNombre } from "./plantillaDeMuroGuardadaValidadaPorNombre";
 import type { PlantillaDeMuroGuardadaValidadaEn } from "./plantillaDeMuroGuardadaValidadaEn";
+import type { PlantillaDeMuroGuardadaAutorizacion } from "./plantillaDeMuroGuardadaAutorizacion";
 
 export interface PlantillaDeMuroGuardada {
   /** La versión de la plantilla; los trazos apuntan a esta fila. */
@@ -66,6 +67,8 @@ export interface PlantillaDeMuroGuardada {
   trazos: number;
   created_at: string;
   updated_at: string;
+  /** Si se puede trazar y con qué versión (D-661). */
+  autorizacion?: PlantillaDeMuroGuardadaAutorizacion;
   /** `true` si el cambio creó una versión nueva (la anterior estaba validada). */
   version_nueva?: boolean;
 }

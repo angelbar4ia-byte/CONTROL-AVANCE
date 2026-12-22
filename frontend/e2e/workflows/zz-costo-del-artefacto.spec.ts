@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator } from '@playwright/test';
 
-import { entrarComo, expect, llamarApi, medidasPropias, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, medidasPropias, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * «Cuánto cuesta un artefacto»: a quien puede ver precios, la pestaña «Artefacto» le da precio e importe por concepto, el total y el costo por m² del muro de
@@ -86,7 +86,7 @@ async function prepararEscena(request: APIRequestContext): Promise<Escena> {
   await enlazar(ce.id, { concepto_id: ids.get(sinPrecio), unidad: 'ml', toma: { acero: true, estribos: true, alambre: true, concreto: true, cimbra: true } });
 
   const nombre = `Muro con costo ${sufijo}`;
-  await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
+  await crearArtefactoAutorizado(request, {
     nombre, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', partes: PARTES,
     elementos: [{ ref: castillo, regla: 'separacion', sep_m: '3' }, { ref: cadena, posicion: 'intermedia', z_m: '2.30' }],
   });

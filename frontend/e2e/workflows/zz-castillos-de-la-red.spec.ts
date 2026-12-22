@@ -75,8 +75,10 @@ test.describe('Cuantificador · castillos de la red', () => {
     await expect.poll(async () => (await vivos()).filter((c) => c.origen === 'manual').length).toBe(1);
     const manual = (await vivos()).find((c) => c.origen === 'manual')!;
     expect(manual.tramo_id).not.toBeNull();
+    // Se elige el castillo en la lista (o con un clic sobre él en la planta): sus acciones salen debajo.
     const fila = page.getByTestId('castillo-fila').filter({ hasText: 'A mano' });
-    await fila.getByRole('button', { name: 'Mover' }).click();
+    await fila.getByRole('button', { name: /^Castillo / }).click();
+    await fila.getByTestId('castillo-mover').click();
     await expect(page.getByTestId('trazar-muro-ayuda')).toContainText('adonde va el castillo');
     await clic(0.8, 0.58);
     await expect

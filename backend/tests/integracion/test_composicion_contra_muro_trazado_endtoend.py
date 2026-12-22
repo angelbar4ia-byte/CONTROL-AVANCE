@@ -84,20 +84,20 @@ async def test_la_mamposteria_de_la_composicion_sigue_la_regla_del_nivel(control
     assert await _medido(control, escenario, presupuesto["a"][(3, "EST-02011")]) == pytest.approx(float(c["mamposteria"]["cantidad"]))
 
 
-async def test_en_un_tramo_de_la_red_los_castillos_los_ponen_las_reglas_de_la_hoja(
+async def test_en_un_tramo_de_la_red_los_castillos_salen_del_artefacto(
     control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
 ) -> None:
-    """No se cambian esas reglas: se deja escrito lo que hoy mide cada camino. Con las de partida (extremos) el tramo lleva 2 castillos y la plantilla estima 3."""
+    """D-661: en la red el tipo y la separación de los castillos son los del artefacto del muro, no los de la regla de la hoja: el tramo lleva los mismos 3 castillos que la
+    composición (antes llevaba 2, los extremos de la hoja). Las reglas de la hoja solo dicen en qué tipos de nodo van; cambiarlas no cambia lo que pide el artefacto."""
     _, plantilla = await _preparar(control)
     plano = await _plano(control, escenario)
     await _tramo(control, plano, plantilla, presupuesto["nivel"][1])
     medido = await _trazado(control, escenario, presupuesto, ["EST-02010", "EST-10010", "EST-02110", "EST-02310"])
-    assert medido == pytest.approx({"EST-02010": 17.1, "EST-10010": 2, "EST-02110": 6, "EST-02310": 6})
-    # Con la separación máxima de 3.00 m en la hoja salen los mismos 3 castillos que en la composición.
+    assert medido == pytest.approx(_por_concepto(await _composicion(control, escenario)))
+    assert medido == pytest.approx({"EST-02010": 16.65, "EST-10010": 3, "EST-02110": 9, "EST-02310": 6})
     r = await control.put(
         f"/api/v1/planos/{plano}/castillos/reglas", params={"version_plano": 1},
-        json={"extremos": True, "esquinas": True, "tes": True, "cruces": True, "jambas": False, "separacion_max_m": "3", "elemento_ref": "K-1"},
+        json={"extremos": True, "esquinas": True, "tes": True, "cruces": True, "jambas": False, "separacion_max_m": "5", "elemento_ref": "K-1"},
     )
     assert r.status_code == 200, r.text
-    medido = await _trazado(control, escenario, presupuesto, ["EST-02010", "EST-10010", "EST-02110", "EST-02310"])
-    assert medido == pytest.approx(_por_concepto(await _composicion(control, escenario)))
+    assert await _trazado(control, escenario, presupuesto, ["EST-02010", "EST-10010", "EST-02110", "EST-02310"]) == pytest.approx(medido)

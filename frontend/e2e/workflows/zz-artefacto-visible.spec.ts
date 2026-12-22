@@ -1,8 +1,8 @@
-import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Artefacto visible (D-659 §2): el artefacto se ve donde se usa.
- *  1. Al trazar un muro, el pie de la paleta Construir dice con qué artefacto se traza («Muro confinado tipo X · v1 · por validar …»);
+ *  1. Al trazar un muro, el pie de la paleta Construir dice con qué artefacto se traza («Muro confinado tipo X · v1 · validada …»);
  *     sin plantilla lo dice en ámbar y avisa que no sumará castillos ni cadenas.
  *  2. La pestaña «Artefacto» tiene tres zonas (lista · área de trabajo · parámetros) y el centro muestra las cantidades de lo que interviene,
  *     que se recalculan al cambiar un parámetro.
@@ -34,7 +34,7 @@ test.describe('Cuantificador · artefacto visible', () => {
       parametros: { alto: Number((31 + Math.random() * 0.09).toFixed(6)) },
     });
     const nombre = `Muro confinado tipo ${sufijo}`;
-    await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
+    await crearArtefactoAutorizado(request, {
       nombre,
       tipo: 'con_cadena',
       material: 'tabique_rojo',
@@ -43,7 +43,7 @@ test.describe('Cuantificador · artefacto visible', () => {
       partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '2.8', rol: 'cuerpo' }],
       elementos: [{ ref: clave }],
     });
-    const completo = `${nombre} · v1 · por validar`;
+    const completo = `${nombre} · v1 · validada`;
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await entrarComo(page, 'control');
@@ -62,7 +62,7 @@ test.describe('Cuantificador · artefacto visible', () => {
     await expect(page.getByTestId('aviso-sin-plantilla')).toContainText('no suma castillos ni cadenas');
 
     // Con plantilla: el nombre completo, aunque el panel de opciones esté plegado (el rótulo vive en el pie de la paleta).
-    await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v1 (por validar)` });
+    await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v1` });
     await expect(rotulo).toHaveAttribute('data-con-plantilla', 'si');
     await expect(rotulo).toContainText(`Trazando con: ${completo}`);
     await page.mouse.click(c.x + c.width * 0.55, c.y + c.height * 0.6);

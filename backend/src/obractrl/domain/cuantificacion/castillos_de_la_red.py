@@ -136,6 +136,8 @@ class CastilloGuardado:
     tramo_id: str | None = None
     distancia_m: Decimal | None = None
     regla: str | None = None
+    tipo_a_mano: bool = False
+    """Su tipo lo eligió quien cuantifica: lo conserva aunque el artefacto o la hoja ya no pidan un castillo ahí."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -425,7 +427,7 @@ def reconciliar(
         if g is not None and not g.movido and not g.suprimido and _donde_guardado(g) != _donde(regla):
             resultado.mover.append((g.id, regla))
     for g in guardados:
-        if g.origen == ORIGEN_REGLA and g.clave not in deseados and not g.movido:
+        if g.origen == ORIGEN_REGLA and g.clave not in deseados and not g.movido and not g.tipo_a_mano:
             resultado.borrar.append(g.id)
     # Un castillo manual o movido sobre un tramo que se acortó no se sale de él.
     for g in guardados:

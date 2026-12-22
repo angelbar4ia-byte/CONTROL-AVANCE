@@ -29,6 +29,10 @@ export interface CastilloRespuesta {
   /** Un castillo de regla quitado a mano: no cuenta y la regla no lo vuelve a poner; se restaura. */
   suprimido: boolean;
   movido: boolean;
+  /** Su tipo lo eligió quien cuantifica: ni el artefacto ni la hoja lo devuelven al suyo hasta restaurarlo. */
+  tipo_a_mano?: boolean;
+  /** De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica). */
+  fuente?: string;
   x?: CastilloRespuestaX;
   y?: CastilloRespuestaY;
 }

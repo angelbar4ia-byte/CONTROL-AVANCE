@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Muro de cantera rosa de 20 cm, EJ-840 (decisión del usuario 2026-11-22: sillar y cantera rosa primero como ELEMENTO; el artefacto después).
@@ -138,7 +138,7 @@ test.describe('Cuantificador · muro de cantera rosa EJ-840', () => {
       })
     ).trazo_id;
     const nombre = `Barda de cantera ${sufijo}`;
-    const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre, tipo: 'confinado', material: 'cantera_rosa', ubicacion: 'barda', altura_m: '2.6', elementos: [{ ref: castillo }],
     });
 

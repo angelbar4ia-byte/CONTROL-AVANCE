@@ -1,4 +1,4 @@
-import { adoptarALaRed, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { adoptarALaRed, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Plantillas de muro por prototipo (Ola 4, «plantillas por prototipo»): el muro confinado lleva VARIOS castillos, cada uno con su regla
@@ -72,7 +72,7 @@ test.describe('Cuantificador · plantillas de muro por prototipo', () => {
 
     // Una plantilla de Oro PB capturada a mano (el Excel es solo referencia: no se carga como datos); antes de abrir la pantalla.
     const nombreOro = `Oro PB ${sufijo}`;
-    const oroPb = await llamarApi<Plantilla>(request, 'control', 'POST', '/muro-plantillas', {
+    const oroPb = await crearArtefactoAutorizado<Plantilla>(request, {
       nombre: nombreOro, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', prototipo: 'oro_401', planta: 'PB', por_confirmar: true,
       notas: 'Capturada a mano; referencia: ASIGNACIÓN!K2152.', partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }],
       elementos: [

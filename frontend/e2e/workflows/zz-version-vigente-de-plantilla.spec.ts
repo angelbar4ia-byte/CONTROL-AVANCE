@@ -15,7 +15,7 @@ test.describe('Cuantificador · versión vigente de la plantilla', () => {
     const sufijo = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase();
     const partes = [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }];
     const base = { nombre: `Versionada ${sufijo}`, tipo: 'tabique', material: 'tabique_rojo', ubicacion: 'interior', partes, elementos: [] };
-    const v1 = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', base);
+    const v1 = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', { ...base, clave: `VV-${sufijo}`.slice(0, 40) });
     await llamarApi(request, 'control', 'POST', `/muro-plantillas/${v1.id}/validar`, { aceptar_alertas: true });
     // Cambiar una plantilla ya validada crea la versión 2; el trazo que ya usa la 1 la conserva.
     const v2 = await llamarApi<{ id: string; version: number; version_nueva: boolean }>(request, 'control', 'PUT', `/muro-plantillas/${v1.id}`, {

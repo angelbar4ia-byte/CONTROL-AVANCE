@@ -13,7 +13,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.infrastructure.db.sesion import ContextoSesion
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, nivel_de_la_hoja
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    desautorizar_artefacto,
+    nivel_de_la_hoja,
+)
 from tests.integracion.test_primer_artefacto_muro_endtoend import (
     SEMILLA,
     _cliente,
@@ -225,12 +230,20 @@ async def test_la_plantilla_no_cabe_el_elemento_no_esta_y_el_castillo_sin_altura
     assert float(f["cantidad"]) >= 1 and f["unidad"] == "pza"
 
 
-async def test_el_artefacto_pide_un_castillo_y_la_hoja_coloco_otro(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+async def test_el_artefacto_pide_un_castillo_y_en_el_plano_hay_otro(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
     plano, _ = await _armar(control, escenario)
     pide_k2 = await _plantilla_confinada(control, nombre="Pide K-2", elementos=[{"ref": "K-2", "regla": "separacion", "sep_m": "3"}])
-    await _muro_con_plantilla(control, plano, pide_k2, nivel=presupuesto["nivel"][1], en_la_red=True)  # las reglas de la hoja ponen K-1
+    await _muro_con_plantilla(control, plano, pide_k2, nivel=presupuesto["nivel"][1], en_la_red=True)
+    # D-661: en la red los castillos salen del artefacto: ponen K-2 y el rastro no tiene nada que avisar...
     (a,) = (await _rastro(control, escenario))["artefactos"]
-    assert a["avisos"] == ["El artefacto pide K-2 y la hoja colocó K-1 en 1 muro: se suma lo que puso la hoja."]
+    assert a["avisos"] == []
+    # ...hasta que alguien le cambia el tipo a uno en la planta: se suma el que hay y se dice.
+    castillos = (await control.get(f"{API}/planos/{plano}/castillos", params={"version_plano": 1})).json()["castillos"]
+    assert {c["elemento_ref"] for c in castillos if not c["suprimido"]} == {"K-2"}
+    cambio = await control.patch(f"{API}/castillos/{castillos[0]['id']}", json={"elemento_ref": "K-1"})
+    assert cambio.status_code == 200, cambio.text
+    (a,) = (await _rastro(control, escenario))["artefactos"]
+    assert a["avisos"] == ["El artefacto pide K-2 y en el plano hay K-1 en 1 muro: se suma lo que hay en el plano."]
     assert {c["clave"] for c in a["conceptos"]} >= {"EST-02110", "EST-10010"}
 
 
@@ -353,3 +366,16 @@ async def test_m_y_ml_son_la_misma_unidad_la_cadena_de_la_barda_y_la_de_la_cimen
 
     assert await escrito() == 16  # 10 m de la cimentación + 6 ml de la barda
     assert not _filas(await _rastro(control, escenario), "unidad_distinta")
+
+
+async def test_un_muro_con_artefacto_sin_autorizar_se_conserva_suma_y_lo_dice_el_rastro(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """D-661: trazar exige un artefacto autorizado, pero un muro que ya lo lleva no se toca: sigue sumando y su rastro avisa que ya no está autorizado."""
+    plano, plantilla = await _armar(control, escenario, nombre="Confinado que se desautoriza")
+    await _muro_con_plantilla(control, plano, plantilla, nivel=presupuesto["nivel"][1])
+    (antes,) = (await _rastro(control, escenario))["artefactos"]
+    assert not any("no está autorizado" in x for x in antes["avisos"])
+    await desautorizar_artefacto(plantilla)
+    (despues,) = (await _rastro(control, escenario))["artefactos"]
+    assert despues["avisos"][0].startswith("Este artefacto no está autorizado") and despues["por_validar"] is True
+    # Lo que sumaba sigue sumando.
+    assert {c["clave"]: float(c["cantidad"]) for c in despues["conceptos"]} == {c["clave"]: float(c["cantidad"]) for c in antes["conceptos"]}

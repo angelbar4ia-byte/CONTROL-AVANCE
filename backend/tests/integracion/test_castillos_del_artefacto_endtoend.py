@@ -1,6 +1,7 @@
 """Los castillos de la red salen del artefacto del muro (D-661), contra Postgres real: su tipo y su separación son los del artefacto (sin él, los de la hoja; un tabique no lleva);
 cada castillo ocupa el ancho de SU tipo; en planta se cambia el tipo, se mueve, se quita y se agrega, y eso sobrevive al recalcular, al cambiar el artefacto y al rehacer la red."""
 
+# ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
 from decimal import Decimal
@@ -148,3 +149,22 @@ async def test_un_artefacto_sin_autorizar_no_se_traza(escenario: Escenario, cont
     )
     assert r.status_code == 422, r.text
     assert "Falta que Control de obra" in r.text
+
+
+async def test_el_tipo_cambiado_a_mano_se_queda_aunque_el_artefacto_ya_no_pida_castillos(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    await _k2(control)
+    await _ce1(control)
+    k2 = await _artefacto(control, [{"ref": "K-2", "regla": "separacion", "sep_m": "3"}], "Confinado K-2 cada 3 m")
+    tabique = await _artefacto(control, [{"ref": "CE-1"}], "Tabique")
+    plano = await _plano(control, escenario)
+    m = await _muro(control, escenario, plano, 9, k2)
+    elegido = _vigentes(await _castillos(control, plano))[0]
+    assert (await control.patch(f"/api/v1/castillos/{elegido['id']}", json={"elemento_ref": "K-1"})).status_code == 200
+    r = await control.put(f"/api/v1/trazos/{m['trazo_id']}/muro/plantilla", json={"plantilla_id": tabique})
+    assert r.status_code == 200, r.text
+    # Los que pedía el artefacto se van con él; el que se eligió a mano se queda.
+    d = await _castillos(control, plano)
+    assert [(c["id"], c["elemento_ref"], c["tipo_a_mano"]) for c in _vigentes(d)] == [(elegido["id"], "K-1", True)]
+    # Restaurar los del artefacto lo suelta: ya nadie lo pide.
+    assert (await control.post(f"/api/v1/trazos/{m['trazo_id']}/castillos/restaurar")).status_code == 200
+    assert _vigentes(await _castillos(control, plano)) == []

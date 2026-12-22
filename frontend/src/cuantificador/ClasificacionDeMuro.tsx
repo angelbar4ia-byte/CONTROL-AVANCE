@@ -12,6 +12,8 @@
  * catálogo con su largo y su altura. Solo clasifica: no cambia lo que mide el muro.
  */
 
+import { castillosDelMuro, resumenDeCastillos, type CastilloParaMostrar } from './castillosDeLaRed';
+import { avisoDeAutorizacion, type DatosDeAutorizacion, sePuedeTrazar, textoDeOpcion, versionParaTrazar } from './autorizacionDelArtefacto';
 import type { ErrorApi } from '@/api/cliente';
 import type { ClasificacionDeMuroPeticion } from '@/api/generado/modelo';
 import {
@@ -67,7 +69,9 @@ interface Props {
   readonly onAcabado: (acabado: Acabado) => void;
   readonly ocupado?: boolean;
   /** Al TRAZAR un muro: la plantilla con que nace (se elige, y sus castillos ubicados se colocan al guardarlo). Sin esto no se ofrece. */
-  readonly plantillas?: readonly { readonly id: string; readonly nombre: string; readonly version: number; readonly validacion: string }[];
+  readonly plantillas?: readonly (DatosDeAutorizacion & { readonly nombre: string })[];
+  /** Abre el artefacto en la pestaña «Artefacto» (ahí Control de obra lo valida y le pone clave). */
+  readonly onAbrirArtefacto?: (plantillaId: string) => void;
   readonly plantillaId?: string | null;
   readonly onPlantilla?: (id: string | null) => void;
   /** El nivel y la etapa EXPLÍCITOS del muro nuevo (0154): con una plantilla, de ellos depende la mampostería y el concepto de cada parte. */
@@ -80,7 +84,7 @@ interface Props {
 }
 
 export function ClasificacionDeMuro({
-  tipo, acabado, onTipo, onAcabado, ocupado = false, plantillas, plantillaId = null, onPlantilla, niveles, etapas, nivelId = null, etapaId = null, onNivel, onEtapa,
+  tipo, acabado, onTipo, onAcabado, ocupado = false, plantillas, plantillaId = null, onPlantilla, onAbrirArtefacto, niveles, etapas, nivelId = null, etapaId = null, onNivel, onEtapa,
 }: Props) {
   const ayuda = TIPOS_DE_MURO.find((t) => t.clave === tipo)?.ayuda;
   return (
@@ -114,14 +118,14 @@ export function ClasificacionDeMuro({
           >
             <option value="">Sin plantilla</option>
             {plantillas.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nombre} · v{p.version}
-                {p.validacion === 'validada' ? '' : ' (por validar)'}
+              <option key={p.id} value={versionParaTrazar(p).id} disabled={!sePuedeTrazar(p)}>
+                {textoDeOpcion(p)}
               </option>
             ))}
           </select>
         </label>
       )}
+      {tipo && plantillas && onPlantilla && <AvisosDeAutorizacion plantillas={plantillas} elegida={plantillaId} onAbrir={onAbrirArtefacto} />}
       {tipo && plantillaId && niveles && onNivel && (
         <>
           <label className="mct__campo">
@@ -191,6 +195,47 @@ export function ClasificacionDeMuro({
   );
 }
 
+/**
+ * Lo que no se puede trazar todavía (D-661), a la vista y no escondido: cada artefacto sin autorizar aparece tenue con lo que le falta y un acceso para abrirlo; y si el elegido
+ * se traza con una versión anterior porque la vigente está en revisión, lo dice («Se traza con la v2; la v3 está en revisión»).
+ */
+function AvisosDeAutorizacion({
+  plantillas, elegida, onAbrir,
+}: {
+  readonly plantillas: readonly (DatosDeAutorizacion & { readonly nombre: string })[];
+  readonly elegida: string | null;
+  readonly onAbrir?: ((plantillaId: string) => void) | undefined;
+}) {
+  const sinAutorizar = plantillas.filter((p) => !sePuedeTrazar(p));
+  const enRevision = plantillas.find((p) => sePuedeTrazar(p) && versionParaTrazar(p).id === elegida && p.autorizacion?.en_revision);
+  if (sinAutorizar.length === 0 && !enRevision) return null;
+  return (
+    <div data-testid="avisos-de-autorizacion" style={{ display: 'grid', gap: 4 }}>
+      {enRevision && (
+        <p className="text-xs mct__aviso" role="status">
+          {avisoDeAutorizacion(enRevision)}
+        </p>
+      )}
+      {sinAutorizar.length > 0 && (
+        <ul className="text-xs" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2, opacity: 0.7 }} aria-label="Artefactos que aún no se pueden trazar">
+          {sinAutorizar.map((p) => (
+            <li key={p.id} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <span>
+                {p.nombre} · v{p.version}: {avisoDeAutorizacion(p)}
+              </span>
+              {onAbrir && (
+                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onAbrir(p.id)}>
+                  Abrir el artefacto
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** En el detalle de un muro ya trazado: lee su clasificación y cambia el tipo, el material, la ubicación, la plantilla o una capa al momento. */
 export function ClasificacionDelMuro({
   trazoId,
@@ -199,6 +244,7 @@ export function ClasificacionDelMuro({
   onEliminarTrazo,
   obraId,
   onAbrirArtefacto,
+  castillos,
 }: {
   readonly trazoId: string;
   /** La obra del muro: con ella se ofrecen su nivel y su etapa (los del árbol de la obra) en lo que coloca la plantilla. */
@@ -209,6 +255,8 @@ export function ClasificacionDelMuro({
   readonly onEliminarTrazo?: () => void;
   /** Abre la plantilla del muro en la pestaña «Artefacto». */
   readonly onAbrirArtefacto?: (plantillaId: string) => void;
+  /** Los castillos de la hoja de la red: el muro resume los que carga («4 castillos: 3 del artefacto, 1 cambiado»). */
+  readonly castillos?: readonly CastilloParaMostrar[];
 }) {
   const consulta = useVerClasificacionDeMuroApiV1TrazosTrazoIdMuroClasificacionGet(trazoId);
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
@@ -224,7 +272,8 @@ export function ClasificacionDelMuro({
   const ubicacion = consulta.data?.ubicacion ?? '';
   const plantillaId = consulta.data?.plantilla_id ?? '';
   const acabado = (consulta.data?.acabado as Acabado | null | undefined) ?? acabadoPorDefecto();
-  const plantilla = (plantillas.data ?? []).find((p) => p.id === plantillaId);
+  const plantilla = (plantillas.data ?? []).find((p) => p.id === plantillaId || versionParaTrazar(p).id === plantillaId);
+  const castillosDeEsteMuro = castillosDelMuro(castillos ?? [], trazoId);
 
   function refrescar() {
     void queryClient.invalidateQueries({
@@ -334,9 +383,8 @@ export function ClasificacionDelMuro({
             >
               <option value="">Sin plantilla</option>
               {(plantillas.data ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nombre} · v{p.version}
-                  {p.validacion === 'validada' ? '' : ' (por validar)'}
+                <option key={p.id} value={versionParaTrazar(p).id} disabled={!sePuedeTrazar(p) && versionParaTrazar(p).id !== plantillaId}>
+                  {textoDeOpcion(p)}
                 </option>
               ))}
               {plantillaId && !plantilla && <option value={plantillaId}>Una versión anterior</option>}
@@ -358,9 +406,17 @@ export function ClasificacionDelMuro({
               )}
             </div>
           )}
-          {plantilla && plantilla.validacion !== 'validada' && (
-            <p className="text-xs mct__aviso">La plantilla aún está por validar: es provisional.</p>
+          {castillosDeEsteMuro.length > 0 && (
+            <p className="text-xs" data-testid="resumen-de-castillos-del-muro">
+              {resumenDeCastillos(castillosDeEsteMuro)}
+            </p>
           )}
+          {plantilla && !sePuedeTrazar(plantilla) && (
+            <p className="text-xs mct__aviso" role="status" data-testid="muro-con-artefacto-sin-autorizar">
+              Este muro se trazó con un artefacto sin autorizar: se conserva y suma, pero ya no se traza con él. {avisoDeAutorizacion(plantilla)}
+            </p>
+          )}
+          <AvisosDeAutorizacion plantillas={plantillas.data ?? []} elegida={plantillaId} onAbrir={onAbrirArtefacto} />
           {versionNueva?.actual && versionNueva.vigente && (
             <div className="colocacion-plantilla" role="region" aria-label="Hay una versión nueva de la plantilla" data-testid="version-nueva-de-plantilla">
               <p className="text-xs mct__aviso" role="status">

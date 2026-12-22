@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Muro de sillar amarillo de 19 cm, BAP-01010 (decisión del usuario 2026-11-20: realizar el elemento).
@@ -153,7 +153,7 @@ test.describe('Cuantificador · muro de sillar amarillo BAP-01010', () => {
       })
     ).trazo_id;
     const nombre = `Barda de sillar ${sufijo}`;
-    const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre, tipo: 'confinado', material: 'sillar_amarillo', ubicacion: 'barda', altura_m: '2.6', elementos: [{ ref: castillo }],
     });
 
