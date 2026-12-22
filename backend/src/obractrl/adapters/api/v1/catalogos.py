@@ -95,7 +95,8 @@ LECTURA_PARA_ALTAS = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))
 """Unidades, niveles y etapas: lo que Costos necesita para dar de alta un concepto desde el
 cuantificador (entrega 5). Solo lectura; escribir sigue siendo de Control de obra."""
 
-CONSULTA_CPU_Y_COSTOS = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE, Rol.COSTOS))
+ROLES_QUE_VEN_PRECIOS = (Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE, Rol.COSTOS)
+CONSULTA_CPU_Y_COSTOS = Depends(exigir_rol(*ROLES_QUE_VEN_PRECIOS))
 PUBLICA_CPU = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))
 """El costo del catálogo: Costos lo ve y publica una versión nueva cuando cambia la composición
 de un concepto (entrega 6, migración 0090)."""

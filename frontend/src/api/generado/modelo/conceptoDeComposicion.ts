@@ -12,6 +12,9 @@ import type { ConceptoDeComposicionOrigen } from "./conceptoDeComposicionOrigen"
 import type { ConceptoDeComposicionAviso } from "./conceptoDeComposicionAviso";
 import type { ConceptoDeComposicionPartidaId } from "./conceptoDeComposicionPartidaId";
 import type { ConceptoDeComposicionEspacioId } from "./conceptoDeComposicionEspacioId";
+import type { ConceptoDeComposicionPrecio } from "./conceptoDeComposicionPrecio";
+import type { ConceptoDeComposicionImporte } from "./conceptoDeComposicionImporte";
+import type { ConceptoDeComposicionOrigenPrecio } from "./conceptoDeComposicionOrigenPrecio";
 
 export interface ConceptoDeComposicion {
   ranura: ConceptoDeComposicionRanura;
@@ -22,6 +25,7 @@ export interface ConceptoDeComposicion {
   cantidad: string;
   /** Solo con el concepto autorizado, su unidad admitida y su partida en el árbol de la obra. */
   cuenta: boolean;
+  /** `sin_obra`: se preguntó sin obra, así que no se sabe en qué partida se mide. */
   estado: ConceptoDeComposicionEstado;
   /** `contexto`: lo eligieron el nivel y el alto (2A). `ranura`: lo enlazó el Paramétrico (4B). */
   origen: ConceptoDeComposicionOrigen;
@@ -30,4 +34,10 @@ export interface ConceptoDeComposicion {
   /** El espacio donde se midió (0143). Un muro compartido sale con una fila por espacio y la parte que le toca a cada uno: suman lo del muro. */
   espacio_id?: ConceptoDeComposicionEspacioId;
   descripcion?: string;
+  /** Precio unitario; `null` sin permiso de precios o si no lo tiene (un 0 es no tenerlo). */
+  precio?: ConceptoDeComposicionPrecio;
+  /** Cantidad × precio, a 2 decimales. */
+  importe?: ConceptoDeComposicionImporte;
+  /** `obra`: el de su partida; `catalogo`: el del CPU vigente. */
+  origen_precio?: ConceptoDeComposicionOrigenPrecio;
 }

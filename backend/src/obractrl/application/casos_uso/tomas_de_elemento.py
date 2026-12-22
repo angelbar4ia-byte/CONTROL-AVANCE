@@ -39,6 +39,7 @@ from obractrl.domain.cuantificacion.cadenas_del_muro import (
 from obractrl.domain.cuantificacion.carpinteria import area_de_pieza_m2, es_unidad_de_m2
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
+    m2_de_castillos_estimados,
     sembrados_por_tipo,
 )
 from obractrl.domain.cuantificacion.elementos_parametricos import (
@@ -459,25 +460,26 @@ class SincronizarTomas:
         for f in await self._elementos.trazos_con_plantilla_de_la_obra(obra_id):
             vistos.add(f["trazo_id"])
             nuevo = Decimal(0)
-            estimados = [e for e in (f["elementos"] or []) if e.get("clase") == "castillo" and e.get("modo") == "estimado"]
+            elementos = f["elementos"] or []
             # En un tramo de la red el castillo ya descuenta su ancho del largo medido (tabla `muro_castillo`): no se resta además como m² de plantilla.
-            if f.get("tipo_de_plantilla") == "confinado" and estimados and not (f.get("es_tramo") and self._castillos_de_red is not None):
+            if not (f.get("es_tramo") and self._castillos_de_red is not None):
+                anchos = {
+                    str(e["ref"]): ancho_de_castillo(catalogo[str(e["ref"])])
+                    for e in elementos
+                    if e.get("clase") == "castillo" and e.get("modo") == "estimado" and str(e.get("ref")) in catalogo
+                }
                 try:
-                    largo = await self._trazos.largo_del_eje(f["trazo_id"])
-                    altura = await altura_del_muro(self._trazos, f["trazo_id"])
-                    neta = (await area_de_muro(self._trazos, f["trazo_id"], largo, altura))[2]
-                    colocacion = colocar_plantilla(
-                        estimados, largo_m=largo, altura_m=altura, anchos_m={}, separacion_m=separacion.valor if separacion is not None else None,
-                        area_m2=neta, sembrados=sembrados_por_tipo(await self._trazos.vanos_de_trazo(f["trazo_id"]), f["elementos"] or []),
-                    )
+                    if f.get("tipo_de_plantilla") == "confinado" and anchos:
+                        largo = await self._trazos.largo_del_eje(f["trazo_id"])
+                        altura = await altura_del_muro(self._trazos, f["trazo_id"])
+                        neta = (await area_de_muro(self._trazos, f["trazo_id"], largo, altura))[2]
+                        nuevo = m2_de_castillos_estimados(
+                            elementos, tipo_de_muro=f.get("tipo_de_plantilla"), anchos_m=anchos, largo_m=largo, altura_m=altura,
+                            separacion_m=separacion.valor if separacion is not None else None, area_m2=neta,
+                            sembrados=sembrados_por_tipo(await self._trazos.vanos_de_trazo(f["trazo_id"]), elementos),
+                        )
                 except ErrorDeCuantificacion:
                     continue
-                for i in colocacion.instancias:
-                    el = catalogo.get(i.ref)
-                    if el is None or i.clase != "castillo" or i.alto_m is None or i.piezas_exactas <= 0:
-                        continue
-                    ancho = Decimal(str(normalizar_parametros(el["tipo"], dict(el["parametros"] or {}))["largo"]))
-                    nuevo += ancho * i.alto_m * i.piezas_exactas
             nuevo = nuevo.quantize(Decimal("0.000001"))
             if abs(nuevo - Decimal(str(f.get("muro_castillos_m2") or 0))) > Decimal("0.0000005"):
                 await self._elementos.fijar_castillos_del_muro(f["trazo_id"], nuevo)

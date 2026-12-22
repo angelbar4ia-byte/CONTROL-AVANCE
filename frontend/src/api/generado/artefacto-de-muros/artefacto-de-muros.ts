@@ -40,6 +40,8 @@ import type {
   ComposicionPeticion,
   ContextoDelMuroPeticion,
   ContextoDelMuroRespuesta,
+  CostosDeLasPlantillas,
+  CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
   ElegirPlantillaPeticion,
   ElegirPlantillaRespuesta,
   HTTPValidationError,
@@ -1355,6 +1357,437 @@ export const useCrearPlantillaApiV1MuroPlantillasPost = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * Muro de muestra: 6.00 m × la altura base del artefacto (3.00 m si no la tiene), con el nivel y la obra de la hoja. Sin hoja, precios del catálogo.
+ * @summary El costo por m² de cada artefacto vigente, con el mismo muro de muestra
+ */
+export const costosDeLasPlantillasApiV1MuroPlantillasCostosGet = (
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CostosDeLasPlantillas>(
+    { url: `/api/v1/muro-plantillas/costos`, method: "GET", params, signal },
+    options,
+  );
+};
+
+export const getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfiniteQueryKey =
+  (params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams) => {
+    return [
+      "infinite",
+      `/api/v1/muro-plantillas/costos`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetQueryKey = (
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+) => {
+  return [
+    `/api/v1/muro-plantillas/costos`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfiniteQueryKey(
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+      >
+    > = ({ signal }) =>
+      costosDeLasPlantillasApiV1MuroPlantillasCostosGet(
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >
+  >;
+export type CostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params: undefined | CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El costo por m² de cada artefacto vigente, con el mismo muro de muestra
+ */
+
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetInfiniteQueryOptions(
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetQueryKey(params);
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+      >
+    > = ({ signal }) =>
+      costosDeLasPlantillasApiV1MuroPlantillasCostosGet(
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CostosDeLasPlantillasApiV1MuroPlantillasCostosGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+    >
+  >;
+export type CostosDeLasPlantillasApiV1MuroPlantillasCostosGetQueryError =
+  void | HTTPValidationError;
+
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet<
+  TData = Awaited<
+    ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params: undefined | CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet<
+  TData = Awaited<
+    ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet<
+  TData = Awaited<
+    ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El costo por m² de cada artefacto vigente, con el mismo muro de muestra
+ */
+
+export function useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet<
+  TData = Awaited<
+    ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  params?: CostosDeLasPlantillasApiV1MuroPlantillasCostosGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof costosDeLasPlantillasApiV1MuroPlantillasCostosGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCostosDeLasPlantillasApiV1MuroPlantillasCostosGetQueryOptions(
+      params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * @summary Calcula la mampostería de sillar o de cantera rosa con los parámetros del artefacto; el desperdicio lo lee del driver (solo cálculo)
  */
@@ -4405,7 +4838,8 @@ export function useColocacionDelMuroApiV1TrazosTrazoIdMuroPlantillaColocacionGet
 }
 
 /**
- * La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros.
+ * Las cantidades del artefacto sobre un muro de muestra, para verlas mientras se editan sus parámetros. A Control de obra, Costos y Super intendente les
+agrega lo que cuesta; a los demás roles el costo les llega en `null`.
  * @summary Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)
  */
 export const composicionDelArtefactoApiV1MuroArtefactoComposicionPost = (

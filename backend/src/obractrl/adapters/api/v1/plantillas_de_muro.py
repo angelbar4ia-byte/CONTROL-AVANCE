@@ -23,6 +23,10 @@ from obractrl.adapters.api.casos_uso import (
     GestionarPlantillasDeMuroDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
+from obractrl.adapters.api.v1.catalogos import (
+    CONSULTA_CPU_Y_COSTOS,
+    ROLES_QUE_VEN_PRECIOS,
+)
 from obractrl.adapters.api.v1.drivers_usados import a_respuesta
 from obractrl.adapters.api.v1.muros_de_sillar import CalculoDelSillar
 from obractrl.application.casos_uso.plantillas_de_muro import PlantillaEnUso
@@ -413,6 +417,41 @@ async def listar_plantillas(caso_uso: GestionarPlantillasDeMuroDep) -> list[Plan
     return [_plantilla(f) for f in await caso_uso.listar()]
 
 
+OrigenDePrecio = Literal["obra", "catalogo"]
+
+
+class CostoDelArtefactoRespuesta(BaseModel):
+    total: Decimal | None = Field(description="La suma de lo que sí tiene precio; `null` si nada lo tiene. Sin desglose de IVA, como los precios unitarios.")
+    costo_m2: Decimal | None = Field(description="`total` entre los m² del muro de muestra (largo × alto).")
+    completo: bool
+    sin_precio: list[str] = Field(description="Las claves sin precio (o la parte que no tiene concepto).")
+    no_admitidos: list[str] = Field(description="Conceptos en una unidad que no admite lo que mide esa parte: no se multiplican.")
+    avisos: list[str]
+
+
+class CostoDePlantillaDeMuro(CostoDelArtefactoRespuesta):
+    plantilla_id: UUID
+    altura_m: Decimal | None = Field(description="La altura del muro de muestra de esta plantilla.")
+
+
+class CostosDeLasPlantillas(BaseModel):
+    largo_m: Decimal
+    nivel: str | None = Field(description="El nivel de la hoja con que se eligieron los conceptos.")
+    plantillas: list[CostoDePlantillaDeMuro]
+
+
+@router.get(
+    "/muro-plantillas/costos",
+    response_model=CostosDeLasPlantillas,
+    summary="El costo por m² de cada artefacto vigente, con el mismo muro de muestra",
+    dependencies=[CONSULTA_CPU_Y_COSTOS],
+    responses={404: {"description": "El plano no existe o está fuera de tu alcance."}},
+)
+async def costos_de_las_plantillas(caso_uso: ColocarElementosDeMuroDep, plano_id: UUID | None = None) -> CostosDeLasPlantillas:
+    """Muro de muestra: 6.00 m × la altura base del artefacto (3.00 m si no la tiene), con el nivel y la obra de la hoja. Sin hoja, precios del catálogo."""
+    return CostosDeLasPlantillas.model_validate(await caso_uso.costos_de_las_plantillas(plano_id))
+
+
 class MamposteriaDelArtefactoPeticion(BaseModel):
     material: str = Field(description="El material de la plantilla: `sillar_amarillo` o `cantera_rosa` (el tabique rojo se calcula con su elemento; el block hueco no tiene concepto).")
     elemento_ref: str | None = Field(default=None, max_length=40, description="El muro de la biblioteca que la plantilla lleva a mano (BAP-01010, EJ-840); sin él, el del material.")
@@ -751,7 +790,13 @@ class ComposicionPeticion(BaseModel):
 
 
 class ConceptoDeComposicion(ConceptoColocadoRespuesta):
+    estado: Literal["cuenta", "falta_partida", "propuesto", "unidad_no_admitida", "sin_obra"] = Field(  # type: ignore[assignment]
+        description="`sin_obra`: se preguntó sin obra, así que no se sabe en qué partida se mide."
+    )
     descripcion: str = ""
+    precio: Decimal | None = Field(default=None, description="Precio unitario; `null` sin permiso de precios o si no lo tiene (un 0 es no tenerlo).")
+    importe: Decimal | None = Field(default=None, description="Cantidad × precio, a 2 decimales.")
+    origen_precio: OrigenDePrecio | None = Field(default=None, description="`obra`: el de su partida; `catalogo`: el del CPU vigente.")
 
 
 class ElementoDeComposicion(BaseModel):
@@ -775,7 +820,11 @@ class MamposteriaDeComposicion(BaseModel):
     concepto_clave: str | None = Field(description="El concepto del catálogo de la mampostería; `null` si el material aún no tiene.")
     unidad: str
     cantidad: Decimal
+    descuento_castillos_m2: Decimal = Field(default=Decimal(0), description="Lo que restan los castillos estimados del muro confinado, ya descontado de `cantidad`.")
     formula: str
+    precio: Decimal | None = None
+    importe: Decimal | None = None
+    origen_precio: OrigenDePrecio | None = None
 
 
 class ComposicionDelArtefacto(BaseModel):
@@ -786,6 +835,7 @@ class ComposicionDelArtefacto(BaseModel):
     mamposteria: MamposteriaDeComposicion
     elementos: list[ElementoDeComposicion]
     avisos: list[str]
+    costo: CostoDelArtefactoRespuesta | None = Field(default=None, description="Lo que cuesta; `null` para quien no puede ver precios.")
 
 
 @router.post(
@@ -793,10 +843,14 @@ class ComposicionDelArtefacto(BaseModel):
     response_model=ComposicionDelArtefacto,
     summary="Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)",
 )
-async def composicion_del_artefacto(peticion: ComposicionPeticion, caso_uso: ColocarElementosDeMuroDep) -> ComposicionDelArtefacto:
-    """La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros."""
+async def composicion_del_artefacto(
+    peticion: ComposicionPeticion, ctx: ContextoActual, caso_uso: ColocarElementosDeMuroDep
+) -> ComposicionDelArtefacto:
+    """Las cantidades del artefacto sobre un muro de muestra, para verlas mientras se editan sus parámetros. A Control de obra, Costos y Super intendente les
+    agrega lo que cuesta; a los demás roles el costo les llega en `null`."""
     r = await caso_uso.composicion(
-        _entrada(peticion.plantilla), largo_m=peticion.largo_m, altura_m=peticion.altura_m, nivel=peticion.nivel, obra_id=peticion.obra_id
+        _entrada(peticion.plantilla), largo_m=peticion.largo_m, altura_m=peticion.altura_m, nivel=peticion.nivel, obra_id=peticion.obra_id,
+        con_precios=ctx.rol in {rol.value for rol in ROLES_QUE_VEN_PRECIOS},
     )
     return ComposicionDelArtefacto.model_validate(r)
 

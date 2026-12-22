@@ -23133,6 +23133,65 @@
         ]
       }
     },
+    "/api/v1/muro-plantillas/costos": {
+      "get": {
+        "tags": [
+          "artefacto de muros"
+        ],
+        "summary": "El costo por m² de cada artefacto vigente, con el mismo muro de muestra",
+        "description": "Muro de muestra: 6.00 m × la altura base del artefacto (3.00 m si no la tiene), con el nivel y la obra de la hoja. Sin hoja, precios del catálogo.",
+        "operationId": "costos_de_las_plantillas_api_v1_muro_plantillas_costos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostosDeLasPlantillas"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/muro-artefacto/mamposteria/calcular": {
       "post": {
         "tags": [
@@ -23648,7 +23707,7 @@
           "artefacto de muros"
         ],
         "summary": "Los elementos y conceptos que intervienen en un artefacto, con su cantidad en un muro de muestra (no guarda nada)",
-        "description": "La misma cuenta que hace el muro trazado, sobre un muro de muestra: sirve para ver las cantidades del artefacto mientras se editan sus parámetros.",
+        "description": "Las cantidades del artefacto sobre un muro de muestra, para verlas mientras se editan sus parámetros. A Control de obra, Costos y Super intendente les\nagrega lo que cuesta; a los demás roles el costo les llega en `null`.",
         "operationId": "composicion_del_artefacto_api_v1_muro_artefacto_composicion_post",
         "requestBody": {
           "content": {
@@ -47722,6 +47781,17 @@
             },
             "type": "array",
             "title": "Avisos"
+          },
+          "costo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostoDelArtefactoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo que cuesta; `null` para quien no puede ver precios."
           }
         },
         "type": "object",
@@ -48304,9 +48374,11 @@
               "cuenta",
               "falta_partida",
               "propuesto",
-              "unidad_no_admitida"
+              "unidad_no_admitida",
+              "sin_obra"
             ],
-            "title": "Estado"
+            "title": "Estado",
+            "description": "`sin_obra`: se preguntó sin obra, así que no se sabe en qué partida se mide."
           },
           "origen": {
             "type": "string",
@@ -48357,6 +48429,48 @@
             "type": "string",
             "title": "Descripcion",
             "default": ""
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio",
+            "description": "Precio unitario; `null` sin permiso de precios o si no lo tiene (un 0 es no tenerlo)."
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe",
+            "description": "Cantidad × precio, a 2 decimales."
+          },
+          "origen_precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "obra",
+                  "catalogo"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Precio",
+            "description": "`obra`: el de su partida; `catalogo`: el del CPU vigente."
           }
         },
         "type": "object",
@@ -53632,6 +53746,195 @@
         "type": "object",
         "title": "CostoDeJornadaPeticion",
         "description": "Lo que cuesta un día de esta cuadrilla (§7.6, migración 0048).\n\n`null` lo quita: dejar de saberlo es un estado real —una cuadrilla nueva sin\nprecio negociado— y un cero diría que es gratis."
+      },
+      "CostoDePlantillaDeMuro": {
+        "properties": {
+          "total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "La suma de lo que sí tiene precio; `null` si nada lo tiene. Sin desglose de IVA, como los precios unitarios."
+          },
+          "costo_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo M2",
+            "description": "`total` entre los m² del muro de muestra (largo × alto)."
+          },
+          "completo": {
+            "type": "boolean",
+            "title": "Completo"
+          },
+          "sin_precio": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sin Precio",
+            "description": "Las claves sin precio (o la parte que no tiene concepto)."
+          },
+          "no_admitidos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "No Admitidos",
+            "description": "Conceptos en una unidad que no admite lo que mide esa parte: no se multiplican."
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "plantilla_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plantilla Id"
+          },
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura M",
+            "description": "La altura del muro de muestra de esta plantilla."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "costo_m2",
+          "completo",
+          "sin_precio",
+          "no_admitidos",
+          "avisos",
+          "plantilla_id",
+          "altura_m"
+        ],
+        "title": "CostoDePlantillaDeMuro"
+      },
+      "CostoDelArtefactoRespuesta": {
+        "properties": {
+          "total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total",
+            "description": "La suma de lo que sí tiene precio; `null` si nada lo tiene. Sin desglose de IVA, como los precios unitarios."
+          },
+          "costo_m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo M2",
+            "description": "`total` entre los m² del muro de muestra (largo × alto)."
+          },
+          "completo": {
+            "type": "boolean",
+            "title": "Completo"
+          },
+          "sin_precio": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sin Precio",
+            "description": "Las claves sin precio (o la parte que no tiene concepto)."
+          },
+          "no_admitidos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "No Admitidos",
+            "description": "Conceptos en una unidad que no admite lo que mide esa parte: no se multiplican."
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "costo_m2",
+          "completo",
+          "sin_precio",
+          "no_admitidos",
+          "avisos"
+        ],
+        "title": "CostoDelArtefactoRespuesta"
+      },
+      "CostosDeLasPlantillas": {
+        "properties": {
+          "largo_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Largo M"
+          },
+          "nivel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel",
+            "description": "El nivel de la hoja con que se eligieron los conceptos."
+          },
+          "plantillas": {
+            "items": {
+              "$ref": "#/components/schemas/CostoDePlantillaDeMuro"
+            },
+            "type": "array",
+            "title": "Plantillas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "largo_m",
+          "nivel",
+          "plantillas"
+        ],
+        "title": "CostosDeLasPlantillas"
       },
       "CotaDeNivel": {
         "properties": {
@@ -75080,9 +75383,55 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Cantidad"
           },
+          "descuento_castillos_m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Descuento Castillos M2",
+            "description": "Lo que restan los castillos estimados del muro confinado, ya descontado de `cantidad`.",
+            "default": "0"
+          },
           "formula": {
             "type": "string",
             "title": "Formula"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "origen_precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "obra",
+                  "catalogo"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Precio"
           }
         },
         "type": "object",

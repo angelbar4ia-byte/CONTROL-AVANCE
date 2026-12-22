@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -42,8 +43,15 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     Colocacion,
     ConceptoColocado,
     colocar_plantilla,
+    m2_de_castillos_estimados,
     piezas_en_texto,
     sembrados_por_tipo,
+)
+from obractrl.domain.cuantificacion.costo_de_artefacto import (
+    PartidaConPrecio,
+    RenglonACostear,
+    costear,
+    elegir_precio,
 )
 from obractrl.domain.cuantificacion.mamposteria_del_muro import concepto_por_defecto
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
@@ -54,6 +62,8 @@ from obractrl.domain.shared.diccionario import Rol
 __all__ = ["ColocarElementosDeMuro"]
 
 _PREFIJO_DE_CASTILLO = "K"
+_LARGO_DE_MUESTRA_M = Decimal(6)
+_UNIDADES_DE_M2 = {"m2", "m²"}
 
 
 def fmt(n: Decimal | None) -> str:
@@ -62,6 +72,45 @@ def fmt(n: Decimal | None) -> str:
         return "—"
     t = f"{Decimal(n):.3f}".rstrip("0").rstrip(".")
     return t or "0"
+
+
+def _fmt2(n: Decimal) -> str:
+    """Con 2 decimales como mínimo (3 si los trae): `0.90`, `17.10`, `1.238`."""
+    t = f"{Decimal(n):.3f}"
+    return t[:-1] if t.endswith("0") else t
+
+
+class _ConMemoria:
+    """Un repositorio que recuerda lo que ya contestó en `metodos`: al costear todos los artefactos de una vez, la biblioteca, los drivers y las partidas
+    se leen una sola vez, no una por plantilla."""
+
+    def __init__(self, repo: Any, *metodos: str) -> None:
+        self._repo, self._metodos, self._memoria = repo, set(metodos), {}
+
+    def __getattr__(self, nombre: str) -> Any:
+        atributo = getattr(self._repo, nombre)
+        if nombre not in self._metodos:
+            return atributo
+
+        async def recordado(*args: Any) -> Any:
+            if (nombre, args) not in self._memoria:
+                self._memoria[(nombre, args)] = await atributo(*args)
+            return self._memoria[(nombre, args)]
+
+        return recordado
+
+
+def _renglon_a_costear(
+    destino: dict[str, Any], clave: str | None, nombre: str, unidad: str, cantidad: Decimal, *, nivel: int | None, nodo_id: Any = None, admitida: bool = True,
+    fichas: dict[str, dict[str, Any]], partidas: dict[str, list[PartidaConPrecio]], avisos: list[str], filas: list[tuple[dict[str, Any], RenglonACostear]],
+) -> None:
+    """Agrega a `filas` el renglón de un concepto con el precio que le toca (y, a `avisos`, por qué no se usó el de la obra)."""
+    precio, origen, ficha = None, None, fichas.get(clave.upper()) if clave else None
+    if clave and ficha is not None:
+        precio, origen, aviso = elegir_precio(partidas.get(clave.upper(), []), ficha["precio_de_catalogo"], clave=clave, nivel=nivel, nodo_id=nodo_id)
+        if aviso:
+            avisos.append(aviso)
+    filas.append((destino, RenglonACostear(clave, nombre, str((ficha or {}).get("descripcion") or ""), unidad, cantidad, precio, origen, admitida)))
 
 
 def _concepto_dict(c: ConceptoColocado) -> dict[str, Any]:
@@ -200,20 +249,35 @@ class ColocarElementosDeMuro(GestionarVanos):
         }
 
     async def composicion(
-        self, entrada: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal | None, nivel: int | None, obra_id: UUID | None
+        self, entrada: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal | None, nivel: int | None, obra_id: UUID | None, con_precios: bool = False
     ) -> dict[str, Any]:
         """Lo que lleva un artefacto (plantilla de muro, guardada o en borrador) en un muro de muestra de este largo y esta altura: por elemento sus
-        piezas, su alto, sus metros, su fórmula y el concepto del catálogo que paga cada parte con su cantidad. Es la misma cuenta que hace el muro
-        trazado (`colocar_plantilla` y los conceptos por contexto): no escribe nada. Sin obra no hay partidas donde medir y los conceptos salen
-        sin contar."""
-        datos = await normalizar_entrada_de_plantilla(self._elementos, entrada)
+        piezas, su alto, sus metros, su fórmula y el concepto del catálogo que paga cada parte con su cantidad. Con `con_precios` agrega además lo que cuesta
+        (`costo`). No escribe nada. Sin obra los conceptos se eligen igual (nivel, ubicación y alto) y no se sabe en qué partidas se miden."""
+        r = await self._componer(
+            entrada, largo_m=largo_m, altura_m=altura_m, nivel=nivel, obra_id=obra_id, elementos=self._elementos, parametrico=self._parametrico
+        )
+        r["costo"] = None
+        if con_precios:
+            await self._costear([r], obra_id=obra_id)
+        return r
+
+    async def _componer(
+        self, entrada: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal | None, nivel: int | None, obra_id: UUID | None,
+        elementos: Any, parametrico: Any,
+    ) -> dict[str, Any]:
+        datos = await normalizar_entrada_de_plantilla(elementos, entrada)
         altura = altura_m if altura_m is not None else (Decimal(str(datos["altura_m"])) if datos.get("altura_m") else Decimal(3))
-        catalogo = {e["clave"]: e for e in await self._elementos.listar()}
+        catalogo = {e["clave"]: e for e in await elementos.listar()}
         instancias_guardadas = datos["elementos"] or []
-        contexto = {"obra_id": obra_id} if obra_id else {}
+        separacion = None
+        if obra_id is not None:
+            vigente = (await vigentes_de_obra(parametrico, obra_id)).get("separacion_castillos")
+            separacion = vigente.valor if vigente is not None else None
+        anchos = self._anchos(instancias_guardadas, catalogo)
+        area = largo_m * altura
         colocacion = colocar_plantilla(
-            instancias_guardadas, largo_m=largo_m, altura_m=altura, anchos_m=self._anchos(instancias_guardadas, catalogo),
-            separacion_m=await self._separacion_de_castillos(contexto), area_m2=largo_m * altura,
+            instancias_guardadas, largo_m=largo_m, altura_m=altura, anchos_m=anchos, separacion_m=separacion, area_m2=area,
         )
         grupos = [
             {
@@ -226,42 +290,146 @@ class ColocarElementosDeMuro(GestionarVanos):
         ]
         conceptos: dict[str, tuple[list[ConceptoColocado], list[str]]] = {}
         avisos = list(colocacion.avisos)
-        if obra_id is not None and grupos:
-            for g, cs, av in await conceptos_de_lo_colocado(elementos=self._elementos, parametrico=self._parametrico, obra_id=obra_id, instancias=grupos):
+        if grupos:
+            for g, cs, av in await conceptos_de_lo_colocado(elementos=elementos, parametrico=parametrico, obra_id=obra_id, instancias=grupos):
                 antes, antes_av = conceptos.get(g["uid"], ([], []))
                 conceptos[g["uid"]] = ([*antes, *cs], [*antes_av, *av])
-        elif grupos:
-            avisos.append("Sin obra elegida no se sabe en qué partidas se miden los conceptos: se muestran las cantidades de cada elemento.")
+            if obra_id is None:
+                avisos.append("Sin obra elegida no se sabe en qué partidas se miden los conceptos: se eligen por nivel, ubicación y alto.")
         descripciones: dict[str, str] = {}
         for e in {i.ref for i in colocacion.instancias if i.ref in catalogo}:
-            for f in await self._elementos.conceptos_por_contexto(catalogo[e]["id"]):
+            for f in await elementos.conceptos_por_contexto(catalogo[e]["id"]):
                 descripciones[str(f["clave"])] = str(f.get("descripcion") or "")
-        elementos = []
+        salida = []
         for i in colocacion.instancias:
             cs, av = conceptos.get(i.uid, ([], []))
+            dicts = [{**_concepto_dict(c), "descripcion": descripciones.get(c.clave, "")} for c in cs]
+            if obra_id is None:
+                # Sin obra no hay partida que falte: ni estado de la obra ni el aviso «no cuenta».
+                for d in dicts:
+                    if d["estado"] == "falta_partida":
+                        av = [x for x in av if x != d["aviso"]]
+                        d.update(estado="sin_obra", aviso=None)
             avisos.extend(av)
             if i.clase == "castillo":
                 formula = f"{fmt(i.piezas_exactas)} pza × {fmt(i.alto_m)} m = {fmt(i.metros)} ml"
             else:
                 formula = f"largo del muro {fmt(colocacion.largo_m)} m = {fmt(i.metros)} ml"
-            elementos.append(
+            salida.append(
                 {
                     "uid": i.uid, "ref": i.ref, "nombre": catalogo.get(i.ref, {}).get("nombre", i.ref), "clase": i.clase, "modo": i.modo,
                     "regla": i.regla, "posicion": i.posicion, "piezas": i.piezas_exactas, "alto_m": i.alto_m, "metros": i.metros, "formula": formula,
-                    "conceptos": [{**_concepto_dict(c), "descripcion": descripciones.get(c.clave, "")} for c in cs],
+                    "conceptos": dicts,
                 }
             )
+        # La mampostería, como en el muro trazado: el concepto lo eligen el material y el nivel, y los castillos estimados del confinado le restan.
         material = MATERIALES_DE_MURO.get(str(datos["material"]), {})
-        area = largo_m * altura
+        decision = concepto_por_defecto(datos["material"], nivel)
+        if decision.aviso:
+            avisos.append(decision.aviso)
+        castillos = m2_de_castillos_estimados(
+            instancias_guardadas, tipo_de_muro=datos.get("tipo"), anchos_m=anchos, largo_m=largo_m, altura_m=altura, separacion_m=separacion, area_m2=area,
+        )
+        neta = max(area - castillos, Decimal(0))
+        bruta = f"largo {fmt(largo_m)} m × alto {fmt(altura)} m"
+        formula = f"{bruta} − castillos {_fmt2(castillos)} m² = {_fmt2(neta)} m²" if castillos > 0 else f"{bruta} = {fmt(area)} m²"
         return {
             "largo_m": largo_m, "altura_m": altura, "nivel": nivel, "area_m2": area,
             "mamposteria": {
-                "material": datos["material"], "material_nombre": material.get("nombre"), "concepto_clave": material.get("concepto"),
-                "unidad": "m2", "cantidad": area, "formula": f"largo {fmt(largo_m)} m × alto {fmt(altura)} m = {fmt(area)} m²",
+                "material": datos["material"], "material_nombre": material.get("nombre"), "concepto_clave": decision.clave,
+                "unidad": "m2", "cantidad": neta, "descuento_castillos_m2": castillos, "formula": formula,
             },
-            "elementos": elementos,
+            "elementos": salida,
             "avisos": list(dict.fromkeys(avisos)),
         }
+
+    async def _costear(self, composiciones: list[dict[str, Any]], *, obra_id: UUID | None) -> None:
+        """Pone en cada composición lo que cuesta: precio, importe y origen de cada renglón, y el `costo` (total, por m², lo que falta). Los precios de todas las
+        claves de todas las composiciones se piden en una sola consulta."""
+        if self._plantillas is None:
+            raise ErrorDeCuantificacion("El costo de un artefacto necesita las plantillas de muro.")
+        claves: set[str] = set()
+        for c in composiciones:
+            if c["mamposteria"]["concepto_clave"]:
+                claves.add(str(c["mamposteria"]["concepto_clave"]).upper())
+            claves.update(str(x["clave"]).upper() for e in c["elementos"] for x in e["conceptos"])
+        fichas: dict[str, dict[str, Any]] = {}
+        partidas: dict[str, list[PartidaConPrecio]] = {}
+        for f in await self._plantillas.precios_de_conceptos(obra_id, sorted(claves)):
+            fichas[f["clave"]] = f
+            if f["hay_partida"]:
+                partidas.setdefault(f["clave"], []).append(PartidaConPrecio(f["precio_de_obra"], f["numero_de_nivel"], f["nodo_id"]))
+        for c in composiciones:
+            avisos: list[str] = []
+            filas: list[tuple[dict[str, Any], RenglonACostear]] = []
+
+            renglon = partial(_renglon_a_costear, fichas=fichas, partidas=partidas, avisos=avisos, filas=filas)
+
+            m = c["mamposteria"]
+            ficha = fichas.get(str(m["concepto_clave"] or "").upper())
+            # La mampostería se mide en m²: un concepto del catálogo en otra unidad no se multiplica.
+            renglon(
+                m, m["concepto_clave"], "Mampostería", "m2", m["cantidad"], nivel=c["nivel"],
+                admitida=ficha is None or ficha["unidad"] is None or str(ficha["unidad"]).lower() in _UNIDADES_DE_M2,
+            )
+            for e in c["elementos"]:
+                if not e["conceptos"]:
+                    filas.append((e, RenglonACostear(None, str(e["uid"]), "", "ml", e["metros"], None, None)))
+                for x in e["conceptos"]:
+                    renglon(
+                        x, x["clave"], str(e["uid"]), x["unidad"], x["cantidad"], nivel=c["nivel"], nodo_id=x["partida_id"],
+                        admitida=x["estado"] != "unidad_no_admitida",
+                    )
+                    if x["estado"] == "propuesto":
+                        # Un concepto sin autorizar no tiene cantidad ni precio que valga.
+                        filas[-1] = (x, RenglonACostear(x["clave"], str(e["uid"]), "", x["unidad"], x["cantidad"], None, None))
+            costo = costear([r for _, r in filas], c["area_m2"])
+            for (destino, _), r in zip(filas, costo.renglones, strict=True):
+                if "conceptos" not in destino:  # un elemento sin concepto no tiene renglón propio que anotar
+                    destino.update(precio=r.precio, origen_precio=r.origen, importe=r.importe)
+            c["costo"] = {
+                "total": costo.total, "costo_m2": costo.costo_m2, "completo": costo.completo, "sin_precio": list(costo.sin_precio),
+                "no_admitidos": list(costo.no_admitidos), "avisos": list(dict.fromkeys(avisos)),
+            }
+
+    async def costos_de_las_plantillas(self, plano_id: UUID | None) -> dict[str, Any]:
+        """El costo por m² de cada artefacto vigente, todos con el mismo muro de muestra (6.00 m × la altura base de cada uno, o 3.00 m) y el nivel y la obra
+        de la hoja (sin hoja, solo catálogo). La biblioteca, los drivers, las partidas y los precios se leen una sola vez para todos."""
+        if self._plantillas is None:
+            raise ErrorDeCuantificacion("El costo de los artefactos necesita las plantillas de muro.")
+        obra_id, nivel, descripcion_del_nivel = None, None, None
+        if plano_id is not None:
+            plano = await self._plantillas.nivel_del_plano(plano_id)
+            if plano is None:
+                raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
+            obra_id = UUID(str(plano["obra_id"]))
+            nivel = nivel_para_conceptos(plano["numero_de_nivel"])
+            descripcion_del_nivel = plano["nivel_descripcion"]
+        elementos = _ConMemoria(self._elementos, "listar", "conceptos_por_contexto")
+        parametrico = _ConMemoria(self._parametrico, "partidas", "globales", "de_obra")
+        composiciones: dict[UUID, dict[str, Any]] = {}
+        fallidas: dict[UUID, str] = {}
+        plantillas = await self._plantillas.listar()
+        for p in plantillas:
+            try:
+                composiciones[p["id"]] = await self._componer(
+                    dict(p), largo_m=_LARGO_DE_MUESTRA_M, altura_m=None, nivel=nivel, obra_id=obra_id, elementos=elementos, parametrico=parametrico
+                )
+            except ErrorDeCuantificacion as e:
+                fallidas[p["id"]] = str(e)
+        if composiciones:
+            await self._costear(list(composiciones.values()), obra_id=obra_id)
+        salida: list[dict[str, Any]] = []
+        for p in plantillas:
+            c = composiciones.get(p["id"])
+            if c is None:
+                salida.append(
+                    {"plantilla_id": p["id"], "altura_m": None, "total": None, "costo_m2": None, "completo": False, "sin_precio": [],
+                     "no_admitidos": [], "avisos": [fallidas[p["id"]]]}
+                )
+                continue
+            salida.append({"plantilla_id": p["id"], "altura_m": c["altura_m"], **c["costo"]})
+        return {"largo_m": _LARGO_DE_MUESTRA_M, "nivel": descripcion_del_nivel, "plantillas": salida}
 
     async def alcance(self, plantilla_id: UUID, plano_id: UUID) -> dict[str, Any]:
         """Manera 4 «por artefacto» (Presupuesto como catálogo guía, P3): al elegir un artefacto para trazar en un plano, qué nivel identifica (el de la hoja)

@@ -53,16 +53,17 @@ def nivel_para_conceptos(numero: Any) -> int | None:
 
 
 async def conceptos_de_lo_colocado(
-    *, elementos: Any, parametrico: Any, obra_id: UUID, instancias: Iterable[dict[str, Any]]
+    *, elementos: Any, parametrico: Any, obra_id: UUID | None, instancias: Iterable[dict[str, Any]]
 ) -> list[tuple[dict[str, Any], list[ConceptoColocado], list[str]]]:
     """Para cada castillo colocado (dict con `elemento_id`, `ref`, `alto_m`, `piezas`, `numero_de_nivel`, `nivel_id`, `etapa_id`, `ubicacion`)
     o cadena de una plantilla (dict con `metros` y sin alto) los conceptos que paga y los avisos. Con `espacio_id` (y, si el muro es compartido,
     `espacio_comparte_id` y `espacio_reparto_pct`) lo repartido por espacio sale como una entrada por espacio. `instancias` ya viene agrupada: `piezas`
-    es cuántos castillos iguales son (con fracción en la regla «por ml» o «total» de un castillo estimado)."""
+    es cuántos castillos iguales son (con fracción en la regla «por ml» o «total» de un castillo estimado). Sin `obra_id` no hay partidas: los conceptos se
+    eligen igual (nivel, ubicación y alto) y salen como `falta_partida`, que quien llama interpreta."""
     # Import aquí: `conceptos_de_elemento` llega a `tomas_de_elemento` (que usa este módulo) y un import arriba cerraría el círculo.
     from obractrl.application.casos_uso.conceptos_de_elemento import _concepto
 
-    partidas = [_a_partida(f) for f in await parametrico.partidas(obra_id)]
+    partidas = [_a_partida(f) for f in await parametrico.partidas(obra_id)] if obra_id is not None else []
     cache: dict[Any, list[Any]] = {}
     salida: list[tuple[dict[str, Any], list[ConceptoColocado], list[str]]] = []
     for i in (parte for grupo in instancias for parte in por_espacio(grupo)):

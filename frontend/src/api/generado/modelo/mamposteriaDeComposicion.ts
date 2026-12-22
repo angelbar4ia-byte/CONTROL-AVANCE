@@ -7,6 +7,9 @@
  */
 import type { MamposteriaDeComposicionMaterialNombre } from "./mamposteriaDeComposicionMaterialNombre";
 import type { MamposteriaDeComposicionConceptoClave } from "./mamposteriaDeComposicionConceptoClave";
+import type { MamposteriaDeComposicionPrecio } from "./mamposteriaDeComposicionPrecio";
+import type { MamposteriaDeComposicionImporte } from "./mamposteriaDeComposicionImporte";
+import type { MamposteriaDeComposicionOrigenPrecio } from "./mamposteriaDeComposicionOrigenPrecio";
 
 export interface MamposteriaDeComposicion {
   material: string;
@@ -16,5 +19,13 @@ export interface MamposteriaDeComposicion {
   unidad: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   cantidad: string;
+  /**
+   * Lo que restan los castillos estimados del muro confinado, ya descontado de `cantidad`.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  descuento_castillos_m2?: string;
   formula: string;
+  precio?: MamposteriaDeComposicionPrecio;
+  importe?: MamposteriaDeComposicionImporte;
+  origen_precio?: MamposteriaDeComposicionOrigenPrecio;
 }
