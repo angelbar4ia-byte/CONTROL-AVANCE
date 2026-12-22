@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 
 PLANTILLAS = "/api/v1/muro-plantillas"
 SEMILLA = "/api/v1/semilla-de-confinado"
@@ -257,6 +257,7 @@ async def test_trazar_con_el_artefacto_cambia_las_cantidades_del_presupuesto_sin
     la cantidad. Lo que el alcance dijo que cuantificaría es lo que el trazo suma."""
     await control.post(SEMILLA)
     plantilla = (await _plantilla(control, clave="MURO-CONF-01")).json()["id"]
+    await autorizar_artefacto(plantilla)
     plano = await _plano(control, escenario, presupuesto)
     a = presupuesto["a"]
     antes = {k: await _cant_base(v) for k, v in a.items()}

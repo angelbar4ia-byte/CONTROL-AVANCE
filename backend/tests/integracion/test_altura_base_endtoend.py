@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 
 MURO = "LINESTRING(0 0, 10 0)"
 CASTILLO = {"clave": "K-01", "tipo": "castillo", "ancho_m": "0.15", "alto_m": "1", "posicion_m": "3"}
@@ -86,6 +86,7 @@ async def _plantilla(control: httpx.AsyncClient, altura: str | None) -> str:
         json={"nombre": f"Base {uuid.uuid4().hex[:6]}", "tipo": "con_cadena", "material": "tabique_rojo", "ubicacion": "interior", "altura_m": altura},
     )
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     return r.json()["id"]
 
 

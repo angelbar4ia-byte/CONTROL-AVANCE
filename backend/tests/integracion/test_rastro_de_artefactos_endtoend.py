@@ -94,7 +94,7 @@ async def test_lo_que_suma_y_los_datos_del_artefacto(control: httpx.AsyncClient,
     assert r["resumen"] == {"artefactos": 1, "muros_con_artefacto": 1, "muros_sin_artefacto": 0, "pendientes": 0}
     (a,) = r["artefactos"]
     assert (a["nombre"], a["por_validar"], a["versiones"], a["muros_total"], float(a["metros"]), float(a["m2"])) == (
-        "Confinado de prueba", True, [{"version": 1, "validacion": a["versiones"][0]["validacion"], "muros": 1}], 1, 10, 30
+        "Confinado de prueba", False, [{"version": 1, "validacion": a["versiones"][0]["validacion"], "muros": 1}], 1, 10, 30
     )
     assert a["muros"][0]["trazo_id"] == muro and a["muros"][0]["nombre"] == "Muro 1" and a["muros"][0]["nivel"] == "Nivel 1"
     # 30 − 5 castillos × 0.15 × 3.00 = 27.75 m²; 5 pza y 15 ml de castillo; 10 ml de cadena. Precio 10 en cada partida.
@@ -315,9 +315,9 @@ async def test_importes_solo_para_costos_control_y_super_y_aislamiento(
         assert (await residente.get(f"{API}/obras/{otra}/artefactos/rastro")).status_code == 404
 
 
-async def test_unidad_distinta_la_cadena_de_desplante_de_la_barda_y_la_de_la_cimentacion(control: httpx.AsyncClient, escenario: Escenario) -> None:
-    """**Comportamiento de hoy, no corregido** (cambiarlo mueve cantidades y lo aprueba el usuario): el catálogo mide BAP-01100 en «m»; la red de cimentación lo escribe en «m»
-    y la cadena CD-1 de un artefacto de barda en «ml». En el mismo nivel no se suman: entra solo una y la otra se pierde. El rastro la muestra con su cantidad."""
+async def test_m_y_ml_son_la_misma_unidad_la_cadena_de_la_barda_y_la_de_la_cimentacion_se_suman(control: httpx.AsyncClient, escenario: Escenario) -> None:
+    """D-661: el catálogo mide BAP-01100 en «m»; la red de cimentación lo escribe en «m» y la cadena CD-1 de un artefacto de barda en «ml». Son la misma unidad: en el mismo nivel
+    se suman (antes entraba solo una y la otra se perdía)."""
     org, obra, proto = str(escenario.org_id), str(escenario.obra_id), str(escenario.prototipo_id)
     for clave in ("m", "ml", "m2", "pza"):
         await _sql("insert into unidad (org_id, clave, nombre) values (:o, :u, :u) on conflict (org_id, clave) do nothing", o=org, u=clave)
@@ -351,6 +351,5 @@ async def test_unidad_distinta_la_cadena_de_desplante_de_la_barda_y_la_de_la_cim
     assert (await control.put(f"{API}/cimentacion/tramos/{tramo.json()['trazo_id']}/tipo", json={"tipo": "cadena_desplante"})).status_code == 200
     await _sincronizar(control, escenario)
 
-    r = await _rastro(control, escenario)
-    f = _una(r, "unidad_distinta", trazo_id=muro)
-    assert (await escrito(), float(f["cantidad"]), f["unidad"], f["concepto"]["clave"]) == (10, 6, "ml", "BAP-01100"), "10 + 6 = 16 m y solo entran 10"
+    assert await escrito() == 16  # 10 m de la cimentación + 6 ml de la barda
+    assert not _filas(await _rastro(control, escenario), "unidad_distinta")

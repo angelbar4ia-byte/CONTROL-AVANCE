@@ -142,6 +142,38 @@ async def quitar_escala(plano_id: uuid.UUID | str) -> None:
         await engine.dispose()
 
 
+async def autorizar_artefacto(plantilla_id: uuid.UUID | str) -> None:
+    """Deja un artefacto AUTORIZADO (D-661): validado y con clave definitiva, como lo deja Control de obra. Solo se traza con artefactos autorizados.
+
+    Se hace con el rol admin: las pruebas que trazan con un artefacto no prueban cómo se autoriza (eso lo hace `test_artefactos_autorizados_endtoend`)."""
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "update muro_plantilla set validacion = 'validada', clave = coalesce(nullif(clave, ''), 'ART-' || substr(id::text, 1, 8)), "
+                    "validada_por = coalesce(validada_por, (select u.id from usuario u where u.org_id = muro_plantilla.org_id order by u.id limit 1)), "
+                    "validada_en = coalesce(validada_en, now()) where id = :i"
+                ),
+                {"i": str(plantilla_id)},
+            )
+    finally:
+        await engine.dispose()
+
+
+async def desautorizar_artefacto(plantilla_id: uuid.UUID | str) -> None:
+    """Deja un artefacto por validar y sin clave: el estado de un artefacto de antes de la regla de D-661, que sus muros ya trazados conservan."""
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text("update muro_plantilla set validacion = 'por_validar', validada_por = null, validada_en = null, clave = null where id = :i"),
+                {"i": str(plantilla_id)},
+            )
+    finally:
+        await engine.dispose()
+
+
 async def nivel_de_la_hoja(
     plano_id: uuid.UUID | str, *, tipo: str = "planta", cota_piso_m: str | None = "0", altura_entrepiso_m: str | None = None, espesor_losa_m: str | None = None,
 ) -> str:

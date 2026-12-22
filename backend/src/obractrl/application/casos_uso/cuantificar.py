@@ -105,6 +105,7 @@ from obractrl.domain.cuantificacion.muro import (
 from obractrl.domain.cuantificacion.muro_plantilla import (
     admite_castillos_a_mano,
     clase_de_elemento,
+    exigir_que_se_pueda_trazar,
 )
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado, tipo_valido
 from obractrl.domain.cuantificacion.muro_ubicacion import (
@@ -774,6 +775,12 @@ class RegistrarTrazoConEnlaces:
                 raise ErrorDeCuantificacion("La pendiente debe ser mayor que cero.")
         if cmd.muro_plantilla_id is not None and tipo != "ST_LineString":
             raise ErrorDeCuantificacion("La plantilla de muro es de una línea (un muro).")
+        if cmd.muro_plantilla_id is not None:
+            # Solo se traza lo autorizado (D-661): se revisa antes de escribir nada.
+            versiones = await self._trazos.versiones_de_la_plantilla(cmd.muro_plantilla_id)
+            if not versiones:
+                raise ErrorDeCuantificacion("La plantilla de muro no existe o está fuera de tu alcance.")
+            exigir_que_se_pueda_trazar(cmd.muro_plantilla_id, versiones)
         if cmd.revestimiento_muro_id is not None:
             await self._exigir_muro_del_revestimiento(cmd, tipo)
         if cmd.medicion_id is not None:

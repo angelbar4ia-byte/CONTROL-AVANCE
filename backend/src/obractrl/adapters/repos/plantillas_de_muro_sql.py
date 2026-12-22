@@ -56,6 +56,15 @@ class RepositorioPlantillasDeMuroSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    async def todas_las_versiones(self) -> list[dict[str, Any]]:
+        """Lo mínimo de TODAS las versiones de todos los artefactos (para decir cuál se traza): una consulta, no una por artefacto."""
+        filas = (
+            await self._sesion.execute(
+                text("select id, raiz_id, version, vigente, nombre, validacion, clave from muro_plantilla order by raiz_id, version desc")
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
     async def _en_conflicto(self, error: IntegrityError, nombre: str) -> ErrorDePlantillaDeMuro:
         if "ux_muro_plantilla_nombre" in str(error.orig):
             return ErrorDePlantillaDeMuro(f"Ya hay una plantilla de muro llamada «{nombre}».")

@@ -53,6 +53,7 @@ from tests.integracion import (
 from tests.integracion.conftest import (
     DATABASE_URL_ADMIN,
     Escenario,
+    autorizar_artefacto,
     nivel_de_la_hoja,
     quitar_escala,
 )
@@ -301,6 +302,7 @@ async def test_muro_con_cadena_y_castillos_ubicados(control: httpx.AsyncClient, 
     await _conceptos_de_los_elementos(control, arbol, ids)
     await _segundo_castillo_con_sus_conceptos(control, escenario, ids)
     plantilla = (await control.post(PLANTILLAS, json=_plantilla_2())).json()
+    await autorizar_artefacto(plantilla["id"])
     muro = await _muro(control, escenario)
     assert (await control.put(f"{API}/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla["id"]})).status_code == 200
     pasos = {"solo_la_cadena": await ref.observar(control, escenario)}

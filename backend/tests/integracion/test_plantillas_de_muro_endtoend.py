@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 
 ELEMENTOS = "/api/v1/elementos-parametricos"
 PLANTILLAS = "/api/v1/muro-plantillas"
@@ -301,7 +301,11 @@ async def test_cambiar_una_plantilla_validada_crea_version_y_los_trazos_medidos_
     assert r.status_code == 200 and r.json()["version_nueva"] is False and r.json()["id"] == v1["id"]
     assert (await control.post(f"{PLANTILLAS}/{v1['id']}/validar", json={"aceptar_alertas": True})).status_code == 200
 
+    # Validada pero sin clave definitiva todavía no se traza (D-661): Control de obra la valida y le pone clave.
     _, muro = await _muro(control, escenario)
+    sin_clave = await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": v1["id"]})
+    assert sin_clave.status_code == 422 and "Falta que Control de obra le ponga clave" in sin_clave.text, sin_clave.text
+    assert (await control.put(f"{PLANTILLAS}/{v1['id']}", json=_plantilla(altura_m="2.8", clave="MUR-V1", **base))).status_code == 200
     elegido = await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": v1["id"]})
     assert elegido.status_code == 200, elegido.text
     assert elegido.json()["plantilla_id"] == v1["id"] and elegido.json()["tipo"] == "tabique"
@@ -321,6 +325,15 @@ async def test_cambiar_una_plantilla_validada_crea_version_y_los_trazos_medidos_
     # La versión anterior ya no se edita, y una plantilla con trazos no se borra.
     assert (await control.put(f"{PLANTILLAS}/{v1['id']}", json=_plantilla(**base))).status_code == 422
     assert (await control.delete(f"{PLANTILLAS}/{v2['id']}")).status_code == 409
+    # D-661: mientras la v2 está en revisión se sigue trazando con la v1 (la última autorizada); la ficha lo dice y no hay a qué actualizar.
+    assert versiones[0]["autorizacion"]["en_revision"] is True and versiones[0]["autorizacion"]["se_traza_con_id"] == v1["id"]
+    assert versiones[0]["autorizacion"]["aviso"] == "Se traza con la v1; la v2 está en revisión."
+    en_revision = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/vigente")).json()
+    assert en_revision["hay_version_nueva"] is False and en_revision["vigente"]["id"] == v1["id"]
+    sin_autorizar = await control.post(f"/api/v1/trazos/{muro}/muro/plantilla/cambio", json={"plantilla_id": v2["id"]})
+    assert sin_autorizar.status_code == 422 and "está en revisión" in sin_autorizar.text and "Falta que Control de obra lo valide" in sin_autorizar.text, sin_autorizar.text
+    # Control de obra la valida (la clave se hereda): ahora sí hay versión nueva y el muro conserva la suya hasta que se actualice.
+    assert (await control.post(f"{PLANTILLAS}/{v2['id']}/validar", json={"aceptar_alertas": True})).status_code == 200
     # C4: el trazo medido ve que su plantilla tiene una versión más nueva; se ofrece actualizarla (con aviso de qué cambia) o eliminar el trazo.
     vigente = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/vigente")).json()
     assert vigente["hay_version_nueva"] is True
@@ -337,6 +350,9 @@ async def test_cambiar_una_plantilla_validada_crea_version_y_los_trazos_medidos_
     sin = (await control.get(f"/api/v1/trazos/{muro}/muro/plantilla/vigente")).json()
     assert (sin["actual"], sin["vigente"], sin["hay_version_nueva"]) == (None, None, False)
     assert (await control.get(f"/api/v1/trazos/{uuid.uuid4()}/muro/plantilla/vigente")).status_code == 404
+    # La v1 ya no se traza: la última autorizada es la 2.
+    vieja = await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": v1["id"]})
+    assert vieja.status_code == 422 and "usa la v2" in vieja.text, vieja.text
     # Escoger de nuevo la 2.
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": v2["id"]})).json()["plantilla_id"] == v2["id"]
     # La otra salida de esa ventana: eliminar el trazo (la API de siempre).
@@ -353,14 +369,17 @@ async def test_el_castillo_depende_de_la_plantilla_y_no_del_tipo_con_cadena(
     # Una plantilla confinada estima los castillos: no se colocan en el plano.
     confinada = (await control.post(PLANTILLAS, json=_plantilla(nombre="Confinada", tipo="confinado"))).json()
     assert confinada["elementos"][0]["modo"] == "estimado"
+    await autorizar_artefacto(confinada["id"])
     await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": confinada["id"]})
     r = await control.post(f"/api/v1/trazos/{muro}/vanos", json=CASTILLO)
     assert r.status_code == 422 and "Confinada" in r.text
     # Una con cadena SIN castillo tampoco; con castillo, sí.
     sin_k = (await control.post(PLANTILLAS, json=_plantilla(nombre="Sin castillo", elementos=[{"ref": "CE-1"}]))).json()
+    await autorizar_artefacto(sin_k["id"])
     await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": sin_k["id"]})
     assert (await control.post(f"/api/v1/trazos/{muro}/vanos", json=CASTILLO)).status_code == 422
     con_k = (await control.post(PLANTILLAS, json=_plantilla(nombre="Con castillo"))).json()
+    await autorizar_artefacto(con_k["id"])
     await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": con_k["id"]})
     r = await control.post(f"/api/v1/trazos/{muro}/vanos", json=CASTILLO)
     assert r.status_code == 201, r.text

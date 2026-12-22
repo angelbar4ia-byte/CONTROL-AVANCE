@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 from tests.integracion.test_plantillas_de_prototipo_endtoend import (  # noqa: F401  (fixtures y ayudas compartidas)
     ELEMENTOS,
     PARTES,
@@ -106,6 +106,7 @@ async def test_la_plantilla_2_se_crea_sin_castillos_y_cada_castillo_a_mano_elige
     k2 = await _segundo_castillo_con_sus_conceptos(control, escenario, ids)
     r = await control.post(PLANTILLAS, json=_plantilla_2())
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     assert [e["ref"] for e in r.json()["elementos"]] == ["CE-1"]  # solo la cadena: el castillo real se siembra en el plano
     muro = await _muro(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": r.json()["id"]})).status_code == 200
@@ -135,7 +136,9 @@ async def test_el_castillo_a_mano_pide_un_castillo_del_catalogo_y_en_la_plantill
 ) -> None:
     await _elementos_de_oro(control)
     p2 = (await control.post(PLANTILLAS, json=_plantilla_2())).json()
+    await autorizar_artefacto(p2["id"])
     p1 = (await control.post(PLANTILLAS, json=_plantilla_1())).json()
+    await autorizar_artefacto(p1["id"])
     muro = await _muro(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": p2["id"]})).status_code == 200
     # Sin K elegido y sin castillos en la plantilla: hay que elegir.
@@ -159,6 +162,7 @@ async def test_colocar_y_retirar_la_plantilla_no_tocan_el_castillo_sembrado_de_o
     await _conceptos_de_los_elementos(control, arbol, ids)
     r = await control.post(PLANTILLAS, json=_plantilla_2(nombre="Con K-1 ubicado", elementos=[{"ref": "K-1"}, {"ref": "CE-1"}]))
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     muro = await _muro(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": r.json()["id"]})).status_code == 200
     assert (await _sembrar(control, muro, "K-09", "4", "K-2")).status_code == 201  # sembrado a mano con otro K
@@ -177,7 +181,9 @@ async def test_cambiar_de_la_plantilla_1_a_la_2_y_volver_dice_que_cambia_y_no_pi
     ids = await _elementos_de_oro(control)
     await _conceptos_de_los_elementos(control, arbol, ids)
     p1 = (await control.post(PLANTILLAS, json=_plantilla_1())).json()
+    await autorizar_artefacto(p1["id"])
     p2 = (await control.post(PLANTILLAS, json=_plantilla_2())).json()
+    await autorizar_artefacto(p2["id"])
     muro = await _muro(control, escenario)
     ruta = f"/api/v1/trazos/{muro}/muro/plantilla"
     assert (await control.put(ruta, json={"plantilla_id": p1["id"]})).status_code == 200
@@ -251,6 +257,7 @@ async def test_cambiar_a_una_plantilla_que_no_existe_o_en_un_trazo_ajeno_es_404(
     assert (await control.get(ruta, params={"hacia": falsa})).status_code == 404
     assert (await control.post(ruta, json={"plantilla_id": falsa})).status_code == 404
     existente = (await control.post(PLANTILLAS, json={"nombre": "T", "tipo": "tabique", "material": "tabique_rojo", "ubicacion": "interior"})).json()
+    await autorizar_artefacto(existente["id"])
     assert (await control.get(f"/api/v1/trazos/{uuid.uuid4()}/muro/plantilla/cambio", params={"hacia": existente["id"]})).status_code == 404
 
 
@@ -258,7 +265,9 @@ async def test_cambiar_de_plantilla_conserva_el_acabado_ya_capturado(control: ht
     await _elementos_de_oro(control)
     # El acabado de cada plantilla es el defecto (todo en Sí); el del muro lo capturó el cliente y no coincide con ninguna.
     p1 = (await control.post(PLANTILLAS, json=_plantilla_1())).json()
+    await autorizar_artefacto(p1["id"])
     p2 = (await control.post(PLANTILLAS, json=_plantilla_2())).json()
+    await autorizar_artefacto(p2["id"])
     muro = await _muro(control, escenario)
     ruta = f"/api/v1/trazos/{muro}/muro/plantilla"
     assert (await control.put(ruta, json={"plantilla_id": p1["id"]})).status_code == 200
@@ -286,6 +295,7 @@ async def test_lo_que_toman_las_cadenas_se_rehace_al_sincronizar_las_tomas_de_la
     ids = await _elementos_de_oro(control)
     await _conceptos_de_los_elementos(control, arbol, ids)
     p2 = (await control.post(PLANTILLAS, json=_plantilla_2())).json()
+    await autorizar_artefacto(p2["id"])
     muro = await _muro(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": p2["id"]})).status_code == 200
     assert await _medido(control, escenario, arbol["a_cadena"]) == pytest.approx(10)  # la toma nace al elegir la plantilla

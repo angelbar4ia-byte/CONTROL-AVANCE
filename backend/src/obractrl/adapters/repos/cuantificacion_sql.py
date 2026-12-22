@@ -964,6 +964,21 @@ class RepositorioTrazosSQL:
     async def altura_base_con_origen(self, trazo_id: UUID) -> tuple[Decimal, str]:
         return await _altura_base_con_origen(self._sesion, trazo_id)
 
+    async def versiones_de_la_plantilla(self, plantilla_id: UUID) -> list[dict[str, Any]]:
+        """Todas las versiones del artefacto al que pertenece `plantilla_id` (la más nueva primero), con lo que decide si se traza; vacío si no existe o la base no tiene 0133."""
+        if not await _hay_columna(self._sesion, "trazo", "muro_plantilla_id"):
+            return []
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select v.id, v.raiz_id, v.version, v.vigente, v.nombre, v.validacion, v.clave from muro_plantilla p "
+                    "join muro_plantilla v on v.raiz_id = p.raiz_id where p.id = :p order by v.version desc"
+                ),
+                {"p": str(plantilla_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
     async def fijar_plantilla_del_trazo(self, trazo_id: UUID, plantilla_id: UUID) -> None:
         """Deja la plantilla (la versión) elegida en el trazo al nacer, sin tocar su tipo ni su acabado (0133)."""
         if not await _hay_columna(self._sesion, "trazo", "muro_plantilla_id"):

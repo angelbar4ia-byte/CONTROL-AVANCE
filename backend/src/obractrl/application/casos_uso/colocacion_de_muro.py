@@ -54,6 +54,11 @@ from obractrl.domain.cuantificacion.costo_de_artefacto import (
     elegir_precio,
 )
 from obractrl.domain.cuantificacion.mamposteria_del_muro import concepto_por_defecto
+from obractrl.domain.cuantificacion.muro_plantilla import (
+    ErrorDePlantillaDeMuro,
+    autorizacion_del_artefacto,
+    exigir_que_se_pueda_trazar,
+)
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
 from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -630,7 +635,10 @@ class ColocarElementosDeMuro(GestionarVanos):
         actual = await self._trazos.plantilla_de_muro(trazo_id)
         if actual is None or self._plantillas is None:
             return {"trazo_id": trazo_id, "actual": None, "vigente": None, "hay_version_nueva": False}
-        vigente = next((v for v in await self._plantillas.versiones(actual["raiz_id"]) if v["vigente"]), None)
+        versiones = await self._plantillas.versiones(actual["raiz_id"])
+        # A lo que se puede actualizar un muro es a la última versión AUTORIZADA (D-661): la vigente puede estar en revisión.
+        a_la_que_se_traza = autorizacion_del_artefacto(versiones)["se_traza_con_id"]
+        vigente = next((v for v in versiones if v["id"] == a_la_que_se_traza), None)
 
         def ficha(p: dict[str, Any]) -> dict[str, Any]:
             return {"id": p["id"], "nombre": p["nombre"], "version": p["version"], "tipo": p["tipo"]}
@@ -703,6 +711,10 @@ class ColocarElementosDeMuro(GestionarVanos):
             avisos.append("Un muro de tabique no lleva castillos ni cadenas.")
         if hacia["validacion"] != "validada":
             avisos.append("La plantilla nueva aún está por validar: es provisional.")
+        try:
+            exigir_que_se_pueda_trazar(hacia_id, await self._plantillas.versiones(hacia["raiz_id"]))
+        except ErrorDePlantillaDeMuro as e:
+            avisos.append(str(e))
         acabado_capturado = clasificacion.get("acabado") is not None
         if acabado_capturado:
             avisos.append("El acabado ya capturado se conserva: la plantilla es la guía (tipo, material, ubicación y elementos), no pisa el acabado.")
@@ -732,6 +744,8 @@ class ColocarElementosDeMuro(GestionarVanos):
         clasificacion = await self._trazos.clasificacion_de_muro(trazo_id)
         hacia = await self._plantillas.obtener(hacia_id)
         assert hacia is not None
+        # Solo se traza lo autorizado (D-661): antes de escribir nada.
+        exigir_que_se_pueda_trazar(hacia_id, await self._plantillas.versiones(hacia["raiz_id"]))
         retirados = 0
 
         async def aplicar() -> UUID:

@@ -75,15 +75,19 @@ __all__ = [
     "ClaveReservadaAControl",
     "ConceptoDelElemento",
     "ElementoParaValidar",
+    "ErrorDeArtefactoSinAutorizar",
     "ErrorDePlantillaDeMuro",
     "InfoDeElemento",
     "admite_castillos_a_mano",
     "admite_castillos_ubicados",
     "alertas_del_material",
+    "autorizacion_del_artefacto",
     "cambia_el_catalogo",
     "cambia_la_plantilla",
     "clase_de_elemento",
     "datos_de_catalogo",
+    "esta_autorizado",
+    "exigir_que_se_pueda_trazar",
     "normalizar_plantilla",
     "puede_validar",
     "requiere_version_nueva",
@@ -373,6 +377,81 @@ def admite_castillos_a_mano(tipo: str | None) -> bool:
 def admite_castillos_ubicados(elementos: Iterable[Mapping[str, Any]]) -> bool:
     """¿La plantilla lleva un castillo que se coloca en el plano? Así el castillo deja de depender de «muro con cadena»."""
     return any(e.get("clase") == "castillo" and e.get("modo") == "ubicado" for e in elementos)
+
+
+# --- Autorización: solo se traza lo autorizado (D-661) ----------------------------------------------------------------
+
+
+class ErrorDeArtefactoSinAutorizar(ErrorDePlantillaDeMuro):
+    """El artefacto que se quiere poner a un muro no está autorizado (la API responde 422)."""
+
+
+def esta_autorizado(version: Mapping[str, Any]) -> bool:
+    """Autorizado = diseñado y codificado: validado por Control de obra (`validacion = 'validada'`) y con clave DEFINITIVA. Una clave propuesta no basta."""
+    return version.get("validacion") == "validada" and bool(str(version.get("clave") or "").strip())
+
+
+def _lo_que_falta(version: Mapping[str, Any]) -> list[str]:
+    falta = []
+    if version.get("validacion") != "validada":
+        falta.append("validarlo")
+    if not str(version.get("clave") or "").strip():
+        falta.append("ponerle clave")
+    return falta
+
+
+def _frase_de_lo_que_falta(falta: Sequence[str]) -> str:
+    partes = ["lo valide" if f == "validarlo" else "le ponga clave" for f in falta]
+    return "Falta que Control de obra " + " y ".join(partes)
+
+
+def autorizacion_del_artefacto(versiones: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """La autorización de un artefacto a partir de TODAS sus versiones (la más nueva primero). Es la ÚNICA regla de qué se puede trazar.
+
+    - Se traza con la última versión autorizada. Si la vigente lo está, es ella; si no (se editó una validada y la versión nueva espera aprobación, o nunca se autorizó),
+      es la última autorizada más vieja, y una versión autorizada anterior a esa ya no se traza.
+    - `falta` dice qué le falta a la vigente, en palabras de obra; `aviso`, lo que se le dice a quien lo elige."""
+    if not versiones:
+        return {"autorizado": False, "se_traza_con_id": None, "se_traza_con_version": None, "en_revision": False, "falta": [], "aviso": None}
+    vigente = next((v for v in versiones if v.get("vigente")), versiones[0])
+    autorizada = next((v for v in sorted(versiones, key=lambda v: -int(v["version"])) if esta_autorizado(v)), None)
+    falta = [] if esta_autorizado(vigente) else _lo_que_falta(vigente)
+    en_revision = autorizada is not None and autorizada["id"] != vigente["id"]
+    aviso: str | None = None
+    if en_revision:
+        assert autorizada is not None
+        aviso = f"Se traza con la v{autorizada['version']}; la v{vigente['version']} está en revisión."
+    elif autorizada is None:
+        aviso = _frase_de_lo_que_falta(falta) + "."
+    return {
+        "autorizado": autorizada is not None,
+        "se_traza_con_id": autorizada["id"] if autorizada is not None else None,
+        "se_traza_con_version": int(autorizada["version"]) if autorizada is not None else None,
+        "en_revision": en_revision,
+        "falta": falta,
+        "aviso": aviso,
+    }
+
+
+def exigir_que_se_pueda_trazar(plantilla_id: Any, versiones: Sequence[Mapping[str, Any]]) -> None:
+    """Rechaza, ANTES de escribir nada, poner a un muro un artefacto que no se puede trazar: solo la última versión autorizada se traza. Lo que el muro ya tiene
+    no pasa por aquí (partir, mover, girar, medir, recalcular, clasificar y quitarlo conservan o sueltan el artefacto)."""
+    elegida = next((v for v in versiones if str(v["id"]) == str(plantilla_id)), None)
+    if elegida is None:
+        return
+    a = autorizacion_del_artefacto(versiones)
+    if a["se_traza_con_id"] is not None and str(a["se_traza_con_id"]) == str(plantilla_id):
+        return
+    nombre = elegida.get("nombre") or "El artefacto"
+    if a["se_traza_con_id"] is not None:
+        if int(elegida["version"]) > int(a["se_traza_con_version"]):
+            raise ErrorDeArtefactoSinAutorizar(
+                f"«{nombre}» v{elegida['version']} está en revisión: se traza con la v{a['se_traza_con_version']}. {_frase_de_lo_que_falta(_lo_que_falta(elegida))}."
+            )
+        raise ErrorDeArtefactoSinAutorizar(
+            f"«{nombre}» v{elegida['version']} ya no se traza: usa la v{a['se_traza_con_version']}, que es la última autorizada."
+        )
+    raise ErrorDeArtefactoSinAutorizar(f"«{nombre}» no se puede trazar todavía. {_frase_de_lo_que_falta(_lo_que_falta(elegida))}.")
 
 
 # --- Cambios y versiones ----------------------------------------------------------------------------------------------

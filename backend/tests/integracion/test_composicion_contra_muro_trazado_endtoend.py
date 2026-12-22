@@ -13,7 +13,7 @@ import httpx
 import pytest
 
 from tests.integracion import test_primer_artefacto_muro_endtoend as primer
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import Escenario, autorizar_artefacto
 
 PARTES, PLANTILLAS, SEMILLA = primer.PARTES, primer.PLANTILLAS, primer.SEMILLA
 _medido, _muro_con_plantilla, _plano = primer._medido, primer._muro_con_plantilla, primer._plano
@@ -48,6 +48,7 @@ async def _preparar(control: httpx.AsyncClient) -> tuple[str, str]:
     assert (await control.post(SEMILLA)).status_code in (200, 201)
     r = await control.post(PLANTILLAS, json=PLANTILLA)
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     return "", str(r.json()["id"])
 
 

@@ -29,9 +29,11 @@ from obractrl.domain.cuantificacion.muro_plantilla import (
     ErrorDePlantillaDeMuro,
     InfoDeElemento,
     alertas_del_material,
+    autorizacion_del_artefacto,
     cambia_el_catalogo,
     cambia_la_plantilla,
     clase_de_elemento,
+    exigir_que_se_pueda_trazar,
     normalizar_plantilla,
     puede_validar,
     requiere_version_nueva,
@@ -138,20 +140,27 @@ class GestionarPlantillasDeMuro:
     # --- Lectura -------------------------------------------------------------------------------------------------
 
     async def listar(self) -> list[dict[str, Any]]:
-        return [_ficha(p) for p in await self._plantillas.listar()]
+        vigentes = await self._plantillas.listar()
+        por_raiz: dict[Any, list[dict[str, Any]]] = {}
+        for v in await self._plantillas.todas_las_versiones():
+            por_raiz.setdefault(v["raiz_id"], []).append(v)
+        return [{**_ficha(p), "autorizacion": autorizacion_del_artefacto(por_raiz.get(p["raiz_id"], [p]))} for p in vigentes]
 
     async def obtener(self, plantilla_id: UUID) -> dict[str, Any]:
         return _ficha(await self._existente(plantilla_id))
 
     async def versiones(self, plantilla_id: UUID) -> list[dict[str, Any]]:
         p = await self._existente(plantilla_id)
-        return [_ficha(v) for v in await self._plantillas.versiones(p["raiz_id"])]
+        todas = await self._plantillas.versiones(p["raiz_id"])
+        a = autorizacion_del_artefacto(todas)
+        return [{**_ficha(v), "autorizacion": a} for v in todas]
 
     async def _existente(self, plantilla_id: UUID) -> dict[str, Any]:
         p = await self._plantillas.obtener(plantilla_id)
         if p is None:
             raise PlantillaNoEncontrada(f"La plantilla de muro {plantilla_id} no existe o está fuera de tu alcance.")
-        return p  # type: ignore[no-any-return]
+        # Si el artefacto está autorizado y con qué versión se traza (D-661): lo ven la ficha y el selector.
+        return {**p, "autorizacion": autorizacion_del_artefacto(await self._plantillas.versiones(p["raiz_id"]))}
 
     # --- Alta y edición --------------------------------------------------------------------------------------------
 
@@ -397,6 +406,8 @@ class GestionarPlantillasDeMuro:
                 await self._uow.commit()
         else:
             p = await self._existente(plantilla_id)
+            # Solo se traza lo autorizado (D-661): antes de escribir nada. Quitarlo (arriba) y lo que el muro ya tiene no pasan por aquí.
+            exigir_que_se_pueda_trazar(p["id"], await self._plantillas.versiones(p["raiz_id"]))
             async with self._uow:
                 await self._trazos.clasificar_muro(
                     trazo_id=trazo_id, tipo=p["tipo"], acabado=acabado_normalizado(p["acabado"]), material=p["material"],

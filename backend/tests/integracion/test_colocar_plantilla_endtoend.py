@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 
 ELEMENTOS = "/api/v1/elementos-parametricos"
 PLANTILLAS = "/api/v1/muro-plantillas"
@@ -123,6 +123,7 @@ async def _plantilla(control: httpx.AsyncClient, **cambios: object) -> dict[str,
     } | cambios
     r = await control.post(PLANTILLAS, json=cuerpo)
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     return r.json()
 
 
