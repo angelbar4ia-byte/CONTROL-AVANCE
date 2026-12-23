@@ -10,6 +10,9 @@ import {
   partesDeLaEtiqueta,
   peticionDeAlta,
   textoDelArranque,
+  arranqueInferido,
+  dosDecimales,
+  nivelDeAbajoSinAlta,
   textoDeMetros,
 } from './nivelesDePisoATecho';
 import type { NivelDePisoATecho, PlantaDeLaObra } from './tiposDeNiveles';
@@ -86,8 +89,40 @@ describe('textos', () => {
   });
 
   it('dice dónde arranca y si es una inferencia', () => {
-    expect(textoDelArranque(nivel({ numero: 3, arranca_en: [{ id: 'n1', numero: 1, etiqueta: '1 PB' }] }))).toBe('Arranca sobre el nivel 1 (se infiere)');
-    expect(textoDelArranque(nivel({ numero: 3, arranque_pendiente: true }))).toBe('Falta decir sobre qué losa arranca');
+    expect(textoDelArranque(nivel({ numero: 3, arranca_en: [{ id: 'n1', numero: 1, etiqueta: '1 PB' }] }))).toBe('Arranca sobre nivel 1');
+    expect(textoDelArranque(nivel({ numero: 3, arranque_pendiente: true }))).toBe('Elige sobre cuál');
+  });
+
+  it('dice cuál es el arranque inferido, uno o varios', () => {
+    expect(arranqueInferido({ arranca_en: [{ id: 'a', numero: 0, etiqueta: '0 CIM' }] })).toBe('Nivel 0');
+    expect(
+      arranqueInferido({
+        arranca_en: [
+          { id: 'a', numero: 3, etiqueta: '3' },
+          { id: 'b', numero: 4, etiqueta: '4' },
+        ],
+      }),
+    ).toBe('Niveles 3 y 4');
+    expect(arranqueInferido({ arranca_en: [] })).toBeNull();
+  });
+
+  it('si abajo hay una planta sin niveles dados de alta, lo dice en vez de «no hay un nivel abajo»', () => {
+    const abajo = nivel({ numero: 0, id: null, planta_id: 'cim', planta_tipo: 'cimentacion' });
+    const arriba = nivel({ numero: 1, arranca_en: [] });
+    expect(nivelDeAbajoSinAlta([abajo, arriba], arriba)).toBe(abajo);
+    expect(textoDelArranque(arriba, [abajo, arriba])).toBe('Falta dar de alta el nivel 0');
+    expect(textoDelArranque(arriba, [arriba])).toBe('No hay un nivel abajo');
+  });
+
+  it('la altura siempre lleva dos decimales', () => {
+    expect(dosDecimales('4.2')).toBe('4.20');
+    expect(dosDecimales('3.000')).toBe('3.00');
+    expect(dosDecimales(null)).toBe('');
+  });
+
+  it('una planta del catálogo se manda como tal y no exige altura', () => {
+    const r = peticionDeAlta({ plantaId: 'catalogo:c1', planoId: '', arrancaEnId: '', altura: '', nodoId: '', nombre: '' }, null);
+    expect(r).toEqual({ ok: true, datos: { nivel_catalogo_id: 'c1', plano_id: null, altura_libre_m: null, arranca_en_id: null, nodo_id: null, nombre: null } });
   });
 
   it('avisa cuántos muros siguen con la altura de antes', () => {

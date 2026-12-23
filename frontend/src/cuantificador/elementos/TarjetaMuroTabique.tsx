@@ -254,7 +254,7 @@ export function TarjetaMuroTabique({ clave }: Props) {
         </label>
         {conNivel && (
           <label className="mct__campo">
-            <span>Nivel del plano (1 = planta baja)</span>
+            <span>Planta del plano (1 = planta baja)</span>
             <input className="input" inputMode="numeric" aria-label="Nivel del plano" value={nivel} onChange={(e) => setNivel(e.target.value)} />
           </label>
         )}

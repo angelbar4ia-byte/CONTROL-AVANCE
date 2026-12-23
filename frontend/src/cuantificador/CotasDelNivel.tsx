@@ -118,7 +118,7 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
                 </option>
               ))}
             </select>
-            <div className="field__hint">Cimentación = nivel 0; azotea = última planta + 1. Solo la planta da altura a un muro bajo losa.</div>
+            <div className="field__hint">Cimentación = planta 0; azotea = la planta después de la última. Solo la planta da altura a un muro bajo losa.</div>
           </div>
           {b.tipo === 'azotea' ? (
             <p className="text-sm" data-testid="numero-de-azotea">
@@ -128,7 +128,7 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
             campo(
               'numero',
               'Número de planta',
-              b.tipo === 'cimentacion' ? 'La cimentación es siempre el nivel 0.' : 'Planta baja = 1, primer piso = 2… Con él se eligen los conceptos de lo que se coloca.',
+              b.tipo === 'cimentacion' ? 'La cimentación es siempre la planta 0.' : 'Planta baja = 1, primer piso = 2… Con él se eligen los conceptos de lo que se coloca.',
               b.tipo === 'cimentacion',
             )
           )}
@@ -136,7 +136,7 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
           {campo('alturaEntrepiso', 'Altura de entrepiso (m)', 'De su piso al piso del nivel de arriba.')}
           {campo('espesorLosa', 'Espesor de la losa (m)', 'De la losa que cubre esta planta.')}
           <p className="text-sm" data-testid="altura-libre-del-nivel">
-            Altura libre (la que toma un muro bajo losa si su nivel no trae la suya): <b>{libre === null ? 'falta el entrepiso o el espesor' : `${fmtNum(libre)} m`}</b>
+            Altura libre (la que toma un muro bajo losa si su nivel de piso a techo no trae la suya): <b>{libre === null ? 'falta el entrepiso o el espesor' : `${fmtNum(libre)} m`}</b>
           </p>
           {fila.deObra && (
             <p className="text-mute text-xs">

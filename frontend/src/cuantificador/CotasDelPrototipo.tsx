@@ -85,7 +85,7 @@ function FilaDeCota({
     }
     try {
       await guardar.mutateAsync({ prototipoId, nivelId: nivel.id, data: p.datos });
-      onCambio(`Cotas del nivel ${nivel.clave} guardadas en el prototipo: llegan a las casas con la próxima versión.`);
+      onCambio(`Cotas de la planta ${nivel.clave} guardadas en el prototipo: llegan a las casas con la próxima versión.`);
       alTerminar();
     } catch (err) {
       const m = mensaje(err, 'No se pudieron guardar las cotas del nivel.');
@@ -98,7 +98,7 @@ function FilaDeCota({
     setError(null);
     try {
       await quitar.mutateAsync({ prototipoId, nivelId: nivel.id });
-      onCambio(`Cotas del nivel ${nivel.clave} quitadas del prototipo (las versiones ya publicadas las conservan).`);
+      onCambio(`Cotas de la planta ${nivel.clave} quitadas del prototipo (las versiones ya publicadas las conservan).`);
       alTerminar();
     } catch (err) {
       const m = mensaje(err, 'No se pudieron quitar las cotas del nivel.');

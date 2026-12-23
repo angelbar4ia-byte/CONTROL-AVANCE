@@ -32,26 +32,31 @@ test.describe('Cuantificador · niveles y cotas', () => {
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${hojaA.id}`);
     const barra = page.getByTestId('barra-de-niveles');
 
-    // --- 1. «+ Nivel»: da de alta la planta baja con su número y sus cotas ---------------------------------------
+    // --- 1. «+ Nivel» con una planta del catálogo: da de alta la planta y el nivel en un solo paso ------------------------
     await barra.getByRole('button', { name: '+ Nivel' }).click();
     const alta = page.getByRole('dialog', { name: 'Agregar un nivel' });
-    await alta.getByLabel('Planta', { exact: true }).selectOption({ label: 'PB · Planta baja (falta darla de alta en la obra)' });
-    await alta.getByRole('button', { name: 'Dar de alta la planta' }).click();
+    await alta.getByLabel('Planta', { exact: true }).selectOption({ label: 'PB · Planta baja (se da de alta con el nivel)' });
+    await alta.getByLabel('Piso a techo (m)').fill('2.88');
+    await alta.getByRole('button', { name: 'Agregar nivel' }).click();
+    await expect(alta).toHaveCount(0);
+    await expect(barra.getByRole('button', { name: /^1 PB/ })).toBeVisible();
+
+    // Las cotas de la planta (piso, entrepiso y espesor) se editan desde «⋯» de la línea del nivel.
+    await page.getByRole('button', { name: 'Más acciones del nivel 1' }).click();
+    await page.getByRole('menuitem', { name: 'Cotas de la planta PB' }).click();
     const cotas = page.getByRole('dialog', { name: 'Cotas de la planta PB' });
     await expect(cotas).toBeVisible();
-    await cotas.getByRole('textbox', { name: 'Número de planta' }).fill('1');
     await cotas.getByRole('textbox', { name: 'Cota del piso (m)' }).fill('0');
     await cotas.getByRole('textbox', { name: 'Altura de entrepiso (m)' }).fill('3');
     await cotas.getByRole('textbox', { name: 'Espesor de la losa (m)' }).fill('0.12');
     await expect(cotas.getByTestId('altura-libre-del-nivel')).toContainText('2.88 m');
-    await cotas.getByRole('button', { name: 'Dar de alta la planta' }).click();
+    await cotas.getByRole('button', { name: 'Guardar la planta' }).click();
     await expect(cotas).toHaveCount(0);
 
     const pb = (await niveles()).niveles.find((n) => n.clave === 'PB')!;
     expect(pb).toMatchObject({ tipo: 'planta', numero_de_nivel: 1, n_hojas: 0 });
     expect(Number(pb.altura_entrepiso_m)).toBe(3);
     expect(Number(pb.altura_libre_m)).toBeCloseTo(2.88, 3);
-    await expect(barra.getByRole('button', { name: /PB/ }).first()).toBeVisible();
 
     // Una hoja sin asignar no lleva al nivel: lo dice.
     await barra.getByRole('button', { name: /^1 PB/ }).click();
@@ -74,7 +79,8 @@ test.describe('Cuantificador · niveles y cotas', () => {
     await expect.poll(async () => Number((await niveles()).niveles.find((n) => n.clave === 'PB')!.espesor_losa_m)).toBe(0.15);
 
     // --- 4. El engrane de la barra abre las mismas cotas, y un valor que el servidor rechaza se avisa ---------------
-    await page.getByTestId('datos-del-nivel').first().getByRole('button', { name: 'Cotas de la planta PB' }).click();
+    await page.getByRole('button', { name: 'Más acciones del nivel 1' }).click();
+    await page.getByRole('menuitem', { name: 'Cotas de la planta PB' }).click();
     const otra = page.getByRole('dialog', { name: 'Cotas de la planta PB' });
     await expect(otra.getByTestId('altura-libre-del-nivel')).toContainText('2.85 m');
     await otra.getByRole('textbox', { name: 'Espesor de la losa (m)' }).fill('3');
@@ -90,7 +96,8 @@ test.describe('Cuantificador · niveles y cotas', () => {
     await costos.goto(`/cuantificador?obra=${obra.id}&plano=${hojaA.id}`);
     const barraDeCostos = costos.getByTestId('barra-de-niveles');
     await expect(barraDeCostos.getByRole('button', { name: '+ Nivel' })).toHaveCount(0);
-    await costos.getByTestId('datos-del-nivel').getByRole('button', { name: 'Cotas de la planta PB' }).click();
+    await costos.getByRole('button', { name: 'Más acciones del nivel 1' }).click();
+    await costos.getByRole('menuitem', { name: 'Cotas de la planta PB' }).click();
     const lectura = costos.getByRole('dialog', { name: 'Cotas de la planta PB' });
     await expect(lectura.getByRole('textbox', { name: 'Espesor de la losa (m)' })).toBeDisabled();
     await expect(lectura.getByRole('button', { name: 'Guardar la planta' })).toHaveCount(0);

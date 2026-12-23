@@ -40,13 +40,34 @@ export function partesDeLaEtiqueta(etiqueta: string): { readonly numero: string;
   return i < 0 ? { numero: etiqueta, resto: '' } : { numero: etiqueta.slice(0, i), resto: etiqueta.slice(i + 1) };
 }
 
-/** Dónde arranca el nivel dicho en palabras de obra. */
-export function textoDelArranque(n: NivelDePisoATecho): string {
+/** La altura siempre con dos decimales, como se lee en obra: «4.20». */
+export function dosDecimales(valor: string | number | null | undefined): string {
+  if (valor === null || valor === undefined || valor === '') return '';
+  const n = Number(valor);
+  return Number.isFinite(n) ? n.toFixed(2) : String(valor);
+}
+
+/** «Nivel 0» o «Niveles 3 y 4»: sobre qué losa arranca, dicho corto (para el campo «Arranca en» cuando se infiere). */
+export function arranqueInferido(n: Pick<NivelDePisoATecho, 'arranca_en'>): string | null {
+  const numeros = n.arranca_en.map((a) => a.numero);
+  if (numeros.length === 0) return null;
+  return numeros.length === 1 ? `Nivel ${numeros[0]}` : `Niveles ${numeros.slice(0, -1).join(', ')} y ${numeros[numeros.length - 1]}`;
+}
+
+/** Si el nivel de abajo es una planta sin niveles dados de alta, el aviso para la fila del nivel de arriba; `null` si no aplica. */
+export function nivelDeAbajoSinAlta(niveles: readonly NivelDePisoATecho[], n: NivelDePisoATecho): NivelDePisoATecho | null {
+  if (n.arranca_en.length > 0 || n.planta_tipo === 'cimentacion') return null;
+  return [...niveles].filter((x) => x.id === null && x.numero < n.numero).sort((x, y) => y.numero - x.numero)[0] ?? null;
+}
+
+/** Lo que dice la fila del nivel sobre dónde arranca cuando no hay un campo que lo diga (el arranque ya inferido va dentro del campo). */
+export function textoDelArranque(n: NivelDePisoATecho, niveles: readonly NivelDePisoATecho[] = []): string {
   if (n.planta_tipo === 'cimentacion') return 'Es la base de la obra';
-  if (n.arranque_pendiente) return 'Falta decir sobre qué losa arranca';
+  if (n.arranque_pendiente) return 'Elige sobre cuál';
+  const sinAlta = nivelDeAbajoSinAlta(niveles, n);
+  if (sinAlta) return `Falta dar de alta el nivel ${sinAlta.numero}`;
   if (n.arranca_en.length === 0) return 'No hay un nivel abajo';
-  const nombres = n.arranca_en.map((a) => `el nivel ${a.numero}`);
-  return `Arranca sobre ${nombres.join(' y ')}${n.arranque_elegido ? '' : ' (se infiere)'}`;
+  return `Arranca sobre ${arranqueInferido(n)?.toLowerCase() ?? ''}`;
 }
 
 /** Los niveles sobre cuya losa puede arrancar uno de la planta dada: los de plantas de abajo (nunca el mismo ni los de su planta). */
@@ -84,7 +105,7 @@ export interface BorradorDeAlta {
 export const ALTA_VACIA: BorradorDeAlta = { plantaId: '', planoId: '', arrancaEnId: '', altura: '', nodoId: '', nombre: '' };
 
 export type PeticionDeAlta =
-  | { readonly ok: true; readonly datos: { planta_id: string; plano_id: string | null; altura_libre_m: string | null; arranca_en_id: string | null; nodo_id: string | null; nombre: string | null } }
+  | { readonly ok: true; readonly datos: { planta_id?: string; nivel_catalogo_id?: string; plano_id: string | null; altura_libre_m: string | null; arranca_en_id: string | null; nodo_id: string | null; nombre: string | null } }
   | { readonly ok: false; readonly error: string };
 
 /** La altura de piso a techo tecleada, en metros con punto, o por qué no vale. Vacía es válida (`null`). */
@@ -103,14 +124,16 @@ export function alturaTecleada(t: string): { readonly ok: true; readonly valor: 
  */
 export function peticionDeAlta(b: BorradorDeAlta, planta: PlantaDeLaObra | null): PeticionDeAlta {
   if (b.plantaId === '') return { ok: false, error: 'Elige la planta del nivel.' };
+  const delCatalogo = b.plantaId.startsWith('catalogo:');
   const altura = alturaTecleada(b.altura);
   if (!altura.ok) return altura;
-  const exige = planta === null || (planta.tipo === 'planta' && planta.altura_libre_m === null);
+  // Una planta del catálogo aún no tiene tipo ni altura: el servidor la da de alta junto con el nivel (el 0 es cimentación; azotea y planta, por su nombre).
+  const exige = !delCatalogo && (planta === null || (planta.tipo === 'planta' && planta.altura_libre_m === null));
   if (exige && altura.valor === null) return { ok: false, error: 'Falta la altura de piso a techo: es la altura que toman los muros del nivel.' };
   return {
     ok: true,
     datos: {
-      planta_id: b.plantaId,
+      ...(delCatalogo ? { nivel_catalogo_id: b.plantaId.slice('catalogo:'.length) } : { planta_id: b.plantaId }),
       plano_id: b.planoId === '' ? null : b.planoId,
       altura_libre_m: altura.valor,
       arranca_en_id: b.arrancaEnId === '' ? null : b.arrancaEnId,

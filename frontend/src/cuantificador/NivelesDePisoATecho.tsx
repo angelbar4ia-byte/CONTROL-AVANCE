@@ -6,7 +6,6 @@
  * Cambiar la altura de un nivel no toca nada medido: avisa cuántos muros siguen con la de antes y ofrece actualizarlos (menos los que traen su alto a mano).
  */
 
-import { Settings } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
@@ -24,8 +23,11 @@ import { Sheet } from '@/lib/Sheet';
 import {
   ALTA_VACIA,
   alturaTecleada,
+  arranqueInferido,
   avisoDeMuros,
   candidatosDeArranque,
+  dosDecimales,
+  nivelDeAbajoSinAlta,
   hojasParaElNivel,
   nombreDeLaPartida,
   nombreDeLaPlanta,
@@ -104,10 +106,19 @@ interface FilaProps {
   /** «Dibujar losa»: el polígono que se trace nace como la losa de este nivel. */
   readonly onDibujarLosa?: (n: NivelDePisoATecho) => void;
   readonly onAviso: (texto: string) => void;
+  /** En la pestaña Planos: una línea por nivel que se abre con los mismos campos. */
   readonly compacta?: boolean;
 }
 
-/** La fila de un nivel: su hoja, dónde arranca, su altura de piso a techo (editable), su piso, su partida y su losa. */
+/** Un campo que falta se marca en el campo mismo: borde y una frase corta en su lista («Elige la losa»). */
+function claseDelCampo(falta: boolean): string {
+  return falta ? 'select nivel-linea__select is-falta' : 'select nivel-linea__select';
+}
+
+/**
+ * Los datos de un nivel en UNA línea bajo las pestañas: piso a techo, piso, plano, sobre qué arranca, losa (partida) y las acciones; lo menos usado va en «⋯». Lo que falta se
+ * marca en el campo, no en una lista. En teléfono la línea es «4.20 m · piso +0.00» y se abre a los campos; en Planos cada nivel es una línea que abre lo mismo.
+ */
 export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujarLosa, onAviso, compacta = false }: FilaProps) {
   const cambiar = useCambiarNivelApiV1NivelesDePisoATechoNivelIdPut<ErrorApi>();
   const quitar = useQuitarNivelApiV1NivelesDePisoATechoNivelIdDelete<ErrorApi>();
@@ -117,6 +128,8 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
   const [alturaAnterior, setAlturaAnterior] = useState<string | null>(null);
   const [verMuros, setVerMuros] = useState(false);
   const [confirmarBaja, setConfirmarBaja] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState(false);
+  const [menu, setMenu] = useState(false);
   // Enter y salir del campo mandan el mismo valor: solo se guarda una vez (si no, la segunda respuesta, ya sin muros atrasados, borraría el aviso).
   const enviada = useRef<string | null>(null);
 
@@ -126,25 +139,17 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
     enviada.current = null;
   }, [nivel.id, alturaGuardada]);
 
-  if (nivel.id === null) {
-    return (
-      <div className="nivel-datos" data-testid="datos-del-nivel">
-        <div className="nivel-datos__titulo">
-          <b>{nivel.nombre}</b>
-          <span className="text-mute text-xs"> · sin niveles dados de alta: se mide con las cotas de la planta</span>
-        </div>
-        {onPlanta && (
-          <button type="button" className="btn btn--ghost" onClick={() => onPlanta(nivel.planta_id)}>
-            Cotas de la planta {nivel.planta_clave}
-          </button>
-        )}
-      </div>
-    );
-  }
+  if (nivel.id === null) return <NivelSinAlta nivel={nivel} niveles={niveles} puedeEditar={puedeEditar} compacta={compacta} onAviso={onAviso} />;
   const id = nivel.id;
   const hojas = hojasParaElNivel(niveles.hojas, nivel.planta_id);
   const candidatos = candidatosDeArranque(niveles.niveles, niveles.plantas, nivel.planta_id, id);
   const sugerida = nivel.partida_sugerida_id ? niveles.partidas.find((p) => p.id === nivel.partida_sugerida_id) : undefined;
+  const sinPartida = nivel.nodo_id === null && nivel.faltas.some((f) => f.includes('no tiene partida'));
+  const sinAltura = nivel.altura_m === null && nivel.planta_tipo === 'planta';
+  const inferido = arranqueInferido(nivel);
+  const abajoSinAlta = nivelDeAbajoSinAlta(niveles.niveles, nivel);
+  const otrasFaltas = nivel.faltas.filter((f) => !f.includes('no tiene partida') && !f.startsWith('Falta la altura') && !f.startsWith('Di sobre qué losa'));
+  const nombreDeLaHoja = niveles.hojas.find((h) => h.id === nivel.plano_id)?.nombre ?? '';
 
   async function guardar(cambios: Parameters<typeof cambiar.mutateAsync>[0]['data'], previo?: string | null) {
     setError(null);
@@ -172,52 +177,79 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
     void guardar({ altura_libre_m: t.valor }, nivel.altura_m);
   }
 
+  const quitarNivel = () =>
+    void quitar.mutateAsync({ nivelId: id, params: { confirmar: confirmarBaja !== null } }).then(
+      () => {
+        setConfirmarBaja(null);
+        setMenu(false);
+        refrescarNivelesDePisoATecho();
+        onAviso(`Nivel ${nivel.numero} quitado.`);
+      },
+      (err: unknown) => {
+        setConfirmarBaja(mensaje(err, 'No se pudo quitar el nivel.'));
+        setError(mensaje(err, 'No se pudo quitar el nivel.'));
+      },
+    );
+
+  const resumen = `${dosDecimales(nivel.altura_m) || 'Sin altura'}${nivel.altura_m === null ? '' : ' m'} · piso +${Number(nivel.piso_m).toFixed(2)}`;
+  const dibujada = nivel.n_poligonos > 0;
+  const clases = ['nivel-linea', compacta ? 'nivel-linea--compacta' : '', abierto ? 'is-abierto' : ''].filter(Boolean).join(' ');
+
   return (
-    <div className={compacta ? 'nivel-datos nivel-datos--compacta' : 'nivel-datos'} data-testid="datos-del-nivel" data-nivel={nivel.numero}>
-      <div className="nivel-datos__titulo">
-        <b>
-          Nivel {nivel.numero} · {nivel.nombre}
-        </b>
-        <span className="text-mute text-xs">
-          {' '}
-          · planta {nivel.planta_clave} · {nivel.n_muros} {nivel.n_muros === 1 ? 'muro' : 'muros'}
-        </span>
-      </div>
-      <div className="nivel-datos__campos">
-        <label className="nivel-datos__campo">
-          <span className="text-xs text-mute">Piso a techo</span>
-          <span className="nivel-datos__valor">
-            <input
-              className="input mono nivel-datos__num"
-              inputMode="decimal"
-              aria-label={`Piso a techo del nivel ${nivel.numero}`}
-              value={altura}
-              disabled={!puedeEditar || nivel.planta_tipo === 'cimentacion'}
-              onChange={(e) => setAltura(e.target.value)}
-              onBlur={guardarAltura}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') guardarAltura();
-              }}
-            />{' '}
-            m
+    <div className={clases} data-testid="datos-del-nivel" data-nivel={nivel.numero}>
+      <button
+        type="button"
+        className="nivel-linea__resumen"
+        aria-expanded={abierto}
+        data-testid="resumen-del-nivel"
+        onClick={() => setAbierto(!abierto)}
+      >
+        {compacta && (
+          <span className="mono nivel-linea__etiqueta">
+            {partesDeLaEtiqueta(nivel.etiqueta).numero} <b>{partesDeLaEtiqueta(nivel.etiqueta).resto}</b>
           </span>
+        )}
+        {compacta && <span className="text-mute"> · {nivel.nombre}</span>}
+        {compacta && nivel.nodo_id && <span className="text-mute"> · {niveles.partidas.find((p) => p.id === nivel.nodo_id)?.nombre ?? ''}</span>}
+        {!compacta && <span className="mono">{resumen}</span>}
+        {(sinPartida || sinAltura || nivel.arranque_pendiente || abajoSinAlta) && <span className="nivel-linea__punto" aria-label="Le falta algo" />}
+        <span aria-hidden className="nivel-linea__flecha">{abierto ? '▴' : '▾'}</span>
+      </button>
+      <div className="nivel-linea__campos">
+        <label className="nivel-linea__campo">
+          <span className="nivel-linea__rotulo">Piso a techo</span>
+          <input
+            className={sinAltura ? 'input mono nivel-linea__num is-falta' : 'input mono nivel-linea__num'}
+            inputMode="decimal"
+            aria-label={`Piso a techo del nivel ${nivel.numero}`}
+            placeholder={sinAltura ? 'Falta' : ''}
+            value={altura}
+            disabled={!puedeEditar || nivel.planta_tipo === 'cimentacion'}
+            onChange={(e) => setAltura(e.target.value)}
+            onBlur={guardarAltura}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') guardarAltura();
+            }}
+          />
+          <span className="nivel-linea__rotulo">m</span>
         </label>
-        <div className="nivel-datos__campo">
-          <span className="text-xs text-mute">Piso</span>
+        <span className="nivel-linea__campo">
+          <span className="nivel-linea__rotulo">Piso</span>
           <span className="mono" data-testid="piso-del-nivel">
-            +{Number(nivel.piso_m).toFixed(2)} m{nivel.ajusta_piso ? ' (ajustado)' : ''}
+            +{Number(nivel.piso_m).toFixed(2)}
+            {nivel.ajusta_piso ? ' (ajustado)' : ''}
           </span>
-        </div>
-        <label className="nivel-datos__campo">
-          <span className="text-xs text-mute">Hoja</span>
+        </span>
+        <label className="nivel-linea__campo">
+          <span className="nivel-linea__rotulo">Plano</span>
           <select
-            className="select"
-            aria-label={`Hoja del nivel ${nivel.numero}`}
+            className="select nivel-linea__select"
+            aria-label={`Plano del nivel ${nivel.numero}`}
             value={nivel.plano_id ?? ''}
             disabled={!puedeEditar || hojas.length === 0}
             onChange={(e) => e.target.value !== '' && void guardar({ plano_id: e.target.value })}
           >
-            {nivel.plano_id === null && <option value="">Sin hoja</option>}
+            {nivel.plano_id === null && <option value="">Sin plano</option>}
             {hojas.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.nombre}
@@ -226,16 +258,18 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
           </select>
         </label>
         {nivel.planta_tipo !== 'cimentacion' && (
-          <label className="nivel-datos__campo">
-            <span className="text-xs text-mute">Arranca en</span>
+          <label className="nivel-linea__campo">
+            <span className="nivel-linea__rotulo">Arranca en</span>
             <select
-              className="select"
+              className={claseDelCampo(nivel.arranque_pendiente)}
               aria-label={`Arranca en, nivel ${nivel.numero}`}
               value={nivel.arranque_elegido ? (nivel.arranca_en[0]?.id ?? '') : ''}
               disabled={!puedeEditar}
               onChange={(e) => void guardar({ arranca_en_id: e.target.value === '' ? null : e.target.value })}
             >
-              <option value="">{nivel.arranque_pendiente ? 'Elige el nivel' : 'Se infiere'}</option>
+              <option value="">
+                {nivel.arranque_pendiente ? 'Elige sobre cuál' : abajoSinAlta ? `Nivel ${abajoSinAlta.numero} sin dar de alta` : (inferido ?? 'Sin nivel abajo')}
+              </option>
               {candidatos.map((c) => (
                 <option key={c.id} value={c.id ?? ''}>
                   {c.etiqueta}
@@ -244,36 +278,77 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
             </select>
           </label>
         )}
-        <label className="nivel-datos__campo">
-          <span className="text-xs text-mute">Partida de la losa</span>
+        <label className="nivel-linea__campo">
+          <span className="nivel-linea__rotulo">Losa</span>
           <select
-            className="select"
+            className={claseDelCampo(sinPartida)}
             aria-label={`Partida de la losa del nivel ${nivel.numero}`}
             value={nivel.nodo_id ?? ''}
             disabled={!puedeEditar}
             onChange={(e) => void guardar({ nodo_id: e.target.value === '' ? null : e.target.value })}
           >
-            <option value="">Sin partida</option>
+            <option value="">{sinPartida ? 'Elige la losa' : 'Sin partida'}</option>
             {niveles.partidas.map((p) => (
               <option key={p.id} value={p.id}>
                 {nombreDeLaPartida(p)}
               </option>
             ))}
           </select>
+          {puedeEditar && sugerida && sinPartida && (
+            <button type="button" className="btn btn--ghost nivel-linea__sugerida" onClick={() => void guardar({ nodo_id: sugerida.id })}>
+              Usar {nombreDeLaPartida(sugerida)}
+            </button>
+          )}
         </label>
+        {puedeEditar && onDibujarLosa && !dibujada && (
+          <button type="button" className="btn btn--ghost nivel-linea__accion" onClick={() => onDibujarLosa(nivel)}>
+            Dibujar losa
+          </button>
+        )}
+        <span className="nivel-linea__menu">
+          <button
+            type="button"
+            className="btn btn--ghost nivel-linea__accion"
+            aria-label={`Más acciones del nivel ${nivel.numero}`}
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            ⋯
+          </button>
+          {menu && (
+            <div className="nivel-linea__lista" role="menu">
+              {nivel.n_muros > 0 && (
+                <button type="button" role="menuitem" className="nivel-linea__item" onClick={() => { setMenu(false); setVerMuros(true); }}>
+                  Muros del nivel ({nivel.n_muros})
+                </button>
+              )}
+              {puedeEditar && onDibujarLosa && dibujada && (
+                <button type="button" role="menuitem" className="nivel-linea__item" onClick={() => { setMenu(false); onDibujarLosa(nivel); }}>
+                  Dibujar otra losa
+                </button>
+              )}
+              {onPlanta && (
+                <button type="button" role="menuitem" className="nivel-linea__item" aria-label={`Cotas de la planta ${nivel.planta_clave}`} onClick={() => { setMenu(false); onPlanta(nivel.planta_id); }}>
+                  Cotas de la planta {nivel.planta_clave}
+                </button>
+              )}
+              {puedeEditar && (
+                <button type="button" role="menuitem" className="nivel-linea__item" onClick={quitarNivel}>
+                  {confirmarBaja !== null ? 'Quitar igual' : 'Quitar nivel'}
+                </button>
+              )}
+            </div>
+          )}
+        </span>
       </div>
-      <div className="text-xs nivel-datos__nota" data-testid="arranque-del-nivel">
-        {textoDelArranque(nivel)}
-        {nivel.nodo_id ? ' · su losa y el acero de los castillos que arrancan sobre ella van a esa partida' : ''}
-      </div>
-      {nivel.faltas.length > 0 && (
-        <ul className="nivel-datos__faltas text-xs" data-testid="faltas-del-nivel">
-          {nivel.faltas.map((f) => (
-            <li key={f}>{f}</li>
-          ))}
-        </ul>
+      {(otrasFaltas.length > 0 || abajoSinAlta) && (
+        <div className="text-xs nivel-linea__nota" data-testid="faltas-del-nivel">
+          {[...(abajoSinAlta ? [textoDelArranque(nivel, niveles.niveles)] : []), ...otrasFaltas].join(' · ')}
+        </div>
       )}
       {error && <ErrorBanner mensaje={error} />}
+      {/* El aviso de muros se ve aunque la línea esté recogida (teléfono). */}
       {atrasados !== null && atrasados > 0 && (
         <div className="nivel-datos__aviso text-sm" role="status" data-testid="muros-con-la-altura-de-antes">
           {avisoDeMuros(atrasados, alturaAnterior)}.{' '}
@@ -282,56 +357,87 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
           </button>
         </div>
       )}
-      <div className="nivel-datos__acciones">
-        {puedeEditar && onDibujarLosa && nivel.planta_tipo !== 'cimentacion' && (
-          <button type="button" className="btn btn--ghost" onClick={() => onDibujarLosa(nivel)}>
-            Dibujar losa{nivel.n_poligonos > 0 ? ` (${nivel.n_poligonos} dibujada${nivel.n_poligonos === 1 ? '' : 's'})` : ''}
-          </button>
-        )}
-        {puedeEditar && sugerida && (
-          <button type="button" className="btn btn--ghost" onClick={() => void guardar({ nodo_id: sugerida.id })}>
-            Usar {nombreDeLaPartida(sugerida)}
-          </button>
-        )}
-        {puedeEditar && nivel.n_muros > 0 && (
-          <button type="button" className="btn btn--ghost" onClick={() => setVerMuros(true)}>
-            Muros del nivel
-          </button>
-        )}
-        {onPlanta && (
-          <button type="button" className="btn btn--ghost" aria-label={`Cotas de la planta ${nivel.planta_clave}`} onClick={() => onPlanta(nivel.planta_id)}>
-            <Settings size={13} aria-hidden /> Planta {nivel.planta_clave}
-          </button>
-        )}
-        {puedeEditar && (
-          <button
-            type="button"
-            className="btn btn--ghost"
-            onClick={() =>
-              void quitar.mutateAsync({ nivelId: id, params: { confirmar: confirmarBaja !== null } }).then(
-                () => {
-                  setConfirmarBaja(null);
-                  refrescarNivelesDePisoATecho();
-                  onAviso(`Nivel ${nivel.numero} quitado.`);
-                },
-                (err: unknown) => {
-                  setConfirmarBaja(mensaje(err, 'No se pudo quitar el nivel.'));
-                  setError(mensaje(err, 'No se pudo quitar el nivel.'));
-                },
-              )
-            }
-          >
-            {confirmarBaja !== null ? 'Quitar igual' : 'Quitar nivel'}
-          </button>
-        )}
-      </div>
+      <span hidden data-testid="arranque-del-nivel">{textoDelArranque(nivel, niveles.niveles)}</span>
+      <span hidden>{nombreDeLaHoja}</span>
       {verMuros && <ActualizarMuros nivel={nivel} puedeEditar={puedeEditar} onCerrar={() => setVerMuros(false)} onAviso={onAviso} />}
     </div>
   );
 }
 
+interface SinAltaProps {
+  readonly nivel: NivelDePisoATecho;
+  readonly niveles: NivelesDeLaObra;
+  readonly puedeEditar: boolean;
+  readonly compacta: boolean;
+  readonly onAviso: (texto: string) => void;
+}
+
+/** Una planta de la obra sin niveles dados de alta: se da de alta ahí mismo, con los mismos campos; el primer guardado crea el nivel. */
+function NivelSinAlta({ nivel, niveles, puedeEditar, compacta, onAviso }: SinAltaProps) {
+  const crear = useDarDeAltaNivelApiV1ObrasObraIdNivelesDePisoATechoPost<ErrorApi>();
+  const planta = niveles.plantas.find((p) => p.id === nivel.planta_id) ?? null;
+  const [altura, setAltura] = useState('');
+  const [nodoId, setNodoId] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const pideAltura = nivel.planta_tipo === 'planta' && planta?.altura_libre_m === null;
+  const falta = nivel.faltas[0] ?? '';
+
+  async function darDeAlta() {
+    setError(null);
+    const p = peticionDeAlta({ ...ALTA_VACIA, plantaId: nivel.planta_id, altura, nodoId }, planta);
+    if (!p.ok) {
+      setError(p.error);
+      return;
+    }
+    try {
+      await crear.mutateAsync({ obraId: niveles.obra_id, data: p.datos as Parameters<typeof crear.mutateAsync>[0]['data'] });
+      refrescarNivelesDePisoATecho();
+      onAviso(`Nivel ${nivel.numero} dado de alta.`);
+    } catch (err) {
+      setError(mensaje(err, 'No se pudo dar de alta el nivel.'));
+    }
+  }
+
+  return (
+    <div className={compacta ? 'nivel-linea nivel-linea--compacta is-abierto' : 'nivel-linea is-abierto'} data-testid="datos-del-nivel" data-nivel={nivel.numero}>
+      <div className="nivel-linea__campos">
+        <span className="mono nivel-linea__etiqueta">
+          {partesDeLaEtiqueta(nivel.etiqueta).numero} <b>{partesDeLaEtiqueta(nivel.etiqueta).resto}</b>
+        </span>
+        {pideAltura && puedeEditar && (
+          <label className="nivel-linea__campo">
+            <span className="nivel-linea__rotulo">Piso a techo</span>
+            <input className="input mono nivel-linea__num is-falta" inputMode="decimal" aria-label={`Piso a techo del nivel ${nivel.numero}`} placeholder="Falta" value={altura} onChange={(e) => setAltura(e.target.value)} />
+            <span className="nivel-linea__rotulo">m</span>
+          </label>
+        )}
+        {puedeEditar && nivel.planta_tipo !== 'azotea' && (
+          <label className="nivel-linea__campo">
+            <span className="nivel-linea__rotulo">Losa</span>
+            <select className="select nivel-linea__select is-falta" aria-label={`Partida de la losa del nivel ${nivel.numero}`} value={nodoId} onChange={(e) => setNodoId(e.target.value)}>
+              <option value="">Elige la losa</option>
+              {niveles.partidas.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {nombreDeLaPartida(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {puedeEditar && (
+          <button type="button" className="btn btn--primary nivel-linea__accion" disabled={crear.isPending} onClick={() => void darDeAlta()}>
+            Dar de alta el nivel {nivel.numero}
+          </button>
+        )}
+      </div>
+      {falta && <div className="text-xs nivel-linea__nota">{falta}</div>}
+      {error && <ErrorBanner mensaje={error} />}
+    </div>
+  );
+}
+
 function textoDeAltura(n: NivelDePisoATecho): string {
-  return n.altura_m === null ? '' : String(Number(n.altura_m));
+  return n.altura_m === null ? '' : dosDecimales(n.altura_m);
 }
 
 interface ActualizarProps {
@@ -427,13 +533,11 @@ interface AltaProps {
   readonly planoId: string;
   readonly onCerrar: () => void;
   readonly onCreado: (nivel: NivelDePisoATecho) => void;
-  /** Una planta del catálogo que la obra aún no usa se da de alta con sus cotas (la hoja de cotas de la planta), no aquí. */
-  readonly onAltaDePlanta: (catalogoId: string) => void;
   readonly onAviso: (texto: string) => void;
 }
 
 /** «+ Nivel»: planta, hoja, sobre qué losa arranca, altura de piso a techo y partida. El número sale solo. */
-export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCreado, onAltaDePlanta, onAviso }: AltaProps) {
+export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCreado, onAviso }: AltaProps) {
   const [b, setB] = useState<BorradorDeAlta>({ ...ALTA_VACIA, plantaId: plantaId ?? '', planoId });
   const [error, setError] = useState<string | null>(null);
   const crear = useDarDeAltaNivelApiV1ObrasObraIdNivelesDePisoATechoPost<ErrorApi>();
@@ -442,6 +546,7 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
   const esDelCatalogo = b.plantaId.startsWith('catalogo:');
   const planta = niveles.plantas.find((p) => p.id === b.plantaId) ?? null;
   const plantaIdReal = esDelCatalogo ? '' : b.plantaId;
+  const delCatalogo = esDelCatalogo ? (niveles.catalogo.find((x) => `catalogo:${x.id}` === b.plantaId) ?? null) : null;
   const hojas = hojasParaElNivel(niveles.hojas, plantaIdReal === '' ? null : plantaIdReal);
   const candidatos = candidatosDeArranque(niveles.niveles, niveles.plantas, plantaIdReal === '' ? null : plantaIdReal);
 
@@ -449,19 +554,13 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
     e.preventDefault();
     setError(null);
     try {
-      if (esDelCatalogo) {
-        const c = niveles.catalogo.find((x) => `catalogo:${x.id}` === b.plantaId);
-        if (!c) return;
-        onCerrar();
-        onAltaDePlanta(c.id);
-        return;
-      }
       const p = peticionDeAlta(b, planta);
       if (!p.ok) {
         setError(p.error);
         return;
       }
       const nuevo = await crear.mutateAsync({ obraId, data: p.datos });
+      // Con una planta del catálogo, la planta y el nivel se dieron de alta juntos.
       refrescarNivelesDePisoATecho();
       onAviso(`Nivel ${nuevo.numero} agregado.`);
       onCreado(nuevo);
@@ -490,7 +589,7 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
               ))}
               {porDarDeAlta.map((c) => (
                 <option key={c.id} value={`catalogo:${c.id}`}>
-                  {nombreDeLaPlanta(c)} (falta darla de alta en la obra)
+                  {nombreDeLaPlanta(c)} (se da de alta con el nivel)
                 </option>
               ))}
             </select>
@@ -514,7 +613,7 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
               Arranca en
             </label>
             <select id="alta-arranque" className="select" value={b.arrancaEnId} onChange={(e) => cambiar({ arrancaEnId: e.target.value })}>
-              <option value="">Se infiere de la planta de abajo</option>
+              <option value="">Nivel de abajo</option>
               {candidatos.map((c) => (
                 <option key={c.id} value={c.id ?? ''}>
                   {c.etiqueta}
@@ -529,7 +628,11 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
             </label>
             <input id="alta-altura" className="input mono" inputMode="decimal" value={b.altura} onChange={(e) => cambiar({ altura: e.target.value })} />
             <div className="field__hint">
-              {planta?.altura_libre_m ? `Vacía toma la de la planta: ${textoDeMetros(planta.altura_libre_m)}.` : 'La altura que toman los muros del nivel.'}
+              {planta?.altura_libre_m
+                ? `Vacía toma la de la planta: ${textoDeMetros(planta.altura_libre_m)}.`
+                : delCatalogo
+                  ? 'La altura que toman los muros del nivel. El número y el tipo de la planta salen de su lugar en el catálogo.'
+                  : 'La altura que toman los muros del nivel.'}
             </div>
           </div>
           <div className="field">
@@ -557,7 +660,7 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
             Cancelar
           </button>
           <button type="submit" className="btn btn--primary" disabled={crear.isPending}>
-            {crear.isPending ? 'Agregando…' : esDelCatalogo ? 'Dar de alta la planta' : 'Agregar nivel'}
+            {crear.isPending ? 'Agregando…' : 'Agregar nivel'}
           </button>
         </div>
       </form>
@@ -581,7 +684,7 @@ export function ListaDeNivelesDeLaObra({ obraId, puedeEditar, onPlanta, onAviso,
   return (
     <section className="planos__niveles" aria-label="Niveles de la obra" data-testid="niveles-de-la-obra">
       <div className="row gap-8" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <h3 className="text-sm">Niveles de piso a techo</h3>
+        <h3 className="text-sm">Niveles</h3>
         {puedeEditar && (
           <button type="button" className="btn btn--ghost" onClick={onAgregar}>
             + Nivel

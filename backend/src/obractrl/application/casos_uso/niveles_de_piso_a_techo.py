@@ -314,7 +314,7 @@ class GestionarNivelesDePisoATecho:
             if dependientes:
                 partes.append("el nivel " + ", ".join(str(d.numero) for d in dependientes) + " arranca sobre su losa")
             if n_muros:
-                partes.append(f"{n_muros} muros están en él")
+                partes.append("1 muro está en él" if n_muros == 1 else f"{n_muros} muros están en él")
             raise ErrorDeNivelDePisoATecho(f"No se quitó el nivel {nivel.numero}: {' y '.join(partes)}. Confirma para quitarlo igual.")
         async with self._uow:
             await self._niveles.eliminar(nivel_id)

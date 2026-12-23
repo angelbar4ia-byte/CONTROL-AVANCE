@@ -281,7 +281,9 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
                     cara_superior_m=(techo + p.espesor_losa_m) if techo is not None and p.espesor_losa_m is not None else techo,
                     arranca_en=(), arranque_elegido=False, arranque_pendiente=False, nodo_id=None, plano_id=p.plano_id,
                     uso_de_losa="cimentacion" if p.tipo == "cimentacion" else "azotea" if p.tipo == "azotea" else "entrepiso", de_alta=False,
-                    ajusta_piso=False, ajusta_altura=False, faltas=(),
+                    ajusta_piso=False, ajusta_altura=False,
+                    # Sin él, el acero de los castillos que arrancan sobre su losa no tiene dónde ir (una azotea sin altura no tiene techo: no falta nada).
+                    faltas=() if p.tipo == "azotea" else (f"El nivel {numero} no está dado de alta: sin él, el acero de los castillos no tiene losa.",),
                 )
             )
             continue

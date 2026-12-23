@@ -207,3 +207,16 @@ def test_una_azotea_sin_altura_no_pide_partida_y_con_altura_si() -> None:
     assert sin.altura_m is None and not any("partida" in f for f in sin.faltas)
     cuarto = _por_numero(resolver_niveles(PLANTAS, [z for z in _zafiro() if z.id != "z5"] + [ZonaComoNivel("z5", "p3", "Cuarto", altura_libre_m=D("2.40"), uso_de_losa="azotea")]))[5]
     assert any("no tiene partida" in f for f in cuarto.faltas)
+
+
+def test_una_planta_sin_niveles_dice_que_falta_darla_de_alta() -> None:
+    """La cimentación o una planta sin niveles cuenta como un nivel sin dar de alta: dice qué le falta en palabras de obra. La azotea sin niveles no pide nada."""
+    plantas = [
+        PlantaDeObra("c", "CIM", "cimentacion", 0, "Cimentación", cota_piso_m=D(0)),
+        PlantaDeObra("p", "PB", "planta", 1, "Planta baja", cota_piso_m=D(0), altura_entrepiso_m=D("3.25"), espesor_losa_m=D("0.25")),
+        PlantaDeObra("a", "AZ", "azotea", 2, "Azotea"),
+    ]
+    por = {n.planta_id: n for n in resolver_niveles(plantas, [])}
+    assert por["c"].id is None and por["c"].faltas == ("El nivel 0 no está dado de alta: sin él, el acero de los castillos no tiene losa.",)
+    assert por["p"].faltas == ("El nivel 1 no está dado de alta: sin él, el acero de los castillos no tiene losa.",)
+    assert por["a"].faltas == ()

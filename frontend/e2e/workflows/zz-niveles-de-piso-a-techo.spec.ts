@@ -129,7 +129,7 @@ test.describe('Cuantificador · niveles de piso a techo', () => {
     await barra.getByRole('button', { name: /^2 / }).click();
     const datos = page.getByTestId('datos-del-nivel');
     const campo = datos.getByRole('textbox', { name: 'Piso a techo del nivel 2' });
-    await expect(campo).toHaveValue('4.2');
+    await expect(campo).toHaveValue('4.20');
     await campo.fill('3.3');
     await campo.press('Enter');
     await expect(datos.getByTestId('muros-con-la-altura-de-antes')).toContainText(/muro de este nivel sigue en 4.20/);

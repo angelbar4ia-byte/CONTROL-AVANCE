@@ -256,7 +256,7 @@ import {
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut, useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
 import { useListarNivelesApiV1NivelesGet } from '@/api/generado/catalogos/catalogos';
-import { AltaDeNivel, BarraDeNivelesDePisoATecho, DatosDelNivel, useNivelesDeLaObra } from './NivelesDePisoATecho';
+import { AltaDeNivel, BarraDeNivelesDePisoATecho, DatosDelNivel, refrescarNivelesDePisoATecho, useNivelesDeLaObra } from './NivelesDePisoATecho';
 import { nivelActivo, textoDeMetros as metrosDelNivel } from './nivelesDePisoATecho';
 import { CotasDelNivel, refrescarNiveles } from './CotasDelNivel';
 import { filasDeNiveles } from './niveles';
@@ -3678,9 +3678,16 @@ export function EspacioDeTrazo({
                 onAsignarNivel={(planoId, nivelId) =>
                   void asignarNivelAlPlano
                     .mutateAsync({ planoId, data: { nivel_de_obra_id: nivelId } })
-                    .then(() => {
+                    .then((r) => {
                       refrescarNiveles();
-                      setAviso(nivelId === null ? 'La hoja quedó sin planta.' : 'La hoja quedó asignada a la planta.');
+                      refrescarNivelesDePisoATecho();
+                      const sueltan = r.muros_sin_nivel ?? 0;
+                      const base = nivelId === null ? 'La hoja quedó sin planta.' : 'La hoja quedó asignada a la planta.';
+                      setAviso(
+                        sueltan > 0
+                          ? `${base} ${sueltan === 1 ? '1 muro soltó' : `${sueltan} muros soltaron`} el nivel que tenía: se mide con su losa dibujada o con las cotas de la planta.`
+                          : base,
+                      );
                     })
                     .catch((err: unknown) => setAviso(err instanceof Error ? err.message : 'No se pudo asignar la hoja a la planta.'))
                 }
@@ -5006,7 +5013,6 @@ export function EspacioDeTrazo({
           planoId={planoElegido}
           onCerrar={() => setAltaDeNivelAbierta(false)}
           onCreado={(n) => setNivelElegidoId(n.id)}
-          onAltaDePlanta={(catalogoId) => setNivelEnEdicion(catalogoId)}
           onAviso={setAviso}
         />
       )}
