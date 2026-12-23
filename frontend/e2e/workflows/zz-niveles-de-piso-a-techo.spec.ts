@@ -1,6 +1,6 @@
 import { type APIRequestContext } from '@playwright/test';
 
-import { entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { crearArtefactoAutorizado, entrarComo, expect, llamarApi, test } from '../infraestructura';
 
 /**
  * D-662 · niveles por altura de piso a techo. Un nivel es una losa con su altura; la planta conserva sus hojas y sus cotas. Aquí se recorre lo que hace Control de obra en pantalla:
@@ -93,7 +93,7 @@ test.describe('Cuantificador · niveles de piso a techo', () => {
     await expect(barra.getByRole('button', { name: /^2 / })).toBeVisible();
 
     // Dos muros de 10 m en el nivel alto con una plantilla de muro (el servidor guarda la altura con que se midieron, 4.20), uno de ellos con el alto puesto a mano.
-    const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre: `Muro del nivel ${sufijo}`,
       tipo: 'confinado',
       material: 'tabique_rojo',
