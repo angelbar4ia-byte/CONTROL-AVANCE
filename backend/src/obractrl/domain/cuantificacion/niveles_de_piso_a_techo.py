@@ -28,6 +28,7 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = [
     "AceroDelNivel",
+    "ConfirmacionDeNivelRequerida",
     "ErrorDeNivelDePisoATecho",
     "NivelDePisoATecho",
     "PlantaDeObra",
@@ -48,6 +49,10 @@ _ORDEN_DE_TIPO = {"cimentacion": 0, "planta": 1, "azotea": 2}
 
 class ErrorDeNivelDePisoATecho(ErrorDeCuantificacion):
     """Un dato de un nivel que no vale."""
+
+
+class ConfirmacionDeNivelRequerida(ErrorDeNivelDePisoATecho):
+    """Quitar el nivel pierde algo (muros o niveles que arrancan sobre él): hay que confirmar. Responde 409, para que la pantalla ofrezca «Quitar igual» solo en este caso."""
 
 
 @dataclass(frozen=True)
@@ -118,11 +123,50 @@ class NivelDePisoATecho:
     ajusta_piso: bool
     ajusta_altura: bool
     faltas: tuple[str, ...] = field(default_factory=tuple)
+    """Lo que falta y NO tiene un campo propio en la pantalla (el piso sin espesor, la planta de abajo sin dar de alta…)."""
+    falta_partida: bool = False
+    falta_altura: bool = False
     """Lo que falta para que el nivel quede completo, dicho en palabras de obra."""
 
     @property
     def es_cimentacion(self) -> bool:
         return self.planta_tipo == "cimentacion"
+
+
+_ABREVIATURAS = {"CIMENTACION": "CIM", "PLANTA BAJA": "PB", "PLANTA ALTA": "PA", "AZOTEA": "AZ", "SOTANO": "SOT"}
+_CLAVE_DE_CODIGO = re.compile(r"^NIV-?\d+$", re.IGNORECASE)
+
+
+def clave_corta_de_planta(clave: str, descripcion: str = "") -> str:
+    """Cómo se dice la planta en corto (en las pestañas). Una clave corta (CIM, PB) se usa tal cual; un código del catálogo cargado de un presupuesto (NIV-00002) se abrevia por su descripción:
+    CIMENTACIÓN → CIM, PLANTA BAJA → PB, PLANTA ALTA → PA, AZOTEA → AZ, SÓTANO → SOT; otra, sus iniciales (hasta tres) y su número si lo trae."""
+    if not _CLAVE_DE_CODIGO.match(clave.strip()) or not descripcion.strip():
+        return clave
+    texto = " ".join(_plano_de_texto(descripcion).split())
+    if texto in _ABREVIATURAS:
+        return _ABREVIATURAS[texto]
+    palabras = [w for w in re.findall(r"[A-Z]+", texto) if w not in {"DE", "DEL", "LA", "EL", "Y"}]
+    numero = "".join(re.findall(r"\d+", texto))
+    corta = "".join(w[0] for w in palabras)[:3] + numero
+    return corta or clave
+
+
+def tipo_de_planta_por_su_nombre(clave: str, descripcion: str, numero_de_nivel: int | None = None) -> str:
+    """El tipo de una planta del catálogo cuando se da de alta sin decirlo: CIMENT… o el número 0 → cimentación; AZOTEA → azotea; lo demás, planta."""
+    texto = _plano_de_texto(f"{clave} {descripcion}")
+    if numero_de_nivel == 0 or "CIMENT" in texto:
+        return "cimentacion"
+    if "AZOTEA" in texto:
+        return "azotea"
+    return "planta"
+
+
+def parece_planta(clave: str, descripcion: str, numero_de_nivel: int | None = None) -> bool:
+    """Si el capítulo del catálogo parece una planta de la casa (CIMENT, SÓTANO, PLANTA, PISO, NIVEL, MEZZANINE, AZOTEA) y no otro capítulo del presupuesto (ACABADOS, CANCELERÍA…)."""
+    if numero_de_nivel == 0:
+        return True
+    texto = _plano_de_texto(f"{clave} {descripcion}")
+    return any(p in texto for p in ("CIMENT", "SOTANO", "PLANTA", "PISO", "NIVEL", "MEZZANINE", "AZOTEA"))
 
 
 def etiqueta_del_nivel(numero: int, planta_clave: str, planta_tipo: str, altura_m: Decimal | None) -> str:
@@ -276,8 +320,8 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
             techo = piso_m + alto if alto is not None else None
             salida.append(
                 NivelDePisoATecho(
-                    id=None, planta_id=p.id, planta_clave=p.clave, planta_tipo=p.tipo, nombre=p.nombre or p.clave, numero=numero,
-                    etiqueta=etiqueta_del_nivel(numero, p.clave, p.tipo, alto), altura_m=alto, espesor_m=p.espesor_losa_m, piso_m=piso_m, techo_m=techo,
+                    id=None, planta_id=p.id, planta_clave=clave_corta_de_planta(p.clave, p.nombre), planta_tipo=p.tipo, nombre=p.nombre or p.clave, numero=numero,
+                    etiqueta=etiqueta_del_nivel(numero, clave_corta_de_planta(p.clave, p.nombre), p.tipo, alto), altura_m=alto, espesor_m=p.espesor_losa_m, piso_m=piso_m, techo_m=techo,
                     cara_superior_m=(techo + p.espesor_losa_m) if techo is not None and p.espesor_losa_m is not None else techo,
                     arranca_en=(), arranque_elegido=False, arranque_pendiente=False, nodo_id=None, plano_id=p.plano_id,
                     uso_de_losa="cimentacion" if p.tipo == "cimentacion" else "azotea" if p.tipo == "azotea" else "entrepiso", de_alta=False,
@@ -293,19 +337,17 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
         techo = piso_m + alto if alto is not None else None
         ids, elegido, pendiente = datos_de_arranque[z.id]
         faltas = list(avisos_de_piso.get(z.id, []))
-        if pendiente:
-            faltas.append(f"Di sobre qué losa arranca el nivel {numero}.")
-        if alto is None and p.tipo == "planta":
-            faltas.append(f"Falta la altura de piso a techo del nivel {numero}.")
-        if z.nodo_id is None and not (alto is None and p.tipo == "azotea"):  # una azotea sin altura no tiene techo ni losa que pagar
-            faltas.append(f"El nivel {numero} no tiene partida.")
+        # Lo que tiene su propio campo (el arranque, la altura, la partida) va como dato y no como frase.
+        falta_altura = alto is None and p.tipo == "planta"
+        falta_partida = z.nodo_id is None and not (alto is None and p.tipo == "azotea")  # una azotea sin altura no tiene techo ni losa que pagar
         salida.append(
             NivelDePisoATecho(
-                id=z.id, planta_id=p.id, planta_clave=p.clave, planta_tipo=p.tipo, nombre=z.nombre, numero=numero,
-                etiqueta=etiqueta_del_nivel(numero, p.clave, p.tipo, alto), altura_m=alto, espesor_m=esp, piso_m=piso_m, techo_m=techo,
+                id=z.id, planta_id=p.id, planta_clave=clave_corta_de_planta(p.clave, p.nombre), planta_tipo=p.tipo, nombre=z.nombre, numero=numero,
+                etiqueta=etiqueta_del_nivel(numero, clave_corta_de_planta(p.clave, p.nombre), p.tipo, alto), altura_m=alto, espesor_m=esp, piso_m=piso_m, techo_m=techo,
                 cara_superior_m=(techo + esp) if techo is not None and esp is not None else techo, arranca_en=ids, arranque_elegido=elegido,
                 arranque_pendiente=pendiente, nodo_id=z.nodo_id, plano_id=z.plano_id or p.plano_id, uso_de_losa=z.uso_de_losa, de_alta=True,
                 ajusta_piso=z.cota_piso_m is not None, ajusta_altura=z.altura_libre_m is not None, faltas=tuple(faltas),
+                falta_partida=falta_partida, falta_altura=falta_altura,
             )
         )
     return salida
@@ -430,3 +472,33 @@ def sugerir_partida(nivel_uso: str, altura_m: Decimal | None, candidatas: Sequen
         if puntos and (mejor is None or puntos > mejor[0]):
             mejor = (puntos, str(c["id"]))
     return mejor[1] if mejor else None
+
+
+# ── El uso de la losa de un nivel ─────────────────────────────────────────────────────────────────────────
+
+
+def uso_de_la_losa_por_su_nombre(nombre: str) -> str | None:
+    """«LOSA ENTREPISO - 3.00» → entrepiso, «LOSA AZOTEA» → azotea; cualquier otro nombre no dice el uso."""
+    t = _plano_de_texto(nombre)
+    if "LOSA" not in t:
+        return None
+    if "AZOTEA" in t:
+        return "azotea"
+    if "ENTREPISO" in t:
+        return "entrepiso"
+    return None
+
+
+def uso_de_losa_calculado(*, planta_tipo: str, es_la_ultima_planta: bool, losas_del_capitulo: Sequence[str] = ()) -> str:
+    """El uso de la losa de un nivel que nadie eligió a mano, en este orden:
+
+    1. la cimentación y la azotea tienen el suyo;
+    2. si el capítulo de la planta en el presupuesto de la obra trae losas de un solo uso (PB de Zafiro: «LOSA ENTREPISO - 3.00» y «- 4.20» → entrepiso; PA: «LOSA AZOTEA» → azotea), ese;
+    3. si no, por posición: la última planta → azotea; las demás → entrepiso.
+    Así no depende del orden en que se dan de alta las plantas."""
+    if planta_tipo in ("cimentacion", "azotea"):
+        return planta_tipo
+    usos = {u for u in (uso_de_la_losa_por_su_nombre(n) for n in losas_del_capitulo) if u is not None}
+    if len(usos) == 1:
+        return next(iter(usos))
+    return "azotea" if es_la_ultima_planta else "entrepiso"

@@ -84,7 +84,7 @@ def test_arranca_en_sin_elegir_se_infiere_o_queda_pendiente() -> None:
     n = _por_numero(resolver_niveles(PLANTAS, zonas))
     assert n[1].arranca_en == ("z0",) and n[2].arranca_en == ("z0",)  # la cimentación tiene uno solo
     assert n[3].arranque_pendiente and n[3].arranca_en == ()  # la planta de abajo tiene dos: no se adivina
-    assert "Di sobre qué losa arranca el nivel 3" in " ".join(n[3].faltas)
+    assert n[3].arranque_pendiente and not any("arranca" in f for f in n[3].faltas)
     assert n[3].piso_m == D("3.250")  # sin arranque conocido: la cota de la planta, como hoy
     assert set(n[5].arranca_en) == {"z3", "z4"}  # la azotea arranca sobre todos los de la planta de abajo
 
@@ -204,9 +204,9 @@ def test_todos_los_niveles_de_la_cimentacion_son_el_0() -> None:
 
 def test_una_azotea_sin_altura_no_pide_partida_y_con_altura_si() -> None:
     sin = _por_numero(resolver_niveles(PLANTAS, [z for z in _zafiro() if z.id != "z5"] + [ZonaComoNivel("z5", "p3", "Azotea", uso_de_losa="azotea")]))[5]
-    assert sin.altura_m is None and not any("partida" in f for f in sin.faltas)
+    assert sin.altura_m is None and not sin.falta_partida and not any("partida" in f for f in sin.faltas)
     cuarto = _por_numero(resolver_niveles(PLANTAS, [z for z in _zafiro() if z.id != "z5"] + [ZonaComoNivel("z5", "p3", "Cuarto", altura_libre_m=D("2.40"), uso_de_losa="azotea")]))[5]
-    assert any("no tiene partida" in f for f in cuarto.faltas)
+    assert cuarto.falta_partida and not any("partida" in f for f in cuarto.faltas)
 
 
 def test_una_planta_sin_niveles_dice_que_falta_darla_de_alta() -> None:

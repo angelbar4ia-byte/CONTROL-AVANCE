@@ -22,6 +22,7 @@ import {
   type BorradorDeNivel,
   type FilaDeNivel,
 } from './niveles';
+import { tituloDeCotas } from './nivelesDePisoATecho';
 import type { TipoDeNivel } from './paletas';
 
 interface Props {
@@ -91,7 +92,7 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
   );
 
   return (
-    <Sheet titulo={`Cotas de la planta ${fila.clave}`} subtitulo={fila.descripcion} onCerrar={onCerrar}>
+    <Sheet titulo={tituloDeCotas(fila.clave, fila.descripcion)} subtitulo={fila.descripcion} onCerrar={onCerrar}>
       <form onSubmit={(e) => void alEnviar(e)} data-testid="cotas-del-nivel">
         <div className="sheet__body col gap-12">
           {error && <ErrorBanner mensaje={error} />}

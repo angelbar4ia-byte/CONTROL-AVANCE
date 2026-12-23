@@ -60,13 +60,16 @@ class NivelDePisoATecho(BaseModel):
     ajusta_altura: bool
     n_muros: int
     n_poligonos: int = Field(description="Cuántos polígonos de losa tiene dibujados.")
-    faltas: list[str] = Field(description="Lo que falta para que el nivel quede completo, en palabras de obra.")
+    faltas: list[str] = Field(description="Lo que falta y no tiene un campo propio en la pantalla (por ejemplo, la planta de abajo sin dar de alta), en palabras de obra.")
+    falta_partida: bool = Field(description="El nivel necesita la partida de su losa y no la tiene (una azotea sin altura no tiene techo: no la necesita).")
+    falta_altura: bool = Field(description="Una planta sin la altura de piso a techo de su nivel.")
     muros_con_la_altura_de_antes: list[dict] | None = Field(default=None, description="Solo al cambiar la altura: los muros del nivel que siguen con la de antes.")
 
 
 class PlantaDeLaObra(BaseModel):
     id: UUID
     clave: str
+    clave_corta: str = Field(description="Cómo se dice la planta en corto: la clave si ya es corta (CIM, PB); si es un código del catálogo (NIV-00002), se abrevia por su descripción.")
     descripcion: str
     tipo: Literal["cimentacion", "planta", "azotea"]
     numero_de_nivel: int | None
@@ -76,8 +79,11 @@ class PlantaDeLaObra(BaseModel):
 class PlantaDelCatalogo(BaseModel):
     id: UUID
     clave: str
+    clave_corta: str
     descripcion: str
     numero_de_nivel: int | None
+    tipo_sugerido: Literal["cimentacion", "planta", "azotea"] = Field(description="El tipo con que se da de alta sin decirlo: por su nombre (CIMENT… cimentación, AZOTEA azotea) o el número 0.")
+    parece_planta: bool = Field(description="Falso para capítulos del presupuesto que no son una planta (ACABADOS, CANCELERÍA…): «+ Nivel» los ofrece al final, en «Otros capítulos».")
 
 
 class HojaDeLaObra(BaseModel):
@@ -196,7 +202,7 @@ async def cambiar_nivel(nivel_id: UUID, peticion: NivelCambioPeticion, ctx: Cont
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Quitar un nivel; avisa si otro arranca sobre su losa o si tiene muros (solo Control de obra)",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
-    responses={**_ESCRIBE, 422: {"description": "Otro nivel arranca sobre su losa o tiene muros: confirma para quitarlo igual."}},
+    responses={**_ESCRIBE, 409: {"description": "Otro nivel arranca sobre su losa o tiene muros: confirma para quitarlo igual."}},
 )
 async def quitar_nivel(
     nivel_id: UUID, ctx: ContextoActual, caso_uso: GestionarNivelesDePisoATechoDep, confirmar: bool = Query(default=False)

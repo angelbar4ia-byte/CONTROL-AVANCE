@@ -103,14 +103,12 @@ def validar_nivel_de_obra(
     """Valida el alta o el cambio de un nivel de obra y devuelve los datos limpios (cotas a milímetro).
 
     ``numero_de_nivel`` es el efectivo del nivel del catálogo; ``numeros_de_plantas`` se conserva por compatibilidad (la azotea ya no lo valida):
-    * cimentación: el número tiene que ser 0;
+    * cimentación: se conoce por su tipo (es la planta 0): el catálogo no necesita un 0;
     * planta: de 1 en adelante (o sin número explícito, que no se adivina);
     * azotea: NO se captura: es siempre la última planta + 1 (``numero_de_azotea``) y el sistema lo asigna y lo recorre al agregar o quitar una planta (fase 1.2).
     """
     if tipo not in TIPOS_DE_NIVEL:
         raise ErrorDeNivelDeObra("El tipo de nivel es «cimentacion», «planta» o «azotea».")
-    if tipo == "cimentacion" and numero_de_nivel != NUMERO_DE_CIMENTACION:
-        raise ErrorDeNivelDeObra("La cimentación es el nivel 0: fija el número de nivel del catálogo en 0 antes.")
     if tipo == "planta" and numero_de_nivel is not None and not 1 <= numero_de_nivel < NUMERO_MAXIMO_DE_NIVEL:
         raise ErrorDeNivelDeObra("Una planta lleva un número de nivel de 1 (PB) en adelante; la cimentación es 0 y la azotea es la última planta + 1.")
     cota = _cota(cota_piso_m, "La cota del piso", Decimal(-30), Decimal(100), abierto=False)

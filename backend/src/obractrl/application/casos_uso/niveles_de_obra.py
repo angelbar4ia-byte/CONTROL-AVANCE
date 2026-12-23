@@ -37,8 +37,10 @@ def _con_derivados(fila: dict[str, Any]) -> dict[str, Any]:
 
 
 class GestionarNivelesDeObra:
-    def __init__(self, *, niveles: RepositorioNivelesDeObra, uow: UnidadDeTrabajo, tomas: Any | None = None) -> None:
+    def __init__(self, *, niveles: RepositorioNivelesDeObra, uow: UnidadDeTrabajo, tomas: Any | None = None, usos: Any | None = None) -> None:
         self._niveles = niveles
+        # Recalcula el uso de la losa de los niveles sin uso elegido al cambiar las plantas (D-662).
+        self._usos = usos
         self._uow = uow
         # Con el sincronizador de tomas, lo que cambia el nivel de una hoja se refleja en las partidas dentro de la misma transacción.
         self._tomas = tomas
@@ -137,7 +139,10 @@ class GestionarNivelesDeObra:
         async with self._uow:
             await self._niveles.guardar(obra_id, nivel_id, datos, autor_id=autor_id)
             # La azotea es siempre la última planta + 1 (no se captura): al agregar o cambiar una planta se recorre.
-            if await self._niveles.asignar_numero_de_azotea(obra_id) is not None:
+            # La azotea cambia de número con las plantas (sale de app.numero_de_planta): se rehacen las tomas, y los usos de losa sin elegir se recalculan.
+            if self._usos is not None:
+                await self._usos.recalcular(obra_id)
+            if await self._niveles.la_obra_tiene_azotea(obra_id) is not None:
                 await self._resincronizar(obra_id)
             if confirmar:
                 await self._uow.commit()
@@ -149,7 +154,9 @@ class GestionarNivelesDeObra:
         async with self._uow:
             if not await self._niveles.quitar(obra_id, nivel_id):
                 raise NivelDeObraNoEncontrado(f"La obra {obra_id} no tiene el nivel {nivel_id}.")
-            await self._niveles.asignar_numero_de_azotea(obra_id)  # quitar una planta baja la azotea
+            if self._usos is not None:
+                await self._usos.recalcular(obra_id)
+            await self._niveles.la_obra_tiene_azotea(obra_id)  # quitar una planta baja la azotea
             await self._resincronizar(obra_id)
             await self._uow.commit()
 

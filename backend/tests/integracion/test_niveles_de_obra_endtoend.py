@@ -148,8 +148,7 @@ async def test_los_niveles_de_la_obra_con_sus_cotas_y_la_altura_libre(escenario:
 
 async def test_lo_que_no_vale_se_rechaza(escenario: Escenario, control: httpx.AsyncClient) -> None:
     catalogo = await _catalogo(escenario)
-    # La cimentación es el nivel 0: PB (1) no puede serlo; la azotea es la última planta + 1.
-    assert (await _poner(control, escenario, catalogo["pb"], tipo="cimentacion")).status_code == 422
+    # Regla que cambió (D-662): la cimentación se conoce por su tipo y ya no exige un 0 en el catálogo; la azotea es la última planta + 1.
     assert (await _poner(control, escenario, catalogo["pb"], tipo="planta")).status_code == 200
     assert (await _poner(control, escenario, catalogo["pa"], tipo="planta")).status_code == 200
     assert (await _poner(control, escenario, catalogo["az"], tipo="azotea")).status_code == 200  # 3 > 2

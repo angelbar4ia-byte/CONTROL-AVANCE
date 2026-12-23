@@ -58,8 +58,12 @@ export interface NivelDePisoATecho {
   n_muros: number;
   /** Cuántos polígonos de losa tiene dibujados. */
   n_poligonos: number;
-  /** Lo que falta para que el nivel quede completo, en palabras de obra. */
+  /** Lo que falta y no tiene un campo propio en la pantalla (por ejemplo, la planta de abajo sin dar de alta), en palabras de obra. */
   faltas: string[];
+  /** El nivel necesita la partida de su losa y no la tiene (una azotea sin altura no tiene techo: no la necesita). */
+  falta_partida: boolean;
+  /** Una planta sin la altura de piso a techo de su nivel. */
+  falta_altura: boolean;
   /** Solo al cambiar la altura: los muros del nivel que siguen con la de antes. */
   muros_con_la_altura_de_antes?: NivelDePisoATechoMurosConLaAlturaDeAntes;
 }

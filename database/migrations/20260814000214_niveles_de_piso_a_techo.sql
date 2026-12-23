@@ -45,6 +45,38 @@ begin
   return new;
 end $$;
 
+-- ── El número de planta es de cada obra ───────────────────────────────────────────────────────────────────────
+-- El catálogo `nivel` lo comparten todas las obras de la organización: un número escrito ahí (la azotea = última planta + 1) cambiaba el de las demás obras. Con este número se
+-- eligen los conceptos del muro (EST-02010 en las dos primeras plantas, EST-02011 desde la tercera):
+--   · cimentación → 0 (se conoce por su tipo, el catálogo no necesita un 0);
+--   · planta → el número que el catálogo tenga puesto a mano; si no, su lugar entre las plantas de ESA obra (1, 2, 3…) por el orden del catálogo;
+--   · azotea → la planta más alta de esa obra + 1;
+--   · un nivel que la obra no usa (o sin obra: los prototipos) → `app.numero_de_nivel`, como siempre.
+create or replace function app.numero_de_planta(p_obra uuid, p_nivel uuid)
+returns integer
+language sql
+stable
+as $$
+  with plantas as (
+    select d.nivel_id, d.tipo, n.numero_de_nivel::integer as manual,
+           (row_number() over (partition by d.tipo order by n.orden, n.clave))::integer as lugar
+      from nivel_de_obra d join nivel n on n.id = d.nivel_id
+     where d.obra_id = p_obra
+  )
+  select case
+           when p_obra is null or not exists (select 1 from plantas where nivel_id = p_nivel) then app.numero_de_nivel(p_nivel)
+           else (
+             select case q.tipo
+                      when 'cimentacion' then 0
+                      when 'planta' then coalesce(q.manual, q.lugar)
+                      else coalesce((select max(coalesce(m.manual, m.lugar)) from plantas m where m.tipo = 'planta'), 0) + 1
+                    end
+               from plantas q where q.nivel_id = p_nivel
+           )
+         end
+$$;
+comment on function app.numero_de_planta(uuid, uuid) is 'El número de planta de un nivel del catálogo en una obra (cimentación 0, plantas 1, 2…, azotea = la más alta + 1). Sin obra o sin ese nivel en la obra: app.numero_de_nivel (0214).';
+
 -- Candados de «arranca en» y de la partida: misma obra, planta de orden menor, nodo del prototipo de la obra.
 create or replace function app.losa_zona_arranque_y_partida() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare
@@ -53,11 +85,11 @@ declare
   v_obra_otra uuid;
   v_orden_otra int;
 begin
-  select n.obra_id, coalesce(app.numero_de_nivel(n.nivel_id), v.orden)
+  select n.obra_id, app.numero_de_planta(n.obra_id, n.nivel_id)
     into v_obra, v_orden
     from nivel_de_obra n join nivel v on v.id = n.nivel_id where n.id = new.nivel_de_obra_id;
   if new.arranca_en_id is not null then
-    select n.obra_id, coalesce(app.numero_de_nivel(n.nivel_id), v.orden)
+    select n.obra_id, app.numero_de_planta(n.obra_id, n.nivel_id)
       into v_obra_otra, v_orden_otra
       from losa_zona z join nivel_de_obra n on n.id = z.nivel_de_obra_id join nivel v on v.id = n.nivel_id where z.id = new.arranca_en_id;
     if v_obra_otra is distinct from v_obra then
@@ -165,3 +197,32 @@ end $$;
 drop trigger if exists trg_plano_suelta_el_nivel_de_sus_muros on plano;
 create trigger trg_plano_suelta_el_nivel_de_sus_muros after update of nivel_de_obra_id on plano
   for each row when (old.nivel_de_obra_id is distinct from new.nivel_de_obra_id) execute function app.plano_suelta_el_nivel_de_sus_muros();
+
+-- ── 5 · La azotea ya no escribe su número en el catálogo ──────────────────────────────────────────────────────
+-- Antes, tomar las cotas de la versión dejaba escrito en `nivel.numero_de_nivel` el de la azotea (última planta + 1), y ese catálogo es de todas las obras. Ahora el número sale de
+-- app.numero_de_planta (por obra): se quita esa escritura. Lo demás de la función es igual que en la 0185.
+create or replace function app._obra_tomar_cotas(p_obra uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public, app, pg_temp
+as $$
+declare
+  v_n integer;
+begin
+  insert into nivel_de_obra (org_id, obra_id, nivel_id, tipo, cota_piso_m, altura_entrepiso_m, espesor_losa_m)
+  select o.org_id, o.id, n.nivel_id, n.tipo, n.cota_piso_m, n.altura_entrepiso_m, n.espesor_losa_m
+    from obra o join prototipo_version_nivel n on n.version_id = o.prototipo_version_id
+   where o.id = p_obra
+  on conflict do nothing;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+revoke all on function app._obra_tomar_cotas(uuid) from public;
+
+-- ── 6 · El uso de la losa de un nivel: elegido a mano o calculado ─────────────────────────────────────────────
+-- `uso_elegido` dice si alguien lo eligió (entonces se queda). Mientras no, el sistema lo recalcula al agregar, cambiar o quitar una planta (capítulo del presupuesto o posición).
+-- Las zonas que ya existen cuentan como elegidas: no cambian.
+alter table losa_zona add column if not exists uso_elegido boolean not null default true;
+comment on column losa_zona.uso_elegido is 'Verdadero si el uso de la losa (cimentación, entrepiso, azotea) lo eligió una persona; falso si lo calcula el sistema y se recalcula al cambiar las plantas de la obra (0214).';

@@ -211,7 +211,7 @@ class RepositorioParametricoSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select distinct v.id, v.clave, v.descripcion, v.orden, v.numero_de_nivel, app.numero_de_nivel(v.id) as numero_efectivo
+                    select distinct v.id, v.clave, v.descripcion, v.orden, v.numero_de_nivel, app.numero_de_planta(o.id, v.id) as numero_efectivo
                       from prototipo_nodo n join obra o on o.prototipo_id = n.prototipo_id join nivel v on v.id = n.nivel_id
                      where o.id = :o order by v.orden, v.clave
                     """

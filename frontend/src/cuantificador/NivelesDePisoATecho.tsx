@@ -36,6 +36,7 @@ import {
   plantasPorDarDeAlta,
   textoDeMetros,
   textoDelArranque,
+  tituloDeCotas,
   type BorradorDeAlta,
 } from './nivelesDePisoATecho';
 import type { NivelDePisoATecho, NivelesDeLaObra } from './tiposDeNiveles';
@@ -144,12 +145,14 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
   const hojas = hojasParaElNivel(niveles.hojas, nivel.planta_id);
   const candidatos = candidatosDeArranque(niveles.niveles, niveles.plantas, nivel.planta_id, id);
   const sugerida = nivel.partida_sugerida_id ? niveles.partidas.find((p) => p.id === nivel.partida_sugerida_id) : undefined;
-  const sinPartida = nivel.nodo_id === null && nivel.faltas.some((f) => f.includes('no tiene partida'));
-  const sinAltura = nivel.altura_m === null && nivel.planta_tipo === 'planta';
+  // Lo que falta llega del servidor como dato: no se reconoce por la frase.
+  const sinPartida = nivel.falta_partida;
+  const sinAltura = nivel.falta_altura;
   const inferido = arranqueInferido(nivel);
   const abajoSinAlta = nivelDeAbajoSinAlta(niveles.niveles, nivel);
-  const otrasFaltas = nivel.faltas.filter((f) => !f.includes('no tiene partida') && !f.startsWith('Falta la altura') && !f.startsWith('Di sobre qué losa'));
-  const nombreDeLaHoja = niveles.hojas.find((h) => h.id === nivel.plano_id)?.nombre ?? '';
+  const otrasFaltas = nivel.faltas;
+  const plantaDelNivel = niveles.plantas.find((p) => p.id === nivel.planta_id);
+  const tituloDelMenu = plantaDelNivel ? tituloDeCotas(plantaDelNivel.clave, plantaDelNivel.descripcion) : `Cotas de la planta ${nivel.planta_clave}`;
 
   async function guardar(cambios: Parameters<typeof cambiar.mutateAsync>[0]['data'], previo?: string | null) {
     setError(null);
@@ -186,7 +189,8 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
         onAviso(`Nivel ${nivel.numero} quitado.`);
       },
       (err: unknown) => {
-        setConfirmarBaja(mensaje(err, 'No se pudo quitar el nivel.'));
+        // «Quitar igual» solo cuando el servidor pide confirmar (409: hay muros o niveles encima); cualquier otro error no deja listo el segundo clic.
+        setConfirmarBaja((err as ErrorApi).status === 409 ? mensaje(err, 'Confirma para quitar el nivel.') : null);
         setError(mensaje(err, 'No se pudo quitar el nivel.'));
       },
     );
@@ -329,8 +333,8 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
                 </button>
               )}
               {onPlanta && (
-                <button type="button" role="menuitem" className="nivel-linea__item" aria-label={`Cotas de la planta ${nivel.planta_clave}`} onClick={() => { setMenu(false); onPlanta(nivel.planta_id); }}>
-                  Cotas de la planta {nivel.planta_clave}
+                <button type="button" role="menuitem" className="nivel-linea__item" aria-label={tituloDelMenu} onClick={() => { setMenu(false); onPlanta(nivel.planta_id); }}>
+                  {tituloDelMenu}
                 </button>
               )}
               {puedeEditar && (
@@ -357,8 +361,6 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
           </button>
         </div>
       )}
-      <span hidden data-testid="arranque-del-nivel">{textoDelArranque(nivel, niveles.niveles)}</span>
-      <span hidden>{nombreDeLaHoja}</span>
       {verMuros && <ActualizarMuros nivel={nivel} puedeEditar={puedeEditar} onCerrar={() => setVerMuros(false)} onAviso={onAviso} />}
     </div>
   );
@@ -582,16 +584,35 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
             </label>
             <select id="alta-planta" className="select" value={b.plantaId} onChange={(e) => cambiar({ plantaId: e.target.value, arrancaEnId: '' })}>
               <option value="">Elige la planta</option>
-              {niveles.plantas.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {nombreDeLaPlanta(p)}
-                </option>
-              ))}
-              {porDarDeAlta.map((c) => (
-                <option key={c.id} value={`catalogo:${c.id}`}>
-                  {nombreDeLaPlanta(c)} (se da de alta con el nivel)
-                </option>
-              ))}
+              <optgroup label="Plantas de la obra">
+                {niveles.plantas.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {nombreDeLaPlanta(p)}
+                  </option>
+                ))}
+              </optgroup>
+              {porDarDeAlta.some((c) => c.parece_planta) && (
+                <optgroup label="Del catálogo">
+                  {porDarDeAlta
+                    .filter((c) => c.parece_planta)
+                    .map((c) => (
+                      <option key={c.id} value={`catalogo:${c.id}`}>
+                        {nombreDeLaPlanta(c)} (se da de alta con el nivel)
+                      </option>
+                    ))}
+                </optgroup>
+              )}
+              {porDarDeAlta.some((c) => !c.parece_planta) && (
+                <optgroup label="Otros capítulos">
+                  {porDarDeAlta
+                    .filter((c) => !c.parece_planta)
+                    .map((c) => (
+                      <option key={c.id} value={`catalogo:${c.id}`}>
+                        {nombreDeLaPlanta(c)} (se da de alta con el nivel)
+                      </option>
+                    ))}
+                </optgroup>
+              )}
             </select>
           </div>
           <div className="field">

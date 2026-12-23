@@ -151,8 +151,25 @@ export function avisoDeMuros(numeroDeMuros: number, alturaAnterior: string | num
 }
 
 /** Cómo se llama la planta en las listas: «PB · Planta baja». */
-export function nombreDeLaPlanta(p: Pick<PlantaDeLaObra, 'clave' | 'descripcion'>): string {
-  return p.descripcion && p.descripcion !== p.clave ? `${p.clave} · ${p.descripcion}` : p.clave;
+export function nombreDeLaPlanta(p: Pick<PlantaDeLaObra, 'clave' | 'descripcion'> & { readonly clave_corta?: string }): string {
+  const corta = p.clave_corta ?? p.clave;
+  return p.descripcion && p.descripcion !== corta ? `${corta} · ${p.descripcion}` : corta;
+}
+
+/** Los códigos que deja la carga de un presupuesto (NIV-00002) no se leen: ahí va la descripción. */
+export function esCodigoDeCatalogo(clave: string): boolean {
+  return /^NIV-?\d+$/i.test(clave.trim());
+}
+
+/** «Planta baja» desde «PLANTA BAJA»: oración, como se lee en pantalla. */
+export function enOracion(texto: string): string {
+  const t = texto.trim().toLowerCase();
+  return t === '' ? t : t[0]!.toUpperCase() + t.slice(1);
+}
+
+/** El título de las cotas de una planta: «Cotas de la planta PB» o, con un código de catálogo, «Cotas de Planta baja». */
+export function tituloDeCotas(clave: string, descripcion: string): string {
+  return esCodigoDeCatalogo(clave) && descripcion.trim() !== '' ? `Cotas de ${enOracion(descripcion)}` : `Cotas de la planta ${clave}`;
 }
 
 export function nombreDeLaPartida(p: Pick<PartidaElegible, 'nombre' | 'ruta'>): string {

@@ -150,6 +150,15 @@ class GestionarZonasDeLosa:
             ],
         }
 
+    async def una_zona(self, zona_id: UUID) -> dict[str, Any]:
+        """La zona con sus losas y cotas, tal como la lista la devuelve. Un nivel sin hoja (aún sin plano) no tiene polígonos: se devuelve sin losas, en vez de buscar su plano."""
+        z = await self._zona_existente(zona_id)
+        if z["plano_id"] is not None:
+            del_plano = await self.del_plano(z["plano_id"])
+            return next(x for x in del_plano["zonas"] if x["id"] == z["id"])
+        inferior, superior = _cotas_de_la_losa(z)
+        return {**z, "faldones": [], "aviso_de_inclinacion": None, "cota_inferior_m": inferior, "cota_superior_m": superior, "losas": []}
+
     async def _zona_existente(self, zona_id: UUID) -> dict[str, Any]:
         z = await self._zonas.zona(zona_id)
         if z is None:

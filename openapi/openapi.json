@@ -26248,8 +26248,18 @@
           "404": {
             "description": "No existe o está fuera de tu alcance."
           },
-          "422": {
+          "409": {
             "description": "Otro nivel arranca sobre su losa o tiene muros: confirma para quitarlo igual."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -79434,7 +79444,17 @@
             },
             "type": "array",
             "title": "Faltas",
-            "description": "Lo que falta para que el nivel quede completo, en palabras de obra."
+            "description": "Lo que falta y no tiene un campo propio en la pantalla (por ejemplo, la planta de abajo sin dar de alta), en palabras de obra."
+          },
+          "falta_partida": {
+            "type": "boolean",
+            "title": "Falta Partida",
+            "description": "El nivel necesita la partida de su losa y no la tiene (una azotea sin altura no tiene techo: no la necesita)."
+          },
+          "falta_altura": {
+            "type": "boolean",
+            "title": "Falta Altura",
+            "description": "Una planta sin la altura de piso a techo de su nivel."
           },
           "muros_con_la_altura_de_antes": {
             "anyOf": [
@@ -79480,7 +79500,9 @@
           "ajusta_altura",
           "n_muros",
           "n_poligonos",
-          "faltas"
+          "faltas",
+          "falta_partida",
+          "falta_altura"
         ],
         "title": "NivelDePisoATecho"
       },
@@ -85414,6 +85436,11 @@
             "type": "string",
             "title": "Clave"
           },
+          "clave_corta": {
+            "type": "string",
+            "title": "Clave Corta",
+            "description": "Cómo se dice la planta en corto: la clave si ya es corta (CIM, PB); si es un código del catálogo (NIV-00002), se abrevia por su descripción."
+          },
           "descripcion": {
             "type": "string",
             "title": "Descripcion"
@@ -85455,6 +85482,7 @@
         "required": [
           "id",
           "clave",
+          "clave_corta",
           "descripcion",
           "tipo",
           "numero_de_nivel",
@@ -85473,6 +85501,10 @@
             "type": "string",
             "title": "Clave"
           },
+          "clave_corta": {
+            "type": "string",
+            "title": "Clave Corta"
+          },
           "descripcion": {
             "type": "string",
             "title": "Descripcion"
@@ -85487,14 +85519,32 @@
               }
             ],
             "title": "Numero De Nivel"
+          },
+          "tipo_sugerido": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo Sugerido",
+            "description": "El tipo con que se da de alta sin decirlo: por su nombre (CIMENT… cimentación, AZOTEA azotea) o el número 0."
+          },
+          "parece_planta": {
+            "type": "boolean",
+            "title": "Parece Planta",
+            "description": "Falso para capítulos del presupuesto que no son una planta (ACABADOS, CANCELERÍA…): «+ Nivel» los ofrece al final, en «Otros capítulos»."
           }
         },
         "type": "object",
         "required": [
           "id",
           "clave",
+          "clave_corta",
           "descripcion",
-          "numero_de_nivel"
+          "numero_de_nivel",
+          "tipo_sugerido",
+          "parece_planta"
         ],
         "title": "PlantaDelCatalogo"
       },
@@ -103898,9 +103948,17 @@
             "title": "Id"
           },
           "plano_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Plano Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id",
+            "description": "La hoja donde se dibuja la zona; `null` si el nivel aún no tiene plano (D-662)."
           },
           "nivel_de_obra_id": {
             "type": "string",
@@ -104073,7 +104131,6 @@
         "type": "object",
         "required": [
           "id",
-          "plano_id",
           "nivel_de_obra_id",
           "nombre",
           "nivel",

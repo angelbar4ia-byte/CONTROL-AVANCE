@@ -6,10 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlantaDelCatalogoNumeroDeNivel } from "./plantaDelCatalogoNumeroDeNivel";
+import type { PlantaDelCatalogoTipoSugerido } from "./plantaDelCatalogoTipoSugerido";
 
 export interface PlantaDelCatalogo {
   id: string;
   clave: string;
+  clave_corta: string;
   descripcion: string;
   numero_de_nivel: PlantaDelCatalogoNumeroDeNivel;
+  /** El tipo con que se da de alta sin decirlo: por su nombre (CIMENT… cimentación, AZOTEA azotea) o el número 0. */
+  tipo_sugerido: PlantaDelCatalogoTipoSugerido;
+  /** Falso para capítulos del presupuesto que no son una planta (ACABADOS, CANCELERÍA…): «+ Nivel» los ofrece al final, en «Otros capítulos». */
+  parece_planta: boolean;
 }

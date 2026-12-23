@@ -15,7 +15,15 @@ IZQ, DER = "POLYGON((0 -10, 20 -10, 20 0, 0 0, 0 -10))", "POLYGON((20 -10, 40 -1
 TODO = "POLYGON((0 -10, 40 -10, 40 0, 0 0, 0 -10))"
 
 
-async def _casa(escenario, presupuesto):
+async def _catalogo_real(escenario, presupuesto):
+    """El catálogo `nivel` como lo deja la carga de un presupuesto real: NIV-00001 CIMENTACIÓN … NIV-00004 AZOTEA, `orden` 1, 2, 3… y SIN número explícito."""
+    org = str(escenario.org_id)
+    await _sql("update nivel set numero_de_nivel = null where org_id = :o", o=org)
+    for n, (clave, descripcion) in {1: ("NIV-00002", "PLANTA BAJA"), 2: ("NIV-00003", "PLANTA ALTA"), 3: ("NIV-00004", "AZOTEA")}.items():
+        await _sql("update nivel set clave = :c, descripcion = :d, orden = :r where id = :i", c=clave, d=descripcion, r=n + 1, i=presupuesto["nivel"][n])
+
+
+async def _casa(escenario, presupuesto, *, real=False):
     """El acero de K-1 solo está en las losas: CIMENTACIÓN (10010 y 10011), 3.00 (10010), 4.20 (10010) y AZOTEA (10012), como en Zafiro Plus."""
     org, proto, obra = str(escenario.org_id), str(escenario.prototipo_id), str(escenario.obra_id)
     con = {r["clave"]: str(r["id"]) for r in await _sql("select id, clave from concepto where org_id = :o", o=org)}
@@ -26,7 +34,11 @@ async def _casa(escenario, presupuesto):
             await _sql("delete from prototipo_nodo where id = :i", i=str(nodo))
     ids = {}
     cim = str(uuid.uuid4())
-    await _sql("insert into nivel (id, org_id, clave, descripcion, orden, numero_de_nivel) values (:i, :o, 'CIM', 'Cimentación', 0, 0)", i=cim, o=org)
+    if real:
+        await _catalogo_real(escenario, presupuesto)
+        await _sql("insert into nivel (id, org_id, clave, descripcion, orden) values (:i, :o, 'NIV-00001', 'CIMENTACIÓN', 1)", i=cim, o=org)
+    else:
+        await _sql("insert into nivel (id, org_id, clave, descripcion, orden, numero_de_nivel) values (:i, :o, 'CIM', 'Cimentación', 0, 0)", i=cim, o=org)
     raices = {n: str((await _sql("select id from prototipo_nodo where prototipo_id = :p and tipo = 'nivel' and nivel_id = :n", p=proto, n=presupuesto["nivel"][n]))[0]["id"]) for n in (1, 2, 3)}
     raices[0] = str(uuid.uuid4())
     await _sql("insert into prototipo_nodo (id, org_id, prototipo_id, tipo, nombre, clave, nivel_id, orden) values (:i, :o, :p, 'nivel', 'CIMENTACIÓN', 'CIM', :n, 0)", i=raices[0], o=org, p=proto, n=cim)
@@ -51,9 +63,9 @@ async def _plano(c, e, nombre):
     return str((await c.post(f"{API}/obras/{e.obra_id}/planos", json={"nombre": nombre, "archivo_url": "e2e/p.pdf"})).json()["id"])
 
 
-async def _obra(c, e, presupuesto, *, techo_parejo=False, dibujar=("pb", "pa")):
+async def _obra(c, e, presupuesto, *, techo_parejo=False, dibujar=("pb", "pa"), real=False):
     """Da de alta la casa como la pondría el usuario: en main con zonas de losa; en la rama con los niveles 0 a 5."""
-    ramas, niv = await _casa(e, presupuesto)
+    ramas, niv = await _casa(e, presupuesto, real=real)
     nuevo = (await c.get(f"{API}/obras/{e.obra_id}/niveles-de-piso-a-techo")).status_code == 200
     cotas = {"cim": (0, {"tipo": "cimentacion"}), "pb": (1, {"tipo": "planta", "cota_piso_m": "0", "altura_entrepiso_m": "3.25", "espesor_losa_m": "0.25"}),
              "pa": (2, {"tipo": "planta", "cota_piso_m": "3.25", "altura_entrepiso_m": "3.12", "espesor_losa_m": "0.12"}), "az": (3, {"tipo": "azotea"})}

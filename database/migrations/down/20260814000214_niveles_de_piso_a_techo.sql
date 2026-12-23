@@ -1,4 +1,31 @@
 -- down · 0214 · Niveles por altura de piso a techo
+alter table losa_zona drop column if exists uso_elegido;
+-- La función de tomar cotas vuelve a la de la 0185 (con la escritura de la azotea en el catálogo).
+create or replace function app._obra_tomar_cotas(p_obra uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public, app, pg_temp
+as $fn$
+declare
+  v_n integer;
+begin
+  insert into nivel_de_obra (org_id, obra_id, nivel_id, tipo, cota_piso_m, altura_entrepiso_m, espesor_losa_m)
+  select o.org_id, o.id, n.nivel_id, n.tipo, n.cota_piso_m, n.altura_entrepiso_m, n.espesor_losa_m
+    from obra o join prototipo_version_nivel n on n.version_id = o.prototipo_version_id
+   where o.id = p_obra
+  on conflict do nothing;
+  get diagnostics v_n = row_count;
+  update nivel set numero_de_nivel = sub.numero
+    from (
+      select a.nivel_id, (select max(app.numero_de_nivel(p.nivel_id)) + 1 from nivel_de_obra p where p.obra_id = p_obra and p.tipo = 'planta') as numero
+        from nivel_de_obra a where a.obra_id = p_obra and a.tipo = 'azotea'
+    ) sub
+   where nivel.id = sub.nivel_id and sub.numero is not null and sub.numero <= 100 and nivel.numero_de_nivel is distinct from sub.numero;
+  return v_n;
+end;
+$fn$;
+revoke all on function app._obra_tomar_cotas(uuid) from public;
 drop trigger if exists trg_plano_suelta_el_nivel_de_sus_muros on plano;
 drop function if exists app.plano_suelta_el_nivel_de_sus_muros();
 --
@@ -92,3 +119,5 @@ alter table losa_zona drop constraint if exists losa_zona_arranca_en_id_fkey;
 alter table losa_zona drop column if exists nodo_id;
 alter table losa_zona drop column if exists arranca_en_id;
 alter table losa_zona alter column plano_id set not null;
+
+drop function if exists app.numero_de_planta(uuid, uuid);

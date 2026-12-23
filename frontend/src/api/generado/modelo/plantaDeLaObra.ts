@@ -12,6 +12,8 @@ import type { PlantaDeLaObraAlturaLibreM } from "./plantaDeLaObraAlturaLibreM";
 export interface PlantaDeLaObra {
   id: string;
   clave: string;
+  /** Cómo se dice la planta en corto: la clave si ya es corta (CIM, PB); si es un código del catálogo (NIV-00002), se abrevia por su descripción. */
+  clave_corta: string;
   descripcion: string;
   tipo: PlantaDeLaObraTipo;
   numero_de_nivel: PlantaDeLaObraNumeroDeNivel;

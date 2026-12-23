@@ -47,8 +47,14 @@ class RepositorioNivelesDePisoATecho(Protocol):
 
     async def eliminar(self, nivel_id: UUID) -> None: ...
 
+    async def zonas_con_uso(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los niveles de la obra con su uso de losa y si alguien lo eligió."""
+        ...
+
+    async def fijar_uso_calculado(self, nivel_id: str, uso: str) -> None: ...
+
     async def ramas_del_arbol(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Las ramas del árbol de la obra que pueden ser la partida de una losa: `id`, `nombre`, `tipo`, `ruta`."""
+        """Las ramas del árbol de la obra que pueden ser la partida de una losa: `id`, `nombre`, `tipo`, `ruta` y `capitulo_nivel_id` (el nivel del catálogo del capítulo raíz)."""
         ...
 
     async def muros_de_la_obra(self, obra_id: UUID, trazos: Sequence[str] | None = None) -> list[dict[str, Any]]:

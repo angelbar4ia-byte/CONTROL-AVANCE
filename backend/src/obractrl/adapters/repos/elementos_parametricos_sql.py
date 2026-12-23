@@ -444,7 +444,7 @@ class RepositorioElementosParametricosSQL:
                     """
                     select p.obra_id, t.muro_ubicacion as ubicacion, t.muro_plantilla_id, t.nivel_piso_techo_id,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
-                           n.id as nivel_id, app.numero_de_nivel(n.id) as numero_de_nivel, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
+                           n.id as nivel_id, app.numero_de_planta(p.obra_id, n.id) as numero_de_nivel, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
                            (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
                            (t.muro_etapa_id is null and x.etapa_id is not null) as etapa_inferida,
                            (t.muro_nivel_id is not null or nh.id is not null) as nivel_explicito,
@@ -480,7 +480,7 @@ class RepositorioElementosParametricosSQL:
                     """
                     select v.id as vano_id, v.trazo_id, v.alto_m, v.piezas, v.elemento_uid, t.muro_ubicacion as ubicacion,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
-                           ep.id as elemento_id, ep.clave as ref, app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
+                           ep.id as elemento_id, ep.clave as ref, app.numero_de_planta(p.obra_id, n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
                       from vano v
                       join trazo t on t.id = v.trazo_id and t.hueco_de is null and not t.propuesta
                       join plano p on p.id = t.plano_id
@@ -521,7 +521,7 @@ class RepositorioElementosParametricosSQL:
                            mp.id as plantilla_id, mp.raiz_id as plantilla_raiz_id, to_jsonb(mp)->>'clave' as plantilla_clave, mp.nombre as plantilla_nombre,
                            mp.version as plantilla_version, mp.validacion as plantilla_validacion,
                            p.id as plano_id, p.nombre as hoja, t.rotulo, t.created_at, n.descripcion as nivel_nombre,
-                           app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
+                           app.numero_de_planta(p.obra_id, n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id,
                            (t.muro_nivel_id is null and nh.id is null and x.nivel_id is not null) as nivel_inferido,
                            t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
                            exists (select 1 from muro_tramo mt where mt.trazo_id = t.id) as es_tramo

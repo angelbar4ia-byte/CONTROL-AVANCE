@@ -7,7 +7,6 @@ su alto a mano).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -17,18 +16,24 @@ from obractrl.application.casos_uso.aplicar_zona_al_muro import AplicarZonaAlMur
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
 from obractrl.application.casos_uso.niveles_de_obra import GestionarNivelesDeObra
 from obractrl.application.casos_uso.parametrico import NivelNoEncontrado
+from obractrl.application.casos_uso.usos_de_losa import RecalculadorDeUsosDeLosa
 from obractrl.application.puertos.niveles_de_piso_a_techo import (
     RepositorioNivelesDePisoATecho,
 )
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.cuantificacion.conversion import altura_de_tramo
 from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
+    ConfirmacionDeNivelRequerida,
     ErrorDeNivelDePisoATecho,
     NivelDePisoATecho,
+    clave_corta_de_planta,
     exigir_altura_del_nivel,
     nivel_de_cada_muro,
+    parece_planta,
     sugerir_partida,
+    tipo_de_planta_por_su_nombre,
 )
+from obractrl.domain.cuantificacion.zonas_de_losa import uso_de_losa_del_nivel
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = ["GestionarNivelesDePisoATecho", "NivelDePisoATechoNoEncontrado"]
@@ -52,16 +57,6 @@ def _dec(valor: Any, que: str, minimo: Decimal, maximo: Decimal) -> Decimal | No
     return d.quantize(_MILIMETRO)
 
 
-def _uso_de_losa(planta: dict[str, Any], otras: Sequence[dict[str, Any]]) -> str:
-    """La losa de un nivel nace como cimentación, azotea o entrepiso. La de la última planta (la que no tiene otra planta encima, solo la azotea o nada) es la de azotea: otro
-    concreto y otra partida (LOSA AZOTEA). Solo al dar de alta: lo ya guardado no cambia."""
-    if planta["tipo"] in ("cimentacion", "azotea"):
-        return str(planta["tipo"])
-    orden = planta.get("orden")
-    encima = [p for p in otras if p["tipo"] == "planta" and orden is not None and p.get("orden") is not None and p["orden"] > orden]
-    return "entrepiso" if encima else "azotea"
-
-
 class GestionarNivelesDePisoATecho:
     def __init__(
         self,
@@ -71,8 +66,10 @@ class GestionarNivelesDePisoATecho:
         aplicar: AplicarZonaAlMuro | None = None,
         tomas: Any | None = None,
         niveles_de_obra: GestionarNivelesDeObra | None = None,
+        usos: RecalculadorDeUsosDeLosa | None = None,
     ) -> None:
         self._niveles = niveles
+        self._usos = usos or RecalculadorDeUsosDeLosa(niveles)
         self._niveles_de_obra = niveles_de_obra
         self._uow = uow
         self._aplicar = aplicar
@@ -146,6 +143,8 @@ class GestionarNivelesDePisoATecho:
                 "n_muros": conteo.get(n.id, 0) if n.id else 0,
                 "n_poligonos": poligonos.get(n.id, 0) if n.id else 0,
                 "faltas": list(n.faltas),
+                "falta_partida": n.falta_partida,
+                "falta_altura": n.falta_altura,
             }
 
         return {
@@ -153,14 +152,22 @@ class GestionarNivelesDePisoATecho:
             "niveles": [salida(n) for n in niveles],
             "plantas": [
                 {
-                    "id": p["id"], "clave": p["clave"], "descripcion": p["descripcion"], "tipo": p["tipo"], "numero_de_nivel": p["numero_de_nivel"],
+                    "id": p["id"], "clave": p["clave"], "clave_corta": clave_corta_de_planta(p["clave"], p["descripcion"]), "descripcion": p["descripcion"], "tipo": p["tipo"],
+                    "numero_de_nivel": p["numero_de_nivel"],
                     "altura_libre_m": (
                         p["altura_entrepiso_m"] - p["espesor_losa_m"] if p["altura_entrepiso_m"] is not None and p["espesor_losa_m"] is not None else None
                     ),
                 }
                 for p in plantas
             ],
-            "catalogo": [dict(c) for c in await self._niveles.catalogo_de_plantas()],
+            "catalogo": [
+                {
+                    **dict(c), "clave_corta": clave_corta_de_planta(c["clave"], c["descripcion"]),
+                    "tipo_sugerido": tipo_de_planta_por_su_nombre(c["clave"], c["descripcion"], c["numero_de_nivel"]),
+                    "parece_planta": parece_planta(c["clave"], c["descripcion"], c["numero_de_nivel"]),
+                }
+                for c in await self._niveles.catalogo_de_plantas()
+            ],
             "hojas": [{"id": h["id"], "nombre": h["nombre"], "nivel_de_obra_id": h["nivel_de_obra_id"]} for h in hojas],
             "partidas": [{"id": r["id"], "nombre": r["nombre"], "ruta": r["ruta"]} for r in ramas],
         }
@@ -207,7 +214,7 @@ class GestionarNivelesDePisoATecho:
         nombre = (campos.get("nombre") or "").strip() or (
             str(planta["descripcion"]) if not existentes else f"{planta['descripcion']} {len(existentes) + 1}"
         )
-        datos = await self._datos(obra_id, planta, campos, altura, nombre, otras_plantas=[p for p in plantas.values() if str(p["id"]) != str(planta_id)])
+        datos = await self._datos(obra_id, planta, campos, altura, nombre)
         async with self._uow:
             if alta_de_planta is not None:
                 # La planta y el nivel, en la misma transacción: si algo falla, no queda ninguna de las dos.
@@ -219,6 +226,7 @@ class GestionarNivelesDePisoATecho:
             if datos["plano_id"]:
                 await self._dar_hoja(obra_id, UUID(str(datos["plano_id"])), planta_id)
             nuevo = await self._niveles.crear(planta_id=planta_id, datos=datos, autor_id=autor_id)
+            await self._usos.recalcular(obra_id)
             await self._resincronizar(obra_id)
             await self._uow.commit()
         return await self._uno(nuevo)
@@ -228,8 +236,7 @@ class GestionarNivelesDePisoATecho:
         fila = next((c for c in await self._niveles.catalogo_de_plantas() if str(c["id"]) == str(catalogo_id)), None)
         if fila is None:
             raise NivelDePisoATechoNoEncontrado("La planta del catálogo no existe.")
-        nombre = f"{fila['clave']} {fila['descripcion']}".lower()
-        por_defecto = "cimentacion" if fila["numero_de_nivel"] == 0 else "azotea" if "azotea" in nombre else "planta"
+        por_defecto = tipo_de_planta_por_su_nombre(fila["clave"], fila["descripcion"], fila["numero_de_nivel"])
         return {**fila, "tipo": tipo or por_defecto}
 
     async def _dar_hoja(self, obra_id: UUID, plano_id: UUID, planta_id: UUID) -> None:
@@ -241,9 +248,7 @@ class GestionarNivelesDePisoATecho:
         elif str(hoja["nivel_de_obra_id"]) != str(planta_id):
             raise ErrorDeNivelDePisoATecho("La hoja es de otra planta: elige una hoja de esta planta o una sin planta.")
 
-    async def _datos(
-        self, obra_id: UUID, planta: dict[str, Any], campos: dict[str, Any], altura: Decimal | None, nombre: str, *, otras_plantas: Sequence[dict[str, Any]] = ()
-    ) -> dict[str, Any]:
+    async def _datos(self, obra_id: UUID, planta: dict[str, Any], campos: dict[str, Any], altura: Decimal | None, nombre: str) -> dict[str, Any]:
         arranca = campos.get("arranca_en_id")
         if arranca is not None and await self._niveles.obra_del_nivel(UUID(str(arranca))) != obra_id:
             raise ErrorDeNivelDePisoATecho("El nivel donde arranca tiene que ser de esta obra.")
@@ -256,7 +261,9 @@ class GestionarNivelesDePisoATecho:
             "altura_libre_m": altura if altura is not None else _dec(campos.get("altura_libre_m"), "La altura de piso a techo", Decimal(0), Decimal(30)),
             "espesor_m": _dec(campos.get("espesor_m"), "El espesor de la losa", Decimal(0), Decimal(3)),
             "cota_piso_m": campos.get("cota_piso_m"),
-            "uso_de_losa": campos.get("uso_de_losa") or _uso_de_losa(planta, otras_plantas),
+            # Lo que eligió la persona se queda; si no, nace con el uso de su planta y se recalcula (`RecalculadorDeUsosDeLosa`) al cambiar las plantas de la obra.
+            "uso_de_losa": campos.get("uso_de_losa") or uso_de_losa_del_nivel(planta["tipo"]),
+            "uso_elegido": bool(campos.get("uso_de_losa")),
             "arranca_en_id": arranca,
             "nodo_id": nodo,
         }
@@ -315,9 +322,10 @@ class GestionarNivelesDePisoATecho:
                 partes.append("el nivel " + ", ".join(str(d.numero) for d in dependientes) + " arranca sobre su losa")
             if n_muros:
                 partes.append("1 muro está en él" if n_muros == 1 else f"{n_muros} muros están en él")
-            raise ErrorDeNivelDePisoATecho(f"No se quitó el nivel {nivel.numero}: {' y '.join(partes)}. Confirma para quitarlo igual.")
+            raise ConfirmacionDeNivelRequerida(f"No se quitó el nivel {nivel.numero}: {' y '.join(partes)}. Confirma para quitarlo igual.")
         async with self._uow:
             await self._niveles.eliminar(nivel_id)
+            await self._usos.recalcular(obra_id)
             await self._resincronizar(obra_id)
             await self._uow.commit()
 

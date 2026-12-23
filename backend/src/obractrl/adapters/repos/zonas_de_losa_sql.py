@@ -205,7 +205,7 @@ class RepositorioZonasDeLosaSQL:
                 await self._sesion.execute(
                     text(
                         "update losa_zona set nombre = :nombre, cota_piso_m = :cota, altura_libre_m = :altura, "
-                        "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa), sin_losa = :sin_losa, inclinacion = cast(:inclinacion as jsonb) where id = :z"
+                        "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa), uso_elegido = (uso_elegido or cast(:uso as text) is not null), sin_losa = :sin_losa, inclinacion = cast(:inclinacion as jsonb) where id = :z"
                     ),
                     self._valores(datos) | {"z": str(zona_id)},
                 )

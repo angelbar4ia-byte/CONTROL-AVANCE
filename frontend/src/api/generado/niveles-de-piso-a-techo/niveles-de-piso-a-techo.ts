@@ -777,7 +777,7 @@ export const quitarNivelApiV1NivelesDePisoATechoNivelIdDelete = (
 };
 
 export const getQuitarNivelApiV1NivelesDePisoATechoNivelIdDeleteMutationOptions =
-  <TError = void, TContext = unknown>(options?: {
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
     mutation?: UseMutationOptions<
       Awaited<
         ReturnType<typeof quitarNivelApiV1NivelesDePisoATechoNivelIdDelete>
@@ -837,13 +837,13 @@ export type QuitarNivelApiV1NivelesDePisoATechoNivelIdDeleteMutationResult =
   >;
 
 export type QuitarNivelApiV1NivelesDePisoATechoNivelIdDeleteMutationError =
-  void;
+  void | HTTPValidationError;
 
 /**
  * @summary Quitar un nivel; avisa si otro arranca sobre su losa o si tiene muros (solo Control de obra)
  */
 export const useQuitarNivelApiV1NivelesDePisoATechoNivelIdDelete = <
-  TError = void,
+  TError = void | HTTPValidationError,
   TContext = unknown,
 >(
   options?: {

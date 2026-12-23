@@ -118,7 +118,7 @@ async def test_numeracion_etiquetas_piso_y_arranque(control: httpx.AsyncClient, 
     assert por_nombre["Entrepiso 4.20"]["etiqueta"].endswith("+4.20") and por_nombre["Entrepiso 4.20"]["etiqueta"].startswith("2 ")
     # Con dos niveles abajo y sin decir sobre cuál arranca, no se adivina.
     assert por_nombre["Azotea sobre 3.00"]["arranque_pendiente"] is True and por_nombre["Azotea sobre 3.00"]["arranca_en"] == []
-    assert any("arranca" in f for f in por_nombre["Azotea sobre 3.00"]["faltas"])
+    assert por_nombre["Azotea sobre 3.00"]["arranque_pendiente"]
     r = await control.put(f"{API}/niveles-de-piso-a-techo/{n3['id']}", json={"arranca_en_id": n2["id"]})
     assert r.status_code == 200, r.text
     n3b = r.json()
@@ -265,7 +265,7 @@ async def test_cambiar_la_altura_avisa_y_actualiza_los_muros_sin_tocar_los_de_al
 async def test_quitar_un_nivel_avisa_si_otro_arranca_sobre_su_losa(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
     z = await _zafiro(control, escenario, presupuesto)
     r = await control.delete(f"{API}/niveles-de-piso-a-techo/{z['n'][1]['id']}")
-    assert r.status_code == 422 and "arranca" in r.text
+    assert r.status_code == 409 and "arranca" in r.text
     assert (await control.delete(f"{API}/niveles-de-piso-a-techo/{z['n'][1]['id']}", params={"confirmar": "true"})).status_code == 204
     assert "Entrepiso 3.00" not in await _niveles(control, escenario)
 

@@ -115,7 +115,7 @@ class FaldonDeZona(BaseModel):
 
 class ZonaDeLosa(BaseModel):
     id: UUID
-    plano_id: UUID
+    plano_id: UUID | None = Field(default=None, description="La hoja donde se dibuja la zona; `null` si el nivel aún no tiene plano (D-662).")
     nivel_de_obra_id: UUID = Field(description="El nivel de obra del que la zona es subdivisión.")
     nombre: str
     nivel: str | None = Field(description="El nombre del nivel (del catálogo) del que cuelga la zona.")
@@ -398,5 +398,4 @@ async def aplicar_zona_al_muro(trazo_id: UUID, ctx: ContextoActual, caso_uso: Ap
 
 async def _con_losas(caso_uso: Any, z: dict[str, Any]) -> ZonaDeLosa:
     """La zona recién guardada con sus losas y cotas, tal como la lista la devuelve."""
-    del_plano = await caso_uso.del_plano(z["plano_id"])
-    return next(ZonaDeLosa.model_validate(x) for x in del_plano["zonas"] if x["id"] == z["id"])
+    return ZonaDeLosa.model_validate(await caso_uso.una_zona(z["id"]))

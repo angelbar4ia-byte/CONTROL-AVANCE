@@ -83,11 +83,10 @@ def test_las_cotas_son_opcionales() -> None:
     }
 
 
-def test_la_cimentacion_es_el_nivel_cero() -> None:
-    validar_nivel_de_obra(tipo="cimentacion", numero_de_nivel=0, cota_piso_m="-1.2")
-    for numero in (1, None):
-        with pytest.raises(ErrorDeNivelDeObra, match="nivel 0"):
-            validar_nivel_de_obra(tipo="cimentacion", numero_de_nivel=numero)
+def test_la_cimentacion_se_conoce_por_su_tipo() -> None:
+    """Regla que cambió (D-662): la cimentación es la planta 0 por su tipo; el catálogo ya no tiene que traer un 0 (con el catálogo de un presupuesto cargado no lo trae)."""
+    for numero in (0, 1, None):
+        assert validar_nivel_de_obra(tipo="cimentacion", numero_de_nivel=numero, cota_piso_m="-1.2")["tipo"] == "cimentacion"
 
 
 @pytest.mark.parametrize("numero", [0, 100, -1])

@@ -37,7 +37,7 @@ async def niveles_de_la_obra(sesion: AsyncSession, obra_id: UUID) -> list[NivelD
         await sesion.execute(
             text(
                 """
-                select d.id, n.clave, n.descripcion, d.tipo, coalesce(app.numero_de_nivel(n.id), n.orden) as orden,
+                select d.id, n.clave, n.descripcion, d.tipo, app.numero_de_planta(d.obra_id, n.id) as orden,
                        d.cota_piso_m, d.altura_entrepiso_m, d.espesor_losa_m,
                        (select p.id from plano p where p.nivel_de_obra_id = d.id order by p.created_at, p.id limit 1) as plano_id
                   from nivel_de_obra d join nivel n on n.id = d.nivel_id
@@ -126,8 +126,8 @@ class RepositorioNivelesDePisoATechoSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select d.id, d.nivel_id, n.clave, n.descripcion, d.tipo, d.cota_piso_m, d.altura_entrepiso_m, d.espesor_losa_m, app.numero_de_nivel(n.id) as numero_de_nivel,
-                       coalesce(app.numero_de_nivel(n.id), n.orden) as orden
+                    select d.id, d.nivel_id, n.clave, n.descripcion, d.tipo, d.cota_piso_m, d.altura_entrepiso_m, d.espesor_losa_m, app.numero_de_planta(d.obra_id, n.id) as numero_de_nivel,
+                       app.numero_de_planta(d.obra_id, n.id) as orden
                       from nivel_de_obra d join nivel n on n.id = d.nivel_id where d.obra_id = :o
                     """
                 ),
@@ -182,12 +182,12 @@ class RepositorioNivelesDePisoATechoSQL:
                             await self._sesion.execute(
                                 text(
                                     """
-                                    insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m, cota_piso_m, uso_de_losa, arranca_en_id, nodo_id, autor_id)
-                                    values (app.current_org_id(), cast(:plano as uuid), :planta, :nombre, :altura, :espesor, :piso, :uso, cast(:arranca as uuid), cast(:nodo as uuid), :autor)
+                                    insert into losa_zona (org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m, cota_piso_m, uso_de_losa, uso_elegido, arranca_en_id, nodo_id, autor_id)
+                                    values (app.current_org_id(), cast(:plano as uuid), :planta, :nombre, :altura, :espesor, :piso, :uso, :elegido, cast(:arranca as uuid), cast(:nodo as uuid), :autor)
                                     returning id
                                     """
                                 ),
-                                self._valores(datos) | {"planta": str(planta_id), "autor": str(autor_id)},
+                                self._valores(datos) | {"planta": str(planta_id), "autor": str(autor_id), "elegido": bool(datos.get("uso_elegido", False))},
                             )
                         ).scalar_one()
                     )
@@ -198,7 +198,7 @@ class RepositorioNivelesDePisoATechoSQL:
     _COLUMNAS: ClassVar[dict[str, str]] = {
         "nombre": "nombre = :nombre", "altura_libre_m": "altura_libre_m = :altura", "espesor_m": "espesor_m = :espesor", "cota_piso_m": "cota_piso_m = :piso",
         "plano_id": "plano_id = cast(:plano as uuid)", "arranca_en_id": "arranca_en_id = cast(:arranca as uuid)", "nodo_id": "nodo_id = cast(:nodo as uuid)",
-        "uso_de_losa": "uso_de_losa = :uso",
+        "uso_de_losa": "uso_de_losa = :uso, uso_elegido = true",
     }
 
     async def actualizar(self, nivel_id: UUID, datos: dict[str, Any], nombre: str) -> None:
@@ -239,6 +239,27 @@ class RepositorioNivelesDePisoATechoSQL:
         await self._sesion.execute(text("update trazo set losa_espesor_m = null where losa_zona_id = :z"), {"z": str(nivel_id)})
         await self._sesion.execute(text("delete from losa_zona where id = :z"), {"z": str(nivel_id)})
 
+    async def zonas_con_uso(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los niveles de la obra con su uso de losa y si alguien lo eligió: `id`, `planta_id`, `uso_de_losa`, `uso_elegido`, `planta_tipo`, `planta_nivel_id`, `numero_de_planta`."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select z.id, z.nivel_de_obra_id as planta_id, z.uso_de_losa, z.uso_elegido, d.tipo as planta_tipo, d.nivel_id as planta_nivel_id,
+                           app.numero_de_planta(d.obra_id, d.nivel_id) as numero_de_planta
+                      from losa_zona z join nivel_de_obra d on d.id = z.nivel_de_obra_id
+                     where d.obra_id = :o and not z.sin_losa
+                    """
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
+
+    async def fijar_uso_calculado(self, nivel_id: str, uso: str) -> None:
+        """Guarda el uso calculado de un nivel que nadie eligió (sigue sin estar elegido)."""
+        await self._sesion.execute(text("update losa_zona set uso_de_losa = :u where id = :z and not uso_elegido"), {"u": uso, "z": str(nivel_id)})
+
     async def ramas_del_arbol(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Las ramas del árbol de la obra que pueden ser la partida de una losa (agrupadores, etapas y niveles del árbol; no los conceptos), con el camino hasta ellas."""
         filas = (
@@ -246,14 +267,14 @@ class RepositorioNivelesDePisoATechoSQL:
                 text(
                     """
                     with recursive nodos as (
-                      select n.id, n.parent_id, n.tipo::text as tipo, n.nombre, n.orden
+                      select n.id, n.parent_id, n.tipo::text as tipo, n.nombre, n.orden, n.nivel_id
                         from prototipo_nodo n join obra o on o.prototipo_id = n.prototipo_id where o.id = :o
                     ), camino as (
-                      select id, parent_id, tipo, nombre, orden, nombre::text as ruta from nodos where parent_id is null
+                      select id, parent_id, tipo, nombre, orden, nombre::text as ruta, nivel_id as capitulo_nivel_id from nodos where parent_id is null
                       union all
-                      select h.id, h.parent_id, h.tipo, h.nombre, h.orden, c.ruta || ' › ' || h.nombre from nodos h join camino c on c.id = h.parent_id
+                      select h.id, h.parent_id, h.tipo, h.nombre, h.orden, c.ruta || ' › ' || h.nombre, c.capitulo_nivel_id from nodos h join camino c on c.id = h.parent_id
                     )
-                    select id, nombre, tipo, ruta from camino where tipo <> 'concepto' order by ruta
+                    select id, nombre, tipo, ruta, capitulo_nivel_id from camino where tipo <> 'concepto' order by ruta
                     """
                 ),
                 {"o": str(obra_id)},

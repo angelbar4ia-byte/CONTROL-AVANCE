@@ -4,11 +4,12 @@ hoja que cambia de planta, muro que pasa de nivel, alta de planta y nivel en un 
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import httpx
 
-from tests.integracion.casa_de_niveles import API, DER, IZQ, _obra, _plano, mide
+from tests.integracion.casa_de_niveles import API, DER, IZQ, _casa, _obra, _plano, mide
 from tests.integracion.casa_de_niveles import _muro as muro
 from tests.integracion.conftest import Escenario
 from tests.integracion.test_primer_artefacto_muro_endtoend import (  # noqa: F401
@@ -100,11 +101,11 @@ async def test_azotea_sin_altura_no_pide_partida_ni_sugiere_losa(control: httpx.
     await _obra(control, escenario, presupuesto, dibujar=())
     az = next(n for n in await _niveles(control, escenario) if n["numero"] == 5)
     assert az["altura_m"] is None and az["partida_sugerida_id"] is None
-    assert not any("partida" in f for f in az["faltas"])
+    assert az["falta_partida"] is False and not az["faltas"]
     # Con altura (un cuarto de azotea) sí lleva losa y partida.
     r = await control.put(f"{API}/niveles-de-piso-a-techo/{az['id']}", json={"altura_libre_m": "2.40"})
     assert r.status_code == 200, r.text
-    assert any("no tiene partida" in f for f in r.json()["faltas"]) and r.json()["partida_sugerida_id"] is not None
+    assert r.json()["falta_partida"] is True and r.json()["partida_sugerida_id"] is not None
 
 
 async def test_losas_a_paño_dan_siempre_el_nivel_mas_alto(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
@@ -179,7 +180,7 @@ async def test_alta_de_planta_y_nivel_en_un_paso(control: httpx.AsyncClient, esc
     )
     assert r.status_code == 201, r.text
     nivel = r.json()
-    assert nivel["planta_clave"] == pb["clave"] and nivel["planta_tipo"] == "planta" and nivel["numero"] == 1 and nivel["plano_id"] == hoja
+    assert nivel["planta_clave"] == pb["clave_corta"] and nivel["planta_tipo"] == "planta" and nivel["numero"] == 1 and nivel["plano_id"] == hoja
     # La hoja quedó en la planta recién creada.
     assert str((await _sql("select nivel_de_obra_id from plano where id = :i", i=hoja))[0]["nivel_de_obra_id"]) == nivel["planta_id"]
     # Con la planta ya en la obra, se toma esa (no se duplica).
@@ -222,3 +223,124 @@ async def test_pretil_en_azotea_y_muro_del_nivel_2(control: httpx.AsyncClient, e
     r2 = await mide(control, escenario, [t2])
     assert r2["conceptos"]["EST-10011"][1] == ["LOSA CIMENTACIÓN"] and r2["altos"] == [4.2], r2
     assert DER
+
+
+# ── Con el catálogo como lo deja la carga de un presupuesto (NIV-00001 CIMENTACIÓN, NIV-00002 PLANTA BAJA…, `orden` 1, 2, 3… y sin número) ──
+
+
+async def test_catalogo_real_de_0_a_5_con_pestanas_en_corto(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """Antes la cimentación no se podía dar de alta (pedía un 0 en el catálogo) y la pestaña decía «1 NIV-00002 +3.00»; ahora dice «1 PB +3.00»."""
+    await _obra(control, escenario, presupuesto, real=True, dibujar=())
+    niveles = sorted(await _niveles(control, escenario), key=lambda n: n["numero"])
+    assert [n["etiqueta"] for n in niveles] == ["0 CIM +0.00", "1 PB +3.00", "2 PB +4.20", "3 PA +3.00", "4 PA +3.00", "5 AZ"]
+    assert [n["planta_tipo"] for n in niveles] == ["cimentacion", "planta", "planta", "planta", "planta", "azotea"]
+
+
+async def test_el_numero_de_planta_es_de_cada_obra(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """PB = 1, PA = 2 y azotea = 3 con ese catálogo (antes PB era 2, PA 3 y la cimentación 422); y una segunda obra de un piso no cambia nada de la primera."""
+    o = await _obra(control, escenario, presupuesto, real=True, dibujar=())
+    plantas = (await control.get(f"{API}/obras/{escenario.obra_id}/niveles")).json()["niveles"]
+    assert {p["tipo"]: p["numero_de_nivel"] for p in plantas if p["tipo"] != "planta"} == {"cimentacion": 0, "azotea": 3}
+    assert sorted(p["numero_de_nivel"] for p in plantas if p["tipo"] == "planta") == [1, 2]
+    antes = {p["clave"]: p["numero_de_nivel"] for p in plantas}
+    # Una segunda obra, de un piso: PB y azotea (la azotea del catálogo es la misma fila).
+    cols = [f["column_name"] for f in await _sql("select column_name from information_schema.columns where table_schema='public' and table_name='obra' and column_name not in ('id','clave') and is_generated='NEVER'")]
+    otra = str(uuid.uuid4())
+    await _sql(f"insert into obra (id, clave, {', '.join(cols)}) select cast(:n as uuid), :k, {', '.join(cols)} from obra where id = cast(:o as uuid)", n=otra, k="OTRA-" + otra[:6], o=str(escenario.obra_id))
+    for n, tipo in ((1, "planta"), (3, "azotea")):
+        assert (await control.put(f"{API}/obras/{otra}/niveles/{presupuesto['nivel'][n]}", json={"tipo": tipo})).status_code == 200
+    de_otra = {p["tipo"]: p["numero_de_nivel"] for p in (await control.get(f"{API}/obras/{otra}/niveles")).json()["niveles"]}
+    assert de_otra == {"planta": 1, "azotea": 2}
+    assert {p["clave"]: p["numero_de_nivel"] for p in (await control.get(f"{API}/obras/{escenario.obra_id}/niveles")).json()["niveles"]} == antes
+    assert o["n"][5]
+
+
+async def test_el_concepto_sale_del_numero_de_planta_de_la_obra(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """Con ese catálogo un muro de PA es la planta 2 (EST-02010) y uno de la azotea la 3 (EST-02011); antes los muros de PA salían como «3er nivel»."""
+    o = await _obra(control, escenario, presupuesto, real=True, dibujar=())
+    assert (await control.post(f"{API}/semilla-de-confinado")).status_code == 200
+    plantilla = await _plantilla_confinada(control, nombre="Confinado")
+    en_pa = await muro(control, o, "pa", (5, 0), (15, 0), plantilla, red=False, nivel=3)
+    r = await mide(control, escenario, [en_pa], borrar=True)
+    assert "EST-02010" in r["conceptos"] and "EST-02011" not in r["conceptos"], r
+    en_az = await muro(control, o, "az", (5, 0), (15, 0), plantilla, red=False, nivel=5)
+    r = await mide(control, escenario, [en_az], borrar=True)
+    assert "EST-02011" in r["conceptos"] and "EST-02010" not in r["conceptos"], r
+
+
+async def test_el_uso_de_la_losa_no_depende_del_orden_de_alta(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """Antes, con PB dada de alta antes que PA, sus niveles nacían con losa de azotea y se quedaban así. Ahora salen del capítulo del presupuesto: PB trae losas de entrepiso y PA, de azotea."""
+    ramas, niv = await _casa(escenario, presupuesto, real=True)
+    await _sql("delete from nivel_de_obra where obra_id = :o", o=str(escenario.obra_id))
+
+    async def mas(nivel: str, nombre: str, **x: Any) -> dict[str, Any]:
+        r = await control.post(f"{API}/obras/{escenario.obra_id}/niveles-de-piso-a-techo", json={"nivel_catalogo_id": niv[nivel], "nombre": nombre, **x})
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    pb1 = await mas(1, "Losa 3.00", altura_libre_m="3.00", espesor_m="0.25")
+    assert pb1["uso_de_losa"] == "entrepiso"  # sola es la última planta (por posición sería azotea), pero su capítulo trae losas de entrepiso
+    pa = await mas(2, "PA sobre 1", altura_libre_m="3.00", espesor_m="0.12")
+    assert pa["uso_de_losa"] == "azotea"
+    assert (await _uso(pb1["id"])) == "entrepiso"
+    assert (await _niveles_por_id(control, escenario))[pa["id"]]["partida_sugerida_id"] == ramas["LOSA AZOTEA"]
+    await mas(3, "Azotea")
+    assert (await _uso(pb1["id"]), await _uso(pa["id"])) == ("entrepiso", "azotea")
+
+
+async def test_el_uso_por_posicion_se_recalcula_y_lo_elegido_se_queda(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """Sin losas en el capítulo, manda la posición: la última planta es azotea y deja de serlo al agregar otra encima. Lo que eligió una persona no se mueve."""
+    await _casa(escenario, presupuesto, real=True)
+    org = str(escenario.org_id)
+    await _sql("delete from nivel_de_obra where obra_id = :o", o=str(escenario.obra_id))
+    # Dos plantas del catálogo sin capítulo en el presupuesto.
+    uno, dos = str(uuid.uuid4()), str(uuid.uuid4())
+    for ident, clave, d, orden in ((uno, "NIV-00020", "PLANTA UNO", 20), (dos, "NIV-00021", "PLANTA DOS", 21)):
+        await _sql("insert into nivel (id, org_id, clave, descripcion, orden) values (:i, :o, :c, :d, :r)", i=ident, o=org, c=clave, d=d, r=orden)
+    a = (await control.post(f"{API}/obras/{escenario.obra_id}/niveles-de-piso-a-techo", json={"nivel_catalogo_id": uno, "nombre": "A", "altura_libre_m": "3.00"})).json()
+    assert await _uso(a["id"]) == "azotea"
+    elegido = (await control.post(f"{API}/obras/{escenario.obra_id}/niveles-de-piso-a-techo", json={"nivel_catalogo_id": uno, "nombre": "B", "altura_libre_m": "3.00"})).json()
+    # La persona elige el uso en el selector de la matriz de la zona (PUT de la zona): desde ahí se queda.
+    r = await control.put(f"{API}/zonas-de-losa/{elegido['id']}", json={"nombre": "B", "altura_libre_m": "3.00", "espesor_m": "0.12", "uso_de_losa": "azotea"})
+    assert r.status_code == 200, r.text
+    b = (await control.post(f"{API}/obras/{escenario.obra_id}/niveles-de-piso-a-techo", json={"nivel_catalogo_id": dos, "nombre": "C", "altura_libre_m": "3.00"})).json()
+    assert (await _uso(a["id"]), await _uso(b["id"])) == ("entrepiso", "azotea")
+    assert await _uso(elegido["id"]) == "azotea"  # lo eligió una persona: no cambia al agregar una planta encima
+    # Quitar la planta de arriba devuelve la posición: A vuelve a ser la última.
+    assert (await control.delete(f"{API}/niveles-de-piso-a-techo/{b['id']}")).status_code == 204
+    assert await _uso(a["id"]) == "azotea"
+
+
+async def test_mas_nivel_con_el_catalogo_real(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """El tipo sale del nombre (CIMENT… cimentación, AZOTEA azotea); la cimentación no pide altura; el catálogo dice cuáles parecen planta y cómo se dicen en corto."""
+    await _casa(escenario, presupuesto, real=True)
+    await _sql("delete from nivel_de_obra where obra_id = :o", o=str(escenario.obra_id))
+    org = str(escenario.org_id)
+    await _sql("insert into nivel (id, org_id, clave, descripcion, orden) values (:i, :o, 'NIV-00005', 'ACABADOS', 5)", i=str(uuid.uuid4()), o=org)
+    catalogo = {c["descripcion"]: c for c in (await control.get(f"{API}/obras/{escenario.obra_id}/niveles-de-piso-a-techo")).json()["catalogo"]}
+    assert {d: (c["clave_corta"], c["tipo_sugerido"], c["parece_planta"]) for d, c in catalogo.items() if d in ("CIMENTACIÓN", "PLANTA BAJA", "PLANTA ALTA", "AZOTEA", "ACABADOS")} == {
+        "CIMENTACIÓN": ("CIM", "cimentacion", True), "PLANTA BAJA": ("PB", "planta", True), "PLANTA ALTA": ("PA", "planta", True), "AZOTEA": ("AZ", "azotea", True),
+        "ACABADOS": ("A", "planta", False),
+    }
+    r = await control.post(f"{API}/obras/{escenario.obra_id}/niveles-de-piso-a-techo", json={"nivel_catalogo_id": catalogo["CIMENTACIÓN"]["id"], "nombre": "Losa de cimentación"})
+    assert r.status_code == 201, r.text
+    assert (r.json()["planta_tipo"], r.json()["numero"], r.json()["etiqueta"]) == ("cimentacion", 0, "0 CIM +0.00")
+
+
+async def test_quitar_pide_confirmar_con_409(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """La pantalla ofrece «Quitar igual» solo con el 409 del servidor; el aviso dice «1 muro está en él» en singular."""
+    o = await _obra(control, escenario, presupuesto, dibujar=())
+    assert (await control.post(f"{API}/semilla-de-confinado")).status_code == 200
+    plantilla = await _plantilla_confinada(control, nombre="Confinado")
+    await muro(control, o, "pb", (5, -5), (15, -5), plantilla, red=False, nivel=2)
+    r = await control.delete(f"{API}/niveles-de-piso-a-techo/{o['n'][2]}")
+    assert r.status_code == 409 and "1 muro está en él" in r.text, r.text
+    assert (await control.delete(f"{API}/niveles-de-piso-a-techo/{o['n'][2]}", params={"confirmar": "true"})).status_code == 204
+
+
+async def _uso(nivel_id: str) -> str:
+    return str((await _sql("select uso_de_losa from losa_zona where id = :i", i=nivel_id))[0]["uso_de_losa"])
+
+
+async def _niveles_por_id(c: httpx.AsyncClient, e: Escenario) -> dict[str, dict[str, Any]]:
+    return {str(n["id"]): n for n in await _niveles(c, e)}

@@ -562,6 +562,7 @@ from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
 from obractrl.application.casos_uso.tomas_de_losas import TomasDeLosas
 from obractrl.application.casos_uso.tomas_de_rellenos import TomasDeRellenos
+from obractrl.application.casos_uso.usos_de_losa import RecalculadorDeUsosDeLosa
 from obractrl.application.casos_uso.valuacion_de_partes import (
     ConsultarValuacion,
     RedisenarParte,
@@ -1723,7 +1724,8 @@ def obtener_gestionar_niveles_de_piso_a_techo(sesion: SesionRLS, ctx: ContextoAc
 
 def obtener_gestionar_niveles_de_obra(sesion: SesionRLS) -> GestionarNivelesDeObra:
     return GestionarNivelesDeObra(
-        niveles=RepositorioNivelesDeObraSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+        niveles=RepositorioNivelesDeObraSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
+        usos=RecalculadorDeUsosDeLosa(RepositorioNivelesDePisoATechoSQL(sesion)),
     )
 
 

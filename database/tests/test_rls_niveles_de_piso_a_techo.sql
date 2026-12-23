@@ -9,6 +9,7 @@
 --      de la misma planta que la hoja del muro.
 --   5. Borrar el nivel donde arranca otro lo deja sin arranque; borrar la partida deja el nivel sin partida; los elementos de losa siguen la RLS por la obra del nivel.
 --   6. La hoja que cambia de planta suelta el nivel elegido de sus muros.
+--   7. El número de planta (app.numero_de_planta) es de cada obra.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_niveles_de_piso_a_techo.sql
 -- ============================================================
 
@@ -174,5 +175,21 @@ update plano set nombre = 'Planta baja (renombrada)' where id = 'a7000000-0000-0
 select pg_temp.esperar('Renombrar la hoja no suelta el nivel', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000001' and nivel_piso_techo_id is not null;
 update plano set nivel_de_obra_id = 'a7100000-0000-0000-0000-000000000002' where id = 'a7000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('La hoja pasó a otra planta: el muro suelta el nivel', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000001' and nivel_piso_techo_id is null;
+
+-- 7 · El número de planta es de cada obra: una azotea compartida del catálogo no cambia de número en la otra obra
+insert into nivel (id, org_id, clave, descripcion, orden) values
+  ('a6000000-0000-0000-0000-000000000011', '11111111-1111-1111-1111-111111111111', 'NIV-00011', 'PLANTA DOS', 21),
+  ('a6000000-0000-0000-0000-000000000012', '11111111-1111-1111-1111-111111111111', 'NIV-00012', 'PLANTA TRES', 22),
+  ('a6000000-0000-0000-0000-000000000013', '11111111-1111-1111-1111-111111111111', 'NIV-00013', 'AZOTEA', 23);
+insert into nivel_de_obra (id, org_id, obra_id, nivel_id, tipo) values
+  ('a7100000-0000-0000-0000-000000000011', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000011', 'planta'),
+  ('a7100000-0000-0000-0000-000000000012', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000012', 'planta'),
+  ('a7100000-0000-0000-0000-000000000013', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000013', 'azotea'),
+  ('a7100000-0000-0000-0000-000000000023', '11111111-1111-1111-1111-111111111111', 'a3000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-000000000013', 'azotea');
+select pg_temp.esperar('La cimentación es 0 sin que el catálogo lo diga', app.numero_de_planta('a3000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-000000000000'), 0);
+select pg_temp.esperar('La planta con número del catálogo lo conserva', app.numero_de_planta('a3000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000001'), 1);
+select pg_temp.esperar('La planta sin número va por su lugar en la obra', app.numero_de_planta('a3000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000012'), 3);
+select pg_temp.esperar('La azotea de la obra de tres plantas es la 4', app.numero_de_planta('a3000000-0000-0000-0000-000000000002', 'a6000000-0000-0000-0000-000000000013'), 4);
+select pg_temp.esperar('La misma azotea del catálogo en la obra de dos plantas es la 3', app.numero_de_planta('a3000000-0000-0000-0000-000000000001', 'a6000000-0000-0000-0000-000000000013'), 3);
 
 rollback;

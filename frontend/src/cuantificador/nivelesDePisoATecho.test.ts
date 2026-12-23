@@ -10,6 +10,8 @@ import {
   partesDeLaEtiqueta,
   peticionDeAlta,
   textoDelArranque,
+  tituloDeCotas,
+  nombreDeLaPlanta,
   arranqueInferido,
   dosDecimales,
   nivelDeAbajoSinAlta,
@@ -44,14 +46,16 @@ function nivel(parcial: Partial<NivelDePisoATecho> & { numero: number }): NivelD
     n_muros: 0,
     n_poligonos: 0,
     faltas: [],
+    falta_partida: false,
+    falta_altura: false,
     ...parcial,
   };
 }
 
 const PLANTAS: PlantaDeLaObra[] = [
-  { id: 'cim', clave: 'CIM', descripcion: 'Cimentación', tipo: 'cimentacion', numero_de_nivel: 0, altura_libre_m: null },
-  { id: 'pb', clave: 'PB', descripcion: 'Planta baja', tipo: 'planta', numero_de_nivel: 1, altura_libre_m: '3.000' },
-  { id: 'pa', clave: 'PA', descripcion: 'Planta alta', tipo: 'planta', numero_de_nivel: 2, altura_libre_m: null },
+  { id: 'cim', clave: 'CIM', clave_corta: 'CIM', descripcion: 'Cimentación', tipo: 'cimentacion', numero_de_nivel: 0, altura_libre_m: null },
+  { id: 'pb', clave: 'PB', clave_corta: 'PB', descripcion: 'Planta baja', tipo: 'planta', numero_de_nivel: 1, altura_libre_m: '3.000' },
+  { id: 'pa', clave: 'PA', clave_corta: 'PA', descripcion: 'Planta alta', tipo: 'planta', numero_de_nivel: 2, altura_libre_m: null },
 ];
 
 describe('nivel activo', () => {
@@ -112,6 +116,12 @@ describe('textos', () => {
     expect(nivelDeAbajoSinAlta([abajo, arriba], arriba)).toBe(abajo);
     expect(textoDelArranque(arriba, [abajo, arriba])).toBe('Falta dar de alta el nivel 0');
     expect(textoDelArranque(arriba, [arriba])).toBe('No hay un nivel abajo');
+  });
+
+  it('con un código de catálogo (NIV-00002) las cotas se titulan con la descripción', () => {
+    expect(tituloDeCotas('NIV-00002', 'PLANTA BAJA')).toBe('Cotas de Planta baja');
+    expect(tituloDeCotas('PB', 'Planta baja')).toBe('Cotas de la planta PB');
+    expect(nombreDeLaPlanta({ clave: 'NIV-00002', clave_corta: 'PB', descripcion: 'PLANTA BAJA' })).toBe('PB · PLANTA BAJA');
   });
 
   it('la altura siempre lleva dos decimales', () => {
