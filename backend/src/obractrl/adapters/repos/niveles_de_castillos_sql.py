@@ -26,32 +26,40 @@ from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
 
 __all__ = ["ubicar_castillos"]
 
+# Tres conjuntos (castillos, muros con su caja, losas) que se calculan una vez y se cruzan por la caja: antes cada castillo llamaba `app.geometria_efectiva` contra cada muro. Un muro
+# (línea) no admite huecos: solo un área, así que `geometria_efectiva` se aplica a las losas y no a los muros.
 _SQL = """
+with castillos as materialized (
+  select c.id, c.plano_id, c.created_at, coalesce(p.escala_m_por_unidad, 1) as escala, greatest(0.08, coalesce(tc.grosor_m, 0) / 2 + 0.05) as cerca_m,
+         case when c.nodo_id is not null then n.geometria
+              else ST_LineInterpolatePoint(tt.geometria, least(1.0, greatest(0.0, c.distancia_m / nullif(ST_Length(tt.geometria) * coalesce(p.escala_m_por_unidad, 1), 0)))) end as punto
+    from muro_castillo c
+    join plano p on p.id = c.plano_id
+    join trazo tc on tc.id = c.cargo_tramo_id
+    left join muro_nodo n on n.id = c.nodo_id
+    left join trazo tt on tt.id = c.tramo_id
+   where p.obra_id = :o and not c.suprimido and (cast(:p as uuid) is null or c.plano_id = :p)
+), muros as materialized (
+  select t.id, mt.plano_id, t.geometria as linea, r.cerca, ST_Expand(t.geometria, r.cerca) as caja
+    from muro_tramo mt
+    join plano p on p.id = mt.plano_id
+    join trazo t on t.id = mt.trazo_id and t.hueco_de is null and not t.propuesta
+   cross join lateral (select (greatest(0.08, coalesce(t.grosor_m, 0) / 2 + 0.05) / coalesce(p.escala_m_por_unidad, 1))::float8 as cerca) r
+   where p.obra_id = :o and (cast(:p as uuid) is null or mt.plano_id = :p)
+), losas as materialized (
+  select tl.losa_zona_id, tl.plano_id, app.geometria_efectiva(tl.id, tl.geometria) as area
+    from trazo tl
+    join plano p on p.id = tl.plano_id
+    join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+   where p.obra_id = :o and tl.hueco_de is null and (cast(:p as uuid) is null or tl.plano_id = :p)
+)
 select c.id as castillo_id,
-       coalesce((
-         select jsonb_agg(jsonb_build_object('trazo_id', t.id,
-                  'posicion_m', ST_LineLocatePoint(app.geometria_efectiva(t.id, t.geometria), g.punto) * ST_Length(app.geometria_efectiva(t.id, t.geometria)) * g.escala))
-           from muro_tramo mt join trazo t on t.id = mt.trazo_id
-          where mt.plano_id = c.plano_id and t.hueco_de is null and not t.propuesta
-            and ST_DWithin(g.punto, app.geometria_efectiva(t.id, t.geometria), greatest(0.08, coalesce(t.grosor_m, 0) / 2 + 0.05) / g.escala)
-       ), '[]'::jsonb) as llegan,
-       coalesce((
-         select jsonb_agg(distinct tl.losa_zona_id)
-           from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
-          where tl.plano_id = c.plano_id and tl.hueco_de is null
-            and ST_DWithin(g.punto, app.geometria_efectiva(tl.id, tl.geometria), greatest(0.08, coalesce(tc.grosor_m, 0) / 2 + 0.05) / g.escala)
-       ), '[]'::jsonb) as zonas
-  from muro_castillo c
-  join plano p on p.id = c.plano_id
-  join trazo tc on tc.id = c.cargo_tramo_id
- cross join lateral (
-       select coalesce(p.escala_m_por_unidad, 1) as escala,
-              case when c.nodo_id is not null then (select n.geometria from muro_nodo n where n.id = c.nodo_id)
-                   else (select ST_LineInterpolatePoint(e.g, least(1.0, greatest(0.0, c.distancia_m / nullif(ST_Length(e.g) * coalesce(p.escala_m_por_unidad, 1), 0))))
-                           from (select app.geometria_efectiva(t.id, t.geometria) as g from trazo t where t.id = c.tramo_id) e) end as punto
-       ) g
- where p.obra_id = :o and not c.suprimido and g.punto is not null
-   and (cast(:p as uuid) is null or c.plano_id = :p)
+       coalesce((select jsonb_agg(jsonb_build_object('trazo_id', m.id, 'posicion_m', ST_LineLocatePoint(m.linea, c.punto) * ST_Length(m.linea) * c.escala))
+                   from muros m where m.plano_id = c.plano_id and m.caja && c.punto and ST_DWithin(c.punto, m.linea, m.cerca)), '[]'::jsonb) as llegan,
+       coalesce((select jsonb_agg(distinct l.losa_zona_id)
+                   from losas l where l.plano_id = c.plano_id and ST_DWithin(c.punto, l.area, c.cerca_m / c.escala)), '[]'::jsonb) as zonas
+  from castillos c
+ where c.punto is not null
  order by c.created_at, c.id
 """
 
