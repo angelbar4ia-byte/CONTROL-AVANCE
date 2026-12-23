@@ -89,6 +89,15 @@ def test_arranca_en_sin_elegir_se_infiere_o_queda_pendiente() -> None:
     assert set(n[5].arranca_en) == {"z3", "z4"}  # la azotea arranca sobre todos los de la planta de abajo
 
 
+def test_arranca_en_sale_por_numero_de_nivel_sin_importar_el_orden_de_las_zonas() -> None:
+    zonas = [z for z in _zafiro() if z.id not in ("z3", "z4")]
+    zonas += [ZonaComoNivel("z3", "p2", "PA a", altura_libre_m=D("3.00"), espesor_m=D("0.12")), ZonaComoNivel("z4", "p2", "PA b", altura_libre_m=D("3.00"), espesor_m=D("0.12"))]
+    de_ida = _por_numero(resolver_niveles(PLANTAS, zonas))
+    de_vuelta = _por_numero(resolver_niveles(PLANTAS, list(reversed(zonas))))
+    assert de_ida[5].arranca_en == ("z3", "z4")  # «Niveles 3 y 4», no «4 y 3»
+    assert [n.arranca_en for n in de_ida.values()] == [n.arranca_en for n in de_vuelta.values()]
+
+
 def test_una_planta_sin_niveles_cuenta_como_un_nivel_y_se_porta_como_hoy() -> None:
     plantas = [
         PlantaDeObra("a", "PB", "planta", 1, cota_piso_m=D(0), altura_entrepiso_m=D("3.25"), espesor_losa_m=D("0.25")),

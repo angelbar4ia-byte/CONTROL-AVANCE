@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -350,7 +350,9 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
                 falta_partida=falta_partida, falta_altura=falta_altura,
             )
         )
-    return salida
+    # Dónde arranca cada uno sale por número de nivel (3 y 4, no 4 y 3), sin depender del orden en que la base devolvió las zonas.
+    numero_de = {n.id: n.numero for n in salida if n.id is not None}
+    return [replace(n, arranca_en=tuple(sorted(n.arranca_en, key=lambda a: (numero_de.get(a, 0), a)))) if len(n.arranca_en) > 1 else n for n in salida]
 
 
 # ── A qué nivel pertenece un muro o un castillo (una sola regla) ──────────────────────────────────────────
