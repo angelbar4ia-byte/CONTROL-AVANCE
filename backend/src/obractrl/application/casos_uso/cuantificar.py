@@ -894,16 +894,18 @@ class RegistrarTrazoConEnlaces:
             if cmd.muro_plantilla_id is not None and self._mamposteria is not None and not cmd.enlaces and cmd.medicion_id is None:
                 # Un muro con plantilla y sin actividad elegida: el artefacto enlaza su mampostería por material y nivel, en medida Eje (F2).
                 await self._mamposteria.asegurar(trazo_id, detectada_en=detectada_en)
+            obra_sincronizada: UUID | None = None
             if cmd.muro_plantilla_id is not None and self._tomas is not None:
                 # Registrar un muro con plantilla cambia lo que sus castillos y cadenas toman: se rehace dentro de la transacción (F3).
-                await self._tomas.del_trazo_si_aplica(trazo_id)
+                obra_sincronizada = await self._tomas.del_trazo_si_aplica(trazo_id)
             if vecinos:
                 # El tramo recortó (o dejó de recortar) a sus vecinos: lo que ellos miden cambió y se recalcula con la misma función de aportes.
                 for clave in await self._red.nodos_de_cuantificacion(vecinos):
                     nodos_tocados[clave] = None
                 if self._tomas is not None:
                     plano = await self._planos.obtener(cmd.plano_id)
-                    if plano is not None:
+                    # Una sola vez por acción: si la plantilla ya rehízo la obra, los vecinos no la repiten (nada cambió entre las dos).
+                    if plano is not None and UUID(str(plano["obra_id"])) != obra_sincronizada:
                         await self._tomas.de_la_obra(UUID(str(plano["obra_id"])))
 
             if cmd.medicion_id is not None and self._mediciones is not None:
@@ -2185,13 +2187,16 @@ class EliminarTrazo:
         async with self._uow:
             await self._trazos.eliminar(cmd.trazo_id)
             recalculos: list[ResultadoDeRecalculo] = []
+            obras_a_rehacer: dict[UUID, None] = {}
             if tramo is not None:
                 vecinos = await self._red.al_quitar(tramo)
                 if vecinos:
                     await self._red.exigir_gobierno_de_vecinos(vecinos, cmd.rol)
                     recalculos.extend(await self._red.recalcular(await self._red.nodos_de_cuantificacion(vecinos), detectada_en))
                     if self._tomas is not None:
-                        await self._tomas.de_la_obra_del_trazo(vecinos[0])
+                        obra_de_vecinos = await self._tomas.obra_del_trazo(vecinos[0])
+                        if obra_de_vecinos is not None:
+                            obras_a_rehacer[obra_de_vecinos] = None
             for n in nodos:
                 tipo = TipoNodoCuantificacion(str(n["tipo_nodo"]))
                 quedan = await self._enlaces.enlaces_de_nodo(
@@ -2216,7 +2221,10 @@ class EliminarTrazo:
                     )
                 )
             if obra_de_la_toma is not None:
-                await self._tomas.de_la_obra(obra_de_la_toma)
+                obras_a_rehacer[obra_de_la_toma] = None
+            # Una sola sincronización por obra, al final: los vecinos y la toma del muro borrado eran la misma obra.
+            for obra in obras_a_rehacer:
+                await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
             await self._uow.commit()
 
         resultado = tuple(recalculos)
@@ -2747,19 +2755,27 @@ class TransformarTrazos:
                 # selecciona, se pide mover el nodo). Un movimiento rígido no cambia ningún largo ni recorte.
                 pivote_de_tramos = await self._red.mover_grupo(tramos, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote)
                 resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote_de_tramos) for t in tramos)
+            obras_a_rehacer: dict[UUID, None] = {}
             for trazo_id in cmd.trazo_ids:
                 if trazo_id in tramos:
                     if self._tomas is not None:
-                        await self._tomas.del_trazo_si_aplica(trazo_id)
+                        obra = await self._tomas.obra_si_es_elemento(trazo_id)
+                        if obra is not None:
+                            obras_a_rehacer[obra] = None
                     continue
                 pivote = await self._trazos.transformar(
                     trazo_id, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote
                 )
                 resultado.append(TrazoTransformado(trazo_id=trazo_id, pivote=pivote))
                 if self._tomas is not None:
-                    await self._tomas.del_trazo_si_aplica(trazo_id)
+                    obra = await self._tomas.obra_si_es_elemento(trazo_id)
+                    if obra is not None:
+                        obras_a_rehacer[obra] = None
                 if self._autotrazo is not None:
                     await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id)
+            # Cada obra se rehace UNA vez, al final, y no una por cada trazo movido.
+            for obra in obras_a_rehacer:
+                await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
             await self._uow.commit()
         return resultado
 

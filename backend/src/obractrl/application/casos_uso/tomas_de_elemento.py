@@ -526,11 +526,16 @@ class SincronizarTomas:
                 matrices=self._matrices,
             )
 
+    async def obra_del_trazo(self, trazo_id: UUID) -> UUID | None:
+        """La obra del trazo, o `None` si no se ve."""
+        trazo = await self._elementos.contexto_de_trazo(trazo_id)
+        return UUID(str(trazo["obra_id"])) if trazo is not None else None
+
     async def de_la_obra_del_trazo(self, trazo_id: UUID) -> None:
         """Rehace las tomas de la obra del trazo (dentro de la transacción de quien llama). Para cuando cambian los castillos de un muro."""
-        trazo = await self._elementos.contexto_de_trazo(trazo_id)
-        if trazo is not None:
-            await self.de_la_obra(UUID(str(trazo["obra_id"])))
+        obra = await self.obra_del_trazo(trazo_id)
+        if obra is not None:
+            await self.de_la_obra(obra)
 
     async def de_la_obra(self, obra_id: UUID) -> None:
         """Rehace las cantidades medidas de las matrices que toman de elementos. Se llama dentro de la transacción."""
@@ -606,12 +611,13 @@ class SincronizarTomas:
                     matrices=self._matrices,
                 )
 
-    async def del_trazo_si_aplica(self, trazo_id: UUID) -> None:
+    async def del_trazo_si_aplica(self, trazo_id: UUID) -> UUID | None:
         """Rehace las tomas de la obra del trazo si es un muro con plantilla o un elemento (dentro de la transacción de quien llama): para cuando cambia lo que
-        el muro mide (la altura, la conversión, el enlace, el nivel, la geometría)."""
+        el muro mide (la altura, la conversión, el enlace, el nivel, la geometría). Devuelve la obra que rehizo (`None` si no aplicaba) para que quien llama no la repita."""
         obra = await self.obra_si_es_elemento(trazo_id)
         if obra is not None:
             await self.de_la_obra(obra)
+        return obra
 
     async def obra_si_es_elemento(self, trazo_id: UUID) -> UUID | None:
         """La obra del trazo, si está marcado como un elemento o eligió una plantilla de muro (para rehacer sus tomas al borrarlo)."""
