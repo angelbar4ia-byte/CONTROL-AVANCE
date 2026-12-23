@@ -106,8 +106,8 @@ test.describe('Cuantificador · casa de niveles', () => {
       clave: `CNR-${sufijo}`,
     });
     const hoja = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: `Hoja real ${sufijo}`, archivo_url: 'planos/pb.pdf' });
-    await llamarApi(request, 'control', 'POST', '/niveles', { clave: `NIV-${n}`, descripcion: 'CIMENTACIÓN' });
-    await llamarApi(request, 'control', 'POST', '/niveles', { clave: `NIV-${n + 1}`, descripcion: 'PLANTA BAJA' });
+    const cim = await llamarApi<{ id: string }>(request, 'control', 'POST', '/niveles', { clave: `NIV-${n}`, descripcion: 'CIMENTACIÓN' });
+    const pbc = await llamarApi<{ id: string }>(request, 'control', 'POST', '/niveles', { clave: `NIV-${n + 1}`, descripcion: 'PLANTA BAJA' });
     await llamarApi(request, 'control', 'POST', '/niveles', { clave: `NIV-${n + 2}`, descripcion: `ACABADOS ${sufijo}` });
 
     await entrarComo(page, 'control');
@@ -121,7 +121,7 @@ test.describe('Cuantificador · casa de niveles', () => {
     await expect(planta.locator('optgroup[label="Otros capítulos"] option', { hasText: `ACABADOS ${sufijo}` })).toHaveCount(1);
     await expect(planta.locator('optgroup[label="Del catálogo"] option', { hasText: 'ACABADOS' })).toHaveCount(0);
     // La cimentación no pide altura: se da de alta con el nombre y ya.
-    await planta.selectOption({ label: (await planta.locator('option', { hasText: 'CIMENTACIÓN' }).first().textContent())! });
+    await planta.selectOption({ value: `catalogo:${cim.id}` });
     await alta.getByRole('button', { name: 'Agregar nivel' }).click();
     await expect(alta).toHaveCount(0);
     await expect(barra.getByRole('button', { name: /^0 CIM/ })).toBeVisible();
@@ -129,7 +129,7 @@ test.describe('Cuantificador · casa de niveles', () => {
     await barra.getByRole('button', { name: '+ Nivel' }).click();
     const alta2 = page.getByRole('dialog', { name: 'Agregar un nivel' });
     const planta2 = alta2.getByLabel('Planta', { exact: true });
-    await planta2.selectOption({ label: (await planta2.locator('option', { hasText: 'PLANTA BAJA' }).first().textContent())! });
+    await planta2.selectOption({ value: `catalogo:${pbc.id}` });
     await alta2.getByLabel('Piso a techo (m)').fill('3');
     await alta2.getByRole('button', { name: 'Agregar nivel' }).click();
     await expect(alta2).toHaveCount(0);
