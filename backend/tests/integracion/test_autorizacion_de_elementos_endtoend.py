@@ -12,7 +12,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.adapters.api.dependencias import contexto_actual
-from obractrl.adapters.repos.versiones_de_elemento_sql import RepositorioVersionesDeElementoSQL
+from obractrl.adapters.repos.versiones_de_elemento_sql import (
+    RepositorioVersionesDeElementoSQL,
+)
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
