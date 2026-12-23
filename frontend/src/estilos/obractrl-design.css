@@ -2884,6 +2884,8 @@ a { color: inherit; text-decoration: none; }
 .trazos-plano__cantidad { font-size: var(--fs-xs); white-space: nowrap; }
 .estacion__panel-pestana { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: auto; }
 .estacion__subencabezado { display: flex; align-items: center; padding: 6px 10px 0; flex: none; }
+.planos-pestana { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.planos-pestana > * { flex: 0 0 auto; }
 .planos { display: flex; flex-direction: column; min-height: 0; }
 .planos__lista, .planos__lista ul { list-style: none; margin: 0; padding: 0; }
 .planos__lista { padding: 0 6px 10px; display: grid; gap: 6px; }

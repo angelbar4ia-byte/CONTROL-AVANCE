@@ -40,7 +40,7 @@ export function PestanaPlanos({
   onAviso,
 }: Props) {
   return (
-    <>
+    <div className="planos-pestana">
     <NavegadorDePlanos
       planos={planos}
       cargando={cargando}
@@ -55,6 +55,6 @@ export function PestanaPlanos({
     {obraId !== '' && (
       <ListaDeNivelesDeLaObra obraId={obraId} puedeEditar={puedeAsignarNivel} onPlanta={onCotasDeLaPlanta} onAviso={onAviso} onAgregar={onAgregarNivel} />
     )}
-    </>
+    </div>
   );
 }

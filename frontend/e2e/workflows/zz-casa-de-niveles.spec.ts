@@ -94,6 +94,7 @@ test.describe('Cuantificador · casa de niveles', () => {
     await resumen.click();
     await expect(page.getByRole('textbox', { name: 'Piso a techo del nivel 1' })).toBeVisible();
   });
+
   test('con el catálogo de un presupuesto real (NIV-n): la cimentación se da de alta sin altura, la pestaña dice «PB» y lo que no parece planta va en «Otros capítulos»', async ({ page, request }) => {
     const sufijo = Date.now().toString(36).toUpperCase();
     const n = (Date.now() % 90000) + 10000;
