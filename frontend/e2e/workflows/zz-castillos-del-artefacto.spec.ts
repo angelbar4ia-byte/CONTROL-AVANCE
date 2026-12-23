@@ -4,15 +4,15 @@ import { altoPropio, cajaEstable, crearArtefactoAutorizado, entrarComo, expect, 
  * D-661 · los castillos de la red salen del artefacto del muro, y solo se traza con un artefacto autorizado.
  *
  * Un muro de 9 m trazado en la red con un artefacto que pide un castillo por separación cada 3 m (un tipo ancho, distinto del de las reglas de la hoja) lleva SUS 4
- * castillos: del tipo del artefacto, no los 2 de la hoja. En la planta cada castillo dice su tipo; se elige uno, se le cambia el tipo a mano (el panel del muro lo cuenta
- * y una recalculada no lo devuelve), y «Restaurar los del artefacto» deja el muro como lo pide su artefacto. Un artefacto que Control de obra aún no valida aparece
+ * castillos: del tipo del artefacto, no los 2 de la hoja. En la planta cada castillo dice su tipo; se elige uno con «Seleccionar», se arrastra (Esc lo suelta), se le cambia el tipo y se quita o se agrega otro (el panel del muro lo cuenta
+ * y una recalculada no lo devuelve), y «Volver al artefacto» deja el muro como lo pide su artefacto. Un artefacto que Control de obra aún no valida aparece
  * tenue en el catálogo con lo que le falta y no se traza (la API lo rechaza con el mismo motivo). Se comprueba lo que guarda el servidor y lo que dice la pantalla.
  *
  * Rango de alto de castillo propio: 38.0 (`altoPropio(38)`), anotado en `infraestructura.ts`.
  */
 
 interface Castillos {
-  castillos: { id: string; elemento_ref: string; origen: string; suprimido: boolean; movido: boolean; tipo_a_mano: boolean; fuente: string; ancho_m: string }[];
+  castillos: { id: string; elemento_ref: string; origen: string; suprimido: boolean; movido: boolean; tipo_a_mano: boolean; fuente: string; ancho_m: string; alto_m: string | null; distancia_m: string | null; x: number | null }[];
 }
 
 test.describe('Cuantificador · castillos del artefacto', () => {
@@ -69,37 +69,61 @@ test.describe('Cuantificador · castillos del artefacto', () => {
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}`);
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
-    await barra.getByRole('button', { name: 'Trazar muro', exact: true }).click();
+    await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
 
-    // El panel resume el muro y la planta rotula el tipo de cada castillo sin abrir nada.
-    const panel = page.getByTestId('castillos-de-la-red');
-    await expect(panel.getByTestId('castillos-resumen')).toHaveText('4 castillos: 4 del artefacto');
-    await expect(page.getByTestId('etiquetas').getByText(ancho)).toHaveCount(4);
-    for (const fila of await panel.getByTestId('castillo-origen').allTextContents()) expect(fila).toBe('Del artefacto');
+    // Con «Seleccionar» los castillos se ven a escala sobre su muro, cada uno con su tipo.
+    const dibujados = page.locator('[data-castillo-id]');
+    await expect(dibujados).toHaveCount(4);
+    await expect(page.getByTestId('castillos-en-planta').getByText(ancho)).toHaveCount(4);
+    const zona = (id: string) => page.locator(`[data-castillo-id="${id}"] .visor__castillo-zona`);
+    const centro = async (id: string) => {
+        const r = (await zona(id).boundingBox())!;
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    };
+    const enX = async (x: number) => (await vivos()).find((c) => Math.abs(Number((c as unknown as { x: number }).x) - x) < 0.05)!;
+    const tercero = await enX(3);
 
-    // Un clic sobre un castillo en la planta lo elige (modo «Castillo»): sus acciones salen en el panel.
-    await page.getByTestId('trazar-muro-castillo').click();
-    // Un rótulo que se vea (los de las orillas pueden quedar bajo las paletas flotantes): aquel cuyo centro cae sobre el propio plano.
-    const rotulo = await page.getByTestId('etiquetas').locator('text').evaluateAll((ts) => {
-      for (const t of ts) {
-        const r = t.getBoundingClientRect();
-        const arriba = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        if (arriba !== null && (arriba === t || arriba.closest('svg') === t.closest('svg'))) return { x: r.x, y: r.y, width: r.width, height: r.height };
-      }
-      return null;
-    });
-    expect(rotulo).not.toBeNull();
-    await page.mouse.click(rotulo!.x + rotulo!.width / 2, rotulo!.y + rotulo!.height / 2);
+    // Un clic sobre un castillo lo elige y el panel del muro dice sus castillos, una tablita por tipo (lo que sube cada uno) y las acciones.
+    const c3 = await centro(tercero.id);
+    await page.mouse.click(c3.x, c3.y);
+    const panel = page.getByTestId('castillos-del-muro');
+    await expect(panel.getByTestId('castillos-del-muro-resumen')).toHaveText('4 castillos: 4 del artefacto');
+    const alto = Number((await castillos()).castillos[0]!.alto_m);
+    await expect(panel.getByTestId('castillos-tabla').locator(`tr[data-tipo="${ancho}"]`)).toContainText(`4${(4 * alto).toFixed(2)}`);
     await expect(panel.getByTestId('castillo-acciones')).toBeVisible();
-    await page.getByTestId('trazar-muro-castillo').click(); // vuelve a «Trazar muro»
 
-    // Se elige un castillo, se le cambia el tipo: queda «Tipo cambiado» y el resumen lo cuenta.
-    const primera = panel.getByTestId('castillo-fila').filter({ has: page.getByTestId('castillo-acciones') });
-    await primera.getByTestId('castillo-tipo').selectOption(angosto);
+    // Esc suelta el castillo donde estaba: arrastra un poco, lee las distancias y cancela.
+    const c6 = await centro((await enX(6)).id);
+    const metro = (c6.x - c3.x) / 3;
+    await page.mouse.move(c3.x, c3.y);
+    await page.mouse.down();
+    await page.mouse.move(c3.x + metro * 0.3, c3.y, { steps: 4 });
+    await expect(page.getByTestId('lectura-de-castillo')).toContainText('m al anterior');
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(page.getByTestId('lectura-de-castillo')).toHaveCount(0);
+    expect((await vivos()).some((c) => c.movido)).toBe(false);
+
+    // Se arrastra a lo largo del muro: queda «movido» y avisa, sin bloquear, que la separación pasa de la que pide el artefacto.
+    await page.mouse.move(c3.x, c3.y);
+    await page.mouse.down();
+    await page.mouse.move(c3.x + metro * 0.6, c3.y, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await vivos()).filter((c) => c.movido).length).toBe(1);
+    await expect(panel.getByTestId('castillos-aviso-separacion')).toContainText(/Hay \d\.\d\d m entre dos castillos y el artefacto pide 3\.00\./);
+    await expect(panel.getByTestId('castillos-del-muro-resumen')).toHaveText('4 castillos: 3 del artefacto, 1 cambiado');
+    await expect(page.locator(`[data-castillo-id="${tercero.id}"]`)).toContainText('movido');
+
+    // «Castillo a …» se escribe en el panel y se aplica con Enter.
+    await panel.getByTestId('castillo-distancia').fill('3.30');
+    await panel.getByTestId('castillo-distancia').press('Enter');
+    await expect.poll(async () => Number((await vivos()).find((c) => c.id === tercero.id)?.distancia_m)).toBeCloseTo(3.3, 2);
+
+    // Se le cambia el tipo: queda «Tipo cambiado» junto con «Movido».
+    await panel.getByTestId('castillo-tipo').selectOption(angosto);
     await expect.poll(async () => (await tipos()).join()).toBe([angosto, ancho, ancho, ancho].sort().join());
-    await expect(panel.getByTestId('castillos-resumen')).toHaveText('4 castillos: 3 del artefacto, 1 cambiado');
-    await expect(panel.getByTestId('castillo-origen').filter({ hasText: 'Tipo cambiado' })).toHaveCount(1);
+    await expect(panel.getByTestId('castillo-origen').filter({ hasText: 'Movido · Tipo cambiado' })).toHaveCount(1);
     const cambiado = (await vivos()).find((c) => c.tipo_a_mano)!;
     expect(cambiado.elemento_ref).toBe(angosto);
 
@@ -107,10 +131,17 @@ test.describe('Cuantificador · castillos del artefacto', () => {
     await llamarApi(request, 'control', 'POST', `/planos/${plano.id}/red-de-muros/tramos`, { version_plano: 1, desde: { x: 0, y: 8 }, hasta: { x: 2, y: 8 }, grosor_m: '0.15', enlaces: [] });
     expect((await vivos()).find((c) => c.id === cambiado.id)?.elemento_ref).toBe(angosto);
 
-    // «Restaurar los del artefacto» deja el muro como lo pide su artefacto.
-    await panel.getByTestId('castillos-restaurar-del-muro').click();
+    // Se quita y se agrega otro a mano.
+    await panel.getByTestId('castillo-quitar').click();
+    await expect.poll(async () => (await vivos()).length).toBe(3 + 2);
+    await panel.getByTestId('castillo-agregar').click();
+    await expect.poll(async () => (await vivos()).filter((c) => c.origen === 'manual').length).toBe(1);
+
+    // «Volver al artefacto» deja el muro como lo pide su artefacto, conserva el que se puso a mano y lo dice.
+    await panel.getByTestId('castillos-volver-al-artefacto').click();
+    await expect(panel.getByTestId('castillos-mensaje')).toHaveText('Volvieron los 4 del artefacto. Queda 1 puesto a mano.');
     await expect.poll(async () => (await vivos()).filter((c) => c.origen === 'regla' && c.fuente === 'artefacto').map((c) => c.elemento_ref).join()).toBe([ancho, ancho, ancho, ancho].join());
-    expect((await vivos()).some((c) => c.tipo_a_mano)).toBe(false);
+    expect((await vivos()).some((c) => c.tipo_a_mano || c.movido)).toBe(false);
     expect(muro.trazo_id).toBeTruthy();
 
     // El catálogo de artefactos (Presupuesto) atenúa el que falta autorizar, dice por qué y da el acceso para abrirlo.

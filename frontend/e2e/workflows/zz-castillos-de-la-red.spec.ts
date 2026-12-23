@@ -75,16 +75,17 @@ test.describe('Cuantificador · castillos de la red', () => {
     await expect.poll(async () => (await vivos()).filter((c) => c.origen === 'manual').length).toBe(1);
     const manual = (await vivos()).find((c) => c.origen === 'manual')!;
     expect(manual.tramo_id).not.toBeNull();
-    // Se elige el castillo en la lista (o con un clic sobre él en la planta): sus acciones salen debajo.
-    const fila = page.getByTestId('castillo-fila').filter({ hasText: 'A mano' });
-    await fila.getByRole('button', { name: /^Castillo / }).click();
-    await fila.getByTestId('castillo-mover').click();
-    await expect(page.getByTestId('trazar-muro-ayuda')).toContainText('adonde va el castillo');
-    await clic(0.8, 0.58);
+    // Un clic sobre el castillo en la planta lo elige: el panel del muro dice sus castillos y deja escribir su medida o quitarlo.
+    await page.locator(`[data-castillo-id="${manual.id}"] .visor__castillo-zona`).click();
+    const panelDelMuro = page.getByTestId('castillos-del-muro');
+    await expect(panelDelMuro.getByTestId('castillo-acciones')).toBeVisible();
+    const nueva = (Number(manual.distancia_m) + 0.4).toFixed(2);
+    await panelDelMuro.getByTestId('castillo-distancia').fill(nueva);
+    await panelDelMuro.getByTestId('castillo-distancia').press('Enter');
     await expect
       .poll(async () => Number((await vivos()).find((c) => c.id === manual.id)?.distancia_m))
       .not.toBe(Number(manual.distancia_m));
-    await page.getByTestId('castillo-fila').filter({ hasText: 'A mano' }).getByTestId('castillo-quitar').click();
+    await panelDelMuro.getByTestId('castillo-quitar').click();
     await expect.poll(async () => (await vivos()).filter((c) => c.origen === 'manual').length).toBe(0);
     // Lo de las reglas sigue ahí: quitar lo manual no toca lo demás.
     expect((await vivos()).filter((c) => c.origen === 'regla').length).toBeGreaterThanOrEqual(3);

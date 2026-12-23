@@ -181,3 +181,30 @@ async def test_un_muro_que_llega_a_la_mitad_de_otro_da_lo_mismo_partiendo_antes_
     assert len(sin[0]) == 8
     # El recorte de medio grosor del muro que llega queda como hoy: solo existe si el nodo parte al otro muro de verdad.
     assert sin[1] - con[1] == D("0.075")
+
+
+async def test_dos_muros_que_se_cruzan_sin_nodo_llevan_un_solo_castillo_en_el_cruce(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    await _k2(control)
+    k1 = await _artefacto(control, [{"ref": "K-1", "regla": "separacion", "sep_m": "3"}], "K-1 cada 3 m")
+    k2 = await _artefacto(control, [{"ref": "K-2", "regla": "separacion", "sep_m": "2"}], "K-2 cada 2 m")
+    plano = await _plano(control, escenario)
+    enlace = [{"medida": "longitud", "factor": "1", "actividad_id": str(escenario.actividad_id), "conversion": {"modo": "largo"}}]
+    horizontal = await control.post(
+        f"/api/v1/planos/{plano}/red-de-muros/tramos",
+        json={"version_plano": 1, "desde": {"x": 0, "y": 2}, "hasta": {"x": 6, "y": 2}, "grosor_m": "0.15", "muro_plantilla_id": k1, "enlaces": enlace},
+    )
+    vertical = await control.post(
+        f"/api/v1/planos/{plano}/red-de-muros/tramos",
+        json={"version_plano": 1, "desde": {"x": 3, "y": 0}, "hasta": {"x": 3, "y": 4}, "grosor_m": "0.15", "muro_plantilla_id": k2, "enlaces": enlace},
+    )
+    assert horizontal.status_code == 201 and vertical.status_code == 201, (horizontal.text, vertical.text)
+    d = await _castillos(control, plano)
+    en_el_cruce = [c for c in _vigentes(d) if round(c["x"], 2) == 3.0 and round(c["y"], 2) == 2.0]
+    assert [c["elemento_ref"] for c in en_el_cruce] == ["K-2"]
+    assert len(_vigentes(d)) == 5
+    antes, cantidad = _lugares(d), await _cantidad(escenario)
+    for _ in range(2):
+        r = await control.put(f"/api/v1/planos/{plano}/castillos/reglas", params={"version_plano": 1}, json={"jambas": False, "elemento_ref": "K-1"})
+        assert r.status_code == 200, r.text
+        assert _lugares(await _castillos(control, plano)) == antes
+        assert await _cantidad(escenario) == cantidad

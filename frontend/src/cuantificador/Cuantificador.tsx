@@ -239,9 +239,10 @@ import {
   useVerCastillosApiV1PlanosPlanoIdCastillosGet,
 } from '@/api/generado/castillos-de-la-red/castillos-de-la-red';
 import { CastillosDeLaRed } from './CastillosDeLaRed';
+import { CastillosDelMuro } from './CastillosDelMuro';
 import { CimentacionDeRed } from './CimentacionDeRed';
 import { getVerCimentacionApiV1PlanosPlanoIdCimentacionGetQueryKey, useVerCimentacionApiV1PlanosPlanoIdCimentacionGet } from '@/api/generado/cimentación-en-red/cimentación-en-red';
-import { castilloBajoElClic, etiquetasDeCastillos, tramoBajoElClic } from './castillosDeLaRed';
+import { castilloBajoElClic, castillosEnPlanta, tramoBajoElClic } from './castillosDeLaRed';
 import { RevestimientosDelMuro } from './RevestimientosDelMuro';
 import { ClasificacionDelMuro } from './ClasificacionDeMuro';
 import { VanosDelTrazo } from './VanosDelTrazo';
@@ -1110,7 +1111,7 @@ export function EspacioDeTrazo({
   const trazarDivisoria = useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost<ErrorApi>();
   // La red de muros del plano (2.1): los nodos que se enganchan al trazar y se mueven. Solo se pide con la herramienta «Trazar muro».
   const redDeMuros = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'vano') },
+    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'vano' || herramienta === 'seleccionar') },
   });
   const nodosDeLaRed = useMemo(() => redDeMuros.data?.nodos ?? [], [redDeMuros.data]);
   const tramosDeLaRed = useMemo(() => redDeMuros.data?.tramos ?? [], [redDeMuros.data]);
@@ -1121,13 +1122,21 @@ export function EspacioDeTrazo({
   const enCimentacion = cimentacionDeRed.data?.es_cimentacion === true;
   // Castillos de la red (2.2): se piden con «Trazar muro», igual que la red.
   const castillosDeLaRed = useVerCastillosApiV1PlanosPlanoIdCastillosGet(planoElegido, plano ? { version_plano: plano.version } : undefined, {
-    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || seleccion?.tipo === 'trazo') },
+    query: { enabled: planoElegido !== '' && plano !== undefined && (herramienta === 'muro' || herramienta === 'seleccionar' || seleccion?.tipo === 'trazo') },
   });
   const partirTramoDeRed = usePartirTramoApiV1RedDeMurosTramosTrazoIdPartirPost<ErrorApi>();
   const colocarCastillo = useColocarCastilloApiV1PlanosPlanoIdCastillosPost<ErrorApi>();
   const moverCastillo = useMoverCastilloApiV1CastillosCastilloIdPatch<ErrorApi>();
   const [partirAlColocar, setPartirAlColocar] = useState(false);
-  const [castilloPorMover, setCastilloPorMover] = useState<string | null>(null);
+  // Los castillos a escala sobre su muro: se ven con «Seleccionar» y con «Trazar muro».
+  const tramoElegidoDeLaRed = useMemo(
+    () => (seleccion?.tipo === 'trazo' ? tramosDeLaRed.find((t) => t.trazo_id === seleccion.id) : undefined),
+    [seleccion, tramosDeLaRed],
+  );
+  const castillosEnLaPlanta = useMemo(
+    () => (herramienta === 'muro' || herramienta === 'seleccionar' ? castillosEnPlanta(castillosDeLaRed.data?.castillos ?? [], nodosDeLaRed, tramosDeLaRed) : []),
+    [herramienta, castillosDeLaRed.data, nodosDeLaRed, tramosDeLaRed],
+  );
   /** El castillo elegido en la planta: sobre él se cambia el tipo, se mueve, se elimina o se restaura. */
   const [castilloElegido, setCastilloElegido] = useState<string | null>(null);
   /** Trazar muro: el último nodo (o el punto) desde donde sigue el siguiente tramo; `null` = aún no hay primer clic. */
@@ -1474,7 +1483,6 @@ export function EspacioDeTrazo({
   function limpiarDibujo() {
     setMuroEnCurso(null);
     setNodoPorMover(null);
-    setCastilloPorMover(null);
     setDivisoriaDesde(null);
     setBorrador([]);
     setTramosContorno([]);
@@ -1495,6 +1503,31 @@ export function EspacioDeTrazo({
       }
     }
     return mejor;
+  }
+
+  /** Un clic sobre un castillo de la planta lo elige y elige también su muro: el panel del muro dice sus castillos. */
+  function elegirCastilloEnLaPlanta(id: string) {
+    setCastilloElegido(id);
+    const c = (castillosDeLaRed.data?.castillos ?? []).find((x) => x.id === id);
+    const muro = c?.cargo_tramo_id ?? c?.tramo_id ?? null;
+    if (muro) {
+      setSeleccion({ tipo: 'trazo', id: muro });
+      setExtras(new Set());
+    }
+  }
+
+  /** Arrastrar un castillo por su muro: se manda al soltar, en metros desde el inicio del muro. */
+  async function moverCastilloEnLaPlanta(id: string, donde: { readonly trazoId: string; readonly distanciaPlano: number }) {
+    const t = tramosDeLaRed.find((x) => x.trazo_id === donde.trazoId);
+    const c = castillosEnLaPlanta.find((x) => x.id === id);
+    if (!t || !c) return;
+    try {
+      await moverCastillo.mutateAsync({ castilloId: id, data: { tramo_id: donde.trazoId, distancia_m: (donde.distanciaPlano * c.metrosPorUnidad).toFixed(3) } });
+      setAviso('Castillo movido.');
+      refrescarLaRed();
+    } catch (err) {
+      setAviso(err instanceof Error ? err.message : 'No se pudo mover el castillo.');
+    }
   }
 
   function refrescarLaRed() {
@@ -1580,10 +1613,10 @@ export function EspacioDeTrazo({
     }
     if (modoDeMuro === 'castillo') {
       // Un clic sobre un castillo ya colocado lo elige (no pone otro encima); sus acciones salen en el panel.
-      const bajoElClic = castilloPorMover === null ? castilloBajoElClic(castillosDeLaRed.data?.castillos ?? [], p, tolerancia) : null;
+      const bajoElClic = castilloBajoElClic(castillosDeLaRed.data?.castillos ?? [], p, tolerancia);
       if (bajoElClic !== null) {
-        setCastilloElegido(bajoElClic.id);
-        setAviso(`Castillo ${bajoElClic.elemento_ref} elegido: cambia su tipo, muévelo o elimínalo en el panel.`);
+        elegirCastilloEnLaPlanta(bajoElClic.id);
+        setAviso(`Castillo ${bajoElClic.elemento_ref} elegido: cambia su tipo, muévelo o quítalo en el panel.`);
         return;
       }
       const sobreTramo = cerca === null ? tramoBajoElClic(nodosDeLaRed, tramosDeLaRed, p, tolerancia) : null;
@@ -1592,22 +1625,13 @@ export function EspacioDeTrazo({
         return;
       }
       try {
-        if (castilloPorMover !== null) {
-          await moverCastillo.mutateAsync({
-            castilloId: castilloPorMover,
-            data: cerca ? { nodo_id: cerca.id } : { tramo_id: sobreTramo!.trazoId, distancia_m: String(sobreTramo!.distanciaM) },
-          });
-          setCastilloPorMover(null);
-          setAviso('Castillo movido.');
-        } else {
-          const r = await colocarCastillo.mutateAsync({
-            planoId: plano.id,
-            data: cerca
-              ? { version_plano: plano.version, nodo_id: cerca.id }
-              : { version_plano: plano.version, tramo_id: sobreTramo!.trazoId, distancia_m: String(sobreTramo!.distanciaM), partir: partirAlColocar },
-          });
-          setAviso(`Castillo colocado${partirAlColocar && !cerca ? ' y tramo partido' : ''}: ${r.tramos.length} tramo${r.tramos.length === 1 ? '' : 's'} cambiaron de largo medido.`);
-        }
+        const r = await colocarCastillo.mutateAsync({
+          planoId: plano.id,
+          data: cerca
+            ? { version_plano: plano.version, nodo_id: cerca.id }
+            : { version_plano: plano.version, tramo_id: sobreTramo!.trazoId, distancia_m: String(sobreTramo!.distanciaM), partir: partirAlColocar },
+        });
+        setAviso(`Castillo colocado${partirAlColocar && !cerca ? ' y tramo partido' : ''}: ${r.tramos.length} tramo${r.tramos.length === 1 ? '' : 's'} cambiaron de largo medido.`);
         refrescarLaRed();
       } catch (err) {
         setAviso(`No se pudo colocar el castillo: ${err instanceof Error ? err.message : 'error'}`);
@@ -2984,10 +3008,8 @@ export function EspacioDeTrazo({
     () => [
       ...etiquetas,
       ...etiquetasDeZonas(featuresVisibles, zonasDelPlano.data?.zonas ?? []),
-      // En la planta cada castillo dice su tipo (K-1, K-2) sin abrir nada; el elegido va entre corchetes.
-      ...(herramienta === 'muro' ? etiquetasDeCastillos(castillosDeLaRed.data?.castillos ?? [], castilloElegido) : []),
     ],
-    [etiquetas, featuresVisibles, zonasDelPlano.data, herramienta, castillosDeLaRed.data, castilloElegido],
+    [etiquetas, featuresVisibles, zonasDelPlano.data],
   );
   const cotas = useMemo(
     () => (mostrarCotas ? featuresVisibles.flatMap((f) => cotasDe(f.geometry, escalaDelPlano, f.properties.pendiente_pct)) : []),
@@ -3193,19 +3215,28 @@ export function EspacioDeTrazo({
             datos={castillosDeLaRed.data}
             partirAlColocar={partirAlColocar}
             onPartirAlColocar={setPartirAlColocar}
-            castilloPorMover={castilloPorMover}
-            castilloElegido={castilloElegido}
-            onElegir={setCastilloElegido}
-            onMover={(id) => {
-              setCastilloPorMover(id);
-              if (id !== null) setModoDeMuro('castillo');
-            }}
             onCambio={(mensaje) => {
               setAviso(mensaje);
               refrescarLaRed();
             }}
             onError={(mensaje) => setAviso(mensaje)}
           />
+          {tramoElegidoDeLaRed && (
+            <CastillosDelMuro
+              planoId={plano.id}
+              version={plano.version}
+              trazoId={tramoElegidoDeLaRed.trazo_id}
+              largoM={Number(tramoElegidoDeLaRed.largo_m)}
+              datos={castillosDeLaRed.data}
+              castilloElegido={castilloElegido}
+              onElegir={setCastilloElegido}
+              onCambio={(mensaje) => {
+                setAviso(mensaje);
+                refrescarLaRed();
+              }}
+              onError={(mensaje) => setAviso(mensaje)}
+            />
+          )}
           </>
         ) : vanoElegido ? (
           <VanoElegido
@@ -3377,6 +3408,22 @@ export function EspacioDeTrazo({
                   setPlantillaDeMuro(id);
                   setPestana('artefacto');
                 }}
+              />
+            )}
+            {tramoElegidoDeLaRed && plano && (
+              <CastillosDelMuro
+                planoId={plano.id}
+                version={plano.version}
+                trazoId={tramoElegidoDeLaRed.trazo_id}
+                largoM={Number(tramoElegidoDeLaRed.largo_m)}
+                datos={castillosDeLaRed.data}
+                castilloElegido={castilloElegido}
+                onElegir={setCastilloElegido}
+                onCambio={(mensaje) => {
+                  setAviso(mensaje);
+                  refrescarLaRed();
+                }}
+                onError={(mensaje) => setAviso(mensaje)}
               />
             )}
             {seleccionado.geometry.type === 'LineString' && seleccionado.properties.grosor_m != null && (
@@ -4239,10 +4286,7 @@ export function EspacioDeTrazo({
                 borrador={polilineaEnCurso ? borrador : []}
                 marcas={
                   herramienta === 'muro'
-                    ? [
-                        ...nodosDeLaRed.map((n): Punto => [n.x, n.y]),
-                        ...(castillosDeLaRed.data?.castillos ?? []).filter((c) => !c.suprimido && c.x != null && c.y != null).map((c): Punto => [c.x as number, c.y as number]),
-                      ]
+                    ? nodosDeLaRed.map((n): Punto => [n.x, n.y])
                     : polilineaEnCurso
                       ? []
                       : borrador
@@ -4259,6 +4303,12 @@ export function EspacioDeTrazo({
                 onMover={asistida ? setCursor : undefined}
                 onCoordenadas={ponerCoordenadas}
                 onMenu={abrirMenuDelTrazo}
+                castillos={castillosEnLaPlanta}
+                castilloElegidoId={castilloElegido}
+                muroDeCastillosId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
+                castillosInteractivos={herramienta === 'seleccionar' || (herramienta === 'muro' && muroEnCurso === null)}
+                onElegirCastillo={elegirCastilloEnLaPlanta}
+                onMoverCastillo={moverCastilloEnLaPlanta}
                 vanos={vanosVisibles}
                 vanoElegidoId={vanoElegidoId}
                 onElegirVano={elegirVano}
@@ -4397,9 +4447,7 @@ export function EspacioDeTrazo({
                     {modoDeMuro === 'partir'
                       ? 'Partir tramo: clic sobre un tramo, donde nace el nodo'
                       : modoDeMuro === 'castillo'
-                        ? castilloPorMover !== null
-                          ? 'Clic en el nodo o tramo adonde va el castillo'
-                          : 'Castillo: clic en un nodo o sobre un tramo'
+                        ? 'Castillo: clic en un nodo o sobre un tramo'
                         : modoDeMuro === 'divisoria'
                           ? divisoriaDesde === null
                             ? 'Línea divisoria: clic en el primer punto (cierra un recinto sin ser muro)'

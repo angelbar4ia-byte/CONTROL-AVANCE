@@ -51,6 +51,7 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
     VanoParaJamba,
     apoyos_de_tramo,
     punto_del_castillo,
+    red_en_memoria,
     separaciones_excedidas,
     tramo_de_cargo,
 )
@@ -80,7 +81,15 @@ async def apoyos_del_tramo(repo: RepositorioCastillosDeRed, red: RepositorioRedD
     plano = await red.plano(UUID(str(tramo["plano_id"])))
     escala = float(plano["escala_m_por_unidad"]) if plano and plano.get("escala_m_por_unidad") is not None else 1.0
     dominio = red_de_dominio(await red.red(UUID(str(tramo["plano_id"])), int(tramo["version_plano"])))
-    return apoyos_de_tramo(dominio, str(trazo_id), [guardado_de(f) for f in await repo.del_tramo_y_sus_nodos(trazo_id)], escala)
+    hoja = await planes_de_la_hoja(repo, UUID(str(tramo["plano_id"])), int(tramo["version_plano"]), dominio)
+    memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, hoja.anchos.get(hoja.reglas.elemento_ref, Decimal("0.15")))
+    guardados = {str(f["id"]): f for f in await repo.del_tramo_y_sus_nodos(trazo_id)}
+    # Un cruce sin nodo cuelga de uno de los dos muros y apoya a los dos: se suman los castillos de los nodos en memoria que caen sobre este tramo.
+    for nodo_id, _ in memoria.sobre.get(str(trazo_id), ()):
+        for f in await repo.de_la_hoja(UUID(str(tramo["plano_id"])), int(tramo["version_plano"])):
+            if f.get("clave") == f"nodo:{nodo_id}":
+                guardados[str(f["id"])] = f
+    return apoyos_de_tramo(dominio, str(trazo_id), [guardado_de(f) for f in guardados.values()], escala, memoria)
 
 
 @dataclass
@@ -154,7 +163,7 @@ class GestionarCastillosDeLaRed:
         ]
         separaciones = [
             {"tramo_ids": [UUID(t) for t in tramos_], "distancia_m": distancia, "pide_m": pide, "aviso": f"Hay {distancia:.2f} m entre dos castillos y el artefacto pide {pide:.2f}."}
-            for tramos_, distancia, pide in separaciones_excedidas(dominio, hoja.planes, escala, [guardado_de(f) for f in await self._castillos.de_la_hoja(plano_id, version_plano)], vanos)
+            for tramos_, distancia, pide in separaciones_excedidas(dominio, hoja.planes, escala, [guardado_de(f) for f in await self._castillos.de_la_hoja(plano_id, version_plano)], vanos, anchos=hoja.anchos)
         ]
         return {
             "separaciones": separaciones,
@@ -417,13 +426,14 @@ class GestionarCastillosDeLaRed:
         self._exigir_que_toca([t for t in tramos if str(t["trazo_id"]) == str(trazo_id)], rol, usuario_id)
         hoja = await planes_de_la_hoja(self._castillos, plano_id, version, dominio)
         escala = self._escala(plano)
+        memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, hoja.anchos.get(hoja.reglas.elemento_ref, Decimal("0.15")))
         async with self._uow:
             for c in await self._castillos.de_la_hoja(plano_id, version):
                 if c["origen"] != ORIGEN_REGLA:
                     continue
                 carga = tramo_de_cargo(
                     dominio, nodo_id=str(c["nodo_id"]) if c["nodo_id"] else None, tramo_id=str(c["tramo_id"]) if c["tramo_id"] else None,
-                    escala=escala, ref=str(c["elemento_ref"]), planes=hoja.planes,
+                    escala=escala, ref=str(c["elemento_ref"]), planes=hoja.planes, memoria=memoria,
                 )
                 if carga != str(trazo_id):
                     continue

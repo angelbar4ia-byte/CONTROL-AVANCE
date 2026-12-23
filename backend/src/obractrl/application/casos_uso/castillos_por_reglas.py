@@ -20,6 +20,7 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
     VanoParaJamba,
     plan_del_tramo,
     reconciliar,
+    red_en_memoria,
     tramo_de_cargo,
 )
 from obractrl.domain.cuantificacion.elementos_parametricos import normalizar_parametros
@@ -115,7 +116,9 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
         VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")))
         for v in await repo.vanos_de_los_tramos(plano_id, version_plano)
     ]
-    r = reconciliar(dominio, reglas, [guardado_de(f) for f in filas], escala=escala, ancho_m=ancho_hoja, vanos=vanos, planes=hoja.planes, anchos=hoja.anchos, rangos=hoja.rangos)
+    # La red en memoria (muros que se tocan) se construye UNA vez por recálculo y la usan la regla y el cargo de cada castillo.
+    memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, ancho_hoja)
+    r = reconciliar(dominio, reglas, [guardado_de(f) for f in filas], escala=escala, ancho_m=ancho_hoja, vanos=vanos, planes=hoja.planes, anchos=hoja.anchos, rangos=hoja.rangos, memoria=memoria)
     for c in r.crear:
         ref = c.elemento_ref or reglas.elemento_ref
         await repo.crear(
@@ -146,7 +149,7 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
             if f["suprimido"]
             else tramo_de_cargo(
                 dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None,
-                escala=escala, ref=str(f["elemento_ref"]), planes=hoja.planes,
+                escala=escala, ref=str(f["elemento_ref"]), planes=hoja.planes, memoria=memoria,
             )
         )
         cargos[UUID(str(f["id"]))] = UUID(cargo) if cargo else None

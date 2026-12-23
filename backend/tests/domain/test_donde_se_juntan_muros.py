@@ -157,3 +157,71 @@ def test_recalcular_dos_veces_no_cambia_nada() -> None:
     ]
     otra = reconciliar(red, ReglasDeCastillos(), guardados, escala=1.0, ancho_m=D("0.15"), planes=planes, anchos=ANCHOS, rangos=RANGOS)
     assert (otra.crear, otra.mover, otra.borrar) == ([], [], [])
+
+
+# ── c · muros que se cruzan sin nodo · d · esquina casi cerrada · e · una sola red en memoria ──────────
+
+
+def _cruce(largo_a: float, largo_b: float, a_lo_largo_a: float, a_lo_largo_b: float, con_nodo: bool) -> tuple[RedDeMuros, dict[str, PlanDeTramo]]:
+    """Un muro horizontal K-1 (y=2) y uno vertical K-2 de 4 m (x=a_lo_largo_a) que lo cruza a `a_lo_largo_b` de su inicio."""
+    y = a_lo_largo_b
+    if not con_nodo:
+        nodos = {"a": (0.0, y), "b": (largo_a, y), "n": (a_lo_largo_a, 0.0), "u": (a_lo_largo_a, largo_b)}
+        return _red(nodos, [("m", "a", "b"), ("v", "n", "u")]), {"m": K1_SEP3, "v": K2_SEP2}
+    nodos = {"a": (0.0, y), "b": (largo_a, y), "x": (a_lo_largo_a, y), "n": (a_lo_largo_a, 0.0), "u": (a_lo_largo_a, largo_b)}
+    tramos = [("m", "a", "x"), ("m2", "x", "b"), ("v", "n", "x"), ("v2", "x", "u")]
+    return _red(nodos, tramos), {"m": K1_SEP3, "m2": K1_SEP3, "v": K2_SEP2, "v2": K2_SEP2}
+
+
+def test_dos_muros_que_se_cruzan_sin_nodo_dejan_un_solo_castillo_en_el_cruce() -> None:
+    for largo, donde, esperados_k1 in ((6.0, 3.0, [0.0, 6.0]), (9.0, 4.0, [0.0, 2.0, 6.5, 9.0])):
+        sin = _lugares(*_cruce(largo, 4.0, donde, 2.0, False))
+        con = _lugares(*_cruce(largo, 4.0, donde, 2.0, True))
+        assert sin == con
+        assert [x for x, _ in _de(sin, "K-1")] == esperados_k1
+        assert _de(sin, "K-2") == [(donde, 0.0), (donde, 2.0), (donde, 4.0)]
+
+
+def test_el_castillo_del_cruce_sin_nodo_cuelga_de_un_muro_y_recalcular_no_lo_duplica() -> None:
+    red, planes = _cruce(6.0, 4.0, 3.0, 2.0, False)
+    r = reconciliar(red, ReglasDeCastillos(), [], escala=1.0, ancho_m=D("0.15"), planes=planes, anchos=ANCHOS, rangos=RANGOS)
+    en_el_cruce = [c for c in r.crear if c.clave.startswith("nodo:x:")]
+    assert len(en_el_cruce) == 1 and en_el_cruce[0].nodo_id is None and en_el_cruce[0].tramo_id in ("m", "v")
+    guardados = [
+        CastilloGuardado(f"c{i}", ANCHOS[c.elemento_ref or "K-1"], "regla", c.clave, nodo_id=c.nodo_id, tramo_id=c.tramo_id, distancia_m=c.distancia_m, regla=c.regla.value)
+        for i, c in enumerate(r.crear)
+    ]
+    otra = reconciliar(red, ReglasDeCastillos(), guardados, escala=1.0, ancho_m=D("0.15"), planes=planes, anchos=ANCHOS, rangos=RANGOS)
+    assert (otra.crear, otra.mover, otra.borrar) == ([], [], [])
+    # Apoya a los dos muros que se cruzan.
+    for tramo in ("m", "v"):
+        assert apoyos_de_tramo(red, tramo, guardados, 1.0), tramo
+
+
+def test_un_muro_pegado_a_la_punta_de_un_tabique_conserva_el_castillo_de_la_esquina() -> None:
+    red = _red({"a": (0.0, 0.0), "b": (6.0, 0.0), "n": (0.10, 0.0), "u": (0.10, 4.0)}, [("m", "a", "b"), ("u", "n", "u")])
+    lugares = _lugares(red, {"m": TABIQUE, "u": K1_SEP3})
+    assert [round(y, 1) for _, y in _de(lugares, "K-1")] == [0.0, 2.0, 4.0]
+    assert len([1 for _, x, y in lugares if x < 0.2 and y < 0.2]) == 1
+
+
+def test_la_red_en_memoria_se_construye_una_vez_aunque_haya_muchos_castillos() -> None:
+    from obractrl.domain.cuantificacion.castillos_de_la_red import red_en_memoria
+
+    nodos: dict[str, tuple[float, float]] = {}
+    tramos: list[tuple[str, str, str]] = []
+    planes: dict[str, PlanDeTramo] = {}
+    for c in range(4):
+        x0 = c * 20.0
+        nodos.update({f"{c}a": (x0, 0.0), f"{c}b": (x0 + 13, 0.0)})
+        tramos.append((f"{c}m", f"{c}a", f"{c}b"))
+        planes[f"{c}m"] = K2_SEP3
+        for i, x in enumerate((2.5, 5.0, 7.5, 10.0)):
+            nodos.update({f"{c}p{i}": (x0 + x, 0.0), f"{c}q{i}": (x0 + x, 4.0)})
+            tramos.append((f"{c}i{i}", f"{c}p{i}", f"{c}q{i}"))
+            planes[f"{c}i{i}"] = K1_SEP2
+    red = _red(nodos, tramos)
+    memoria = red_en_memoria(red, 1.0, planes, ANCHOS, D("0.15"))
+    r = reconciliar(red, ReglasDeCastillos(), [], escala=1.0, ancho_m=D("0.15"), planes=planes, anchos=ANCHOS, rangos=RANGOS, memoria=memoria)
+    cargos = {tramo_de_cargo(red, nodo_id=c.nodo_id, tramo_id=c.tramo_id, ref=c.elemento_ref, planes=planes, memoria=memoria) for c in r.crear}
+    assert cargos <= set(red.tramos)

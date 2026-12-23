@@ -38,6 +38,7 @@ from itertools import pairwise
 
 from obractrl.domain.cuantificacion.red_de_muros import (
     ErrorDeRedDeMuros,
+    Nodo,
     RedDeMuros,
     TipoDeNodo,
     Tramo,
@@ -53,6 +54,7 @@ __all__ = [
     "PlanDeTramo",
     "PuntoDeCorte",
     "Reconciliacion",
+    "RedEnMemoria",
     "ReglaDeCastillo",
     "ReglasDeCastillos",
     "VanoParaJamba",
@@ -62,6 +64,7 @@ __all__ = [
     "punto_de_corte",
     "punto_del_castillo",
     "reconciliar",
+    "red_en_memoria",
     "repartir_al_partir",
     "separaciones_excedidas",
     "tramo_de_cargo",
@@ -275,33 +278,31 @@ def _donde_guardado(c: CastilloGuardado) -> tuple[str | None, str | None, Decima
 
 
 def tramo_de_cargo(
-    red: RedDeMuros, *, nodo_id: str | None = None, tramo_id: str | None = None, escala: float | None = None, ref: str | None = None, planes: Mapping[str, PlanDeTramo] | None = None
+    red: RedDeMuros,
+    *,
+    nodo_id: str | None = None,
+    tramo_id: str | None = None,
+    escala: float | None = None,
+    ref: str | None = None,
+    planes: Mapping[str, PlanDeTramo] | None = None,
+    memoria: RedEnMemoria | None = None,
 ) -> str | None:
     """El tramo al que se carga un castillo (el que pierde su ancho de su largo): el suyo si cuelga de un tramo; si cuelga de un nodo, el de la línea que pasa por él (a
     igual línea, el trazado primero) o el único que llega. `None` si el nodo o el tramo ya no existen.
 
-    Con `escala`, un nodo que cae sobre un muro ajeno cuenta como si ese muro estuviera partido ahí. Con `ref` y `planes`, lo carga un muro que pida ESE tipo de castillo en sus
-    nodos (si hay varios, el que lo cargaría de todos modos): así el rastro de cada artefacto trae solo sus castillos."""
+    Con `escala` (o con la `memoria` ya construida: es lo que conviene en un recálculo), los muros que se tocan cuentan como partidos donde se tocan. Con `ref` y `planes`, lo carga
+    un muro que pida ESE tipo de castillo en sus nodos (si hay varios, el que lo cargaría de todos modos): así el rastro de cada artefacto trae solo sus castillos."""
     if tramo_id is not None:
         return tramo_id if tramo_id in red.tramos else None
-    if nodo_id is None or nodo_id not in red.nodos:
+    if nodo_id is None or (nodo_id not in red.nodos and (memoria is None or nodo_id not in memoria.virtuales)):
         return None
-    m = _en_memoria(red, escala) if escala else _RedEnMemoria(red)
-    r = m.red
-    tramos = r.tramos_en(nodo_id)
-    if not tramos:
-        return None
-    geometrico = tramos[0] if len(tramos) == 1 else min(r.linea_que_pasa(nodo_id), key=lambda t: (t.orden, t.id))
-    if ref is not None and planes is not None:
-        candidatos = [geometrico, *sorted((t for t in tramos if t.id != geometrico.id), key=lambda t: (t.orden, t.id))]
-        for t in candidatos:
-            plan = planes.get(m.id_real(t.id))
-            if plan is not None and plan.pide and (plan.nodo_ref or "").strip().lower() == ref.strip().lower():
-                return m.id_real(t.id)
-    return m.id_real(geometrico.id)
+    m = memoria if memoria is not None else (red_en_memoria(red, escala) if escala else RedEnMemoria(red))
+    return m.cargo_de_nodo(nodo_id, ref, planes)
 
 
-def apoyos_de_tramo(red: RedDeMuros, tramo_id: str, castillos: Iterable[CastilloGuardado], escala: float) -> list[tuple[Decimal, Decimal]]:
+def apoyos_de_tramo(
+    red: RedDeMuros, tramo_id: str, castillos: Iterable[CastilloGuardado], escala: float, memoria: RedEnMemoria | None = None
+) -> list[tuple[Decimal, Decimal]]:
     """Los castillos que apoyan la cadena CE2 de un tramo (`cadenas_del_muro.apoyos_de_castillos`): `(centro_m, ancho_m)` de los que cuelgan del tramo (a su distancia) y de
     los de sus dos nodos (en 0 y en el largo del tramo), sin los quitados. Ordenados por posición."""
     tramo = red.tramos.get(tramo_id)
@@ -318,8 +319,10 @@ def apoyos_de_tramo(red: RedDeMuros, tramo_id: str, castillos: Iterable[Castillo
             apoyos.add((Decimal(0), c.ancho_m))
         elif c.nodo_id == tramo.nodo_fin:
             apoyos.add((largo, c.ancho_m))
-    for nodo_id, d in _en_memoria(red, escala).sobre.get(tramo_id, ()):
-        apoyos.update((d, c.ancho_m) for c in castillos if not c.suprimido and c.nodo_id == nodo_id)
+    m = memoria if memoria is not None else red_en_memoria(red, escala)
+    for nodo_id, d in m.sobre.get(tramo_id, ()):
+        # Lo de un nodo que cae sobre el muro, o de un cruce sin nodo (su castillo cuelga de uno de los dos muros y apoya a los dos).
+        apoyos.update((d, c.ancho_m) for c in castillos if not c.suprimido and (c.nodo_id == nodo_id or c.clave == f"nodo:{nodo_id}"))
     return sorted(apoyos)
 
 
@@ -328,18 +331,26 @@ def _largo(red: RedDeMuros, tramo: Tramo, escala: float) -> Decimal:
 
 
 @dataclass(frozen=True)
-class _RedEnMemoria:
-    """La red como si cada muro que otro termina a la mitad estuviera partido ahí (lo que hace «Partir tramo»), sin tocar nada guardado.
+class RedEnMemoria:
+    """La red como si los muros que se tocan estuvieran partidos donde se tocan (lo que haría «Partir tramo»), sin tocar nada guardado. Se construye UNA vez por cálculo.
 
-    Un nodo que cae sobre un tramo ajeno (a no más de medio grosor + 5 cm de su eje) parte ese tramo EN MEMORIA: la primera parte conserva el id del tramo y las siguientes llevan
-    `id~k`. Un nodo a menos de un castillo de la punta del tramo es la misma esquina: no parte nada y no lleva castillo propio (`pegados`)."""
+    - Un nodo que cae sobre un tramo ajeno (a no más de medio grosor + 5 cm de su eje) parte ese tramo ahí: la primera parte conserva el id del tramo y las siguientes llevan `id~k`.
+    - Dos muros que se cruzan sin nodo se parten en el cruce, en un nodo en memoria (`x:tramo:tramo`). Su castillo cuelga del muro que lo carga, a su distancia.
+    - Un nodo pegado a la punta de otro (sus castillos se encimarían) es la misma esquina: se junta con ese nodo (`fusion`)."""
 
     red: RedDeMuros
     partes: dict[str, tuple[str, Decimal]] = field(default_factory=dict)
     """id de la parte → (id del tramo real, distancia real a la que empieza la parte, en m)."""
     sobre: dict[str, list[tuple[str, Decimal]]] = field(default_factory=dict)
-    """tramo real → [(nodo que cae sobre él, distancia a lo largo de su eje)]."""
-    pegados: frozenset[str] = frozenset()
+    """tramo real → [(nodo, distancia a lo largo de su eje)] de los nodos (reales o en memoria) que caen sobre él."""
+    fusion: dict[str, str] = field(default_factory=dict)
+    """nodo real → el nodo con el que es la misma esquina."""
+    virtuales: frozenset[str] = frozenset()
+    """Los nodos que solo existen en memoria (cruces sin nodo)."""
+
+    @property
+    def partida(self) -> bool:
+        return bool(self.partes or self.fusion)
 
     def a_virtual(self, tramo_id: str | None, d: Decimal | None) -> tuple[str | None, Decimal | None]:
         if tramo_id is None or d is None:
@@ -361,23 +372,101 @@ class _RedEnMemoria:
     def id_real(self, tramo_id: str) -> str:
         return self.partes[tramo_id][0] if tramo_id in self.partes else tramo_id
 
+    def guardado_virtual(self, g: CastilloGuardado) -> CastilloGuardado:
+        """Un castillo guardado visto sobre la red en memoria: el de un cruce sin nodo (`nodo:x:…`, sin tocar) vuelve a su nodo en memoria."""
+        if g.clave and g.clave.startswith("nodo:x:") and not g.movido:
+            return replace(g, nodo_id=g.clave[len("nodo:"):], tramo_id=None, distancia_m=None)
+        if g.nodo_id in self.fusion:
+            return replace(g, nodo_id=self.fusion[g.nodo_id])
+        if g.tramo_id is not None and g.distancia_m is not None:
+            t, d = self.a_virtual(g.tramo_id, g.distancia_m)
+            return replace(g, tramo_id=t, distancia_m=d)
+        return g
 
-def _en_memoria(red: RedDeMuros, escala: float, ancho_de_castillo_m: Decimal = Decimal("0.15")) -> _RedEnMemoria:
+    def cargo_de_nodo(self, nodo_id: str, ref: str | None = None, planes: Mapping[str, PlanDeTramo] | None = None) -> str | None:
+        """El tramo (real) que carga un castillo en un nodo de la red en memoria."""
+        nodo_id = self.fusion.get(nodo_id, nodo_id)
+        r = self.red
+        if nodo_id not in r.nodos:
+            return None
+        tramos = r.tramos_en(nodo_id)
+        if not tramos:
+            return None
+        geometrico = tramos[0] if len(tramos) == 1 else min(r.linea_que_pasa(nodo_id), key=lambda t: (t.orden, t.id))
+        if ref is not None and planes is not None:
+            candidatos = [geometrico, *sorted((t for t in tramos if t.id != geometrico.id), key=lambda t: (t.orden, t.id))]
+            for t in candidatos:
+                plan = planes.get(self.id_real(t.id))
+                if plan is not None and plan.pide and (plan.nodo_ref or "").strip().lower() == ref.strip().lower():
+                    return self.id_real(t.id)
+        return self.id_real(geometrico.id)
+
+    def donde_real(self, nodo_id: str | None, tramo_id: str | None, d: Decimal | None, ref: str | None, planes: Mapping[str, PlanDeTramo] | None) -> tuple[str | None, str | None, Decimal | None]:
+        """Dónde cuelga en la hoja real lo que la regla puso en la red en memoria: un cruce sin nodo cuelga del muro que lo carga, a su distancia."""
+        if nodo_id is not None and nodo_id in self.virtuales:
+            cargo = self.cargo_de_nodo(nodo_id, ref, planes)
+            for nodo, a_lo_largo in self.sobre.get(cargo or "", ()):
+                if nodo == nodo_id:
+                    return None, cargo, a_lo_largo
+        if tramo_id is not None:
+            t, dist = self.a_real(tramo_id, d)
+            return None, t, dist
+        return nodo_id, None, None
+
+
+_ULTIMA: list[tuple[object, ...]] = []
+"""La última red en memoria construida, con lo que la determinó: quien pregunta el cargo de cada castillo de una misma hoja no la rehace (la red es inmutable)."""
+
+
+def red_en_memoria(
+    red: RedDeMuros, escala: float, planes: Mapping[str, PlanDeTramo] | None = None, anchos: Mapping[str, Decimal] | None = None, ancho_m: Decimal = Decimal("0.15")
+) -> RedEnMemoria:
+    """Construye la red en memoria de una hoja (ver `RedEnMemoria`). `planes` y `anchos` dicen qué ancho tendría el castillo de cada nodo: dos nodos están pegados si sus castillos
+    se encimarían (a menos de la mitad de la suma de sus anchos). Con la misma red, escala, planes y anchos devuelve la ya construida."""
+    if _ULTIMA:
+        r0, e0, p0, a0, w0, memoria = _ULTIMA[0]
+        if r0 is red and e0 == escala and p0 is planes and a0 is anchos and w0 == ancho_m:
+            return memoria  # type: ignore[return-value]
+    memoria = _construir_red_en_memoria(red, escala, planes, anchos, ancho_m)
+    _ULTIMA[:] = [(red, escala, planes, anchos, ancho_m, memoria)]
+    return memoria
+
+
+def _construir_red_en_memoria(
+    red: RedDeMuros, escala: float, planes: Mapping[str, PlanDeTramo] | None, anchos: Mapping[str, Decimal] | None, ancho_m: Decimal
+) -> RedEnMemoria:
     if escala <= 0 or not red.tramos:
-        return _RedEnMemoria(red)
+        return RedEnMemoria(red)
+
+    def ancho_del_nodo(nodo_id: str) -> Decimal:
+        pedidos = [
+            anchos[p.nodo_ref]
+            for t in red.tramos_en(nodo_id)
+            for p in [(planes or {}).get(t.id)]
+            if p is not None and p.pide and p.nodo_ref is not None and anchos is not None and p.nodo_ref in anchos
+        ]
+        return max(pedidos, default=ancho_m)
+
+    fusion: dict[str, str] = {}
     cortes: dict[str, list[tuple[Decimal, str]]] = {}
-    pegados: set[str] = set()
+    nodos = dict(red.nodos)
+    tramos_ordenados = sorted(red.tramos.values(), key=lambda t: (t.orden, t.id))
+
+    def eje(t: Tramo) -> tuple[Nodo, Nodo, float, float, float]:
+        a, b = red.nodos[t.nodo_ini], red.nodos[t.nodo_fin]
+        dx, dy = b.x - a.x, b.y - a.y
+        return a, b, dx, dy, math.hypot(dx, dy)
+
+    # 1 · Un nodo que cae sobre un tramo ajeno.
     for nodo_id in sorted(red.nodos):
         n = red.nodos[nodo_id]
         if not red.grado(nodo_id):
             continue
         mejor: tuple[float, int, str, Decimal, Decimal] | None = None
-        for t in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
+        for t in tramos_ordenados:
             if nodo_id in (t.nodo_ini, t.nodo_fin):
                 continue
-            a, b = red.nodos[t.nodo_ini], red.nodos[t.nodo_fin]
-            dx, dy = b.x - a.x, b.y - a.y
-            largo_plano = math.hypot(dx, dy)
+            a, _b, dx, dy, largo_plano = eje(t)
             if largo_plano == 0:
                 continue
             a_lo_largo = ((n.x - a.x) * dx + (n.y - a.y) * dy) / largo_plano * escala
@@ -390,12 +479,41 @@ def _en_memoria(red: RedDeMuros, escala: float, ancho_de_castillo_m: Decimal = D
         if mejor is None:
             continue
         _, _, tramo_id, a_lo_largo_d, largo_d = mejor
-        if a_lo_largo_d < ancho_de_castillo_m or largo_d - a_lo_largo_d < ancho_de_castillo_m:
-            pegados.add(nodo_id)
+        t = red.tramos[tramo_id]
+        punta = t.nodo_ini if a_lo_largo_d <= largo_d - a_lo_largo_d else t.nodo_fin
+        distancia_a_la_punta = math.hypot(n.x - red.nodos[punta].x, n.y - red.nodos[punta].y) * escala
+        if distancia_a_la_punta < float((ancho_del_nodo(nodo_id) + ancho_del_nodo(punta)) / 2) - 1e-9:
+            fusion[nodo_id] = punta
             continue
         cortes.setdefault(tramo_id, []).append((a_lo_largo_d, nodo_id))
-    if not cortes:
-        return _RedEnMemoria(red, pegados=frozenset(pegados))
+
+    # 2 · Dos muros que se cruzan sin nodo: se parten los dos en el cruce.
+    virtuales: set[str] = set()
+    margen = 0.1
+    for i, t1 in enumerate(tramos_ordenados):
+        for t2 in tramos_ordenados[i + 1:]:
+            if {t1.nodo_ini, t1.nodo_fin} & {t2.nodo_ini, t2.nodo_fin} or t1.nodo_ini in fusion or t1.nodo_fin in fusion or t2.nodo_ini in fusion or t2.nodo_fin in fusion:
+                continue
+            a1, _b1, dx1, dy1, l1 = eje(t1)
+            a2, _b2, dx2, dy2, l2 = eje(t2)
+            if l1 == 0 or l2 == 0:
+                continue
+            den = dx1 * dy2 - dy1 * dx2
+            if abs(den) < 1e-12 * l1 * l2:
+                continue
+            u = ((a2.x - a1.x) * dy2 - (a2.y - a1.y) * dx2) / den
+            v = ((a2.x - a1.x) * dy1 - (a2.y - a1.y) * dx1) / den
+            along1, along2 = u * l1 * escala, v * l2 * escala
+            if not (margen < along1 < l1 * escala - margen and margen < along2 < l2 * escala - margen):
+                continue
+            nid = f"x:{t1.id}:{t2.id}"
+            nodos[nid] = Nodo(nid, a1.x + u * dx1, a1.y + u * dy1)
+            virtuales.add(nid)
+            cortes.setdefault(t1.id, []).append((_q(Decimal(str(along1))), nid))
+            cortes.setdefault(t2.id, []).append((_q(Decimal(str(along2))), nid))
+
+    if not cortes and not fusion:
+        return RedEnMemoria(red)
     tramos: dict[str, Tramo] = {k: t for k, t in red.tramos.items() if k not in cortes}
     partes: dict[str, tuple[str, Decimal]] = {}
     sobre: dict[str, list[tuple[str, Decimal]]] = {}
@@ -409,7 +527,13 @@ def _en_memoria(red: RedDeMuros, escala: float, ancho_de_castillo_m: Decimal = D
             vid = tramo_id if k == 0 else f"{tramo_id}~{k}"
             tramos[vid] = Tramo(vid, extremos[k], extremos[k + 1], t.grosor_m, t.orden)
             partes[vid] = (tramo_id, desdes[k])
-    return _RedEnMemoria(RedDeMuros(nodos=dict(red.nodos), tramos=tramos), partes, sobre, frozenset(pegados))
+    # Un nodo pegado a otro es el mismo nodo: sus tramos pasan al que se conserva.
+    for vid, t in list(tramos.items()):
+        if t.nodo_ini in fusion or t.nodo_fin in fusion:
+            tramos[vid] = replace(t, nodo_ini=fusion.get(t.nodo_ini, t.nodo_ini), nodo_fin=fusion.get(t.nodo_fin, t.nodo_fin))
+    for sobrante in fusion:
+        nodos.pop(sobrante, None)
+    return RedEnMemoria(RedDeMuros(nodos=nodos, tramos=tramos), partes, sobre, fusion, frozenset(virtuales))
 
 
 def reconciliar(
@@ -423,26 +547,23 @@ def reconciliar(
     planes: Mapping[str, PlanDeTramo] | None = None,
     anchos: Mapping[str, Decimal] | None = None,
     rangos: Mapping[str, tuple[Decimal, Decimal]] | None = None,
+    memoria: RedEnMemoria | None = None,
 ) -> Reconciliacion:
-    """Lo que hay que hacer con los castillos guardados de una hoja (ver `_reconciliar`). Un muro que termina a la mitad de otro cuenta como si este estuviera partido ahí: da lo mismo
-    que partirlo antes, sin partir ni crear nada. Los lugares se calculan sobre la red partida en memoria y se devuelven sobre los tramos reales."""
-    ancho_tope = max((anchos or {reglas.elemento_ref: ancho_m}).values(), default=ancho_m)
-    m = _en_memoria(red, escala, ancho_tope)
-    if m.red is red:
-        return _reconciliar(red, reglas, guardados, escala=escala, ancho_m=ancho_m, vanos=vanos, planes=planes, anchos=anchos, rangos=rangos, pegados=m.pegados)
+    """Lo que hay que hacer con los castillos guardados de una hoja (ver `_reconciliar`). Los muros que se tocan cuentan como partidos donde se tocan: un muro que termina a la mitad
+    de otro, o dos que se cruzan sin nodo, dan lo mismo que partirlos antes, sin partir ni crear nada. Los lugares se calculan sobre la red en memoria y se devuelven sobre los
+    tramos reales (el castillo de un cruce sin nodo cuelga del muro que lo carga, con la clave `nodo:x:…`)."""
+    m = memoria if memoria is not None else red_en_memoria(red, escala, planes, anchos, ancho_m)
+    if not m.partida:
+        return _reconciliar(red, reglas, guardados, escala=escala, ancho_m=ancho_m, vanos=vanos, planes=planes, anchos=anchos, rangos=rangos)
     de_la_hoja = PlanDeTramo.de_la_hoja(reglas)
     planes_v = {**(planes or {}), **{vid: (planes or {}).get(real, de_la_hoja) for vid, (real, _) in m.partes.items()}}
-    guardados_v = [
-        replace(g, tramo_id=t, distancia_m=d) if g.tramo_id is not None and g.distancia_m is not None else g
-        for g in guardados
-        for t, d in [m.a_virtual(g.tramo_id, g.distancia_m)]
-    ]
+    guardados_v = [m.guardado_virtual(g) for g in guardados]
     vanos_v = [replace(v, tramo_id=t or v.tramo_id, posicion_m=d if d is not None else v.posicion_m) for v in vanos for t, d in [m.a_virtual(v.tramo_id, v.posicion_m)]]
-    r = _reconciliar(m.red, reglas, guardados_v, escala=escala, ancho_m=ancho_m, vanos=vanos_v, planes=planes_v, anchos=anchos, rangos=rangos, pegados=m.pegados)
+    r = _reconciliar(m.red, reglas, guardados_v, escala=escala, ancho_m=ancho_m, vanos=vanos_v, planes=planes_v, anchos=anchos, rangos=rangos)
 
     def real(c: CastilloDeRegla) -> CastilloDeRegla:
-        t, d = m.a_real(c.tramo_id, c.distancia_m)
-        return replace(c, tramo_id=t, distancia_m=d)
+        n, t, d = m.donde_real(c.nodo_id, c.tramo_id, c.distancia_m, c.elemento_ref, planes)
+        return replace(c, nodo_id=n, tramo_id=t, distancia_m=d)
 
     salida = Reconciliacion(
         crear=[real(c) for c in r.crear], mover=[(i, real(c)) for i, c in r.mover], borrar=list(r.borrar), reclasificar=list(r.reclasificar), tipos=dict(r.tipos),
@@ -467,7 +588,6 @@ def _reconciliar(
     planes: Mapping[str, PlanDeTramo] | None = None,
     anchos: Mapping[str, Decimal] | None = None,
     rangos: Mapping[str, tuple[Decimal, Decimal]] | None = None,
-    pegados: frozenset[str] = frozenset(),
 ) -> Reconciliacion:
     """Lo que hay que hacer con los castillos guardados de una hoja para que cumplan las reglas. `ancho_m` es lo que mide a lo largo del muro el castillo de las reglas de la hoja.
 
@@ -483,7 +603,7 @@ def _reconciliar(
     por_clave = {c.clave: c for c in guardados if c.clave}
     deseados: dict[str, CastilloDeRegla] = {}
     # Un nodo que ya tiene un castillo puesto a mano (u otro que no es el suyo de regla) no recibe otro por regla.
-    ocupados = {g.nodo_id for g in guardados if g.nodo_id and not g.suprimido and g.clave != f"nodo:{g.nodo_id}" and not (g.clave or "").startswith("sep:")} | set(pegados)
+    ocupados = {g.nodo_id for g in guardados if g.nodo_id and not g.suprimido and g.clave != f"nodo:{g.nodo_id}" and not (g.clave or "").startswith("sep:")}
     # 1 · Nodos: la hoja dice en qué tipos de nodo van; el tipo es el del tramo que lo carga y, si ese no pide castillo, el del primer tramo que sí lo pide (en el orden de la red).
     # Un nodo de paso donde CAMBIA lo que se pide es la punta de un muro: lleva castillo si alguno de los dos tramos tiene un artefacto que lo pide.
     for nodo_id in sorted(red.nodos):
@@ -796,21 +916,24 @@ def separaciones_excedidas(
     escala: float,
     castillos: Sequence[CastilloGuardado],
     vanos: Sequence[VanoParaJamba],
+    *,
+    anchos: Mapping[str, Decimal] | None = None,
+    memoria: RedEnMemoria | None = None,
 ) -> list[tuple[tuple[str, ...], Decimal, Decimal]]:
     """Donde hay más distancia entre dos castillos que la que pide el artefacto, medida sobre el muro recto completo y descontando los vanos que queden en medio:
     `(tramos del muro recto, distancia, separación que se pide)`. Solo avisa: nunca bloquea. Entre dos castillos o entre un castillo y la punta del muro."""
     de_la_hoja = PlanDeTramo.de_la_hoja(ReglasDeCastillos())
-    m = _en_memoria(red, escala)
-    if m.red is not red:
+    m = memoria if memoria is not None else red_en_memoria(red, escala, planes, anchos)
+    if m.partida:
         planes = {**planes, **{vid: planes.get(real, de_la_hoja) for vid, (real, _) in m.partes.items()}}
-        castillos = [replace(g, tramo_id=t, distancia_m=d) if g.tramo_id is not None and g.distancia_m is not None else g for g in castillos for t, d in [m.a_virtual(g.tramo_id, g.distancia_m)]]
-        vanos = [replace(v, tramo_id=t or v.tramo_id, posicion_m=d if d is not None else v.posicion_m) for v in vanos for t, d in [m.a_virtual(v.tramo_id, v.posicion_m)]]
-        red_v = m.red
         return [
             (tuple(dict.fromkeys(m.id_real(t) for t in tramos_)), distancia, pide)
-            for tramos_, distancia, pide in separaciones_excedidas(red_v, planes, escala, castillos, vanos)
+            for tramos_, distancia, pide in separaciones_excedidas(
+                m.red, planes, escala, [m.guardado_virtual(g) for g in castillos],
+                [replace(v, tramo_id=t or v.tramo_id, posicion_m=d if d is not None else v.posicion_m) for v in vanos for t, d in [m.a_virtual(v.tramo_id, v.posicion_m)]],
+                anchos=anchos, memoria=RedEnMemoria(m.red),
+            )
         ]
-
     def plan_de(t: str) -> PlanDeTramo:
         return planes.get(t, de_la_hoja)
 
