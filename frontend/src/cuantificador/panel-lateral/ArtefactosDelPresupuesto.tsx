@@ -173,13 +173,14 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }
                   >
                     {p.nombre}
                     <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }}>
-                      <span className="text-mute text-xs">v{p.version}</span>
+                      <span className="text-mute text-xs">v{trazable ? con.version : p.version}</span>
                       <span className={trazable ? 'badge badge--ok' : 'badge badge--warn'}>{trazable ? 'autorizado' : 'sin autorizar'}</span>
+                      {trazable && con.version !== p.version && <span className="badge badge--info">v{p.version} en revisión</span>}
                       {!p.clave && <span className="badge">Sin clave</span>}
                     </span>
                   </button>
                   <span className="text-mute text-xs">{descriptorDelArtefacto(p, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}</span>
-                  {aviso && (
+                  {aviso && !trazable && (
                     <span className="text-xs mct__aviso" data-testid="aviso-de-autorizacion" style={{ display: 'block' }}>
                       {aviso}
                     </span>
