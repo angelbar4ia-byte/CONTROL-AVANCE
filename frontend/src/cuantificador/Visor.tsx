@@ -1000,12 +1000,12 @@ export function Visor({
                   <rect className="visor__castillo-zona" x={-Math.max(ancho, 12 * px) / 2} y={-Math.max(alto, 12 * px) / 2} width={Math.max(ancho, 12 * px)} height={Math.max(alto, 12 * px)} />
                   <rect className="visor__castillo-pieza" x={-ancho / 2} y={-alto / 2} width={ancho} height={alto} vectorEffect="non-scaling-stroke" />
                 </g>
-                <text className="visor__rotulo" x={x} y={y - 9 * px} textAnchor="middle" fontSize={10 * px} transform={T.contragiro(x, y - 9 * px)}>
+                <text className="visor__rotulo" style={{ strokeWidth: 3 * px }} x={x} y={y - 9 * px} textAnchor="middle" fontSize={10 * px} transform={T.contragiro(x, y - 9 * px)}>
                   {c.tipo}
                   {ajuste ? ` · ${ajuste}` : ''}
                 </text>
                 {lectura && (
-                  <text className="visor__rotulo visor__lectura" x={x} y={y + 16 * px} textAnchor="middle" fontSize={11 * px} data-testid="lectura-de-castillo" transform={T.contragiro(x, y + 16 * px)}>
+                  <text className="visor__rotulo visor__lectura" style={{ strokeWidth: 3 * px }} x={x} y={y + 16 * px} textAnchor="middle" fontSize={11 * px} data-testid="lectura-de-castillo" transform={T.contragiro(x, y + 16 * px)}>
                     {lectura}
                   </text>
                 )}
@@ -1032,7 +1032,7 @@ export function Visor({
               <title>{n.texto || 'Flecha'}</title>
               {cuerpo && <path d={cuerpo} className="visor__flecha" />}
               {tipo !== 'flecha' && n.texto && (
-                <text x={n.punto[0]} y={n.punto[1]} fontSize={13 * px} className="visor__rotulo" transform={T.contragiro(n.punto[0], n.punto[1])}>
+                <text x={n.punto[0]} y={n.punto[1]} fontSize={13 * px} className="visor__rotulo" style={{ strokeWidth: 3 * px }} transform={T.contragiro(n.punto[0], n.punto[1])}>
                   {n.texto}
                 </text>
               )}
@@ -1099,7 +1099,7 @@ export function Visor({
                 <g key={g.id} data-testid="hilo-de-nivel" data-origen={g.origen} data-espesor-cm={cm ?? undefined}>
                   <polyline className="visor__hilo-de-nivel" points={puntos} vectorEffect="non-scaling-stroke" />
                   {cm !== null && (
-                    <text x={medio[0]} y={medio[1]} textAnchor="middle" className="visor__hilo-rotulo" transform={T.contragiro(medio[0], medio[1])}>
+                    <text x={medio[0]} y={medio[1]} textAnchor="middle" className="visor__hilo-rotulo" style={{ strokeWidth: 3 * px }} transform={T.contragiro(medio[0], medio[1])}>
                       {cm} cm
                     </text>
                   )}
@@ -1120,7 +1120,7 @@ export function Visor({
               <circle className="visor__bajada" cx={b.punto[0]} cy={b.punto[1]} r={8 * px} vectorEffect="non-scaling-stroke" />
               <circle className="visor__bajada-centro" cx={b.punto[0]} cy={b.punto[1]} r={3 * px} />
               {b.rotulo && (
-                <text x={b.punto[0]} y={b.punto[1]} dy={-12 * px} textAnchor="middle" className="visor__bajada-rotulo" transform={T.contragiro(b.punto[0], b.punto[1])}>
+                <text x={b.punto[0]} y={b.punto[1]} dy={-12 * px} textAnchor="middle" className="visor__bajada-rotulo" style={{ strokeWidth: 3 * px }} transform={T.contragiro(b.punto[0], b.punto[1])}>
                   {b.rotulo}
                 </text>
               )}

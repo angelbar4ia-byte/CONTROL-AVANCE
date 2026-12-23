@@ -2773,10 +2773,10 @@ a { color: inherit; text-decoration: none; }
 .visor__linea-de-pendiente { fill: none; stroke: var(--c-accent-strong); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .visor__linea-de-pendiente.is-trazada { stroke-width: 2.5; }
 .visor__hilo-de-nivel { fill: none; stroke: var(--c-info); stroke-width: 1.5; stroke-dasharray: 6 4; stroke-linecap: round; }
-.visor__hilo-rotulo { fill: var(--c-text-soft); stroke: var(--c-surface); stroke-width: 3; paint-order: stroke; }
+.visor__hilo-rotulo { fill: var(--c-text-soft); stroke: var(--c-surface); paint-order: stroke; } /* su borde (strokeWidth: 3 * px) va en el JSX: el dibujo está en metros */
 .visor__bajada { fill: var(--c-accent-soft); fill-opacity: .85; stroke: var(--c-accent-strong); stroke-width: 2; }
 .visor__bajada-centro { fill: var(--c-accent-strong); }
-.visor__bajada-rotulo { fill: var(--c-text); stroke: var(--c-surface); stroke-width: 3; paint-order: stroke; font-weight: 600; }
+.visor__bajada-rotulo { fill: var(--c-text); stroke: var(--c-surface); paint-order: stroke; font-weight: 600; }
 .visor__cotas { fill: var(--c-text-soft); font-family: var(--f-mono); pointer-events: none; }
 .visor__cotas line { stroke: var(--c-text-mute); stroke-width: 1; }
 .visor__etiquetas { pointer-events: none; font-family: var(--f-mono); }
@@ -2905,7 +2905,7 @@ a { color: inherit; text-decoration: none; }
 /* Anotaciones que no son el rombo: un rótulo suelto, una flecha, una llamada. */
 .visor__anotacion path.visor__flecha { fill: none; stroke: var(--c-warn); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .visor__anotacion.is-selected path.visor__flecha { stroke: var(--c-text); stroke-width: 3; }
-.visor__anotacion .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); stroke-width: 3px; font-family: var(--f-mono); }
+.visor__anotacion .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); font-family: var(--f-mono); }
 .visor__anotacion.is-selected .visor__rotulo { fill: var(--c-warn); }
 
 /* Las opciones se pliegan a su cabecera para dejar libre el plano. */
@@ -3110,7 +3110,7 @@ a { color: inherit; text-decoration: none; }
 .visor__castillo.is-del-muro .visor__castillo-pieza { stroke: var(--c-accent); }
 .visor__castillo.is-ajustado .visor__castillo-pieza { stroke-dasharray: 3 2; }
 .visor__castillo.is-elegido .visor__castillo-pieza { fill: var(--c-accent); fill-opacity: .35; stroke: var(--c-accent); stroke-width: 2.5; }
-.visor__castillo .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); stroke-width: 3px; font-family: var(--f-mono); pointer-events: none; }
+.visor__castillo .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); font-family: var(--f-mono); pointer-events: none; }
 .visor__lectura { font-weight: 600; }
 
 /* Castillo de un muro con cadena: pieza llena sobre el muro */

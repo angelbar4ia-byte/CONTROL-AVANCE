@@ -76,6 +76,12 @@ test.describe('Cuantificador · castillos del artefacto', () => {
     const dibujados = page.locator('[data-castillo-id]');
     await expect(dibujados).toHaveCount(4);
     await expect(page.getByTestId('castillos-en-planta').getByText(ancho)).toHaveCount(4);
+    // El borde de los rótulos del plano nunca es mayor que su letra (el dibujo está en metros: un borde de 3 unidades los tapaba).
+    const bordes = await page.locator('[data-testid="castillos-en-planta"] text').evaluateAll((ts) =>
+      ts.map((t) => ({ borde: parseFloat(getComputedStyle(t).strokeWidth), letra: parseFloat(getComputedStyle(t).fontSize) })),
+    );
+    expect(bordes.length).toBeGreaterThan(0);
+    for (const b of bordes) expect(b.borde).toBeLessThanOrEqual(b.letra);
     const zona = (id: string) => page.locator(`[data-castillo-id="${id}"] .visor__castillo-zona`);
     const centro = async (id: string) => {
         const r = (await zona(id).boundingBox())!;
