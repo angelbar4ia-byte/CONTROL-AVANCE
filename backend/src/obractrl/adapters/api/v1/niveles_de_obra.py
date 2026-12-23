@@ -77,6 +77,9 @@ class NivelDelPlanoPeticion(BaseModel):
 class NivelDelPlano(BaseModel):
     plano_id: UUID
     nivel_de_obra_id: UUID | None
+    muros_sin_nivel: int = Field(
+        default=0, description="Cuántos muros de la hoja tenían un nivel de piso a techo elegido y lo sueltan al cambiar la hoja de planta: vuelven a medirse con su losa dibujada o con las cotas de la planta nueva."
+    )
 
 
 @router.get(

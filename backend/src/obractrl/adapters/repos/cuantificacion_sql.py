@@ -39,6 +39,7 @@ from obractrl.domain.cuantificacion.aportes import (
 )
 from obractrl.domain.cuantificacion.muro import ALTURA_POR_DEFECTO_M
 from obractrl.domain.cuantificacion.niveles_de_obra import (
+    UBICACIONES_SIN_LOSA,
     NivelDeObra,
     altura_de_nivel_para,
 )
@@ -406,7 +407,11 @@ async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple
             text(
                 """
                 select mp.altura_m, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
-                       nob.tipo, nob.cota_piso_m, nob.altura_entrepiso_m, nob.espesor_losa_m
+                       nob.tipo, nob.cota_piso_m, nob.altura_entrepiso_m, nob.espesor_losa_m,
+                       -- El nivel (altura de piso a techo) que se eligió al trazar: su altura propia o, si no la ajusta, la de su planta (0214).
+                       (select coalesce(z.altura_libre_m, d.altura_entrepiso_m - d.espesor_losa_m)
+                          from losa_zona z join nivel_de_obra d on d.id = z.nivel_de_obra_id
+                         where z.id = t.nivel_piso_techo_id and not z.sin_losa) as altura_del_nivel_elegido
                   from trazo t
                   join plano p on p.id = t.plano_id
                   left join muro_plantilla mp on mp.id = t.muro_plantilla_id
@@ -432,6 +437,10 @@ async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple
         if fila["tipo"] is not None
         else None
     )
+    # Alto a mano > losa dibujada encima (se resuelve aparte) > nivel elegido al trazar > cotas de la planta > artefacto > herramienta. Una barda o un pretil no tienen losa arriba.
+    elegido = fila["altura_del_nivel_elegido"]
+    if elegido is not None and Decimal(str(elegido)) > 0 and fila["ubicacion"] not in UBICACIONES_SIN_LOSA:
+        return Decimal(str(elegido)), "nivel"
     del_nivel = altura_de_nivel_para(nivel, fila["ubicacion"])
     if del_nivel is not None:
         return del_nivel, "nivel"
@@ -992,6 +1001,17 @@ class RepositorioTrazosSQL:
             text("update trazo set muro_plantilla_id = :p where id = :t"), {"p": str(plantilla_id), "t": str(trazo_id)}
         )
 
+    async def fijar_nivel_piso_techo(self, trazo_id: UUID, nivel_id: UUID | None) -> None:
+        try:
+            async with self._sesion.begin_nested():
+                await self._sesion.execute(
+                    text("update trazo set nivel_piso_techo_id = cast(:n as uuid) where id = :t"), {"n": str(nivel_id) if nivel_id else None, "t": str(trazo_id)}
+                )
+        except DBAPIError as e:
+            if "misma planta" in str(e.orig):
+                raise ErrorDeCuantificacion("El nivel tiene que ser de la misma planta que la hoja del muro.") from e
+            raise
+
     async def altura_de_la_conversion(self, trazo_id: UUID) -> Decimal | None:
         """La altura con que ya se mide el trazo: el `alt` de la conversión vigente de un enlace en m² o m³ (sin partes). Lo
         guardado conserva esa altura (Q1): el driver no la mueve."""
@@ -999,12 +1019,13 @@ class RepositorioTrazosSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select (e.conversion->>'alt')::numeric
+                    select case when coalesce(jsonb_array_length(e.conversion->'partes'), 0) = 0 then (e.conversion->>'alt')::numeric
+                                -- Un muro con partes (cuerpo y enrase del desnivel) sube hasta el tope de sus partes: eso es lo que sube un castillo.
+                                else (select max((p->>'hasta_m')::numeric) from jsonb_array_elements(e.conversion->'partes') p) end
                       from enlace_cuantificacion e
                      where e.trazo_id = :t and e.vigente and e.conversion is not null
-                       and nullif(e.conversion->>'alt', '') is not null
+                       and (nullif(e.conversion->>'alt', '') is not null or coalesce(jsonb_array_length(e.conversion->'partes'), 0) > 0)
                        and e.conversion->>'modo' in ('area', 'vol')
-                       and coalesce(jsonb_array_length(e.conversion->'partes'), 0) = 0
                      order by e.created_at, e.id limit 1
                     """
                 ),

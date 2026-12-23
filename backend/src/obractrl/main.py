@@ -142,6 +142,9 @@ from obractrl.domain.catalogos.reglas import ErrorDeCatalogo
 from obractrl.domain.cierres.obra import ErrorDeCierreDeObra
 from obractrl.domain.cierres.reglas import ErrorDeCierre
 from obractrl.domain.cuantificacion.clasificacion_de_elementos import ElementoDuplicado
+from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
+    ConfirmacionDeNivelRequerida,
+)
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.desviacion.desviacion import ErrorDeDesviacion
 from obractrl.domain.estimacion.reglas import ErrorDeEstimacion
@@ -1634,6 +1637,11 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             detalle=str(exc),
             clave_igual=exc.clave_igual,
         )
+
+    @app.exception_handler(ConfirmacionDeNivelRequerida)
+    async def _confirmar_baja_de_nivel(request: Request, exc: ConfirmacionDeNivelRequerida) -> JSONResponse:
+        # 409: quitar el nivel pierde algo (muros o niveles encima); la pantalla ofrece «Quitar igual» solo con esta respuesta.
+        return _problema(request, status=409, tipo="confirmar-baja-de-nivel", titulo="Quitar el nivel necesita confirmación", detalle=str(exc))
 
     @app.exception_handler(ErrorDeCuantificacion)
     async def _cuantificacion(

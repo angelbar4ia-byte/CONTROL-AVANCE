@@ -63,7 +63,12 @@ async def conceptos_de_lo_colocado(
     # Import aquí: `conceptos_de_elemento` llega a `tomas_de_elemento` (que usa este módulo) y un import arriba cerraría el círculo.
     from obractrl.application.casos_uso.conceptos_de_elemento import _concepto
 
+    instancias = list(instancias)
     partidas = [_a_partida(f) for f in await parametrico.partidas(obra_id)] if obra_id is not None else []
+    # El acero de un castillo se paga en la losa donde arranca el nivel de su muro (0214): solo en obras con niveles dados de alta; sin ellos, como siempre.
+    acero_de = getattr(parametrico, "acero_por_trazo", None)
+    trazos = sorted({str(i["trazo_id"]) for i in instancias if i.get("trazo_id")})
+    acero_por_trazo = await acero_de(obra_id, trazos) if obra_id is not None and trazos and acero_de is not None else {}
     cache: dict[Any, list[Any]] = {}
     salida: list[tuple[dict[str, Any], list[ConceptoColocado], list[str]]] = []
     for i in (parte for grupo in instancias for parte in por_espacio(grupo)):
@@ -81,6 +86,7 @@ async def conceptos_de_lo_colocado(
             nivel_id=i.get("nivel_id"),
             etapa_id=i.get("etapa_id"),
             espacio_id=UUID(str(i["espacio_id"])) if i.get("espacio_id") else None,
+            acero=acero_por_trazo.get(str(i["trazo_id"])) if i.get("trazo_id") else None,
         )
         salida.append((i, conceptos, avisos))
     return salida

@@ -69,7 +69,7 @@ export function ConceptosPorContexto({ elementoId, clave }: Props) {
           {c.estado === 'propuesto' && c.nuevo && (
             <span className="text-xs text-mute">Pendiente en la bandeja de autorización de Control de obra.</span>
           )}
-          {c.elegido === true && <span className="badge">Paga en este nivel</span>}
+          {c.elegido === true && <span className="badge">Paga en esta planta</span>}
         </div>
       ))}
       {avisos.map((a) => (

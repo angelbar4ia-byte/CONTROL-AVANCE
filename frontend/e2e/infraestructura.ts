@@ -507,6 +507,7 @@ export async function cajaEstable(
  *   34.0 zz-rastro-por-artefacto (el castillo del artefacto que se rastrea, `altoPropio(34)`) ·
  *   35.0 zz-costo-del-artefacto (el castillo de la plantilla que se cuesta: 35 + la parte variable de `medidasPropias()`) ·
  *   38.0 zz-castillos-del-artefacto (los dos castillos del artefacto cuyos tipos se cambian en la planta, `altoPropio(38)`; 36.0 y 37.0 quedan reservados a otros specs).
+ *   36.0 zz-niveles-de-piso-a-techo (reservado: el spec no crea castillos; sus muros van sin plantilla; si coloca uno lo hace con `altoPropio(36)` o con `medidasPropias()`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */

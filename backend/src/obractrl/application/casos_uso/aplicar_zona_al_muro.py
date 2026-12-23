@@ -42,10 +42,15 @@ class AplicarZonaAlMuro:
         self._conversiones = conversiones
         self._vanos = vanos
 
-    async def reevaluar(self, trazo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime) -> bool:
+    async def resolucion(self, trazo_id: UUID) -> dict[str, Any]:
+        """Lo que resolvería para el muro (zona, altura, altura guardada), sin cambiar nada: la vista previa de «actualizar los muros del nivel»."""
+        return await self._zonas.resolver_muro(trazo_id)
+
+    async def reevaluar(self, trazo_id: UUID, *, rol: Rol, usuario_id: UUID, detectada_en: datetime, con_nivel: bool = False) -> bool:
         """Reevalúa la altura de un tramo de la red que cambió de lugar (fase 2.1) contra la cadena trazo > losa > nivel > artefacto > herramienta, SIN fijar la altura en el muro
         (una altura que el usuario fijó a mano manda y no se toca). Devuelve si cambió la conversión de algún enlace. Con losa, el tramo toma su altura (o sus tramos lógicos y trapecios);
-        sin losa, un tramo que traía tramos de una losa anterior vuelve a la altura base."""
+        sin losa, un tramo que traía tramos de una losa anterior vuelve a la altura base. ``con_nivel`` (0214, «actualizar los muros del nivel»): sin losa, la altura base (la del nivel
+        elegido o la de la planta) también reemplaza una altura pareja ya guardada, no solo los tramos."""
         datos = await self._zonas.resolver_muro(trazo_id)
         r = datos["resolucion"]
         if datos["altura_explicita_m"] is not None:
@@ -68,7 +73,7 @@ class AplicarZonaAlMuro:
                 else:
                     nueva["tramos"] = tramos
                     nueva["alt"] = max(altura_de_tramo(t) for t in tramos)
-            elif conv.get("tramos"):
+            elif conv.get("tramos") or (con_nivel and (conv.get("alt") is not None or conv.get("partes"))):
                 nueva["alt"] = float(datos["altura_base_m"])
             else:
                 continue

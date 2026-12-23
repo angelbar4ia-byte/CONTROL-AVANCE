@@ -48,7 +48,7 @@ TITULOS: dict[MotivoSinSumar, str] = {
 }
 
 _QUE_HACER: dict[MotivoSinSumar, str] = {
-    MotivoSinSumar.FALTA_PARTIDA: "Agrega el concepto al presupuesto de la obra en ese nivel.",
+    MotivoSinSumar.FALTA_PARTIDA: "Agrega el concepto al presupuesto de la obra en ese nivel (el acero de un castillo, en la losa donde arranca su nivel).",
     MotivoSinSumar.CONCEPTO_EN_SOLICITUD: "Espera a que Control de obra autorice el concepto.",
     MotivoSinSumar.UNIDAD_NO_ADMITIDA: "Revisa el concepto del elemento: un castillo se cuenta en pza o ml y una cadena en ml.",
     MotivoSinSumar.SIN_CONCEPTO: "Pon al elemento el concepto que aplica en ese nivel y ubicación, o solicítalo.",

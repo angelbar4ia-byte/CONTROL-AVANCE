@@ -84,9 +84,12 @@ class ZonaDeLosa:
     id: str
     nombre: str
     altura_libre_m: Decimal
-    espesor_m: Decimal
+    espesor_m: Decimal | None
+    """``None`` = el nivel trae su altura pero aún no su espesor: da su altura, y lo que necesita el espesor (cota de arriba, enrase) queda como falta."""
     cota_piso_m: Decimal = Decimal(0)
     nivel: str | None = None
+    arranca_en: tuple[str, ...] | None = None
+    """Los niveles (zonas) sobre cuya losa arranca esta zona (0214); ``None`` o vacío = no se sabe."""
 
     @property
     def cota_inferior_m(self) -> Decimal:
@@ -94,8 +97,8 @@ class ZonaDeLosa:
         return self.cota_piso_m + self.altura_libre_m
 
     @property
-    def cota_superior_m(self) -> Decimal:
-        return self.cota_inferior_m + self.espesor_m
+    def cota_superior_m(self) -> Decimal | None:
+        return self.cota_inferior_m + self.espesor_m if self.espesor_m is not None else None
 
 
 @dataclass(frozen=True)
@@ -281,10 +284,13 @@ def descontar_vacios(area_bruta_m2: float, area_en_vacios_m2: float) -> tuple[fl
 def exigir_cotas_de_la_zona(zona: dict[str, Any], que: str) -> None:
     """Un vacío (zona sin losa) puede no traer altura libre ni espesor (no los exige: no es losa). Lo que se mide contra la losa de la zona (``que``: escaleras, rellenos)
     sí los necesita: se dice con el nombre de la zona en lugar de fallar al calcular."""
-    if zona.get("altura_libre_m") is None or zona.get("espesor_m") is None:
-        raise ErrorDeZonaDeLosa(
-            f"La zona «{zona.get('nombre')}» no tiene altura libre ni espesor (es un vacío sin cotas): no lleva {que}. Ponle sus cotas o usa una zona con losa."
-        )
+    nombre = zona.get("nombre")
+    if zona.get("altura_libre_m") is None and zona.get("espesor_m") is None:
+        raise ErrorDeZonaDeLosa(f"La zona «{nombre}» no tiene altura libre ni espesor (es un vacío sin cotas): no lleva {que}. Ponle sus cotas o usa una zona con losa.")
+    if zona.get("altura_libre_m") is None:
+        raise ErrorDeZonaDeLosa(f"La zona «{nombre}» no tiene altura de piso a techo (sin ella no tiene techo): no lleva {que}. Ponle su altura o usa un nivel con losa.")
+    if zona.get("espesor_m") is None:
+        raise ErrorDeZonaDeLosa(f"La zona «{nombre}» no tiene el espesor de su losa: falta para llevar {que}. Ponle su espesor.")
 
 
 def exigir_zona_con_losa(zona: dict[str, Any], que: str) -> None:
@@ -347,7 +353,7 @@ def _mm(valor: float) -> Decimal:
 class _Cubierta:
     losa: LosaEnPlano
     zona: ZonaDeLosa
-    espesor_m: Decimal
+    espesor_m: Decimal | None
 
 
 def _cubierta_en(
@@ -411,7 +417,7 @@ def _lados(
             losa_id=c.losa.id,
             espesor_m=c.espesor_m,
             cota_inferior_m=c.zona.cota_inferior_m,
-            cota_superior_m=c.zona.cota_inferior_m + c.espesor_m,
+            cota_superior_m=c.zona.cota_inferior_m + c.espesor_m if c.espesor_m is not None else None,
             altura_m=c.zona.altura_libre_m,
         )
 
@@ -461,6 +467,7 @@ def _tramo(
     p1: Punto | None = None,
     inclinaciones: Mapping[str, LosaInclinada | LosaCuatroAguas] | None = None,
     avisos: set[str] | None = None,
+    arranques: Mapping[str, tuple[str, ...]] | None = None,
 ) -> TramoDeMuro:
     cubiertos = [x for x in (a, b) if x.origen == "losa"]
     enrase: dict[str, Decimal] | None = None
@@ -493,7 +500,10 @@ def _tramo(
             explicita_m=altura_explicita_m, de_zona_m=None, base_m=altura_base_m, origen_de_base=origen_de_base
         )
     else:
-        base = min(cotas_de_piso[x.zona_id or ""] for x in cubiertos)
+        pisos = [cotas_de_piso[x.zona_id or ""] for x in cubiertos]
+        # Un muro entre dos niveles que arrancan en losas distintas se mide desde el piso MÁS ALTO: lo de abajo ya lo midió el muro de la planta inferior, que sube hasta la losa
+        # alta. Si arrancan en la misma losa, o no se sabe, la base es el piso más bajo, como siempre.
+        base = max(pisos) if _arrancan_en_losas_distintas(cubiertos, arranques) else min(pisos)
         inferiores = sorted(
             x.cota_inferior_m for x in cubiertos if x.cota_inferior_m is not None
         )
@@ -505,7 +515,7 @@ def _tramo(
             origen_de_base=origen_de_base,
         )
         if origen == "zona":
-            if inferiores[0] != inferiores[-1]:
+            if inferiores[0] != inferiores[-1] and inferiores[0] - base > 0:
                 bajo = inferiores[0] - base
                 enrase = {"desde_m": bajo, "hasta_m": altura}
                 partes = [
@@ -561,6 +571,14 @@ def _tramo(
         sugerencias=tuple(sugerencias),
         altura_fin_m=altura_fin,
     )
+
+
+def _arrancan_en_losas_distintas(cubiertos: Sequence[LadoDeMuro], arranques: Mapping[str, tuple[str, ...]] | None) -> bool:
+    """Los dos lados cuelgan de niveles distintos y se sabe sobre qué losa arranca cada uno y no es la misma."""
+    if not arranques or len(cubiertos) != 2 or cubiertos[0].zona_id == cubiertos[1].zona_id:
+        return False
+    a, b = arranques.get(cubiertos[0].zona_id or ""), arranques.get(cubiertos[1].zona_id or "")
+    return bool(a) and bool(b) and set(a or ()) != set(b or ())
 
 
 def _firma(t: TramoDeMuro) -> tuple[Any, ...]:
@@ -644,6 +662,7 @@ def resolver_muro(
                         p1=(a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1),
                         inclinaciones=inclinaciones,
                         avisos=avisos,
+                        arranques={z.id: z.arranca_en for z in zonas if z.arranca_en},
                     ),
                 )
             )

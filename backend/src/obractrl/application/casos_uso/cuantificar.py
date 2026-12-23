@@ -260,6 +260,8 @@ class ComandoRegistrarTrazo:
     muro_nivel_id: UUID | None = None
     muro_etapa_id: UUID | None = None
     """El nivel y la etapa EXPLÍCITOS en que se mide el muro (0154); sin ellos se infieren del primer enlace y se avisa."""
+    nivel_piso_techo_id: UUID | None = None
+    """El nivel (altura de piso a techo, 0214) en que se traza el muro: da su altura cuando no hay losa dibujada encima ni alto a mano."""
     revestimiento_muro_id: UUID | None = None
     revestimiento_cara: str | None = None
     """Un revestimiento (D-645) nace ligado a su muro y a su cara en la MISMA transacción del trazo y sus enlaces (antes: POST y luego PUT)."""
@@ -813,6 +815,9 @@ class RegistrarTrazoConEnlaces:
                 # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta). Y va ANTES de dar de alta el tramo: los castillos de
                 # la red salen del artefacto del muro (su tipo y su separación) y se rehacen al nacer el tramo.
                 await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
+            if cmd.nivel_piso_techo_id is not None:
+                # El nivel elegido va ANTES de medir y de dar de alta el tramo: su altura es la base con que nace la conversión (alto a mano > losa dibujada > nivel elegido > planta > artefacto > herramienta).
+                await self._trazos.fijar_nivel_piso_techo(trazo_id, cmd.nivel_piso_techo_id)
             if plan_de_tramo is not None:
                 # El tramo y sus nodos nacen con el trazo; los recortes se escriben ANTES de medir (la cantidad se lee de la base).
                 vecinos = await self._red.dar_de_alta(trazo_id, plan_de_tramo)

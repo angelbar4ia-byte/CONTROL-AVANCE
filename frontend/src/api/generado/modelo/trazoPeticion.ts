@@ -16,6 +16,7 @@ import type { TrazoPeticionPendientePct } from "./trazoPeticionPendientePct";
 import type { TrazoPeticionMuroPlantillaId } from "./trazoPeticionMuroPlantillaId";
 import type { TrazoPeticionMuroNivelId } from "./trazoPeticionMuroNivelId";
 import type { TrazoPeticionMuroEtapaId } from "./trazoPeticionMuroEtapaId";
+import type { TrazoPeticionNivelPisoTechoId } from "./trazoPeticionNivelPisoTechoId";
 import type { TrazoPeticionRevestimientoMuroId } from "./trazoPeticionRevestimientoMuroId";
 import type { TrazoPeticionRevestimientoCara } from "./trazoPeticionRevestimientoCara";
 
@@ -50,6 +51,8 @@ export interface TrazoPeticion {
   muro_nivel_id?: TrazoPeticionMuroNivelId;
   /** La etapa en que se mide el muro (explícita, 0154). Solo de una línea. */
   muro_etapa_id?: TrazoPeticionMuroEtapaId;
+  /** El nivel (altura de piso a techo, 0214) en que se traza el muro: de la misma planta que la hoja. Si no cae bajo una losa dibujada y no trae su alto, el muro nace con la altura de ese nivel. Solo de una línea. */
+  nivel_piso_techo_id?: TrazoPeticionNivelPisoTechoId;
   /** Si la línea es un REVESTIMIENTO de un muro (D-645), el muro al que pertenece. Se liga en la MISMA transacción que el trazo y sus enlaces: o nace ligado o no nace (antes eran dos llamadas, el trazo y luego `PUT /trazos/{id}/revestimiento`). Va con `revestimiento_cara`. */
   revestimiento_muro_id?: TrazoPeticionRevestimientoMuroId;
   /** La cara del muro que lleva el revestimiento. Va con `revestimiento_muro_id`. */

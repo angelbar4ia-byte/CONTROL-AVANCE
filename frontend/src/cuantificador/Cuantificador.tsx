@@ -257,9 +257,10 @@ import {
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut, useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
 import { useListarNivelesApiV1NivelesGet } from '@/api/generado/catalogos/catalogos';
-import { BarraDeNiveles } from './BarraDeNiveles';
+import { AltaDeNivel, BarraDeNivelesDePisoATecho, DatosDelNivel, refrescarNivelesDePisoATecho, useNivelesDeLaObra } from './NivelesDePisoATecho';
+import { nivelActivo, textoDeMetros as metrosDelNivel } from './nivelesDePisoATecho';
 import { CotasDelNivel, refrescarNiveles } from './CotasDelNivel';
-import { filasDeNiveles, hojaDelNivel } from './niveles';
+import { filasDeNiveles } from './niveles';
 import { PaletaFlotante } from './PaletaFlotante';
 import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 import { PieDeConstruir } from './PieDeConstruir';
@@ -1688,6 +1689,7 @@ export function EspacioDeTrazo({
           ...(conGrosor && muroNuevo.plantillaId ? { muro_plantilla_id: muroNuevo.plantillaId } : {}),
           ...(muroNuevo.plantillaId && muroNuevo.nivelId ? { muro_nivel_id: muroNuevo.nivelId } : {}),
           ...(muroNuevo.plantillaId && muroNuevo.etapaId ? { muro_etapa_id: muroNuevo.etapaId } : {}),
+          ...(conGrosor && nivelDeTrazo?.id ? { nivel_piso_techo_id: nivelDeTrazo.id } : {}),
         },
       });
       if (muroNuevo.tipo) {
@@ -2367,6 +2369,7 @@ export function EspacioDeTrazo({
       muroPlantillaId: conGrosor ? (muroNuevo.plantillaId ?? null) : null,
       muroNivelId: conGrosor && muroNuevo.plantillaId ? (muroNuevo.nivelId ?? null) : null,
       muroEtapaId: conGrosor && muroNuevo.plantillaId ? (muroNuevo.etapaId ?? null) : null,
+      nivelPisoTechoId: conGrosor ? (nivelDeTrazo?.id ?? null) : null,
       pendientePct: tipo === 'linea' ? pendientePct : null,
       forma: conForma,
     };
@@ -2853,6 +2856,11 @@ export function EspacioDeTrazo({
     [nivelesDelCatalogo.data, nivelesDeLaObra.data],
   );
   const [nivelEnEdicionId, setNivelEnEdicion] = useState<string | null>(null);
+  // Los niveles por altura de piso a techo (D-662): el que se eligió para trazar se conserva al cambiar de hoja de la misma planta y lo llevan los muros nuevos.
+  const nivelesDePisoATecho = useNivelesDeLaObra(obraId);
+  const [nivelElegidoId, setNivelElegidoId] = useState<string | null>(null);
+  const [altaDeNivelAbierta, setAltaDeNivelAbierta] = useState(false);
+  const nivelDeTrazo = nivelActivo(nivelesDePisoATecho.data?.niveles ?? [], plano?.nivel_de_obra_id ?? null, nivelElegidoId);
   // La fila viva, no una copia del clic: al guardar, el editor que se abra enseguida no debe mostrar las cotas de antes de que llegue la lectura nueva.
   const nivelEnEdicion = filasDeLosNiveles.find((f) => f.nivelId === nivelEnEdicionId) ?? null;
   const asignarNivelAlPlano = useAsignarNivelAlPlanoApiV1PlanosPlanoIdNivelPut<ErrorApi>();
@@ -3759,13 +3767,27 @@ export function EspacioDeTrazo({
                 onAsignarNivel={(planoId, nivelId) =>
                   void asignarNivelAlPlano
                     .mutateAsync({ planoId, data: { nivel_de_obra_id: nivelId } })
-                    .then(() => {
+                    .then((r) => {
                       refrescarNiveles();
-                      setAviso(nivelId === null ? 'La hoja quedó sin nivel.' : 'La hoja quedó asignada al nivel.');
+                      refrescarNivelesDePisoATecho();
+                      const sueltan = r.muros_sin_nivel ?? 0;
+                      const base = nivelId === null ? 'La hoja quedó sin planta.' : 'La hoja quedó asignada a la planta.';
+                      setAviso(
+                        sueltan > 0
+                          ? `${base} ${sueltan === 1 ? '1 muro soltó' : `${sueltan} muros soltaron`} el nivel que tenía: se mide con su losa dibujada o con las cotas de la planta.`
+                          : base,
+                      );
                     })
-                    .catch((err: unknown) => setAviso(err instanceof Error ? err.message : 'No se pudo asignar la hoja al nivel.'))
+                    .catch((err: unknown) => setAviso(err instanceof Error ? err.message : 'No se pudo asignar la hoja a la planta.'))
                 }
                 onCotas={(f) => setNivelEnEdicion(f.nivelId)}
+                obraId={obraId}
+                onCotasDeLaPlanta={(plantaId) => {
+                  const f = filasDeLosNiveles.find((x) => x.deObra?.id === plantaId);
+                  if (f) setNivelEnEdicion(f.nivelId);
+                }}
+                onAgregarNivel={() => setAltaDeNivelAbierta(true)}
+                onAviso={setAviso}
               />
             );
           default:
@@ -3861,7 +3883,9 @@ export function EspacioDeTrazo({
               artefacto: plantillaDelTrazo
                 ? { clave: plantillaDelTrazo.clave, nombre: plantillaDelTrazo.nombre, version: plantillaDelTrazo.version, validacion: plantillaDelTrazo.validacion, tipo: plantillaDelTrazo.tipo, material: plantillaDelTrazo.material }
                 : null,
-              nivel: capasDelMuro.data?.niveles.find((n) => n.id === muroNuevo.nivelId)?.descripcion ?? (muroNuevo.nivelId ? null : nivelDeLaHoja),
+              nivel: nivelDeTrazo
+                ? `Nivel ${nivelDeTrazo.numero} · ${metrosDelNivel(nivelDeTrazo.altura_m)}`
+                : (capasDelMuro.data?.niveles.find((n) => n.id === muroNuevo.nivelId)?.descripcion ?? (muroNuevo.nivelId ? null : nivelDeLaHoja)),
               etapa: capasDelMuro.data?.etapas.find((n) => n.id === muroNuevo.etapaId)?.descripcion ?? null,
               onAbrir: () => {
                 if (muroNuevo.plantillaId) setPlantillaDeMuro(muroNuevo.plantillaId);
@@ -4004,17 +4028,19 @@ export function EspacioDeTrazo({
           <Upload size={16} aria-hidden />
         </button>
         {plano !== undefined && barra('funciones')}
-        <BarraDeNiveles
-          filas={filasDeLosNiveles}
-          nivelDeLaHoja={plano?.nivel_de_obra_id ?? null}
+        <BarraDeNivelesDePisoATecho
+          niveles={nivelesDePisoATecho.data}
+          plantaId={plano?.nivel_de_obra_id ?? null}
+          activoId={nivelDeTrazo?.id ?? null}
           puedeEditar={puedeAprobar}
-          onCotas={(f) => setNivelEnEdicion(f.nivelId)}
-          onElegir={(fila) => {
-            const hoja = fila.deObra ? hojaDelNivel(listaDePlanos, fila.deObra.id, planoElegido) : null;
+          onAgregar={() => setAltaDeNivelAbierta(true)}
+          onElegir={(n) => {
+            const hoja = n.plano_id ?? listaDePlanos.find((p) => p.nivel_de_obra_id === n.planta_id)?.id ?? null;
             if (hoja === null) {
-              setAviso(`Ninguna hoja está asignada al nivel ${fila.clave}: asígnala en la pestaña Planos.`);
+              setAviso(`Ninguna hoja está asignada a la planta ${n.planta_clave}: asígnala en la pestaña Planos.`);
               return;
             }
+            setNivelElegidoId(n.id);
             if (hoja !== planoElegido) {
               setPlanoElegido(hoja);
               setBorrador([]);
@@ -4044,6 +4070,32 @@ export function EspacioDeTrazo({
           <PanelRight size={16} aria-hidden />
         </button>
       </div>
+
+      {nivelesDePisoATecho.data &&
+        (() => {
+          const delaPlanta = nivelesDePisoATecho.data.niveles.filter((n) => n.planta_id === (plano?.nivel_de_obra_id ?? null));
+          const mostrado = nivelDeTrazo ?? delaPlanta.find((n) => n.id === null) ?? null;
+          return mostrado ? (
+            <DatosDelNivel
+              nivel={mostrado}
+              niveles={nivelesDePisoATecho.data}
+              puedeEditar={puedeAprobar}
+              onPlanta={(plantaId) => {
+                const f = filasDeLosNiveles.find((x) => x.deObra?.id === plantaId);
+                if (f) setNivelEnEdicion(f.nivelId);
+              }}
+              onDibujarLosa={(n) => {
+                if (n.id === null) return;
+                if (n.plano_id && n.plano_id !== planoElegido) setPlanoElegido(n.plano_id);
+                setElementoPorColocar(null);
+                setZonaPorColocar({ tipo: 'losa', zonaId: n.id, nombre: n.nombre });
+                cambiarHerramienta('rectangulo');
+                setAviso(`Traza el área de la losa del nivel ${n.numero}. Esc termina.`);
+              }}
+              onAviso={setAviso}
+            />
+          ) : null;
+        })()}
 
       {!renglonEnDetalle && renglonDeFoco}
 
@@ -5047,6 +5099,17 @@ export function EspacioDeTrazo({
         />
       )}
 
+      {altaDeNivelAbierta && nivelesDePisoATecho.data && (
+        <AltaDeNivel
+          obraId={obraId}
+          niveles={nivelesDePisoATecho.data}
+          plantaId={plano?.nivel_de_obra_id ?? null}
+          planoId={planoElegido}
+          onCerrar={() => setAltaDeNivelAbierta(false)}
+          onCreado={(n) => setNivelElegidoId(n.id)}
+          onAviso={setAviso}
+        />
+      )}
       {nivelEnEdicion && (
         <CotasDelNivel
           key={`${nivelEnEdicion.nivelId}-${nivelEnEdicion.deObra?.updated_at ?? 'sin-alta'}`}

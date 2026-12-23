@@ -764,9 +764,16 @@ class ColocacionDelMuroRespuesta(BaseModel):
 class ContextoDelMuroPeticion(BaseModel):
     nivel_id: UUID | None = Field(default=None, description="El nivel en que se mide el muro; `null` lo deja como estaba.")
     etapa_id: UUID | None = Field(default=None, description="La etapa en que se mide el muro; `null` la deja como estaba.")
+    nivel_piso_techo_id: UUID | None = Field(default=None, description="El nivel (altura de piso a techo, 0214) del muro; `null` lo deja como estaba. Debe ser de la planta de la hoja.")
+    quitar_nivel_piso_techo: bool = Field(default=False, description="Quita el nivel de piso a techo que se eligió al trazar el muro.")
 
 
 class ContextoDelMuroRespuesta(BaseModel):
+    altura_del_nivel: Literal["aplicada", "a_mano", "losa"] | None = Field(
+        default=None, description="Al pasar el muro a otro nivel: `aplicada` (se midió con la altura del nivel), `a_mano` (trae su alto: no se tocó) o `losa` (lo cubre una losa dibujada)."
+    )
+    aviso_de_altura: str | None = Field(default=None, description="Lo anterior dicho en palabras de obra, para mostrarlo en el panel del muro.")
+    nivel_piso_techo_id: UUID | None = Field(default=None, description="El nivel de piso a techo elegido para el muro (0214).")
     nivel_id: UUID | None
     etapa_id: UUID | None
     nivel: int | None = Field(description="El número de nivel con que se eligen los conceptos (PB = 1).")
@@ -889,7 +896,8 @@ async def fijar_contexto_del_muro(
 ) -> ContextoDelMuroRespuesta:
     """El concepto de cada parte de un castillo o una cadena depende del nivel del muro. Fijarlo aquí lo vuelve explícito y rehace las tomas de la obra."""
     r = await caso_uso.fijar_contexto(
-        trazo_id, nivel_id=peticion.nivel_id, etapa_id=peticion.etapa_id, rol=Rol(ctx.rol), autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC)
+        trazo_id, nivel_id=peticion.nivel_id, etapa_id=peticion.etapa_id, rol=Rol(ctx.rol), autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC),
+        nivel_piso_techo_id=peticion.nivel_piso_techo_id, quitar_nivel_piso_techo=peticion.quitar_nivel_piso_techo,
     )
     return ContextoDelMuroRespuesta.model_validate(r)
 

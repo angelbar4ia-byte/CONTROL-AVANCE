@@ -73,9 +73,10 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
 
   async function fijarNivelOEtapa(cambio: { nivel_id?: string; etapa_id?: string }) {
     try {
-      await fijarContexto.mutateAsync({ trazoId, data: cambio });
+      const r = await fijarContexto.mutateAsync({ trazoId, data: cambio });
       recargar(trazoId);
-      onCambio('Nivel y etapa del muro fijados: se rehicieron las tomas de la obra.');
+      // Si el muro pasó a otro nivel de piso a techo, se dice qué pasó con su altura (se midió, trae alto a mano o lo cubre una losa).
+      onCambio(r.aviso_de_altura ?? 'Nivel y etapa del muro fijados: se rehicieron las tomas de la obra.');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'No se pudo fijar el nivel del muro.');
     }

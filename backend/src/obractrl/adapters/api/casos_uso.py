@@ -129,6 +129,9 @@ from obractrl.adapters.repos.muro_de_concreto_de_zona_sql import (
     RepositorioMurosDeConcretoDeZonaSQL,
 )
 from obractrl.adapters.repos.niveles_de_obra_sql import RepositorioNivelesDeObraSQL
+from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import (
+    RepositorioNivelesDePisoATechoSQL,
+)
 from obractrl.adapters.repos.niveles_etapas_sql import RepositorioNivelesEtapasSQL
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.organizacion_sql import RepositorioOrganizacionSQL
@@ -493,6 +496,9 @@ from obractrl.application.casos_uso.muro_de_concreto_de_zona import (
     GestionarPropuestasDeMuroDeConcreto,
 )
 from obractrl.application.casos_uso.niveles_de_obra import GestionarNivelesDeObra
+from obractrl.application.casos_uso.niveles_de_piso_a_techo import (
+    GestionarNivelesDePisoATecho,
+)
 from obractrl.application.casos_uso.notificar_estimacion import (
     NotificarEstimacionValidada,
 )
@@ -556,6 +562,7 @@ from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.application.casos_uso.tomas_de_escaleras import TomasDeEscaleras
 from obractrl.application.casos_uso.tomas_de_losas import TomasDeLosas
 from obractrl.application.casos_uso.tomas_de_rellenos import TomasDeRellenos
+from obractrl.application.casos_uso.usos_de_losa import RecalculadorDeUsosDeLosa
 from obractrl.application.casos_uso.valuacion_de_partes import (
     ConsultarValuacion,
     RedisenarParte,
@@ -721,6 +728,7 @@ __all__ = [
     "GestionarMedicionesDep",
     "GestionarMurosDeConcretoDep",
     "GestionarNivelesDeObraDep",
+    "GestionarNivelesDePisoATechoDep",
     "GestionarNumeroDeNivelDep",
     "GestionarOrigenesDeInstalacionDep",
     "GestionarPlantillasDeMuroDep",
@@ -1239,6 +1247,7 @@ def obtener_colocar_elementos_de_muro(sesion: SesionRLS, ctx: ContextoActual) ->
         parametrico=RepositorioParametricoSQL(sesion),
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
         red=_red_de_muros(sesion, ctx),
+        aplicar=obtener_aplicar_zona_al_muro(sesion, ctx),
     )
 
 
@@ -1706,9 +1715,20 @@ def obtener_gestionar_matriz_de_losa(sesion: SesionRLS) -> GestionarMatrizDeLosa
     return _matriz_de_losa(sesion, _sincronizador_de_tomas(sesion))
 
 
+def obtener_gestionar_niveles_de_piso_a_techo(sesion: SesionRLS, ctx: ContextoActual) -> GestionarNivelesDePisoATecho:
+    return GestionarNivelesDePisoATecho(
+        niveles=RepositorioNivelesDePisoATechoSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        aplicar=obtener_aplicar_zona_al_muro(sesion, ctx),
+        tomas=_sincronizador_de_tomas(sesion),
+        niveles_de_obra=obtener_gestionar_niveles_de_obra(sesion),
+    )
+
+
 def obtener_gestionar_niveles_de_obra(sesion: SesionRLS) -> GestionarNivelesDeObra:
     return GestionarNivelesDeObra(
-        niveles=RepositorioNivelesDeObraSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion)
+        niveles=RepositorioNivelesDeObraSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
+        usos=RecalculadorDeUsosDeLosa(RepositorioNivelesDePisoATechoSQL(sesion)),
     )
 
 
@@ -2216,6 +2236,7 @@ GestionarEspaciosDep = Annotated[GestionarEspacios, Depends(obtener_gestionar_es
 GestionarTiposDeEspacioDep = Annotated[GestionarTiposDeEspacio, Depends(obtener_gestionar_tipos_de_espacio)]
 GestionarAcabadosDeEspacioDep = Annotated[GestionarAcabadosDeEspacio, Depends(obtener_gestionar_acabados_de_espacio)]
 GestionarNivelesDeObraDep = Annotated[GestionarNivelesDeObra, Depends(obtener_gestionar_niveles_de_obra)]
+GestionarNivelesDePisoATechoDep = Annotated[GestionarNivelesDePisoATecho, Depends(obtener_gestionar_niveles_de_piso_a_techo)]
 GestionarCastillosDeLaRedDep = Annotated[GestionarCastillosDeLaRed, Depends(obtener_gestionar_castillos_de_la_red)]
 GestionarRecintosDep = Annotated[GestionarRecintos, Depends(obtener_gestionar_recintos)]
 GestionarSubzonasDeEspacioDep = Annotated[GestionarSubzonasDeEspacio, Depends(obtener_gestionar_subzonas_de_espacio)]

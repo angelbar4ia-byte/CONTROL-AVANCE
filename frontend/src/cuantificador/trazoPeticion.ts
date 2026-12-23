@@ -39,6 +39,8 @@ export interface DatosDelTrazo {
   /** El nivel y la etapa EXPLÍCITOS del muro (0154): con ellos el artefacto elige la mampostería y el concepto de cada parte sin inferirlos del primer enlace. */
   readonly muroNivelId?: string | null;
   readonly muroEtapaId?: string | null;
+  /** El nivel (altura de piso a techo) en que se traza el muro: si no cae bajo una losa dibujada, el muro nace con la altura de ese nivel. */
+  readonly nivelPisoTechoId?: string | null;
   readonly enlaces: readonly EnlaceDeTrazo[];
 }
 
@@ -61,6 +63,7 @@ export function trazoPeticion(d: DatosDelTrazo): TrazoPeticion {
     ...(conGrosor && d.muroPlantillaId ? { muro_plantilla_id: d.muroPlantillaId } : {}),
     ...(conGrosor && d.muroNivelId ? { muro_nivel_id: d.muroNivelId } : {}),
     ...(conGrosor && d.muroEtapaId ? { muro_etapa_id: d.muroEtapaId } : {}),
+    ...(conGrosor && d.nivelPisoTechoId ? { nivel_piso_techo_id: d.nivelPisoTechoId } : {}),
     ...(conGrosor && d.alineacion != null ? { grosor_m: String(d.grosorM), alineacion: d.alineacion } : {}),
     ...(d.herramienta === 'linea' && d.pendientePct != null ? { pendiente_pct: String(d.pendientePct) } : {}),
     ...(d.forma

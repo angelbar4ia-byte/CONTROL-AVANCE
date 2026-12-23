@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 __all__ = ["RepositorioNivelesDeObraSQL"]
 
 _SELECT = """
-    select d.id, d.obra_id, d.nivel_id, n.clave, n.descripcion, n.orden, app.numero_de_nivel(n.id) as numero_de_nivel, d.tipo,
+    select d.id, d.obra_id, d.nivel_id, n.clave, n.descripcion, n.orden, app.numero_de_planta(d.obra_id, n.id) as numero_de_nivel, d.tipo,
            d.cota_piso_m, d.altura_entrepiso_m, d.espesor_losa_m,
            (select count(*) from plano p where p.nivel_de_obra_id = d.id) as n_hojas, d.created_at, d.updated_at
       from nivel_de_obra d join nivel n on n.id = d.nivel_id
@@ -28,7 +28,7 @@ class RepositorioNivelesDeObraSQL:
     async def niveles(self, obra_id: UUID) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
-                text(_SELECT + " where d.obra_id = :o order by app.numero_de_nivel(n.id) nulls last, n.orden, n.clave"), {"o": str(obra_id)}
+                text(_SELECT + " where d.obra_id = :o order by app.numero_de_planta(d.obra_id, n.id) nulls last, n.orden, n.clave"), {"o": str(obra_id)}
             )
         ).mappings().all()
         return [dict(f) for f in filas]
@@ -79,29 +79,23 @@ class RepositorioNivelesDeObraSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
-    async def asignar_numero_de_azotea(self, obra_id: UUID) -> int | None:
-        """Pone en la azotea de la obra el número última planta + 1 (el del catálogo, que es el que eligen los conceptos por nivel); `None` si no hay azotea o plantas con número."""
+    async def la_obra_tiene_azotea(self, obra_id: UUID) -> bool:
+        """Dice si la obra tiene azotea. No escribe nada: el número de la azotea (la planta más alta + 1) sale de `app.numero_de_planta`, por obra;
+        quien llama lo usa para saber si debe rehacer las tomas de lo medido en ella."""
         return (
             await self._sesion.execute(
-                text(
-                    """
-                    update nivel set numero_de_nivel = sub.numero
-                      from (
-                        select a.nivel_id, (select max(app.numero_de_nivel(p.nivel_id)) + 1 from nivel_de_obra p where p.obra_id = :o and p.tipo = 'planta') as numero
-                          from nivel_de_obra a where a.obra_id = :o and a.tipo = 'azotea'
-                      ) sub
-                     where nivel.id = sub.nivel_id and sub.numero is not null and sub.numero <= 100
-                       and nivel.numero_de_nivel is distinct from sub.numero
-                    returning nivel.numero_de_nivel
-                    """
-                ),
-                {"o": str(obra_id)},
+                text("select 1 from nivel_de_obra where obra_id = :o and tipo = 'azotea' limit 1"), {"o": str(obra_id)}
             )
-        ).scalar_one_or_none()
+        ).scalar_one_or_none() is not None
+
 
     async def zonas_de_la_hoja(self, plano_id: UUID) -> int:
         """Cuántas zonas de losa se dibujan en la hoja (0159)."""
         return int((await self._sesion.execute(text("select count(*) from losa_zona where plano_id = :p"), {"p": str(plano_id)})).scalar_one())
+
+    async def muros_con_nivel_elegido(self, plano_id: UUID) -> int:
+        """Cuántos trazos de la hoja tienen un nivel de piso a techo elegido al trazar (0214)."""
+        return int((await self._sesion.execute(text("select count(*) from trazo where plano_id = :p and nivel_piso_techo_id is not null"), {"p": str(plano_id)})).scalar_one())
 
     async def quitar(self, obra_id: UUID, nivel_id: UUID) -> bool:
         # Las zonas del nivel se van con él (son su subdivisión): el espesor propio de sus polígonos no significa nada sin ellas; los polígonos y los elementos quedan.

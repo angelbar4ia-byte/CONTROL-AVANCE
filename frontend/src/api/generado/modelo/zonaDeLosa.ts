@@ -5,6 +5,7 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { ZonaDeLosaPlanoId } from "./zonaDeLosaPlanoId";
 import type { ZonaDeLosaNivel } from "./zonaDeLosaNivel";
 import type { ZonaDeLosaAlturaLibreM } from "./zonaDeLosaAlturaLibreM";
 import type { ZonaDeLosaEspesorM } from "./zonaDeLosaEspesorM";
@@ -19,7 +20,8 @@ import type { ZonaDeLosaAvisoDeInclinacion } from "./zonaDeLosaAvisoDeInclinacio
 
 export interface ZonaDeLosa {
   id: string;
-  plano_id: string;
+  /** La hoja donde se dibuja la zona; `null` si el nivel aún no tiene plano (D-662). */
+  plano_id?: ZonaDeLosaPlanoId;
   /** El nivel de obra del que la zona es subdivisión. */
   nivel_de_obra_id: string;
   nombre: string;
