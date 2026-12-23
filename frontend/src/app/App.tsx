@@ -14,6 +14,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/shell/AppShell';
 import { useAplicarDensidad } from '@/shell/SelectorDensidad';
 import { useAplicarTema } from '@/shell/SelectorTema';
+import { useObtenerPerfilApiV1MeGet } from '@/api/generado/identidad/identidad';
 import { useSesion } from '@/app/sesion';
 import { Login } from '@/app/Login';
 import { queryClient } from '@/app/queryClient';
@@ -91,6 +92,7 @@ function Rutas() {
 
   const { sesion, cargando, error } = useSesion();
   const enLinea = useEnLinea();
+  const perfil = useObtenerPerfilApiV1MeGet({ query: { enabled: sesion !== null } });
 
   if (cargando) return <Cargando />;
   if (error) return <SesionSinVincular mensaje={error} />;
@@ -103,7 +105,7 @@ function Rutas() {
           <AppShell
             rol={sesion.rol}
             usuario={sesion.nombre}
-            semana={sesion.semanaActiva}
+            semana={perfil.data?.semana_activa}
             enLinea={enLinea}
           />
         }

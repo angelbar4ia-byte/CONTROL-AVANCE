@@ -5,6 +5,7 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { PerfilRespuestaSemanaActiva } from "./perfilRespuestaSemanaActiva";
 
 /**
  * Perfil, rol y alcance del usuario del token (§11.2 `GET /me`).
@@ -19,4 +20,6 @@ export interface PerfilRespuesta {
   org_nombre: string;
   /** Cuántas obras ve este usuario; lo determina RLS, no la API. */
   obras_en_alcance: number;
+  /** La semana de obra que fijó el admin (§3.1), la misma con la que se generan las estimaciones. Vacía si nadie la ha fijado: no se adivina con la fecha. */
+  semana_activa: PerfilRespuestaSemanaActiva;
 }
