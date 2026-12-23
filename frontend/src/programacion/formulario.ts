@@ -17,6 +17,7 @@
 
 import type { DependenciaDTO, ProgramacionActividadPeticion } from '@/api/generado/modelo';
 import type { FilaGantt } from './filas';
+import { trabajoDe, type Tramo } from './tramos';
 
 export interface FormularioDependencia {
   readonly ref: string;
@@ -30,6 +31,8 @@ export interface FormularioProgramacion {
   readonly duracionDias: string;
   readonly frenteId: string;
   readonly dependencias: readonly FormularioDependencia[];
+  /** Interrupciones; vacío = continua (§7.6). */
+  readonly tramos: readonly Tramo[];
 }
 
 /** Vuelca la fila del Gantt a los campos del formulario. */
@@ -44,6 +47,7 @@ export function formularioDeFila(fila: FilaGantt): FormularioProgramacion {
       tipo: dependencia.tipo ?? 'FS',
       lagDias: String(dependencia.lag_dias ?? 0),
     })),
+    tramos: fila.tramos,
   };
 }
 
@@ -95,6 +99,17 @@ function mismasDependencias(
   });
 }
 
+function mismosTramos(actuales: readonly Tramo[], nuevos: readonly Tramo[]): boolean {
+  return (
+    actuales.length === nuevos.length &&
+    actuales.every(
+      (tramo, indice) =>
+        tramo.duracionDias === nuevos[indice]?.duracionDias &&
+        tramo.offsetDias === nuevos[indice]?.offsetDias,
+    )
+  );
+}
+
 /** Solo los campos que cambiaron respecto a la actividad actual. */
 export function cambiosDeProgramacion(
   fila: FilaGantt,
@@ -119,6 +134,20 @@ export function cambiosDeProgramacion(
   const dependencias = dependenciasDelFormulario(formulario.dependencias);
   if (!mismasDependencias(fila.dependencias, dependencias)) {
     cambios.dependencias = [...dependencias];
+  }
+
+  if (!mismosTramos(fila.tramos, formulario.tramos)) {
+    cambios.tramos = formulario.tramos.map((t) => ({
+      duracion_dias: t.duracionDias,
+      offset_dias: t.offsetDias,
+    }));
+  }
+  // Con tramos, la duración es su suma (§7.6): lo que diga el campo no se manda para
+  // no contradecirlos.
+  if (formulario.tramos.length > 0) {
+    const trabajo = trabajoDe(0, formulario.tramos);
+    if (trabajo === fila.duracionDias) delete cambios.duracion_dias;
+    else cambios.duracion_dias = trabajo;
   }
 
   return cambios;

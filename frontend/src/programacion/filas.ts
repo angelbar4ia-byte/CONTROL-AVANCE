@@ -30,7 +30,9 @@ import type {
   FrenteRespuesta,
   ProgramaObraRespuesta,
   RutaCriticaRespuesta,
+  TramoDTO,
 } from '@/api/generado/modelo';
+import type { Tramo } from './tramos';
 
 export interface FilaGantt {
   readonly actividadId: string;
@@ -57,6 +59,8 @@ export interface FilaGantt {
   /** Fechas límite del motor; solo existen si la ruta crítica alimentó la fila. */
   readonly inicioTardio: string | null;
   readonly finTardio: string | null;
+  /** Interrupciones (§7.6); vacío = actividad continua. */
+  readonly tramos: readonly Tramo[];
 }
 
 /** Decimal del contrato (cadena) → número; `null` si no viene o no es finito. */
@@ -64,6 +68,13 @@ function aNumero(valor: string | number | null | undefined): number | null {
   if (valor === null || valor === undefined || valor === '') return null;
   const n = typeof valor === 'string' ? Number(valor) : valor;
   return Number.isFinite(n) ? n : null;
+}
+
+function aTramos(tramos: readonly TramoDTO[] | undefined): readonly Tramo[] {
+  return (tramos ?? []).map((t) => ({
+    duracionDias: aNumero(t.duracion_dias) ?? 0,
+    offsetDias: aNumero(t.offset_dias) ?? 0,
+  }));
 }
 
 function filaDePrograma(actividad: ActividadProgramadaRespuesta): FilaGantt {
@@ -87,6 +98,7 @@ function filaDePrograma(actividad: ActividadProgramadaRespuesta): FilaGantt {
     dependencias: actividad.dependencias,
     inicioTardio: null,
     finTardio: null,
+    tramos: aTramos(actividad.tramos),
   };
 }
 
@@ -110,6 +122,7 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
     dependencias: actividad.dependencias,
     inicioTardio: actividad.inicio_tardio,
     finTardio: actividad.fin_tardio,
+    tramos: aTramos(actividad.tramos),
   };
 }
 
@@ -119,8 +132,8 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
  * - Solo ruta (Residente, Super intendente) → las fechas tempranas del motor.
  * - Solo programa → la programación capturada.
  * - Las dos (Supervisor, Control de obra) → el programa manda, y de la ruta
- *   se toman las fechas de las actividades sin programación y siempre las
- *   fechas tardías, que el programa no expone.
+ *   se toman las fechas de las actividades sin programación y siempre lo que
+ *   calcula el motor: fechas tardías, holgura, desfase y criticidad.
  */
 export function construirFilas(
   programa: ProgramaObraRespuesta | null | undefined,
@@ -149,8 +162,11 @@ export function construirFilas(
       inicio: base.inicio ?? calculada.inicio,
       fin: base.fin ?? calculada.fin,
       origenFechas: base.origenFechas === 'programa' ? 'programa' : calculada.origenFechas,
-      holguraDias: base.holguraDias ?? calculada.holguraDias,
-      desfaseDias: base.desfaseDias ?? calculada.desfaseDias,
+      // Lo recién calculado manda: lo que trae el programa es lo **guardado** en el
+      // último recálculo, y con eso el atraso se quedaba congelado en pantalla.
+      holguraDias: calculada.holguraDias,
+      desfaseDias: calculada.desfaseDias,
+      esCritica: calculada.esCritica,
       inicioTardio: calculada.inicioTardio,
       finTardio: calculada.finTardio,
     });
@@ -241,6 +257,11 @@ export function filtrarPorTexto(
 /** Solo las actividades que el motor marcó como críticas (§6). */
 export function soloCriticas(filas: readonly FilaGantt[]): readonly FilaGantt[] {
   return filas.filter((fila) => fila.esCritica);
+}
+
+/** Solo las que el motor midió con atraso (§6). */
+export function soloAtrasadas(filas: readonly FilaGantt[]): readonly FilaGantt[] {
+  return filas.filter((fila) => fila.desfaseDias !== null && fila.desfaseDias > 0);
 }
 
 export interface ResumenPrograma {

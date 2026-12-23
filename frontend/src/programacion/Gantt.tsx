@@ -24,10 +24,11 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { fmtFecha, fmtNum, fmtPct } from '@/lib/formato';
 import type { Escala } from './escala';
-import { posicionDeFecha, tramoDeBarra, tramoDeHolgura } from './escala';
+import { ANCHO_SEMANA, posicionDeFecha, tramoDeBarra, tramoDeHolgura } from './escala';
 import type { FilaGantt, GrupoGantt } from './filas';
 import type { FilaJerarquia } from './jerarquia';
 import { claseBarra, etiquetaTono, tonoBarra } from './reglas';
+import { finDe, spanDe } from './tramos';
 
 /** Alturas de `.gantt__row` y `.gantt__group` en el sistema de diseño. */
 const ALTO_FILA = 36;
@@ -103,10 +104,15 @@ export function Gantt({
   });
 
   const corte = posicionDeFecha(escala, fechaCorte);
+  // Con la escala alejada las etiquetas no caben: se rotula una de cada tantas.
+  const cadaCuantas =
+    escala.anchoSemana === 0
+      ? Math.max(1, Math.ceil(escala.semanas.length / 14))
+      : Math.max(1, Math.ceil(42 / escala.anchoSemana));
 
   return (
     <div
-      className="gantt"
+      className={`gantt${escala.anchoSemana === ANCHO_SEMANA ? '' : ' gantt--zoom'}`}
       ref={contenedor}
       style={virtualiza ? { maxHeight: ALTO_VISIBLE, overflowY: 'auto' } : undefined}
     >
@@ -116,13 +122,14 @@ export function Gantt({
       >
         <div className="gantt__head-left">Actividad</div>
         <div className="gantt__timeline">
-          {escala.semanas.map((semana) => (
+          {escala.semanas.map((semana, indice) => (
             <div
               key={semana.inicio}
               className={`gantt__week${semana.esCorte ? ' is-now' : ''}`}
+              data-corte={semana.esCorte ? '' : undefined}
               title={`Semana del ${fmtFecha(semana.inicio)}`}
             >
-              {semana.etiqueta}
+              {indice % cadaCuantas === 0 ? semana.etiqueta : ''}
             </div>
           ))}
         </div>
@@ -398,6 +405,22 @@ function RenglonDelArbol({
   );
 }
 
+/** Los huecos entre tramos, en % de la barra. */
+function pausasDe(
+  fila: FilaGantt,
+): readonly { readonly izquierda: number; readonly ancho: number }[] {
+  const span = spanDe(fila.duracionDias, fila.tramos);
+  if (fila.tramos.length < 2 || span <= 0) return [];
+  return fila.tramos.slice(1).flatMap((tramo, indice) => {
+    const previo = fila.tramos[indice];
+    const desde = previo === undefined ? 0 : finDe(previo);
+    const ancho = tramo.offsetDias - desde;
+    return ancho > 0
+      ? [{ izquierda: (desde / span) * 100, ancho: (ancho / span) * 100 }]
+      : [];
+  });
+}
+
 function EncabezadoGrupo({ grupo }: { readonly grupo: GrupoGantt }) {
   return (
     <div className="gantt__group" role="heading" aria-level={3}>
@@ -512,7 +535,17 @@ function Renglon({
               className="gantt__bar-fill"
               style={{ width: `${Math.min(100, Math.max(0, fila.avancePct))}%` }}
             />
-            <span style={{ position: 'relative' }}>{fmtNum(fila.duracionDias)} d</span>
+            {pausasDe(fila).map((pausa) => (
+              <span
+                key={pausa.izquierda}
+                className="gantt__pausa"
+                title="Interrupción (§7.6)"
+                style={{ left: `${pausa.izquierda}%`, width: `${pausa.ancho}%` }}
+              />
+            ))}
+            <span style={{ position: 'relative', whiteSpace: 'nowrap' }}>
+              {fmtNum(fila.duracionDias)} d
+            </span>
           </div>
         ) : (
           <span

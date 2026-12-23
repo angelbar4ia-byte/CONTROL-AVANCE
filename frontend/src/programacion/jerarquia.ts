@@ -242,6 +242,29 @@ export function filtrarJerarquiaPorTexto(
   return filas.filter((fila) => conservados.has(fila.nodoId));
 }
 
+/**
+ * Deja las actividades que cumplen y los nodos de los que cuelgan: sin sus padres, una
+ * actividad en el árbol no dice de qué nivel ni de qué etapa es.
+ */
+export function filtrarJerarquiaPorFila(
+  filas: readonly FilaJerarquia[],
+  cumple: (fila: FilaGantt) => boolean,
+): readonly FilaJerarquia[] {
+  const porId = new Map(filas.map((nodo) => [nodo.nodoId, nodo]));
+  const quedan = new Set<string>();
+  for (const nodo of filas) {
+    if (nodo.fila === null || !cumple(nodo.fila)) continue;
+    for (
+      let actual: FilaJerarquia | undefined = nodo;
+      actual !== undefined && !quedan.has(actual.nodoId);
+      actual = actual.parentId === null ? undefined : porId.get(actual.parentId)
+    ) {
+      quedan.add(actual.nodoId);
+    }
+  }
+  return filas.filter((nodo) => quedan.has(nodo.nodoId));
+}
+
 export interface ResumenJerarquia {
   readonly nNodos: number;
   readonly nResumenes: number;

@@ -24,7 +24,7 @@
  */
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import {
@@ -48,8 +48,18 @@ import { useSesion } from '@/app/sesion';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtEntero, fmtFecha } from '@/lib/formato';
 import type { Rol } from '@/shell/navegacion';
-import { construirEscala } from './escala';
-import { agruparPorFrente, construirFilas, filtrarPorTexto, resumirPrograma, soloCriticas } from './filas';
+import { BarraHerramientasObra } from './BarraHerramientasObra';
+import { ANCHO_SEMANA, construirEscala } from './escala';
+import {
+  agruparPorFrente,
+  construirFilas,
+  filtrarPorTexto,
+  resumirPrograma,
+  soloAtrasadas,
+  soloCriticas,
+  type FilaGantt,
+} from './filas';
+import { programaACsv } from './herramientasObra';
 import { BitacoraDelPrograma } from './BitacoraDelPrograma';
 import { Gantt } from './Gantt';
 import { InstanciarPrograma } from './InstanciarPrograma';
@@ -57,6 +67,7 @@ import {
   alternarColapso,
   colapsadosPorDefecto,
   construirFilasJerarquia,
+  filtrarJerarquiaPorFila,
   filtrarJerarquiaPorTexto,
   resumirJerarquia,
   visiblesEnJerarquia,
@@ -87,6 +98,9 @@ export default function Programacion() {
   const [fechaCorte, setFechaCorte] = useState('');
   const [texto, setTexto] = useState('');
   const [soloRutaCritica, setSoloRutaCritica] = useState(false);
+  const [soloConAtraso, setSoloConAtraso] = useState(false);
+  const [zoom, setZoom] = useState(ANCHO_SEMANA);
+  const lienzo = useRef<HTMLDivElement>(null);
   const [abierta, setAbierta] = useState<string | null>(null);
   const [instanciando, setInstanciando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -152,8 +166,9 @@ export default function Programacion() {
 
   const visibles = useMemo(() => {
     const porTexto = filtrarPorTexto(filas, texto);
-    return soloRutaCritica ? soloCriticas(porTexto) : porTexto;
-  }, [filas, texto, soloRutaCritica]);
+    const criticas = soloRutaCritica ? soloCriticas(porTexto) : porTexto;
+    return soloConAtraso ? soloAtrasadas(criticas) : criticas;
+  }, [filas, texto, soloRutaCritica, soloConAtraso]);
 
   const grupos = useMemo(() => agruparPorFrente(visibles, frentes), [visibles, frentes]);
   const resumen = useMemo(() => resumirPrograma(filas), [filas]);
@@ -177,9 +192,27 @@ export default function Programacion() {
     [colapsados, nodos, profundidadCaptura],
   );
 
+  const nodosFiltrados = useMemo(() => {
+    const porTexto = filtrarJerarquiaPorTexto(nodos, texto);
+    if (!soloRutaCritica && !soloConAtraso) return porTexto;
+    return filtrarJerarquiaPorFila(
+      porTexto,
+      (fila) =>
+        (!soloRutaCritica || fila.esCritica) &&
+        (!soloConAtraso || (fila.desfaseDias ?? 0) > 0),
+    );
+  }, [nodos, texto, soloRutaCritica, soloConAtraso]);
   const nodosVisibles = useMemo(
-    () => visiblesEnJerarquia(filtrarJerarquiaPorTexto(nodos, texto), colapsadosEfectivos),
-    [nodos, texto, colapsadosEfectivos],
+    () => visiblesEnJerarquia(nodosFiltrados, colapsadosEfectivos),
+    [nodosFiltrados, colapsadosEfectivos],
+  );
+  // Lo que se exporta: lo filtrado, aunque su rama del árbol esté cerrada.
+  const filasAExportar = useMemo<readonly FilaGantt[]>(
+    () =>
+      vistaArbol
+        ? nodosFiltrados.flatMap((nodo) => (nodo.fila === null ? [] : [nodo.fila]))
+        : visibles,
+    [vistaArbol, nodosFiltrados, visibles],
   );
 
   const fechaCorteEfectiva = rutaQ.data?.fecha_corte ?? programaQ.data?.fecha_corte ?? null;
@@ -192,8 +225,9 @@ export default function Programacion() {
           fin: fila.fin,
         })),
         fechaCorteEfectiva,
+        zoom,
       ),
-    [vistaArbol, nodosVisibles, visibles, fechaCorteEfectiva],
+    [vistaArbol, nodosVisibles, visibles, fechaCorteEfectiva, zoom],
   );
 
   const filaAbierta = filas.find((fila) => fila.actividadId === abierta) ?? null;
@@ -212,6 +246,25 @@ export default function Programacion() {
     programaQ.error,
     arbolQ.error,
   ].filter((error): error is ErrorApi => error !== null && error !== undefined);
+
+  function irAlCorte() {
+    lienzo.current
+      ?.querySelector('[data-corte]')
+      ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  }
+
+  function exportar() {
+    const nombres = new Map(frentes.map((frente) => [frente.id, frente.nombre]));
+    const csv = programaACsv(filasAExportar, filas, (id) =>
+      id === null ? '' : (nombres.get(id) ?? ''),
+    );
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `programa-${obra?.clave ?? 'obra'}.csv`;
+    enlace.click();
+    URL.revokeObjectURL(url);
+  }
 
   function refrescar() {
     void rutaQ.refetch();
@@ -332,16 +385,6 @@ export default function Programacion() {
         <label className="row gap-4" style={{ alignItems: 'center' }}>
           <input
             type="checkbox"
-            checked={soloRutaCritica}
-            disabled={vistaArbol}
-            onChange={(e) => setSoloRutaCritica(e.target.checked)}
-          />
-          <span className="text-sm text-mute">Solo la ruta crítica</span>
-        </label>
-
-        <label className="row gap-4" style={{ alignItems: 'center' }}>
-          <input
-            type="checkbox"
             checked={vistaArbol}
             onChange={(e) => {
               setVistaArbol(e.target.checked);
@@ -393,6 +436,32 @@ export default function Programacion() {
         />
       </div>
 
+      {filas.length > 0 && (
+        <BarraHerramientasObra
+          zoom={zoom}
+          onZoom={setZoom}
+          onIrAlCorte={irAlCorte}
+          arbol={
+            vistaArbol
+              ? {
+                  onExpandir: () => setColapsados(new Set()),
+                  onColapsar: () =>
+                    setColapsados(
+                      new Set(nodos.filter((n) => n.tieneHijos).map((n) => n.nodoId)),
+                    ),
+                }
+              : undefined
+          }
+          soloCriticas={soloRutaCritica}
+          onSoloCriticas={setSoloRutaCritica}
+          soloAtrasadas={soloConAtraso}
+          onSoloAtrasadas={setSoloConAtraso}
+          onExportar={exportar}
+          nVisibles={filasAExportar.length}
+        />
+      )}
+
+      <div ref={lienzo}>
       {rutaQ.isLoading || (verCronograma && programaQ.isLoading) || (vistaArbol && arbolQ.isLoading) ? (
         <div className="text-mute text-sm" style={{ padding: '24px 12px' }}>
           Cargando cronograma…
@@ -401,7 +470,9 @@ export default function Programacion() {
         <div className="text-mute text-sm" style={{ padding: '24px 12px' }}>
           {filas.length === 0
             ? 'La obra no tiene actividades programadas todavía. Genera las actividades desde el prototipo y luego instancia el programa (§11.3 A).'
-            : 'Ninguna actividad visible tiene fechas: instancia el programa o captura inicio y término para dibujar el Gantt (§7.5).'}
+            : filasAExportar.length === 0
+              ? 'Ninguna actividad cumple con lo que estás filtrando.'
+              : 'Ninguna actividad visible tiene fechas: instancia el programa o captura inicio y término para dibujar el Gantt (§7.5).'}
         </div>
       ) : vistaArbol ? (
         <Gantt
@@ -428,6 +499,8 @@ export default function Programacion() {
         />
       )}
 
+      </div>
+
       {programaQ.data && programaQ.data.versiones.length > 0 && (
         <div className="text-mute text-xs mono mt-8">
           Versiones del programa: {programaQ.data.versiones.join(' · ')}
@@ -443,6 +516,7 @@ export default function Programacion() {
           actividades={filas}
           frentes={frentes}
           alcance={alcance}
+          diasHabiles={rutaQ.data?.calendario.dias_habiles}
           onCerrar={() => setAbierta(null)}
           onAjustada={refrescar}
         />

@@ -375,6 +375,7 @@ describe('diff del PATCH de programación (§11.2)', () => {
     dependencias: [{ ref: 'a0', tipo: 'FS', lag_dias: 0 }],
     inicioTardio: null,
     finTardio: null,
+    tramos: [],
   };
 
   it('sin tocar nada no manda nada', () => {

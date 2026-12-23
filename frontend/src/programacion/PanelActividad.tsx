@@ -43,6 +43,10 @@ import {
   tonoBadgeDeBarra,
   tonoBarra,
 } from './reglas';
+import { SEMANA_NATURAL } from './calendario';
+import { EditorTramos } from './EditorTramos';
+import { recorrerFormulario, terminoSegunDuracion } from './herramientasObra';
+import { spanDe, trabajoDe, validarTramos } from './tramos';
 
 interface Props {
   readonly fila: FilaGantt;
@@ -51,6 +55,8 @@ interface Props {
   readonly frentes: readonly FrenteRespuesta[];
   /** `PATCH /actividades/{id}/programacion`: (S, C) todo, (R) solo fechas — 0067. */
   readonly alcance: AlcanceDeEdicion;
+  /** Días de la semana que se trabajan en esta obra (0040). */
+  readonly diasHabiles?: readonly number[];
   readonly onCerrar: () => void;
   /** El padre revalida el cronograma tras un ajuste. */
   readonly onAjustada: () => void;
@@ -61,6 +67,7 @@ export function PanelActividad({
   actividades,
   frentes,
   alcance,
+  diasHabiles = SEMANA_NATURAL,
   onCerrar,
   onAjustada,
 }: Props) {
@@ -73,6 +80,7 @@ export function PanelActividad({
   const [guardada, setGuardada] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [propuesta, setPropuesta] = useState(false);
+  const [aplazo, setAplazo] = useState('1');
 
   const ajustar = useEditarProgramacionActividadApiV1ActividadesActividadIdProgramacionPatch<
     ErrorApi
@@ -119,6 +127,12 @@ export function PanelActividad({
     .filter((otra) => otra.actividadId !== fila.actividadId)
     .map((otra) => ({ valor: otra.actividadId, etiqueta: otra.descripcion }));
 
+  const diasAMover = Math.trunc(Number(aplazo));
+  const puedeMover =
+    diasAMover > 0 && (formulario.fechaInicio !== '' || formulario.fechaTermino !== '');
+  const span = spanDe(Number(formulario.duracionDias), formulario.tramos);
+  const tramosInvalidos = validarTramos(formulario.tramos) !== null;
+
   const asignada = esFechaDeLoAsignado(error);
   const rol = sesion?.rol ?? null;
 
@@ -137,7 +151,8 @@ export function PanelActividad({
 
   function alGuardar(evento: FormEvent) {
     evento.preventDefault();
-    if (alcance === 'lectura' || autoreferencia || !hayCambios(cambios) || ajustar.isPending) return;
+    if (alcance === 'lectura' || autoreferencia || tramosInvalidos || !hayCambios(cambios) || ajustar.isPending)
+      return;
     ajustar.mutate({ actividadId: fila.actividadId, data: cambios });
   }
 
@@ -271,6 +286,67 @@ export function PanelActividad({
               </div>
             </div>
             <div className="card__body col gap-12">
+              <div
+                className="row gap-4"
+                role="toolbar"
+                aria-label="Herramientas de la actividad"
+                style={{ flexWrap: 'wrap', alignItems: 'center' }}
+              >
+                <input
+                  className="input input--mono"
+                  type="number"
+                  min="1"
+                  step="1"
+                  style={{ width: 64 }}
+                  aria-label="Días de trabajo a mover"
+                  value={aplazo}
+                  onChange={(e) => setAplazo(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={!puedeMover}
+                  onClick={() =>
+                    setFormulario((f) => recorrerFormulario(f, -diasAMover, diasHabiles))
+                  }
+                >
+                  Adelantar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={!puedeMover}
+                  onClick={() =>
+                    setFormulario((f) => recorrerFormulario(f, diasAMover, diasHabiles))
+                  }
+                >
+                  Aplazar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  disabled={formulario.fechaInicio === '' || !(span > 0)}
+                  title="Pone el término que corresponde al inicio y a la duración"
+                  onClick={() =>
+                    setFormulario((f) => terminoSegunDuracion(f, span, diasHabiles))
+                  }
+                >
+                  Término según duración
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  title="Vuelve a lo que está guardado"
+                  onClick={() => setFormulario(formularioDeFila(fila))}
+                >
+                  Restablecer
+                </button>
+                <span className="field__hint" style={{ flexBasis: '100%' }}>
+                  Cuentan días de trabajo de esta obra. Llenan el formulario; nada cambia
+                  hasta guardar.
+                </span>
+              </div>
+
               <div className="row gap-12" style={{ flexWrap: 'wrap' }}>
                 <div className="field" style={{ flex: 1, minWidth: 140 }}>
                   <label className="field__label" htmlFor="prog-inicio">
@@ -312,6 +388,12 @@ export function PanelActividad({
                       step="any"
                       min="0"
                       value={formulario.duracionDias}
+                      disabled={formulario.tramos.length > 0}
+                      title={
+                        formulario.tramos.length > 0
+                          ? 'La duración es la suma de los tramos (§7.6)'
+                          : undefined
+                      }
                       onChange={(e) =>
                         setFormulario((f) => ({ ...f, duracionDias: e.target.value }))
                       }
@@ -339,6 +421,20 @@ export function PanelActividad({
                   ))}
                 </select>
               </div>
+              )}
+
+              {!soloLasFechas && Number(formulario.duracionDias) > 0 && (
+                <EditorTramos
+                  duracionDias={Number(formulario.duracionDias)}
+                  tramos={formulario.tramos}
+                  onCambio={(tramos) =>
+                    setFormulario((f) => ({
+                      ...f,
+                      tramos,
+                      duracionDias: String(trabajoDe(Number(f.duracionDias), tramos)),
+                    }))
+                  }
+                />
               )}
 
               {!soloLasFechas && (
@@ -373,7 +469,9 @@ export function PanelActividad({
                 <button
                   type="submit"
                   className="btn btn--primary"
-                  disabled={autoreferencia || !hayCambios(cambios) || ajustar.isPending}
+                  disabled={
+                    autoreferencia || tramosInvalidos || !hayCambios(cambios) || ajustar.isPending
+                  }
                 >
                   {ajustar.isPending ? 'Recalculando…' : 'Guardar y recalcular'}
                 </button>
