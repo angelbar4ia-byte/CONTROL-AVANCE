@@ -180,7 +180,7 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }
                   </button>
                   <span className="text-mute text-xs">{descriptorDelArtefacto(p, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}</span>
                   {aviso && (
-                    <span className="text-xs mct__aviso" role="status" data-testid="aviso-de-autorizacion" style={{ display: 'block' }}>
+                    <span className="text-xs mct__aviso" data-testid="aviso-de-autorizacion" style={{ display: 'block' }}>
                       {aviso}
                     </span>
                   )}
