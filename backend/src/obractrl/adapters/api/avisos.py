@@ -36,6 +36,8 @@ from obractrl.application.eventos import (
     PartesCambiaronDeEstado,
     ReprogramacionAplicada,
     ReprogramacionObservada,
+    SolicitudDeCambioEnviada,
+    SolicitudDeCambioResuelta,
 )
 from obractrl.application.puertos.tiempo_real import Aviso, PublicadorEnVivo
 from obractrl.infrastructure.db.sesion import ContextoSesion
@@ -105,6 +107,16 @@ def _partes_cambiaron(evento: PartesCambiaronDeEstado) -> tuple[str, dict[str, s
     }
 
 
+def _solicitud_de_cambio(
+    evento: SolicitudDeCambioEnviada | SolicitudDeCambioResuelta,
+) -> tuple[str, dict[str, str]]:
+    # Enviada o resuelta recargan lo mismo: las bandejas de cambio y, al autorizar, la obra.
+    return "solicitud_cambio", {
+        "obra_id": str(evento.obra_id),
+        "solicitud_id": str(evento.solicitud_id),
+    }
+
+
 TRADUCCIONES: dict[type, Callable[[Any], tuple[str, dict[str, str]]]] = {
     ActividadCerrada: _actividad_cerrada,
     IncidenciaDetiene: _incidencia_detiene,
@@ -113,6 +125,8 @@ TRADUCCIONES: dict[type, Callable[[Any], tuple[str, dict[str, str]]]] = {
     ReprogramacionAplicada: _reprogramacion_aplicada,
     ReprogramacionObservada: _reprogramacion_observada,
     PartesCambiaronDeEstado: _partes_cambiaron,
+    SolicitudDeCambioEnviada: _solicitud_de_cambio,
+    SolicitudDeCambioResuelta: _solicitud_de_cambio,
 }
 """Los eventos del §11.1 que hoy existen (y el de D-533). Ver el encabezado sobre por
 qué esto es una tabla explícita."""

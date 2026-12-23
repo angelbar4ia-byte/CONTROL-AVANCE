@@ -7483,6 +7483,58 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/estimaciones/por-estimar": {
+      "get": {
+        "tags": [
+          "estimacion"
+        ],
+        "summary": "Los cierres validados que ninguna estimación ha cobrado",
+        "description": "Lo que entraría si se generara hoy, de los tres modos de pago.",
+        "operationId": "por_estimar_api_v1_obras__obra_id__estimaciones_por_estimar_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PorEstimarRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No hay ancla de semana configurada (§3.1)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/materiales/consumo": {
       "get": {
         "tags": [
@@ -8299,6 +8351,18 @@
               "$ref": "#/components/schemas/TipoSemana",
               "default": "ordinaria"
             }
+          },
+          {
+            "name": "solo_pendiente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo lo que falta por ejecutar a hoy: descuenta el avance y trae a hoy lo atrasado y lo que ya debió pedirse.",
+              "default": false,
+              "title": "Solo Pendiente"
+            },
+            "description": "Solo lo que falta por ejecutar a hoy: descuenta el avance y trae a hoy lo atrasado y lo que ya debió pedirse."
           }
         ],
         "responses": {
@@ -82039,6 +82103,44 @@
             ],
             "title": "Dias Anticipacion",
             "description": "Con cuántos días de anticipación se necesita el material."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TipoInsumo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "Filtra insumos por tipo; sin él, los cuatro."
+          },
+          "tipo_semana": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoSemana"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Con qué semana se arman las columnas (§3.1)."
+          },
+          "solo_pendiente": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solo Pendiente",
+            "description": "Solo lo que falta por ejecutar a hoy."
           }
         },
         "type": "object",
@@ -85522,6 +85624,38 @@
         },
         "type": "object",
         "title": "PonerMatrizPeticion"
+      },
+      "PorEstimarRespuesta": {
+        "properties": {
+          "semana": {
+            "type": "integer",
+            "title": "Semana"
+          },
+          "anio": {
+            "type": "integer",
+            "title": "Anio"
+          },
+          "periodo_bloqueado": {
+            "type": "boolean",
+            "title": "Periodo Bloqueado",
+            "description": "La semana ya se cerró: estos renglones entran en la siguiente."
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonPorEstimarRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semana",
+          "anio",
+          "periodo_bloqueado",
+          "renglones"
+        ],
+        "title": "PorEstimarRespuesta"
       },
       "PrecedenciaDeMuro": {
         "properties": {
@@ -90792,6 +90926,90 @@
           "estado"
         ],
         "title": "RenglonGeneradoRespuesta"
+      },
+      "RenglonPorEstimarRespuesta": {
+        "properties": {
+          "cierre_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Cierre Id"
+          },
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "modo": {
+            "$ref": "#/components/schemas/ModoPago",
+            "description": "Con qué modo se paga: en esa corrida entra."
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Unitario"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "validado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Validado En"
+          },
+          "rezagado": {
+            "type": "boolean",
+            "title": "Rezagado",
+            "description": "Se validó antes de la semana activa y ninguna estimación lo cobró."
+          }
+        },
+        "type": "object",
+        "required": [
+          "cierre_id",
+          "actividad_id",
+          "clave",
+          "descripcion",
+          "unidad",
+          "modo",
+          "cantidad",
+          "precio_unitario",
+          "importe",
+          "validado_en",
+          "rezagado"
+        ],
+        "title": "RenglonPorEstimarRespuesta"
       },
       "RenombrarPeticion": {
         "properties": {

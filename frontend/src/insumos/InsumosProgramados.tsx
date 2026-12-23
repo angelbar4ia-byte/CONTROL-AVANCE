@@ -33,6 +33,7 @@
 import { useMemo, useState } from 'react';
 
 import { useInsumosProgramadosApiV1InsumosProgramadosGet } from '@/api/generado/insumos/insumos';
+import { useListarObrasApiV1ObrasGet } from '@/api/generado/obras/obras';
 import { useListarPrototiposApiV1PrototiposGet } from '@/api/generado/proyectos/proyectos';
 import { useListarUsuariosApiV1UsuariosGet } from '@/api/generado/usuarios/usuarios';
 import type {
@@ -43,21 +44,25 @@ import type {
 import type { ErrorApi } from '@/api/cliente';
 import { useSesion } from '@/app/sesion';
 import { ErrorBanner } from '@/lib/ErrorBanner';
-import { fmtEntero } from '@/lib/formato';
+import { fmtEntero, fmtFecha } from '@/lib/formato';
 import { SelectorObra } from '@/lib/SelectorObra';
 import { useEncolarReporteApiV1ReportesTipoPost } from '@/api/generado/reportes/reportes';
 import type { TrabajoRespuesta } from '@/api/generado/modelo';
 import { SeguimientoDeReporte } from '@/reportes/SeguimientoDeReporte';
 import { TablaInsumos } from './TablaInsumos';
 import {
+  ATAJOS_DE_SEMANAS,
   TIPOS_INSUMO,
   alternarTipo,
+  calendarioIncompleto,
   etiquetaModo,
   etiquetaTipo,
   filtroInicial,
+  filtroSemanal,
   listoParaConsultar,
   modosDeAlcance,
   parametrosDeConsulta,
+  rangoDeSemanas,
   rangoPorDefecto,
   rangoValido,
   veImportes,
@@ -66,12 +71,12 @@ import {
   type ModoAlcance,
 } from './reglas';
 
-export default function InsumosProgramados() {
+export default function InsumosProgramados({ semanal = false }: { readonly semanal?: boolean }) {
   const { sesion } = useSesion();
   const rol = sesion?.rol ?? 'residente';
 
   const [filtro, setFiltro] = useState<FiltroInsumos>(() =>
-    filtroInicial(rol, new Date()),
+    (semanal ? filtroSemanal : filtroInicial)(rol, new Date()),
   );
   const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set());
   const [reporteId, setReporteId] = useState<string | null>(null);
@@ -107,11 +112,18 @@ export default function InsumosProgramados() {
     ErrorApi
   >({}, { query: { enabled: filtro.modo === 'prototipo' } });
 
+  const obrasQ = useListarObrasApiV1ObrasGet();
+  const claveDeObra = useMemo(
+    () => new Map((obrasQ.data ?? []).map((o) => [o.id, o.clave])),
+    [obrasQ.data],
+  );
+
   if (!sesion) return null;
 
   const datos = consulta.data;
   const periodos = datos?.periodos ?? [];
   const filas = datos?.filas ?? [];
+  const sinCalendario = calendarioIncompleto(periodos, filtro.rango);
   const conSurtido = filtro.modo !== 'prototipo';
   // Los dos son opcionales en el contrato; aquí interesa el conteo, y un
   // arreglo vacío dice lo mismo que ausente: no quedó nada fuera.
@@ -141,11 +153,13 @@ export default function InsumosProgramados() {
       <div className="page__header">
         <div className="page__titlewrap">
           <div className="page__eyebrow mono">Insumos</div>
-          <h1 className="page__title">Insumos programados</h1>
+          <h1 className="page__title">
+            {semanal ? 'Materiales de la semana' : 'Insumos programados'}
+          </h1>
           <div className="page__subtitle">
-            Lo que el programa pide y cuándo lo pide, cruzando el cronograma con
-            la explosión del APU (§7.3, §7.5). Se calcula al consultar: cambia
-            el programa y cambia esta tabla.
+            {semanal
+              ? 'Lo que falta por ejecutar y el material que pide, por semana de obra. Descuenta el avance; lo atrasado y lo que ya debió pedirse aparece en la semana que corre.'
+              : 'Lo que el programa pide y cuándo lo pide, cruzando el cronograma con la explosión del APU (§7.3, §7.5). Se calcula al consultar: cambia el programa y cambia esta tabla.'}
           </div>
         </div>
         <div className="page__actions">
@@ -176,7 +190,7 @@ export default function InsumosProgramados() {
       {reporteId && (
         <SeguimientoDeReporte
           reporteId={reporteId}
-          titulo="Insumos programados"
+          titulo={semanal ? 'Materiales de la semana' : 'Insumos programados'}
           onCerrar={() => setReporteId(null)}
         />
       )}
@@ -325,7 +339,34 @@ export default function InsumosProgramados() {
         </div>
       </div>
 
-      <div className="row gap-8" style={{ padding: '0 0 12px', flexWrap: 'wrap' }}>
+      <div className="row gap-8" style={{ padding: '12px 0', flexWrap: 'wrap' }}>
+        {semanal &&
+          ATAJOS_DE_SEMANAS.map((atajo) => {
+            const rango = rangoDeSemanas(new Date(), atajo);
+            const activo =
+              filtro.rango.desde === rango.desde && filtro.rango.hasta === rango.hasta;
+            return (
+              <button
+                key={atajo.etiqueta}
+                type="button"
+                className={`chip${activo ? ' is-active' : ''}`}
+                aria-pressed={activo}
+                onClick={() => cambiar({ granularidad: 'semana', rango })}
+              >
+                {atajo.etiqueta}
+              </button>
+            );
+          })}
+        {filtro.modo !== 'prototipo' && (
+          <label className="row gap-4 text-sm" style={{ alignItems: 'center' }}>
+            <input
+              type="checkbox"
+              checked={filtro.soloPendiente}
+              onChange={(e) => cambiar({ soloPendiente: e.target.checked })}
+            />
+            Solo lo que falta por ejecutar
+          </label>
+        )}
         {TIPOS_INSUMO.map((tipo) => {
           const activo = filtro.tipos.includes(tipo);
           return (
@@ -344,6 +385,14 @@ export default function InsumosProgramados() {
           {filtro.tipos.length === 0 ? 'Los cuatro tipos' : 'Solo lo marcado'}
         </span>
       </div>
+
+      {sinCalendario && (
+        <div className="mb-8 text-sm" role="status">
+          <span className="badge badge--warn">Faltan semanas</span> El calendario llega hasta el{' '}
+          {fmtFecha(sinCalendario)}. Lo que se necesite después no aparece aquí: Control de obra
+          genera el calendario del año que sigue.
+        </div>
+      )}
 
       {!rangoValido(filtro.rango) ? (
         <div className="empty">
@@ -380,6 +429,7 @@ export default function InsumosProgramados() {
             onAlternar={alternarDesglose}
             conImportes={veImportes(rol)}
             conSurtido={conSurtido}
+            claveDeObra={claveDeObra}
           />
           <div className="field__hint mt-8">
             {fmtEntero(filas.length)} insumo(s) en {fmtEntero(periodos.length)}{' '}

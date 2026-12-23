@@ -25,6 +25,7 @@ El dominio no sabe de cuál viene: las dos producen `ActividadConVentana`.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -42,12 +43,13 @@ from obractrl.domain.insumos.programado import (
 )
 from obractrl.domain.programacion.calendario import CalendarioLaboral
 from obractrl.domain.programacion.cpm import (
+    CicloEnGrafoError,
     Dependencia,
     NodoCPM,
     Tramo,
     calcular_cpm,
 )
-from obractrl.domain.shared.diccionario import TipoSemana
+from obractrl.domain.shared.diccionario import EstatusActividad, TipoSemana
 
 __all__ = [
     "CalendarioSinGenerar",
@@ -67,6 +69,12 @@ SEMANA = "semana"
 MES = "mes"
 
 _CERO = Decimal(0)
+
+_log = logging.getLogger(__name__)
+
+MAX_OBRAS_CON_CPM = 60
+"""Cuántas obras se calculan en una consulta que barre varias."""
+
 _DIAS_POR_SEMANA = 7
 
 
@@ -122,6 +130,9 @@ class ComandoInsumosProgramados:
     dias_anticipacion: int = 0
     con_importe: bool = True
     tipo_semana: TipoSemana = TipoSemana.ORDINARIA
+    hoy: date | None = None
+    """Con fecha, solo lo que falta por ejecutar a ese día; sin ella, todo el programa.
+    Una simulación por prototipo no tiene avance, así que ahí no aplica."""
 
 
 class ConsultarInsumosProgramados:
@@ -155,6 +166,8 @@ class ConsultarInsumosProgramados:
     async def ejecutar(
         self, cmd: ComandoInsumosProgramados
     ) -> InsumosProgramados:
+        catalogo = await self.catalogo()
+        hoy = cmd.hoy if cmd.prototipo_id is None else None
         if cmd.prototipo_id is not None:
             filas, actividades = await self._simular(cmd)
         else:
@@ -162,9 +175,15 @@ class ConsultarInsumosProgramados:
                 obra_id=cmd.obra_id,
                 residente_id=cmd.residente_id,
                 supervisor_id=cmd.supervisor_id,
-                desde=cmd.desde,
-                hasta=cmd.hasta,
+                # Lo atrasado termina antes del rango y es justo lo que urge.
+                desde=cmd.desde if hoy is None else None,
+                # Lo que empieza después del rango puede pedirse dentro de él.
+                hasta=cmd.hasta + timedelta(days=_plazo_maximo(cmd, catalogo)),
             )
+            if hoy is not None:
+                filas = [
+                    f for f in filas if f["estatus"] != EstatusActividad.CONCLUIDA.value
+                ]
             actividades = [a_actividad(fila) for fila in filas]
             # Las fechas del CPM **no se persisten**: `guardar_resultado_cpm`
             # solo guarda criticidad, holgura y desfase, y lo dice —
@@ -173,10 +192,9 @@ class ConsultarInsumosProgramados:
             # Consecuencia para este módulo: sin recalcular aquí, toda obra
             # cuyo residente no haya capturado fechas a mano saldría entera en
             # `sin_programar`. Se pide la ruta y se usa su ventana.
-            actividades = await self.con_ventana_del_cpm(cmd.obra_id, actividades)
+            actividades = await self._con_ventanas(cmd.obra_id, actividades)
 
         periodos = await self.periodos(cmd)
-        catalogo = await self.catalogo()
         explosiones = await self.explosiones(filas)
 
         matriz = insumos_programados(
@@ -187,6 +205,7 @@ class ConsultarInsumosProgramados:
             tipos=cmd.tipos,
             dias_anticipacion=cmd.dias_anticipacion,
             con_importe=cmd.con_importe,
+            hoy=hoy,
         )
         return InsumosProgramados(matriz=matriz, surtido=await self._surtido(cmd, filas))
 
@@ -204,6 +223,36 @@ class ConsultarInsumosProgramados:
         return await self._materiales.surtido_por_insumo(obra_ids=sorted(obras))
 
     # --- Carga ------------------------------------------------------------
+
+    async def _con_ventanas(
+        self, obra_id: UUID | None, actividades: list[ActividadConVentana]
+    ) -> list[ActividadConVentana]:
+        """La ventana del CPM, también cuando la consulta barre varias obras.
+
+        Se pide solo para las obras con alguna actividad sin fechas capturadas, y hasta
+        `MAX_OBRAS_CON_CPM`: más allá, esas actividades salen en `sin_programar` y la
+        pantalla lo dice, en vez de tener a alguien esperando cientos de cálculos.
+        """
+        if obra_id is not None:
+            return await self.con_ventana_del_cpm(obra_id, actividades)
+        faltan = sorted(
+            {a.obra_id for a in actividades if a.inicio is None or a.fin is None}
+        )
+        if not faltan or len(faltan) > MAX_OBRAS_CON_CPM:
+            return actividades
+        por_obra: dict[str, list[ActividadConVentana]] = {}
+        for actividad in actividades:
+            por_obra.setdefault(actividad.obra_id, []).append(actividad)
+        for clave in faltan:
+            try:
+                por_obra[clave] = await self.con_ventana_del_cpm(
+                    UUID(clave), por_obra[clave]
+                )
+            except CicloEnGrafoError:
+                # Un programa con ciclo no debe tumbar la lista de las demás obras: las
+                # suyas quedan sin fechas y se reportan.
+                _log.warning("La obra %s tiene un ciclo en su programa.", clave)
+        return [a for grupo in por_obra.values() for a in grupo]
 
     async def con_ventana_del_cpm(
         self, obra_id: UUID | None, actividades: list[ActividadConVentana]
@@ -447,20 +496,35 @@ class ConsultarInsumosProgramados:
 # --- Traductores ---------------------------------------------------------
 
 
+def _plazo_maximo(
+    cmd: ComandoInsumosProgramados, catalogo: dict[str, InsumoDelCatalogo]
+) -> int:
+    """El plazo de entrega más largo que puede traer una necesidad al rango."""
+    return max(
+        [cmd.dias_anticipacion, *(i.dias_entrega or 0 for i in catalogo.values())]
+    )
+
+
 def a_actividad(fila: dict) -> ActividadConVentana:
     """Fila del repo → lo que el dominio consume.
 
     La cantidad es `cant_programada` —lo que se mandó hacer—, con `cant_base`
     de respaldo para las obras generadas antes de la migración 0044, que
-    nacieron con la programada en cero.
+    nacieron con la programada en cero. Si Control autorizó más en un control de
+    cambio, manda lo autorizado: ese trabajo ya se va a hacer y hay que comprarlo. En
+    una actividad concluida no: lo que se autorizó y no se hizo ya no se pide.
     """
     programada = _decimal(fila.get("cant_programada"))
+    cantidad = programada if programada != 0 else _decimal(fila.get("cant_base"))
+    if fila.get("estatus") != EstatusActividad.CONCLUIDA.value:
+        cantidad = max(cantidad, _decimal(fila.get("cant_autorizada")))
     return ActividadConVentana(
         actividad_id=str(fila["id"]),
         obra_id=str(fila["obra_id"]),
         concepto_clave=_texto(fila.get("concepto_clave")),
         descripcion=str(fila.get("descripcion") or ""),
-        cantidad=programada if programada != 0 else _decimal(fila.get("cant_base")),
+        cantidad=cantidad,
+        cant_ejecutada=_decimal(fila.get("cant_ejecutada")),
         inicio=fila.get("fecha_inicio"),
         fin=fila.get("fecha_termino"),
         tramos=tuple(Tramo.desde_jsonb(t) for t in (fila.get("tramos") or [])),

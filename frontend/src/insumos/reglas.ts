@@ -97,6 +97,48 @@ export interface FiltroInsumos {
   readonly diasAnticipacion: number;
   readonly granularidad: Granularidad;
   readonly rango: RangoConsultado;
+  /** Solo lo que falta por ejecutar: descuenta el avance y trae a hoy lo atrasado. */
+  readonly soloPendiente: boolean;
+  /** Con qué semana se arman las columnas: lun–dom o la de obra (§3.1). */
+  readonly tipoSemana: 'ordinaria' | 'obra';
+}
+
+/** «Esta semana», «la siguiente»: cuántas semanas después empieza y cuántas abarca. */
+export interface AtajoDeSemanas {
+  readonly etiqueta: string;
+  readonly salto: number;
+  readonly semanas: number;
+}
+
+export const ATAJOS_DE_SEMANAS: readonly AtajoDeSemanas[] = [
+  { etiqueta: 'Esta semana', salto: 0, semanas: 1 },
+  { etiqueta: 'La siguiente', salto: 1, semanas: 1 },
+  { etiqueta: 'Próximas 4 semanas', salto: 0, semanas: 4 },
+];
+
+/** El backend completa las semanas del rango: basta un día dentro de cada una. */
+export function rangoDeSemanas(hoy: Date, { salto, semanas }: AtajoDeSemanas): RangoConsultado {
+  const dia = (n: number) =>
+    aIso(new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + n));
+  return { desde: dia(7 * salto), hasta: dia(7 * (salto + semanas - 1)) };
+}
+
+/**
+ * «Materiales de la semana»: lo que hay que tener en obra, sin escoger nada antes.
+ *
+ * Arranca con todas las obras del alcance del rol y cuatro semanas: la que corre para
+ * surtir y las siguientes para pedir.
+ */
+export function filtroSemanal(rol: Rol, hoy: Date): FiltroInsumos {
+  const cuatro = ATAJOS_DE_SEMANAS[2] as AtajoDeSemanas;
+  return {
+    ...filtroInicial(rol, hoy),
+    modo: 'todas',
+    tipos: ['material'],
+    soloPendiente: true,
+    tipoSemana: 'obra',
+    rango: rangoDeSemanas(hoy, cuatro),
+  };
 }
 
 export function filtroInicial(rol: Rol, hoy: Date): FiltroInsumos {
@@ -114,6 +156,8 @@ export function filtroInicial(rol: Rol, hoy: Date): FiltroInsumos {
     diasAnticipacion: 0,
     granularidad: 'semana',
     rango: rangoPorDefecto(hoy, 'semana'),
+    soloPendiente: false,
+    tipoSemana: 'ordinaria',
   };
 }
 
@@ -148,6 +192,10 @@ export function parametrosDeConsulta(filtro: FiltroInsumos): Record<string, unkn
   };
   if (filtro.diasAnticipacion > 0) base.dias_anticipacion = filtro.diasAnticipacion;
   if (filtro.tipos.length > 0) base.tipo = [...filtro.tipos];
+
+  if (filtro.tipoSemana !== 'ordinaria') base.tipo_semana = filtro.tipoSemana;
+  // Una simulación no tiene avance que descontar.
+  if (filtro.soloPendiente && filtro.modo !== 'prototipo') base.solo_pendiente = true;
 
   if (filtro.modo === 'obra') base.obra_id = filtro.obraId;
   if (filtro.modo === 'residente') base.residente_id = filtro.residenteId;
@@ -186,4 +234,17 @@ export function alternarTipo(
   return tipos.includes(tipo)
     ? tipos.filter((t) => t !== tipo)
     : [...tipos, tipo];
+}
+
+/**
+ * Hasta dónde llegan las columnas cuando el calendario no cubre todo el rango; `null` si lo
+ * cubre. Pasa en diciembre: sin el calendario del año que sigue, esas semanas no salen, y
+ * callarlo se leería como «no hace falta nada».
+ */
+export function calendarioIncompleto(
+  periodos: readonly { readonly hasta: string }[],
+  rango: RangoConsultado,
+): string | null {
+  const ultimo = periodos[periodos.length - 1];
+  return ultimo && ultimo.hasta < rango.hasta ? ultimo.hasta : null;
 }

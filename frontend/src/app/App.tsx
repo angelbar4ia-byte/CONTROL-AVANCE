@@ -211,7 +211,10 @@ function Rutas() {
         {/* Los cuatro roles, cada uno con su alcance (§4): RLS decide
             qué obras entran y el endpoint omite los importes para quien
             no es Control ni Super intendente. */}
-        <Route path="/insumos-programados" element={<InsumosProgramados />} />
+        <Route path="/insumos-programados" element={<InsumosProgramados key="programa" />} />
+        {/* La misma tabla con otra pregunta: qué falta esta semana y las que siguen. La
+            `key` evita que al pasar de una a otra se conserven los filtros. */}
+        <Route path="/materiales-semana" element={<InsumosProgramados key="semana" semanal />} />
         <Route path="/planeacion" element={<PlaneacionObra />} />
         <Route path="/cuantificador" element={<Cuantificador />} />
         <Route path="/materiales/salidas" element={<Salidas />} />

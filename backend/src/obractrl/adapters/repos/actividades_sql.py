@@ -473,6 +473,7 @@ class RepositorioActividadesSQL:
                            coalesce(act.descripcion, con.descripcion)
                                      as descripcion,
                            act.cant_programada, act.cant_base,
+                           act.cant_autorizada, act.cant_ejecutada,
                            act.fecha_inicio, act.fecha_termino,
                            act.tramos, act.estatus
                       from actividad act

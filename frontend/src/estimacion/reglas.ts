@@ -48,3 +48,30 @@ export function accionesDisponiblesEstimacion(
 export function puedeGenerar(rol: Rol): boolean {
   return rol === 'residente' || rol === 'supervisor';
 }
+
+/** El Excel lo bajan Control y el Super intendente (§11.2); al resto el servidor se lo niega. */
+export function puedeExportar(rol: Rol): boolean {
+  return rol === 'control_obra' || rol === 'super_intendente';
+}
+
+export interface TotalPorModo {
+  readonly modo: string;
+  readonly renglones: number;
+  readonly importe: number;
+}
+
+/** Junta lo que falta por estimar según el modo en que se paga: cada corrida cobra uno. */
+export function porModo(
+  renglones: readonly { readonly modo: string; readonly importe: string | number }[],
+): readonly TotalPorModo[] {
+  const grupos = new Map<string, TotalPorModo>();
+  for (const { modo, importe } of renglones) {
+    const previo = grupos.get(modo) ?? { modo, renglones: 0, importe: 0 };
+    grupos.set(modo, {
+      modo,
+      renglones: previo.renglones + 1,
+      importe: previo.importe + Number(importe),
+    });
+  }
+  return [...grupos.values()];
+}

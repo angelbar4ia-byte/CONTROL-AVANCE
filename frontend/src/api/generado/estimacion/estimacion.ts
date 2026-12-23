@@ -30,6 +30,7 @@ import type {
   EstimacionRespuesta,
   GenerarEstimacionPeticion,
   HTTPValidationError,
+  PorEstimarRespuesta,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -1265,3 +1266,463 @@ export const useValidarEstimacionApiV1EstimacionesEstimacionIdValidarPost = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * Lo que entraría si se generara hoy, de los tres modos de pago.
+ * @summary Los cierres validados que ninguna estimación ha cobrado
+ */
+export const porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<PorEstimarRespuesta>(
+    {
+      url: `/api/v1/obras/${obraId}/estimaciones/por-estimar`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/obras/${obraId}/estimaciones/por-estimar`,
+    ] as const;
+  };
+
+export const getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetQueryKey = (
+  obraId?: string,
+) => {
+  return [`/api/v1/obras/${obraId}/estimaciones/por-estimar`] as const;
+};
+
+export const getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+      >
+    > = ({ signal }) =>
+      porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type PorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >
+  >;
+export type PorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los cierres validados que ninguna estimación ha cobrado
+ */
+
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetQueryKey(obraId);
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+      >
+    > = ({ signal }) =>
+      porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type PorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+    >
+  >;
+export type PorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetQueryError =
+  void | HTTPValidationError;
+
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet<
+  TData = Awaited<
+    ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet<
+  TData = Awaited<
+    ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet<
+  TData = Awaited<
+    ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los cierres validados que ninguna estimación ha cobrado
+ */
+
+export function usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet<
+  TData = Awaited<
+    ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof porEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getPorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}

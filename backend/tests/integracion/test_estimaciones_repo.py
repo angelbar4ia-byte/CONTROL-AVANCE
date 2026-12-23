@@ -187,8 +187,12 @@ async def test_actividades_estimables_filtra_por_semana_y_validacion(
         estimables = await repo.actividades_estimables(
             escenario.obra_id, semana=5, anio=2026
         )
-        # Otra semana: no debe encontrar nada.
+        # La semana anterior: todavía no estaba validada.
         vacio = await repo.actividades_estimables(
+            escenario.obra_id, semana=4, anio=2026
+        )
+        # La siguiente: nadie la cobró, así que sigue pendiente, como rezagada (0216).
+        siguiente = await repo.actividades_estimables(
             escenario.obra_id, semana=6, anio=2026
         )
 
@@ -196,3 +200,6 @@ async def test_actividades_estimables_filtra_por_semana_y_validacion(
     assert estimables[0]["actividad_id"] == escenario.actividad_id
     assert estimables[0]["cantidad_validada"] == Decimal("30")
     assert vacio == []
+    assert estimables[0]["rezagado"] is False
+    assert [f["cierre_id"] for f in siguiente] == [estimables[0]["cierre_id"]]
+    assert siguiente[0]["rezagado"] is True

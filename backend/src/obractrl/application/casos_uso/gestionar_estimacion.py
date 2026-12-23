@@ -11,6 +11,7 @@ Ninguna regla de negocio vive aquí, solo la secuencia.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from obractrl.application.eventos import EstimacionValidada, PublicadorEventos
@@ -21,6 +22,7 @@ from obractrl.application.puertos.repositorios import (
     UnidadDeTrabajo,
 )
 from obractrl.domain.estimacion.reglas import (
+    ConceptoEstimado,
     ErrorDeEstimacion,
     Estimacion,
     seleccionar_estimables,
@@ -37,11 +39,14 @@ __all__ = [
     "ComandoEnviarEstimacion",
     "ComandoGenerarEstimacion",
     "ComandoValidarEstimacion",
+    "ConsultarPorEstimar",
     "EnviarEstimacion",
     "ErrorDeEstimacion",
     "EstimacionCreada",
     "EstimacionNoEncontrada",
     "GenerarEstimacion",
+    "PorEstimar",
+    "RenglonPorEstimar",
     "ValidarEstimacion",
 ]
 
@@ -118,6 +123,7 @@ class GenerarEstimacion:
         self._uow = uow
 
     async def ejecutar(self, cmd: ComandoGenerarEstimacion) -> EstimacionCreada:
+        await self._estimaciones.apartar_turno()
         semana, anio = await self._calendario.semana_activa(TipoSemana.OBRA)
         # El periodo cerrado se consulta **antes** de armar nada: si la semana
         # ya se validó (§11.3 E.5) no hay nada que generar, y así no se gasta
@@ -165,6 +171,7 @@ class GenerarEstimacion:
                     {
                         "actividad_id": c.actividad_id,
                         "concepto_id": c.concepto_id,
+                        "cierre_id": c.cierre_id,
                         "cantidad_validada": c.cantidad_validada,
                         "precio_unitario": c.precio_unitario.monto,
                         "importe": c.importe.monto,
@@ -175,6 +182,64 @@ class GenerarEstimacion:
             await self._uow.commit()
 
         return EstimacionCreada(id=estimacion_id, estimacion=estimacion)
+
+
+@dataclass(frozen=True, slots=True)
+class RenglonPorEstimar:
+    concepto: ConceptoEstimado
+    modo: ModoPago
+    descripcion: str
+    clave: str | None
+    unidad: str | None
+    validado_en: datetime
+    rezagado: bool
+    """Se validó antes de la semana activa y ninguna estimación lo cobró."""
+
+
+@dataclass(frozen=True, slots=True)
+class PorEstimar:
+    semana: int
+    anio: int
+    periodo_bloqueado: bool
+    renglones: tuple[RenglonPorEstimar, ...]
+
+
+class ConsultarPorEstimar:
+    """`GET /obras/{id}/estimaciones/por-estimar` — lo que entraría si se generara hoy.
+
+    Usa la misma selección y los mismos precios que `GenerarEstimacion`: lo que se ve antes
+    de generar es lo que sale. Solo lee."""
+
+    def __init__(
+        self, *, estimaciones: RepositorioEstimaciones, calendario: RepositorioCalendario
+    ) -> None:
+        self._estimaciones = estimaciones
+        self._calendario = calendario
+
+    async def ejecutar(self, obra_id: UUID) -> PorEstimar:
+        semana, anio = await self._calendario.semana_activa(TipoSemana.OBRA)
+        bloqueado = await self._estimaciones.periodo_bloqueado(
+            obra_id=obra_id, tipo_semana=TipoSemana.OBRA.value, semana=semana, anio=anio
+        )
+        filas = await self._estimaciones.actividades_estimables(obra_id, semana, anio)
+        renglones = []
+        for fila in filas:
+            modo = ModoPago(fila["modo_pago"])
+            (concepto,) = seleccionar_estimables([fila], modo)
+            renglones.append(
+                RenglonPorEstimar(
+                    concepto=concepto,
+                    modo=modo,
+                    descripcion=fila["descripcion"] or "",
+                    clave=fila["clave"],
+                    unidad=fila["unidad"],
+                    validado_en=fila["fecha_valida"],
+                    rezagado=fila["rezagado"],
+                )
+            )
+        return PorEstimar(
+            semana=semana, anio=anio, periodo_bloqueado=bloqueado, renglones=tuple(renglones)
+        )
 
 
 class EnviarEstimacion:

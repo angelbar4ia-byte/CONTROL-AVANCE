@@ -67,7 +67,7 @@ describe('interpretar', () => {
 });
 
 describe('hechos conocidos', () => {
-  it('cubre los cuatro eventos que publica el dominio', () => {
+  it('cubre los eventos que la web sabe recargar', () => {
     // Espejo de `TRADUCCIONES` en `adapters/api/avisos.py`. Si el backend
     // publica uno nuevo y aquí no se mapea, el aviso llega y no recarga nada
     // — que es exactamente el fallo silencioso que esta prueba busca.
@@ -76,6 +76,7 @@ describe('hechos conocidos', () => {
         'actividad_cerrada',
         'incidencia_detiene',
         'estimacion_validada',
+        'solicitud_cambio',
         'cierre_de_obra_completado',
       ]),
     );

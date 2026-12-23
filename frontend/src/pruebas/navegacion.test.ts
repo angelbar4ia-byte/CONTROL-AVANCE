@@ -161,3 +161,16 @@ describe('precio por m² y entrega al ERP en el menú (ajustes después de S6)',
     expect(rutaPermitida('residente', '/entrega-al-erp')).toBe(false);
   });
 });
+
+describe('control de cambio y materiales de la semana en el menú', () => {
+  it('el residente consulta su control de cambio, sin resolverlo', () => {
+    const item = navegacionDe('residente')
+      .flatMap((s) => s.items)
+      .find((i) => i.a === '/control-cambio');
+    expect(item?.soloLectura).toBe(true);
+  });
+
+  it('los cuatro roles de obra llegan a los materiales de la semana', () => {
+    for (const rol of ROLES) expect(rutaPermitida(rol, '/materiales-semana')).toBe(true);
+  });
+});

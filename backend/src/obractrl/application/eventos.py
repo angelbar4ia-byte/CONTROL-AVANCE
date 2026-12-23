@@ -40,6 +40,8 @@ __all__ = [
     "PublicadorEventos",
     "ReprogramacionAplicada",
     "ReprogramacionObservada",
+    "SolicitudDeCambioEnviada",
+    "SolicitudDeCambioResuelta",
 ]
 
 _log = logging.getLogger(__name__)
@@ -141,6 +143,25 @@ class ReprogramacionObservada:
     obra_id: UUID
     reprogramacion_id: UUID
     observacion_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class SolicitudDeCambioEnviada:
+    """El residente mandó una solicitud de cambio: a control de obra le toca resolverla."""
+
+    obra_id: UUID
+    solicitud_id: UUID
+    usuario_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class SolicitudDeCambioResuelta:
+    """Control resolvió la solicitud y lo autorizado ya se aplicó en la obra. El evento
+    solo avisa."""
+
+    obra_id: UUID
+    solicitud_id: UUID
+    usuario_id: UUID
 
 
 @dataclass(frozen=True, slots=True)

@@ -30,6 +30,7 @@ from obractrl.application.casos_uso.gestionar_estimacion import (
     ComandoEnviarEstimacion,
     ComandoGenerarEstimacion,
     ComandoValidarEstimacion,
+    ConsultarPorEstimar,
     EnviarEstimacion,
     ErrorDeEstimacion,
     EstimacionNoEncontrada,
@@ -318,6 +319,83 @@ async def test_no_se_puede_volver_a_estimar_una_semana_ya_validada(
 
     with pytest.raises(ErrorDeEstimacion, match="bloqueado"):
         await _generar(contexto_control, escenario, ModoPago.DESTAJO)
+
+
+async def test_generar_dos_veces_la_semana_no_cobra_dos_veces_el_mismo_cierre(
+    escenario: Escenario, contexto_control: ContextoSesion
+) -> None:
+    """Con dos borradores de la misma semana, los dos se podían enviar y validar (0216)."""
+    await _preparar_calendario_y_cierre_validado(escenario)
+    await _generar(contexto_control, escenario)
+
+    with pytest.raises(ErrorDeEstimacion, match="ya están en otra estimación"):
+        await _generar(contexto_control, escenario)
+
+
+async def test_lo_validado_despues_de_cerrar_la_semana_entra_en_la_siguiente(
+    escenario: Escenario, contexto_control: ContextoSesion
+) -> None:
+    """El cierre que Control valida con el periodo ya bloqueado no se pierde: antes no
+    entraba ni en esa semana (cerrada) ni en la siguiente (fuera de fechas)."""
+    semana, anio = await _preparar_calendario_y_cierre_validado(escenario)
+    primera = await _generar(contexto_control, escenario)
+    await _validar(contexto_control, escenario, primera.id)
+
+    tardia = uuid.uuid4()
+    admin = create_async_engine(DATABASE_URL_ADMIN)
+    async with admin.begin() as conn:
+        await conn.execute(
+            text(
+                "insert into actividad (id, org_id, obra_id, descripcion, cant_base, "
+                "modo_pago, precio_unitario, precio_destajo) "
+                "values (:id, :org, :obra, 'Tardía', 5, 'destajo', 300, 100)"
+            ),
+            {"id": tardia, "org": escenario.org_id, "obra": escenario.obra_id},
+        )
+        await conn.execute(
+            text(
+                "insert into solicitud_cierre (org_id, actividad_id, cantidad, estatus, "
+                "autorizada_por, validada_por, fecha_valida) "
+                "select :org, :act, 5, 'validada', :res, :res, c.fecha_fin "
+                "  from calendario c where c.org_id = :org and c.tipo = 'obra' "
+                "   and c.anio = :anio and c.semana = :semana"
+            ),
+            {
+                "org": escenario.org_id,
+                "act": tardia,
+                "res": escenario.residente_id,
+                "anio": anio,
+                "semana": semana,
+            },
+        )
+
+    async def _por_estimar():
+        async with sesion_con_rls(contexto_control) as sesion:
+            return await ConsultarPorEstimar(
+                estimaciones=RepositorioEstimacionesSQL(sesion),
+                calendario=RepositorioCalendarioSQL(sesion),
+            ).ejecutar(escenario.obra_id)
+
+    antes = await _por_estimar()
+    assert antes.periodo_bloqueado is True
+    assert [r.descripcion for r in antes.renglones] == ["Tardía"]
+
+    async with admin.begin() as conn:
+        await conn.execute(
+            text("update ancla_semana set semana = semana + 1 where org_id = :org"),
+            {"org": escenario.org_id},
+        )
+    await admin.dispose()
+
+    despues = await _por_estimar()
+    assert despues.periodo_bloqueado is False
+    assert [r.rezagado for r in despues.renglones] == [True]
+
+    segunda = await _generar(contexto_control, escenario)
+    # Solo la tardía: lo de la primera estimación no se vuelve a cobrar.
+    assert [c.actividad_id for c in segunda.estimacion.conceptos] == [str(tardia)]
+    assert segunda.estimacion.monto_total == Dinero(500)
+    assert (await _por_estimar()).renglones == ()
 
 
 async def test_al_rebotar_por_periodo_cerrado_no_se_gasta_un_folio(

@@ -41,7 +41,7 @@ import { useClavesPorRecurso } from '@/lib/idempotencia';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtEntero, fmtMXN, fmtNum, fmtPct, fmtSemana } from '@/lib/formato';
 import { SeguimientoDeReporte } from '@/reportes/SeguimientoDeReporte';
-import { accionesDisponiblesEstimacion, etiquetaModo, tonoEstatusEstimacion } from './reglas';
+import { accionesDisponiblesEstimacion, puedeExportar, etiquetaModo, tonoEstatusEstimacion } from './reglas';
 
 type Pestana = 'resumen' | 'detalle' | 'extra';
 
@@ -158,14 +158,16 @@ export function EstimacionDetalle({ estimacionId, rol, onVolver }: Props) {
                 {validar.isPending ? 'Validando…' : 'Validar'}
               </button>
             )}
-            <button
-              type="button"
-              className="btn"
-              disabled={exportar.isFetching}
-              onClick={() => void encolarExport()}
-            >
-              Descargar como Excel
-            </button>
+            {puedeExportar(rol) && (
+              <button
+                type="button"
+                className="btn"
+                disabled={exportar.isFetching}
+                onClick={() => void encolarExport()}
+              >
+                Descargar como Excel
+              </button>
+            )}
           </div>
         )}
       </div>

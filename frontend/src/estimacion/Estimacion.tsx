@@ -26,6 +26,7 @@ import {
   useEnviarEstimacionApiV1EstimacionesEstimacionIdPatch,
   useGenerarEstimacionApiV1ObrasObraIdEstimacionesPost,
   useListarEstimacionesApiV1ObrasObraIdEstimacionesGet,
+  usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet,
   useValidarEstimacionApiV1EstimacionesEstimacionIdValidarPost,
 } from '@/api/generado/estimacion/estimacion';
 import { useExportarEstimacionApiV1EstimacionesEstimacionIdExportGet } from '@/api/generado/reportes/reportes';
@@ -37,8 +38,9 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { SelectorObra } from '@/lib/SelectorObra';
 import { useClavesPorRecurso } from '@/lib/idempotencia';
 import { SeguimientoDeReporte } from '@/reportes/SeguimientoDeReporte';
+import { PorEstimar } from './PorEstimar';
 import { EstimacionDetalle } from './EstimacionDetalle';
-import { accionesDisponiblesEstimacion, etiquetaModo, puedeGenerar, tonoEstatusEstimacion } from './reglas';
+import { accionesDisponiblesEstimacion, etiquetaModo, puedeExportar, puedeGenerar, tonoEstatusEstimacion } from './reglas';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -62,11 +64,16 @@ export default function Estimacion() {
     query: { enabled: obraIdValido },
   });
 
+  const porEstimar = usePorEstimarApiV1ObrasObraIdEstimacionesPorEstimarGet(obraId, {
+    query: { enabled: obraIdValido },
+  });
+
   const generar = useGenerarEstimacionApiV1ObrasObraIdEstimacionesPost<ErrorApi>({
     mutation: {
       onSuccess: () => {
         setError(null);
         void consulta.refetch();
+        void porEstimar.refetch();
       },
       onError: (err) => setError(err.message),
     },
@@ -185,6 +192,8 @@ export default function Estimacion() {
         />
       )}
 
+      {obraIdValido && porEstimar.data && <PorEstimar datos={porEstimar.data} />}
+
       <div className="table-wrap">
         <div className="table-scroll">
           <table className="table">
@@ -203,7 +212,7 @@ export default function Estimacion() {
                 <tr>
                   <td colSpan={6}>
                     <div className="text-mute text-sm" style={{ padding: '24px 0' }}>
-                      Pega el ID de una obra y presiona "Cargar estimaciones".
+                      Elige una obra para ver sus estimaciones.
                     </div>
                   </td>
                 </tr>
@@ -274,14 +283,16 @@ export default function Estimacion() {
                               Validar
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn--sm"
-                            disabled={exportar.isFetching}
-                            onClick={() => void encolarExport(estimacion.id)}
-                          >
-                            Exportar
-                          </button>
+                          {puedeExportar(rol) && (
+                            <button
+                              type="button"
+                              className="btn btn--sm"
+                              disabled={exportar.isFetching}
+                              onClick={() => void encolarExport(estimacion.id)}
+                            >
+                              Exportar
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

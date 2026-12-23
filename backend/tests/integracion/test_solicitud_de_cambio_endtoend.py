@@ -594,6 +594,46 @@ async def test_autorizar_parcialmente_abre_controles_solo_de_lo_autorizado(
     assert Decimal(lineas["fuera_catalogo"]["precio_unitario"]) == 0  # el estimado del residente, intacto
 
 
+async def test_lo_autorizado_nace_con_un_precio_que_se_puede_cobrar(
+    escenario: Escenario,
+    catalogo: dict,
+    residente: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    """El destajo es una porción del total (§7.3): con el total en cero, lo autorizado no se
+    podía ni cerrar ni estimar. Lo del catálogo toma su CPU vigente, y el estimado que
+    escribió el residente no cuenta como precio pactado."""
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(
+                    "insert into cpu (org_id, concepto_id, precio_unitario, precio_destajo) "
+                    "values (:o, :c, 90, 30)"
+                ),
+                {"o": str(escenario.org_id), "c": str(catalogo["concepto"])},
+            )
+    finally:
+        await engine.dispose()
+
+    lineas = _lineas(escenario, catalogo)
+    lineas[1]["precio_unitario"] = "999"
+    solicitud_id = await _pedir(residente, escenario, catalogo, lineas=lineas)
+    assert (await _autorizar(control, solicitud_id)).status_code == 200
+
+    extras = {
+        a["descripcion"]: a for a in await _actividades(control, escenario) if a["extra"]
+    }
+    fuera = extras["Demoler muro que el proyecto no traía"]
+    assert Decimal(fuera["precio_unitario"]) == Decimal(PRECIO_DE_CONTROL)
+    assert Decimal(fuera["precio_destajo"]) == Decimal(PRECIO_DE_CONTROL)
+    del_catalogo = next(
+        a for a in extras.values() if a["concepto_id"] == str(catalogo["concepto"])
+    )
+    assert Decimal(del_catalogo["precio_unitario"]) == 90
+    assert Decimal(del_catalogo["precio_destajo"]) == 30
+
+
 async def test_lo_fuera_de_catalogo_no_se_autoriza_sin_el_precio_de_control(
     escenario: Escenario,
     catalogo: dict,

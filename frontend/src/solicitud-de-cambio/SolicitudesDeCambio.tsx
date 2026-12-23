@@ -115,7 +115,10 @@ export default function SolicitudesDeCambio() {
   const { sesion } = useSesion();
   const idempotente = useClavesPorRecurso();
 
-  const [tab, setTab] = useState('solicitada');
+  // Al que no resuelve, lo ya resuelto se le desaparecía: su lista abre con todas.
+  // Se deriva y no se fija al montar: al recargar, la sesión llega después.
+  const [elegida, setTab] = useState<string | null>(null);
+  const tab = elegida ?? (sesion && puedeResolverSolicitud(sesion.rol) ? 'solicitada' : 'todas');
   const [abierta, setAbierta] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const [nueva, setNueva] = useState(false);

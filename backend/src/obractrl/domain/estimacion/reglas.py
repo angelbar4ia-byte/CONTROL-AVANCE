@@ -61,6 +61,8 @@ class ConceptoEstimado:
     cantidad_validada: Decimal
     precio_unitario: Dinero
     importe: Dinero
+    cierre_id: str | None = None
+    """El cierre validado que cobra este renglón: cada uno se estima una sola vez (0216)."""
 
     @property
     def fuera_catalogo(self) -> bool:
@@ -75,6 +77,7 @@ class ConceptoEstimado:
         cantidad_validada: Decimal,
         precio: PrecioUnitario,
         modo: ModoPago,
+        cierre_id: str | None = None,
     ) -> ConceptoEstimado:
         precio_aplicable = precio.para_modo(modo)
         return cls(
@@ -83,6 +86,7 @@ class ConceptoEstimado:
             cantidad_validada=cantidad_validada,
             precio_unitario=precio_aplicable,
             importe=precio_aplicable * cantidad_validada,
+            cierre_id=cierre_id,
         )
 
 
@@ -114,6 +118,7 @@ def seleccionar_estimables(
                 cantidad_validada=Decimal(str(fila["cantidad_validada"])),
                 precio=precio,
                 modo=modo,
+                cierre_id=str(fila["cierre_id"]) if fila.get("cierre_id") else None,
             )
         )
     return conceptos
@@ -181,12 +186,14 @@ class Estimacion:
             raise ErrorDeEstimacion(
                 f"El periodo {semana:02d}/{anio} de esta obra ya está "
                 f"bloqueado por una estimación validada (§11.3 E.5); no se "
-                f"puede generar otra."
+                f"puede generar otra. Lo que falte por estimar entra en la de la "
+                f"semana siguiente."
             )
         if not conceptos:
             raise ErrorDeEstimacion(
-                "No hay actividades con cierre validado para ese modo en la "
-                "semana activa (§11.3 E.2)."
+                "No hay actividades con cierre validado por estimar en ese modo a "
+                "la semana activa: o no se han validado, o ya están en otra estimación "
+                "(§11.3 E.2)."
             )
         return cls(
             obra_id=obra_id,

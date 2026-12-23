@@ -23,12 +23,16 @@ import { describe, expect, it } from 'vitest';
 import {
   TIPOS_INSUMO,
   alternarTipo,
+  calendarioIncompleto,
   etiquetaModo,
   etiquetaTipo,
+  ATAJOS_DE_SEMANAS,
   filtroInicial,
+  filtroSemanal,
   listoParaConsultar,
   modosDeAlcance,
   parametrosDeConsulta,
+  rangoDeSemanas,
   rangoPorDefecto,
   rangoValido,
   veImportes,
@@ -201,5 +205,42 @@ describe('el filtro de tipos', () => {
     expect(alternarTipo(original, 'equipo')).toEqual(['material', 'equipo']);
     expect(alternarTipo(original, 'material')).toEqual([]);
     expect(original).toEqual(['material']);
+  });
+});
+
+describe('materiales de la semana', () => {
+  it('arranca listo: todas las obras, material, lo pendiente y la semana de obra', () => {
+    const inicial = filtroSemanal('residente', HOY);
+    expect(listoParaConsultar(inicial)).toBe(true);
+    expect(parametrosDeConsulta(inicial)).toEqual({
+      desde: '2026-05-11',
+      hasta: '2026-06-01',
+      granularidad: 'semana',
+      tipo: ['material'],
+      tipo_semana: 'obra',
+      solo_pendiente: true,
+    });
+  });
+
+  it('los atajos caen en esta semana y en la que sigue', () => {
+    const [esta, siguiente] = ATAJOS_DE_SEMANAS;
+    expect(rangoDeSemanas(HOY, esta!)).toEqual({ desde: '2026-05-11', hasta: '2026-05-11' });
+    expect(rangoDeSemanas(HOY, siguiente!)).toEqual({ desde: '2026-05-18', hasta: '2026-05-18' });
+  });
+
+  it('una simulación no descuenta avance', () => {
+    const params = parametrosDeConsulta(
+      filtro({ modo: 'prototipo', prototipoId: 'p-1', soloPendiente: true }),
+    );
+    expect(params.solo_pendiente).toBeUndefined();
+  });
+});
+
+describe('calendario incompleto', () => {
+  it('avisa cuando las columnas no llegan al final del rango', () => {
+    const rango = { desde: '2026-12-23', hasta: '2027-01-13' };
+    expect(calendarioIncompleto([{ hasta: '2026-12-31' }], rango)).toBe('2026-12-31');
+    expect(calendarioIncompleto([{ hasta: '2027-01-14' }], rango)).toBeNull();
+    expect(calendarioIncompleto([], rango)).toBeNull();
   });
 });

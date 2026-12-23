@@ -182,6 +182,15 @@ async def insumos_programados_(
         ),
     ] = 0,
     tipo_semana: TipoSemana = TipoSemana.ORDINARIA,
+    solo_pendiente: Annotated[
+        bool,
+        Query(
+            description=(
+                "Solo lo que falta por ejecutar a hoy: descuenta el avance y trae a "
+                "hoy lo atrasado y lo que ya debió pedirse."
+            )
+        ),
+    ] = False,
 ) -> InsumosProgramadosRespuesta:
     """Insumos que el programa pide, por periodo (§7.3, §7.5).
 
@@ -201,6 +210,8 @@ async def insumos_programados_(
             tipos=frozenset(str(t) for t in tipo) if tipo else None,
             dias_anticipacion=dias_anticipacion,
             con_importe=ctx.rol in _VE_DINERO,
+            tipo_semana=tipo_semana,
+            hoy=date.today() if solo_pendiente else None,
         )
     )
     return _respuesta(resultado)

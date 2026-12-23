@@ -45,6 +45,8 @@ interface Props {
   readonly conImportes: boolean;
   /** Hay almacén contra el cual comparar: falso en una simulación. */
   readonly conSurtido: boolean;
+  /** `obra_id → clave`, para que el desglose diga la obra y no su id. */
+  readonly claveDeObra?: ReadonlyMap<string, string> | undefined;
 }
 
 export function TablaInsumos({
@@ -54,6 +56,7 @@ export function TablaInsumos({
   onAlternar,
   conImportes,
   conSurtido,
+  claveDeObra,
 }: Props) {
   const columnasFijas = 4 + (conSurtido ? 1 : 0) + (conImportes ? 1 : 0);
 
@@ -107,6 +110,7 @@ export function TablaInsumos({
                   onAlternar={onAlternar}
                   conImportes={conImportes}
                   conSurtido={conSurtido}
+                  claveDeObra={claveDeObra}
                 />
               );
             })}
@@ -124,6 +128,7 @@ function FilaInsumo({
   onAlternar,
   conImportes,
   conSurtido,
+  claveDeObra,
 }: {
   readonly fila: FilaDeInsumoRespuesta;
   readonly abierto: boolean;
@@ -131,6 +136,7 @@ function FilaInsumo({
   readonly onAlternar: (insumoId: string) => void;
   readonly conImportes: boolean;
   readonly conSurtido: boolean;
+  readonly claveDeObra?: ReadonlyMap<string, string> | undefined;
 }) {
   const hayDesglose = fila.desglose !== undefined && fila.desglose.length > 0;
 
@@ -217,7 +223,7 @@ function FilaInsumo({
                   </span>
                   <span className="mono tnum">{fmtNum(reparto.cantidad)}</span>
                   <span className="text-mute mono" style={{ fontSize: 11 }}>
-                    obra {reparto.obra_id.slice(0, 8)}
+                    obra {claveDeObra?.get(reparto.obra_id) ?? reparto.obra_id.slice(0, 8)}
                   </span>
                 </div>
               ))}
