@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.adapters.api.dependencias import contexto_actual
+from obractrl.adapters.repos.versiones_de_elemento_sql import RepositorioVersionesDeElementoSQL
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
@@ -195,8 +196,6 @@ async def test_costos_propone_el_cambio_y_control_lo_autoriza_con_su_version(con
 
 async def test_si_falla_guardar_la_version_al_autorizar_no_queda_aplicado_el_cambio(control, costos, catalogo, monkeypatch: pytest.MonkeyPatch) -> None:
     """Autorizar guarda el cambio del elemento y su versión en la misma transacción: si la segunda parte falla, no queda nada (ni el cambio ni la propuesta decidida)."""
-    from obractrl.adapters.repos.versiones_de_elemento_sql import RepositorioVersionesDeElementoSQL
-
     k1 = (await _castillo(control, "K-1", parametros={"alto": 2.5})).json()["id"]
     propuesta = (await costos.patch(f"{RUTA}/{k1}", json={"nombre": "Castillo reforzado", "parametros": {"alto": 3.0}})).json()
 
