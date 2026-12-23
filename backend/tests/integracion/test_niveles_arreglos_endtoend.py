@@ -122,7 +122,11 @@ async def test_losas_a_paño_dan_siempre_el_nivel_mas_alto(control: httpx.AsyncC
     for activo in (3, 4):
         t = await muro(control, o, "pa", (20, -10), (20, 0), plantilla, red=True, nivel=activo)
         r = await mide(control, escenario, [t])
-        assert r["conceptos"]["EST-10010"][1] == ["LOSA ENTREPISO - 4.20"], (activo, r)
+        diag = await _sql(
+            "select tl.losa_zona_id is not null as es_losa, ST_IsValid(tl.geometria) as valida, ST_Distance(m.geometria, tl.geometria) as dist, p.escala_m_por_unidad as escala, m.grosor_m as grosor, "
+            "ST_AsText(m.geometria) as muro, ST_AsText(tl.geometria) as losa from trazo m join trazo tl on tl.plano_id = m.plano_id and tl.losa_zona_id is not null join plano p on p.id = m.plano_id where m.id = :m", m=t
+        )
+        assert r["conceptos"]["EST-10010"][1] == ["LOSA ENTREPISO - 4.20"], (activo, r, [dict(d) for d in diag])
         assert (await control.delete(f"{API}/trazos/{t}")).status_code in (200, 204)
 
 
