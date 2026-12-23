@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Ola 4C · trazar un muro con plantilla coloca sus castillos: toman la altura base de la plantilla (no el driver ni 2.6 m), restan de los m² del muro y
@@ -36,7 +36,7 @@ test.describe('Cuantificador · colocar la plantilla de un muro', () => {
       parametros: { alto: Number(altoDelElemento.toFixed(5)) },
     });
     const nombre = `Plantilla ${sufijo}`;
-    await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
+    await crearArtefactoAutorizado(request, {
       nombre,
       tipo: 'con_cadena',
       material: 'tabique_rojo',
@@ -64,7 +64,7 @@ test.describe('Cuantificador · colocar la plantilla de un muro', () => {
     await page.getByRole('button', { name: '0.15 m' }).click();
     await page.getByRole('group', { name: 'Tipo de muro' }).getByRole('button', { name: 'Con cadena' }).click();
     await expect(page.getByLabel('Altura (m)')).toHaveValue('3'); // sin plantilla: la de la herramienta, no la del driver (3.9)
-    await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v1 (por validar)` });
+    await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v1` });
     await expect(page.getByLabel('Altura (m)')).toHaveValue('2.8'); // con plantilla: su altura base
     await page.mouse.click(c.x + c.width * 0.55, c.y + c.height * 0.6);
     await page.mouse.click(c.x + c.width * 0.9, c.y + c.height * 0.6);

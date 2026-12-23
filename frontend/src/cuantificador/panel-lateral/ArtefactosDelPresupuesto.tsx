@@ -16,11 +16,14 @@ import { useSesion } from '@/app/sesion';
 import { fmtMXN, fmtNum } from '@/lib/formato';
 
 import { faltantesDelCosto } from '../elementos/ComposicionDelArtefacto';
-import { descriptorDelArtefacto, estadoDelArtefacto } from '../elementos/nombreDelArtefacto';
+import { avisoDeAutorizacion, sePuedeTrazar, versionParaTrazar } from '../autorizacionDelArtefacto';
+import { descriptorDelArtefacto } from '../elementos/nombreDelArtefacto';
 
 interface Props {
   readonly elegida: string | null;
   readonly onElegir: (plantilla: PlantillaDeMuro) => void;
+  /** Abre el artefacto en la pestaña «Artefacto»: ahí Control de obra lo valida y le pone clave. */
+  readonly onAbrir?: (plantillaId: string) => void;
   /** La hoja de plano donde se traza: de ella sale el nivel que identifica el artefacto. */
   readonly planoId: string;
 }
@@ -71,7 +74,7 @@ function AlcanceDelArtefacto({ plantillaId, planoId }: { readonly plantillaId: s
         {a.clave ?? 'Sin clave'} · {a.nombre}
       </h4>
       <p className="text-xs" data-testid="nivel-del-artefacto">
-        Nivel de la hoja: {a.nivel ? <strong>{a.nivel.descripcion}</strong> : <span className="badge badge--warn">sin nivel</span>}
+        Planta de la hoja: {a.nivel ? <strong>{a.nivel.descripcion}</strong> : <span className="badge badge--warn">sin planta</span>}
       </p>
       {a.conceptos.length === 0 ? (
         <p className="text-mute text-xs">Este artefacto aún no cuantifica ningún concepto.</p>
@@ -111,7 +114,7 @@ function AlcanceDelArtefacto({ plantillaId, planoId }: { readonly plantillaId: s
   );
 }
 
-export function ArtefactosDelPresupuesto({ elegida, onElegir, planoId }: Props) {
+export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }: Props) {
   const consulta = useListarPlantillasApiV1MuroPlantillasGet();
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
   const { sesion } = useSesion();
@@ -129,7 +132,7 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, planoId }: Props) 
     );
   const plantillas = consulta.data ?? [];
   if (plantillas.length === 0) return <p className="text-mute text-sm">Aún no hay artefactos.</p>;
-  const elegidaVigente = elegida !== null && plantillas.some((p) => p.id === elegida);
+  const elegidaVigente = elegida !== null && plantillas.some((p) => versionParaTrazar(p).id === elegida || p.id === elegida);
   return (
     <>
       <table className="tabla-artefactos" aria-label="Artefactos" data-testid="listado-de-artefactos">
@@ -142,42 +145,66 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, planoId }: Props) 
           </tr>
         </thead>
         <tbody>
-          {plantillas.map((p) => (
-            <tr key={p.id} className={elegida === p.id ? 'is-active' : undefined} data-clave={p.clave ?? ''}>
-              <td className={p.clave ? undefined : 'text-mute'} data-testid="clave-del-artefacto">
-                {p.clave ?? '—'}
-              </td>
-              <td>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  style={{ display: 'block', width: '100%', minWidth: 0, textAlign: 'left', height: 'auto', padding: 0, whiteSpace: 'normal' }}
-                  aria-pressed={elegida === p.id}
-                  aria-label={`Trazar con el artefacto ${p.nombre} v${p.version}`}
-                  onClick={() => onElegir(p)}
-                >
-                  {p.nombre}
-                  <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }}>
-                    <span className="text-mute text-xs">v{p.version}</span>
-                    <span className={p.validacion === 'validada' ? 'badge badge--ok' : 'badge badge--warn'}>{estadoDelArtefacto(p)}</span>
-                    {!p.clave && <span className="badge">Sin clave</span>}
-                  </span>
-                </button>
-                <span className="text-mute text-xs">{descriptorDelArtefacto(p, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}</span>
-                {(() => {
-                  const costo = vePrecios ? costos.data?.plantillas.find((x) => x.plantilla_id === p.id) : undefined;
-                  return costo ? <CostoDelRenglon costo={costo} /> : null;
-                })()}
-              </td>
-              <td className={p.unidad ? undefined : 'text-mute'}>{p.unidad ?? '—'}</td>
-              <td className={p.familia ? 'text-xs' : 'text-mute text-xs'}>{p.familia ?? '—'}</td>
-            </tr>
-          ))}
+          {plantillas.map((p) => {
+            const trazable = sePuedeTrazar(p);
+            const con = versionParaTrazar(p);
+            const aviso = avisoDeAutorizacion(p);
+            return (
+              <tr
+                key={p.id}
+                className={elegida === con.id ? 'is-active' : undefined}
+                data-clave={p.clave ?? ''}
+                data-autorizado={trazable}
+                style={trazable ? undefined : { opacity: 0.6 }}
+              >
+                <td className={p.clave ? undefined : 'text-mute'} data-testid="clave-del-artefacto">
+                  {p.clave ?? '—'}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--sm"
+                    style={{ display: 'block', width: '100%', minWidth: 0, textAlign: 'left', height: 'auto', padding: 0, whiteSpace: 'normal' }}
+                    aria-pressed={elegida === con.id}
+                    aria-disabled={!trazable}
+                    disabled={!trazable}
+                    aria-label={trazable ? `Trazar con el artefacto ${p.nombre} v${con.version}` : `El artefacto ${p.nombre} v${p.version} no se puede trazar todavía`}
+                    onClick={() => onElegir({ ...p, id: con.id, version: con.version })}
+                  >
+                    {p.nombre}
+                    <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }}>
+                      <span className="text-mute text-xs">v{trazable ? con.version : p.version}</span>
+                      <span className={trazable ? 'badge badge--ok' : 'badge badge--warn'}>{trazable ? 'autorizado' : 'sin autorizar'}</span>
+                      {trazable && con.version !== p.version && <span className="badge badge--info">v{p.version} en revisión</span>}
+                      {!p.clave && <span className="badge">Sin clave</span>}
+                    </span>
+                  </button>
+                  <span className="text-mute text-xs">{descriptorDelArtefacto(p, (c) => catalogo.data?.materiales.find((m) => m.clave === c)?.nombre)}</span>
+                  {aviso && !trazable && (
+                    <span className="text-xs mct__aviso" data-testid="aviso-de-autorizacion" style={{ display: 'block' }}>
+                      {aviso}
+                    </span>
+                  )}
+                  {!trazable && onAbrir && (
+                    <button type="button" className="btn btn--ghost btn--sm" data-testid="abrir-artefacto-sin-autorizar" onClick={() => onAbrir(p.id)}>
+                      Abrir el artefacto
+                    </button>
+                  )}
+                  {(() => {
+                    const costo = vePrecios ? costos.data?.plantillas.find((x) => x.plantilla_id === p.id) : undefined;
+                    return costo ? <CostoDelRenglon costo={costo} /> : null;
+                  })()}
+                </td>
+                <td className={p.unidad ? undefined : 'text-mute'}>{p.unidad ?? '—'}</td>
+                <td className={p.familia ? 'text-xs' : 'text-mute text-xs'}>{p.familia ?? '—'}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {vePrecios && costos.data && (
         <p className="text-mute text-xs" data-testid="muro-de-muestra-del-costo">
-          Costo por m² con un muro de muestra de {fmtNum(costos.data.largo_m)} m × la altura base del artefacto (3 m si no la tiene), {costos.data.nivel ? `nivel ${costos.data.nivel}` : 'sin nivel'}. P.U. sin desglose de IVA.
+          Costo por m² con un muro de muestra de {fmtNum(costos.data.largo_m)} m × la altura base del artefacto (3 m si no la tiene), {costos.data.nivel ? `planta ${costos.data.nivel}` : 'sin planta'}. P.U. sin desglose de IVA.
         </p>
       )}
       {elegidaVigente && <AlcanceDelArtefacto plantillaId={elegida} planoId={planoId} />}

@@ -12,11 +12,11 @@ import type { ErrorApi } from '@/api/cliente';
 import {
   getVerCastillosApiV1PlanosPlanoIdCastillosGetQueryKey,
   useGuardarReglasApiV1PlanosPlanoIdCastillosReglasPut,
-  useQuitarCastilloApiV1CastillosCastilloIdDelete,
-  useRestaurarCastilloApiV1CastillosCastilloIdRestaurarPost,
 } from '@/api/generado/castillos-de-la-red/castillos-de-la-red';
 import type { CastillosDeLaHojaRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
+
+import { resumenDeCastillos } from './castillosDeLaRed';
 
 interface Props {
   readonly planoId: string;
@@ -24,8 +24,6 @@ interface Props {
   readonly datos: CastillosDeLaHojaRespuesta | undefined;
   readonly partirAlColocar: boolean;
   readonly onPartirAlColocar: (v: boolean) => void;
-  readonly castilloPorMover: string | null;
-  readonly onMover: (id: string | null) => void;
   /** Tras cualquier cambio: la red y las cantidades pueden haber cambiado. */
   readonly onCambio: (aviso: string) => void;
   readonly onError: (mensaje: string) => void;
@@ -36,13 +34,13 @@ const REGLAS = [
   { clave: 'esquinas', nombre: 'Esquinas' },
   { clave: 'tes', nombre: 'Tes' },
   { clave: 'cruces', nombre: 'Cruces' },
-  { clave: 'jambas', nombre: 'Jambas de vanos (2.3)' },
+  { clave: 'jambas', nombre: 'Jambas de vanos' },
 ] as const;
 
-export function CastillosDeLaRed({ planoId, version, datos, partirAlColocar, onPartirAlColocar, castilloPorMover, onMover, onCambio, onError }: Props) {
+export function CastillosDeLaRed({
+  planoId, version, datos, partirAlColocar, onPartirAlColocar, onCambio, onError,
+}: Props) {
   const guardar = useGuardarReglasApiV1PlanosPlanoIdCastillosReglasPut<ErrorApi>();
-  const quitar = useQuitarCastilloApiV1CastillosCastilloIdDelete<ErrorApi>();
-  const restaurar = useRestaurarCastilloApiV1CastillosCastilloIdRestaurarPost<ErrorApi>();
   const [reglas, setReglas] = useState({ extremos: true, esquinas: true, tes: true, cruces: true, jambas: false, separacion: '', elemento: 'K-1' });
 
   useEffect(() => {
@@ -55,7 +53,7 @@ export function CastillosDeLaRed({ planoId, version, datos, partirAlColocar, onP
   }, [datos?.reglas]);
 
   const recargar = () => void queryClient.invalidateQueries({ queryKey: getVerCastillosApiV1PlanosPlanoIdCastillosGetQueryKey(planoId) });
-  const fallo = (err: unknown) => onError(err instanceof Error ? err.message : 'No se pudo cambiar el castillo.');
+  const fallo = (err: unknown) => onError(err instanceof Error ? err.message : 'No se pudieron guardar las reglas.');
   const separacion = reglas.separacion.trim() === '' ? null : Number(reglas.separacion);
   const separacionValida = separacion === null || (Number.isFinite(separacion) && separacion >= 0.3);
 
@@ -75,30 +73,13 @@ export function CastillosDeLaRed({ planoId, version, datos, partirAlColocar, onP
     }
   }
 
-  async function quitarUno(id: string) {
-    try {
-      await quitar.mutateAsync({ castilloId: id });
-      recargar();
-      onCambio('Castillo quitado.');
-    } catch (err) {
-      fallo(err);
-    }
-  }
-
-  async function restaurarUno(id: string) {
-    try {
-      await restaurar.mutateAsync({ castilloId: id });
-      recargar();
-      onCambio('Castillo devuelto a lo que dice la regla.');
-    } catch (err) {
-      fallo(err);
-    }
-  }
-
   const castillos = datos?.castillos ?? [];
   return (
     <section role="group" aria-label="Castillos de la red" data-testid="castillos-de-la-red" style={{ display: 'grid', gap: 6 }}>
-      <div className="text-xs text-mute">Castillos · se descuentan del largo del muro</div>
+      <div className="text-xs text-mute">Castillos de la hoja · se descuentan del largo del muro</div>
+      <div className="text-xs" data-testid="castillos-resumen">
+        {resumenDeCastillos(castillos)}
+      </div>
       {datos?.avisos?.map((a) => (
         <div key={a} className="text-xs" role="status">{a}</div>
       ))}
@@ -137,47 +118,12 @@ export function CastillosDeLaRed({ planoId, version, datos, partirAlColocar, onP
           Guardar reglas
         </button>
       </div>
+      <div className="text-xs text-mute">El tipo de castillo y la separación valen solo para muros sin artefacto: los demás siguen a su artefacto.</div>
       {!separacionValida && <div className="text-xs">La separación máxima es de al menos 0.30 m.</div>}
       <label className="text-xs row" style={{ gap: 4 }}>
         <input type="checkbox" data-testid="castillos-partir" checked={partirAlColocar} onChange={(e) => onPartirAlColocar(e.target.checked)} />
         Al colocar sobre un tramo, partirlo en ese punto (forma una T)
       </label>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }} aria-label="Castillos de la hoja">
-        {castillos.length === 0 && <li className="text-xs text-mute">Sin castillos: elige «Castillo» y haz clic en un nodo o en un tramo.</li>}
-        {castillos.map((c) => (
-          <li key={c.id} className="row text-xs" style={{ gap: 6, opacity: c.suprimido ? 0.5 : 1 }} data-testid="castillo-fila" data-origen={c.origen} data-suprimido={c.suprimido}>
-            <span>
-              {c.origen === 'manual' ? 'A mano' : (c.regla ?? 'regla')}
-              {c.movido ? ' (movido)' : ''}
-              {c.suprimido ? ' (quitado)' : ''} · {c.nodo_id ? 'en nodo' : `a ${c.distancia_m ?? '?'} m`}
-            </span>
-            {c.suprimido ? (
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => void restaurarUno(c.id)}>
-                Restaurar
-              </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--sm"
-                  aria-pressed={castilloPorMover === c.id}
-                  onClick={() => onMover(castilloPorMover === c.id ? null : c.id)}
-                >
-                  {castilloPorMover === c.id ? 'Cancelar' : 'Mover'}
-                </button>
-                <button type="button" className="btn btn--ghost btn--sm" data-testid="castillo-quitar" onClick={() => void quitarUno(c.id)}>
-                  Quitar
-                </button>
-                {c.origen === 'regla' && c.movido && (
-                  <button type="button" className="btn btn--ghost btn--sm" onClick={() => void restaurarUno(c.id)}>
-                    Restaurar
-                  </button>
-                )}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

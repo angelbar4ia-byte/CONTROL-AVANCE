@@ -8,9 +8,12 @@
 import type { CastilloMoverPeticionNodoId } from "./castilloMoverPeticionNodoId";
 import type { CastilloMoverPeticionTramoId } from "./castilloMoverPeticionTramoId";
 import type { CastilloMoverPeticionDistanciaM } from "./castilloMoverPeticionDistanciaM";
+import type { CastilloMoverPeticionElementoRef } from "./castilloMoverPeticionElementoRef";
 
 export interface CastilloMoverPeticion {
   nodo_id?: CastilloMoverPeticionNodoId;
   tramo_id?: CastilloMoverPeticionTramoId;
   distancia_m?: CastilloMoverPeticionDistanciaM;
+  /** El tipo de castillo (clave de la biblioteca): con o sin lugar nuevo. Uno de regla queda con el tipo a mano hasta restaurarlo. */
+  elemento_ref?: CastilloMoverPeticionElementoRef;
 }

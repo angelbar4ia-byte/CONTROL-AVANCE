@@ -54,6 +54,11 @@ from obractrl.domain.cuantificacion.costo_de_artefacto import (
     elegir_precio,
 )
 from obractrl.domain.cuantificacion.mamposteria_del_muro import concepto_por_defecto
+from obractrl.domain.cuantificacion.muro_plantilla import (
+    ErrorDePlantillaDeMuro,
+    autorizacion_del_artefacto,
+    exigir_que_se_pueda_trazar,
+)
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado
 from obractrl.domain.cuantificacion.muro_ubicacion import MATERIALES_DE_MURO
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -247,6 +252,7 @@ class ColocarElementosDeMuro(GestionarVanos):
             "nivel_inferido": bool(contexto.get("nivel_inferido")), "etapa_inferida": bool(contexto.get("etapa_inferida")),
             "descuento_castillos_m2": await self._descuento_de_castillos(trazo_id),
             "elementos": elementos,
+            "castillos_de_la_red": await self._castillos_de_la_red(trazo_id),
             "avisos": list(dict.fromkeys(avisos_generales)),
         }
 
@@ -545,7 +551,13 @@ class ColocarElementosDeMuro(GestionarVanos):
             n += 1
         return claves
 
+    async def _castillos_de_la_red(self, trazo_id: UUID) -> list[dict[str, Any]] | None:
+        """Los castillos que el muro lleva en la planta si es un tramo de la red; `None` si no lo es."""
+        return await self._red.castillos_que_carga(trazo_id) if self._red is not None else None
+
     async def colocar(self, trazo_id: UUID, *, rol: Rol, autor_id: UUID, detectada_en: datetime) -> dict[str, Any]:
+        if await self._castillos_de_la_red(trazo_id) is not None:
+            raise ErrorDeCuantificacion("Este muro está en la red: sus castillos ya están en la planta (los del artefacto y los que pusiste a mano). Muévelos o cámbialos ahí.")
         _, _, colocacion, _ = await self._plan(trazo_id)
         a_colocar = [i for i in colocacion.instancias if i.se_coloca]
         if not a_colocar:
@@ -650,7 +662,10 @@ class ColocarElementosDeMuro(GestionarVanos):
         actual = await self._trazos.plantilla_de_muro(trazo_id)
         if actual is None or self._plantillas is None:
             return {"trazo_id": trazo_id, "actual": None, "vigente": None, "hay_version_nueva": False}
-        vigente = next((v for v in await self._plantillas.versiones(actual["raiz_id"]) if v["vigente"]), None)
+        versiones = await self._plantillas.versiones(actual["raiz_id"])
+        # A lo que se puede actualizar un muro es a la última versión AUTORIZADA (D-661): la vigente puede estar en revisión.
+        a_la_que_se_traza = autorizacion_del_artefacto(versiones)["se_traza_con_id"]
+        vigente = next((v for v in versiones if v["id"] == a_la_que_se_traza), None)
 
         def ficha(p: dict[str, Any]) -> dict[str, Any]:
             return {"id": p["id"], "nombre": p["nombre"], "version": p["version"], "tipo": p["tipo"]}
@@ -723,6 +738,10 @@ class ColocarElementosDeMuro(GestionarVanos):
             avisos.append("Un muro de tabique no lleva castillos ni cadenas.")
         if hacia["validacion"] != "validada":
             avisos.append("La plantilla nueva aún está por validar: es provisional.")
+        try:
+            exigir_que_se_pueda_trazar(hacia_id, await self._plantillas.versiones(hacia["raiz_id"]))
+        except ErrorDePlantillaDeMuro as e:
+            avisos.append(str(e))
         acabado_capturado = clasificacion.get("acabado") is not None
         if acabado_capturado:
             avisos.append("El acabado ya capturado se conserva: la plantilla es la guía (tipo, material, ubicación y elementos), no pisa el acabado.")
@@ -752,6 +771,8 @@ class ColocarElementosDeMuro(GestionarVanos):
         clasificacion = await self._trazos.clasificacion_de_muro(trazo_id)
         hacia = await self._plantillas.obtener(hacia_id)
         assert hacia is not None
+        # Solo se traza lo autorizado (D-661): antes de escribir nada.
+        exigir_que_se_pueda_trazar(hacia_id, await self._plantillas.versiones(hacia["raiz_id"]))
         retirados = 0
 
         async def aplicar() -> UUID:

@@ -229,6 +229,54 @@ export async function llamarApi<T = unknown>(
   return resultado;
 }
 
+/**
+ * D-661: solo se traza con un artefacto AUTORIZADO (validado por Control de obra y con clave definitiva). Los specs que trazan con un artefacto lo crean con esto: Control de obra
+ * lo crea con su clave y lo valida (la regla no se relaja; el spec hace lo que haría Control de obra). Los specs que prueban la validación misma crean el suyo con `llamarApi`.
+ */
+export async function crearArtefactoAutorizado<T = { id: string }>(request: APIRequestContext, cuerpo: Record<string, unknown>): Promise<T> {
+  const clave = typeof cuerpo.clave === 'string' && cuerpo.clave !== '' ? cuerpo.clave : `E2E-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.toUpperCase().slice(0, 40);
+  const creada = await llamarApi<T & { id: string }>(request, 'control', 'POST', '/muro-plantillas', { ...cuerpo, clave });
+  await autorizarArtefacto(request, creada.id);
+  return creada;
+}
+
+/** Control de obra valida un artefacto que ya tiene su clave (para los specs que lo arman o lo editan antes de trazar con él). */
+export async function autorizarArtefacto(request: APIRequestContext, plantillaId: string): Promise<void> {
+  // Los elementos de la semilla (K-1, K-2…) ya traen sus conceptos de ahí: se siembran primero (es idempotente) para no repartirlos de otra manera.
+  await llamarApi(request, 'control', 'POST', '/semilla-de-confinado');
+  // Una parte sin concepto del catálogo BLOQUEA la validación: a cada elemento que aún no tiene concepto se le propone uno (sin precio: no cuenta en las cantidades).
+  const revision = await llamarApi<{ alertas: { codigo: string; ref: string }[] }>(request, 'control', 'GET', `/muro-plantillas/${plantillaId}/revision`);
+  const sinConcepto = [...new Set(revision.alertas.filter((a) => a.codigo === 'sin_concepto').map((a) => a.ref))];
+  if (sinConcepto.length > 0) {
+    const elementos = await llamarApi<{ id: string; clave: string; tipo: string }[]>(request, 'control', 'GET', '/elementos-parametricos');
+    for (const ref of sinConcepto) {
+      const e = elementos.find((x) => x.clave === ref);
+      if (!e) continue;
+      const propuesto = `EJ${Math.floor(Math.random() * 1e9).toString(36)}${Date.now().toString(36)}`.toUpperCase().slice(0, 20);
+      await llamarApi(request, 'control', 'POST', `/elementos-parametricos/${e.id}/conceptos-por-contexto`, {
+        clave_propuesta: propuesto, descripcion: `Concepto de ${ref}`, unidad: e.tipo === 'castillo' ? 'pza' : 'ml', toma: { concreto: true, acero: true, cimbra: true },
+      });
+    }
+  }
+  await llamarApi(request, 'control', 'POST', `/muro-plantillas/${plantillaId}/validar`, { aceptar_alertas: true });
+}
+
+/** Control de obra le pone su clave definitiva a un artefacto ya creado (cambiar solo la clave no crea versión ni quita la validación). */
+export async function ponerClaveAlArtefacto(request: APIRequestContext, plantillaId: string, clave: string): Promise<void> {
+  const actual = await llamarApi<Record<string, unknown>>(request, 'control', 'GET', `/muro-plantillas/${plantillaId}`);
+  await llamarApi(request, 'control', 'PUT', `/muro-plantillas/${plantillaId}`, { ...actual, clave });
+}
+
+/** Control de obra valida la versión vigente de un artefacto (la que nace al editar uno ya validado): hasta entonces se sigue trazando con la anterior. */
+export async function validarLaVersionVigente(request: APIRequestContext, nombre: string, version: number): Promise<void> {
+  type Fila = { id: string; nombre: string; vigente: boolean; version: number; validacion: string };
+  // La versión nueva puede tardar un momento en nacer (la guarda la pantalla).
+  await expect.poll(async () => (await llamarApi<Fila[]>(request, 'control', 'GET', '/muro-plantillas')).some((p) => p.nombre === nombre && p.vigente && p.version === version)).toBe(true);
+  const lista = await llamarApi<Fila[]>(request, 'control', 'GET', '/muro-plantillas');
+  const v = lista.find((p) => p.nombre === nombre && p.vigente && p.version === version)!;
+  if (v.validacion !== 'validada') await llamarApi(request, 'control', 'POST', `/muro-plantillas/${v.id}/validar`, { aceptar_alertas: true });
+}
+
 /** La obra de cada plano que armó este proceso: la hoja se entera de su nivel al crear su primera zona. */
 const obraDelPlano = new Map<string, string>();
 
@@ -458,7 +506,9 @@ export async function cajaEstable(
  *   33.0 zz-catalogo-decisiones (reservado: el spec no crea castillos; si coloca uno lo hace con `altoPropio(33.0)`) ·
  *   34.0 zz-rastro-por-artefacto (el castillo del artefacto que se rastrea, `altoPropio(34)`) ·
  *   35.0 zz-costo-del-artefacto (el castillo de la plantilla que se cuesta: 35 + la parte variable de `medidasPropias()`) ·
+ *   38.0 zz-castillos-del-artefacto (los dos castillos del artefacto cuyos tipos se cambian en la planta, `altoPropio(38)`; 36.0 y 37.0 quedan reservados a otros specs).
  *   36.0 zz-niveles-de-piso-a-techo (reservado: el spec no crea castillos; sus muros van sin plantilla; si coloca uno lo hace con `altoPropio(36)` o con `medidasPropias()`).
+ *   39.0 zz-castillos-por-niveles (el castillo del artefacto del muro de 18 m que cruza de un nivel a otro, `altoPropio(39)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */

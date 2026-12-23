@@ -15,7 +15,10 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from obractrl.application.casos_uso.castillos_de_la_red import apoyos_del_tramo
+from obractrl.application.casos_uso.castillos_de_la_red import (
+    HojaParaApoyos,
+    apoyos_del_tramo,
+)
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
     ancho_de_castillo,
     conceptos_de_lo_colocado,
@@ -27,7 +30,11 @@ from obractrl.application.casos_uso.cuantificar import (
     altura_del_muro,
     area_de_muro,
 )
+from obractrl.application.casos_uso.lo_que_sube_un_castillo import (
+    lo_que_sube_cada_castillo,
+)
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
+from obractrl.application.lecturas_recordadas import recordando_lecturas
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
     AvisoDeToma,
@@ -257,6 +264,11 @@ class SincronizarTomas:
         return await self._partidas_de_espacio(obra_id)
 
     async def aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
+        """Los aportes de la obra (ver `_aportes_de_la_obra`). Rehacerlos solo lee: lo que se repite (niveles, capas, partidas, la altura de cada muro) se lee una vez."""
+        with recordando_lecturas(self._elementos):
+            return await self._aportes_de_la_obra(obra_id, omisiones)
+
+    async def _aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
         """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
         1. Los elementos colocados en el plano (sin partida: la toma es general).
@@ -357,6 +369,7 @@ class SincronizarTomas:
         vigentes = await vigentes_de_obra(self._parametrico, obra_id)
         separacion = vigentes.get("separacion_castillos")
         grupos: list[dict[str, Any]] = []
+        hojas: dict[tuple[str, int], HojaParaApoyos] = {}  # lo que se lee de cada hoja para los apoyos, una vez por hoja y no por muro
         for f in filas:
             # En un tramo de la red los castillos vienen de su tabla (`_tomas_de_castillos_de_la_red`): de la plantilla solo se toman las cadenas.
             en_red = bool(f.get("es_tramo")) and self._castillos_de_red is not None
@@ -375,7 +388,7 @@ class SincronizarTomas:
                 aberturas, apoyos = vanos_de_muro(vanos_guardados)
                 if en_red:
                     # La CE2 sobre un vano de más de 2.00 m llega de cara externa a cara externa de los castillos que lo apoyan, y esos son los de la tabla.
-                    reales = await apoyos_del_tramo(self._castillos_de_red, self._red, UUID(str(f["trazo_id"])))
+                    reales = await apoyos_del_tramo(self._castillos_de_red, self._red, UUID(str(f["trazo_id"])), hojas)
                     apoyos = apoyos_de_castillos(reales or [])
                 colocacion = colocar_plantilla(
                     elementos, largo_m=largo, altura_m=altura,
@@ -466,14 +479,11 @@ class SincronizarTomas:
         if not filas:
             return []
         grupos: dict[tuple[Any, ...], dict[str, Any]] = {}
-        altos: dict[Any, Decimal | None] = {}
+        # Cada castillo sube lo que sube en su lugar y se paga en la losa donde arranca su nivel (D-662): una sola cuenta, la misma de la tabla del panel.
+        sube = await lo_que_sube_cada_castillo(castillos=self._castillos_de_red, trazos=self._trazos, obra_id=obra_id, filas=filas)
         for f in filas:
-            if f["trazo_id"] not in altos:
-                try:
-                    altos[f["trazo_id"]] = Decimal(str(await altura_del_muro(self._trazos, f["trazo_id"])))
-                except ErrorDeCuantificacion:
-                    altos[f["trazo_id"]] = None
-            alto = altos[f["trazo_id"]]
+            lo = sube[str(f["castillo_id"])]
+            alto = lo.alto_m
             if alto is None or alto <= 0:
                 if omisiones is not None:
                     omisiones.append(
@@ -483,8 +493,10 @@ class SincronizarTomas:
                         )
                     )
                 continue
+            acero = lo.acero
             g = grupos.setdefault(
-                (f["trazo_id"], f["elemento_id"], alto), {**f, "alto_m": alto, "piezas": 0, "plantilla_id": plantilla_de.get(f["trazo_id"])}
+                (f["trazo_id"], f["elemento_id"], alto, acero.nodos if acero else None, acero.motivo if acero else None),
+                {**f, "alto_m": alto, "piezas": 0, "plantilla_id": plantilla_de.get(f["trazo_id"]), "acero": acero},
             )
             g["piezas"] += 1
         return await self._aportes_de_instancias(obra_id, grupos.values(), omisiones)
@@ -524,11 +536,16 @@ class SincronizarTomas:
                 matrices=self._matrices,
             )
 
+    async def obra_del_trazo(self, trazo_id: UUID) -> UUID | None:
+        """La obra del trazo, o `None` si no se ve."""
+        trazo = await self._elementos.contexto_de_trazo(trazo_id)
+        return UUID(str(trazo["obra_id"])) if trazo is not None else None
+
     async def de_la_obra_del_trazo(self, trazo_id: UUID) -> None:
         """Rehace las tomas de la obra del trazo (dentro de la transacción de quien llama). Para cuando cambian los castillos de un muro."""
-        trazo = await self._elementos.contexto_de_trazo(trazo_id)
-        if trazo is not None:
-            await self.de_la_obra(UUID(str(trazo["obra_id"])))
+        obra = await self.obra_del_trazo(trazo_id)
+        if obra is not None:
+            await self.de_la_obra(obra)
 
     async def de_la_obra(self, obra_id: UUID) -> None:
         """Rehace las cantidades medidas de las matrices que toman de elementos. Se llama dentro de la transacción."""
@@ -604,17 +621,19 @@ class SincronizarTomas:
                     matrices=self._matrices,
                 )
 
-    async def del_trazo_si_aplica(self, trazo_id: UUID) -> None:
+    async def del_trazo_si_aplica(self, trazo_id: UUID) -> UUID | None:
         """Rehace las tomas de la obra del trazo si es un muro con plantilla o un elemento (dentro de la transacción de quien llama): para cuando cambia lo que
-        el muro mide (la altura, la conversión, el enlace, el nivel, la geometría)."""
+        el muro mide (la altura, la conversión, el enlace, el nivel, la geometría). Devuelve la obra que rehizo (`None` si no aplicaba) para que quien llama no la repita."""
         obra = await self.obra_si_es_elemento(trazo_id)
         if obra is not None:
             await self.de_la_obra(obra)
+        return obra
 
     async def obra_si_es_elemento(self, trazo_id: UUID) -> UUID | None:
-        """La obra del trazo, si está marcado como un elemento o eligió una plantilla de muro (para rehacer sus tomas al borrarlo)."""
+        """La obra del trazo, si lo que toma depende de él: un elemento, un muro con plantilla o un tramo de la red (aunque no tenga artefacto, lleva los castillos de la regla de
+        la hoja y esos suman). Es lo que se rehace al trazarlo, moverlo, cambiarle la altura o borrarlo. Un muro suelto sin plantilla no lleva castillos: `None`."""
         trazo = await self._elementos.trazo_de(trazo_id)
-        if trazo is None or (trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id")):
+        if trazo is None or (trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id") and not trazo.get("es_tramo")):
             return None
         return await self._elementos.obra_del_trazo(trazo_id)
 

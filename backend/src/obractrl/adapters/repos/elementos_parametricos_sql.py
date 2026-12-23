@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import AbstractContextManager
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from obractrl.adapters.repos.cuantificacion_sql import _hay_columna
+from obractrl.adapters.repos.memoria_de_lectura import recordar_lecturas
 from obractrl.domain.cuantificacion.clasificacion_de_elementos import ElementoDuplicado
 
 __all__ = ["RepositorioElementosParametricosSQL"]
@@ -22,6 +24,10 @@ _INDICE_DE_FIRMA = "ux_elemento_parametrico_firma"
 class RepositorioElementosParametricosSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Mientras dura el bloque, las lecturas marcadas con `recordada` se hacen una vez (solo para cálculos que no escriben)."""
+        return recordar_lecturas(self._sesion)
 
     async def _con_versiones(self) -> bool:
         return await _hay_columna(self._sesion, "elemento_parametrico", "vigente")
@@ -364,7 +370,7 @@ class RepositorioElementosParametricosSQL:
     async def trazo_de(self, trazo_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
-                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id from trazo where id = :id"),
+                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id, exists (select 1 from muro_tramo mt where mt.trazo_id = trazo.id) as es_tramo from trazo where id = :id"),
                 {"id": str(trazo_id)},
             )
         ).mappings().first()

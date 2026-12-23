@@ -27223,8 +27223,8 @@
         "tags": [
           "castillos de la red"
         ],
-        "summary": "Mover un castillo",
-        "description": "Uno de regla queda `movido`: las reglas ya no lo tocan. Uno manual simplemente se mueve.",
+        "summary": "Mover un castillo o cambiarle el tipo",
+        "description": "Uno de regla queda `movido` (y con el tipo a mano si se cambió `elemento_ref`): las reglas y el artefacto ya no lo tocan. Uno manual simplemente cambia.",
         "operationId": "mover_castillo_api_v1_castillos__castillo_id__patch",
         "security": [
           {
@@ -27372,6 +27372,61 @@
           },
           "403": {
             "description": "Algún tramo no es tuyo o ya está aprobado."
+          }
+        }
+      }
+    },
+    "/api/v1/trazos/{trazo_id}/castillos/restaurar": {
+      "post": {
+        "tags": [
+          "castillos de la red"
+        ],
+        "summary": "Restaurar los castillos del artefacto de un muro",
+        "description": "Los castillos de regla que carga el muro vuelven a su lugar, a su tipo y los quitados reaparecen. Los agregados a mano se quedan; los de otros muros no se tocan.",
+        "operationId": "restaurar_castillos_del_muro_api_v1_trazos__trazo_id__castillos_restaurar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CambioDeCastillosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La hoja, el nodo, el tramo o el castillo no existe o está fuera de tu alcance."
+          },
+          "403": {
+            "description": "El muro no es tuyo o ya está aprobado."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -40530,6 +40585,79 @@
         "type": "object",
         "title": "AutorizacionDeLaPropuesta"
       },
+      "AutorizacionDelArtefacto": {
+        "properties": {
+          "autorizado": {
+            "type": "boolean",
+            "title": "Autorizado",
+            "description": "Alguna versión del artefacto está validada y con clave definitiva: se puede trazar con ella."
+          },
+          "se_traza_con_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Id",
+            "description": "La versión con que se traza: la última autorizada (la vigente si lo está; si no, la anterior mientras la nueva se aprueba). `null` = no se traza."
+          },
+          "se_traza_con_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Version"
+          },
+          "en_revision": {
+            "type": "boolean",
+            "title": "En Revision",
+            "description": "La versión vigente espera aprobación y se traza con una anterior."
+          },
+          "falta": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "validarlo",
+                "ponerle clave"
+              ]
+            },
+            "type": "array",
+            "title": "Falta",
+            "description": "Lo que le falta a la versión vigente para quedar autorizada."
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso",
+            "description": "Lo que se dice a quien lo elige («Se traza con la v2; la v3 está en revisión» o qué falta)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "autorizado",
+          "se_traza_con_id",
+          "se_traza_con_version",
+          "en_revision",
+          "falta",
+          "aviso"
+        ],
+        "title": "AutorizacionDelArtefacto",
+        "description": "Si el artefacto se puede trazar (D-661): autorizado = validado por Control de obra y con clave definitiva."
+      },
       "AutorizacionDelElemento": {
         "properties": {
           "elemento_id": {
@@ -44779,6 +44907,18 @@
             },
             "type": "array",
             "title": "Avisos"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensaje",
+            "description": "Lo que pasó, en palabras de obra (por ejemplo al volver al artefacto)."
           }
         },
         "type": "object",
@@ -46432,6 +46572,25 @@
         "type": "object",
         "title": "CastilloColocarPeticion"
       },
+      "CastilloDeLaRedEnElMuroRespuesta": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "El tipo de castillo (clave del elemento)."
+          },
+          "piezas": {
+            "type": "integer",
+            "title": "Piezas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "piezas"
+        ],
+        "title": "CastilloDeLaRedEnElMuroRespuesta"
+      },
       "CastilloMoverPeticion": {
         "properties": {
           "nodo_id": {
@@ -46473,6 +46632,20 @@
               }
             ],
             "title": "Distancia M"
+          },
+          "elemento_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Ref",
+            "description": "El tipo de castillo (clave de la biblioteca): con o sin lugar nuevo. Uno de regla queda con el tipo a mano hasta restaurarlo."
           }
         },
         "type": "object",
@@ -46532,7 +46705,7 @@
               }
             ],
             "title": "Cargo Tramo Id",
-            "description": "El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces)."
+            "description": "El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría."
           },
           "elemento_ref": {
             "type": "string",
@@ -46567,6 +46740,55 @@
           "movido": {
             "type": "boolean",
             "title": "Movido"
+          },
+          "tipo_a_mano": {
+            "type": "boolean",
+            "title": "Tipo A Mano",
+            "description": "Su tipo lo eligió quien cuantifica: ni el artefacto ni la hoja lo devuelven al suyo hasta restaurarlo.",
+            "default": false
+          },
+          "fuente": {
+            "type": "string",
+            "title": "Fuente",
+            "description": "De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica).",
+            "default": "hoja"
+          },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M",
+            "description": "Lo que sube el castillo y se paga: lo que sube en su lugar (el mayor alto de los tramos de su nivel que llegan a su punto). Vacío si no se sabe."
+          },
+          "nivel_numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Numero",
+            "description": "El número del nivel (altura de piso a techo) al que pertenece el castillo por el lugar donde está parado. Vacío en una obra sin niveles dados de alta."
+          },
+          "nivel_etiqueta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Etiqueta",
+            "description": "La etiqueta de ese nivel («1 PB +3.00»)."
           },
           "x": {
             "anyOf": [
@@ -46639,6 +46861,22 @@
             },
             "type": "array",
             "title": "Avisos"
+          },
+          "separaciones": {
+            "items": {
+              "$ref": "#/components/schemas/SeparacionExcedidaRespuesta"
+            },
+            "type": "array",
+            "title": "Separaciones",
+            "description": "Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto."
+          },
+          "pedidos": {
+            "items": {
+              "$ref": "#/components/schemas/PedidoDelMuroRespuesta"
+            },
+            "type": "array",
+            "title": "Pedidos",
+            "description": "Lo que pide cada muro de la hoja: su artefacto (o, sin él, la hoja)."
           }
         },
         "type": "object",
@@ -48328,6 +48566,21 @@
             },
             "type": "array",
             "title": "Elementos"
+          },
+          "castillos_de_la_red": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CastilloDeLaRedEnElMuroRespuesta"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Castillos De La Red",
+            "description": "Si el muro es un tramo de la red, los castillos que lleva en la planta, por tipo: ya están ahí (no se colocan ni se estiman). `null` si no es de la red."
           },
           "avisos": {
             "items": {
@@ -84693,6 +84946,72 @@
         ],
         "title": "PasoDeParteRespuesta"
       },
+      "PedidoDelMuroRespuesta": {
+        "properties": {
+          "tramo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tramo Id"
+          },
+          "con_artefacto": {
+            "type": "boolean",
+            "title": "Con Artefacto",
+            "description": "Lo pide el artefacto del muro (si no, las reglas de la hoja)."
+          },
+          "pide": {
+            "type": "boolean",
+            "title": "Pide",
+            "description": "El muro pide castillos: un artefacto sin castillos (el tabique) no los pide."
+          },
+          "nodo_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Ref",
+            "description": "El tipo que pone donde llega (extremos, esquinas, tes, cruces); `null` = ninguno."
+          },
+          "inter_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inter Ref",
+            "description": "El tipo de los que va poniendo a lo largo del muro; `null` = ninguno."
+          },
+          "inter_sep_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inter Sep M",
+            "description": "La separación máxima de esos castillos, en metros."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramo_id",
+          "con_artefacto",
+          "pide",
+          "nodo_ref",
+          "inter_ref",
+          "inter_sep_m"
+        ],
+        "title": "PedidoDelMuroRespuesta"
+      },
       "PendienteBandejaRespuesta": {
         "properties": {
           "id": {
@@ -86030,6 +86349,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "autorizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutorizacionDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si se puede trazar y con qué versión (D-661)."
           }
         },
         "type": "object",
@@ -86334,6 +86664,17 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "autorizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutorizacionDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Si se puede trazar y con qué versión (D-661)."
           },
           "version_nueva": {
             "type": "boolean",
@@ -95202,6 +95543,43 @@
           "cadenas"
         ],
         "title": "SemillaCargada"
+      },
+      "SeparacionExcedidaRespuesta": {
+        "properties": {
+          "tramo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tramo Ids",
+            "description": "Los tramos del muro recto donde pasa."
+          },
+          "distancia_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Distancia M",
+            "description": "Lo que hay entre dos castillos, sin los vanos que queden en medio."
+          },
+          "pide_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pide M",
+            "description": "La separación que pide el artefacto."
+          },
+          "aviso": {
+            "type": "string",
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramo_ids",
+          "distancia_m",
+          "pide_m",
+          "aviso"
+        ],
+        "title": "SeparacionExcedidaRespuesta"
       },
       "SolicitarCambioDeObraPeticion": {
         "properties": {

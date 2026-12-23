@@ -568,10 +568,13 @@ a { color: inherit; text-decoration: none; }
   background: currentColor;
   opacity: .8;
 }
-.badge--ok { background: var(--c-ok-soft); color: var(--c-ok); }
+.badge--ok { background: var(--c-ok-soft); color: oklch(38% 0.11 155); }
+html[data-theme="oscuro"] .badge--ok { color: var(--c-ok); } /* en claro el texto va más oscuro para llegar a 4.5 de contraste */
 .badge--warn { background: var(--c-warn-soft); color: oklch(45% 0.13 75); }
+html[data-theme="oscuro"] .badge--warn { color: var(--c-warn); } /* sobre el fondo oscuro del aviso: más de 4.5 de contraste */
 .badge--danger { background: var(--c-danger-soft); color: var(--c-danger); }
-.badge--info { background: var(--c-info-soft); color: var(--c-info); }
+.badge--info { background: var(--c-info-soft); color: oklch(40% 0.10 230); }
+html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .badge--accent { background: var(--c-accent-soft); color: var(--c-accent-strong); }
 .badge--outline {
   background: transparent;
@@ -2790,10 +2793,10 @@ a { color: inherit; text-decoration: none; }
 .visor__linea-de-pendiente { fill: none; stroke: var(--c-accent-strong); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .visor__linea-de-pendiente.is-trazada { stroke-width: 2.5; }
 .visor__hilo-de-nivel { fill: none; stroke: var(--c-info); stroke-width: 1.5; stroke-dasharray: 6 4; stroke-linecap: round; }
-.visor__hilo-rotulo { fill: var(--c-text-soft); stroke: var(--c-surface); stroke-width: 3; paint-order: stroke; }
+.visor__hilo-rotulo { fill: var(--c-text-soft); stroke: var(--c-surface); paint-order: stroke; } /* su borde (strokeWidth: 3 * px) va en el JSX: el dibujo está en metros */
 .visor__bajada { fill: var(--c-accent-soft); fill-opacity: .85; stroke: var(--c-accent-strong); stroke-width: 2; }
 .visor__bajada-centro { fill: var(--c-accent-strong); }
-.visor__bajada-rotulo { fill: var(--c-text); stroke: var(--c-surface); stroke-width: 3; paint-order: stroke; font-weight: 600; }
+.visor__bajada-rotulo { fill: var(--c-text); stroke: var(--c-surface); paint-order: stroke; font-weight: 600; }
 .visor__cotas { fill: var(--c-text-soft); font-family: var(--f-mono); pointer-events: none; }
 .visor__cotas line { stroke: var(--c-text-mute); stroke-width: 1; }
 .visor__etiquetas { pointer-events: none; font-family: var(--f-mono); }
@@ -2924,7 +2927,7 @@ a { color: inherit; text-decoration: none; }
 /* Anotaciones que no son el rombo: un rótulo suelto, una flecha, una llamada. */
 .visor__anotacion path.visor__flecha { fill: none; stroke: var(--c-warn); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .visor__anotacion.is-selected path.visor__flecha { stroke: var(--c-text); stroke-width: 3; }
-.visor__anotacion .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); stroke-width: 3px; font-family: var(--f-mono); }
+.visor__anotacion .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); font-family: var(--f-mono); }
 .visor__anotacion.is-selected .visor__rotulo { fill: var(--c-warn); }
 
 /* Las opciones se pliegan a su cabecera para dejar libre el plano. */
@@ -3121,6 +3124,16 @@ a { color: inherit; text-decoration: none; }
 .colocacion-plantilla__lista > li { font-size: var(--fs-sm); border-bottom: 1px solid var(--c-line); padding: 2px 0; }
 .colocacion-plantilla__conceptos { list-style: none; margin: 2px 0 0; padding: 0 0 0 10px; display: grid; gap: 2px; color: var(--c-text-mute, inherit); }
 .colocacion-plantilla__conceptos [data-cuenta='no'] { color: var(--c-warn); }
+
+/* Castillos de la red a escala sobre su muro: se eligen con un clic y se arrastran a lo largo de él. */
+.visor__castillos { pointer-events: none; }
+.visor__castillo-zona { fill: transparent; stroke: none; pointer-events: all; cursor: grab; }
+.visor__castillo-pieza { fill: var(--c-surface); fill-opacity: .9; stroke: var(--c-text-mute); stroke-width: 1.5; pointer-events: none; }
+.visor__castillo.is-del-muro .visor__castillo-pieza { stroke: var(--c-accent); }
+.visor__castillo.is-ajustado .visor__castillo-pieza { stroke-dasharray: 3 2; }
+.visor__castillo.is-elegido .visor__castillo-pieza { fill: var(--c-warn); fill-opacity: .95; stroke: var(--c-text); stroke-width: 2.5; } /* otro color que el del muro: azul sobre azul no se veía */
+.visor__castillo .visor__rotulo { fill: var(--c-text); paint-order: stroke; stroke: var(--c-panel); font-family: var(--f-mono); pointer-events: none; }
+.visor__lectura { font-weight: 600; }
 
 /* Castillo de un muro con cadena: pieza llena sobre el muro */
 .visor__vano--castillo { fill: var(--c-text-mute); fill-opacity: .75; }

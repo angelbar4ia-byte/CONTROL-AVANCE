@@ -1263,6 +1263,7 @@ def obtener_colocar_elementos_de_muro(sesion: SesionRLS, ctx: ContextoActual) ->
         elementos=RepositorioElementosParametricosSQL(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
+        red=_red_de_muros(sesion, ctx),
         aplicar=obtener_aplicar_zona_al_muro(sesion, ctx),
     )
 
@@ -1365,6 +1366,7 @@ def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantill
         tomas=_sincronizador_de_tomas(sesion),
         mamposteria=_mamposteria_del_muro(sesion),
         catalogos=obtener_catalogos_de_artefacto(sesion),
+        red=_red_de_muros(sesion, None),
     )
 
 
@@ -1388,7 +1390,7 @@ def obtener_consultar_fachada_por_bandas(sesion: SesionRLS) -> ConsultarFachadaP
     )
 
 
-def _red_de_muros(sesion: SesionRLS, ctx: ContextoActual, *, con_alturas: bool = False) -> GestionarRedDeMuros:
+def _red_de_muros(sesion: SesionRLS, ctx: ContextoActual | None, *, con_alturas: bool = False) -> GestionarRedDeMuros:
     """La red de muros por nodos (fase 2.1). Sin `con_alturas` es la liviana (altas, bajas y consultas: la usan los casos de uso de trazos); con ella puede reevaluar la altura
     de un tramo contra las losas al moverlo (acción de la red), que arma más piezas y por eso no se arma en cada alta de trazo."""
     reevaluar = None
@@ -1425,6 +1427,7 @@ def obtener_gestionar_castillos_de_la_red(sesion: SesionRLS, ctx: ContextoActual
         castillos=RepositorioCastillosDeRedSQL(sesion),
         red_repo=RepositorioRedDeMurosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
     )
 
 

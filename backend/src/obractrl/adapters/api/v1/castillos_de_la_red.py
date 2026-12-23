@@ -67,11 +67,15 @@ class CastilloMoverPeticion(BaseModel):
     nodo_id: UUID | None = None
     tramo_id: UUID | None = None
     distancia_m: Decimal | None = Field(default=None, ge=0)
+    elemento_ref: str | None = Field(default=None, min_length=1, max_length=40, description="El tipo de castillo (clave de la biblioteca): con o sin lugar nuevo. Uno de regla queda con el tipo a mano hasta restaurarlo.")
 
     @model_validator(mode="after")
     def _un_lugar(self) -> CastilloMoverPeticion:
+        sin_lugar = self.nodo_id is None and self.tramo_id is None
+        if sin_lugar and self.elemento_ref is not None:
+            return self
         if (self.nodo_id is None) == (self.tramo_id is None):
-            raise ValueError("Un castillo se mueve a un `nodo_id` o a un `tramo_id` (con `distancia_m`), no a los dos ni a ninguno.")
+            raise ValueError("Un castillo se mueve a un `nodo_id` o a un `tramo_id` (con `distancia_m`), no a los dos ni a ninguno; o solo se le cambia el `elemento_ref`.")
         if self.tramo_id is not None and self.distancia_m is None:
             raise ValueError("Sobre un tramo hace falta `distancia_m`.")
         return self
@@ -82,13 +86,18 @@ class CastilloRespuesta(BaseModel):
     nodo_id: UUID | None = None
     tramo_id: UUID | None = None
     distancia_m: Decimal | None = None
-    cargo_tramo_id: UUID | None = Field(default=None, description="El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces).")
+    cargo_tramo_id: UUID | None = Field(default=None, description="El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría.")
     elemento_ref: str
     ancho_m: Decimal
     origen: str = Field(description="`regla` o `manual`.")
     regla: str | None = None
     suprimido: bool = Field(description="Un castillo de regla quitado a mano: no cuenta y la regla no lo vuelve a poner; se restaura.")
     movido: bool
+    tipo_a_mano: bool = Field(default=False, description="Su tipo lo eligió quien cuantifica: ni el artefacto ni la hoja lo devuelven al suyo hasta restaurarlo.")
+    fuente: str = Field(default="hoja", description="De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica).")
+    alto_m: Decimal | None = Field(default=None, description="Lo que sube el castillo y se paga: lo que sube en su lugar (el mayor alto de los tramos de su nivel que llegan a su punto). Vacío si no se sabe.")
+    nivel_numero: int | None = Field(default=None, description="El número del nivel (altura de piso a techo) al que pertenece el castillo por el lugar donde está parado. Vacío en una obra sin niveles dados de alta.")
+    nivel_etiqueta: str | None = Field(default=None, description="La etiqueta de ese nivel («1 PB +3.00»).")
     x: float | None = None
     y: float | None = None
 
@@ -99,6 +108,22 @@ class ElementoDeCastilloRespuesta(BaseModel):
     ancho_m: Decimal
 
 
+class SeparacionExcedidaRespuesta(BaseModel):
+    tramo_ids: list[UUID] = Field(description="Los tramos del muro recto donde pasa.")
+    distancia_m: Decimal = Field(description="Lo que hay entre dos castillos, sin los vanos que queden en medio.")
+    pide_m: Decimal = Field(description="La separación que pide el artefacto.")
+    aviso: str
+
+
+class PedidoDelMuroRespuesta(BaseModel):
+    tramo_id: UUID
+    con_artefacto: bool = Field(description="Lo pide el artefacto del muro (si no, las reglas de la hoja).")
+    pide: bool = Field(description="El muro pide castillos: un artefacto sin castillos (el tabique) no los pide.")
+    nodo_ref: str | None = Field(description="El tipo que pone donde llega (extremos, esquinas, tes, cruces); `null` = ninguno.")
+    inter_ref: str | None = Field(description="El tipo de los que va poniendo a lo largo del muro; `null` = ninguno.")
+    inter_sep_m: Decimal | None = Field(description="La separación máxima de esos castillos, en metros.")
+
+
 class CastillosDeLaHojaRespuesta(BaseModel):
     plano_id: UUID
     version_plano: int
@@ -106,6 +131,8 @@ class CastillosDeLaHojaRespuesta(BaseModel):
     elemento: ElementoDeCastilloRespuesta | None = None
     castillos: list[CastilloRespuesta]
     avisos: list[str] = Field(default_factory=list)
+    separaciones: list[SeparacionExcedidaRespuesta] = Field(default_factory=list, description="Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto.")
+    pedidos: list[PedidoDelMuroRespuesta] = Field(default_factory=list, description="Lo que pide cada muro de la hoja: su artefacto (o, sin él, la hoja).")
 
 
 class CambioDeCastillosRespuesta(BaseModel):
@@ -113,11 +140,13 @@ class CambioDeCastillosRespuesta(BaseModel):
     tramos: list[UUID] = Field(description="Los tramos cuyo largo medido cambió.")
     recalculos: list[ResultadoRecalculoRespuesta]
     avisos: list[str] = Field(default_factory=list)
+    mensaje: str | None = Field(default=None, description="Lo que pasó, en palabras de obra (por ejemplo al volver al artefacto).")
 
 
 def _cambio(r: Any) -> CambioDeCastillosRespuesta:
     return CambioDeCastillosRespuesta(
-        castillo_id=r.castillo_id, tramos=r.tramos, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos], avisos=r.avisos
+        castillo_id=r.castillo_id, tramos=r.tramos, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos], avisos=r.avisos,
+        mensaje=getattr(r, "mensaje", None),
     )
 
 
@@ -139,6 +168,8 @@ async def ver_castillos(plano_id: UUID, caso_uso: GestionarCastillosDeLaRedDep, 
         elemento=ElementoDeCastilloRespuesta(**d["elemento"]) if d["elemento"] else None,
         castillos=[CastilloRespuesta(**c) for c in d["castillos"]],
         avisos=d["avisos"],
+        separaciones=[SeparacionExcedidaRespuesta(**x) for x in d["separaciones"]],
+        pedidos=[PedidoDelMuroRespuesta(**x) for x in d["pedidos"]],
     )
 
 
@@ -178,16 +209,16 @@ async def colocar_castillo(plano_id: UUID, peticion: CastilloColocarPeticion, ct
 @router.patch(
     "/castillos/{castillo_id}",
     response_model=CambioDeCastillosRespuesta,
-    summary="Mover un castillo",
+    summary="Mover un castillo o cambiarle el tipo",
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
     responses={**_NO_ENCONTRADO, **_INVALIDO, 403: {"description": "Algún tramo no es tuyo o ya está aprobado."}},
 )
 async def mover_castillo(castillo_id: UUID, peticion: CastilloMoverPeticion, ctx: ContextoActual, caso_uso: GestionarCastillosDeLaRedDep) -> CambioDeCastillosRespuesta:
-    """Uno de regla queda `movido`: las reglas ya no lo tocan. Uno manual simplemente se mueve."""
+    """Uno de regla queda `movido` (y con el tipo a mano si se cambió `elemento_ref`): las reglas y el artefacto ya no lo tocan. Uno manual simplemente cambia."""
     return _cambio(
         await caso_uso.mover(
-            castillo_id, nodo_id=peticion.nodo_id, tramo_id=peticion.tramo_id, distancia_m=peticion.distancia_m, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id,
-            detectada_en=datetime.now(UTC),
+            castillo_id, nodo_id=peticion.nodo_id, tramo_id=peticion.tramo_id, distancia_m=peticion.distancia_m, elemento_ref=peticion.elemento_ref, rol=Rol(ctx.rol),
+            usuario_id=ctx.usuario_id, detectada_en=datetime.now(UTC),
         )
     )
 
@@ -213,3 +244,15 @@ async def quitar_castillo(castillo_id: UUID, ctx: ContextoActual, caso_uso: Gest
 )
 async def restaurar_castillo(castillo_id: UUID, ctx: ContextoActual, caso_uso: GestionarCastillosDeLaRedDep) -> CambioDeCastillosRespuesta:
     return _cambio(await caso_uso.restaurar(castillo_id, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id, detectada_en=datetime.now(UTC)))
+
+
+@router.post(
+    "/trazos/{trazo_id}/castillos/restaurar",
+    response_model=CambioDeCastillosRespuesta,
+    summary="Restaurar los castillos del artefacto de un muro",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={**_NO_ENCONTRADO, 403: {"description": "El muro no es tuyo o ya está aprobado."}},
+)
+async def restaurar_castillos_del_muro(trazo_id: UUID, ctx: ContextoActual, caso_uso: GestionarCastillosDeLaRedDep) -> CambioDeCastillosRespuesta:
+    """Los castillos de regla que carga el muro vuelven a su lugar, a su tipo y los quitados reaparecen. Los agregados a mano se quedan; los de otros muros no se tocan."""
+    return _cambio(await caso_uso.restaurar_del_muro(trazo_id, rol=Rol(ctx.rol), usuario_id=ctx.usuario_id, detectada_en=datetime.now(UTC)))

@@ -10,6 +10,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import recordada
+
 __all__ = ["RepositorioRedDeMurosSQL"]
 
 
@@ -17,6 +19,7 @@ class RepositorioRedDeMurosSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
 
+    @recordada
     async def plano(self, plano_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
@@ -25,6 +28,7 @@ class RepositorioRedDeMurosSQL:
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
+    @recordada
     async def red(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
         nodos = (
             await self._sesion.execute(
@@ -65,6 +69,7 @@ class RepositorioRedDeMurosSQL:
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
+    @recordada
     async def tramo(self, trazo_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(

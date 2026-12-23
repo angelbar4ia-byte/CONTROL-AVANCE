@@ -31,6 +31,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { renglonesDeRotulos, type CastilloEnPlanta } from './castillosDeLaRed';
 import type { Cota, EtiquetaDeMedida } from './etiquetas';
 import type { Forma as FormaPrevia } from './dibujo';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
@@ -86,6 +87,9 @@ export interface VanoVisible {
   readonly ladoMuro?: number;
   readonly grosorPlano?: number;
 }
+
+/** Un castillo de la red dibujado a escala sobre su muro (ver `CastilloEnPlanta` en `castillosDeLaRed.ts`). */
+export type CastilloVisible = CastilloEnPlanta;
 
 export interface TrazoVisible {
   readonly id: string;
@@ -184,6 +188,15 @@ interface Props {
     id: string,
     cambio: { distanciaPlano?: number; anchoPlano?: number; corrimientoPlano?: number },
   ) => void;
+  /** Los castillos de la red, a escala sobre su muro: se eligen con un clic y se arrastran a lo largo del muro (como un vano). */
+  readonly castillos?: readonly CastilloVisible[];
+  readonly castilloElegidoId?: string | null;
+  /** El muro elegido: sus castillos se ven con más fuerza. */
+  readonly muroDeCastillosId?: string | null;
+  /** Si un clic sobre un castillo lo elige y deja arrastrarlo (Seleccionar y Trazar muro, sin trazo en curso). */
+  readonly castillosInteractivos?: boolean;
+  readonly onElegirCastillo?: (id: string) => void;
+  readonly onMoverCastillo?: (id: string, donde: { readonly trazoId: string; readonly distanciaPlano: number }) => void;
   /** Con «Mover…» del menú del vano: el siguiente clic en el plano es el lugar nuevo del vano elegido. */
   readonly onSoltarVano?: ((p: Punto) => void) | null;
   /** Con la herramienta Borrar, un clic sobre un vano lo quita (no el muro que lo lleva). */
@@ -302,6 +315,12 @@ export function Visor({
   onMenuVano,
   onBorrarVano,
   onSoltarVano = null,
+  castillos = [],
+  castilloElegidoId = null,
+  muroDeCastillosId = null,
+  castillosInteractivos = false,
+  onElegirCastillo,
+  onMoverCastillo,
   onCoordenadas,
   onMenu,
   asistir,
@@ -483,6 +502,46 @@ export function Visor({
     };
     window.addEventListener('pointermove', alMover);
     window.addEventListener('pointerup', alSoltar);
+  }
+
+  // Un castillo se arrastra a lo largo de su muro con el mismo mecanismo de los vanos: se ve en su lugar nuevo, dice a cuánto queda del anterior y del siguiente, y Esc lo suelta donde estaba.
+  const [arrastreCastillo, setArrastreCastillo] = useState<{ id: string; x: number; y: number; distancia: number } | null>(null);
+  function empezarArrastreCastillo(e: React.PointerEvent, c: CastilloVisible) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    onElegirCastillo?.(c.id);
+    const linea = lineaDelVano(c.trazoId);
+    if (!linea) return;
+    const origen = aPlano(e.clientX, e.clientY);
+    const umbral = 4 * porPixel;
+    let ultimo: { id: string; x: number; y: number; distancia: number } | null = null;
+    let cancelado = false;
+    const alMover = (ev: PointerEvent) => {
+      const q = aPlano(ev.clientX, ev.clientY);
+      if (ultimo === null && Math.hypot(q[0] - origen[0], q[1] - origen[1]) < umbral) return;
+      const sobre = proyectarEnPolilinea(q, linea);
+      if (!sobre) return;
+      ultimo = { id: c.id, x: sobre.punto[0], y: sobre.punto[1], distancia: sobre.distancia };
+      setArrastreCastillo(ultimo);
+    };
+    const alTeclear = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      cancelado = true;
+      alSoltar();
+    };
+    const alSoltar = () => {
+      window.removeEventListener('pointermove', alMover);
+      window.removeEventListener('pointerup', alSoltar);
+      window.removeEventListener('keydown', alTeclear);
+      setArrastreCastillo(null);
+      const u = ultimo;
+      if (!u || cancelado) return;
+      if (Math.abs(u.distancia - c.distanciaPlano) > 1e-9) onMoverCastillo?.(c.id, { trazoId: c.trazoId, distanciaPlano: u.distancia });
+    };
+    window.addEventListener('pointermove', alMover);
+    window.addEventListener('pointerup', alSoltar);
+    window.addEventListener('keydown', alTeclear);
   }
 
   function alPresionar(e: React.PointerEvent<SVGSVGElement>) {
@@ -692,6 +751,12 @@ export function Visor({
           ? 'pointer'
           : 'crosshair'; // el resto captura un punto con el clic (incluida la nota)
   const px = porPixel;
+  // Los rótulos de castillos cercanos se escalonan para no encimarse (una letra de 10 px mide unos 6 px de ancho).
+  const renglonesDeRotulo = renglonesDeRotulos(
+    castillos.map((c) => ({ id: c.id, x: c.x, y: c.y, letras: c.tipo.length + (c.ajuste ? 3 + c.ajuste.length : 0) })),
+    6 * px,
+    12 * px,
+  );
 
   return (
     <svg
@@ -908,6 +973,55 @@ export function Visor({
         })}
       </g>
 
+      {castillos.length > 0 && (
+        <g className="visor__castillos" data-testid="castillos-en-planta">
+          {castillos.map((c) => {
+            const renglon = renglonesDeRotulo.get(c.id) ?? 0;
+            const enArrastre = arrastreCastillo?.id === c.id ? arrastreCastillo : null;
+            const x = enArrastre ? enArrastre.x : c.x;
+            const y = enArrastre ? enArrastre.y : c.y;
+            const elegido = castilloElegidoId === c.id;
+            const delMuro = muroDeCastillosId !== null && c.trazoId === muroDeCastillosId;
+            const alto = Math.max(c.grosorPlano, 6 * px);
+            const ancho = Math.max(c.anchoPlano, 3 * px);
+            // A cuánto queda del castillo anterior y del siguiente de su muro (o del extremo, si no hay otro).
+            let lectura: string | null = null;
+            if (enArrastre) {
+              const otros = castillos.filter((o) => o.trazoId === c.trazoId && o.id !== c.id).map((o) => o.distanciaPlano);
+              const antes = Math.max(0, ...otros.filter((d) => d <= enArrastre.distancia));
+              const despues = Math.min(c.largoPlano, ...otros.filter((d) => d > enArrastre.distancia));
+              const m = (u: number) => (u * c.metrosPorUnidad).toFixed(2);
+              lectura = `${m(enArrastre.distancia - antes)} m al anterior · ${m(despues - enArrastre.distancia)} m al siguiente`;
+            }
+            const ajuste = c.ajuste;
+            return (
+              <g
+                key={c.id}
+                data-castillo-id={c.id}
+                data-tipo={c.tipo}
+                data-elegido={elegido ? 'si' : 'no'}
+                className={['visor__castillo', elegido && 'is-elegido', delMuro && 'is-del-muro', ajuste && 'is-ajustado'].filter(Boolean).join(' ')}
+                onPointerDown={castillosInteractivos ? (e) => empezarArrastreCastillo(e, c) : undefined}
+              >
+                <g transform={`translate(${x} ${y}) rotate(${c.angulo})`}>
+                  <rect className="visor__castillo-zona" x={-Math.max(ancho, 12 * px) / 2} y={-Math.max(alto, 12 * px) / 2} width={Math.max(ancho, 12 * px)} height={Math.max(alto, 12 * px)} />
+                  <rect className="visor__castillo-pieza" x={-ancho / 2} y={-alto / 2} width={ancho} height={alto} vectorEffect="non-scaling-stroke" />
+                </g>
+                <text className="visor__rotulo" style={{ strokeWidth: 3 * px }} x={x} y={y - (9 + 12 * renglon) * px} textAnchor="middle" fontSize={10 * px} transform={T.contragiro(x, y - (9 + 12 * renglon) * px)}>
+                  {c.tipo}
+                  {ajuste ? ` · ${ajuste}` : ''}
+                </text>
+                {lectura && (
+                  <text className="visor__rotulo visor__lectura" style={{ strokeWidth: 3 * px }} x={x} y={y + 16 * px} textAnchor="middle" fontSize={11 * px} data-testid="lectura-de-castillo" transform={T.contragiro(x, y + 16 * px)}>
+                    {lectura}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+      )}
+
       {notas.map((n) => {
         const clase = [
           'visor__nota',
@@ -925,7 +1039,7 @@ export function Visor({
               <title>{n.texto || 'Flecha'}</title>
               {cuerpo && <path d={cuerpo} className="visor__flecha" />}
               {tipo !== 'flecha' && n.texto && (
-                <text x={n.punto[0]} y={n.punto[1]} fontSize={13 * px} className="visor__rotulo" transform={T.contragiro(n.punto[0], n.punto[1])}>
+                <text x={n.punto[0]} y={n.punto[1]} fontSize={13 * px} className="visor__rotulo" style={{ strokeWidth: 3 * px }} transform={T.contragiro(n.punto[0], n.punto[1])}>
                   {n.texto}
                 </text>
               )}
@@ -992,7 +1106,7 @@ export function Visor({
                 <g key={g.id} data-testid="hilo-de-nivel" data-origen={g.origen} data-espesor-cm={cm ?? undefined}>
                   <polyline className="visor__hilo-de-nivel" points={puntos} vectorEffect="non-scaling-stroke" />
                   {cm !== null && (
-                    <text x={medio[0]} y={medio[1]} textAnchor="middle" className="visor__hilo-rotulo" transform={T.contragiro(medio[0], medio[1])}>
+                    <text x={medio[0]} y={medio[1]} textAnchor="middle" className="visor__hilo-rotulo" style={{ strokeWidth: 3 * px }} transform={T.contragiro(medio[0], medio[1])}>
                       {cm} cm
                     </text>
                   )}
@@ -1013,7 +1127,7 @@ export function Visor({
               <circle className="visor__bajada" cx={b.punto[0]} cy={b.punto[1]} r={8 * px} vectorEffect="non-scaling-stroke" />
               <circle className="visor__bajada-centro" cx={b.punto[0]} cy={b.punto[1]} r={3 * px} />
               {b.rotulo && (
-                <text x={b.punto[0]} y={b.punto[1]} dy={-12 * px} textAnchor="middle" className="visor__bajada-rotulo" transform={T.contragiro(b.punto[0], b.punto[1])}>
+                <text x={b.punto[0]} y={b.punto[1]} dy={-12 * px} textAnchor="middle" className="visor__bajada-rotulo" style={{ strokeWidth: 3 * px }} transform={T.contragiro(b.punto[0], b.punto[1])}>
                   {b.rotulo}
                 </text>
               )}

@@ -7,6 +7,7 @@
  */
 import type { CambioDeCastillosRespuestaCastilloId } from "./cambioDeCastillosRespuestaCastilloId";
 import type { ResultadoRecalculoRespuesta } from "./resultadoRecalculoRespuesta";
+import type { CambioDeCastillosRespuestaMensaje } from "./cambioDeCastillosRespuestaMensaje";
 
 export interface CambioDeCastillosRespuesta {
   castillo_id?: CambioDeCastillosRespuestaCastilloId;
@@ -14,4 +15,6 @@ export interface CambioDeCastillosRespuesta {
   tramos: string[];
   recalculos: ResultadoRecalculoRespuesta[];
   avisos?: string[];
+  /** Lo que pasó, en palabras de obra (por ejemplo al volver al artefacto). */
+  mensaje?: CambioDeCastillosRespuestaMensaje;
 }

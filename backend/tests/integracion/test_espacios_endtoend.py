@@ -18,7 +18,12 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.domain.cuantificacion.elementos_lineales import elemento_estructural
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, nivel_de_la_hoja
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    autorizar_artefacto,
+    nivel_de_la_hoja,
+)
 from tests.integracion.test_plantillas_de_prototipo_endtoend import (  # noqa: F401  (fixtures y ayudas compartidas)
     PARTES,
     PLANTILLAS,
@@ -84,6 +89,7 @@ async def _con_la_plantilla_de_cadena(control: httpx.AsyncClient, escenario: Esc
             json={"nombre": "Muros y cadena", "tipo": "con_cadena", "material": "tabique_rojo", "ubicacion": "interior", "partes": PARTES, "elementos": [{"ref": "CE-1"}]},
         )
     ).json()
+    await autorizar_artefacto(plantilla["id"])
     muro = await _muro(control, escenario)
     assert (await control.put(f"{API}/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla["id"]})).status_code == 200
     return muro

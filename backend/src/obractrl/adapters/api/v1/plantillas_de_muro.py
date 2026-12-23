@@ -146,6 +146,19 @@ class PlantillaDeMuroPeticion(BaseModel):
     por_confirmar: bool = Field(default=False, description="Los datos son de ejemplo o aún no los confirma el usuario (no es la validación).")
 
 
+class AutorizacionDelArtefacto(BaseModel):
+    """Si el artefacto se puede trazar (D-661): autorizado = validado por Control de obra y con clave definitiva."""
+
+    autorizado: bool = Field(description="Alguna versión del artefacto está validada y con clave definitiva: se puede trazar con ella.")
+    se_traza_con_id: UUID | None = Field(
+        description="La versión con que se traza: la última autorizada (la vigente si lo está; si no, la anterior mientras la nueva se aprueba). `null` = no se traza."
+    )
+    se_traza_con_version: int | None
+    en_revision: bool = Field(description="La versión vigente espera aprobación y se traza con una anterior.")
+    falta: list[Literal["validarlo", "ponerle clave"]] = Field(description="Lo que le falta a la versión vigente para quedar autorizada.")
+    aviso: str | None = Field(description="Lo que se dice a quien lo elige («Se traza con la v2; la v3 está en revisión» o qué falta).")
+
+
 class PlantillaDeMuro(BaseModel):
     id: UUID = Field(description="La versión de la plantilla; los trazos apuntan a esta fila.")
     clave: str | None = Field(default=None, description="La clave definitiva del artefacto en el catálogo; `null` = aún sin clave (0206). La fija solo Control de obra.")
@@ -177,6 +190,7 @@ class PlantillaDeMuro(BaseModel):
     trazos: int = Field(description="Cuántos trazos usan esta versión.")
     created_at: datetime
     updated_at: datetime
+    autorizacion: AutorizacionDelArtefacto | None = Field(default=None, description="Si se puede trazar y con qué versión (D-661).")
 
 
 class PlantillaDeMuroGuardada(PlantillaDeMuro):
@@ -714,6 +728,11 @@ class ElementoColocadoRespuesta(BaseModel):
     conceptos: list[ConceptoColocadoRespuesta]
 
 
+class CastilloDeLaRedEnElMuroRespuesta(BaseModel):
+    ref: str = Field(description="El tipo de castillo (clave del elemento).")
+    piezas: int
+
+
 class ColocacionDelMuroRespuesta(BaseModel):
     trazo_id: UUID
     plantilla_id: UUID
@@ -736,6 +755,9 @@ class ColocacionDelMuroRespuesta(BaseModel):
         default=Decimal(0), description="m² por cara que restan los castillos ESTIMADOS de la plantilla confinada: ya están descontados de lo que mide el muro (0154)."
     )
     elementos: list[ElementoColocadoRespuesta]
+    castillos_de_la_red: list[CastilloDeLaRedEnElMuroRespuesta] | None = Field(
+        default=None, description="Si el muro es un tramo de la red, los castillos que lleva en la planta, por tipo: ya están ahí (no se colocan ni se estiman). `null` si no es de la red."
+    )
     avisos: list[str]
 
 

@@ -20,7 +20,12 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import (
+    DATABASE_URL_ADMIN,
+    Escenario,
+    autorizar_artefacto,
+    desautorizar_artefacto,
+)
 from tests.integracion.red_de_prueba import a_la_red
 
 ELEMENTOS = "/api/v1/elementos-parametricos"
@@ -257,6 +262,7 @@ async def test_elegir_la_plantilla_alimenta_los_conceptos_de_las_cadenas_y_los_c
             },
         )
     ).json()
+    await autorizar_artefacto(plantilla["id"])
     muro = await _muro(control, escenario)
     assert await _medido(control, escenario, arbol["a_cadena"]) is None  # sin plantilla no hay nada que tomar
 
@@ -294,6 +300,7 @@ async def test_si_falta_la_partida_de_la_cadena_en_el_arbol_avisa_y_no_cuenta(
     plantilla = (
         await control.post(PLANTILLAS, json={"nombre": "Solo cadena", "tipo": "confinado", "material": "tabique_rojo", "ubicacion": "interior", "partes": PARTES, "elementos": [{"ref": "CE-1"}]})
     ).json()
+    await autorizar_artefacto(plantilla["id"])
     muro = await _muro(control, escenario)
     motor = create_async_engine(DATABASE_URL_ADMIN)
     try:
@@ -317,9 +324,12 @@ async def test_editar_en_el_lugar_una_plantilla_por_validar_rehace_lo_que_toman_
         "nombre": "Cadena", "tipo": "confinado", "material": "tabique_rojo", "ubicacion": "interior", "partes": PARTES, "elementos": [{"ref": "CE-1"}],
     }
     plantilla = (await control.post(PLANTILLAS, json=cuerpo)).json()
+    await autorizar_artefacto(plantilla["id"])
     muro = await _muro(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla["id"]})).status_code == 200
     assert await _medido(control, escenario, arbol["a_cadena"]) == pytest.approx(10)
+    # Un muro ya trazado con un artefacto que volvió a estar por validar (dato de antes de la regla): se edita en el lugar y el muro sigue.
+    await desautorizar_artefacto(plantilla["id"])
     # Se le quita la cadena a la plantilla (aún por validar: se edita en el lugar) y el muro deja de tomarla.
     r = await control.put(f"{PLANTILLAS}/{plantilla['id']}", json={**cuerpo, "elementos": []})
     assert r.status_code == 200 and r.json()["version_nueva"] is False, r.text
@@ -340,6 +350,7 @@ async def test_la_regla_total_reparte_sobre_el_area_neta_con_los_vanos_ya_coloca
             },
         )
     ).json()
+    await autorizar_artefacto(plantilla["id"])
     plano, muro = await _muro_y_plano(control, escenario)
     assert (await control.put(f"/api/v1/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla["id"]})).status_code == 200
     ruta = f"/api/v1/trazos/{muro}/muro/plantilla/colocacion"

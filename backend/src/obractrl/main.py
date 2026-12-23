@@ -49,6 +49,7 @@ from obractrl.application.casos_uso.capturar_avance import (
     FrenteCerrado,
 )
 from obractrl.application.casos_uso.carpinteria import PiezaNoEncontrada
+from obractrl.application.casos_uso.castillos_de_la_red import CastilloNoEncontrado
 from obractrl.application.casos_uso.comprobar_excedente import ActividadSinComprobacion
 from obractrl.application.casos_uso.confirmar_avance import (
     ActividadSinConfirmacion,
@@ -1706,6 +1707,16 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             status=404,
             tipo="trazo-no-encontrado",
             titulo="Trazo no encontrado",
+            detalle=str(exc),
+        )
+
+    @app.exception_handler(CastilloNoEncontrado)
+    async def _castillo_no_encontrado(request: Request, exc: CastilloNoEncontrado) -> JSONResponse:
+        return _problema(
+            request,
+            status=404,
+            tipo="castillo-no-encontrado",
+            titulo="Castillo no encontrado",
             detalle=str(exc),
         )
 

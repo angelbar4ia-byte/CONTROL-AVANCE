@@ -12,6 +12,7 @@ import type { ColocacionDelMuroRespuestaUbicacion } from "./colocacionDelMuroRes
 import type { ColocacionDelMuroRespuestaNivelId } from "./colocacionDelMuroRespuestaNivelId";
 import type { ColocacionDelMuroRespuestaEtapaId } from "./colocacionDelMuroRespuestaEtapaId";
 import type { ElementoColocadoRespuesta } from "./elementoColocadoRespuesta";
+import type { ColocacionDelMuroRespuestaCastillosDeLaRed } from "./colocacionDelMuroRespuestaCastillosDeLaRed";
 
 export interface ColocacionDelMuroRespuesta {
   trazo_id: string;
@@ -59,5 +60,7 @@ export interface ColocacionDelMuroRespuesta {
    */
   descuento_castillos_m2?: string;
   elementos: ElementoColocadoRespuesta[];
+  /** Si el muro es un tramo de la red, los castillos que lleva en la planta, por tipo: ya están ahí (no se colocan ni se estiman). `null` si no es de la red. */
+  castillos_de_la_red?: ColocacionDelMuroRespuestaCastillosDeLaRed;
   avisos: string[];
 }

@@ -10,6 +10,9 @@ import type { CastilloRespuestaTramoId } from "./castilloRespuestaTramoId";
 import type { CastilloRespuestaDistanciaM } from "./castilloRespuestaDistanciaM";
 import type { CastilloRespuestaCargoTramoId } from "./castilloRespuestaCargoTramoId";
 import type { CastilloRespuestaRegla } from "./castilloRespuestaRegla";
+import type { CastilloRespuestaAltoM } from "./castilloRespuestaAltoM";
+import type { CastilloRespuestaNivelNumero } from "./castilloRespuestaNivelNumero";
+import type { CastilloRespuestaNivelEtiqueta } from "./castilloRespuestaNivelEtiqueta";
 import type { CastilloRespuestaX } from "./castilloRespuestaX";
 import type { CastilloRespuestaY } from "./castilloRespuestaY";
 
@@ -18,7 +21,7 @@ export interface CastilloRespuesta {
   nodo_id?: CastilloRespuestaNodoId;
   tramo_id?: CastilloRespuestaTramoId;
   distancia_m?: CastilloRespuestaDistanciaM;
-  /** El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). */
+  /** El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría. */
   cargo_tramo_id?: CastilloRespuestaCargoTramoId;
   elemento_ref: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
@@ -29,6 +32,16 @@ export interface CastilloRespuesta {
   /** Un castillo de regla quitado a mano: no cuenta y la regla no lo vuelve a poner; se restaura. */
   suprimido: boolean;
   movido: boolean;
+  /** Su tipo lo eligió quien cuantifica: ni el artefacto ni la hoja lo devuelven al suyo hasta restaurarlo. */
+  tipo_a_mano?: boolean;
+  /** De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica). */
+  fuente?: string;
+  /** Lo que sube el castillo y se paga: lo que sube en su lugar (el mayor alto de los tramos de su nivel que llegan a su punto). Vacío si no se sabe. */
+  alto_m?: CastilloRespuestaAltoM;
+  /** El número del nivel (altura de piso a techo) al que pertenece el castillo por el lugar donde está parado. Vacío en una obra sin niveles dados de alta. */
+  nivel_numero?: CastilloRespuestaNivelNumero;
+  /** La etiqueta de ese nivel («1 PB +3.00»). */
+  nivel_etiqueta?: CastilloRespuestaNivelEtiqueta;
   x?: CastilloRespuestaX;
   y?: CastilloRespuestaY;
 }

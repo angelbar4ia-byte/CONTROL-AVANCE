@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import una_vez
 from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
     AceroDelNivel,
     ErrorDeNivelDePisoATecho,
@@ -32,6 +33,10 @@ def _d(valor: Any) -> Decimal | None:
 
 
 async def niveles_de_la_obra(sesion: AsyncSession, obra_id: UUID) -> list[NivelDePisoATecho]:
+    return list(await una_vez(sesion, ("niveles_de_la_obra", str(obra_id)), lambda: _niveles_de_la_obra(sesion, obra_id)))
+
+
+async def _niveles_de_la_obra(sesion: AsyncSession, obra_id: UUID) -> list[NivelDePisoATecho]:
     """Los niveles de la obra resueltos por el dominio (número, etiqueta, altura, piso, arranque). Es la única fuente del piso de un nivel."""
     plantas = (
         await sesion.execute(
@@ -294,7 +299,7 @@ class RepositorioNivelesDePisoATechoSQL:
                              select jsonb_agg(jsonb_build_object('zona_id', c.zona_id, 'fraccion', c.f))
                                from (
                                  select tl.losa_zona_id as zona_id,
-                                        -- si el muro cabe entero en la franja de la losa, cubre todo su largo (sin depender de la intersección, que según la versión de GEOS devuelve una colección y ST_Length la da por 0);
+                                        -- si el muro cabe entero en la franja de la losa, cubre todo su largo (sin depender de la intersección: con GEOS 3.9.0, la de la CI, cuando el muro queda entero dentro de la franja la intersección sale vacía y ST_Length la da por 0);
                                         -- si no, solo la parte lineal de la intersección
                                         sum(case when ST_Covers(ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion), g.geom) then ST_Length(g.geom)
                                                  else ST_Length(ST_CollectionExtract(ST_Intersection(ST_MakeValid(g.geom), ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion)), 2)) end) / nullif(ST_Length(g.geom), 0) as f

@@ -26,6 +26,8 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
+from obractrl.domain.cuantificacion.unidades import unidad_normalizada
+
 __all__ = [
     "Aporte",
     "AvisoDeToma",
@@ -47,6 +49,7 @@ __all__ = [
     "conceptos_ambiguos",
     "conceptos_ambiguos_por_nivel",
     "lo_medido",
+    "misma_unidad",
     "partidas_aceptadas",
     "repartir_aportes",
     "resolucion_aporta",
@@ -237,10 +240,20 @@ def cantidad_de_la_actividad(
     return total_de_los_enlaces, False
 
 
+def misma_unidad(a: str | None, b: str | None) -> bool:
+    """Dos unidades de un aporte son la misma: iguales una vez normalizadas («m²» = «m2», «M2.» = «m2») o el par «m» y «ml» (D-661), que en obra son lo mismo.
+    Solo eso: pieza y metro, o m² y m, siguen sin sumarse."""
+    na, nb = unidad_normalizada(a), unidad_normalizada(b)
+    return na == nb or {na, nb} == {"m", "ml"}
+
+
 def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unidad: str) -> None:
-    """Suma a lo que ya hay del concepto si la unidad coincide; si no, la última toma sustituye (la regla de siempre)."""
+    """Suma a lo que ya hay del concepto si la unidad es la misma (`misma_unidad`); si no, la última toma sustituye. La unidad que queda es la del primer aporte."""
     antes = cubo.get(concepto_id)
-    cubo[concepto_id] = (cantidad + (antes[0] if antes and antes[1] == unidad else Decimal(0)), unidad)
+    if antes is not None and misma_unidad(antes[1], unidad):
+        cubo[concepto_id] = (antes[0] + cantidad, antes[1])
+    else:
+        cubo[concepto_id] = (cantidad, unidad)
 
 
 Cubeta = tuple[str, UUID | None, UUID]
@@ -305,7 +318,7 @@ def repartir_aportes(
         else:
             destino, cubeta = reparto.sin_contexto, ("sin", None, a.concepto_id)
         antes = destino.get(a.concepto_id)
-        if antes is not None and antes[1] != a.unidad:
+        if antes is not None and not misma_unidad(antes[1], a.unidad):
             reparto.sustituidos.extend((cubeta, x) for x in reparto.de.pop(cubeta, []))
         reparto.de.setdefault(cubeta, []).append(a)
         _acumular(destino, a.concepto_id, a.cantidad, a.unidad)
@@ -428,7 +441,7 @@ def componentes_de_la_toma(
         return general, de_general, fuera
     if general is None:
         return de_la_partida, de_partida, fuera
-    if general[1] == de_la_partida[1]:
+    if misma_unidad(general[1], de_la_partida[1]):
         return (general[0] + de_la_partida[0], general[1]), [*de_general, *de_partida], fuera
     return general, de_general, [*fuera, *de_partida]
 
@@ -442,7 +455,7 @@ def _juntar(partes: Sequence[tuple[Cubeta, Toma | None]], fuera: list[Cubeta]) -
             continue
         if total is None:
             total = toma
-        elif total[1] == toma[1]:
+        elif misma_unidad(total[1], toma[1]):
             total = (total[0] + toma[0], total[1])
         else:
             fuera.append(cubeta)

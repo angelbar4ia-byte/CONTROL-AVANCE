@@ -101,6 +101,8 @@ async function prepararEscena(request: APIRequestContext): Promise<Escena> {
     partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }],
     elementos: [{ ref: castillo, regla: 'separacion', sep_m: '3' }, { ref: cadena, posicion: 'intermedia', z_m: '2.30' }],
   });
+  // D-661: solo se traza con un artefacto autorizado (validado y con clave): Control de obra lo valida.
+  await llamarApi(request, 'control', 'POST', `/muro-plantillas/${plantilla.id}/validar`, { aceptar_alertas: true });
 
   // La hoja de plano pertenece al nivel de planta baja de la obra: ese nivel es el que identifica el artefacto.
   const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: `Por artefacto ${sufijo}`, archivo_url: `planos/por-artefacto-${sufijo}.dwg` });
@@ -151,7 +153,7 @@ test.describe('Cuantificador · presupuesto por artefacto (manera 4)', () => {
     }
     await expect(alcance.locator('[data-concepto="EST-02010"]')).toContainText(/m2|m²/); // la unidad del catálogo de conceptos
     const rotulo = page.getByTestId('rotulo-de-artefacto');
-    await expect(rotulo).toContainText(`Trazando con: ${e.clave} · ${e.nombre} · v1 · por validar · ${e.nivelDescripcion}`);
+    await expect(rotulo).toContainText(`Trazando con: ${e.clave} · ${e.nombre} · v1 · validada · ${e.nivelDescripcion}`);
     await expect(rotulo).toHaveAttribute('data-con-plantilla', 'si');
     // A 1024 px el panel de opciones sigue sin tapar el rótulo (P1).
     await page.setViewportSize({ width: 1024, height: 900 });

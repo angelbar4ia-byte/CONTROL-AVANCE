@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado, ponerClaveAlArtefacto } from '../infraestructura';
 
 /**
  * Artefacto del muro de sillar y de cantera rosa (decisión del usuario 2026-11-22: «primero como elemento y después realizamos el artefacto; los
@@ -29,7 +29,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
       archivo_url: 'planos/artefacto-de-sillar.dwg',
     });
     const nombre = `Barda de cantera ${sufijo}`;
-    await llamarApi(request, 'control', 'POST', '/muro-plantillas', {
+    await crearArtefactoAutorizado(request, {
       nombre, tipo: 'tabique', material: 'cantera_rosa', ubicacion: 'barda', altura_m: '2.6', elementos: [{ ref: 'EJ-840' }],
     });
 
@@ -58,7 +58,8 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
     await expect(bloque.getByTestId('mamposteria-piezas')).toContainText('8.78 pza');
     await expect(bloque.getByTestId('mamposteria-mezcla')).toContainText('0.0125 m³');
     await area.getByRole('button', { name: 'Guardar cambios' }).click();
-    await expect(area.getByText('Plantilla guardada.')).toBeVisible();
+    // Un artefacto autorizado no se edita en su lugar: el cambio nace como versión 2, por validar.
+    await expect(area.getByText(/Nació la versión 2/)).toBeVisible();
     area = await abrir();
     bloque = area.getByTestId('mamposteria-del-artefacto');
     await expect(area.getByLabel('Junta de EJ-840 (cm)')).toHaveValue('1');
@@ -98,6 +99,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
     });
     const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: 'Block hueco', archivo_url: 'planos/block.dwg' });
     const nombre = `Barda de block ${sufijo}`;
+    // Este no se traza (block hueco no tiene concepto y no se puede validar): se crea sin autorizar, a propósito.
     await llamarApi(request, 'control', 'POST', '/muro-plantillas', { nombre, tipo: 'tabique', material: 'block_hueco', ubicacion: 'barda', altura_m: '2.6', elementos: [] });
     await page.setViewportSize({ width: 1400, height: 1100 });
     await entrarComo(page, 'control');
@@ -137,6 +139,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
       })
     ).trazo_id;
     const nombre = `Barda de cantera con castillo ${sufijo}`;
+    // Nace por validar: lo valida la pantalla (casilla y botón), y Control de obra le pone su clave definitiva, que es lo que lo autoriza a trazarse.
     const plantilla = await llamarApi<{ id: string; elementos: { ref: string; junta_cm: string | null }[] }>(request, 'control', 'POST', '/muro-plantillas', {
       nombre, tipo: 'confinado', material: 'cantera_rosa', ubicacion: 'barda', altura_m: '2.6',
       elementos: [{ ref: castillo }, { ref: 'EJ-840', junta_cm: '1.5' }],
@@ -157,6 +160,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
     await validacion.getByLabel('Acepto las alertas por revisar').check();
     await validacion.getByRole('button', { name: 'Validar la plantilla' }).click();
     await expect(area.getByText('Plantilla validada.')).toBeVisible();
+    await ponerClaveAlArtefacto(request, plantilla.id, `E2E-SC-${sufijo}`);
 
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });

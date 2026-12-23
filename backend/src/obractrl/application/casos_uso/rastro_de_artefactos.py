@@ -36,6 +36,7 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["RastroDeArtefactos"]
 
+AVISO_DE_ARTEFACTO_SIN_AUTORIZAR = "Este artefacto no está autorizado: sus muros se conservan y suman, pero falta que Control de obra lo valide y le ponga clave."
 _CERO = Decimal(0)
 _CENT = Decimal("0.01")
 _SEIS = Decimal("0.000001")
@@ -217,8 +218,11 @@ class RastroDeArtefactos:
             return valor.quantize(_CENT) if con_importes else None
 
         de_la_hoja: dict[UUID, set[str]] = {}
+        a_mano: dict[UUID, set[str]] = {}
         for c in castillos:
             de_la_hoja.setdefault(_uuid(c["trazo_id"]), set()).add(str(c["ref"]).strip())
+            if c.get("tipo_a_mano"):
+                a_mano.setdefault(_uuid(c["trazo_id"]), set()).add(str(c["ref"]).strip())
 
         grupos: dict[UUID, list[UUID]] = {}
         for trazo_id, f in muros.items():
@@ -269,7 +273,10 @@ class RastroDeArtefactos:
                 )
             filas_conceptos.sort(key=lambda x: (x["clave"], x["unidad"]))
 
-            avisos = self._avisos_de_castillos(trazos, muros, de_la_hoja, lineas)
+            avisos = self._avisos_de_castillos(trazos, muros, de_la_hoja, a_mano)
+            # D-661: un muro trazado con un artefacto que no está autorizado (validado y con clave) se conserva y suma, pero se dice en su rastro.
+            if any(v["validacion"] != "validada" for v in versiones.values()) or not ultima["plantilla_clave"]:
+                avisos = [AVISO_DE_ARTEFACTO_SIN_AUTORIZAR, *avisos]
             total = sum((sum(c.importes.values(), _CERO) for c in por_raiz.get(raiz, {}).values()), _CERO)
             salida.append(
                 {
@@ -286,10 +293,11 @@ class RastroDeArtefactos:
         return salida
 
     def _avisos_de_castillos(
-        self, trazos: list[UUID], muros: dict[UUID, dict[str, Any]], de_la_hoja: dict[UUID, set[str]], lineas: dict[UUID, dict[str, Any]]
+        self, trazos: list[UUID], muros: dict[UUID, dict[str, Any]], de_la_hoja: dict[UUID, set[str]], a_mano: dict[UUID, set[str]]
     ) -> list[str]:
-        """El artefacto pide un castillo y las reglas de la hoja colocaron otro: se suma el de la hoja. Solo se dice."""
-        distintos: dict[tuple[str, str], int] = {}
+        """El artefacto pide un castillo y en el plano hay otro (la hoja lo colocó antes del artefacto, o se le cambió el tipo a mano): se suma el que hay en el plano. Solo se dice;
+        si el otro tipo es de una hoja que ya existía, se dice cómo ponerla al día. Si se cambió a mano, no se sugiere deshacerlo."""
+        distintos: dict[tuple[str, str], list[int]] = {}
         for t in trazos:
             pide = sorted({str(e.get("ref")) for e in muros[t]["elementos"] or [] if e.get("clase") == "castillo" and e.get("ref")})
             if not pide:
@@ -297,10 +305,14 @@ class RastroDeArtefactos:
             otros = sorted(r for r in de_la_hoja.get(t, set()) if r.upper() not in {p.upper() for p in pide})
             if otros:
                 llave = (_lista(pide), _lista(otros))
-                distintos[llave] = distintos.get(llave, 0) + 1
+                cuenta = distintos.setdefault(llave, [0, 0])
+                cuenta[0] += 1
+                if not all(o in a_mano.get(t, set()) for o in otros):
+                    cuenta[1] += 1
         return [
-            f"El artefacto pide {pide} y la hoja colocó {puso} en {n} {'muro' if n == 1 else 'muros'}: se suma lo que puso la hoja."
-            for (pide, puso), n in sorted(distintos.items())
+            f"El artefacto pide {pide} y en el plano hay {puso} en {n} {'muro' if n == 1 else 'muros'}: se suma lo que hay en el plano."
+            + (" Para ponerlo al día, elige el muro y pulsa «Volver al artefacto»." if sugerir else "")
+            for (pide, puso), (n, sugerir) in sorted(distintos.items())
         ]
 
     @staticmethod

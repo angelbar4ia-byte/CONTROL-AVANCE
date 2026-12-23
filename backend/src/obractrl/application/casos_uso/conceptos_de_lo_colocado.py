@@ -86,7 +86,7 @@ async def conceptos_de_lo_colocado(
             nivel_id=i.get("nivel_id"),
             etapa_id=i.get("etapa_id"),
             espacio_id=UUID(str(i["espacio_id"])) if i.get("espacio_id") else None,
-            acero=acero_por_trazo.get(str(i["trazo_id"])) if i.get("trazo_id") else None,
+            acero=i.get("acero") or (acero_por_trazo.get(str(i["trazo_id"])) if i.get("trazo_id") else None),
         )
         salida.append((i, conceptos, avisos))
     return salida

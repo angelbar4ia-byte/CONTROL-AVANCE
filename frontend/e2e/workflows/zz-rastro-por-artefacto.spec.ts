@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 
-import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, medidasPropias, test } from '../infraestructura';
+import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, medidasPropias, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * El rastro por artefacto: el panel de artefactos de «Presupuesto» dice qué aporta cada artefacto a la obra y qué se está quedando sin sumar.
@@ -74,7 +74,7 @@ async function prepararEscena(request: APIRequestContext) {
   await concepto(ce.id, { concepto_id: ids.get('EST-02310'), unidad: 'ml', toma: { acero: true, estribos: true, alambre: true, concreto: true, cimbra: true } });
 
   const nombre = `Muro rastreado ${sufijo}`;
-  const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+  const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
     nombre, clave: `RAS-${sufijo}`.slice(0, 40), tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior',
     partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }],
     elementos: [{ ref: castillo, regla: 'separacion', sep_m: '3' }, { ref: cadena, posicion: 'intermedia', z_m: '2.30' }],

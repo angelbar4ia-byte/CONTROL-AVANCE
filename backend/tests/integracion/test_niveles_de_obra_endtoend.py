@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 from tests.integracion.test_elementos_parametricos_endtoend import _plano_con_trazos
 
 API = "/api/v1"
@@ -115,6 +115,7 @@ async def _plantilla(control: httpx.AsyncClient, altura: str | None, ubicacion: 
         json={"nombre": f"Base {uuid.uuid4().hex[:6]}", "tipo": "con_cadena", "material": "tabique_rojo", "ubicacion": ubicacion, "altura_m": altura},
     )
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     return r.json()["id"]
 
 
@@ -267,7 +268,8 @@ async def test_el_nivel_manda_sobre_el_artefacto_bajo_losa_y_barda_y_pretil_toma
     barda, pretil = await _plantilla(control, "2.2", "barda"), await _plantilla(control, "0.9", "pretil")
     for plantilla, esperada in ((interior, "2.85"), (barda, "2.2"), (pretil, "0.9")):
         muro = await _muro(control, hoja)
-        assert (await control.put(f"{API}/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla})).status_code == 200
+        elegido = await control.put(f"{API}/trazos/{muro}/muro/plantilla", json={"plantilla_id": plantilla})
+        assert elegido.status_code == 200, elegido.text
         assert await _altura(control, muro) == Decimal(esperada), plantilla
     # Un muro de barda sin altura en el artefacto cae en la herramienta (3.00 m), nunca en el nivel.
     sin_altura = await _plantilla(control, None, "barda")

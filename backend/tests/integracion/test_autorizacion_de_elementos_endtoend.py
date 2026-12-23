@@ -12,6 +12,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.adapters.api.dependencias import contexto_actual
+from obractrl.adapters.repos.versiones_de_elemento_sql import (
+    RepositorioVersionesDeElementoSQL,
+)
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, unidades_canonicas
@@ -191,6 +194,25 @@ async def test_costos_propone_el_cambio_y_control_lo_autoriza_con_su_version(con
     assert (v2["propuso_rol"], v2["decidio_rol"], v2["estado"]) == ("costos", "control_obra", "autorizada")
     again = await control.post(f"/api/v1/revisiones-de-elementos/{propuesta['revision_id']}/autorizar")
     assert again.status_code == 422 and "ya fue decidida" in again.json()["detail"]
+
+
+async def test_si_falla_guardar_la_version_al_autorizar_no_queda_aplicado_el_cambio(control, costos, catalogo, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Autorizar guarda el cambio del elemento y su versión en la misma transacción: si la segunda parte falla, no queda nada (ni el cambio ni la propuesta decidida)."""
+    k1 = (await _castillo(control, "K-1", parametros={"alto": 2.5})).json()["id"]
+    propuesta = (await costos.patch(f"{RUTA}/{k1}", json={"nombre": "Castillo reforzado", "parametros": {"alto": 3.0}})).json()
+
+    async def falla(self: object, *args: object, **kwargs: object) -> None:
+        raise RuntimeError("se cayó al guardar la versión")
+
+    with monkeypatch.context() as m:
+        m.setattr(RepositorioVersionesDeElementoSQL, "decidir", falla)
+        r = await control.post(f"/api/v1/revisiones-de-elementos/{propuesta['revision_id']}/autorizar")
+    assert r.status_code == 500
+    e = await _elemento(control, "K-1")
+    assert (e["nombre"], e["parametros"]["alto"], e["revisiones_pendientes"]) == ("Castillo K-1", 2.5, 1)
+    # La propuesta sigue pendiente y se puede autorizar después, ya sin el fallo.
+    ok = await control.post(f"/api/v1/revisiones-de-elementos/{propuesta['revision_id']}/autorizar")
+    assert ok.status_code == 200 and ok.json() == {"version": 2}
 
 
 async def test_el_cambio_de_control_se_aplica_y_queda_como_version_y_un_rechazo_no_cambia_nada(control, costos, catalogo) -> None:

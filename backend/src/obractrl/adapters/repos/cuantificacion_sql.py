@@ -29,6 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import recordada
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
     AvisoDeToma,
@@ -967,11 +968,27 @@ class RepositorioTrazosSQL:
     async def quitar_vano(self, vano_id: UUID) -> None:
         await self._sesion.execute(text("delete from vano where id = :id"), {"id": str(vano_id)})
 
+    @recordada
     async def altura_base_de_trazo(self, trazo_id: UUID) -> Decimal:
         return (await _altura_base_con_origen(self._sesion, trazo_id))[0]
 
     async def altura_base_con_origen(self, trazo_id: UUID) -> tuple[Decimal, str]:
         return await _altura_base_con_origen(self._sesion, trazo_id)
+
+    async def versiones_de_la_plantilla(self, plantilla_id: UUID) -> list[dict[str, Any]]:
+        """Todas las versiones del artefacto al que pertenece `plantilla_id` (la más nueva primero), con lo que decide si se traza; vacío si no existe o la base no tiene 0133."""
+        if not await _hay_columna(self._sesion, "trazo", "muro_plantilla_id"):
+            return []
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select v.id, v.raiz_id, v.version, v.vigente, v.nombre, v.validacion, v.clave from muro_plantilla p "
+                    "join muro_plantilla v on v.raiz_id = p.raiz_id where p.id = :p order by v.version desc"
+                ),
+                {"p": str(plantilla_id)},
+            )
+        ).mappings().all()
+        return [dict(f) for f in filas]
 
     async def fijar_plantilla_del_trazo(self, trazo_id: UUID, plantilla_id: UUID) -> None:
         """Deja la plantilla (la versión) elegida en el trazo al nacer, sin tocar su tipo ni su acabado (0133)."""
@@ -997,6 +1014,7 @@ class RepositorioTrazosSQL:
                 raise ErrorDeCuantificacion("El nivel tiene que ser de la misma planta que la hoja del muro.") from e
             raise
 
+    @recordada
     async def altura_de_la_conversion(self, trazo_id: UUID) -> Decimal | None:
         """La altura con que ya se mide el trazo: el `alt` de la conversión vigente de un enlace en m² o m³ (sin partes). Lo
         guardado conserva esa altura (Q1): el driver no la mueve."""
@@ -1019,6 +1037,26 @@ class RepositorioTrazosSQL:
         ).scalar_one_or_none()
         return Decimal(str(valor)) if valor is not None else None
 
+    @recordada
+    async def conversion_de_altura(self, trazo_id: UUID) -> dict[str, Any] | None:
+        valor = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select e.conversion
+                      from enlace_cuantificacion e
+                     where e.trazo_id = :t and e.vigente and e.conversion is not null and e.conversion->>'modo' in ('area', 'vol')
+                     order by e.created_at, e.id limit 1
+                    """
+                ),
+                {"t": str(trazo_id)},
+            )
+        ).scalar_one_or_none()
+        if valor is None:
+            return None
+        return dict(valor) if isinstance(valor, dict) else dict(json.loads(valor))
+
+    @recordada
     async def muro_de_trazo(self, trazo_id: UUID) -> dict[str, Any]:
         """Cómo cuenta el muro: altura, caras y partes. Con la migración 0110 pendiente, los valores de defecto."""
         defecto: dict[str, Any] = {"altura_m": None, "caras": 2, "cara": None, "partes": None}
@@ -1311,6 +1349,7 @@ class RepositorioTrazosSQL:
         await s.execute(text("delete from trazo where id = :b"), {"b": str(con_trazo_id)})
         return None
 
+    @recordada
     async def vanos_de_trazo(self, trazo_id: UUID) -> list[dict[str, Any]]:
         hoja = "v.bisagra, v.lado_hoja, v.apertura_grados" if await _hay_hoja(self._sesion) else "1 as bisagra, 1 as lado_hoja, 90 as apertura_grados"
         hoja += ", v.lado_muro" if await _hay_columna(self._sesion, "vano", "lado_muro") else ", 0 as lado_muro"
@@ -1332,6 +1371,7 @@ class RepositorioTrazosSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    @recordada
     async def largo_del_eje(self, trazo_id: UUID) -> Decimal:
         """El largo del eje de una línea en metros (con la escala calibrada del plano; sin calibrar, en unidades de plano). Es lo
         que miden las posiciones de los vanos a lo largo del muro (`posicion_m`)."""

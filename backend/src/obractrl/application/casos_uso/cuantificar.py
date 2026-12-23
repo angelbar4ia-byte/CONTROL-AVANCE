@@ -83,6 +83,7 @@ from obractrl.domain.cuantificacion.carpinteria import (
     alto_de_cancel_de_acceso,
     cadena_intermedia_z_m,
 )
+from obractrl.domain.cuantificacion.castillos_por_nivel import area_por_tramos
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_castillo
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
@@ -105,6 +106,7 @@ from obractrl.domain.cuantificacion.muro import (
 from obractrl.domain.cuantificacion.muro_plantilla import (
     admite_castillos_a_mano,
     clase_de_elemento,
+    exigir_que_se_pueda_trazar,
 )
 from obractrl.domain.cuantificacion.muro_tipo import acabado_normalizado, tipo_valido
 from obractrl.domain.cuantificacion.muro_ubicacion import (
@@ -776,6 +778,12 @@ class RegistrarTrazoConEnlaces:
                 raise ErrorDeCuantificacion("La pendiente debe ser mayor que cero.")
         if cmd.muro_plantilla_id is not None and tipo != "ST_LineString":
             raise ErrorDeCuantificacion("La plantilla de muro es de una línea (un muro).")
+        if cmd.muro_plantilla_id is not None:
+            # Solo se traza lo autorizado (D-661): se revisa antes de escribir nada.
+            versiones = await self._trazos.versiones_de_la_plantilla(cmd.muro_plantilla_id)
+            if not versiones:
+                raise ErrorDeCuantificacion("La plantilla de muro no existe o está fuera de tu alcance.")
+            exigir_que_se_pueda_trazar(cmd.muro_plantilla_id, versiones)
         if cmd.revestimiento_muro_id is not None:
             await self._exigir_muro_del_revestimiento(cmd, tipo)
         if cmd.medicion_id is not None:
@@ -804,16 +812,17 @@ class RegistrarTrazoConEnlaces:
                 pendiente_pct=cmd.pendiente_pct,
             )
             vecinos: list[UUID] = []
+            if cmd.muro_plantilla_id is not None:
+                # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta). Y va ANTES de dar de alta el tramo: los castillos de
+                # la red salen del artefacto del muro (su tipo y su separación) y se rehacen al nacer el tramo.
+                await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
+            if cmd.nivel_piso_techo_id is not None:
+                # El nivel elegido va ANTES de medir y de dar de alta el tramo: su altura es la base con que nace la conversión (alto a mano > losa dibujada > nivel elegido > planta > artefacto > herramienta).
+                await self._trazos.fijar_nivel_piso_techo(trazo_id, cmd.nivel_piso_techo_id)
             if plan_de_tramo is not None:
                 # El tramo y sus nodos nacen con el trazo; los recortes se escriben ANTES de medir (la cantidad se lee de la base).
                 vecinos = await self._red.dar_de_alta(trazo_id, plan_de_tramo)
                 await self._red.exigir_gobierno_de_vecinos(vecinos, cmd.rol)
-            if cmd.muro_plantilla_id is not None:
-                # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta).
-                await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
-            if cmd.nivel_piso_techo_id is not None:
-                # El nivel elegido va ANTES de medir: su altura es la base con que nace la conversión (alto a mano > losa dibujada > nivel elegido > planta > artefacto > herramienta).
-                await self._trazos.fijar_nivel_piso_techo(trazo_id, cmd.nivel_piso_techo_id)
             if (cmd.muro_nivel_id is not None or cmd.muro_etapa_id is not None) and self._mamposteria is not None:
                 await self._mamposteria.fijar_contexto(trazo_id, nivel_id=cmd.muro_nivel_id, etapa_id=cmd.muro_etapa_id)
             if cmd.revestimiento_muro_id is not None:
@@ -885,16 +894,19 @@ class RegistrarTrazoConEnlaces:
             if cmd.muro_plantilla_id is not None and self._mamposteria is not None and not cmd.enlaces and cmd.medicion_id is None:
                 # Un muro con plantilla y sin actividad elegida: el artefacto enlaza su mampostería por material y nivel, en medida Eje (F2).
                 await self._mamposteria.asegurar(trazo_id, detectada_en=detectada_en)
-            if cmd.muro_plantilla_id is not None and self._tomas is not None:
-                # Registrar un muro con plantilla cambia lo que sus castillos y cadenas toman: se rehace dentro de la transacción (F3).
-                await self._tomas.del_trazo_si_aplica(trazo_id)
+            obra_sincronizada: UUID | None = None
+            if (cmd.muro_plantilla_id is not None or cmd.tramo is not None) and self._tomas is not None:
+                # Registrar un muro con plantilla, o un tramo de la red (sin artefacto lleva los castillos de la hoja), cambia lo que toman sus castillos y cadenas:
+                # se rehace dentro de la transacción (F3).
+                obra_sincronizada = await self._tomas.del_trazo_si_aplica(trazo_id)
             if vecinos:
                 # El tramo recortó (o dejó de recortar) a sus vecinos: lo que ellos miden cambió y se recalcula con la misma función de aportes.
                 for clave in await self._red.nodos_de_cuantificacion(vecinos):
                     nodos_tocados[clave] = None
                 if self._tomas is not None:
                     plano = await self._planos.obtener(cmd.plano_id)
-                    if plano is not None:
+                    # Una sola vez por acción: si la plantilla ya rehízo la obra, los vecinos no la repiten (nada cambió entre las dos).
+                    if plano is not None and UUID(str(plano["obra_id"])) != obra_sincronizada:
                         await self._tomas.de_la_obra(UUID(str(plano["obra_id"])))
 
             if cmd.medicion_id is not None and self._mediciones is not None:
@@ -1442,7 +1454,9 @@ async def area_de_muro(trazos: Any, trazo_id: UUID, largo_m: Decimal, altura_m: 
     """(bruto, vanos, neto) en m² de un muro. El muro es **bruto** (largo × alto) hasta que se coloca un vano; entonces es **neto**: se le
     restan los m² de los vanos ya colocados (puertas, ventanas, pasos…: ancho × alto × piezas). Los castillos no cuentan aquí: no son
     aperturas. Sin vanos, neto = bruto. Es la base con que la regla «total» de un castillo reparte los metros del prototipo."""
-    bruto = largo_m * altura_m
+    # Un muro que cruza de un nivel a otro mide cada tramo lógico con su altura (no largo × la altura mayor): la misma cuenta con la que se mide su mampostería.
+    conversion = await trazos.conversion_de_altura(trazo_id) if hasattr(trazos, "conversion_de_altura") else None
+    bruto = area_por_tramos(conversion, largo_m, altura_m)
     vanos = sum(
         (Decimal(str(v["ancho_m"])) * Decimal(str(v["alto_m"])) * Decimal(int(v["piezas"])) for v in await trazos.vanos_de_trazo(trazo_id) if v["tipo"] != "castillo"),
         Decimal(0),
@@ -2174,13 +2188,16 @@ class EliminarTrazo:
         async with self._uow:
             await self._trazos.eliminar(cmd.trazo_id)
             recalculos: list[ResultadoDeRecalculo] = []
+            obras_a_rehacer: dict[UUID, None] = {}
             if tramo is not None:
                 vecinos = await self._red.al_quitar(tramo)
                 if vecinos:
                     await self._red.exigir_gobierno_de_vecinos(vecinos, cmd.rol)
                     recalculos.extend(await self._red.recalcular(await self._red.nodos_de_cuantificacion(vecinos), detectada_en))
                     if self._tomas is not None:
-                        await self._tomas.de_la_obra_del_trazo(vecinos[0])
+                        obra_de_vecinos = await self._tomas.obra_del_trazo(vecinos[0])
+                        if obra_de_vecinos is not None:
+                            obras_a_rehacer[obra_de_vecinos] = None
             for n in nodos:
                 tipo = TipoNodoCuantificacion(str(n["tipo_nodo"]))
                 quedan = await self._enlaces.enlaces_de_nodo(
@@ -2205,7 +2222,10 @@ class EliminarTrazo:
                     )
                 )
             if obra_de_la_toma is not None:
-                await self._tomas.de_la_obra(obra_de_la_toma)
+                obras_a_rehacer[obra_de_la_toma] = None
+            # Una sola sincronización por obra, al final: los vecinos y la toma del muro borrado eran la misma obra.
+            for obra in obras_a_rehacer:
+                await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
             await self._uow.commit()
 
         resultado = tuple(recalculos)
@@ -2736,19 +2756,27 @@ class TransformarTrazos:
                 # selecciona, se pide mover el nodo). Un movimiento rígido no cambia ningún largo ni recorte.
                 pivote_de_tramos = await self._red.mover_grupo(tramos, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote)
                 resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote_de_tramos) for t in tramos)
+            obras_a_rehacer: dict[UUID, None] = {}
             for trazo_id in cmd.trazo_ids:
                 if trazo_id in tramos:
                     if self._tomas is not None:
-                        await self._tomas.del_trazo_si_aplica(trazo_id)
+                        obra = await self._tomas.obra_si_es_elemento(trazo_id)
+                        if obra is not None:
+                            obras_a_rehacer[obra] = None
                     continue
                 pivote = await self._trazos.transformar(
                     trazo_id, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote
                 )
                 resultado.append(TrazoTransformado(trazo_id=trazo_id, pivote=pivote))
                 if self._tomas is not None:
-                    await self._tomas.del_trazo_si_aplica(trazo_id)
+                    obra = await self._tomas.obra_si_es_elemento(trazo_id)
+                    if obra is not None:
+                        obras_a_rehacer[obra] = None
                 if self._autotrazo is not None:
                     await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id)
+            # Cada obra se rehace UNA vez, al final, y no una por cada trazo movido.
+            for obra in obras_a_rehacer:
+                await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
             await self._uow.commit()
         return resultado
 

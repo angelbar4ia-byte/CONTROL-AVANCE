@@ -111,6 +111,8 @@ interface Props {
     readonly nivelId?: string | null;
     readonly etapaId?: string | null;
   };
+  /** Abre el artefacto (pestaña «Artefacto»): de ahí se autoriza el que aún no se puede trazar. */
+  readonly onAbrirArtefacto?: (plantillaId: string) => void;
   readonly onClasificacion?: (c: {
     tipo: TipoDeMuro | null;
     acabado: Acabado;
@@ -138,6 +140,7 @@ export function OpcionesDeHerramienta({
   onMuro,
   clasificacion,
   onClasificacion,
+  onAbrirArtefacto,
   obraId,
 }: Props) {
   const [grosorTecleado, setGrosorTecleado] = useState('');
@@ -270,6 +273,7 @@ export function OpcionesDeHerramienta({
             onAcabado={(acabado) => onClasificacion({ ...clasificacion, acabado })}
             plantillas={plantillas.data ?? []}
             plantillaId={clasificacion.plantillaId ?? null}
+            onAbrirArtefacto={onAbrirArtefacto}
             onPlantilla={(plantillaId) => onClasificacion({ ...clasificacion, plantillaId })}
             niveles={obraId ? (capas.data?.niveles ?? []) : undefined}
             etapas={obraId ? (capas.data?.etapas ?? []) : undefined}

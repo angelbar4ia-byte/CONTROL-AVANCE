@@ -8,6 +8,8 @@
 import type { ReglasDeCastillosPeticionOutput } from "./reglasDeCastillosPeticionOutput";
 import type { CastillosDeLaHojaRespuestaElemento } from "./castillosDeLaHojaRespuestaElemento";
 import type { CastilloRespuesta } from "./castilloRespuesta";
+import type { SeparacionExcedidaRespuesta } from "./separacionExcedidaRespuesta";
+import type { PedidoDelMuroRespuesta } from "./pedidoDelMuroRespuesta";
 
 export interface CastillosDeLaHojaRespuesta {
   plano_id: string;
@@ -16,4 +18,8 @@ export interface CastillosDeLaHojaRespuesta {
   elemento?: CastillosDeLaHojaRespuestaElemento;
   castillos: CastilloRespuesta[];
   avisos?: string[];
+  /** Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto. */
+  separaciones?: SeparacionExcedidaRespuesta[];
+  /** Lo que pide cada muro de la hoja: su artefacto (o, sin él, la hoja). */
+  pedidos?: PedidoDelMuroRespuesta[];
 }

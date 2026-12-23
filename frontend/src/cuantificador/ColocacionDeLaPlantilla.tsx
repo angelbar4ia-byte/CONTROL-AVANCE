@@ -52,6 +52,9 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
   if (consulta.isLoading) return <p className="text-mute text-xs">Leyendo lo que coloca la plantilla…</p>;
   if (!d) return null;
 
+  // Un muro de la red lleva sus castillos en la planta (los pone el artefacto): aquí no se colocan ni se estiman, solo se dicen.
+  const enLaRed = d.castillos_de_la_red != null;
+  const enLaPlanta = new Map((d.castillos_de_la_red ?? []).map((c) => [c.ref, c.piezas]));
   const ocupado = colocar.isPending || retirar.isPending;
   const hayQueColocar = d.elementos.some((e) => e.se_coloca);
   const noCuentan = d.elementos.flatMap((e) => e.conceptos.filter((c) => !c.cuenta).map((c) => ({ ...c, uid: e.uid })));
@@ -134,7 +137,7 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
           </label>
         </div>
       )}
-      {Number(d.descuento_castillos_m2) > 0 && (
+      {!enLaRed && Number(d.descuento_castillos_m2) > 0 && (
         <p className="text-mute text-xs" data-testid="descuento-de-castillos">
           Los castillos estimados restan {fmtNum(d.descuento_castillos_m2)} m² de la mampostería (muro neto).
         </p>
@@ -167,12 +170,14 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
           <li key={e.uid} data-elemento={e.uid}>
             <div>
               <b className="mono">{e.ref}</b>{' '}
-              {e.clase === 'castillo'
-                ? `· ${e.modo === 'ubicado' ? e.piezas : fmtNum(e.piezas_contadas)} pza × ${fmtNum(e.alto_m)} m · ${e.modo === 'ubicado' ? `colocados ${e.colocados} de ${e.piezas}` : 'estimados (no se colocan)'}`
-                : `· ${fmtNum(e.metros)} ml (el largo del muro)`}
+              {e.clase === 'castillo' && enLaRed
+                ? `· ${enLaPlanta.get(e.ref) ?? 0} en la planta`
+                : e.clase === 'castillo'
+                  ? `· ${e.modo === 'ubicado' ? e.piezas : fmtNum(e.piezas_contadas)} pza × ${fmtNum(e.alto_m)} m · ${e.modo === 'ubicado' ? `colocados ${e.colocados} de ${e.piezas}` : 'estimados (no se colocan)'}`
+                  : `· ${fmtNum(e.metros)} ml (el largo del muro)`}
               {e.regla && e.modo !== 'ubicado' && <span className="text-mute text-xs" data-testid={`regla-de-${e.uid}`}> · {NOMBRE_DE_REGLA[e.regla]}</span>}
             </div>
-            {e.clase === 'castillo' && e.modo !== 'ubicado' && Number(e.piezas_sembradas) > 0 && (
+            {!enLaRed && e.clase === 'castillo' && e.modo !== 'ubicado' && Number(e.piezas_sembradas) > 0 && (
               <div className="text-xs" data-testid={`sembrados-de-${e.uid}`}>
                 estimados {fmtNum(e.piezas_estimadas)}, sembrados {fmtNum(e.piezas_sembradas)}, contados {fmtNum(e.piezas_contadas)}
               </div>
@@ -196,15 +201,22 @@ export function ColocacionDeLaPlantilla({ trazoId, obraId, onCambio, onError }: 
           {a}
         </p>
       ))}
-      {d.tipo === 'con_cadena' && (
+      {enLaRed && (
+        <p className="text-mute text-xs" data-testid="castillos-en-la-planta">
+          Los castillos de este muro están en la planta: elige el muro con «Seleccionar» para moverlos, cambiarles el tipo, quitarlos o agregar otros.
+        </p>
+      )}
+      {!enLaRed && d.tipo === 'con_cadena' && (
         <p className="text-mute text-xs" data-testid="aviso-de-castillos-a-mano">
           En «muros y cadena» los castillos reales se siembran uno por uno con la herramienta de vanos (Castillo), eligiendo su tipo K del catálogo.
         </p>
       )}
       <div className="opciones__fila">
-        <button type="button" className="btn btn--sm" disabled={ocupado || !hayQueColocar} onClick={() => void ponerEnElPlano()}>
-          Colocar los elementos de la plantilla
-        </button>
+        {!enLaRed && (
+          <button type="button" className="btn btn--sm" disabled={ocupado || !hayQueColocar} onClick={() => void ponerEnElPlano()}>
+            Colocar los elementos de la plantilla
+          </button>
+        )}
         {hayColocados && (
           <button type="button" className="btn btn--ghost btn--sm" disabled={ocupado} onClick={() => void quitarDelPlano()}>
             Retirar lo colocado

@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, plegarPaletaConstruir, pulsarMarca, solicitarApi, test } from '../infraestructura';
+import { altoPropio, cajaEstable, darNivelAlPlano, entrarComo, expect, llamarApi, plegarPaletaConstruir, pulsarMarca, solicitarApi, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * El flujo completo de punta a punta (Ola 5, cierre): lo que se pasó del mockup a la app, recorrido como lo haría Control de obra y Costos.
@@ -213,7 +213,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     const partes = [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }];
     // Confinado de un prototipo con VARIOS castillos, cada uno con su regla; y la 2, «muros y cadena», con plano estructural.
     const nombreConfinado = `Oro PB flujo ${sufijo}`;
-    const confinado = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const confinado = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre: nombreConfinado, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', prototipo: 'oro_401', planta: 'PB', por_confirmar: true, partes,
       elementos: [
         { ref: 'K-1', regla: 'total', total_m: '126', base_m2: '286' },
@@ -222,7 +222,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
         { ref: 'CE-1' },
       ],
     });
-    const conCadena = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const conCadena = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre: `Muros y cadena flujo ${sufijo}`, tipo: 'con_cadena', material: 'tabique_rojo', ubicacion: 'interior', partes, elementos: [{ ref: 'CE-1' }],
     });
     const muro = (

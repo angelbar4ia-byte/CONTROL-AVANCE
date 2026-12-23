@@ -1,6 +1,6 @@
 import { type APIRequestContext } from '@playwright/test';
 
-import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, medidasPropias, pulsarMarca, test } from '../infraestructura';
+import { altoPropio, cajaEstable, calibrarUnoAUno, entrarComo, expect, llamarApi, medidasPropias, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Primer artefacto muro: el muro de tabique confinado (castillos + cadenas) dibujado en el plano SUMA SUS CONCEPTOS CORRECTOS al presupuesto.
@@ -99,7 +99,7 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
     await concepto(ce.id, { concepto_id: ids.get('EST-02310'), unidad: 'ml', toma: completo });
 
     const nombre = `Confinado ${sufijo}`;
-    const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior',
       partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }],
       elementos: [{ ref: castillo, regla: 'separacion', sep_m: '3' }, { ref: cerramiento, posicion: 'intermedia', z_m: '2.30' }],

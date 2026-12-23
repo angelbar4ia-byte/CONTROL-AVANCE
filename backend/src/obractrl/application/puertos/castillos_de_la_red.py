@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
@@ -11,6 +12,10 @@ __all__ = ["RepositorioCastillosDeRed"]
 
 @runtime_checkable
 class RepositorioCastillosDeRed(Protocol):
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Un contexto donde las lecturas repetidas se hacen una vez; solo para cálculos que no escriben."""
+        ...
+
     async def reglas(self, plano_id: UUID) -> dict[str, Any] | None:
         """`{extremos, esquinas, tes, cruces, jambas, separacion_max_m, elemento_ref}` de la hoja; `None` si nadie las ha ajustado (valen las de por defecto)."""
         ...
@@ -40,11 +45,25 @@ class RepositorioCastillosDeRed(Protocol):
         """Cambia dónde cuelga un castillo; `movido` (solo los de regla) lo marca como movido a mano."""
         ...
 
-    async def fijar_estado(self, castillo_id: UUID, *, suprimido: bool, movido: bool) -> None: ...
+    async def fijar_estado(self, castillo_id: UUID, *, suprimido: bool, movido: bool, tipo_a_mano: bool | None = None) -> None:
+        """`tipo_a_mano` solo se cambia si se da (`None` lo deja como está)."""
+        ...
 
-    async def fijar_elemento(self, castillo_id: UUID, *, elemento_ref: str, ancho_m: Decimal) -> None: ...
+    async def fijar_elemento(self, castillo_id: UUID, *, elemento_ref: str, ancho_m: Decimal, tipo_a_mano: bool | None = None) -> None:
+        """Cambia el tipo (y con él el ancho) de un castillo; `tipo_a_mano` marca o desmarca que lo eligió quien cuantifica (`None` lo deja como está)."""
+        ...
+
+    async def artefactos_de_los_tramos(self, plano_id: UUID, version_plano: int) -> dict[UUID, list[dict[str, Any]]]:
+        """`trazo_id → elementos` de la plantilla (la versión) elegida por cada tramo de la hoja que tiene artefacto; los tramos sin artefacto no vienen."""
+        ...
+
+    async def separacion_del_driver(self, plano_id: UUID) -> Decimal | None:
+        """El driver `separacion_castillos` vigente en la obra de la hoja."""
+        ...
 
     async def fijar_regla(self, castillo_id: UUID, regla: str) -> None: ...
+
+    async def fijar_clave(self, castillo_id: UUID, clave: str) -> None: ...
 
     async def borrar(self, castillos: list[UUID]) -> None: ...
 
@@ -65,6 +84,10 @@ class RepositorioCastillosDeRed(Protocol):
     async def de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Los castillos de la obra que cuentan (no quitados y con tramo de cargo), con el contexto de su tramo de cargo (nivel, etapa, ubicación, espacio): lo que alimenta
         los conceptos de cada castillo."""
+        ...
+
+    async def ubicar(self, obra_id: UUID, plano_id: UUID | None = None) -> dict[str, Any]:
+        """Dónde está parado cada castillo (``castillo_id`` → `UbicacionDeCastillo`): su nivel, el acero que le toca y los tramos de los que sale su alto (D-662)."""
         ...
 
     async def del_tramo_y_sus_nodos(self, trazo_id: UUID) -> list[dict[str, Any]]:

@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
 
 /**
  * Plantilla 2 «muros y cadena» (con plano estructural): el muro y las cadenas, y los castillos reales se siembran uno por uno, cada uno
@@ -41,11 +41,11 @@ test.describe('Cuantificador · muros y cadena', () => {
     const partes = [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }];
     const nombre1 = `Confinado ${sufijo}`;
     const nombre2 = `Muros y cadena ${sufijo}`;
-    const p1 = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const p1 = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre: nombre1, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', partes,
       elementos: [{ ref: 'K-1', regla: 'por_ml', piezas_por_ml: '0.4' }, { ref: 'CE-1' }],
     });
-    const p2 = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
+    const p2 = await crearArtefactoAutorizado<{ id: string }>(request, {
       nombre: nombre2, tipo: 'con_cadena', material: 'tabique_rojo', ubicacion: 'interior', partes, elementos: [{ ref: 'CE-1' }],
     });
 

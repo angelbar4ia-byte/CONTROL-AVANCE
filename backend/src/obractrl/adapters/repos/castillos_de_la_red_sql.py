@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -9,10 +10,14 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import recordada, recordar_lecturas
+from obractrl.adapters.repos.niveles_de_castillos_sql import ubicar_castillos
+from obractrl.domain.cuantificacion.drivers import definicion_de, resolver
+
 __all__ = ["RepositorioCastillosDeRedSQL"]
 
 _COLUMNAS = (
-    "id, plano_id, version_plano, nodo_id, tramo_id, distancia_m, cargo_tramo_id, elemento_ref, ancho_m, origen, regla, clave, suprimido, movido, vano_id, lado"
+    "id, plano_id, version_plano, nodo_id, tramo_id, distancia_m, cargo_tramo_id, elemento_ref, ancho_m, origen, regla, clave, suprimido, movido, vano_id, lado, tipo_a_mano"
 )
 
 
@@ -20,6 +25,11 @@ class RepositorioCastillosDeRedSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
 
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Mientras dura el bloque, las lecturas marcadas con `recordada` se hacen una vez (solo para cálculos que no escriben)."""
+        return recordar_lecturas(self._sesion)
+
+    @recordada
     async def reglas(self, plano_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
@@ -42,6 +52,7 @@ class RepositorioCastillosDeRedSQL:
             {"p": str(plano_id), **reglas},
         )
 
+    @recordada
     async def elemento(self, clave: str) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
@@ -51,6 +62,7 @@ class RepositorioCastillosDeRedSQL:
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
+    @recordada
     async def de_la_hoja(self, plano_id: UUID, version_plano: int) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -108,18 +120,61 @@ class RepositorioCastillosDeRedSQL:
             {"i": str(castillo_id), "n": str(nodo_id) if nodo_id else None, "t": str(tramo_id) if tramo_id else None, "d": distancia_m, "m": movido},
         )
 
-    async def fijar_estado(self, castillo_id: UUID, *, suprimido: bool, movido: bool) -> None:
+    async def fijar_estado(self, castillo_id: UUID, *, suprimido: bool, movido: bool, tipo_a_mano: bool | None = None) -> None:
         await self._sesion.execute(
-            text("update muro_castillo set suprimido = :s, movido = :m where id = :i"), {"i": str(castillo_id), "s": suprimido, "m": movido}
+            text("update muro_castillo set suprimido = :s, movido = :m, tipo_a_mano = coalesce(:t, tipo_a_mano) where id = :i"),
+            {"i": str(castillo_id), "s": suprimido, "m": movido, "t": tipo_a_mano},
         )
 
-    async def fijar_elemento(self, castillo_id: UUID, *, elemento_ref: str, ancho_m: Decimal) -> None:
+    async def fijar_elemento(self, castillo_id: UUID, *, elemento_ref: str, ancho_m: Decimal, tipo_a_mano: bool | None = None) -> None:
         await self._sesion.execute(
-            text("update muro_castillo set elemento_ref = :e, ancho_m = :a where id = :i"), {"i": str(castillo_id), "e": elemento_ref, "a": ancho_m}
+            text("update muro_castillo set elemento_ref = :e, ancho_m = :a, tipo_a_mano = coalesce(:t, tipo_a_mano) where id = :i"),
+            {"i": str(castillo_id), "e": elemento_ref, "a": ancho_m, "t": tipo_a_mano},
         )
+
+    @recordada
+    async def artefactos_de_los_tramos(self, plano_id: UUID, version_plano: int) -> dict[UUID, list[dict[str, Any]]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select t.id as trazo_id, mp.elementos
+                      from muro_tramo mt join trazo t on t.id = mt.trazo_id join muro_plantilla mp on mp.id = t.muro_plantilla_id
+                     where t.plano_id = :p and t.version_plano = :v and t.hueco_de is null
+                    """
+                ),
+                {"p": str(plano_id), "v": version_plano},
+            )
+        ).mappings().all()
+        return {UUID(str(f["trazo_id"])): list(f["elementos"] or []) for f in filas}
+
+    @recordada
+    async def separacion_del_driver(self, plano_id: UUID) -> Decimal | None:
+        """El driver `separacion_castillos` vigente en la obra de la hoja (el valor de la obra si el driver es ajustable y lo tiene; si no, el de la organización o el inicial)."""
+        definicion = definicion_de("separacion_castillos")
+        if definicion is None:
+            return None
+        filas = (
+            await self._sesion.execute(
+                text(
+                    "select v.nivel, v.valor, v.modo from driver_valor v join plano p on p.id = :p "
+                    "where v.clave = 'separacion_castillos' and (v.nivel = 'global' or (v.nivel = 'obra' and v.obra_id = p.obra_id))"
+                ),
+                {"p": str(plano_id)},
+            )
+        ).mappings().all()
+        g = next((f for f in filas if f["nivel"] == "global"), None)
+        o = next((f for f in filas if f["nivel"] == "obra"), None)
+        vigente = resolver(
+            definicion, valor_global=g["valor"] if g else None, modo_global=g["modo"] if g else None, valor_obra=o["valor"] if o else None
+        )
+        return Decimal(str(vigente.valor))
 
     async def fijar_regla(self, castillo_id: UUID, regla: str) -> None:
         await self._sesion.execute(text("update muro_castillo set regla = :r where id = :i and origen = 'regla'"), {"i": str(castillo_id), "r": regla})
+
+    async def fijar_clave(self, castillo_id: UUID, clave: str) -> None:
+        await self._sesion.execute(text("update muro_castillo set clave = :c where id = :i and origen = 'regla'"), {"i": str(castillo_id), "c": clave})
 
     async def borrar(self, castillos: list[UUID]) -> None:
         if castillos:
@@ -165,9 +220,9 @@ class RepositorioCastillosDeRedSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select c.id as castillo_id, c.cargo_tramo_id as trazo_id, c.elemento_ref as ref, ep.id as elemento_id, ep.clave,
+                    select c.id as castillo_id, c.cargo_tramo_id as trazo_id, c.elemento_ref as ref, c.tipo_a_mano, ep.id as elemento_id, ep.clave,
                            t.muro_ubicacion as ubicacion, t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
-                           app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
+                           app.numero_de_planta(p.obra_id, n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
                       from muro_castillo c
                       join trazo t on t.id = c.cargo_tramo_id and t.hueco_de is null and not t.propuesta
                       join plano p on p.id = t.plano_id
@@ -190,6 +245,9 @@ class RepositorioCastillosDeRedSQL:
             )
         ).mappings().all()
         return [dict(f) for f in filas]
+
+    async def ubicar(self, obra_id: UUID, plano_id: UUID | None = None) -> dict[str, Any]:
+        return dict(await ubicar_castillos(self._sesion, obra_id, plano_id))
 
     async def del_tramo_y_sus_nodos(self, trazo_id: UUID) -> list[dict[str, Any]]:
         filas = (

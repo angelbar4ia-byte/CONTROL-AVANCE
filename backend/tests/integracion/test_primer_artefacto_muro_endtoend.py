@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from obractrl.main import crear_app
-from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario, autorizar_artefacto
 from tests.integracion.red_de_prueba import a_la_red
 
 PLANTILLAS = "/api/v1/muro-plantillas"
@@ -154,6 +154,7 @@ async def _plantilla_confinada(control: httpx.AsyncClient, **cambios: Any) -> st
     } | cambios
     r = await control.post(PLANTILLAS, json=cuerpo)
     assert r.status_code == 201, r.text
+    await autorizar_artefacto(r.json()["id"])
     return str(r.json()["id"])
 
 

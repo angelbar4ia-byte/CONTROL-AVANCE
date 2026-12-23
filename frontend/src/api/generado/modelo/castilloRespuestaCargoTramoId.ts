@@ -7,6 +7,6 @@
  */
 
 /**
- * El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces).
+ * El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría.
  */
 export type CastilloRespuestaCargoTramoId = string | null;
