@@ -1057,3 +1057,70 @@ async def test_editar_una_actividad_respeta_el_calendario_de_su_obra(
     # miércoles 18, no el martes 17 que daría la aritmética de días corridos.
     assert actualizada.inicio_temprano == date(2026, 3, 9)
     assert actualizada.fin_temprano == date(2026, 3, 18)
+
+
+# --- El corte y el término real (§6, 0214) ---------------------------------
+
+
+async def test_sin_fecha_de_corte_se_mide_contra_hoy_y_no_contra_la_ultima(
+    escenario: Escenario, contexto_control: ContextoSesion
+) -> None:
+    """El corte guardado es constancia: heredarlo congelaba el atraso."""
+    cronograma = await _armar_cronograma(escenario)
+    await _plantilla(escenario, contexto_control, cronograma)
+    async with sesion_con_rls(contexto_control) as sesion:
+        await _instanciar(sesion).ejecutar(
+            ComandoInstanciarPrograma(obra_id=escenario.obra_id, fecha_corte=CORTE)
+        )
+
+    async with sesion_con_rls(contexto_control) as sesion:
+        consultada = await ConsultarRutaCritica(
+            actividades=RepositorioActividadesSQL(sesion),
+            obras=RepositorioObrasSQL(sesion),
+            programas=RepositorioProgramasSQL(sesion),
+        ).ejecutar(escenario.obra_id)
+        recalculada = await _recalcular(sesion).ejecutar(
+            ComandoRecalcularRutaCritica(obra_id=escenario.obra_id)
+        )
+
+    assert consultada.fecha_corte == date.today()
+    assert recalculada.fecha_corte == date.today()
+
+
+async def test_concluir_no_borra_el_atraso(
+    escenario: Escenario, contexto_control: ContextoSesion
+) -> None:
+    """A debía terminar el 7 de marzo y su bitácora llega al 100 % el 17."""
+    cronograma = await _armar_cronograma(escenario)
+    await _plantilla(escenario, contexto_control, cronograma)
+    async with sesion_con_rls(contexto_control) as sesion:
+        await _instanciar(sesion).ejecutar(
+            ComandoInstanciarPrograma(obra_id=escenario.obra_id, fecha_corte=CORTE)
+        )
+
+    admin = create_async_engine(DATABASE_URL_ADMIN)
+    async with admin.begin() as conn:
+        await conn.execute(
+            text("update actividad set cant_base = 10, cant_programada = 10 where id = :id"),
+            {"id": str(cronograma.act_a)},
+        )
+        await conn.execute(
+            text(
+                "insert into registro_avance (org_id, actividad_id, fecha, delta_ejecutado, usuario_id) "
+                "values (:org, :act, '2026-03-17', 10, :usuario)"
+            ),
+            {
+                "org": str(escenario.org_id),
+                "act": str(cronograma.act_a),
+                "usuario": str(escenario.residente_id),
+            },
+        )
+    await admin.dispose()
+
+    async with sesion_con_rls(contexto_control) as sesion:
+        ruta = await _recalcular(sesion).ejecutar(
+            ComandoRecalcularRutaCritica(obra_id=escenario.obra_id)
+        )
+    a = next(x for x in ruta.actividades if x.actividad_id == cronograma.act_a)
+    assert a.avance_pct == 100
+    assert a.desfase == 10

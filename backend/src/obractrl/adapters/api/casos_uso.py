@@ -2726,6 +2726,7 @@ def obtener_programar_nodo(sesion: SesionRLS) -> ProgramarNodoDelArbol:
         actividades=RepositorioActividadesSQL(sesion),
         obras=RepositorioObrasSQL(sesion),
         programas=RepositorioProgramasSQL(sesion),
+        ediciones=RepositorioEdicionesDeProgramaSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 

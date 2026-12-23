@@ -491,22 +491,16 @@ class TestNodosCPM:
         assert nodo.duracion_dias == 8.0
         assert nodo.dependencias[0].ref == ACT_B
 
-    def test_la_fecha_real_solo_cuenta_si_la_actividad_esta_concluida(self) -> None:
-        """Antes del 100% `fecha_termino` es la planeada, y usarla como real
-        invalidaría el desfase (§6)."""
-        en_curso = ActividadProgramable(
-            id=ACT_A,
-            avance_pct=Decimal(50),
-            fecha_termino=date(2026, 3, 20),
-        )
+    def test_el_termino_planeado_no_se_toma_por_real(self) -> None:
+        """`fecha_termino` es la planeada aun al 100 %: tomarla por real
+        borraba el atraso al concluir (§6, 0214)."""
         concluida = ActividadProgramable(
-            id=ACT_B,
+            id=ACT_A,
             avance_pct=Decimal(100),
-            fecha_termino=date(2026, 3, 20),
+            fecha_termino=date(2026, 3, 7),
+            fecha_real_termino=date(2026, 3, 17),
         )
-        nodos = nodos_cpm([en_curso, concluida])
-        assert nodos[0].fecha_real_termino is None
-        assert nodos[1].fecha_real_termino == date(2026, 3, 20)
+        assert nodos_cpm([concluida])[0].fecha_real_termino == date(2026, 3, 17)
 
 
 class TestEditarProgramacion:
@@ -557,6 +551,15 @@ class TestEditarProgramacion:
                 dependencias=[Dependencia(ACT_A), Dependencia(ACT_A)],
                 refs_de_la_obra=frozenset({ACT_A, ACT_B}),
             )
+
+    def test_dos_relaciones_de_distinto_tipo_con_la_misma_predecesora_valen(self) -> None:
+        par = (Dependencia(ACT_A, tipo="SS"), Dependencia(ACT_A, tipo="FF"))
+        editada = editar_programacion(
+            self._actual(),
+            dependencias=par,
+            refs_de_la_obra=frozenset({ACT_A, ACT_B}),
+        )
+        assert editada.dependencias == par
 
     def test_fechas_invertidas_se_rechazan(self) -> None:
         with pytest.raises(ErrorDeProgramacion, match="anterior a la de inicio"):
@@ -669,3 +672,26 @@ class TestPermisoDeEdicion:
 
     def test_los_campos_de_estructura_y_de_fechas_no_se_traslapan(self) -> None:
         assert not set(CAMPOS_DE_ESTRUCTURA) & set(CAMPOS_DE_FECHAS)
+
+
+class TestVariasRelacionesConLaMismaPredecesora:
+    """Instanciar no pierde la mitad de un amarre `SS`+`FF` (§7.5)."""
+
+    def _bajar(self, *deps: Dependencia) -> tuple[Dependencia, ...]:
+        items = _plantilla()
+        items[1] = replace(items[1], dependencias=deps)
+        resultado = instanciar_programa(actividades=_actividades(), items=items)
+        return next(p for p in resultado.actividades if p.actividad_id == ACT_B).dependencias
+
+    def test_se_conservan_las_de_distinto_tipo(self) -> None:
+        assert self._bajar(
+            Dependencia(NODO_A, tipo="SS", lag_dias=2), Dependencia(NODO_A, tipo="FF", lag_dias=2)
+        ) == (
+            Dependencia(ACT_A, tipo="SS", lag_dias=2),
+            Dependencia(ACT_A, tipo="FF", lag_dias=2),
+        )
+
+    def test_las_del_mismo_tipo_colapsan_en_la_mas_exigente(self) -> None:
+        assert self._bajar(
+            Dependencia(NODO_A, lag_dias=1), Dependencia(NODO_A, lag_dias=3)
+        ) == (Dependencia(ACT_A, lag_dias=3),)

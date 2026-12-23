@@ -37,9 +37,18 @@ __all__ = ["ActividadNoModificada", "RepositorioActividadesSQL"]
 _COLUMNAS_PROGRAMACION = """
     id, prototipo_nodo_id, frente_id, etapa_id, nivel_id, descripcion,
     duracion_dias, dependencias, tramos, inicio_dias,
-    fecha_inicio, fecha_termino,
+    fecha_inicio, fecha_termino, fecha_real_termino,
     avance_pct, estatus, bloqueada, es_critica, holgura, desfase,
-    cant_base, precio_unitario
+    cant_base, precio_unitario,
+    -- Lo asignado (P-4): el contratista del trato del frente en esta obra (la
+    -- planeación, `frente_obra`) o, si la actividad lo trae directo, ese.
+    coalesce(
+        contratista_id,
+        (select fo.contratista_id
+           from frente_obra fo
+          where fo.obra_id = actividad.obra_id
+            and fo.frente_id = actividad.frente_id)
+    ) as contratista_id
 """
 """Lo que el cronograma y el Gantt necesitan de una actividad (§7.6, §11.2).
 
@@ -300,7 +309,7 @@ class RepositorioActividadesSQL:
                     """
                     select id, duracion_dias, dependencias, tramos,
                            inicio_dias, avance_pct,
-                           fecha_termino, bloqueada
+                           fecha_real_termino, bloqueada
                     from actividad
                     where obra_id = :obra_id
                     """
@@ -311,7 +320,6 @@ class RepositorioActividadesSQL:
 
         nodos = []
         for fila in filas:
-            avance = float(fila["avance_pct"])
             nodos.append(
                 NodoCPM(
                     ref=str(fila["id"]),
@@ -322,12 +330,9 @@ class RepositorioActividadesSQL:
                     tramos=tuple(
                         Tramo.desde_jsonb(t) for t in (fila["tramos"] or [])
                     ),
-                    avance_pct=avance,
-                    # `fecha_termino` guarda la fecha real solo una vez
-                    # concluida la actividad; antes de eso es la fecha
-                    # planeada vigente, que el motor CPM no debe usar como
-                    # "real" (invalidaría su propio cálculo de desfase).
-                    fecha_real_termino=fila["fecha_termino"] if avance >= 100 else None,
+                    avance_pct=float(fila["avance_pct"]),
+                    # `fecha_termino` es la planeada; la real es esta (0214).
+                    fecha_real_termino=fila["fecha_real_termino"],
                     bloqueada=bool(fila["bloqueada"]),
                     inicio_dias=(
                         None
@@ -525,16 +530,6 @@ class RepositorioActividadesSQL:
                 text(
                     f"""
                     select obra_id, programa_obra_id,
-                           -- Lo asignado (P-4): el contratista del trato del frente
-                           -- en esta obra (la planeación, `frente_obra`) o, si la
-                           -- actividad lo trae directo, ese.
-                           coalesce(
-                               contratista_id,
-                               (select fo.contratista_id
-                                  from frente_obra fo
-                                 where fo.obra_id = actividad.obra_id
-                                   and fo.frente_id = actividad.frente_id)
-                           ) as contratista_id,
                            {_COLUMNAS_PROGRAMACION}
                     from actividad
                     where id = :id

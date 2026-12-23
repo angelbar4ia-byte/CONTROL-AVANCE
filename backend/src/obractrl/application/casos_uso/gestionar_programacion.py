@@ -95,6 +95,7 @@ from obractrl.domain.programacion.reglas import (
     validar_item_base,
 )
 from obractrl.domain.programacion.reprogramacion import (
+    FechasDeLoAsignado,
     esta_asignada,
     exigir_fechas_libres,
 )
@@ -254,6 +255,9 @@ class ComandoProgramarNodo:
     obra_id: UUID
     prototipo_nodo_id: UUID
     duracion_dias: Decimal
+    rol: Rol
+    usuario_id: UUID
+    """De quien programa: quedan en la bitácora de cada concepto que se mueve."""
     fecha_inicio: date | None = None
     """Ancla de la ventana. Sin ella se usa el inicio que ya traen las hojas del
     nodo y, si ninguna lo tiene, el arranque de la obra: reprogramar la duración
@@ -523,6 +527,7 @@ def _a_actividad(fila: dict) -> ActividadProgramable:
         bloqueada=bool(fila["bloqueada"]),
         tramos=tuple(Tramo.desde_jsonb(t) for t in (fila["tramos"] or [])),
         inicio_dias=_a_decimal(fila.get("inicio_dias")),
+        fecha_real_termino=fila.get("fecha_real_termino"),
     )
 
 
@@ -672,7 +677,10 @@ class _ConCronograma:
         filas = await self._actividades.programacion_de_obra(obra_id)
 
         arranque = obra["fecha_inicio"] or date.today()
-        corte = fecha_corte or (programa or {}).get("fecha_corte") or date.today()
+        # Sin fecha pedida, hoy. `programa_obra.fecha_corte` es la constancia de
+        # contra qué fecha se midió la última vez, no un valor por defecto:
+        # heredarla congelaba el desfase en el día del último cálculo (§6).
+        corte = fecha_corte or date.today()
         return filas, arranque, corte, programa
 
 
@@ -891,7 +899,7 @@ class IniciarObra(_ConCronograma):
             calcular_cpm(
                 nodos_cpm([_a_actividad(f) for f in filas]),
                 fecha,
-                fecha_corte=(programa or {}).get("fecha_corte") or date.today(),
+                fecha_corte=date.today(),
                 calendario=_calendario_de(programa),
             )
             if filas
@@ -1476,7 +1484,7 @@ class _ConArbol(_ConCronograma):
         programa = await self._programas.programa_vigente(obra_id)
         filas = await self._actividades.programacion_de_obra(obra_id)
         arranque = obra["fecha_inicio"] or date.today()
-        corte = fecha_corte or (programa or {}).get("fecha_corte") or date.today()
+        corte = fecha_corte or date.today()
 
         calendario = _calendario_de(programa)
         resultados = calcular_cpm(
@@ -1563,6 +1571,12 @@ class ProgramarNodoDelArbol(_ConArbol):
     como `ConflictoNoResuelto`; repetir con `forzar` es la decisión del usuario
     de conservar la cifra del padre.
 
+    **Lo asignado a un contratista no se mueve por aquí** (P-4): si alguno de los
+    conceptos por repartir está asignado, la operación se rechaza entera —ni
+    `forzar` la pasa—, porque repartir la ventana solo entre los demás los
+    encimaría con lo que no se movió. Cada concepto que sí se mueve deja su
+    renglón en la bitácora del programa (0067).
+
     Igual que el resto de las operaciones que tocan el cronograma, el motor
     corre **antes** de abrir la unidad de trabajo: un ciclo deja la obra con su
     programación anterior intacta (§6).
@@ -1574,12 +1588,17 @@ class ProgramarNodoDelArbol(_ConArbol):
         actividades: RepositorioActividades,
         obras: RepositorioObras,
         programas: RepositorioProgramas,
+        ediciones: RepositorioEdicionesDePrograma,
         uow: UnidadDeTrabajo,
     ) -> None:
         super().__init__(actividades=actividades, obras=obras, programas=programas)
+        self._ediciones = ediciones
         self._uow = uow
 
     async def ejecutar(self, cmd: ComandoProgramarNodo) -> NodoProgramado:
+        tipo = exigir_permiso_de_edicion(
+            cmd.rol, ("duracion_dias", "fecha_inicio", "fecha_termino")
+        )
         ctx = await self._contexto_del_arbol(cmd.obra_id)
         nodo_id = str(cmd.prototipo_nodo_id)
 
@@ -1608,6 +1627,25 @@ class ProgramarNodoDelArbol(_ConArbol):
                 f"interrumpidos en tramos: una ventana gruesa no sabe cómo "
                 f"volver a partirlos, así que no hay nada que repartir. "
                 f"Prográmalos uno por uno (§7.6, §11.2 `PATCH`)."
+            )
+
+        # Antes que el conflicto: no se le pide decidir entre dos cifras a quien
+        # de todos modos no va a poder escribir ninguna.
+        filas_por_id = {str(f["id"]): f for f in ctx.filas}
+        asignadas = [
+            filas_por_id[h.actividad_id]["descripcion"] or h.actividad_id
+            for h in repartibles
+            if esta_asignada(
+                contratista_id=filas_por_id[h.actividad_id].get("contratista_id")
+            )
+        ]
+        if asignadas:
+            raise FechasDeLoAsignado(
+                f"{len(asignadas)} concepto(s) de este nodo ya están asignados a "
+                f"un contratista ({', '.join(asignadas[:3])}"
+                f"{'…' if len(asignadas) > 3 else ''}): sus fechas no se mueven "
+                f"solas. Propón una reprogramación de cada uno, o programa los "
+                f"demás conceptos por separado."
             )
 
         _verificar_conflicto(
@@ -1644,6 +1682,10 @@ class ProgramarNodoDelArbol(_ConArbol):
                 fecha_inicio=por_id[actividad.id].fecha_inicio,
                 fecha_termino=por_id[actividad.id].fecha_termino,
                 tramos=actividad.tramos,
+                # El ancla no se escribe aquí y sigue en la fila: si el motor no
+                # la viera, guardaría una ruta crítica distinta de la que da la
+                # siguiente lectura.
+                inicio_dias=actividad.inicio_dias,
             )
             for actividad in actividades
             if actividad.id in por_id
@@ -1657,14 +1699,14 @@ class ProgramarNodoDelArbol(_ConArbol):
 
         async with self._uow:
             for colocacion in colocaciones:
+                cambios = {
+                    "duracion_dias": colocacion.duracion_dias,
+                    "fecha_inicio": colocacion.fecha_inicio,
+                    "fecha_termino": colocacion.fecha_termino,
+                }
                 try:
                     await self._actividades.actualizar_programacion(
-                        UUID(colocacion.actividad_id),
-                        {
-                            "duracion_dias": colocacion.duracion_dias,
-                            "fecha_inicio": colocacion.fecha_inicio,
-                            "fecha_termino": colocacion.fecha_termino,
-                        },
+                        UUID(colocacion.actividad_id), cambios
                     )
                 except RegistroNoEncontrado as exc:
                     raise ActividadNoProgramable(
@@ -1672,6 +1714,16 @@ class ProgramarNodoDelArbol(_ConArbol):
                         f"tu alcance: el reparto del nodo {nodo_id} no se "
                         f"aplicó."
                     ) from exc
+                antes = filas_por_id[colocacion.actividad_id]
+                await self._ediciones.registrar(
+                    obra_id=cmd.obra_id,
+                    actividad_id=UUID(colocacion.actividad_id),
+                    usuario_id=cmd.usuario_id,
+                    rol=cmd.rol.value,
+                    tipo=tipo,
+                    antes={campo: _a_json(antes.get(campo)) for campo in cambios},
+                    despues={campo: _a_json(v) for campo, v in cambios.items()},
+                )
             await self._actividades.guardar_resultado_cpm(
                 cmd.obra_id, _a_guardable(resultados)
             )

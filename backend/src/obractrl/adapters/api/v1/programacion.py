@@ -1260,6 +1260,7 @@ async def programar_nodo_del_arbol(
     obra_id: UUID,
     prototipo_nodo_id: UUID,
     peticion: ProgramarNodoPeticion,
+    ctx: ContextoActual,
     caso_uso: ProgramarNodoDelArbolDep,
 ) -> NodoProgramadoRespuesta:
     """Captura gruesa: 20 días en una etapa acomodan a sus conceptos uno tras
@@ -1275,6 +1276,8 @@ async def programar_nodo_del_arbol(
                 obra_id=obra_id,
                 prototipo_nodo_id=prototipo_nodo_id,
                 duracion_dias=peticion.duracion_dias,
+                rol=Rol(ctx.rol),
+                usuario_id=ctx.usuario_id,
                 fecha_inicio=peticion.fecha_inicio,
                 forzar=peticion.forzar,
             )

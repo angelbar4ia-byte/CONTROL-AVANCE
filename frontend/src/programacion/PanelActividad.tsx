@@ -390,7 +390,7 @@ export function PanelActividad({
                 <div className="text-mute text-sm">Sin predecesoras.</div>
               ) : (
                 fila.dependencias.map((dependencia) => (
-                  <div key={dependencia.ref} className="text-sm">
+                  <div key={`${dependencia.ref}-${dependencia.tipo ?? 'FS'}`} className="text-sm">
                     <span className="mono">
                       {actividades.find((otra) => otra.actividadId === dependencia.ref)
                         ?.descripcion ?? dependencia.ref}
