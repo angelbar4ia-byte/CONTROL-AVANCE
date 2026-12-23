@@ -294,7 +294,7 @@ class RepositorioNivelesDePisoATechoSQL:
                              select jsonb_agg(jsonb_build_object('zona_id', c.zona_id, 'fraccion', c.f))
                                from (
                                  select tl.losa_zona_id as zona_id,
-                                        -- si el muro cabe entero en la franja de la losa, cubre todo su largo (sin depender de la intersección, que según la versión de GEOS devuelve una colección y ST_Length la da por 0);
+                                        -- si el muro cabe entero en la franja de la losa, cubre todo su largo (sin depender de la intersección: con GEOS 3.9.0, la de la CI, cuando el muro queda entero dentro de la franja la intersección sale vacía y ST_Length la da por 0);
                                         -- si no, solo la parte lineal de la intersección
                                         sum(case when ST_Covers(ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion), g.geom) then ST_Length(g.geom)
                                                  else ST_Length(ST_CollectionExtract(ST_Intersection(ST_MakeValid(g.geom), ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion)), 2)) end) / nullif(ST_Length(g.geom), 0) as f

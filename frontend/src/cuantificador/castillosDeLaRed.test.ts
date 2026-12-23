@@ -8,6 +8,7 @@ import {
   enLaEsquinaContadosEnOtroMuro,
   loQuePideElMuro,
   nivelesDelMuro,
+  renglonesDeRotulos,
   lugarParaAgregar,
   tablaPorTipo,
   etiquetasDeCastillos,
@@ -174,9 +175,28 @@ describe('los niveles de un muro', () => {
       { ...base, id: 'c', nivel_numero: 2, nivel_etiqueta: '2 PB +4.20' },
       { ...base, id: 'd', suprimido: true, nivel_numero: 3, nivel_etiqueta: '3 PA +3.00' },
     ];
-    expect(nivelesDelMuro(cs)).toEqual(['1 PB +3.00', '2 PB +4.20']);
+    expect(nivelesDelMuro(cs)).toEqual([
+      { numero: 1, etiqueta: '1 PB +3.00' },
+      { numero: 2, etiqueta: '2 PB +4.20' },
+    ]);
   });
   it('sin niveles dados de alta no dice ninguno', () => {
     expect(nivelesDelMuro([base])).toEqual([]);
+  });
+});
+
+describe('los rótulos de castillos cercanos', () => {
+  it('se escalonan cuando se encimarían y quedan en el mismo renglón cuando caben', () => {
+    const r = renglonesDeRotulos(
+      [
+        { id: 'a', x: 0, y: 0, letras: 10 },
+        { id: 'b', x: 0.4, y: 0, letras: 10 },
+        { id: 'c', x: 0.8, y: 0, letras: 10 },
+        { id: 'lejos', x: 20, y: 0, letras: 10 },
+      ],
+      0.06,
+      0.2,
+    );
+    expect([r.get('a'), r.get('b'), r.get('c'), r.get('lejos')]).toEqual([0, 1, 0, 0]);
   });
 });

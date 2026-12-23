@@ -31,7 +31,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { CastilloEnPlanta } from './castillosDeLaRed';
+import { renglonesDeRotulos, type CastilloEnPlanta } from './castillosDeLaRed';
 import type { Cota, EtiquetaDeMedida } from './etiquetas';
 import type { Forma as FormaPrevia } from './dibujo';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
@@ -751,6 +751,12 @@ export function Visor({
           ? 'pointer'
           : 'crosshair'; // el resto captura un punto con el clic (incluida la nota)
   const px = porPixel;
+  // Los rótulos de castillos cercanos se escalonan para no encimarse (una letra de 10 px mide unos 6 px de ancho).
+  const renglonesDeRotulo = renglonesDeRotulos(
+    castillos.map((c) => ({ id: c.id, x: c.x, y: c.y, letras: c.tipo.length + (c.ajuste ? 3 + c.ajuste.length : 0) })),
+    6 * px,
+    12 * px,
+  );
 
   return (
     <svg
@@ -970,6 +976,7 @@ export function Visor({
       {castillos.length > 0 && (
         <g className="visor__castillos" data-testid="castillos-en-planta">
           {castillos.map((c) => {
+            const renglon = renglonesDeRotulo.get(c.id) ?? 0;
             const enArrastre = arrastreCastillo?.id === c.id ? arrastreCastillo : null;
             const x = enArrastre ? enArrastre.x : c.x;
             const y = enArrastre ? enArrastre.y : c.y;
@@ -1000,7 +1007,7 @@ export function Visor({
                   <rect className="visor__castillo-zona" x={-Math.max(ancho, 12 * px) / 2} y={-Math.max(alto, 12 * px) / 2} width={Math.max(ancho, 12 * px)} height={Math.max(alto, 12 * px)} />
                   <rect className="visor__castillo-pieza" x={-ancho / 2} y={-alto / 2} width={ancho} height={alto} vectorEffect="non-scaling-stroke" />
                 </g>
-                <text className="visor__rotulo" style={{ strokeWidth: 3 * px }} x={x} y={y - 9 * px} textAnchor="middle" fontSize={10 * px} transform={T.contragiro(x, y - 9 * px)}>
+                <text className="visor__rotulo" style={{ strokeWidth: 3 * px }} x={x} y={y - (9 + 12 * renglon) * px} textAnchor="middle" fontSize={10 * px} transform={T.contragiro(x, y - (9 + 12 * renglon) * px)}>
                   {c.tipo}
                   {ajuste ? ` · ${ajuste}` : ''}
                 </text>

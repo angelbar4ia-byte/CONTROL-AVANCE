@@ -3437,8 +3437,8 @@ export function EspacioDeTrazo({
                 version={plano.version}
                 trazoId={tramoElegidoDeLaRed.trazo_id}
                 largoM={Number(tramoElegidoDeLaRed.largo_m)}
-              pedido={pedidoDelMuroElegido}
-              eje={ejeDelMuroElegido}
+                pedido={pedidoDelMuroElegido}
+                eje={ejeDelMuroElegido}
                 datos={castillosDeLaRed.data}
                 castilloElegido={castilloElegido}
                 onElegir={setCastilloElegido}

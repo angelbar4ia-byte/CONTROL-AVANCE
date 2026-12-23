@@ -207,7 +207,7 @@ def _parecidos(
     return not resto
 
 
-def test_doscientas_plantas_con_trazos_imprecisos_no_truenan_no_se_encilman_ni_cambian_al_recalcular() -> (
+def test_doscientas_plantas_con_trazos_imprecisos_no_truenan_no_se_enciman_ni_cambian_al_recalcular() -> (
     None
 ):
     fallas: dict[str, list[int]] = {}

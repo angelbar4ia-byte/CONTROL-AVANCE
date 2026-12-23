@@ -137,10 +137,10 @@ export function loQuePideElMuro(pedido: PedidoDeMuro | undefined): string {
 }
 
 /** Los niveles (altura de piso a techo) donde están parados los castillos de un muro, de abajo hacia arriba. Un muro que cruza de un nivel a otro dice los dos. */
-export function nivelesDelMuro(castillos: readonly CastilloParaMostrar[]): string[] {
+export function nivelesDelMuro(castillos: readonly CastilloParaMostrar[]): { readonly numero: number; readonly etiqueta: string }[] {
   const por: Map<number, string> = new Map();
   for (const c of castillos) if (!c.suprimido && c.nivel_numero != null && c.nivel_etiqueta) por.set(c.nivel_numero, c.nivel_etiqueta);
-  return [...por.entries()].sort((a, b) => a[0] - b[0]).map(([, etiqueta]) => etiqueta);
+  return [...por.entries()].sort((a, b) => a[0] - b[0]).map(([numero, etiqueta]) => ({ numero, etiqueta }));
 }
 
 /** El eje de un muro en la planta: sus dos puntas (unidades de plano) y su largo en metros. */
@@ -189,6 +189,27 @@ export function etiquetasDeCastillos(
   return castillos
     .filter((c) => !c.suprimido && c.x != null && c.y != null)
     .map((c) => ({ tipo: 'longitud' as const, punto: [c.x as number, c.y as number] as const, texto: c.id === elegido ? `[${c.elemento_ref}]` : c.elemento_ref }));
+}
+
+/**
+ * En qué renglón va el rótulo de cada castillo: los de castillos cercanos se escalonan hacia arriba para no encimarse. ``cercania`` es el ancho de una letra en unidades de plano
+ * (``px`` × el ancho de un carácter) y ``alto`` lo que ocupa un renglón. Lo decide el orden de izquierda a derecha, así que no cambia al arrastrar otro castillo.
+ */
+export function renglonesDeRotulos(
+  rotulos: readonly { readonly id: string; readonly x: number; readonly y: number; readonly letras: number }[],
+  letra: number,
+  alto: number,
+): Map<string, number> {
+  const puestos: { x: number; y: number; ancho: number; renglon: number }[] = [];
+  const salida = new Map<string, number>();
+  for (const r of [...rotulos].sort((a, b) => a.x - b.x || a.y - b.y)) {
+    const ancho = r.letras * letra;
+    let renglon = 0;
+    while (puestos.some((p) => p.renglon === renglon && Math.abs(p.x - r.x) < (p.ancho + ancho) / 2 + letra && Math.abs(p.y - r.y) < alto)) renglon += 1;
+    puestos.push({ x: r.x, y: r.y, ancho, renglon });
+    salida.set(r.id, renglon);
+  }
+  return salida;
 }
 
 /** El castillo más cercano al clic dentro de `tolerancia` (unidades de plano); `null` si ninguno está tan cerca. Los quitados no se eligen en la planta. */
