@@ -83,13 +83,9 @@ async def apoyos_del_tramo(repo: RepositorioCastillosDeRed, red: RepositorioRedD
     dominio = red_de_dominio(await red.red(UUID(str(tramo["plano_id"])), int(tramo["version_plano"])))
     hoja = await planes_de_la_hoja(repo, UUID(str(tramo["plano_id"])), int(tramo["version_plano"]), dominio)
     memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, hoja.anchos.get(hoja.reglas.elemento_ref, Decimal("0.15")))
-    guardados = {str(f["id"]): f for f in await repo.del_tramo_y_sus_nodos(trazo_id)}
-    # Un cruce sin nodo cuelga de uno de los dos muros y apoya a los dos: se suman los castillos de los nodos en memoria que caen sobre este tramo.
-    for nodo_id, _ in memoria.sobre.get(str(trazo_id), ()):
-        for f in await repo.de_la_hoja(UUID(str(tramo["plano_id"])), int(tramo["version_plano"])):
-            if f.get("clave") == f"nodo:{nodo_id}":
-                guardados[str(f["id"])] = f
-    return apoyos_de_tramo(dominio, str(trazo_id), [guardado_de(f) for f in guardados.values()], escala, memoria)
+    # Una sola consulta: los castillos de la hoja; el dominio escoge los de los lugares de las puntas y los que caen sobre el muro.
+    guardados = await repo.de_la_hoja(UUID(str(tramo["plano_id"])), int(tramo["version_plano"]))
+    return apoyos_de_tramo(dominio, str(trazo_id), [guardado_de(f) for f in guardados], escala, memoria)
 
 
 @dataclass

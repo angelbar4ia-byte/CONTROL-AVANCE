@@ -41,6 +41,7 @@ __all__ = [
     "ErrorDeRedDeMuros",
     "Nodo",
     "RedDeMuros",
+    "Salida",
     "TipoDeNodo",
     "Tramo",
     "es_extremo",
@@ -102,7 +103,7 @@ def es_extremo(tramo: Tramo, nodo_id: str) -> str:
 
 
 @dataclass(frozen=True, slots=True)
-class _Salida:
+class Salida:
     """Un tramo visto desde un nodo: hacia dónde sale (ángulo en grados) y qué grosor trae."""
 
     tramo: Tramo
@@ -140,12 +141,12 @@ class RedDeMuros:
                 mejor = (d, n.id, n)
         return mejor[2] if mejor else None
 
-    def _salidas(self, nodo_id: str) -> list[_Salida]:
+    def _salidas(self, nodo_id: str) -> list[Salida]:
         centro = self.nodos[nodo_id]
-        salidas: list[_Salida] = []
+        salidas: list[Salida] = []
         for t in self.tramos_en(nodo_id):
             otro = self.nodos[t.nodo_fin if t.nodo_ini == nodo_id else t.nodo_ini]
-            salidas.append(_Salida(t, math.degrees(math.atan2(otro.y - centro.y, otro.x - centro.x))))
+            salidas.append(Salida(t, math.degrees(math.atan2(otro.y - centro.y, otro.x - centro.x))))
         return salidas
 
     def _lineas(self, nodo_id: str) -> list[list[Tramo]]:

@@ -40,6 +40,7 @@ from obractrl.domain.cuantificacion.red_de_muros import (
     ErrorDeRedDeMuros,
     Nodo,
     RedDeMuros,
+    Salida,
     TipoDeNodo,
     Tramo,
 )
@@ -303,26 +304,29 @@ def tramo_de_cargo(
 def apoyos_de_tramo(
     red: RedDeMuros, tramo_id: str, castillos: Iterable[CastilloGuardado], escala: float, memoria: RedEnMemoria | None = None
 ) -> list[tuple[Decimal, Decimal]]:
-    """Los castillos que apoyan la cadena CE2 de un tramo (`cadenas_del_muro.apoyos_de_castillos`): `(centro_m, ancho_m)` de los que cuelgan del tramo (a su distancia) y de
-    los de sus dos nodos (en 0 y en el largo del tramo), sin los quitados. Ordenados por posición."""
+    """Los castillos que apoyan la cadena CE2 de un tramo (`cadenas_del_muro.apoyos_de_castillos`): `(centro_m, ancho_m)` de los que cuelgan del tramo (a su distancia) y los de los
+    lugares de sus dos puntas (en 0 y en el largo del tramo) y de los que caen sobre él, sin los quitados. Un lugar es el de todos los puntos juntados en él: un castillo que cuelga de
+    otro nodo del mismo lugar, o de un cruce sin nodo, apoya igual. Ordenados por posición."""
     tramo = red.tramos.get(tramo_id)
     if tramo is None:
         return []
     largo = _largo(red, tramo, escala)
+    m = memoria if memoria is not None else red_en_memoria(red, escala)
+    castillos = list(castillos)
+    del_lugar = {g.id: g for g in m.guardados_virtuales(castillos)[0]}
+    partes = sorted((d, vid) for vid, (real, d) in m.partes.items() if real == tramo_id) or [(Decimal(0), tramo_id)]
+    ini, fin = m.red.tramos[partes[0][1]].nodo_ini, m.red.tramos[partes[-1][1]].nodo_fin
+    posicion = {ini: Decimal(0), fin: largo, **dict(m.sobre.get(tramo_id, ()))}
     apoyos: set[tuple[Decimal, Decimal]] = set()
     for c in castillos:
         if c.suprimido:
             continue
         if c.tramo_id == tramo_id and c.distancia_m is not None:
             apoyos.add((c.distancia_m, c.ancho_m))
-        elif c.nodo_id == tramo.nodo_ini:
-            apoyos.add((Decimal(0), c.ancho_m))
-        elif c.nodo_id == tramo.nodo_fin:
-            apoyos.add((largo, c.ancho_m))
-    m = memoria if memoria is not None else red_en_memoria(red, escala)
-    for nodo_id, d in m.sobre.get(tramo_id, ()):
-        # Lo de un nodo que cae sobre el muro, o de un cruce sin nodo (su castillo cuelga de uno de los dos muros y apoya a los dos).
-        apoyos.update((d, c.ancho_m) for c in castillos if not c.suprimido and (c.nodo_id == nodo_id or c.clave == f"nodo:{nodo_id}"))
+            continue
+        v = del_lugar.get(c.id)
+        if v is not None and v.nodo_id in posicion:
+            apoyos.add((posicion[v.nodo_id], c.ancho_m))
     return sorted(apoyos)
 
 
@@ -350,7 +354,7 @@ class RedEnMemoria:
 
     @property
     def partida(self) -> bool:
-        return bool(self.partes or self.fusion)
+        return bool(self.partes)
 
     def a_virtual(self, tramo_id: str | None, d: Decimal | None) -> tuple[str | None, Decimal | None]:
         if tramo_id is None or d is None:
@@ -372,10 +376,36 @@ class RedEnMemoria:
     def id_real(self, tramo_id: str) -> str:
         return self.partes[tramo_id][0] if tramo_id in self.partes else tramo_id
 
-    def guardado_virtual(self, g: CastilloGuardado) -> CastilloGuardado:
-        """Un castillo guardado visto sobre la red en memoria: el de un cruce sin nodo (`nodo:x:…`, sin tocar) vuelve a su nodo en memoria."""
-        if g.clave and g.clave.startswith("nodo:x:") and not g.movido:
-            return replace(g, nodo_id=g.clave[len("nodo:"):], tramo_id=None, distancia_m=None)
+    def guardados_virtuales(self, guardados: Iterable[CastilloGuardado]) -> tuple[list[CastilloGuardado], list[str]]:
+        """Lo guardado visto sobre la red en memoria, y los que sobran. El castillo de cualquiera de los puntos juntados es el de ese lugar (movido, quitado o con su tipo): si hay
+        más de uno, manda el que alguien tocó y, si no, el del nodo que queda; los demás que nadie tocó sobran."""
+        salida: list[CastilloGuardado] = []
+        sobran: list[str] = []
+
+        def tocado(g: CastilloGuardado) -> bool:
+            return g.movido or g.suprimido or g.tipo_a_mano
+
+        del_lugar: dict[str, list[CastilloGuardado]] = {}
+        for g in guardados:
+            punto = (g.clave or "")[len("nodo:"):] if (g.clave or "").startswith("nodo:") else None
+            lugar = self.fusion.get(punto, punto) if punto is not None else None
+            if lugar is not None and lugar in self.red.nodos:
+                del_lugar.setdefault(lugar, []).append(g)
+            else:
+                salida.append(self._donde_virtual(g))
+        for lugar, varios in del_lugar.items():
+            varios.sort(key=lambda g: (not tocado(g), g.clave != f"nodo:{lugar}", g.id))
+            for k, g in enumerate(varios):
+                v = self._donde_virtual(g)
+                if k == 0:
+                    v = replace(v, clave=f"nodo:{lugar}") if g.movido else replace(v, clave=f"nodo:{lugar}", nodo_id=lugar, tramo_id=None, distancia_m=None)
+                elif not tocado(g):
+                    sobran.append(g.id)
+                    continue
+                salida.append(v)
+        return salida, sobran
+
+    def _donde_virtual(self, g: CastilloGuardado) -> CastilloGuardado:
         if g.nodo_id in self.fusion:
             return replace(g, nodo_id=self.fusion[g.nodo_id])
         if g.tramo_id is not None and g.distancia_m is not None:
@@ -414,126 +444,159 @@ class RedEnMemoria:
         return nodo_id, None, None
 
 
-_ULTIMA: list[tuple[object, ...]] = []
-"""La última red en memoria construida, con lo que la determinó: quien pregunta el cargo de cada castillo de una misma hoja no la rehace (la red es inmutable)."""
+HOLGURA_DE_SEPARACION_M = Decimal("0.02")
+"""Lo que un espacio puede pasarse de la separación sin pedir otro castillo: lo que se desvía un trazo."""
+
+
+@dataclass(frozen=True)
+class RedPartida(RedDeMuros):
+    """La red en memoria. Cada parte conserva la dirección y el largo de su muro real, aunque el lugar donde se juntó quede a unos centímetros de su punta."""
+
+    angulos: Mapping[str, float] = field(default_factory=dict)
+    largos: Mapping[str, float] = field(default_factory=dict)
+
+    def _salidas(self, nodo_id: str) -> list[Salida]:
+        return [Salida(t, self.angulos[t.id] + (0.0 if t.nodo_ini == nodo_id else 180.0)) for t in self.tramos_en(nodo_id)]
+
+    def largo_m(self, tramo: Tramo, escala: float) -> float:
+        return self.largos[tramo.id]
+
+
+def _juntar_los_encimados(
+    puntos: Mapping[str, tuple[float, float]], anchos: Mapping[str, float], grado: Mapping[str, int], virtuales: set[str]
+) -> dict[str, str]:
+    """Cada punto, con el que queda de su grupo: los puntos cuyos castillos se encimarían (menos de media suma de sus anchos, en cadena) son un mismo lugar. Queda un nodo antes
+    que un cruce, el de más muros y el de menor (x, y): no depende del orden en que se trazó."""
+
+    def el_que_queda(ids: Iterable[str]) -> str:
+        return min(ids, key=lambda n: (n in virtuales, -grado.get(n, 0), round(puntos[n][0], 6), round(puntos[n][1], 6), n))
+
+    grupos: list[tuple[float, set[str]]] = []  # (ancho de su castillo, sus puntos)
+    por_juntar = [(anchos[n], {n}) for n in sorted(puntos, key=lambda n: (round(puntos[n][0], 6), round(puntos[n][1], 6), n))]
+    while por_juntar:
+        w, ids = por_juntar.pop()
+        for k, (wg, idg) in enumerate(grupos):
+            if any(math.dist(puntos[a], puntos[b]) < (w + wg) / 2 - 1e-6 for a in ids for b in idg):
+                del grupos[k]
+                por_juntar.append((max(w, wg), ids | idg))
+                break
+        else:
+            grupos.append((w, ids))
+    return {n: el_que_queda(ids) for _, ids in grupos for n in ids}
 
 
 def red_en_memoria(
     red: RedDeMuros, escala: float, planes: Mapping[str, PlanDeTramo] | None = None, anchos: Mapping[str, Decimal] | None = None, ancho_m: Decimal = Decimal("0.15")
 ) -> RedEnMemoria:
-    """Construye la red en memoria de una hoja (ver `RedEnMemoria`). `planes` y `anchos` dicen qué ancho tendría el castillo de cada nodo: dos nodos están pegados si sus castillos
-    se encimarían (a menos de la mitad de la suma de sus anchos). Con la misma red, escala, planes y anchos devuelve la ya construida."""
-    if _ULTIMA:
-        r0, e0, p0, a0, w0, memoria = _ULTIMA[0]
-        if r0 is red and e0 == escala and p0 is planes and a0 is anchos and w0 == ancho_m:
-            return memoria  # type: ignore[return-value]
-    memoria = _construir_red_en_memoria(red, escala, planes, anchos, ancho_m)
-    _ULTIMA[:] = [(red, escala, planes, anchos, ancho_m, memoria)]
-    return memoria
+    """La red de una hoja como si los muros que se tocan estuvieran partidos donde se tocan. En metros:
 
-
-def _construir_red_en_memoria(
-    red: RedDeMuros, escala: float, planes: Mapping[str, PlanDeTramo] | None, anchos: Mapping[str, Decimal] | None, ancho_m: Decimal
-) -> RedEnMemoria:
+    1. Los puntos: los nodos con muros y los cruces de dos muros que no comparten nodo. Un nodo que cae sobre un muro ajeno (medio grosor + 5 cm de su eje) está en su proyección sobre él.
+    2. El mismo lugar: dos puntos cuyos castillos se encimarían (menos de media suma de sus anchos). Queda uno por grupo: un nodo antes que un cruce, el de más muros, el de menor (x, y).
+    3. Cada muro se parte en los lugares que caen sobre él y no son los de sus puntas. Los largos y las direcciones son los de su eje."""
     if escala <= 0 or not red.tramos:
         return RedEnMemoria(red)
-
-    def ancho_del_nodo(nodo_id: str) -> Decimal:
-        pedidos = [
-            anchos[p.nodo_ref]
-            for t in red.tramos_en(nodo_id)
-            for p in [(planes or {}).get(t.id)]
-            if p is not None and p.pide and p.nodo_ref is not None and anchos is not None and p.nodo_ref in anchos
-        ]
-        return max(pedidos, default=ancho_m)
-
-    fusion: dict[str, str] = {}
-    cortes: dict[str, list[tuple[Decimal, str]]] = {}
-    nodos = dict(red.nodos)
-    tramos_ordenados = sorted(red.tramos.values(), key=lambda t: (t.orden, t.id))
-
-    def eje(t: Tramo) -> tuple[Nodo, Nodo, float, float, float]:
+    tramos = sorted(red.tramos.values(), key=lambda t: t.id)
+    ejes: dict[str, tuple[float, float, float, float, float]] = {}
+    for t in tramos:
         a, b = red.nodos[t.nodo_ini], red.nodos[t.nodo_fin]
-        dx, dy = b.x - a.x, b.y - a.y
-        return a, b, dx, dy, math.hypot(dx, dy)
+        dx, dy = (b.x - a.x) * escala, (b.y - a.y) * escala
+        largo = math.hypot(dx, dy)
+        ejes[t.id] = (a.x * escala, a.y * escala, dx / largo if largo else 1.0, dy / largo if largo else 0.0, largo)
 
-    # 1 · Un nodo que cae sobre un tramo ajeno.
-    for nodo_id in sorted(red.nodos):
-        n = red.nodos[nodo_id]
-        if not red.grado(nodo_id):
-            continue
-        mejor: tuple[float, int, str, Decimal, Decimal] | None = None
-        for t in tramos_ordenados:
-            if nodo_id in (t.nodo_ini, t.nodo_fin):
-                continue
-            a, _b, dx, dy, largo_plano = eje(t)
-            if largo_plano == 0:
-                continue
-            a_lo_largo = ((n.x - a.x) * dx + (n.y - a.y) * dy) / largo_plano * escala
-            de_lado = abs((n.x - a.x) * dy - (n.y - a.y) * dx) / largo_plano * escala
-            largo = largo_plano * escala
-            if not (0 < a_lo_largo < largo) or de_lado > float(t.grosor_m) / 2 + 0.05 + 1e-9:
-                continue
-            if mejor is None or (de_lado, t.orden, t.id) < mejor[:3]:
-                mejor = (de_lado, t.orden, t.id, _q(Decimal(str(a_lo_largo))), _q(Decimal(str(largo))))
-        if mejor is None:
-            continue
-        _, _, tramo_id, a_lo_largo_d, largo_d = mejor
-        t = red.tramos[tramo_id]
-        punta = t.nodo_ini if a_lo_largo_d <= largo_d - a_lo_largo_d else t.nodo_fin
-        distancia_a_la_punta = math.hypot(n.x - red.nodos[punta].x, n.y - red.nodos[punta].y) * escala
-        if distancia_a_la_punta < float((ancho_del_nodo(nodo_id) + ancho_del_nodo(punta)) / 2) - 1e-9:
-            fusion[nodo_id] = punta
-            continue
-        cortes.setdefault(tramo_id, []).append((a_lo_largo_d, nodo_id))
+    def ancho_de(tramo_id: str) -> float:
+        p = (planes or {}).get(tramo_id)
+        ref = p.nodo_ref if p is not None and p.pide else None
+        return float((anchos or {}).get(ref or "", ancho_m))
 
-    # 2 · Dos muros que se cruzan sin nodo: se parten los dos en el cruce.
+    def sobre_el_eje(tramo_id: str, x: float, y: float) -> tuple[float, float]:
+        """(a lo largo, de lado) de un punto respecto al eje de un muro, en metros."""
+        ax, ay, ux, uy, _ = ejes[tramo_id]
+        return (x - ax) * ux + (y - ay) * uy, abs((x - ax) * uy - (y - ay) * ux)
+
+    # 1 · Los puntos: dónde está cada uno, qué muros lo tocan y qué ancho tendría su castillo.
+    puntos: dict[str, tuple[float, float]] = {}
+    tocan: dict[str, set[str]] = {}
+    grado: dict[str, int] = {}
+    for t in tramos:
+        for n in (t.nodo_ini, t.nodo_fin):
+            tocan.setdefault(n, set()).add(t.id)
+            grado[n] = grado.get(n, 0) + 1
+    for n, propios in sorted(tocan.items()):
+        x, y = red.nodos[n].x * escala, red.nodos[n].y * escala
+        mejor: tuple[float, str, float] | None = None
+        for t in tramos:
+            if t.id in propios:
+                continue
+            s_, lado = sobre_el_eje(t.id, x, y)
+            if 0 < s_ < ejes[t.id][4] and lado <= float(t.grosor_m) / 2 + 0.05 + 1e-9:
+                tocan[n].add(t.id)
+                if mejor is None or (lado, t.id) < mejor[:2]:
+                    mejor = (lado, t.id, s_)
+        if mejor is not None:
+            ax, ay, ux, uy, _ = ejes[mejor[1]]
+            x, y = ax + ux * mejor[2], ay + uy * mejor[2]
+        puntos[n] = (x, y)
     virtuales: set[str] = set()
-    margen = 0.1
-    for i, t1 in enumerate(tramos_ordenados):
-        for t2 in tramos_ordenados[i + 1:]:
-            if {t1.nodo_ini, t1.nodo_fin} & {t2.nodo_ini, t2.nodo_fin} or t1.nodo_ini in fusion or t1.nodo_fin in fusion or t2.nodo_ini in fusion or t2.nodo_fin in fusion:
+    for i, t1 in enumerate(tramos):
+        ax, ay, ux, uy, l1 = ejes[t1.id]
+        for t2 in tramos[i + 1 :]:
+            if {t1.nodo_ini, t1.nodo_fin} & {t2.nodo_ini, t2.nodo_fin}:
                 continue
-            a1, _b1, dx1, dy1, l1 = eje(t1)
-            a2, _b2, dx2, dy2, l2 = eje(t2)
-            if l1 == 0 or l2 == 0:
+            bx, by, vx, vy, l2 = ejes[t2.id]
+            den = ux * vy - uy * vx
+            if abs(den) < 1e-9:
                 continue
-            den = dx1 * dy2 - dy1 * dx2
-            if abs(den) < 1e-12 * l1 * l2:
-                continue
-            u = ((a2.x - a1.x) * dy2 - (a2.y - a1.y) * dx2) / den
-            v = ((a2.x - a1.x) * dy1 - (a2.y - a1.y) * dx1) / den
-            along1, along2 = u * l1 * escala, v * l2 * escala
-            if not (margen < along1 < l1 * escala - margen and margen < along2 < l2 * escala - margen):
-                continue
-            nid = f"x:{t1.id}:{t2.id}"
-            nodos[nid] = Nodo(nid, a1.x + u * dx1, a1.y + u * dy1)
-            virtuales.add(nid)
-            cortes.setdefault(t1.id, []).append((_q(Decimal(str(along1))), nid))
-            cortes.setdefault(t2.id, []).append((_q(Decimal(str(along2))), nid))
-
-    if not cortes and not fusion:
-        return RedEnMemoria(red)
-    tramos: dict[str, Tramo] = {k: t for k, t in red.tramos.items() if k not in cortes}
+            u = ((bx - ax) * vy - (by - ay) * vx) / den
+            v = ((bx - ax) * uy - (by - ay) * ux) / den
+            if 0 < u < l1 and 0 < v < l2:
+                nid = f"x:{t1.id}:{t2.id}"
+                virtuales.add(nid)
+                puntos[nid] = (ax + ux * u, ay + uy * u)
+                tocan[nid] = {t1.id, t2.id}
+    # 2 · El mismo lugar.
+    lugar = _juntar_los_encimados(puntos, {n: max(ancho_de(t) for t in ts) for n, ts in tocan.items()}, grado, virtuales)
+    grupos = sorted(set(lugar.values()))
+    # 3 · Cada muro, partido en los lugares que caen sobre él.
+    nodos = {g: Nodo(g, puntos[g][0] / escala, puntos[g][1] / escala) for g in grupos}
+    muros_del_lugar: dict[str, set[str]] = {}
+    for p, ts in tocan.items():
+        muros_del_lugar.setdefault(lugar[p], set()).update(ts)
     partes: dict[str, tuple[str, Decimal]] = {}
     sobre: dict[str, list[tuple[str, Decimal]]] = {}
-    for tramo_id, lista in cortes.items():
-        t = red.tramos[tramo_id]
-        lista.sort()
-        sobre[tramo_id] = [(nodo, d) for d, nodo in lista]
-        extremos = [t.nodo_ini, *[nodo for _, nodo in lista], t.nodo_fin]
-        desdes = [Decimal(0), *[d for d, _ in lista]]
+    nuevos: dict[str, Tramo] = {}
+    angulos: dict[str, float] = {}
+    largos: dict[str, float] = {}
+    cortos: list[Tramo] = []
+    for t in tramos:
+        largo = ejes[t.id][4]
+        ini, fin = lugar[t.nodo_ini], lugar[t.nodo_fin]
+        cortes = sorted(
+            (min(max(sobre_el_eje(t.id, *puntos[g])[0], 0.0), largo), g) for g, ts in muros_del_lugar.items() if t.id in ts and g not in (ini, fin)
+        )
+        if ini == fin and not cortes:
+            cortos.append(t)
+            continue
+        extremos = [ini, *(g for _, g in cortes), fin]
+        desdes = [Decimal(0), *(_q(Decimal(str(s_))) for s_, _ in cortes)]
+        fines = [*(s_ for s_, _ in cortes), largo]
+        if cortes:
+            sobre[t.id] = [(g, _q(Decimal(str(s_)))) for s_, g in cortes]
         for k in range(len(extremos) - 1):
-            vid = tramo_id if k == 0 else f"{tramo_id}~{k}"
-            tramos[vid] = Tramo(vid, extremos[k], extremos[k + 1], t.grosor_m, t.orden)
-            partes[vid] = (tramo_id, desdes[k])
-    # Un nodo pegado a otro es el mismo nodo: sus tramos pasan al que se conserva.
-    for vid, t in list(tramos.items()):
-        if t.nodo_ini in fusion or t.nodo_fin in fusion:
-            tramos[vid] = replace(t, nodo_ini=fusion.get(t.nodo_ini, t.nodo_ini), nodo_fin=fusion.get(t.nodo_fin, t.nodo_fin))
-    for sobrante in fusion:
-        nodos.pop(sobrante, None)
-    return RedEnMemoria(RedDeMuros(nodos=nodos, tramos=tramos), partes, sobre, fusion, frozenset(virtuales))
+            vid = t.id if k == 0 else f"{t.id}~{k}"
+            nuevos[vid] = Tramo(vid, extremos[k], extremos[k + 1], t.grosor_m, t.orden)
+            largos[vid] = fines[k] - (fines[k - 1] if k else 0.0)
+            angulos[vid] = math.degrees(math.atan2(ejes[t.id][3], ejes[t.id][2]))
+            partes[vid] = (t.id, desdes[k])
+    # Un muro más corto que su castillo es un solo lugar: solo cuenta si no hay otro muro que lo lleve.
+    con_muro = {n for t in nuevos.values() for n in (t.nodo_ini, t.nodo_fin)}
+    for t in cortos:
+        g = lugar[t.nodo_ini]
+        if g not in con_muro:
+            nuevos[t.id] = Tramo(t.id, g, g, t.grosor_m, t.orden)
+            largos[t.id], angulos[t.id], partes[t.id] = ejes[t.id][4], 0.0, (t.id, Decimal(0))
+            con_muro.add(g)
+    fusion = {p: g for p, g in lugar.items() if p != g}
+    return RedEnMemoria(RedPartida(nodos=nodos, tramos=nuevos, angulos=angulos, largos=largos), partes, sobre, fusion, frozenset(virtuales))
 
 
 def reconciliar(
@@ -557,7 +620,7 @@ def reconciliar(
         return _reconciliar(red, reglas, guardados, escala=escala, ancho_m=ancho_m, vanos=vanos, planes=planes, anchos=anchos, rangos=rangos)
     de_la_hoja = PlanDeTramo.de_la_hoja(reglas)
     planes_v = {**(planes or {}), **{vid: (planes or {}).get(real, de_la_hoja) for vid, (real, _) in m.partes.items()}}
-    guardados_v = [m.guardado_virtual(g) for g in guardados]
+    guardados_v, sobran = m.guardados_virtuales(guardados)
     vanos_v = [replace(v, tramo_id=t or v.tramo_id, posicion_m=d if d is not None else v.posicion_m) for v in vanos for t, d in [m.a_virtual(v.tramo_id, v.posicion_m)]]
     r = _reconciliar(m.red, reglas, guardados_v, escala=escala, ancho_m=ancho_m, vanos=vanos_v, planes=planes_v, anchos=anchos, rangos=rangos)
 
@@ -566,8 +629,18 @@ def reconciliar(
         return replace(c, nodo_id=n, tramo_id=t, distancia_m=d)
 
     salida = Reconciliacion(
-        crear=[real(c) for c in r.crear], mover=[(i, real(c)) for i, c in r.mover], borrar=list(r.borrar), reclasificar=list(r.reclasificar), tipos=dict(r.tipos),
+        crear=[real(c) for c in r.crear], mover=[(i, real(c)) for i, c in r.mover], borrar=[*r.borrar, *sobran], reclasificar=list(r.reclasificar), tipos=dict(r.tipos),
     )
+    # El castillo de un cruce sin nodo cuelga de un muro a su distancia: si el cruce se corrió, lo sigue.
+    reales = {g.id: g for g in guardados}
+    for g_v in guardados_v:
+        lugar, g = (g_v.clave or "").removeprefix("nodo:"), reales[g_v.id]
+        ref = r.tipos.get(g_v.clave or "")
+        if lugar not in m.virtuales or ref is None or g.movido or g.suprimido:
+            continue
+        n_, t_, d_ = m.donde_real(lugar, None, None, ref, planes)
+        if (g.nodo_id, g.tramo_id, g.distancia_m) != (n_, t_, d_):
+            salida.mover.append((g.id, CastilloDeRegla(g.clave or "", ReglaDeCastillo.CRUCE, n_, t_, d_, elemento_ref=ref)))
     # Un castillo manual o movido sobre un tramo que se acortó no se sale de él: se mide sobre el tramo real.
     for g in guardados:
         if g.tramo_id is not None and g.tramo_id in red.tramos and g.distancia_m is not None and not g.suprimido and g.id not in salida.borrar:
@@ -652,21 +725,9 @@ def _reconciliar(
             clave = f"jamba:{v.id}:{lado}"
             deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.JAMBA, tramo_id=tramo.id, distancia_m=d, vano_id=v.id, lado=lado, elemento_ref=plan.jamba_ref)
 
-    def efectivo(clave: str, regla: CastilloDeRegla) -> tuple[bool, tuple[str | None, str | None, Decimal | None]]:
-        """(cuenta, dónde): lo guardado manda si se movió; si se quitó, no cuenta; si no hay nada guardado o está sin tocar, manda la regla."""
-        g = por_clave.get(clave)
-        if g is None or (not g.movido and not g.suprimido):
-            return True, _donde(regla)
-        if g.suprimido:
-            return False, _donde(regla)
-        return True, _donde_guardado(g)
-
-    # 3 · Separación máxima, sobre el muro recto completo (la corrida): ver `_separados`.
-    anclas: list[tuple[str | None, str | None, Decimal | None, Decimal]] = []
-    for clave, r_ in deseados.items():
-        cuenta, (n_id, t_id, dist_a) = efectivo(clave, r_)
-        if cuenta:
-            anclas.append((n_id, t_id, dist_a, anchos.get(r_.elemento_ref or reglas.elemento_ref, ancho_m)))
+    # 3 · Separación máxima, sobre el muro recto completo (la corrida): ver `_separados`. Las anclas son los lugares de la regla, aunque su castillo se haya quitado o movido: tocar uno a
+    # mano no mueve ni agrega otros.
+    anclas = [(r_.nodo_id, r_.tramo_id, r_.distancia_m, anchos.get(r_.elemento_ref or reglas.elemento_ref, ancho_m)) for r_ in deseados.values()]
     lugares = _separados(red, plan_de, escala, anclas, huecos, anchos)
     sep_guardados = [g for g in guardados if g.origen == ORIGEN_REGLA and (g.clave or "").startswith("sep:")]
     asignado = _emparejar(red, escala, sep_guardados, lugares)
@@ -676,7 +737,7 @@ def _reconciliar(
     # Lo que no se emparejó y se encimaría con algo puesto a mano o movido, la regla no lo pone.
     tocados = [
         g for g in guardados
-        if not g.suprimido and g.id not in emparejados and (g.origen == ORIGEN_MANUAL or g.movido or g.tipo_a_mano) and not (g.clave or "").startswith(("nodo:", "jamba:"))
+        if not g.suprimido and g.id not in emparejados and (g.origen == ORIGEN_MANUAL or g.movido or (g.tipo_a_mano and not (g.clave or "").startswith(("nodo:", "jamba:"))))
     ]
     puntos_tocados = [(_punto(red, g.nodo_id, g.tramo_id, g.distancia_m, escala), g.ancho_m) for g in tocados]
     for i, lugar in enumerate(lugares):
@@ -867,9 +928,9 @@ def _separados(
         candidatos: list[Decimal] = []
         for (a, _), (b, _) in pairwise(puestos):
             hueco = b - a
-            if hueco <= sep + _EPS:
+            if hueco <= sep + HOLGURA_DE_SEPARACION_M:
                 continue
-            faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
+            faltan = int((hueco / (sep + HOLGURA_DE_SEPARACION_M)).to_integral_value(ROUND_CEILING)) - 1
             candidatos.extend(_q(a + hueco * j / (faltan + 1)) for j in range(1, faltan + 1))
         for p in sorted(candidatos):
             candidato: Decimal = p
@@ -929,7 +990,7 @@ def separaciones_excedidas(
         return [
             (tuple(dict.fromkeys(m.id_real(t) for t in tramos_)), distancia, pide)
             for tramos_, distancia, pide in separaciones_excedidas(
-                m.red, planes, escala, [m.guardado_virtual(g) for g in castillos],
+                m.red, planes, escala, m.guardados_virtuales(castillos)[0],
                 [replace(v, tramo_id=t or v.tramo_id, posicion_m=d if d is not None else v.posicion_m) for v in vanos for t, d in [m.a_virtual(v.tramo_id, v.posicion_m)]],
                 anchos=anchos, memoria=RedEnMemoria(m.red),
             )
@@ -958,7 +1019,7 @@ def separaciones_excedidas(
         puntos = sorted(set(puntos))
         for a, b in pairwise(puntos):
             libre = b - a - sum((max(Decimal(0), min(b, vb) - max(a, va)) for va, vb in vacios), Decimal(0))
-            if libre > sep + _EPS:
+            if libre > sep + HOLGURA_DE_SEPARACION_M:
                 avisos.append((tuple(seg.tramo.id for seg in c.segmentos), _q(libre), sep))
     return avisos
 
