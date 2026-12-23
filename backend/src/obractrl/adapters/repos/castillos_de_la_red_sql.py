@@ -205,7 +205,7 @@ class RepositorioCastillosDeRedSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select c.id as castillo_id, c.cargo_tramo_id as trazo_id, c.elemento_ref as ref, ep.id as elemento_id, ep.clave,
+                    select c.id as castillo_id, c.cargo_tramo_id as trazo_id, c.elemento_ref as ref, c.tipo_a_mano, ep.id as elemento_id, ep.clave,
                            t.muro_ubicacion as ubicacion, t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
                            app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
                       from muro_castillo c

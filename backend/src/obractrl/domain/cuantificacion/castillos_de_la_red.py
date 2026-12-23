@@ -60,8 +60,10 @@ __all__ = [
     "partir_logicos",
     "plan_del_tramo",
     "punto_de_corte",
+    "punto_del_castillo",
     "reconciliar",
     "repartir_al_partir",
+    "separaciones_excedidas",
     "tramo_de_cargo",
 ]
 
@@ -500,11 +502,11 @@ class _Corrida:
                 return s.posicion(d)
         return None
 
-    def lugar(self, p: Decimal) -> tuple[str | None, str | None, Decimal]:
+    def lugar(self, p: Decimal) -> tuple[str | None, str | None, Decimal | None]:
         """Dónde cuelga un castillo a la posición `p`: del nodo de paso si cae en él, y si no del tramo."""
         for nodo_id, q in self.nodos.items():
             if abs(q - p) <= _EPS:
-                return nodo_id, None, Decimal(0)
+                return nodo_id, None, None
         for s in self.segmentos:
             if s.desde - _EPS <= p <= s.desde + s.largo + _EPS:
                 return None, s.tramo.id, _q(p - s.desde if s.adelante else s.largo - (p - s.desde))
@@ -634,6 +636,51 @@ def _punto(red: RedDeMuros, nodo_id: str | None, tramo_id: str | None, d: Decima
     largo = red.largo_m(t, escala)
     f = float(d) / largo if largo > 0 else 0.0
     return ((a.x + (b.x - a.x) * f) * escala, (a.y + (b.y - a.y) * f) * escala)
+
+
+def punto_del_castillo(red: RedDeMuros, nodo_id: str | None, tramo_id: str | None, distancia_m: Decimal | None, escala: float) -> tuple[float, float] | None:
+    """El punto del plano, en metros, donde está (o estaría) un castillo."""
+    return _punto(red, nodo_id, tramo_id, distancia_m, escala)
+
+
+def separaciones_excedidas(
+    red: RedDeMuros,
+    planes: Mapping[str, PlanDeTramo],
+    escala: float,
+    castillos: Sequence[CastilloGuardado],
+    vanos: Sequence[VanoParaJamba],
+) -> list[tuple[tuple[str, ...], Decimal, Decimal]]:
+    """Donde hay más distancia entre dos castillos que la que pide el artefacto, medida sobre el muro recto completo y descontando los vanos que queden en medio:
+    `(tramos del muro recto, distancia, separación que se pide)`. Solo avisa: nunca bloquea. Entre dos castillos o entre un castillo y la punta del muro."""
+    de_la_hoja = PlanDeTramo.de_la_hoja(ReglasDeCastillos())
+
+    def plan_de(t: str) -> PlanDeTramo:
+        return planes.get(t, de_la_hoja)
+
+    avisos: list[tuple[tuple[str, ...], Decimal, Decimal]] = []
+    for c in _corridas(red, plan_de, escala):
+        sep = c.plan.inter_sep_m
+        if sep is None or not c.plan.con_artefacto:
+            continue
+        puntos: list[Decimal] = [Decimal(0), c.largo]
+        for g in castillos:
+            if g.suprimido:
+                continue
+            p = c.posicion(g.nodo_id, g.tramo_id, g.distancia_m)
+            if p is not None:
+                puntos.append(p)
+        vacios: list[tuple[Decimal, Decimal]] = []
+        for s in c.segmentos:
+            for v in vanos:
+                if v.tramo_id == s.tramo.id:
+                    x, y = s.posicion(v.posicion_m - v.ancho_m / 2), s.posicion(v.posicion_m + v.ancho_m / 2)
+                    vacios.append((min(x, y), max(x, y)))
+        puntos = sorted(set(puntos))
+        for a, b in pairwise(puntos):
+            libre = b - a - sum((max(Decimal(0), min(b, vb) - max(a, va)) for va, vb in vacios), Decimal(0))
+            if libre > sep + _EPS:
+                avisos.append((tuple(seg.tramo.id for seg in c.segmentos), _q(libre), sep))
+    return avisos
 
 
 def _emparejar(red: RedDeMuros, escala: float, guardados: Sequence[CastilloGuardado], lugares: Sequence[_Lugar]) -> dict[int, CastilloGuardado]:

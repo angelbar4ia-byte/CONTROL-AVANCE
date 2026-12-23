@@ -250,6 +250,7 @@ class ColocarElementosDeMuro(GestionarVanos):
             "nivel_inferido": bool(contexto.get("nivel_inferido")), "etapa_inferida": bool(contexto.get("etapa_inferida")),
             "descuento_castillos_m2": await self._descuento_de_castillos(trazo_id),
             "elementos": elementos,
+            "castillos_de_la_red": await self._castillos_de_la_red(trazo_id),
             "avisos": list(dict.fromkeys(avisos_generales)),
         }
 
@@ -530,7 +531,13 @@ class ColocarElementosDeMuro(GestionarVanos):
             n += 1
         return claves
 
+    async def _castillos_de_la_red(self, trazo_id: UUID) -> list[dict[str, Any]] | None:
+        """Los castillos que el muro lleva en la planta si es un tramo de la red; `None` si no lo es."""
+        return await self._red.castillos_que_carga(trazo_id) if self._red is not None else None
+
     async def colocar(self, trazo_id: UUID, *, rol: Rol, autor_id: UUID, detectada_en: datetime) -> dict[str, Any]:
+        if await self._castillos_de_la_red(trazo_id) is not None:
+            raise ErrorDeCuantificacion("Este muro está en la red: sus castillos ya están en la planta (los del artefacto y los que pusiste a mano). Muévelos o cámbialos ahí.")
         _, _, colocacion, _ = await self._plan(trazo_id)
         a_colocar = [i for i in colocacion.instancias if i.se_coloca]
         if not a_colocar:

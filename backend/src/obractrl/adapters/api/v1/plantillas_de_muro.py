@@ -728,6 +728,11 @@ class ElementoColocadoRespuesta(BaseModel):
     conceptos: list[ConceptoColocadoRespuesta]
 
 
+class CastilloDeLaRedEnElMuroRespuesta(BaseModel):
+    ref: str = Field(description="El tipo de castillo (clave del elemento).")
+    piezas: int
+
+
 class ColocacionDelMuroRespuesta(BaseModel):
     trazo_id: UUID
     plantilla_id: UUID
@@ -750,6 +755,9 @@ class ColocacionDelMuroRespuesta(BaseModel):
         default=Decimal(0), description="m² por cara que restan los castillos ESTIMADOS de la plantilla confinada: ya están descontados de lo que mide el muro (0154)."
     )
     elementos: list[ElementoColocadoRespuesta]
+    castillos_de_la_red: list[CastilloDeLaRedEnElMuroRespuesta] | None = Field(
+        default=None, description="Si el muro es un tramo de la red, los castillos que lleva en la planta, por tipo: ya están ahí (no se colocan ni se estiman). `null` si no es de la red."
+    )
     avisos: list[str]
 
 

@@ -44409,6 +44409,18 @@
             },
             "type": "array",
             "title": "Avisos"
+          },
+          "mensaje": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mensaje",
+            "description": "Lo que pasó, en palabras de obra (por ejemplo al volver al artefacto)."
           }
         },
         "type": "object",
@@ -46062,6 +46074,25 @@
         "type": "object",
         "title": "CastilloColocarPeticion"
       },
+      "CastilloDeLaRedEnElMuroRespuesta": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "El tipo de castillo (clave del elemento)."
+          },
+          "piezas": {
+            "type": "integer",
+            "title": "Piezas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "piezas"
+        ],
+        "title": "CastilloDeLaRedEnElMuroRespuesta"
+      },
       "CastilloMoverPeticion": {
         "properties": {
           "nodo_id": {
@@ -46295,6 +46326,14 @@
             },
             "type": "array",
             "title": "Avisos"
+          },
+          "separaciones": {
+            "items": {
+              "$ref": "#/components/schemas/SeparacionExcedidaRespuesta"
+            },
+            "type": "array",
+            "title": "Separaciones",
+            "description": "Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto."
           }
         },
         "type": "object",
@@ -47984,6 +48023,21 @@
             },
             "type": "array",
             "title": "Elementos"
+          },
+          "castillos_de_la_red": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CastilloDeLaRedEnElMuroRespuesta"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Castillos De La Red",
+            "description": "Si el muro es un tramo de la red, los castillos que lleva en la planta, por tipo: ya están ahí (no se colocan ni se estiman). `null` si no es de la red."
           },
           "avisos": {
             "items": {
@@ -93698,6 +93752,43 @@
           "cadenas"
         ],
         "title": "SemillaCargada"
+      },
+      "SeparacionExcedidaRespuesta": {
+        "properties": {
+          "tramo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Tramo Ids",
+            "description": "Los tramos del muro recto donde pasa."
+          },
+          "distancia_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Distancia M",
+            "description": "Lo que hay entre dos castillos, sin los vanos que queden en medio."
+          },
+          "pide_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pide M",
+            "description": "La separación que pide el artefacto."
+          },
+          "aviso": {
+            "type": "string",
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramo_ids",
+          "distancia_m",
+          "pide_m",
+          "aviso"
+        ],
+        "title": "SeparacionExcedidaRespuesta"
       },
       "SolicitarCambioDeObraPeticion": {
         "properties": {

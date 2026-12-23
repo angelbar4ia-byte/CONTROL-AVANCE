@@ -291,6 +291,17 @@ class GestionarRedDeMuros:
         dominio = red_de_dominio(await self._red.red(plano_id, version))
         return await rehacer_castillos(self._castillos, plano_id, version, dominio, _escala(plano))
 
+    async def castillos_que_carga(self, trazo_id: UUID) -> list[dict[str, Any]] | None:
+        """Los castillos de la planta que carga este muro, por tipo: `[{ref, piezas}]`. `None` si el trazo no es un tramo de la red (sus castillos no están en la planta)."""
+        tramo = await self._red.tramo(trazo_id)
+        if tramo is None or self._castillos is None:
+            return None
+        cuenta: dict[str, int] = {}
+        for c in await self._castillos.de_la_hoja(UUID(str(tramo["plano_id"])), int(tramo["version_plano"])):
+            if not c["suprimido"] and c.get("cargo_tramo_id") and str(c["cargo_tramo_id"]) == str(trazo_id):
+                cuenta[str(c["elemento_ref"])] = cuenta.get(str(c["elemento_ref"]), 0) + 1
+        return [{"ref": k, "piezas": v} for k, v in sorted(cuenta.items())]
+
     async def tramo(self, trazo_id: UUID) -> dict[str, Any] | None:
         """`{trazo_id, plano_id, version_plano, nodo_ini_id, nodo_fin_id}` si el trazo es un tramo de la red."""
         return await self._red.tramo(trazo_id)

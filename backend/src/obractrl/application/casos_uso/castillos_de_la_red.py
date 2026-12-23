@@ -14,6 +14,7 @@ resta `app.cantidad_conversion` (el ancho de los castillos cargados al tramo); l
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -46,7 +47,10 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
     ORIGEN_REGLA,
     ErrorDeCastillo,
     ReglasDeCastillos,
+    VanoParaJamba,
     apoyos_de_tramo,
+    punto_del_castillo,
+    separaciones_excedidas,
     tramo_de_cargo,
 )
 from obractrl.domain.cuantificacion.red_de_muros import RedDeMuros
@@ -85,6 +89,7 @@ class ResultadoDeCastillos:
     recalculos: tuple[ResultadoDeRecalculo, ...] = ()
     castillo_id: UUID | None = None
     avisos: list[str] = field(default_factory=list)
+    mensaje: str | None = None
 
 
 class GestionarCastillosDeLaRed:
@@ -139,7 +144,16 @@ class GestionarCastillosDeLaRed:
                 k = min(max(float(f["distancia_m"]) / largo, 0.0), 1.0) if largo > 0 else 0.0
                 x, y = a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k
             filas.append({**f, "x": x, "y": y, "fuente": fuente})
+        vanos = [
+            VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")))
+            for v in await self._castillos.vanos_de_los_tramos(plano_id, version_plano)
+        ]
+        separaciones = [
+            {"tramo_ids": [UUID(t) for t in tramos_], "distancia_m": distancia, "pide_m": pide, "aviso": f"Hay {distancia:.2f} m entre dos castillos y el artefacto pide {pide:.2f}."}
+            for tramos_, distancia, pide in separaciones_excedidas(dominio, hoja.planes, escala, [guardado_de(f) for f in await self._castillos.de_la_hoja(plano_id, version_plano)], vanos)
+        ]
         return {
+            "separaciones": separaciones,
             "plano_id": plano_id, "version_plano": version_plano, "reglas": reglas, "elemento": ({"clave": elemento["clave"], "nombre": elemento["nombre"], "ancho_m": ancho_del_elemento(elemento)} if elemento else None),
             "castillos": filas, "avisos": avisos,
         }
@@ -200,9 +214,9 @@ class GestionarCastillosDeLaRed:
         hoja = await planes_de_la_hoja(self._castillos, plano_id, version_plano, dominio)
         if tramo_id is not None:
             plan = hoja.planes.get(str(tramo_id))
-            return plan.nodo_ref if plan is not None and plan.con_artefacto and plan.pide else None
+            return (plan.inter_ref or plan.nodo_ref) if plan is not None and plan.con_artefacto and plan.pide else None
         cargo = tramo_de_cargo(dominio, nodo_id=str(nodo_id))
-        candidatos = ([dominio.tramos[cargo]] if cargo in dominio.tramos else []) + [t for t in dominio.tramos_en(str(nodo_id)) if t.id != cargo]
+        candidatos = ([dominio.tramos[cargo]] if cargo is not None and cargo in dominio.tramos else []) + [t for t in dominio.tramos_en(str(nodo_id)) if t.id != cargo]
         return next((hoja.planes[t.id].nodo_ref for t in candidatos if hoja.planes[t.id].con_artefacto and hoja.planes[t.id].pide and hoja.planes[t.id].nodo_ref), None)
 
     async def _exigir_fuera_de_los_vanos(self, tramo_id: UUID, distancia_m: Decimal, ancho_m: Decimal, *, que: str) -> None:
@@ -214,6 +228,21 @@ class GestionarCastillosDeLaRed:
             centro = Decimal(str(v["posicion_m"]))
             if distancia_m - ancho_m / 2 < centro + mitad - Decimal("0.0005") and distancia_m + ancho_m / 2 > centro - mitad + Decimal("0.0005"):
                 raise ErrorDeCastillo(f"{que} cae sobre el vano {v['clave']} (de {centro - mitad:.2f} a {centro + mitad:.2f} m del nodo inicial): córrelo o mueve el vano.")
+
+    async def _exigir_lugar_libre(
+        self, plano_id: UUID, version_plano: int, dominio: RedDeMuros, escala: float, *, nodo_id: UUID | None, tramo_id: UUID | None, distancia_m: Decimal | None, ancho_m: Decimal,
+        excluir: UUID | None = None,
+    ) -> None:
+        """Un castillo por lugar: no se coloca ni se mueve uno encima de otro que se ve (el quitado no cuenta)."""
+        aqui = punto_del_castillo(dominio, str(nodo_id) if nodo_id else None, str(tramo_id) if tramo_id else None, distancia_m, escala)
+        if aqui is None:
+            return
+        for f in await self._castillos.de_la_hoja(plano_id, version_plano):
+            if f["suprimido"] or (excluir is not None and str(f["id"]) == str(excluir)):
+                continue
+            otro = punto_del_castillo(dominio, str(f["nodo_id"]) if f["nodo_id"] else None, str(f["tramo_id"]) if f["tramo_id"] else None, Decimal(str(f["distancia_m"])) if f["distancia_m"] is not None else None, escala)
+            if otro is not None and math.hypot(aqui[0] - otro[0], aqui[1] - otro[1]) < float((ancho_m + Decimal(str(f["ancho_m"]))) / 2 - Decimal("0.0005")):
+                raise ErrorDeCastillo(f"Ahí ya hay un castillo {f['elemento_ref']}: cámbiale el tipo o muévelo.")
 
     async def colocar(
         self, plano_id: UUID, version_plano: int, *, nodo_id: UUID | None, tramo_id: UUID | None, distancia_m: Decimal | None, elemento_ref: str | None,
@@ -245,6 +274,8 @@ class GestionarCastillosDeLaRed:
             await self._exigir_fuera_de_los_vanos(tramo_id, distancia_m, ancho, que="El castillo" if not partir else "El corte")
             propios = [t for t in tramos if str(t["trazo_id"]) == str(tramo_id)]
         self._exigir_que_toca(propios, rol, usuario_id)
+        if not partir:
+            await self._exigir_lugar_libre(plano_id, version_plano, dominio, self._escala(plano), nodo_id=nodo_id, tramo_id=tramo_id, distancia_m=distancia_m, ancho_m=ancho)
         if partir:
             if tramo_id is None or distancia_m is None:
                 raise ErrorDeCastillo("Solo se parte un tramo: indica el tramo y la distancia.")
@@ -309,6 +340,11 @@ class GestionarCastillosDeLaRed:
             ancho = nuevo[1] if nuevo is not None else Decimal(str(c.get("ancho_m") or "0.15"))
             await self._exigir_fuera_de_los_vanos(tramo_id, distancia_m, ancho, que="El castillo")
         await self._exigir_sus_tramos(c, dominio, tramos, rol, usuario_id)
+        if hay_lugar:
+            await self._exigir_lugar_libre(
+                plano_id, version, dominio, self._escala(plano), nodo_id=nodo_id, tramo_id=tramo_id, distancia_m=distancia_m,
+                ancho_m=nuevo[1] if nuevo is not None else Decimal(str(c.get("ancho_m") or "0.15")), excluir=castillo_id,
+            )
         async with self._uow:
             if hay_lugar:
                 await self._castillos.poner_donde(
@@ -373,5 +409,13 @@ class GestionarCastillosDeLaRed:
                     await self._castillos.fijar_estado(UUID(str(c["id"])), suprimido=False, movido=False, tipo_a_mano=False)
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))
             r = await self._terminar(plano_id, version, plano, cambiados, rol=rol, usuario_id=usuario_id, detectada_en=detectada_en)
+            propios = [
+                c for c in await self._castillos.de_la_hoja(plano_id, version)
+                if not c["suprimido"]
+                and tramo_de_cargo(dominio, nodo_id=str(c["nodo_id"]) if c["nodo_id"] else None, tramo_id=str(c["tramo_id"]) if c["tramo_id"] else None) == str(trazo_id)
+            ]
+            del_artefacto = sum(1 for c in propios if c["origen"] == ORIGEN_REGLA)
+            a_mano = len(propios) - del_artefacto
+            r.mensaje = f"Volvieron los {del_artefacto} del artefacto." + (f" Queda {a_mano} puesto a mano." if a_mano == 1 else f" Quedan {a_mano} puestos a mano." if a_mano else "")
             await self._uow.commit()
         return r

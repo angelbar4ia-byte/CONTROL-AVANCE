@@ -105,6 +105,13 @@ class ElementoDeCastilloRespuesta(BaseModel):
     ancho_m: Decimal
 
 
+class SeparacionExcedidaRespuesta(BaseModel):
+    tramo_ids: list[UUID] = Field(description="Los tramos del muro recto donde pasa.")
+    distancia_m: Decimal = Field(description="Lo que hay entre dos castillos, sin los vanos que queden en medio.")
+    pide_m: Decimal = Field(description="La separación que pide el artefacto.")
+    aviso: str
+
+
 class CastillosDeLaHojaRespuesta(BaseModel):
     plano_id: UUID
     version_plano: int
@@ -112,6 +119,7 @@ class CastillosDeLaHojaRespuesta(BaseModel):
     elemento: ElementoDeCastilloRespuesta | None = None
     castillos: list[CastilloRespuesta]
     avisos: list[str] = Field(default_factory=list)
+    separaciones: list[SeparacionExcedidaRespuesta] = Field(default_factory=list, description="Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto.")
 
 
 class CambioDeCastillosRespuesta(BaseModel):
@@ -119,11 +127,13 @@ class CambioDeCastillosRespuesta(BaseModel):
     tramos: list[UUID] = Field(description="Los tramos cuyo largo medido cambió.")
     recalculos: list[ResultadoRecalculoRespuesta]
     avisos: list[str] = Field(default_factory=list)
+    mensaje: str | None = Field(default=None, description="Lo que pasó, en palabras de obra (por ejemplo al volver al artefacto).")
 
 
 def _cambio(r: Any) -> CambioDeCastillosRespuesta:
     return CambioDeCastillosRespuesta(
-        castillo_id=r.castillo_id, tramos=r.tramos, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos], avisos=r.avisos
+        castillo_id=r.castillo_id, tramos=r.tramos, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos], avisos=r.avisos,
+        mensaje=getattr(r, "mensaje", None),
     )
 
 
@@ -145,6 +155,7 @@ async def ver_castillos(plano_id: UUID, caso_uso: GestionarCastillosDeLaRedDep, 
         elemento=ElementoDeCastilloRespuesta(**d["elemento"]) if d["elemento"] else None,
         castillos=[CastilloRespuesta(**c) for c in d["castillos"]],
         avisos=d["avisos"],
+        separaciones=[SeparacionExcedidaRespuesta(**x) for x in d["separaciones"]],
     )
 
 
