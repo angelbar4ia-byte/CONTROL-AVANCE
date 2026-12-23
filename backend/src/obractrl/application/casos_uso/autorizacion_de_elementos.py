@@ -114,13 +114,14 @@ class AutorizarElementos:
         if vigente is None:
             raise ElementoParametricoNoEncontrado("El elemento de esta propuesta ya no existe.")
         cambio = dict(dict(r["detalle"]).get("cambio") or {})
-        # Si el cambio ya no es válido (otro elemento quedó igual, la clave se ocupó), falla aquí y la propuesta sigue pendiente.
-        await self._elementos_uc.actualizar(
-            vigente, clave=cambio.get("clave"), nombre=cambio.get("nombre"), parametros=cambio.get("parametros"),
-            autor_id=usuario_id, categoria=cambio.get("categoria"), subcategoria=cambio.get("subcategoria"),
-            materiales=cambio.get("materiales"),
-        )
+        # Todo en una sola transacción: el cambio del elemento y su versión se ven juntos o no se ve ninguno. Si el cambio ya no es válido (otro elemento quedó igual, la clave se
+        # ocupó), falla aquí y la propuesta sigue pendiente.
         async with self._uow:
+            await self._elementos_uc.actualizar(
+                vigente, clave=cambio.get("clave"), nombre=cambio.get("nombre"), parametros=cambio.get("parametros"),
+                autor_id=usuario_id, categoria=cambio.get("categoria"), subcategoria=cambio.get("subcategoria"),
+                materiales=cambio.get("materiales"), confirmar=False,
+            )
             numero = siguiente_version(await self._versiones.autorizadas(r["raiz_id"], None))
             await self._versiones.decidir(revision_id, estado="autorizada", version=numero, decidio_id=usuario_id, decidio_rol=rol)
             await self._uow.commit()

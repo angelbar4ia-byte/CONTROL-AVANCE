@@ -205,11 +205,13 @@ class GestionarElementosParametricos:
         materiales: dict[str, Any] | None = None,
         rol: str | None = None,
         validar_solamente: bool = False,
+        confirmar: bool = True,
     ) -> UUID:
         """Cambia un elemento. `materiales`, si viene, **reemplaza** los que tenía (`{}` los quita); sin él se conservan. Devuelve el id de la versión vigente (otro, si hubo que crear una versión nueva).
 
         Con `rol` (Control de obra) el cambio de un elemento autorizado queda guardado como su versión siguiente. Con
-        `validar_solamente` comprueba todo lo que comprobaría al guardar y no escribe nada (así se valida una propuesta)."""
+        `validar_solamente` comprueba todo lo que comprobaría al guardar y no escribe nada (así se valida una propuesta). Con `confirmar=False` no cierra la transacción: quien llama
+        la cierra junto con lo suyo (autorizar una propuesta guarda el cambio y su versión de una sola vez)."""
         actual = await self._elementos.obtener(elemento_id)
         if actual is None:
             raise ElementoParametricoNoEncontrado(f"El elemento {elemento_id} no existe o está fuera de tu alcance.")
@@ -266,7 +268,8 @@ class GestionarElementosParametricos:
                 await self._versionar_conceptos(nueva, actual, nuevos, nuevos_materiales)
                 if con_version:
                     await self._registrar_version(nueva, resumen, autor_id, str(rol))  # type: ignore[arg-type]
-                await self._uow.commit()
+                if confirmar:
+                    await self._uow.commit()
             return nueva
         async with self._uow:
             await self._elementos.actualizar(
@@ -278,7 +281,8 @@ class GestionarElementosParametricos:
             await self._versionar_conceptos(elemento_id, actual, nuevos, nuevos_materiales)
             if con_version:
                 await self._registrar_version(elemento_id, resumen, autor_id, str(rol))  # type: ignore[arg-type]
-            await self._uow.commit()
+            if confirmar:
+                await self._uow.commit()
         return elemento_id
 
     async def _versionar_conceptos(
