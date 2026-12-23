@@ -26,6 +26,8 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
+from obractrl.domain.cuantificacion.unidades import unidad_normalizada
+
 __all__ = [
     "Aporte",
     "AvisoDeToma",
@@ -239,10 +241,10 @@ def cantidad_de_la_actividad(
 
 
 def misma_unidad(a: str | None, b: str | None) -> bool:
-    """Dos unidades de un aporte son la misma: iguales, o el par «m» y «ml» (D-661), que en obra son lo mismo. Solo ese par: ninguna otra equivalencia."""
-    if a == b:
-        return True
-    return {(a or "").strip().lower(), (b or "").strip().lower()} == {"m", "ml"}
+    """Dos unidades de un aporte son la misma: iguales una vez normalizadas («m²» = «m2», «M2.» = «m2») o el par «m» y «ml» (D-661), que en obra son lo mismo.
+    Solo eso: pieza y metro, o m² y m, siguen sin sumarse."""
+    na, nb = unidad_normalizada(a), unidad_normalizada(b)
+    return na == nb or {na, nb} == {"m", "ml"}
 
 
 def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unidad: str) -> None:

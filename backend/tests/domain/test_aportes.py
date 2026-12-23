@@ -202,3 +202,20 @@ def test_solo_m_y_ml_son_equivalentes() -> None:
     r = repartir_aportes([_ap(FuenteDeAporte.ZONA, k, "6", partida=p, unidad="m²"), _ap(FuenteDeAporte.ELEMENTO, k, "10", partida=p, unidad="m")], set())
     assert r.enrutadas[p][k] == (D(10), "m")
     assert len(r.sustituidos) == 1
+
+
+def test_m2_y_m_cuadrado_son_la_misma_unidad_y_se_suman() -> None:
+    """«m²» y «m2» (con mayúsculas, puntos o espacios) son la misma unidad: 10 + 5 = 15, no 5."""
+    k, p = uuid4(), uuid4()
+    for primero, segundo in (("m²", "m2"), ("M2.", "m²"), ("m 2", "M²")):
+        r = repartir_aportes([_ap(FuenteDeAporte.ZONA, k, "10", partida=p, unidad=primero), _ap(FuenteDeAporte.ELEMENTO, k, "5", partida=p, unidad=segundo)], set())
+        assert r.enrutadas[p][k] == (D(15), primero)
+        assert r.sustituidos == []
+
+
+def test_pieza_y_metro_o_m2_y_m3_no_se_suman() -> None:
+    k, p = uuid4(), uuid4()
+    for a, b in (("pza", "m"), ("m2", "m3"), ("m²", "ml")):
+        r = repartir_aportes([_ap(FuenteDeAporte.ZONA, k, "6", partida=p, unidad=a), _ap(FuenteDeAporte.ELEMENTO, k, "10", partida=p, unidad=b)], set())
+        assert r.enrutadas[p][k] == (D(10), b)
+        assert len(r.sustituidos) == 1

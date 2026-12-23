@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-__all__ = ["medidas_que_caben", "tipo_de_unidad"]
+__all__ = ["medidas_que_caben", "tipo_de_unidad", "unidad_normalizada"]
 
 _AREA = {"m2", "mt2", "mts2", "metro2", "metros2", "metrocuadrado", "metroscuadrados"}
 _LINEAL = {
@@ -52,6 +52,11 @@ def _normalizar(unidad: str) -> str:
     sin_acentos = unicodedata.normalize("NFD", unidad.lower())
     sin_acentos = "".join(c for c in sin_acentos if not unicodedata.combining(c))
     return re.sub(r"[.\s]", "", sin_acentos.replace("²", "2").replace("³", "3"))
+
+
+def unidad_normalizada(unidad: str | None) -> str:
+    """La unidad sin mayúsculas, acentos, puntos ni espacios, y con «²» y «³» como 2 y 3: «M²», «m2» y «m 2» salen iguales."""
+    return _normalizar(unidad or "")
 
 
 def tipo_de_unidad(unidad: str | None) -> str | None:
