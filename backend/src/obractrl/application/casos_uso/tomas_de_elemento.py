@@ -31,6 +31,7 @@ from obractrl.application.casos_uso.lo_que_sube_un_castillo import (
     lo_que_sube_cada_castillo,
 )
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
+from obractrl.application.lecturas_recordadas import recordando_lecturas
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
     AvisoDeToma,
@@ -260,6 +261,11 @@ class SincronizarTomas:
         return await self._partidas_de_espacio(obra_id)
 
     async def aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
+        """Los aportes de la obra (ver `_aportes_de_la_obra`). Rehacerlos solo lee: lo que se repite (niveles, capas, partidas, la altura de cada muro) se lee una vez."""
+        with recordando_lecturas(self._elementos):
+            return await self._aportes_de_la_obra(obra_id, omisiones)
+
+    async def _aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
         """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
         1. Los elementos colocados en el plano (sin partida: la toma es general).

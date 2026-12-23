@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -9,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import recordada, recordar_lecturas
 from obractrl.adapters.repos.niveles_de_castillos_sql import ubicar_castillos
 from obractrl.domain.cuantificacion.drivers import definicion_de, resolver
 
@@ -23,6 +25,11 @@ class RepositorioCastillosDeRedSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
 
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Mientras dura el bloque, las lecturas marcadas con `recordada` se hacen una vez (solo para cálculos que no escriben)."""
+        return recordar_lecturas(self._sesion)
+
+    @recordada
     async def reglas(self, plano_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
@@ -45,6 +52,7 @@ class RepositorioCastillosDeRedSQL:
             {"p": str(plano_id), **reglas},
         )
 
+    @recordada
     async def elemento(self, clave: str) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
@@ -54,6 +62,7 @@ class RepositorioCastillosDeRedSQL:
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
+    @recordada
     async def de_la_hoja(self, plano_id: UUID, version_plano: int) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -123,6 +132,7 @@ class RepositorioCastillosDeRedSQL:
             {"i": str(castillo_id), "e": elemento_ref, "a": ancho_m, "t": tipo_a_mano},
         )
 
+    @recordada
     async def artefactos_de_los_tramos(self, plano_id: UUID, version_plano: int) -> dict[UUID, list[dict[str, Any]]]:
         filas = (
             await self._sesion.execute(
@@ -138,6 +148,7 @@ class RepositorioCastillosDeRedSQL:
         ).mappings().all()
         return {UUID(str(f["trazo_id"])): list(f["elementos"] or []) for f in filas}
 
+    @recordada
     async def separacion_del_driver(self, plano_id: UUID) -> Decimal | None:
         """El driver `separacion_castillos` vigente en la obra de la hoja (el valor de la obra si el driver es ajustable y lo tiene; si no, el de la organización o el inicial)."""
         definicion = definicion_de("separacion_castillos")

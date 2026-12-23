@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import una_vez
 from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
     AceroDelNivel,
     ErrorDeNivelDePisoATecho,
@@ -32,6 +33,10 @@ def _d(valor: Any) -> Decimal | None:
 
 
 async def niveles_de_la_obra(sesion: AsyncSession, obra_id: UUID) -> list[NivelDePisoATecho]:
+    return list(await una_vez(sesion, ("niveles_de_la_obra", str(obra_id)), lambda: _niveles_de_la_obra(sesion, obra_id)))
+
+
+async def _niveles_de_la_obra(sesion: AsyncSession, obra_id: UUID) -> list[NivelDePisoATecho]:
     """Los niveles de la obra resueltos por el dominio (número, etiqueta, altura, piso, arranque). Es la única fuente del piso de un nivel."""
     plantas = (
         await sesion.execute(

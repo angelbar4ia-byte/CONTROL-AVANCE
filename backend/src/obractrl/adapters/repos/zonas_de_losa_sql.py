@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import recordada
 from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import niveles_de_la_obra
 from obractrl.domain.cuantificacion.zonas_de_losa import ErrorDeZonaDeLosa
 
@@ -59,6 +60,7 @@ class RepositorioZonasDeLosaSQL:
             salida.append({**f, "cota_piso_m": n.piso_m, "numero_de_nivel_de_piso_a_techo": n.numero, "etiqueta_del_nivel": n.etiqueta, "arranca_en": n.arranca_en} if n is not None else f)
         return salida
 
+    @recordada
     async def plano(self, plano_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
@@ -67,6 +69,7 @@ class RepositorioZonasDeLosaSQL:
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
+    @recordada
     async def muros(self, plano_id: UUID) -> list[dict[str, Any]]:
         """Los muros del plano: líneas con grosor (no huecos, no propuestas ni revestimientos), con su ubicación (0133) y su tipo."""
         filas = (
@@ -85,6 +88,7 @@ class RepositorioZonasDeLosaSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    @recordada
     async def zonas(self, plano_id: UUID) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -97,6 +101,7 @@ class RepositorioZonasDeLosaSQL:
         ).mappings().all()
         return await self._con_el_piso_del_nivel([dict(f) for f in filas])
 
+    @recordada
     async def zonas_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -109,12 +114,14 @@ class RepositorioZonasDeLosaSQL:
         ).mappings().all()
         return await self._con_el_piso_del_nivel([dict(f) for f in filas])
 
+    @recordada
     async def zona(self, zona_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(text(f"select {_COLUMNAS_ZONA} from {_DESDE_ZONA} where z.id = :z"), {"z": str(zona_id)})
         ).mappings().one_or_none()
         return (await self._con_el_piso_del_nivel([dict(fila)]))[0] if fila else None
 
+    @recordada
     async def losas(self, plano_id: UUID) -> list[dict[str, Any]]:
         # `area_en_vacios`: lo que del polígono cae dentro de las zonas SIN LOSA (vacíos) del MISMO nivel y de la MISMA hoja (la unión, así que dos vacíos que se traslapan no
         # descuentan dos veces), en unidades de plano al cuadrado; un vacío no se descuenta a sí mismo. El descuento (tope y escala) lo decide el dominio (`descontar_vacios`).
@@ -152,6 +159,7 @@ class RepositorioZonasDeLosaSQL:
             for f in filas
         ]
 
+    @recordada
     async def puntos_de_nivel(self, plano_id: UUID) -> list[dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -168,6 +176,7 @@ class RepositorioZonasDeLosaSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    @recordada
     async def nivel_de_obra(self, nivel_de_obra_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(

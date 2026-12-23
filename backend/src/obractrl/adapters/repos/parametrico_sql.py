@@ -10,6 +10,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import recordada
+
 __all__ = ["RepositorioParametricoSQL"]
 
 
@@ -26,6 +28,7 @@ class RepositorioParametricoSQL:
 
     # --- drivers --------------------------------------------------------------------------------------------------------
 
+    @recordada
     async def globales(self) -> dict[str, dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -34,6 +37,7 @@ class RepositorioParametricoSQL:
         ).mappings().all()
         return {f["clave"]: dict(f) for f in filas}
 
+    @recordada
     async def de_obra(self, obra_id: UUID) -> dict[str, dict[str, Any]]:
         filas = (
             await self._sesion.execute(
@@ -167,12 +171,14 @@ class RepositorioParametricoSQL:
             {"e": estado, "d": str(decidio_id), "r": decidio_rol, "m": motivo, "i": str(propuesta_id)},
         )
 
+    @recordada
     async def acero_por_trazo(self, obra_id: UUID, trazos: Sequence[str]) -> dict[str, Any]:
         """Dónde se busca el acero de los castillos de estos muros: las losas donde arranca el nivel de cada uno (0214). Vacío en una obra sin niveles dados de alta."""
         from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import acero_por_muro
 
         return await acero_por_muro(self._sesion, obra_id, trazos)
 
+    @recordada
     async def partidas(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Los nodos de concepto del árbol de la obra, con el nivel, la etapa y el espacio del ancestro más cercano que los fija (el espacio sale de
         `espacio_nodo`, la rama del árbol que la obra asignó a un espacio; sin él, la partida es general)."""
@@ -205,6 +211,7 @@ class RepositorioParametricoSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    @recordada
     async def capas(self, obra_id: UUID) -> dict[str, list[dict[str, Any]]]:
         """Los niveles y las etapas que el árbol de la obra usa: de ahí se eligen las capas de un enlace."""
         niveles = (
@@ -254,6 +261,7 @@ class RepositorioParametricoSQL:
         ).mappings().one()
         return dict(fila)
 
+    @recordada
     async def concepto_por_clave(self, clave: str) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(

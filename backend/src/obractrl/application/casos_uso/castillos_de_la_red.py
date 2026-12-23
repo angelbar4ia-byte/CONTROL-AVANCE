@@ -41,6 +41,7 @@ from obractrl.application.casos_uso.red_de_muros import (
     NodoNoEncontrado,
     red_de_dominio,
 )
+from obractrl.application.lecturas_recordadas import recordando_lecturas
 from obractrl.application.puertos.castillos_de_la_red import RepositorioCastillosDeRed
 from obractrl.application.puertos.red_de_muros import RepositorioRedDeMuros
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
@@ -122,6 +123,11 @@ class GestionarCastillosDeLaRed:
         return float(e) if e is not None else 1.0
 
     async def de_la_hoja(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
+        """La tabla del panel (ver `_de_la_hoja`). Solo lee: lo que se repite se lee una vez."""
+        with recordando_lecturas(self._castillos):
+            return await self._de_la_hoja(plano_id, version_plano)
+
+    async def _de_la_hoja(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
         """Las reglas de la hoja, el castillo con que se colocan y cada castillo con su lugar (nodo o tramo y distancia), su punto en el plano, su ancho, su origen y el tramo al que
         se carga. Un castillo de regla quitado viene con `suprimido`: la interfaz lo muestra tenue y permite restaurarlo."""
         plano = await self._plano(plano_id)

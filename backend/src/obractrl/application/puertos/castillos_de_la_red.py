@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
@@ -11,6 +12,10 @@ __all__ = ["RepositorioCastillosDeRed"]
 
 @runtime_checkable
 class RepositorioCastillosDeRed(Protocol):
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Un contexto donde las lecturas repetidas se hacen una vez; solo para cálculos que no escriben."""
+        ...
+
     async def reglas(self, plano_id: UUID) -> dict[str, Any] | None:
         """`{extremos, esquinas, tes, cruces, jambas, separacion_max_m, elemento_ref}` de la hoja; `None` si nadie las ha ajustado (valen las de por defecto)."""
         ...
