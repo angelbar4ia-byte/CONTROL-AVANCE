@@ -77,13 +77,13 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
   const sinCambioDeLugar = elegido?.distancia_m != null && Math.abs(Number(elegido.distancia_m) - distanciaNumero) < 0.0005;
 
   return (
-    <section role="group" aria-label="Castillos del muro" data-testid="castillos-del-muro" style={{ display: 'grid', gap: 6 }}>
+    <section role="group" aria-label="Castillos del muro" data-testid="castillos-del-muro" style={{ display: 'grid', gap: 6, minWidth: 0, maxWidth: '100%' }}>
       <div className="text-xs text-mute">Castillos de este muro</div>
       <div className="text-xs" data-testid="castillos-del-muro-resumen">
         {resumenDeCastillos(delMuro)}
       </div>
       {tabla.length > 0 && (
-        <table className="text-xs" data-testid="castillos-tabla" style={{ borderCollapse: 'collapse' }}>
+        <table className="text-xs" data-testid="castillos-tabla" style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed' }}>
           <thead>
             <tr>
               <th scope="col" style={{ textAlign: 'left' }}>Tipo</th>
@@ -94,7 +94,7 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
           <tbody>
             {tabla.map((f) => (
               <tr key={f.tipo} data-tipo={f.tipo}>
-                <th scope="row" style={{ textAlign: 'left', fontWeight: 600 }}>{f.tipo}</th>
+                <th scope="row" style={{ textAlign: 'left', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.tipo}</th>
                 <td style={{ textAlign: 'right' }}>{f.piezas}</td>
                 <td style={{ textAlign: 'right' }}>{dosDecimales(f.metros)}</td>
               </tr>
@@ -103,7 +103,7 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
         </table>
       )}
       {avisos.map((a) => (
-        <div key={a.aviso} className="badge badge--warn" role="status" data-testid="castillos-aviso-separacion">
+        <div key={a.aviso} className="badge badge--warn" role="status" data-testid="castillos-aviso-separacion" style={{ whiteSpace: 'normal', height: 'auto', lineHeight: 1.35 }}>
           {a.aviso}
         </div>
       ))}
@@ -133,7 +133,7 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
         ))}
       </ul>
       {elegido && !elegido.suprimido && (
-        <div className="row text-xs" style={{ gap: 6, flexWrap: 'wrap' }} role="group" aria-label={`Acciones del castillo ${elegido.elemento_ref}`} data-testid="castillo-acciones">
+        <div className="row text-xs" style={{ gap: 6, flexWrap: 'wrap', minWidth: 0 }} role="group" aria-label={`Acciones del castillo ${elegido.elemento_ref}`} data-testid="castillo-acciones">
           {elegido.tramo_id ? (
             <label className="row" style={{ gap: 4 }}>
               Castillo a
@@ -171,6 +171,7 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
             Tipo
             <select
               className="input"
+              style={{ minWidth: 0, maxWidth: 140 }}
               data-testid="castillo-tipo"
               value={elegido.elemento_ref}
               disabled={mover.isPending}
