@@ -64,8 +64,10 @@ from obractrl.domain.shared.diccionario import Rol
 __all__ = [
     "CastilloNoEncontrado",
     "GestionarCastillosDeLaRed",
+    "HojaParaApoyos",
     "ResultadoDeCastillos",
     "apoyos_del_tramo",
+    "leer_la_hoja_para_apoyos",
 ]
 
 _ROLES_QUE_AJUSTAN_REGLAS = (Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE)
@@ -75,19 +77,47 @@ class CastilloNoEncontrado(LookupError):
     """El castillo no existe o salió del alcance (RLS: indistinguibles a propósito, §12.4)."""
 
 
-async def apoyos_del_tramo(repo: RepositorioCastillosDeRed, red: RepositorioRedDeMuros, trazo_id: UUID) -> list[tuple[Decimal, Decimal]] | None:
-    """Los castillos reales que apoyan la cadena CE2 de un tramo de la red: `(centro_m, ancho_m)` desde su nodo inicial. `None` si el trazo no es un tramo."""
+@dataclass(frozen=True)
+class HojaParaApoyos:
+    """Lo que se lee de una hoja para saber qué castillos apoyan un tramo: la misma lectura sirve a todos los muros de la hoja."""
+
+    dominio: RedDeMuros
+    guardados: list[Any]
+    escala: float
+    memoria: Any
+
+
+async def leer_la_hoja_para_apoyos(repo: RepositorioCastillosDeRed, red: RepositorioRedDeMuros, plano_id: UUID, version_plano: int) -> HojaParaApoyos:
+    """La red, los planes, la red en memoria y los castillos de una hoja (lo que no depende del tramo)."""
+    plano = await red.plano(plano_id)
+    escala = float(plano["escala_m_por_unidad"]) if plano and plano.get("escala_m_por_unidad") is not None else 1.0
+    dominio = red_de_dominio(await red.red(plano_id, version_plano))
+    hoja = await planes_de_la_hoja(repo, plano_id, version_plano, dominio)
+    memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, hoja.anchos.get(hoja.reglas.elemento_ref, Decimal("0.15")))
+    # Una sola consulta: los castillos de la hoja; el dominio escoge los de los lugares de las puntas y los que caen sobre el muro.
+    guardados = [guardado_de(f) for f in await repo.de_la_hoja(plano_id, version_plano)]
+    return HojaParaApoyos(dominio=dominio, guardados=guardados, escala=escala, memoria=memoria)
+
+
+async def apoyos_del_tramo(
+    repo: RepositorioCastillosDeRed,
+    red: RepositorioRedDeMuros,
+    trazo_id: UUID,
+    hojas: dict[tuple[str, int], HojaParaApoyos] | None = None,
+) -> list[tuple[Decimal, Decimal]] | None:
+    """Los castillos reales que apoyan la cadena CE2 de un tramo de la red: `(centro_m, ancho_m)` desde su nodo inicial. `None` si el trazo no es un tramo.
+    Con `hojas`, lo que se lee de cada hoja se guarda ahí y se usa para todos sus tramos (una vez por hoja, no por muro)."""
     tramo = await red.tramo(trazo_id)
     if tramo is None:
         return None
-    plano = await red.plano(UUID(str(tramo["plano_id"])))
-    escala = float(plano["escala_m_por_unidad"]) if plano and plano.get("escala_m_por_unidad") is not None else 1.0
-    dominio = red_de_dominio(await red.red(UUID(str(tramo["plano_id"])), int(tramo["version_plano"])))
-    hoja = await planes_de_la_hoja(repo, UUID(str(tramo["plano_id"])), int(tramo["version_plano"]), dominio)
-    memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, hoja.anchos.get(hoja.reglas.elemento_ref, Decimal("0.15")))
-    # Una sola consulta: los castillos de la hoja; el dominio escoge los de los lugares de las puntas y los que caen sobre el muro.
-    guardados = await repo.de_la_hoja(UUID(str(tramo["plano_id"])), int(tramo["version_plano"]))
-    return apoyos_de_tramo(dominio, str(trazo_id), [guardado_de(f) for f in guardados], escala, memoria)
+    plano_id, version = UUID(str(tramo["plano_id"])), int(tramo["version_plano"])
+    clave = (str(plano_id), version)
+    hoja = hojas.get(clave) if hojas is not None else None
+    if hoja is None:
+        hoja = await leer_la_hoja_para_apoyos(repo, red, plano_id, version)
+        if hojas is not None:
+            hojas[clave] = hoja
+    return apoyos_de_tramo(hoja.dominio, str(trazo_id), hoja.guardados, hoja.escala, hoja.memoria)
 
 
 @dataclass

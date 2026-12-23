@@ -15,7 +15,10 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from obractrl.application.casos_uso.castillos_de_la_red import apoyos_del_tramo
+from obractrl.application.casos_uso.castillos_de_la_red import (
+    HojaParaApoyos,
+    apoyos_del_tramo,
+)
 from obractrl.application.casos_uso.conceptos_de_lo_colocado import (
     ancho_de_castillo,
     conceptos_de_lo_colocado,
@@ -366,6 +369,7 @@ class SincronizarTomas:
         vigentes = await vigentes_de_obra(self._parametrico, obra_id)
         separacion = vigentes.get("separacion_castillos")
         grupos: list[dict[str, Any]] = []
+        hojas: dict[tuple[str, int], HojaParaApoyos] = {}  # lo que se lee de cada hoja para los apoyos, una vez por hoja y no por muro
         for f in filas:
             # En un tramo de la red los castillos vienen de su tabla (`_tomas_de_castillos_de_la_red`): de la plantilla solo se toman las cadenas.
             en_red = bool(f.get("es_tramo")) and self._castillos_de_red is not None
@@ -384,7 +388,7 @@ class SincronizarTomas:
                 aberturas, apoyos = vanos_de_muro(vanos_guardados)
                 if en_red:
                     # La CE2 sobre un vano de más de 2.00 m llega de cara externa a cara externa de los castillos que lo apoyan, y esos son los de la tabla.
-                    reales = await apoyos_del_tramo(self._castillos_de_red, self._red, UUID(str(f["trazo_id"])))
+                    reales = await apoyos_del_tramo(self._castillos_de_red, self._red, UUID(str(f["trazo_id"])), hojas)
                     apoyos = apoyos_de_castillos(reales or [])
                 colocacion = colocar_plantilla(
                     elementos, largo_m=largo, altura_m=altura,
