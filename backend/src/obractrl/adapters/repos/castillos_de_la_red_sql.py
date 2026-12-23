@@ -173,6 +173,9 @@ class RepositorioCastillosDeRedSQL:
     async def fijar_regla(self, castillo_id: UUID, regla: str) -> None:
         await self._sesion.execute(text("update muro_castillo set regla = :r where id = :i and origen = 'regla'"), {"i": str(castillo_id), "r": regla})
 
+    async def fijar_clave(self, castillo_id: UUID, clave: str) -> None:
+        await self._sesion.execute(text("update muro_castillo set clave = :c where id = :i and origen = 'regla'"), {"i": str(castillo_id), "c": clave})
+
     async def borrar(self, castillos: list[UUID]) -> None:
         if castillos:
             await self._sesion.execute(text("delete from muro_castillo where id = any(cast(:ids as uuid[]))"), {"ids": [str(c) for c in castillos]})

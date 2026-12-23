@@ -122,8 +122,8 @@ def _quedan(
         if g.id not in fuera
     ]
     quedan = [
-        replace(g, ancho_m=ANCHOS[r.tipos[g.clave or ""]])
-        if g.clave in r.tipos and not g.tipo_a_mano
+        replace(g, ancho_m=ANCHOS[r.tipos[g.id]])
+        if g.id in r.tipos and not g.tipo_a_mano
         else g
         for g in quedan
     ]

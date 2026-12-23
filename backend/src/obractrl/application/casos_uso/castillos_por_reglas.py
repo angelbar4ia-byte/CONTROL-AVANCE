@@ -135,11 +135,13 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
     for castillo_id, regla in r.reclasificar:
         await repo.fijar_regla(UUID(castillo_id), regla)
     await repo.borrar([UUID(i) for i in r.borrar])
+    for castillo_id, clave in r.renombrar:
+        await repo.fijar_clave(UUID(castillo_id), clave)
     # Los castillos de regla siguen el tipo que dice el artefacto de su tramo (o la hoja): su ancho cambia con él. Uno cuyo tipo se cambió a mano lo conserva; los manuales, también.
     for f in filas:
         if f["origen"] != ORIGEN_REGLA or str(f["id"]) in r.borrar or f.get("tipo_a_mano"):
             continue
-        nuevo = r.tipos.get(str(f["clave"]))
+        nuevo = r.tipos.get(str(f["id"]))
         if nuevo is not None and nuevo in hoja.anchos and (str(f["elemento_ref"]) != nuevo or Decimal(str(f["ancho_m"])) != hoja.anchos[nuevo]):
             await repo.fijar_elemento(UUID(str(f["id"])), elemento_ref=nuevo, ancho_m=hoja.anchos[nuevo])
     cargos: dict[UUID, UUID | None] = {}

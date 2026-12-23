@@ -431,7 +431,8 @@ class GestionarCastillosDeLaRed:
         await self._exigir_sus_tramos(c, dominio, tramos, rol, usuario_id)
         async with self._uow:
             if c["origen"] == ORIGEN_REGLA:
-                await self._castillos.fijar_estado(castillo_id, suprimido=True, movido=False)
+                # Uno que se movió sigue «movido»: así su lugar de origen sigue siendo suyo y la regla no pone otro ahí.
+                await self._castillos.fijar_estado(castillo_id, suprimido=True, movido=bool(c["movido"]))
             else:
                 await self._castillos.borrar([castillo_id])
             cambiados = await rehacer_castillos(self._castillos, plano_id, version, dominio, self._escala(plano))

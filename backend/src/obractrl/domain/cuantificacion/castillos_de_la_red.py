@@ -186,8 +186,11 @@ class Reconciliacion:
     """(id, distancia) castillos sobre un tramo que se acortó: quedan en su extremo."""
     reclasificar: list[tuple[str, str]] = field(default_factory=list)
     """(id, regla) castillos de regla cuyo nodo cambió de tipo (un extremo que se volvió esquina): conservan su clave y su estado, solo cambia qué regla los pone."""
+    renombrar: list[tuple[str, str]] = field(default_factory=list)
+    """(id, clave) el castillo de una punta que se juntó con otra toma el nombre del lugar que queda: si luego se borra el muro con cuya punta nació, lo hecho a mano no se pierde."""
     tipos: dict[str, str] = field(default_factory=dict)
-    """clave → el tipo de castillo (clave del elemento) que ponen las reglas ahí: lo que sigue un castillo de regla mientras su tipo no se haya puesto a mano."""
+    """id guardado → el tipo de castillo (clave del elemento) que ponen las reglas en su lugar: lo que sigue un castillo de regla mientras su tipo no se haya puesto a mano. Va por id y no
+    por clave: el castillo de un nodo que se juntó con otro conserva la clave con que nació, y su lugar ya se llama distinto."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -523,18 +526,18 @@ def red_en_memoria(
             grado[n] = grado.get(n, 0) + 1
     for n, propios in sorted(tocan.items()):
         x, y = red.nodos[n].x * escala, red.nodos[n].y * escala
-        mejor: tuple[float, str, float] | None = None
+        mejor: tuple[float, int, str, float] | None = None  # (de lado, orden de trazo, muro, a lo largo): a la misma distancia de dos muros, el que se trazó primero
         for t in tramos:
             if t.id in propios:
                 continue
             s_, lado = sobre_el_eje(t.id, x, y)
             if 0 < s_ < ejes[t.id][4] and lado <= float(t.grosor_m) / 2 + 0.05 + 1e-9:
                 tocan[n].add(t.id)
-                if mejor is None or (lado, t.id) < mejor[:2]:
-                    mejor = (lado, t.id, s_)
+                if mejor is None or (round(lado, 6), t.orden, t.id) < mejor[:3]:
+                    mejor = (round(lado, 6), t.orden, t.id, s_)
         if mejor is not None:
-            ax, ay, ux, uy, _ = ejes[mejor[1]]
-            x, y = ax + ux * mejor[2], ay + uy * mejor[2]
+            ax, ay, ux, uy, _ = ejes[mejor[2]]
+            x, y = ax + ux * mejor[3], ay + uy * mejor[3]
         puntos[n] = (x, y)
     virtuales: set[str] = set()
     for i, t1 in enumerate(tramos):
@@ -631,16 +634,24 @@ def reconciliar(
     salida = Reconciliacion(
         crear=[real(c) for c in r.crear], mover=[(i, real(c)) for i, c in r.mover], borrar=[*r.borrar, *sobran], reclasificar=list(r.reclasificar), tipos=dict(r.tipos),
     )
-    # El castillo de un cruce sin nodo cuelga de un muro a su distancia: si el cruce se corrió, lo sigue.
+    # El castillo de un nodo (o de un cruce) está en su lugar y se llama como él, salvo que lo hayan movido: vuelve al restaurarlo, sigue al cruce que se corrió y pasa al nodo que queda
+    # cuando su punta se juntó con otra. El de un cruce sin nodo cuelga del muro que lo carga, a su distancia.
     reales = {g.id: g for g in guardados}
+    ocupadas = {g.clave for g in guardados if g.id not in salida.borrar}
     for g_v in guardados_v:
-        lugar, g = (g_v.clave or "").removeprefix("nodo:"), reales[g_v.id]
-        ref = r.tipos.get(g_v.clave or "")
-        if lugar not in m.virtuales or ref is None or g.movido or g.suprimido:
+        g, clave, ref = reales[g_v.id], g_v.clave or "", r.tipos.get(g_v.id)
+        lugar = clave.removeprefix("nodo:")
+        if lugar == clave or lugar not in m.red.nodos or g.id in salida.borrar:
             continue
-        n_, t_, d_ = m.donde_real(lugar, None, None, ref, planes)
-        if (g.nodo_id, g.tramo_id, g.distancia_m) != (n_, t_, d_):
-            salida.mover.append((g.id, CastilloDeRegla(g.clave or "", ReglaDeCastillo.CRUCE, n_, t_, d_, elemento_ref=ref)))
+        if clave != g.clave and clave not in ocupadas:
+            salida.renombrar.append((g.id, clave))
+        elif clave != g.clave:
+            continue
+        if g.movido or (lugar in m.virtuales and (ref is None or g.suprimido)):
+            continue
+        donde = m.donde_real(lugar, None, None, ref, planes)
+        if (g.nodo_id, g.tramo_id, g.distancia_m) != donde:
+            salida.mover.append((g.id, CastilloDeRegla(clave, ReglaDeCastillo.CRUCE, *donde, elemento_ref=ref)))
     # Un castillo manual o movido sobre un tramo que se acortó no se sale de él: se mide sobre el tramo real.
     for g in guardados:
         if g.tramo_id is not None and g.tramo_id in red.tramos and g.distancia_m is not None and not g.suprimido and g.id not in salida.borrar:
@@ -743,7 +754,7 @@ def _reconciliar(
     for i, lugar in enumerate(lugares):
         g = asignado.get(i)
         if g is not None:
-            resultado.tipos[g.clave or ""] = lugar.ref
+            resultado.tipos[g.id] = lugar.ref
             if not g.movido and _donde_guardado(g) != (lugar.nodo_id, lugar.tramo_id, lugar.distancia_m):
                 resultado.mover.append((g.id, CastilloDeRegla(g.clave or "", ReglaDeCastillo.SEPARACION, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, elemento_ref=lugar.ref)))
             continue
@@ -756,10 +767,6 @@ def _reconciliar(
         clave = f"sep:{lugar.corrida}:{n}"
         usadas.add(clave)
         deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, elemento_ref=lugar.ref)
-        resultado.tipos[clave] = lugar.ref
-    for clave, c in deseados.items():
-        if not clave.startswith("sep:"):
-            resultado.tipos[clave] = c.elemento_ref or reglas.elemento_ref
     for clave in sorted(deseados):
         regla = deseados[clave]
         g = por_clave.get(clave)
@@ -767,10 +774,12 @@ def _reconciliar(
             resultado.crear.append(regla)
         elif g.regla is not None and g.regla != regla.regla.value:
             resultado.reclasificar.append((g.id, regla.regla.value))
+        if g is not None and not clave.startswith("sep:"):
+            resultado.tipos[g.id] = regla.elemento_ref or reglas.elemento_ref
         if g is not None and not clave.startswith("sep:") and not g.movido and not g.suprimido and _donde_guardado(g) != _donde(regla):
             resultado.mover.append((g.id, regla))
     for g in guardados:
-        if g.origen != ORIGEN_REGLA or g.movido or g.tipo_a_mano:
+        if g.origen != ORIGEN_REGLA or ((g.movido or g.tipo_a_mano) and not g.suprimido):
             continue
         if (g.clave or "").startswith("sep:"):
             if g.id not in emparejados:
@@ -820,7 +829,8 @@ class _Corrida:
 
     @property
     def id(self) -> str:
-        return min(s.tramo.id for s in self.segmentos)
+        """El muro que le da nombre: el que se trazó primero."""
+        return min((s.tramo for s in self.segmentos), key=lambda t: (t.orden, t.id)).id
 
     def posicion(self, nodo_id: str | None, tramo_id: str | None, d: Decimal | None) -> Decimal | None:
         if nodo_id is not None:
@@ -889,6 +899,8 @@ class _Lugar:
     """Un lugar donde la separación pide un castillo."""
 
     corrida: str
+    muros: frozenset[str]
+    """Los muros (reales) de la corrida."""
     ref: str
     ancho: Decimal
     sep: Decimal
@@ -948,7 +960,7 @@ def _separados(
                 p = min(opciones, key=lambda q: (abs(q - candidato), q))  # noqa: PLW2901
             puestos.append((p, w))
             nodo_id, tramo_id, d = c.lugar(p)
-            lugares.append(_Lugar(c.id, ref, w, sep, nodo_id, tramo_id, d, p))
+            lugares.append(_Lugar(c.id, frozenset(_muro(s.tramo.id) for s in c.segmentos), ref, w, sep, nodo_id, tramo_id, d, p))
     return lugares
 
 
@@ -1024,10 +1036,21 @@ def separaciones_excedidas(
     return avisos
 
 
+def _muro(tramo_id: str | None) -> str:
+    """El muro real de un tramo: la parte de un muro partido en memoria se llama `id~k`."""
+    return (tramo_id or "").split("~")[0]
+
+
 def _emparejar(red: RedDeMuros, escala: float, guardados: Sequence[CastilloGuardado], lugares: Sequence[_Lugar]) -> dict[int, CastilloGuardado]:
     """Cada castillo de separación guardado toma el lugar más cercano (a menos de una separación) de los que pide la regla ahora: lo tocado a mano sigue a su lugar aunque los lugares
-    cambien (partir, una T nueva, otro muro en línea). Uno a uno: los más cercanos primero."""
-    pares: list[tuple[float, str, int]] = []
+    cambien (partir, una T nueva, otro muro en línea). Uno a uno: los más cercanos primero.
+
+    Un empate no lo decide el identificador (es al azar y quien traza no lo ve): primero el lugar de su mismo muro, luego el castillo movido o con el tipo a mano (ya ocupa ese lugar),
+    luego el que nadie tocó, al final el quitado, y si aún empatan, el de más a la izquierda y más abajo.
+
+    Uno movido más lejos que una separación sigue ocupando un lugar de su muro recto (lo dice su clave): el libre que le quede más cerca. Mover uno, o quitarlo después, no pone otro; y
+    al restaurarlo vuelve él mismo a ese lugar."""
+    pares: list[tuple[tuple[object, ...], str, int]] = []
     por_id = {g.id: g for g in guardados}
     for g in guardados:
         p = _punto(red, g.nodo_id, g.tramo_id, g.distancia_m, escala)
@@ -1039,7 +1062,8 @@ def _emparejar(red: RedDeMuros, escala: float, guardados: Sequence[CastilloGuard
                 continue
             dist = math.hypot(p[0] - q[0], p[1] - q[1])
             if dist < float(lugar.sep):
-                pares.append((dist, g.id, i))
+                a_mano = 0 if g.movido or g.tipo_a_mano else 2 if g.suprimido else 1
+                pares.append(((round(dist, 4), _muro(g.tramo_id) != _muro(lugar.tramo_id), a_mano, round(p[0], 4), round(p[1], 4), i), g.id, i))
     pares.sort()
     asignado: dict[int, CastilloGuardado] = {}
     usados: set[str] = set()
@@ -1048,6 +1072,19 @@ def _emparejar(red: RedDeMuros, escala: float, guardados: Sequence[CastilloGuard
             continue
         asignado[i] = por_id[gid]
         usados.add(gid)
+    sin_lugar = (g for g in guardados if g.id not in usados and (g.movido or not (g.suprimido or g.tipo_a_mano)))
+    for g in sorted(sin_lugar, key=lambda g: (not g.movido, g.clave or "")):
+        p = _punto(red, g.nodo_id, g.tramo_id, g.distancia_m, escala)
+        propio = _muro((g.clave or "").removeprefix("sep:").rsplit(":", 1)[0])
+        libres = [
+            (round(math.dist(p, q), 4), i)
+            for i, lugar in enumerate(lugares)
+            if p is not None and i not in asignado and propio in lugar.muros
+            for q in [_punto(red, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, escala)]
+            if q is not None
+        ]
+        if libres:
+            asignado[min(libres)[1]] = g
     return asignado
 
 
