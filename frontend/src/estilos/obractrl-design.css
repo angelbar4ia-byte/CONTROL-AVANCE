@@ -3281,6 +3281,10 @@ a { color: inherit; text-decoration: none; }
 .nivel-linea--compacta { border: 1px solid var(--c-line); border-radius: var(--r-md); margin-top: 4px; padding: 2px 8px; }
 .nivel-linea--compacta .nivel-linea__resumen { display: flex; flex: 1 1 100%; justify-content: flex-start; }
 .nivel-linea--compacta .nivel-linea__flecha { margin-left: auto; }
+.nivel-linea--compacta .nivel-linea__resumen { text-align: left; align-items: flex-start; }
+.nivel-linea__textos { display: grid; gap: 1px; justify-items: start; text-align: left; min-width: 0; flex: 1 1 auto; }
+.nivel-linea__titulo { display: block; text-align: left; overflow-wrap: anywhere; }
+.nivel-linea__partida { font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .nivel-linea--compacta .nivel-linea__campos { display: none; flex-basis: 100%; padding-bottom: 6px; }
 .nivel-linea--compacta.is-abierto .nivel-linea__campos { display: flex; }
 @media (max-width: 640px) {

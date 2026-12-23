@@ -142,7 +142,7 @@ class GestionarNivelesDeObra:
             # La azotea cambia de número con las plantas (sale de app.numero_de_planta): se rehacen las tomas, y los usos de losa sin elegir se recalculan.
             if self._usos is not None:
                 await self._usos.recalcular(obra_id)
-            if await self._niveles.la_obra_tiene_azotea(obra_id) is not None:
+            if await self._niveles.la_obra_tiene_azotea(obra_id):
                 await self._resincronizar(obra_id)
             if confirmar:
                 await self._uow.commit()
@@ -156,7 +156,6 @@ class GestionarNivelesDeObra:
                 raise NivelDeObraNoEncontrado(f"La obra {obra_id} no tiene el nivel {nivel_id}.")
             if self._usos is not None:
                 await self._usos.recalcular(obra_id)
-            await self._niveles.la_obra_tiene_azotea(obra_id)  # quitar una planta baja la azotea
             await self._resincronizar(obra_id)
             await self._uow.commit()
 

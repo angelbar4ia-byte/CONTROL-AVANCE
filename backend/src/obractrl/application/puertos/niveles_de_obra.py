@@ -33,8 +33,8 @@ class RepositorioNivelesDeObra(Protocol):
         """Las zonas del nivel que dependen de su altura de entrepiso o de su espesor de losa (no los ajustan): `{nombre, hereda_altura, hereda_espesor}`."""
         ...
 
-    async def la_obra_tiene_azotea(self, obra_id: UUID) -> int | None:
-        """Asigna a la azotea de la obra el número última planta + 1; devuelve el nuevo si cambió."""
+    async def la_obra_tiene_azotea(self, obra_id: UUID) -> bool:
+        """Dice si la obra tiene azotea. No escribe nada: el número de la azotea sale de `app.numero_de_planta`, por obra; quien llama lo usa para rehacer las tomas de lo medido en ella."""
         ...
 
     async def muros_con_nivel_elegido(self, plano_id: UUID) -> int: ...

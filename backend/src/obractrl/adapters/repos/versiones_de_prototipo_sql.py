@@ -188,11 +188,3 @@ class RepositorioVersionesDePrototipoSQL:
             raise
         return dict(fila)
 
-    async def la_obra_tiene_azotea(self, obra_id: UUID) -> int | None:
-        """Dice si la obra tiene azotea (1) o no (`None`). Ya no escribe nada en el catálogo: el número de la azotea (la planta más alta + 1) sale de `app.numero_de_planta`, por obra;
-        quien llama solo necesita saber si lo medido en la azotea puede haber cambiado de número para rehacer las tomas."""
-        return (
-            await self._sesion.execute(
-                text("select 1 from nivel_de_obra where obra_id = :o and tipo = 'azotea' limit 1"), {"o": str(obra_id)}
-            )
-        ).scalar_one_or_none()

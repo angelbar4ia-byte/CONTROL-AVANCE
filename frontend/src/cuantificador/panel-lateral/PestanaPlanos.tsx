@@ -4,7 +4,7 @@ import type { PlanoDetalleRespuesta } from '@/api/generado/modelo';
 
 import { NavegadorDePlanos } from '../NavegadorDePlanos';
 import type { FilaDeNivel } from '../niveles';
-import { ListaDeNivelesDeLaObra } from '../NivelesDePisoATecho';
+import { ListaDeNivelesDeLaObra, useNivelesDeLaObra } from '../NivelesDePisoATecho';
 
 interface Props {
   readonly planos: readonly PlanoDetalleRespuesta[];
@@ -39,6 +39,7 @@ export function PestanaPlanos({
   onAgregarNivel,
   onAviso,
 }: Props) {
+  const clavesCortas = Object.fromEntries((useNivelesDeLaObra(obraId).data?.plantas ?? []).map((p) => [p.id, p.clave_corta]));
   return (
     <div className="planos-pestana">
     <NavegadorDePlanos
@@ -51,6 +52,7 @@ export function PestanaPlanos({
       puedeAsignarNivel={puedeAsignarNivel}
       onAsignarNivel={onAsignarNivel}
       onCotas={onCotas}
+      clavesCortas={clavesCortas}
     />
     {obraId !== '' && (
       <ListaDeNivelesDeLaObra obraId={obraId} puedeEditar={puedeAsignarNivel} onPlanta={onCotasDeLaPlanta} onAviso={onAviso} onAgregar={onAgregarNivel} />

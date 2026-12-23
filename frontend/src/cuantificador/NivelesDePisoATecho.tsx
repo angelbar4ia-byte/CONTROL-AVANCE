@@ -209,12 +209,16 @@ export function DatosDelNivel({ nivel, niveles, puedeEditar, onPlanta, onDibujar
         onClick={() => setAbierto(!abierto)}
       >
         {compacta && (
-          <span className="mono nivel-linea__etiqueta">
-            {partesDeLaEtiqueta(nivel.etiqueta).numero} <b>{partesDeLaEtiqueta(nivel.etiqueta).resto}</b>
+          <span className="nivel-linea__textos">
+            <span className="nivel-linea__titulo">
+              <span className="mono nivel-linea__etiqueta">
+                {partesDeLaEtiqueta(nivel.etiqueta).numero} <b>{partesDeLaEtiqueta(nivel.etiqueta).resto}</b>
+              </span>
+              <span className="text-mute"> · {nivel.nombre}</span>
+            </span>
+            {nivel.nodo_id && <span className="nivel-linea__partida text-mute">{niveles.partidas.find((p) => p.id === nivel.nodo_id)?.nombre ?? ''}</span>}
           </span>
         )}
-        {compacta && <span className="text-mute"> · {nivel.nombre}</span>}
-        {compacta && nivel.nodo_id && <span className="text-mute"> · {niveles.partidas.find((p) => p.id === nivel.nodo_id)?.nombre ?? ''}</span>}
         {!compacta && <span className="mono">{resumen}</span>}
         {(sinPartida || sinAltura || nivel.arranque_pendiente || abajoSinAlta) && <span className="nivel-linea__punto" aria-label="Le falta algo" />}
         <span aria-hidden className="nivel-linea__flecha">{abierto ? '▴' : '▾'}</span>

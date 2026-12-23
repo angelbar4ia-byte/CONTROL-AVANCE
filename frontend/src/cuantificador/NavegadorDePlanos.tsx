@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 
 import type { PlanoDetalleRespuesta } from '@/api/generado/modelo';
 import { fmtFecha } from '@/lib/formato';
+import { nombreDeLaPlanta } from './nivelesDePisoATecho';
 import { nivelesDadosDeAlta, type FilaDeNivel } from './niveles';
 
 interface Props {
@@ -27,11 +28,13 @@ interface Props {
   readonly onAsignarNivel?: (planoId: string, nivelDeObraId: string | null) => void;
   /** Abre las cotas del nivel (el mismo engrane de la barra de niveles). */
   readonly onCotas?: (fila: FilaDeNivel) => void;
+  /** La clave corta de cada planta de la obra (id de la planta → «PB»): el código del catálogo (NIV-00003) no cabe ni se lee. */
+  readonly clavesCortas?: Readonly<Record<string, string>>;
 }
 
 const norm = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubir, niveles = [], puedeAsignarNivel = false, onAsignarNivel, onCotas }: Props) {
+export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubir, niveles = [], puedeAsignarNivel = false, onAsignarNivel, onCotas, clavesCortas = {} }: Props) {
   const dados = nivelesDadosDeAlta(niveles);
   const [busqueda, setBusqueda] = useState('');
 
@@ -142,7 +145,7 @@ export function NavegadorDePlanos({ planos, cargando, activoId, onElegir, onSubi
                             <option value="">Sin planta</option>
                             {dados.map((n) => (
                               <option key={n.deObra.id} value={n.deObra.id}>
-                                {n.clave} · {n.descripcion}
+                                {nombreDeLaPlanta({ clave: n.clave, descripcion: n.descripcion, clave_corta: clavesCortas[n.deObra.id] })}
                               </option>
                             ))}
                           </select>
