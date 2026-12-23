@@ -12,7 +12,8 @@ una observación ya dicha.
 
 (`roles_a_avisar_al_aplicar`). Son **roles de esa obra**, no solo quienes intervinieron:
 el supervisor que llevaba la obra y no tocó la reprogramación también se entera. Quien
-realiza la acción no se avisa a sí mismo.
+realiza la acción no se avisa a sí mismo. Si quedaron sucesoras sin mover se avisa a los
+tres roles, también a quien propuso (0215).
 
 **Al observar**: control de obra deja una observación al residente y al supervisor de la
 obra (`ROLES_QUE_RECIBEN_OBSERVACIONES`).
@@ -27,6 +28,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Collection
 from datetime import date
+from html import escape
 from typing import Any
 from uuid import UUID
 
@@ -81,7 +83,10 @@ class NotificarReprogramacion:
         obra = await self._obras.obtener(evento.obra_id) or {}
         destinatarios = await self._destinatarios(
             evento.obra_id,
-            roles=roles_a_avisar_al_aplicar(Rol(str(reprogramacion["propuesta_rol"]))),
+            roles=roles_a_avisar_al_aplicar(
+                Rol(str(reprogramacion["propuesta_rol"])),
+                hay_sucesoras_sin_mover=bool(_sin_mover(reprogramacion)),
+            ),
             excepto=reprogramacion.get("aplicada_por"),
         )
         return await self._entregar(
@@ -173,6 +178,59 @@ def _etiqueta(reprogramacion: dict[str, Any]) -> str:
     return f"{clave} {descripcion}" if clave else str(descripcion)
 
 
+_PORQUE = {
+    "asignada": "asignada a un contratista",
+    "iniciada": "ya empezó",
+    "arranque_fijo": "tiene arranque fijo",
+}
+
+
+def _sin_mover(reprogramacion: dict[str, Any]) -> list[dict[str, Any]]:
+    return [s for s in reprogramacion.get("sucesoras") or [] if s.get("motivo")]
+
+
+def _renglones_de_sucesoras(
+    reprogramacion: dict[str, Any],
+) -> list[tuple[str, list[str]]]:
+    """Los dos bloques del correo: las que se recorrieron y las que solo se avisan."""
+    recorridas = [
+        f"{s.get('actividad') or '(sin descripción)'}: "
+        f"{s['inicio_anterior']} → {s['inicio_nuevo']}"
+        for s in reprogramacion.get("sucesoras") or []
+        if not s.get("motivo")
+    ]
+    avisadas = [
+        f"{s.get('actividad') or '(sin descripción)'} "
+        f"({_PORQUE.get(s['motivo'], s['motivo'])}): inicia {s['inicio_anterior']} y "
+        f"por este cambio le tocaría {s['inicio_nuevo']}"
+        for s in _sin_mover(reprogramacion)
+    ]
+    return [
+        (titulo, renglones)
+        for titulo, renglones in (
+            ("Sucesoras que NO se movieron; revisa si hay que reprogramarlas", avisadas),
+            ("Sucesoras que se recorrieron (inicio)", recorridas),
+        )
+        if renglones
+    ]
+
+
+def _sucesoras_en_texto(reprogramacion: dict[str, Any]) -> str:
+    return "".join(
+        f"\n\n{titulo}:\n" + "\n".join(f"- {r}" for r in renglones)
+        for titulo, renglones in _renglones_de_sucesoras(reprogramacion)
+    )
+
+
+def _sucesoras_en_html(reprogramacion: dict[str, Any]) -> str:
+    return "".join(
+        f"<p><strong>{titulo}</strong></p><ul>"
+        + "".join(f"<li>{escape(r)}</li>" for r in renglones)
+        + "</ul>"
+        for titulo, renglones in _renglones_de_sucesoras(reprogramacion)
+    )
+
+
 def _correo_de_aplicada(
     *, reprogramacion: dict[str, Any], obra: dict, para: tuple[str, ...]
 ) -> Correo:
@@ -191,14 +249,14 @@ def _correo_de_aplicada(
     texto = (
         f"Se reprogramó lo asignado en la obra {clave}: {actividad}.\n"
         f"Inicio: {inicio_antes} → {inicio} · Término: {termino_antes} → {termino}.\n"
-        f"Motivo: {motivo}"
+        f"Motivo: {motivo}{_sucesoras_en_texto(reprogramacion)}"
     )
     html = (
         f"<h2>Reprogramación aplicada · {clave}</h2>"
         f"<p><strong>{actividad}</strong>.</p>"
         f"<p>Inicio: {inicio_antes} → <strong>{inicio}</strong><br>"
         f"Término: {termino_antes} → <strong>{termino}</strong></p>"
-        f"<p>Motivo: {motivo}</p>"
+        f"<p>Motivo: {motivo}</p>{_sucesoras_en_html(reprogramacion)}"
     )
     return Correo(
         para=para,
@@ -216,7 +274,12 @@ def _aviso_de_aplicada(
     return Aviso(
         tokens=tokens,
         titulo="Reprogramación aplicada",
-        cuerpo=f"Obra {clave} · {_etiqueta(reprogramacion)}. Revisa las fechas nuevas.",
+        cuerpo=f"Obra {clave} · {_etiqueta(reprogramacion)}. "
+        + (
+            "Hay sucesoras que no se movieron: revísalas."
+            if _sin_mover(reprogramacion)
+            else "Revisa las fechas nuevas."
+        ),
         datos={
             "tipo": "reprogramacion_aplicada",
             "reprogramacion_id": str(reprogramacion.get("id", "")),

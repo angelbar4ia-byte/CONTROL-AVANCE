@@ -4960,6 +4960,9 @@ export const useValidarReprogramacionApiV1ReprogramacionesReprogramacionIdValida
 /**
  * Control de obra realiza lo validado. La fecha se mueve y la reprogramación queda
 aplicada en la misma transacción; después se notifica a los demás.
+
+Las sucesoras libres se recorren solas. Las asignadas a un contratista, las ya
+empezadas y las de arranque fijo no se mueven: vienen en `sucesoras` con su motivo.
  * @summary Realizar la reprogramación: mueve la fecha de lo asignado y avisa
  */
 export const aplicarReprogramacionApiV1ReprogramacionesReprogramacionIdAplicarPost =

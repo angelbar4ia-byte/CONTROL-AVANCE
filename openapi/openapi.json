@@ -33552,7 +33552,7 @@
           "programacion"
         ],
         "summary": "Realizar la reprogramación: mueve la fecha de lo asignado y avisa",
-        "description": "Control de obra realiza lo validado. La fecha se mueve y la reprogramación queda\naplicada en la misma transacción; después se notifica a los demás.",
+        "description": "Control de obra realiza lo validado. La fecha se mueve y la reprogramación queda\naplicada en la misma transacción; después se notifica a los demás.\n\nLas sucesoras libres se recorren solas. Las asignadas a un contratista, las ya\nempezadas y las de arranque fijo no se mueven: vienen en `sucesoras` con su motivo.",
         "operationId": "aplicar_reprogramacion_api_v1_reprogramaciones__reprogramacion_id__aplicar_post",
         "security": [
           {
@@ -91328,6 +91328,14 @@
             ],
             "title": "Motivo Rechazo"
           },
+          "sucesoras": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraAfectadaRespuesta"
+            },
+            "type": "array",
+            "title": "Sucesoras",
+            "description": "Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas."
+          },
           "observaciones": {
             "items": {
               "$ref": "#/components/schemas/ObservacionRespuesta"
@@ -91464,6 +91472,14 @@
               }
             ],
             "title": "Motivo Rechazo"
+          },
+          "sucesoras": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraAfectadaRespuesta"
+            },
+            "type": "array",
+            "title": "Sucesoras",
+            "description": "Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas."
           }
         },
         "type": "object",
@@ -94231,6 +94247,56 @@
           "dentro_del_espacio"
         ],
         "title": "SubzonaRespuesta"
+      },
+      "SucesoraAfectadaRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "actividad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad"
+          },
+          "inicio_anterior": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Anterior"
+          },
+          "inicio_nuevo": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Nuevo",
+            "description": "A dónde se recorrió o, si no se movió, a dónde la empujaría el cambio."
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no se movió: `asignada` · `iniciada` · `arranque_fijo`. Vacío si se recorrió."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "inicio_anterior",
+          "inicio_nuevo"
+        ],
+        "title": "SucesoraAfectadaRespuesta"
       },
       "SugerenciaDeCaras": {
         "properties": {

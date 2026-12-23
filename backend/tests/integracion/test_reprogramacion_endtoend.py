@@ -650,6 +650,94 @@ async def test_lo_que_propuso_el_supervisor_se_avisa_al_residente_y_a_control(
     assert correo.asunto.startswith("Reprogramación aplicada")
 
 
+# --- 6c. Las sucesoras (0215) ------------------------------------------------------
+
+
+async def test_las_sucesoras_libres_se_recorren_y_la_asignada_solo_se_avisa(
+    escenario: Escenario,
+    asignada: Trato,
+    buzon: Buzon,
+    residente: httpx.AsyncClient,
+    supervisor: httpx.AsyncClient,
+    control: httpx.AsyncClient,
+) -> None:
+    libre, contratada = uuid.uuid4(), uuid.uuid4()
+    deps = f'[{{"ref": "{escenario.actividad_id}", "tipo": "FS", "lag_dias": 0}}]'
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("update obra set fecha_inicio = '2026-03-02' where id = :id"),
+            {"id": str(escenario.obra_id)},
+        )
+        await conn.execute(
+            text("update actividad set duracion_dias = 11 where id = :id"),
+            {"id": str(escenario.actividad_id)},
+        )
+        for id_, nombre, contratista in (
+            (libre, "Aplanado", None),
+            (contratada, "Pintura <fina>", str(asignada.contratista_id)),
+        ):
+            await conn.execute(
+                text(
+                    "insert into actividad (id, org_id, obra_id, descripcion, cant_base, "
+                    "cant_programada, duracion_dias, dependencias, fecha_inicio, "
+                    "fecha_termino, contratista_id) values (:id, :org, :obra, :nombre, 1, 1, "
+                    "5, cast(:deps as jsonb), '2026-03-13', '2026-03-18', :contratista)"
+                ),
+                {
+                    "id": str(id_),
+                    "org": str(escenario.org_id),
+                    "obra": str(escenario.obra_id),
+                    "nombre": nombre,
+                    "deps": deps,
+                    "contratista": contratista,
+                },
+            )
+    await engine.dispose()
+
+    reprogramacion_id = await _cadena_hasta_validada(residente, supervisor, control, escenario)
+    aplicada = await _paso(control, reprogramacion_id, "aplicar")
+    assert aplicada.status_code == 200, aplicada.text
+
+    esperado = {
+        str(libre): ("Aplanado", "2026-03-13", "2026-03-20", None),
+        str(contratada): ("Pintura <fina>", "2026-03-13", "2026-03-20", "asignada"),
+    }
+    [fila] = await _lista(control, escenario)
+    for sucesoras in (aplicada.json()["sucesoras"], fila["sucesoras"]):
+        assert {
+            s["actividad_id"]: (
+                s["actividad"], s["inicio_anterior"], s["inicio_nuevo"], s["motivo"]
+            )
+            for s in sucesoras
+        } == esperado
+
+    # La ruta crítica quedó igual que las fechas: la libre se movió y la asignada no.
+    ruta = (await control.get(f"/api/v1/obras/{escenario.obra_id}/ruta-critica")).json()
+    inicios = {a["actividad_id"]: a["inicio_temprano"] for a in ruta["actividades"]}
+    assert inicios == {
+        str(escenario.actividad_id): "2026-03-09",
+        str(libre): "2026-03-20",
+        str(contratada): "2026-03-13",
+    }
+
+    # Cada actividad tocada tiene su renglón en la bitácora, con la reprogramación.
+    bitacora = (
+        await control.get(f"/api/v1/obras/{escenario.obra_id}/programa/ediciones")
+    ).json()
+    por_actividad = {e["actividad_id"]: e for e in bitacora}
+    assert set(por_actividad) == {str(escenario.actividad_id), str(libre), str(contratada)}
+    assert all(e["despues"]["reprogramacion_id"] == reprogramacion_id for e in bitacora)
+    assert por_actividad[str(libre)]["despues"]["fecha_inicio"] == "2026-03-20"
+    assert "fecha_inicio" not in por_actividad[str(contratada)]["despues"]
+
+    # El aviso llega también a quien propuso: es quien puede reprogramar la asignada.
+    [correo] = buzon.correos
+    assert buzon.prefijos() == ["res", "sup"]
+    assert "NO se movieron" in correo.texto
+    assert "Pintura &lt;fina&gt;" in correo.html
+
+
 # --- 6b. Observaciones de control -------------------------------------------------
 
 
