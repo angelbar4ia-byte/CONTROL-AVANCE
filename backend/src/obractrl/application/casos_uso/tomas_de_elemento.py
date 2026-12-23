@@ -27,6 +27,9 @@ from obractrl.application.casos_uso.cuantificar import (
     altura_del_muro,
     area_de_muro,
 )
+from obractrl.application.casos_uso.lo_que_sube_un_castillo import (
+    lo_que_sube_cada_castillo,
+)
 from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
@@ -466,14 +469,11 @@ class SincronizarTomas:
         if not filas:
             return []
         grupos: dict[tuple[Any, ...], dict[str, Any]] = {}
-        altos: dict[Any, Decimal | None] = {}
+        # Cada castillo sube lo que sube en su lugar y se paga en la losa donde arranca su nivel (D-662): una sola cuenta, la misma de la tabla del panel.
+        sube = await lo_que_sube_cada_castillo(castillos=self._castillos_de_red, trazos=self._trazos, obra_id=obra_id, filas=filas)
         for f in filas:
-            if f["trazo_id"] not in altos:
-                try:
-                    altos[f["trazo_id"]] = Decimal(str(await altura_del_muro(self._trazos, f["trazo_id"])))
-                except ErrorDeCuantificacion:
-                    altos[f["trazo_id"]] = None
-            alto = altos[f["trazo_id"]]
+            lo = sube[str(f["castillo_id"])]
+            alto = lo.alto_m
             if alto is None or alto <= 0:
                 if omisiones is not None:
                     omisiones.append(
@@ -483,8 +483,10 @@ class SincronizarTomas:
                         )
                     )
                 continue
+            acero = lo.acero
             g = grupos.setdefault(
-                (f["trazo_id"], f["elemento_id"], alto), {**f, "alto_m": alto, "piezas": 0, "plantilla_id": plantilla_de.get(f["trazo_id"])}
+                (f["trazo_id"], f["elemento_id"], alto, acero.nodos if acero else None, acero.motivo if acero else None),
+                {**f, "alto_m": alto, "piezas": 0, "plantilla_id": plantilla_de.get(f["trazo_id"]), "acero": acero},
             )
             g["piezas"] += 1
         return await self._aportes_de_instancias(obra_id, grupos.values(), omisiones)

@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.niveles_de_castillos_sql import ubicar_castillos
 from obractrl.domain.cuantificacion.drivers import definicion_de, resolver
 
 __all__ = ["RepositorioCastillosDeRedSQL"]
@@ -207,7 +208,7 @@ class RepositorioCastillosDeRedSQL:
                     """
                     select c.id as castillo_id, c.cargo_tramo_id as trazo_id, c.elemento_ref as ref, c.tipo_a_mano, ep.id as elemento_id, ep.clave,
                            t.muro_ubicacion as ubicacion, t.espacio_id, t.espacio_comparte_id, t.espacio_reparto_pct,
-                           app.numero_de_nivel(n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
+                           app.numero_de_planta(p.obra_id, n.id) as numero_de_nivel, n.id as nivel_id, coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id
                       from muro_castillo c
                       join trazo t on t.id = c.cargo_tramo_id and t.hueco_de is null and not t.propuesta
                       join plano p on p.id = t.plano_id
@@ -230,6 +231,9 @@ class RepositorioCastillosDeRedSQL:
             )
         ).mappings().all()
         return [dict(f) for f in filas]
+
+    async def ubicar(self, obra_id: UUID, plano_id: UUID | None = None) -> dict[str, Any]:
+        return dict(await ubicar_castillos(self._sesion, obra_id, plano_id))
 
     async def del_tramo_y_sus_nodos(self, trazo_id: UUID) -> list[dict[str, Any]]:
         filas = (

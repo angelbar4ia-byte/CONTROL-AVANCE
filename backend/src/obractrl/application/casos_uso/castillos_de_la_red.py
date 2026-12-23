@@ -32,7 +32,9 @@ from obractrl.application.casos_uso.cuantificar import (
     GobiernoDeCuantificacionInvalido,
     PlanoNoEncontrado,
     ResultadoDeRecalculo,
-    altura_del_muro,
+)
+from obractrl.application.casos_uso.lo_que_sube_un_castillo import (
+    lo_que_sube_cada_castillo,
 )
 from obractrl.application.casos_uso.red_de_muros import (
     GestionarRedDeMuros,
@@ -56,7 +58,6 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
     tramo_de_cargo,
 )
 from obractrl.domain.cuantificacion.red_de_muros import RedDeMuros
-from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = [
@@ -135,8 +136,14 @@ class GestionarCastillosDeLaRed:
         hoja = await planes_de_la_hoja(self._castillos, plano_id, version_plano, dominio)
         avisos.extend(a for a in hoja.avisos if a not in avisos)
         filas = []
-        altos: dict[str, Decimal | None] = {}
-        for f in await self._castillos.de_la_hoja(plano_id, version_plano):
+        guardados = await self._castillos.de_la_hoja(plano_id, version_plano)
+        # Lo que sube cada castillo es lo que sube en su lugar (la misma cuenta de las tomas): no el alto del muro al que se carga.
+        sube = (
+            await lo_que_sube_cada_castillo(castillos=self._castillos, trazos=self._trazos, obra_id=UUID(str(plano["obra_id"])), filas=[f for f in guardados if f.get("cargo_tramo_id")], plano_id=plano_id)
+            if self._trazos is not None
+            else {}
+        )
+        for f in guardados:
             fuente = "a_mano"
             if f["origen"] == ORIGEN_REGLA:
                 de = str(f["cargo_tramo_id"]) if f.get("cargo_tramo_id") else tramo_de_cargo(dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None, escala=escala)
@@ -152,14 +159,14 @@ class GestionarCastillosDeLaRed:
                 largo = dominio.largo_m(t, escala)
                 k = min(max(float(f["distancia_m"]) / largo, 0.0), 1.0) if largo > 0 else 0.0
                 x, y = a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k
-            filas.append({**f, "x": x, "y": y, "fuente": fuente, "alto_m": await self._alto_que_sube(f.get("cargo_tramo_id"), altos)})
+            filas.append({**f, "x": x, "y": y, "fuente": fuente, "alto_m": sube[str(f["id"])].alto_m if str(f["id"]) in sube else None})
         vanos = [
             VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")))
             for v in await self._castillos.vanos_de_los_tramos(plano_id, version_plano)
         ]
         separaciones = [
             {"tramo_ids": [UUID(t) for t in tramos_], "distancia_m": distancia, "pide_m": pide, "aviso": f"Hay {distancia:.2f} m entre dos castillos y el artefacto pide {pide:.2f}."}
-            for tramos_, distancia, pide in separaciones_excedidas(dominio, hoja.planes, escala, [guardado_de(f) for f in await self._castillos.de_la_hoja(plano_id, version_plano)], vanos, anchos=hoja.anchos)
+            for tramos_, distancia, pide in separaciones_excedidas(dominio, hoja.planes, escala, [guardado_de(f) for f in guardados], vanos, anchos=hoja.anchos)
         ]
         pedidos = [
             {"tramo_id": UUID(t), "con_artefacto": p.con_artefacto, "pide": p.pide, "nodo_ref": p.nodo_ref, "inter_ref": p.inter_ref, "inter_sep_m": p.inter_sep_m}
@@ -172,18 +179,6 @@ class GestionarCastillosDeLaRed:
             "plano_id": plano_id, "version_plano": version_plano, "reglas": reglas, "elemento": ({"clave": elemento["clave"], "nombre": elemento["nombre"], "ancho_m": ancho_del_elemento(elemento)} if elemento else None),
             "castillos": filas, "avisos": avisos,
         }
-
-    async def _alto_que_sube(self, cargo_tramo_id: Any, altos: dict[str, Decimal | None]) -> Decimal | None:
-        """Lo que sube el castillo y se paga: el alto del muro al que se carga (el mismo que usan las tomas). `None` si no hay muro o no se sabe."""
-        if cargo_tramo_id is None or self._trazos is None:
-            return None
-        clave = str(cargo_tramo_id)
-        if clave not in altos:
-            try:
-                altos[clave] = Decimal(str(await altura_del_muro(self._trazos, UUID(clave))))
-            except ErrorDeCuantificacion:
-                altos[clave] = None
-        return altos[clave]
 
     # ── Acciones ────────────────────────────────────────────────────────────────────────────────────────
 

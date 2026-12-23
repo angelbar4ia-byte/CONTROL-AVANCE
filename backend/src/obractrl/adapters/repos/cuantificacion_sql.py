@@ -1034,6 +1034,24 @@ class RepositorioTrazosSQL:
         ).scalar_one_or_none()
         return Decimal(str(valor)) if valor is not None else None
 
+    async def conversion_de_altura(self, trazo_id: UUID) -> dict[str, Any] | None:
+        valor = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select e.conversion
+                      from enlace_cuantificacion e
+                     where e.trazo_id = :t and e.vigente and e.conversion is not null and e.conversion->>'modo' in ('area', 'vol')
+                     order by e.created_at, e.id limit 1
+                    """
+                ),
+                {"t": str(trazo_id)},
+            )
+        ).scalar_one_or_none()
+        if valor is None:
+            return None
+        return dict(valor) if isinstance(valor, dict) else dict(json.loads(valor))
+
     async def muro_de_trazo(self, trazo_id: UUID) -> dict[str, Any]:
         """Cómo cuenta el muro: altura, caras y partes. Con la migración 0110 pendiente, los valores de defecto."""
         defecto: dict[str, Any] = {"altura_m": None, "caras": 2, "cara": None, "partes": None}

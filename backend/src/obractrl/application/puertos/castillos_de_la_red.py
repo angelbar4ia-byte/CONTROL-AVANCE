@@ -79,6 +79,10 @@ class RepositorioCastillosDeRed(Protocol):
         los conceptos de cada castillo."""
         ...
 
+    async def ubicar(self, obra_id: UUID, plano_id: UUID | None = None) -> dict[str, Any]:
+        """Dónde está parado cada castillo (``castillo_id`` → `UbicacionDeCastillo`): su nivel, el acero que le toca y los tramos de los que sale su alto (D-662)."""
+        ...
+
     async def del_tramo_y_sus_nodos(self, trazo_id: UUID) -> list[dict[str, Any]]:
         """Los castillos que cuelgan de un tramo o de cualquiera de sus dos nodos (los apoyos de su cadena CE2), con el nodo inicial y el final del tramo."""
         ...
