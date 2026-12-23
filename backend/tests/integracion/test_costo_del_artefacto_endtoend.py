@@ -207,3 +207,17 @@ async def test_los_costos_sin_hoja_son_del_catalogo_y_una_hoja_ajena_es_404(
     (p,) = r.json()["plantillas"]
     assert (r.json()["nivel"], Decimal(p["costo_m2"])) == (None, Decimal("150.00"))
     assert (await control.get(COSTOS, params={"plano_id": str(uuid.uuid4())})).status_code == 404
+
+
+async def test_el_extra_del_que_solo_se_sabe_el_destajo_no_pone_precio(
+    control: httpx.AsyncClient, escenario: Escenario, precios: dict[str, Any]
+) -> None:
+    """Su total guardado es el destajo (0217): usarlo daría por completo un costo al que le faltan los materiales."""
+    a = precios["a"]
+    solo_destajo = "update actividad set extra = true, orden_cambio = 'OC-1', precio_unitario = 7, precio_destajo = 7 where id = :a"
+    await _admin((solo_destajo, {"a": a["EST-02310"]}), (solo_destajo, {"a": a["EST-02110"]}))
+    c = await _componer(control, escenario)
+    renglones = _renglones(c)
+    assert renglones["EST-02310"] == (None, None, None)
+    assert renglones["EST-02110"] == (Decimal(100), Decimal("900.00"), "catalogo")
+    assert c["costo"]["completo"] is False

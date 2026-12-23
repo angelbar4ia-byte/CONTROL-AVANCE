@@ -180,7 +180,8 @@ class RepositorioPlantillasDeMuroSQL:
 
     async def precios_de_conceptos(self, obra_id: UUID | None, claves: list[str]) -> list[dict[str, Any]]:
         """En UNA consulta, para todas las claves: la ficha del concepto, el precio de su CPU vigente (sin variante, la última versión) y, con obra, una fila por
-        cada partida (actividad) de la obra que lo mide, con su precio y su nivel (el propio o el del ancestro más cercano del árbol)."""
+        cada partida (actividad) de la obra que lo mide, con su precio y su nivel (el propio o el del ancestro más cercano del árbol).
+        Un trabajo extra del que solo se sabe el destajo guarda ese mismo número como total (0217): no es su precio completo, así que viaja sin precio."""
         if not claves:
             return []
         filas = (
@@ -192,7 +193,9 @@ class RepositorioPlantillasDeMuroSQL:
                         from concepto c left join unidad u on u.id = c.unidad_id
                        where upper(c.clave) = any(cast(:k as text[]))
                     ), subida as (
-                      select a.id, a.concepto_id, a.precio_unitario, a.prototipo_nodo_id, pn.parent_id, coalesce(a.nivel_id, pn.nivel_id) as nivel_id
+                      select a.id, a.concepto_id,
+                             case when a.extra and a.precio_unitario = a.precio_destajo then null else a.precio_unitario end as precio_unitario,
+                             a.prototipo_nodo_id, pn.parent_id, coalesce(a.nivel_id, pn.nivel_id) as nivel_id
                         from actividad a join c on c.id = a.concepto_id
                         left join prototipo_nodo pn on pn.id = a.prototipo_nodo_id
                        where a.obra_id = cast(:o as uuid)
