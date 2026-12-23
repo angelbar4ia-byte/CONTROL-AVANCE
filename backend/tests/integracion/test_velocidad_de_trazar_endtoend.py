@@ -97,6 +97,7 @@ async def _cuadro(c, o, a, lado: float = 2.5) -> list[str]:
     ]
 
 
+# Se borra el PRIMER muro del cuadro: recorta a sus vecinos (en un empate pasa el primero que se trazó), así que antes sincronizaba por los vecinos y otra vez por la toma del muro.
 async def test_borrar_un_muro_de_la_hoja_rehace_la_obra_una_sola_vez(
     control, escenario: Escenario, presupuesto, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -104,7 +105,7 @@ async def test_borrar_un_muro_de_la_hoja_rehace_la_obra_una_sola_vez(
     o, a = await _prepara(c, e, presupuesto)
     lados = await _cuadro(c, o, a)
     with _contar_sincronizaciones(monkeypatch) as sincronizaciones:
-        assert (await c.delete(f"{API}/trazos/{lados[-1]}")).status_code in (200, 204)
+        assert (await c.delete(f"{API}/trazos/{lados[0]}")).status_code in (200, 204)
     assert sincronizaciones[0] == 1
 
 
