@@ -193,3 +193,25 @@ def test_las_puntas_que_se_juntan_siguen_el_tipo_del_artefacto_por_id_y_no_por_c
     assert {g.ancho_m for g in quedan if g.id in ids} == {ANCHOS["K-1"]}, (
         "el de la unión sigue en K-3"
     )
+
+
+@pytest.mark.parametrize("al_reves", [False, True])
+def test_en_dos_muros_encimados_se_queda_quitado_el_que_se_quito_y_no_el_del_otro_muro(
+    al_reves: bool,
+) -> None:
+    # Dos muros encimados en y = 0, con sus castillos en los mismos puntos: K-1 de (13,0) a (0,0) y K-2 de (18,0) a (3,0). Se quita el K-1 de x = 8 (a 5.00 m de su inicio);
+    # el K-2 de ese mismo punto (a 10.00 m del suyo) se queda puesto.
+    muros: list[Muro] = [("t00", (13, 0), (0, 0), "K-1"), ("t01", (18, 0), (3, 0), "K-2")]
+    planes = {"t00": K1, "t01": K2}
+    red = _red(muros)
+    inicial = _con_ids(_guardados(_corre(red, planes)), al_reves)
+    en_8 = [
+        g
+        for g in inicial
+        if (p := punto_del_castillo(red, g.nodo_id, g.tramo_id, g.distancia_m, 1.0)) and abs(p[0] - 8) < 0.01
+    ]
+    assert sorted(str(g.tramo_id) for g in en_8) == ["t00", "t01"]
+    quitado = next(g for g in en_8 if g.tramo_id == "t00")
+    guardados = [replace(g, suprimido=True) if g.id == quitado.id else g for g in inicial]
+    r = _corre(red, planes, guardados)
+    assert _sin_cambios(r), f"nadie más se mueve: mover {r.mover}, crear {r.crear}, borrar {r.borrar}"
