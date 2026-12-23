@@ -30,7 +30,7 @@ Funciones puras, sin base de datos, sin PostGIS, sin FastAPI.
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from enum import StrEnum
@@ -243,7 +243,7 @@ def plan_del_tramo(
         avisos.append(f"El artefacto trae {len(separados)} castillos por separación: se coloca el primero ({ref(separados[0])}).")
     if len(extremos) > 1:
         avisos.append(f"El artefacto trae {len(extremos)} castillos en extremos: se coloca el primero ({ref(extremos[0])}).")
-    inter: Mapping[str, object] | None = (separados or otros or [None])[0]
+    inter: Mapping[str, object] | None = next(iter(separados or otros), None)
     inter_sep: Decimal | None = None
     if inter is not None:
         if regla(inter) == "separacion" and inter.get("sep_m") not in (None, ""):
@@ -335,17 +335,27 @@ def reconciliar(
 
     por_clave = {c.clave: c for c in guardados if c.clave}
     deseados: dict[str, CastilloDeRegla] = {}
+    # Un nodo que ya tiene un castillo puesto a mano (u otro que no es el suyo de regla) no recibe otro por regla.
+    ocupados = {g.nodo_id for g in guardados if g.nodo_id and not g.suprimido and g.clave != f"nodo:{g.nodo_id}" and not (g.clave or "").startswith("sep:")}
     # 1 · Nodos: la hoja dice en qué tipos de nodo van; el tipo es el del tramo que lo carga y, si ese no pide castillo, el del primer tramo que sí lo pide (en el orden de la red).
+    # Un nodo de paso donde CAMBIA lo que se pide es la punta de un muro: lleva castillo si alguno de los dos tramos tiene un artefacto que lo pide.
     for nodo_id in sorted(red.nodos):
-        regla = reglas.del_nodo(red.tipo_de_nodo(nodo_id)) if red.grado(nodo_id) else None
-        if regla is None:
+        if not red.grado(nodo_id) or nodo_id in ocupados:
+            continue
+        tipo = red.tipo_de_nodo(nodo_id)
+        de_nodo = reglas.del_nodo(tipo)
+        if tipo is TipoDeNodo.PASO:
+            a_, b_ = (plan_de(t.id) for t in red.tramos_en(nodo_id))
+            if _clave_de_plan(a_) != _clave_de_plan(b_) and any(p.con_artefacto and p.pide for p in (a_, b_)):
+                de_nodo = ReglaDeCastillo.EXTREMO
+        if de_nodo is None:
             continue
         cargo = tramo_de_cargo(red, nodo_id=nodo_id)
-        candidatos = ([red.tramos[cargo]] if cargo in red.tramos else []) + sorted((t for t in red.tramos_en(nodo_id) if t.id != cargo), key=lambda t: (t.orden, t.id))
+        candidatos = ([red.tramos[cargo]] if cargo is not None and cargo in red.tramos else []) + sorted((t for t in red.tramos_en(nodo_id) if t.id != cargo), key=lambda t: (t.orden, t.id))
         ref = next((plan_de(t.id).nodo_ref for t in candidatos if plan_de(t.id).pide and plan_de(t.id).nodo_ref in anchos), None)
         if ref is not None:
             clave = f"nodo:{nodo_id}"
-            deseados[clave] = CastilloDeRegla(clave, regla, nodo_id=nodo_id, elemento_ref=ref)
+            deseados[clave] = CastilloDeRegla(clave, de_nodo, nodo_id=nodo_id, elemento_ref=ref)
     # 2 · Jambas (fase 2.3): a cada lado del vano que las pide (o de todos, con la regla de la hoja), sin salirse del tramo, sin encimarse con el castillo de un extremo ni con otro vano.
     huecos: dict[str, list[tuple[Decimal, Decimal]]] = {}
     for v in vanos:
@@ -382,41 +392,44 @@ def reconciliar(
             return False, _donde(regla)
         return True, _donde_guardado(g)
 
-    # 3 · Separación máxima, tramo por tramo: los anclajes son los extremos del tramo y todo castillo que ya cuelga de él (jambas, movidos, manuales); los que la propia regla
-    # genera no son anclajes (así quitar o mover uno no cambia a los demás).
-    anclajes: dict[str, set[Decimal]] = {t.id: {Decimal(0), _largo(red, t, escala)} for t in red.tramos.values()}
-    for clave, regla in deseados.items():
-        cuenta, (_, tramo_id, d) = efectivo(clave, regla)
-        if cuenta and tramo_id in anclajes and d is not None:
-            anclajes[tramo_id].add(d)
-    for g in guardados:
-        es_ancla = g.origen == ORIGEN_MANUAL or (g.movido and g.clave not in deseados)
-        if g.tramo_id in anclajes and g.distancia_m is not None and not g.suprimido and es_ancla and not (g.clave or "").startswith("sep:"):
-            anclajes[g.tramo_id].add(g.distancia_m)
-    for tramo in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
-        plan = plan_de(tramo.id)
-        if not plan.pide or plan.inter_sep_m is None or plan.inter_ref not in anchos:
-            continue
-        sep, ancho = plan.inter_sep_m, anchos[plan.inter_ref]
-        vacios = huecos.get(tramo.id, [])
-        puntos = sorted(anclajes[tramo.id])
-        n = 0
-        for a, b in pairwise(puntos):
-            hueco = b - a
-            if hueco <= sep:
-                continue
-            faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
-            for j in range(1, faltan + 1):
-                n += 1
-                donde = _q(a + hueco * j / (faltan + 1))
-                # Un castillo de separación no cae dentro de un vano (el vano manda: ahí no hay muro); el número `n` se conserva para no mover la clave de los demás.
-                if any(va + _EPS < donde + ancho / 2 and donde - ancho / 2 < vb - _EPS for va, vb in vacios):
-                    continue
-                clave = f"sep:{tramo.id}:{n}"
-                deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, tramo_id=tramo.id, distancia_m=donde, elemento_ref=plan.inter_ref)
-
+    # 3 · Separación máxima, sobre el muro recto completo (la corrida): ver `_separados`.
+    anclas: list[tuple[str | None, str | None, Decimal | None, Decimal]] = []
+    for clave, r_ in deseados.items():
+        cuenta, (n_id, t_id, dist_a) = efectivo(clave, r_)
+        if cuenta:
+            anclas.append((n_id, t_id, dist_a, anchos.get(r_.elemento_ref or reglas.elemento_ref, ancho_m)))
+    lugares = _separados(red, plan_de, escala, anclas, huecos, anchos)
+    sep_guardados = [g for g in guardados if g.origen == ORIGEN_REGLA and (g.clave or "").startswith("sep:")]
+    asignado = _emparejar(red, escala, sep_guardados, lugares)
+    emparejados = {g.id for g in asignado.values()}
     resultado = Reconciliacion()
-    resultado.tipos = {c: r.elemento_ref or reglas.elemento_ref for c, r in deseados.items()}
+    usadas = {c.clave for c in guardados if c.clave} | set(deseados)
+    # Lo que no se emparejó y se encimaría con algo puesto a mano o movido, la regla no lo pone.
+    tocados = [
+        g for g in guardados
+        if not g.suprimido and g.id not in emparejados and (g.origen == ORIGEN_MANUAL or g.movido or g.tipo_a_mano) and not (g.clave or "").startswith(("nodo:", "jamba:"))
+    ]
+    puntos_tocados = [(_punto(red, g.nodo_id, g.tramo_id, g.distancia_m, escala), g.ancho_m) for g in tocados]
+    for i, lugar in enumerate(lugares):
+        g = asignado.get(i)
+        if g is not None:
+            resultado.tipos[g.clave or ""] = lugar.ref
+            if not g.movido and _donde_guardado(g) != (lugar.nodo_id, lugar.tramo_id, lugar.distancia_m):
+                resultado.mover.append((g.id, CastilloDeRegla(g.clave or "", ReglaDeCastillo.SEPARACION, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, elemento_ref=lugar.ref)))
+            continue
+        p = _punto(red, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, escala)
+        if p is not None and any(q is not None and math.hypot(p[0] - q[0], p[1] - q[1]) < float((lugar.ancho + w) / 2 - _EPS) for q, w in puntos_tocados):
+            continue
+        n = 1
+        while f"sep:{lugar.corrida}:{n}" in usadas:
+            n += 1
+        clave = f"sep:{lugar.corrida}:{n}"
+        usadas.add(clave)
+        deseados[clave] = CastilloDeRegla(clave, ReglaDeCastillo.SEPARACION, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, elemento_ref=lugar.ref)
+        resultado.tipos[clave] = lugar.ref
+    for clave, c in deseados.items():
+        if not clave.startswith("sep:"):
+            resultado.tipos[clave] = c.elemento_ref or reglas.elemento_ref
     for clave in sorted(deseados):
         regla = deseados[clave]
         g = por_clave.get(clave)
@@ -424,18 +437,230 @@ def reconciliar(
             resultado.crear.append(regla)
         elif g.regla is not None and g.regla != regla.regla.value:
             resultado.reclasificar.append((g.id, regla.regla.value))
-        if g is not None and not g.movido and not g.suprimido and _donde_guardado(g) != _donde(regla):
+        if g is not None and not clave.startswith("sep:") and not g.movido and not g.suprimido and _donde_guardado(g) != _donde(regla):
             resultado.mover.append((g.id, regla))
     for g in guardados:
-        if g.origen == ORIGEN_REGLA and g.clave not in deseados and not g.movido and not g.tipo_a_mano:
+        if g.origen != ORIGEN_REGLA or g.movido or g.tipo_a_mano:
+            continue
+        if (g.clave or "").startswith("sep:"):
+            if g.id not in emparejados:
+                resultado.borrar.append(g.id)
+        elif g.clave not in deseados:
             resultado.borrar.append(g.id)
     # Un castillo manual o movido sobre un tramo que se acortó no se sale de él.
     for g in guardados:
-        if g.tramo_id in red.tramos and g.distancia_m is not None and not g.suprimido and g.id not in resultado.borrar:
+        if g.tramo_id is not None and g.tramo_id in red.tramos and g.distancia_m is not None and not g.suprimido and g.id not in resultado.borrar:
             largo = _largo(red, red.tramos[g.tramo_id], escala)
             if g.distancia_m > largo + _EPS and (g.origen == ORIGEN_MANUAL or g.movido):
                 resultado.recortar.append((g.id, largo))
     return resultado
+
+
+# ── La separación sobre el muro recto completo ───────────────────────────────────────────────────────
+
+
+def _clave_de_plan(p: PlanDeTramo) -> tuple[object, ...]:
+    """Lo que pide un tramo, sin de dónde sale: dos tramos que piden lo mismo son el mismo muro si siguen en línea recta."""
+    return (p.pide, p.nodo_ref, p.inter_ref, p.inter_sep_m)
+
+
+@dataclass(frozen=True, slots=True)
+class _Segmento:
+    tramo: Tramo
+    adelante: bool
+    desde: Decimal
+    largo: Decimal
+
+    def posicion(self, d: Decimal) -> Decimal:
+        return self.desde + (d if self.adelante else self.largo - d)
+
+
+@dataclass
+class _Corrida:
+    """Los tramos seguidos en línea recta que piden lo mismo entre nodos: un muro recto. Se le mide a lo largo (`posicion`, desde su primera punta)."""
+
+    segmentos: list[_Segmento]
+    plan: PlanDeTramo
+    nodos: dict[str, Decimal] = field(default_factory=dict)
+
+    @property
+    def largo(self) -> Decimal:
+        s = self.segmentos[-1]
+        return s.desde + s.largo
+
+    @property
+    def id(self) -> str:
+        return min(s.tramo.id for s in self.segmentos)
+
+    def posicion(self, nodo_id: str | None, tramo_id: str | None, d: Decimal | None) -> Decimal | None:
+        if nodo_id is not None:
+            return self.nodos.get(nodo_id)
+        for s in self.segmentos:
+            if s.tramo.id == tramo_id and d is not None:
+                return s.posicion(d)
+        return None
+
+    def lugar(self, p: Decimal) -> tuple[str | None, str | None, Decimal]:
+        """Dónde cuelga un castillo a la posición `p`: del nodo de paso si cae en él, y si no del tramo."""
+        for nodo_id, q in self.nodos.items():
+            if abs(q - p) <= _EPS:
+                return nodo_id, None, Decimal(0)
+        for s in self.segmentos:
+            if s.desde - _EPS <= p <= s.desde + s.largo + _EPS:
+                return None, s.tramo.id, _q(p - s.desde if s.adelante else s.largo - (p - s.desde))
+        s = self.segmentos[-1]
+        return None, s.tramo.id, _q(s.largo)
+
+
+def _corridas(red: RedDeMuros, plan_de: Callable[[str], PlanDeTramo], escala: float) -> list[_Corrida]:
+    pares: dict[tuple[str, str], str] = {}
+    for nodo_id in red.nodos:
+        for t1, t2 in red.lineas_rectas(nodo_id):
+            p1, p2 = plan_de(t1.id), plan_de(t2.id)
+            if t1.id != t2.id and _clave_de_plan(p1) == _clave_de_plan(p2) and p1.pide and p1.inter_sep_m is not None:
+                pares[(t1.id, nodo_id)] = t2.id
+                pares[(t2.id, nodo_id)] = t1.id
+    vistos: set[str] = set()
+    corridas: list[_Corrida] = []
+    for t in sorted(red.tramos.values(), key=lambda t: (t.orden, t.id)):
+        plan = plan_de(t.id)
+        if t.id in vistos or not plan.pide or plan.inter_sep_m is None or plan.inter_ref is None:
+            continue
+        actual, entra, atras = t, t.nodo_ini, {t.id}
+        while (actual.id, entra) in pares:  # retrocede hasta la primera punta
+            previo = red.tramos[pares[(actual.id, entra)]]
+            if previo.id in atras:
+                break
+            atras.add(previo.id)
+            entra = previo.nodo_fin if previo.nodo_ini == entra else previo.nodo_ini
+            actual = previo
+        segmentos: list[_Segmento] = []
+        desde = Decimal(0)
+        nodos: dict[str, Decimal] = {}
+        while True:
+            adelante = actual.nodo_ini == entra
+            largo = _largo(red, actual, escala)
+            segmentos.append(_Segmento(actual, adelante, desde, largo))
+            vistos.add(actual.id)
+            nodos[entra] = desde
+            desde += largo
+            sale = actual.nodo_fin if adelante else actual.nodo_ini
+            nodos[sale] = desde
+            siguiente = pares.get((actual.id, sale))
+            if siguiente is None or siguiente in vistos:
+                break
+            actual, entra = red.tramos[siguiente], sale
+        corridas.append(_Corrida(segmentos, plan, nodos))
+    return corridas
+
+
+@dataclass(frozen=True, slots=True)
+class _Lugar:
+    """Un lugar donde la separación pide un castillo."""
+
+    corrida: str
+    ref: str
+    ancho: Decimal
+    sep: Decimal
+    nodo_id: str | None
+    tramo_id: str | None
+    distancia_m: Decimal | None
+    posicion: Decimal
+
+
+def _separados(
+    red: RedDeMuros,
+    plan_de: Callable[[str], PlanDeTramo],
+    escala: float,
+    anclas: Sequence[tuple[str | None, str | None, Decimal | None, Decimal]],
+    huecos: Mapping[str, Sequence[tuple[Decimal, Decimal]]],
+    anchos: Mapping[str, Decimal],
+) -> list[_Lugar]:
+    """Los lugares donde la regla de separación pone un castillo, repartidos sobre cada muro recto completo: entre dos anclas (las puntas del muro, los castillos de sus nodos y
+    las jambas), si pasan de la separación, a partes iguales. Un lugar que cae dentro de un vano se corre a la jamba libre más cercana; si no cabe, no se pone."""
+    lugares: list[_Lugar] = []
+    for c in _corridas(red, plan_de, escala):
+        ref, sep = c.plan.inter_ref, c.plan.inter_sep_m
+        if ref is None or sep is None or ref not in anchos:
+            continue
+        w = anchos[ref]
+        puestos: list[tuple[Decimal, Decimal]] = [(Decimal(0), Decimal(0)), (c.largo, Decimal(0))]
+        for nodo_id, tramo_id, d, ancho in anclas:
+            p = c.posicion(nodo_id, tramo_id, d)
+            if p is not None:
+                puestos.append((p, ancho))
+        vacios: list[tuple[Decimal, Decimal]] = []
+        for s in c.segmentos:
+            for va, vb in huecos.get(s.tramo.id, ()):
+                x, y = s.posicion(va), s.posicion(vb)
+                vacios.append((min(x, y), max(x, y)))
+        puestos.sort()
+        candidatos: list[Decimal] = []
+        for (a, _), (b, _) in pairwise(puestos):
+            hueco = b - a
+            if hueco <= sep + _EPS:
+                continue
+            faltan = int((hueco / sep).to_integral_value(ROUND_CEILING)) - 1
+            candidatos.extend(_q(a + hueco * j / (faltan + 1)) for j in range(1, faltan + 1))
+        for p in sorted(candidatos):
+            candidato: Decimal = p
+            en = next(((va, vb) for va, vb in vacios if va + _EPS < p + w / 2 and p - w / 2 < vb - _EPS), None)
+            if en is not None:
+                opciones = [q for q in (_q(en[0] - w / 2), _q(en[1] + w / 2)) if q - w / 2 >= -_EPS and q + w / 2 <= c.largo + _EPS]
+                opciones = [
+                    q
+                    for q in opciones
+                    if not any(va + _EPS < q + w / 2 and q - w / 2 < vb - _EPS for va, vb in vacios)
+                    and not any(abs(q - x) < (w + a) / 2 - _EPS for x, a in puestos)
+                ]
+                if not opciones:
+                    continue
+                p = min(opciones, key=lambda q: (abs(q - candidato), q))  # noqa: PLW2901
+            puestos.append((p, w))
+            nodo_id, tramo_id, d = c.lugar(p)
+            lugares.append(_Lugar(c.id, ref, w, sep, nodo_id, tramo_id, d, p))
+    return lugares
+
+
+def _punto(red: RedDeMuros, nodo_id: str | None, tramo_id: str | None, d: Decimal | None, escala: float) -> tuple[float, float] | None:
+    """El punto del plano, en metros, donde está un castillo (colgado de un nodo, o de un tramo a una distancia)."""
+    if nodo_id is not None:
+        n = red.nodos.get(nodo_id)
+        return None if n is None else (n.x * escala, n.y * escala)
+    t = red.tramos.get(tramo_id or "")
+    if t is None or d is None:
+        return None
+    a, b = red.nodos[t.nodo_ini], red.nodos[t.nodo_fin]
+    largo = red.largo_m(t, escala)
+    f = float(d) / largo if largo > 0 else 0.0
+    return ((a.x + (b.x - a.x) * f) * escala, (a.y + (b.y - a.y) * f) * escala)
+
+
+def _emparejar(red: RedDeMuros, escala: float, guardados: Sequence[CastilloGuardado], lugares: Sequence[_Lugar]) -> dict[int, CastilloGuardado]:
+    """Cada castillo de separación guardado toma el lugar más cercano (a menos de una separación) de los que pide la regla ahora: lo tocado a mano sigue a su lugar aunque los lugares
+    cambien (partir, una T nueva, otro muro en línea). Uno a uno: los más cercanos primero."""
+    pares: list[tuple[float, str, int]] = []
+    por_id = {g.id: g for g in guardados}
+    for g in guardados:
+        p = _punto(red, g.nodo_id, g.tramo_id, g.distancia_m, escala)
+        if p is None:
+            continue
+        for i, lugar in enumerate(lugares):
+            q = _punto(red, lugar.nodo_id, lugar.tramo_id, lugar.distancia_m, escala)
+            if q is None:
+                continue
+            dist = math.hypot(p[0] - q[0], p[1] - q[1])
+            if dist < float(lugar.sep):
+                pares.append((dist, g.id, i))
+    pares.sort()
+    asignado: dict[int, CastilloGuardado] = {}
+    usados: set[str] = set()
+    for _, gid, i in pares:
+        if i in asignado or gid in usados:
+            continue
+        asignado[i] = por_id[gid]
+        usados.add(gid)
+    return asignado
 
 
 # ── Partir un tramo ─────────────────────────────────────────────────────────────────────────────────
@@ -463,22 +688,19 @@ def punto_de_corte(red: RedDeMuros, tramo_id: str, distancia_m: Decimal, escala:
     return PuntoDeCorte(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, largo, _q(distancia_m))
 
 
-def repartir_al_partir(castillos: Iterable[CastilloGuardado], corte_m: Decimal) -> tuple[list[tuple[str, Decimal]], list[tuple[str, Decimal]], list[str]]:
-    """De los castillos que cuelgan del tramo que se parte: `(quedan, pasan, quitar)`. Los que están antes del corte se quedan en el primer tramo con la misma distancia; los que
-    están desde el corte pasan al segundo con la distancia desde el corte; los quitados por la regla de separación (`suprimido`) se borran: su clave ya no significa nada."""
+def repartir_al_partir(castillos: Iterable[CastilloGuardado], corte_m: Decimal) -> tuple[list[tuple[str, Decimal]], list[tuple[str, Decimal]]]:
+    """De los castillos que cuelgan del tramo que se parte: `(quedan, pasan)`. Los que están antes del corte se quedan en el primer tramo con la misma distancia; los que
+    están desde el corte pasan al segundo con la distancia desde el corte. Los quitados (`suprimido`) van igual que los demás: partir no los revive ni los borra, siguen quitados."""
     quedan: list[tuple[str, Decimal]] = []
     pasan: list[tuple[str, Decimal]] = []
-    quitar: list[str] = []
     for c in castillos:
-        if c.suprimido:
-            quitar.append(c.id)
-        elif c.distancia_m is None:
+        if c.distancia_m is None:
             continue
-        elif c.distancia_m < corte_m:
+        if c.distancia_m < corte_m:
             quedan.append((c.id, c.distancia_m))
         else:
             pasan.append((c.id, _q(c.distancia_m - corte_m)))
-    return quedan, pasan, quitar
+    return quedan, pasan
 
 
 def partir_logicos(tramos: Sequence[Mapping[str, object]], corte_m: Decimal) -> tuple[list[dict[str, object]], list[dict[str, object]]]:

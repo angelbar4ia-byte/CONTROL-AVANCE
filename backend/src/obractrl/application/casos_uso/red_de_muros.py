@@ -511,10 +511,9 @@ class GestionarRedDeMuros:
                     await self._red.fijar_conversion(e["id_a"], {**conv, "tramos": despues})
             if self._castillos is not None:
                 guardados = [c for c in await self._castillos.de_la_hoja(plano_id, version) if c["tramo_id"] and str(c["tramo_id"]) == str(trazo_id)]
-                _, pasan, quitar = repartir_al_partir([guardado_de(c) for c in guardados], d)
+                _, pasan = repartir_al_partir([guardado_de(c) for c in guardados], d)
                 for cid, dist in pasan:
                     await self._castillos.poner_donde(UUID(cid), nodo_id=None, tramo_id=nuevo_id, distancia_m=dist)
-                await self._castillos.borrar([UUID(i) for i in quitar])
                 if castillo is not None:
                     castillo_id = uuid4()
                     ref, ancho = castillo

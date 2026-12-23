@@ -169,6 +169,10 @@ class RedDeMuros:
         lineas.extend([s.tramo] for k, s in enumerate(salidas) if k not in usados)
         return lineas
 
+    def lineas_rectas(self, nodo_id: str) -> list[tuple[Tramo, Tramo]]:
+        """Las parejas de tramos que siguen en línea recta por el nodo (la T tiene una, el cruce dos, el nodo de paso una)."""
+        return [(linea[0], linea[1]) for linea in self._lineas(nodo_id) if len(linea) == 2]
+
     def tipo_de_nodo(self, nodo_id: str) -> TipoDeNodo:
         n = self.grado(nodo_id)
         if n <= 1:

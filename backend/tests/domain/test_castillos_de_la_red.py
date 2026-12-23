@@ -324,17 +324,16 @@ def test_el_punto_de_corte_respeta_la_escala_del_plano() -> None:
     assert (p.x, p.y) == (0.0, 25.0)
 
 
-def test_al_partir_los_castillos_se_reparten_por_distancia_y_los_quitados_se_borran() -> None:
+def test_al_partir_los_castillos_se_reparten_por_distancia_y_los_quitados_siguen_quitados() -> None:
     cs = [
         CastilloGuardado("a", ANCHO, ORIGEN_MANUAL, tramo_id="t1", distancia_m=D("2.000")),
         CastilloGuardado("b", ANCHO, ORIGEN_MANUAL, tramo_id="t1", distancia_m=D("6.500")),
         CastilloGuardado("c", ANCHO, ORIGEN_REGLA, "sep:t1:1", suprimido=True, tramo_id="t1", distancia_m=D("5.000")),
         CastilloGuardado("d", ANCHO, ORIGEN_MANUAL, tramo_id="t1", distancia_m=D("4.000")),
     ]
-    quedan, pasan, quitar = repartir_al_partir(cs, D("4.000"))
+    quedan, pasan = repartir_al_partir(cs, D("4.000"))
     assert quedan == [("a", D("2.000"))]
-    assert pasan == [("b", D("2.500")), ("d", D("0.000"))]
-    assert quitar == ["c"]
+    assert pasan == [("b", D("2.500")), ("c", D("1.000")), ("d", D("0.000"))]  # el quitado pasa con su lugar: sigue quitado
 
 
 def test_los_tramos_logicos_de_un_enlace_se_cortan_en_el_corte() -> None:
@@ -382,13 +381,13 @@ def test_una_jamba_que_caeria_dentro_de_otro_vano_no_se_pone() -> None:
     assert claves == ["jamba:v1:-1"]
 
 
-def test_un_castillo_de_separacion_no_cae_dentro_de_un_vano() -> None:
+def test_un_castillo_de_separacion_no_cae_dentro_de_un_vano_se_corre_a_su_jamba() -> None:
+    """D-661: un vano no quita castillos. El que caería dentro se corre a la jamba libre más cercana (a medio ancho de castillo del borde)."""
     red = _red({"a": (0, 0), "b": (10, 0)}, [("t1", "a", "b", "0.15")])
     reglas = ReglasDeCastillos(separacion_max_m=D("3.00"))
     sin_vano = {c.clave: c.distancia_m for c in _calcular(red, reglas).crear if c.clave.startswith("sep:")}
     assert sorted(sin_vano.values()) == [D("2.500"), D("5.000"), D("7.500")]
-    # Una puerta de 1.00 m centrada en 5: el castillo que caería en 5 se omite; los otros dos se quedan donde estaban y conservan su clave.
+    # Una puerta de 1.00 m centrada en 5 (4.50 a 5.50): el de 5.00 se corre a la jamba, a 4.425 (a igual distancia, la de antes).
     puerta = VanoParaJamba("v1", "t1", D("5"), D("1.00"))
-    con_vano = {c.clave: c.distancia_m for c in _calcular(red, reglas, vanos=[puerta]).crear if c.clave.startswith("sep:")}
-    assert sorted(con_vano.values()) == [D("2.500"), D("7.500")]
-    assert set(con_vano) < set(sin_vano)
+    con_vano = [c.distancia_m for c in _calcular(red, reglas, vanos=[puerta]).crear if c.clave.startswith("sep:")]
+    assert sorted(con_vano) == [D("2.500"), D("4.425"), D("7.500")]
