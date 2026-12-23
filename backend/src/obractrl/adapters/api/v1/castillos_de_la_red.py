@@ -95,6 +95,7 @@ class CastilloRespuesta(BaseModel):
     movido: bool
     tipo_a_mano: bool = Field(default=False, description="Su tipo lo eligió quien cuantifica: ni el artefacto ni la hoja lo devuelven al suyo hasta restaurarlo.")
     fuente: str = Field(default="hoja", description="De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica).")
+    alto_m: Decimal | None = Field(default=None, description="Lo que sube el castillo y se paga: el alto del muro al que se carga. Vacío si no se sabe.")
     x: float | None = None
     y: float | None = None
 

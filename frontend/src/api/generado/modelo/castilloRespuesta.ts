@@ -10,6 +10,7 @@ import type { CastilloRespuestaTramoId } from "./castilloRespuestaTramoId";
 import type { CastilloRespuestaDistanciaM } from "./castilloRespuestaDistanciaM";
 import type { CastilloRespuestaCargoTramoId } from "./castilloRespuestaCargoTramoId";
 import type { CastilloRespuestaRegla } from "./castilloRespuestaRegla";
+import type { CastilloRespuestaAltoM } from "./castilloRespuestaAltoM";
 import type { CastilloRespuestaX } from "./castilloRespuestaX";
 import type { CastilloRespuestaY } from "./castilloRespuestaY";
 
@@ -33,6 +34,8 @@ export interface CastilloRespuesta {
   tipo_a_mano?: boolean;
   /** De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica). */
   fuente?: string;
+  /** Lo que sube el castillo y se paga: el alto del muro al que se carga. Vacío si no se sabe. */
+  alto_m?: CastilloRespuestaAltoM;
   x?: CastilloRespuestaX;
   y?: CastilloRespuestaY;
 }

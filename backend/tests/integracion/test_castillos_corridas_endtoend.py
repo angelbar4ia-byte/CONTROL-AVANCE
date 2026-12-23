@@ -110,7 +110,7 @@ async def test_un_castillo_por_lugar_y_el_nuevo_toma_el_tipo_de_entre_nodos(esce
 async def test_colocar_en_un_muro_de_la_red_no_duplica_sus_castillos(escenario: Escenario, control: httpx.AsyncClient) -> None:
     await _k2(control)
     pid = await _artefacto(control, [{"ref": "K-2", "regla": "separacion", "sep_m": "3"}], "K-2 cada 3 m")
-    plano, (m,) = await _muro_en(control, escenario, [9], pid)
+    _plano, (m,) = await _muro_en(control, escenario, [9], pid)
     antes = await _cantidad(escenario)
     r = await control.post(f"/api/v1/trazos/{m['trazo_id']}/muro/plantilla/colocar")
     assert r.status_code == 422 and "ya están en la planta" in r.text, r.text
@@ -137,6 +137,8 @@ async def test_un_muro_que_pasa_de_la_separacion_avisa_sin_bloquear(escenario: E
     plano, (m,) = await _muro_en(control, escenario, [9], pid)
     d = await _castillos(control, plano)
     assert d["separaciones"] == []
+    # Cada castillo dice lo que sube (el alto del muro): de ahí salen los metros de la tabla por tipo.
+    assert {Decimal(str(c["alto_m"])) for c in _vigentes(d)} == {Decimal("3")}
     tercero = next(c for c in _vigentes(d) if round(c["x"], 1) == 3.0)
     r = await control.patch(f"/api/v1/castillos/{tercero['id']}", json={"tramo_id": m["trazo_id"], "distancia_m": "2.4"})
     assert r.status_code == 200, r.text

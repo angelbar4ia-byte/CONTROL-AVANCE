@@ -71,6 +71,9 @@ export interface CastilloParaMostrar {
   readonly y?: number | null;
   readonly cargo_tramo_id?: string | null;
   readonly tramo_id?: string | null;
+  readonly ancho_m?: number | string | null;
+  /** Lo que sube el castillo y se paga (lo da el servidor). */
+  readonly alto_m?: number | string | null;
 }
 
 /**
@@ -132,4 +135,97 @@ export function castilloBajoElClic<T extends CastilloParaMostrar>(castillos: rea
     }
   }
   return mejor;
+}
+
+/** Un castillo ya listo para dibujarse a escala sobre su muro: su ancho a lo largo y el grosor del muro a lo ancho. Todo en unidades de plano salvo lo que dice metros. */
+export interface CastilloEnPlanta {
+  readonly id: string;
+  /** El muro a lo largo del cual se arrastra (el tramo donde cuelga o, si cuelga de un nodo, el que lo carga). */
+  readonly trazoId: string;
+  readonly x: number;
+  readonly y: number;
+  /** Hacia dónde corre el muro, en grados. */
+  readonly angulo: number;
+  readonly anchoPlano: number;
+  readonly grosorPlano: number;
+  readonly tipo: string;
+  /** Lo que se ve de él: «movido», «otro tipo» o «a mano» (vacío si es tal cual lo pone el artefacto o la hoja). */
+  readonly ajuste: 'movido' | 'otro tipo' | 'a mano' | null;
+  /** Distancia desde el inicio del muro, en unidades de plano, y el largo del muro (también en unidades de plano). */
+  readonly distanciaPlano: number;
+  readonly largoPlano: number;
+  /** Metros por unidad de plano de este muro (para leer las distancias mientras se arrastra). */
+  readonly metrosPorUnidad: number;
+}
+
+interface NodoConXY {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+}
+interface TramoConLargo {
+  readonly trazo_id: string;
+  readonly nodo_ini_id: string;
+  readonly nodo_fin_id: string;
+  readonly largo_m: number;
+  readonly grosor_m: string;
+}
+
+/** Los castillos (sin los quitados) con lo que hace falta para dibujarlos a escala sobre su muro, arrastrarlos y leer las distancias. */
+export function castillosEnPlanta(castillos: readonly CastilloParaMostrar[], nodos: readonly NodoConXY[], tramos: readonly TramoConLargo[]): CastilloEnPlanta[] {
+  const porNodo = new Map(nodos.map((n) => [n.id, n]));
+  const porTramo = new Map(tramos.map((t) => [t.trazo_id, t]));
+  const salida: CastilloEnPlanta[] = [];
+  for (const c of castillos) {
+    if (c.suprimido || c.x == null || c.y == null) continue;
+    const trazoId = c.tramo_id ?? c.cargo_tramo_id;
+    const t = trazoId ? porTramo.get(trazoId) : undefined;
+    const a = t ? porNodo.get(t.nodo_ini_id) : undefined;
+    const b = t ? porNodo.get(t.nodo_fin_id) : undefined;
+    if (!t || !a || !b || !trazoId) continue;
+    const largoPlano = Math.hypot(b.x - a.x, b.y - a.y);
+    if (largoPlano === 0 || t.largo_m <= 0) continue;
+    const metrosPorUnidad = t.largo_m / largoPlano;
+    const ancho = c.ancho_m;
+    const distancia = Math.hypot(c.x - a.x, c.y - a.y);
+    salida.push({
+      id: c.id,
+      trazoId,
+      x: c.x,
+      y: c.y,
+      angulo: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI,
+      anchoPlano: Number(ancho ?? 0.15) / metrosPorUnidad,
+      grosorPlano: Number(t.grosor_m) / metrosPorUnidad,
+      tipo: c.elemento_ref,
+      ajuste: c.origen === 'manual' ? 'a mano' : c.movido ? 'movido' : c.tipo_a_mano ? 'otro tipo' : null,
+      distanciaPlano: distancia,
+      largoPlano,
+      metrosPorUnidad,
+    });
+  }
+  return salida;
+}
+
+/** Por tipo, cuántas piezas y cuántos metros suben (lo que se paga: el alto de cada una, que da el servidor), sin los quitados: la tablita del panel del muro. */
+export function tablaPorTipo(castillos: readonly CastilloParaMostrar[]): { tipo: string; piezas: number; metros: number }[] {
+  const por = new Map<string, { piezas: number; metros: number }>();
+  for (const c of castillos) {
+    if (c.suprimido) continue;
+    const f = por.get(c.elemento_ref) ?? { piezas: 0, metros: 0 };
+    f.piezas += 1;
+    f.metros += Number(c.alto_m ?? 0);
+    por.set(c.elemento_ref, f);
+  }
+  return [...por.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([tipo, f]) => ({ tipo, piezas: f.piezas, metros: Math.round(f.metros * 1000) / 1000 }));
+}
+
+/** Dónde agregar un castillo en un muro: a la mitad del hueco más largo entre los castillos que ya tiene (y las puntas del tramo), en metros desde su inicio. */
+export function lugarParaAgregar(distanciasM: readonly number[], largoM: number): number {
+  const puntos = [0, largoM, ...distanciasM].filter((d) => Number.isFinite(d)).sort((a, b) => a - b);
+  let mejor = { desde: 0, largo: -1 };
+  for (let i = 0; i + 1 < puntos.length; i += 1) {
+    const hueco = (puntos[i + 1] as number) - (puntos[i] as number);
+    if (hueco > mejor.largo) mejor = { desde: puntos[i] as number, largo: hueco };
+  }
+  return Math.round((mejor.desde + Math.max(mejor.largo, 0) / 2) * 1000) / 1000;
 }

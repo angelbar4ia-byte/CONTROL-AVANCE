@@ -32,6 +32,7 @@ from obractrl.application.casos_uso.cuantificar import (
     GobiernoDeCuantificacionInvalido,
     PlanoNoEncontrado,
     ResultadoDeRecalculo,
+    altura_del_muro,
 )
 from obractrl.application.casos_uso.red_de_muros import (
     GestionarRedDeMuros,
@@ -54,6 +55,7 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
     tramo_de_cargo,
 )
 from obractrl.domain.cuantificacion.red_de_muros import RedDeMuros
+from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.shared.diccionario import Rol
 
 __all__ = [
@@ -93,7 +95,8 @@ class ResultadoDeCastillos:
 
 
 class GestionarCastillosDeLaRed:
-    def __init__(self, *, red: GestionarRedDeMuros, castillos: RepositorioCastillosDeRed, red_repo: RepositorioRedDeMuros, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, red: GestionarRedDeMuros, castillos: RepositorioCastillosDeRed, red_repo: RepositorioRedDeMuros, uow: UnidadDeTrabajo, trazos: Any | None = None) -> None:
+        self._trazos = trazos
         self._gestion = red
         self._castillos = castillos
         self._red = red_repo
@@ -127,6 +130,7 @@ class GestionarCastillosDeLaRed:
         hoja = await planes_de_la_hoja(self._castillos, plano_id, version_plano, dominio)
         avisos.extend(a for a in hoja.avisos if a not in avisos)
         filas = []
+        altos: dict[str, Decimal | None] = {}
         for f in await self._castillos.de_la_hoja(plano_id, version_plano):
             fuente = "a_mano"
             if f["origen"] == ORIGEN_REGLA:
@@ -143,7 +147,7 @@ class GestionarCastillosDeLaRed:
                 largo = dominio.largo_m(t, escala)
                 k = min(max(float(f["distancia_m"]) / largo, 0.0), 1.0) if largo > 0 else 0.0
                 x, y = a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k
-            filas.append({**f, "x": x, "y": y, "fuente": fuente})
+            filas.append({**f, "x": x, "y": y, "fuente": fuente, "alto_m": await self._alto_que_sube(f.get("cargo_tramo_id"), altos)})
         vanos = [
             VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")))
             for v in await self._castillos.vanos_de_los_tramos(plano_id, version_plano)
@@ -157,6 +161,18 @@ class GestionarCastillosDeLaRed:
             "plano_id": plano_id, "version_plano": version_plano, "reglas": reglas, "elemento": ({"clave": elemento["clave"], "nombre": elemento["nombre"], "ancho_m": ancho_del_elemento(elemento)} if elemento else None),
             "castillos": filas, "avisos": avisos,
         }
+
+    async def _alto_que_sube(self, cargo_tramo_id: Any, altos: dict[str, Decimal | None]) -> Decimal | None:
+        """Lo que sube el castillo y se paga: el alto del muro al que se carga (el mismo que usan las tomas). `None` si no hay muro o no se sabe."""
+        if cargo_tramo_id is None or self._trazos is None:
+            return None
+        clave = str(cargo_tramo_id)
+        if clave not in altos:
+            try:
+                altos[clave] = Decimal(str(await altura_del_muro(self._trazos, UUID(clave))))
+            except ErrorDeCuantificacion:
+                altos[clave] = None
+        return altos[clave]
 
     # ── Acciones ────────────────────────────────────────────────────────────────────────────────────────
 

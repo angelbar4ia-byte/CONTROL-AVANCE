@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   castilloBajoElClic,
   castillosDelMuro,
+  castillosEnPlanta,
+  lugarParaAgregar,
+  tablaPorTipo,
   etiquetasDeCastillos,
   origenDelCastillo,
   resumenDeCastillos,
@@ -85,5 +88,45 @@ describe('castillos en la planta', () => {
     const lista = [k('1', { x: 0, y: 0 }), k('2', { x: 3, y: 0 }), k('3', { x: 3.1, y: 0, suprimido: true })];
     expect(castilloBajoElClic(lista, [2.9, 0.2], 0.5)?.id).toBe('2');
     expect(castilloBajoElClic(lista, [8, 8], 0.5)).toBeNull();
+  });
+});
+
+describe('castillos a escala en la planta', () => {
+  const nodos = [{ id: 'a', x: 0, y: 0 }, { id: 'b', x: 9, y: 0 }];
+  const tramos = [{ trazo_id: 't1', nodo_ini_id: 'a', nodo_fin_id: 'b', largo_m: 9, grosor_m: '0.15' }];
+  const base = { origen: 'regla', suprimido: false, movido: false, tramo_id: 't1', cargo_tramo_id: 't1' };
+
+  it('dibuja cada castillo con su ancho a lo largo y el grosor del muro a lo ancho, y dice cómo se ajustó', () => {
+    const lista = castillosEnPlanta(
+      [
+        { ...base, id: 'k1', elemento_ref: 'K-2', x: 3, y: 0, ancho_m: '0.30' },
+        { ...base, id: 'k2', elemento_ref: 'K-1', x: 6, y: 0, ancho_m: '0.15', movido: true },
+        { ...base, id: 'k3', elemento_ref: 'K-1', x: 7.5, y: 0, ancho_m: '0.15', origen: 'manual' },
+        { ...base, id: 'k4', elemento_ref: 'K-1', x: 1, y: 0, ancho_m: '0.15', suprimido: true },
+      ] as never,
+      nodos,
+      tramos,
+    );
+    expect(lista.map((c) => [c.id, c.ajuste])).toEqual([['k1', null], ['k2', 'movido'], ['k3', 'a mano']]);
+    expect(lista[0]).toMatchObject({ anchoPlano: 0.3, grosorPlano: 0.15, angulo: 0, distanciaPlano: 3, largoPlano: 9, metrosPorUnidad: 1 });
+  });
+
+  it('la tabla dice piezas y metros por tipo, sin los quitados', () => {
+    expect(
+      tablaPorTipo([
+        { ...base, id: '1', elemento_ref: 'K-2', ancho_m: '0.30', alto_m: '3.00' },
+        { ...base, id: '2', elemento_ref: 'K-2', ancho_m: '0.30', alto_m: '3.00' },
+        { ...base, id: '3', elemento_ref: 'K-2', ancho_m: '0.30', alto_m: '3.00' },
+        { ...base, id: '4', elemento_ref: 'K-2', ancho_m: '0.30', alto_m: '3.00' },
+        { ...base, id: '5', elemento_ref: 'K-1', ancho_m: '0.15', alto_m: '3.00' },
+        { ...base, id: '6', elemento_ref: 'K-1', ancho_m: '0.15', alto_m: '3.00', suprimido: true },
+      ]),
+    ).toEqual([{ tipo: 'K-1', piezas: 1, metros: 3 }, { tipo: 'K-2', piezas: 4, metros: 12 }]);
+  });
+
+  it('agrega a la mitad del hueco más largo', () => {
+    expect(lugarParaAgregar([3, 6], 9)).toBe(1.5);
+    expect(lugarParaAgregar([], 9)).toBe(4.5);
+    expect(lugarParaAgregar([0, 9], 9)).toBe(4.5);
   });
 });

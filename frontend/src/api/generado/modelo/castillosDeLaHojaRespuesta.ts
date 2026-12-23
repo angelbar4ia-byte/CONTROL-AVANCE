@@ -8,6 +8,7 @@
 import type { ReglasDeCastillosPeticionOutput } from "./reglasDeCastillosPeticionOutput";
 import type { CastillosDeLaHojaRespuestaElemento } from "./castillosDeLaHojaRespuestaElemento";
 import type { CastilloRespuesta } from "./castilloRespuesta";
+import type { SeparacionExcedidaRespuesta } from "./separacionExcedidaRespuesta";
 
 export interface CastillosDeLaHojaRespuesta {
   plano_id: string;
@@ -16,4 +17,6 @@ export interface CastillosDeLaHojaRespuesta {
   elemento?: CastillosDeLaHojaRespuestaElemento;
   castillos: CastilloRespuesta[];
   avisos?: string[];
+  /** Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto. */
+  separaciones?: SeparacionExcedidaRespuesta[];
 }

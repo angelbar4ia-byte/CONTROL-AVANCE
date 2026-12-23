@@ -1401,6 +1401,7 @@ def obtener_gestionar_castillos_de_la_red(sesion: SesionRLS, ctx: ContextoActual
         castillos=RepositorioCastillosDeRedSQL(sesion),
         red_repo=RepositorioRedDeMurosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        trazos=RepositorioTrazosSQL(sesion),
     )
 
 

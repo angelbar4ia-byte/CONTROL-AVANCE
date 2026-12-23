@@ -46255,6 +46255,19 @@
             "description": "De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica).",
             "default": "hoja"
           },
+          "alto_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alto M",
+            "description": "Lo que sube el castillo y se paga: el alto del muro al que se carga. Vacío si no se sabe."
+          },
           "x": {
             "anyOf": [
               {
