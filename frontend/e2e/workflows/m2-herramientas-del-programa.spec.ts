@@ -73,6 +73,28 @@ test('las herramientas del programa de obra y las sucesoras que se recorren', as
   await barra.getByRole('button', { name: 'Exportar CSV' }).click();
   expect((await descarga).suggestedFilename()).toBe(`programa-${clave}.csv`);
 
+  // --- 1b. Mover una fecha a mano recorre lo que depende, o se refuerza (0218) ---
+  await control.getByRole('button', { name: /Excavaci/ }).first().click();
+  const caja = control.getByRole('dialog');
+  await caja.getByLabel('Días de trabajo a mover').fill('3');
+  await caja.getByRole('button', { name: 'Aplazar' }).click();
+  await caja.getByRole('button', { name: 'Guardar y recalcular' }).click();
+  const dependiente = caja.getByTestId('dependiente').filter({ hasText: 'Plantilla' });
+  await expect(dependiente).toContainText('con 2 termina en su fecha');
+  await dependiente.getByRole('button', { name: 'Reforzar' }).click();
+  await expect(dependiente).toContainText('Reforzada a 2 cuadrillas');
+  await expect(dependiente).toContainText('(igual)');
+  // Se arrepiente: que se recorra. Así el resto del recorrido no cambia de duración.
+  await dependiente.getByRole('button', { name: 'Mejor recorrerla' }).click();
+  await expect(dependiente).not.toContainText('(igual)');
+  await caja.getByRole('button', { name: 'Confirmar y guardar' }).click();
+  await expect(caja.getByText('Programación ajustada')).toBeVisible();
+  await caja.getByRole('button', { name: 'Cerrar' }).first().click();
+  // Vuelve a su lugar para lo que sigue.
+  await programar(excavacion, { fecha_inicio: '2031-03-03', fecha_termino: '2031-03-07' });
+  await control.reload();
+  await control.getByLabel('Obra', { exact: true }).selectOption({ label: clave });
+
   // --- 2. Aplazar y partir --------------------------------------------------
   await control.getByRole('button', { name: /Plantilla/ }).first().click();
   const panel = control.getByRole('dialog');

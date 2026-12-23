@@ -7,15 +7,22 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from obractrl.domain.programacion.calendario import SEMANA_NATURAL, CalendarioLaboral
 from obractrl.domain.programacion.cascada import (
     Cascada,
     MotivoDeQuedarse,
     SucesoraAfectada,
     recorrer_sucesoras,
+    reforzar,
 )
 from obractrl.domain.programacion.cpm import Dependencia, Tramo, calcular_cpm
-from obractrl.domain.programacion.reglas import ActividadProgramable, nodos_cpm
+from obractrl.domain.programacion.reglas import (
+    ActividadProgramable,
+    ErrorDeProgramacion,
+    nodos_cpm,
+)
 
 ARRANQUE = date(2026, 3, 2)  # lunes
 LUNES_A_VIERNES = CalendarioLaboral((1, 2, 3, 4, 5))
@@ -174,3 +181,80 @@ def test_sin_arranque_solo_se_mueven_las_fechas_capturadas() -> None:
     r = mover(obra, dia(9), fijar_anclas=False)
     assert all("inicio_dias" not in c for c in r.cambios.values())
     assert [s.actividad_id for s in r.sucesoras] == ["b"]
+
+
+# --- Reforzar con más cuadrillas (0218) --------------------------------------
+
+
+def test_la_reforzada_absorbe_el_atraso_y_lo_que_sigue_no_se_recorre() -> None:
+    obra = [act("a", 5), act("b", 6, "a"), act("c", 5, "b")]
+    r = mover(obra, dia(5), refuerzos={"b": 2})
+    # b arranca 3 días después (no puede antes que termine a) y dura 3 en vez de 6.
+    assert r.cambios["b"] == {"duracion_dias": Decimal(3), "cuadrillas": 2}
+    assert inicios(obra, r) == {"a": dia(5), "b": dia(10), "c": dia(13)}
+    [b] = r.sucesoras
+    assert (b.termino_anterior, b.termino_nuevo) == (dia(13), dia(13))
+
+
+def test_un_refuerzo_que_no_alcanza_recorre_solo_lo_que_falto() -> None:
+    obra = [act("a", 5), act("b", 6, "a"), act("c", 5, "b")]
+    r = mover(obra, dia(7), refuerzos={"b": 2})
+    assert inicios(obra, r)["c"] == dia(15)  # 5 de atraso menos 3 que se ganaron
+
+
+def test_la_reforzada_con_fechas_capturadas_conserva_su_termino() -> None:
+    obra = [
+        act("a", 5),
+        act("b", 6, "a", fecha_inicio=dia(7), fecha_termino=dia(13)),
+        act("c", 5, "b", fecha_inicio=dia(13), fecha_termino=dia(18)),
+    ]
+    r = mover(obra, dia(5), refuerzos={"b": 2})
+    assert r.cambios["b"]["fecha_inicio"] == dia(10)
+    assert obra[1].fecha_termino == r.cambios["b"].get("fecha_termino", dia(13))
+    assert "c" not in r.cambios
+
+
+def test_se_sugiere_con_cuantas_cuadrillas_alcanza() -> None:
+    obra = [act("a", 5), act("b", 6, "a"), act("c", 2, "b")]
+    b, c = mover(obra, dia(5)).sucesoras
+    assert b.cuadrillas_sugeridas == 2
+    # Dura 2 y se atrasa 3: ni con toda la gente del mundo.
+    assert c.cuadrillas_sugeridas is None
+
+
+def test_solo_se_acorta_lo_que_falta_por_ejecutar() -> None:
+    a = act("a", 10, avance_pct=Decimal(40))
+    assert reforzar(a, 2).duracion_dias == Decimal(7)  # 4 hechos + 6 entre 2
+    # Lo que no se puede partir en días completos se redondea hacia arriba.
+    assert reforzar(act("a", 5), 2).duracion_dias == Decimal(3)
+
+
+def test_reforzar_la_misma_actividad_adelanta_lo_que_le_sigue() -> None:
+    obra = [
+        act("a", 6, fecha_inicio=dia(2), fecha_termino=dia(8)),
+        act("b", 5, "a", fecha_inicio=dia(8), fecha_termino=dia(13)),
+    ]
+    r = mover(obra, dia(2), dia(8), refuerzos={"a": 2})
+    assert r.cambios["a"] == {
+        "fecha_termino": dia(5),
+        "duracion_dias": Decimal(3),
+        "cuadrillas": 2,
+    }
+    assert r.cambios["b"] == {"fecha_inicio": dia(5), "fecha_termino": dia(10)}
+
+
+@pytest.mark.parametrize(
+    ("refuerzos", "asignadas"),
+    [({"suelta": 2}, ()), ({"b": 1}, ()), ({"b": 2}, ("b",)), ({"b": 51}, ())],
+)
+def test_no_se_refuerza_lo_ajeno_lo_asignado_ni_con_menos_gente(refuerzos, asignadas) -> None:  # type: ignore[no-untyped-def]
+    obra = [act("a", 5), act("b", 6, "a"), act("suelta", 5)]
+    with pytest.raises(ErrorDeProgramacion):
+        mover(obra, dia(5), refuerzos=refuerzos, asignadas=frozenset(asignadas))
+
+
+def test_la_duracion_que_se_captura_junto_con_la_fecha_es_la_que_vale() -> None:
+    obra = [act("a", 5), act("b", 5, "a")]
+    r = mover(obra, dia(4), dia(12), editada=replace(obra[0], duracion_dias=Decimal(8)))
+    assert r.cambios["a"]["duracion_dias"] == Decimal(8)
+    assert inicios(obra, r)["b"] == dia(12)

@@ -33,6 +33,7 @@ export interface FormularioProgramacion {
   readonly dependencias: readonly FormularioDependencia[];
   /** Interrupciones; vacío = continua (§7.6). */
   readonly tramos: readonly Tramo[];
+  readonly cuadrillas?: string;
 }
 
 /** Vuelca la fila del Gantt a los campos del formulario. */
@@ -48,6 +49,7 @@ export function formularioDeFila(fila: FilaGantt): FormularioProgramacion {
       lagDias: String(dependencia.lag_dias ?? 0),
     })),
     tramos: fila.tramos,
+    cuadrillas: String(fila.cuadrillas ?? 1),
   };
 }
 
@@ -150,7 +152,35 @@ export function cambiosDeProgramacion(
     else cambios.duracion_dias = trabajo;
   }
 
+  const cuadrillas = numeroOpcional(formulario.cuadrillas ?? '');
+  if (cuadrillas !== null && cuadrillas >= 1 && cuadrillas !== (fila.cuadrillas ?? 1)) {
+    cambios.refuerzos = [
+      { actividad_id: fila.actividadId, cuadrillas: Math.trunc(cuadrillas) },
+    ];
+  }
+
   return cambios;
+}
+
+/**
+ * Los cambios con el refuerzo de las que dependen, además del de la propia actividad.
+ */
+export function conRefuerzos(
+  cambios: ProgramacionActividadPeticion,
+  reforzadas: Readonly<Record<string, number>>,
+): ProgramacionActividadPeticion {
+  const nuevos = Object.entries(reforzadas).map(([actividad_id, cuadrillas]) => ({
+    actividad_id,
+    cuadrillas,
+  }));
+  return nuevos.length === 0
+    ? cambios
+    : { ...cambios, refuerzos: [...(cambios.refuerzos ?? []), ...nuevos] };
+}
+
+/** ¿Este cambio puede mover a las que dependen? Entonces se pregunta antes de guardar. */
+export function mueveDependientes(cambios: ProgramacionActividadPeticion): boolean {
+  return Boolean(cambios.fecha_inicio ?? cambios.fecha_termino ?? cambios.refuerzos);
 }
 
 /**

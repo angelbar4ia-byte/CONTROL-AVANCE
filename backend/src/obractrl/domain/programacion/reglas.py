@@ -73,7 +73,14 @@ DURACION_POR_DEFECTO = Decimal(1)
 `PATCH /actividades/{id}/programacion` (§11.2)."""
 
 
-CAMPOS_DE_ESTRUCTURA = ("duracion_dias", "dependencias", "tramos", "frente_id", "inicio_dias")
+CAMPOS_DE_ESTRUCTURA = (
+    "duracion_dias",
+    "dependencias",
+    "tramos",
+    "frente_id",
+    "inicio_dias",
+    "refuerzos",
+)
 """Lo que cambia **la forma** del programa: cuánto dura, de qué depende, si se
 parte, en qué frente va. Es `editar_estructura_programa` del cerebro (MODELO.md
 §5b) y es de Control de obra."""
@@ -110,7 +117,7 @@ def exigir_permiso_de_edicion(rol: Rol, campos: Sequence[str]) -> str:
         if toca_estructura:
             raise EdicionDeProgramaNoPermitida(
                 "El residente solo puede editar las fechas del programa; la "
-                "duración, los vínculos, los tramos y el frente los edita "
+                "duración, los vínculos, los tramos, el frente y las cuadrillas los edita "
                 "Control de obra."
             )
     else:
@@ -186,6 +193,8 @@ class ActividadProgramable:
     """Ancla de arranque ya instanciada; ver `ItemProgramaBase.inicio_dias`."""
     fecha_real_termino: date | None = None
     """Cuándo terminó de verdad (migración 0214). `fecha_termino` es la planeada."""
+    cuadrillas: int = 1
+    """Con cuántas cuadrillas se calculó `duracion_dias` (0218)."""
 
 
 @dataclass(frozen=True, slots=True)

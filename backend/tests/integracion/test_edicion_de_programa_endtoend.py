@@ -14,22 +14,25 @@ partida. Y «cada edición se agrega a una bitácora que no se borra»
  4. el Super intendente no edita el programa;
  5. la bitácora solo trae lo que esa persona pidió (no lo que el recálculo
     reescribió solo), la ve quien ve la obra y otra organización no ve nada;
- 6. el ancla `inicio_dias` que el PATCH aceptaba ahora sí se escribe.
+ 6. mover una fecha recorre a las que dependen, salvo las que se refuerzan (0218);
+ 7. el ancla `inicio_dias` que el PATCH aceptaba ahora sí se escribe.
 """
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
 from decimal import Decimal
 
 import httpx
 import pytest
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.adapters.api.dependencias import contexto_actual
 from obractrl.infrastructure.db.sesion import ContextoSesion, sesion_con_rls
 from obractrl.main import crear_app
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
 
 
 def _cliente(contexto: ContextoSesion) -> httpx.AsyncClient:
@@ -119,9 +122,14 @@ async def test_el_residente_edita_fechas_y_queda_en_la_bitacora(
     assert edicion["tipo"] == "fechas"
     assert edicion["usuario_id"] == str(escenario.residente_id)
     assert edicion["actividad_id"] == str(escenario.actividad_id)
-    assert edicion["despues"] == {"fecha_inicio": "2026-03-09", "fecha_termino": "2026-03-13"}
-    # Solo lo que pidió: ni duración ni dependencias, aunque el CPM las recalculó.
-    assert set(edicion["antes"]) == {"fecha_inicio", "fecha_termino"}
+    # Las fechas y lo que ellas dicen de cuánto dura, que es lo que mueve a las que
+    # dependen (0218). Nada de lo que el CPM recalculó solo.
+    assert edicion["despues"] == {
+        "fecha_inicio": "2026-03-09",
+        "fecha_termino": "2026-03-13",
+        "duracion_dias": "4.0",
+    }
+    assert set(edicion["antes"]) == set(edicion["despues"])
 
 
 async def test_el_residente_no_toca_la_estructura(
@@ -220,3 +228,92 @@ async def test_el_ancla_inicio_dias_ahora_se_escribe(
     assert ok.status_code == 200, ok.text
 
     assert Decimal(str((await _fila(contexto_control, escenario))["inicio_dias"])) == 3
+
+
+async def _con_sucesoras(escenario: Escenario) -> tuple[str, str]:
+    """La del escenario dura 5; detrás van otra de 6 y otra de 2, sin contratista."""
+    segunda, tercera = str(uuid.uuid4()), str(uuid.uuid4())
+    engine = create_async_engine(DATABASE_URL_ADMIN)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("update obra set fecha_inicio = '2026-03-02' where id = :o"),
+            {"o": escenario.obra_id},
+        )
+        await conn.execute(
+            text("update actividad set duracion_dias = 5, dependencias = '[]' where id = :a"),
+            {"a": escenario.actividad_id},
+        )
+        for nueva, dias, previa in (
+            (segunda, 6, str(escenario.actividad_id)),
+            (tercera, 2, segunda),
+        ):
+            await conn.execute(
+                text(
+                    "insert into actividad (id, org_id, obra_id, descripcion, cant_base, "
+                    " duracion_dias, dependencias) values (:id, :org, :obra, 'Sigue', 1, :d, "
+                    " jsonb_build_array(jsonb_build_object('ref', cast(:p as text), "
+                    "   'tipo', 'FS', 'lag_dias', 0)))"
+                ),
+                {
+                    "id": nueva,
+                    "org": escenario.org_id,
+                    "obra": escenario.obra_id,
+                    "d": dias,
+                    "p": previa,
+                },
+            )
+    await engine.dispose()
+    return segunda, tercera
+
+
+async def _inicios(cliente: httpx.AsyncClient, escenario: Escenario) -> dict[str, str]:
+    ruta = (await cliente.get(f"/api/v1/obras/{escenario.obra_id}/ruta-critica")).json()
+    return {a["actividad_id"]: a["inicio_temprano"] for a in ruta["actividades"]}
+
+
+async def test_mover_una_fecha_a_mano_recorre_las_que_dependen(
+    escenario: Escenario, residente: httpx.AsyncClient
+) -> None:
+    """También cuando la mueve el residente, que no edita la estructura."""
+    segunda, tercera = await _con_sucesoras(escenario)
+
+    respuesta = await _editar(
+        residente, escenario, {"fecha_inicio": "2026-03-05", "fecha_termino": "2026-03-10"}
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    assert [s["actividad_id"] for s in respuesta.json()["sucesoras"]] == [segunda, tercera]
+    assert await _inicios(residente, escenario) == {
+        str(escenario.actividad_id): "2026-03-05",
+        segunda: "2026-03-10",
+        tercera: "2026-03-16",
+    }
+
+
+async def test_con_mas_cuadrillas_lo_que_sigue_no_se_recorre(
+    escenario: Escenario, residente: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    segunda, tercera = await _con_sucesoras(escenario)
+    fechas = {"fecha_inicio": "2026-03-05", "fecha_termino": "2026-03-10"}
+    ruta = f"/api/v1/actividades/{escenario.actividad_id}/programacion/previa"
+
+    # La previa dice con cuántas alcanza y no escribe nada.
+    antes = await _inicios(control, escenario)
+    previa = (await control.post(ruta, json=fechas)).json()
+    assert previa[0]["cuadrillas_sugeridas"] == 2
+    assert await _inicios(control, escenario) == antes
+    assert await _bitacora(control, escenario) == []
+
+    cuerpo = {**fechas, "refuerzos": [{"actividad_id": segunda, "cuadrillas": 2}]}
+    assert (await _editar(residente, escenario, cuerpo)).status_code == 403
+    respuesta = await _editar(control, escenario, cuerpo)
+    assert respuesta.status_code == 200, respuesta.text
+    assert await _inicios(control, escenario) == {
+        str(escenario.actividad_id): "2026-03-05",
+        segunda: "2026-03-10",
+        tercera: antes[tercera],
+    }
+    del_refuerzo = next(
+        e for e in await _bitacora(control, escenario) if e["actividad_id"] == segunda
+    )
+    assert del_refuerzo["despues"]["cuadrillas"] == 2
+    assert del_refuerzo["antes"]["cuadrillas"] == 1

@@ -54,6 +54,7 @@ import type {
   ReprogramacionDeObraRespuesta,
   ReprogramacionRespuesta,
   RutaCriticaRespuesta,
+  SucesoraDeEdicionRespuesta,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -3963,7 +3964,8 @@ export const useRecalcularRutaCriticaApiV1ObrasObraIdRutaCriticaRecalcularPost =
   };
 /**
  * Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,
-solo las fechas. Cada edición queda en la bitácora del programa. El recálculo
+solo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo
+las asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo
 de la ruta va en la misma transacción.
  * @summary Ajustar fechas, duración y dependencias de una actividad
  */
@@ -4082,6 +4084,133 @@ export const useEditarProgramacionActividadApiV1ActividadesActividadIdProgramaci
   > => {
     const mutationOptions =
       getEditarProgramacionActividadApiV1ActividadesActividadIdProgramacionPatchMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles
+reforzar antes de guardar.
+ * @summary Qué les pasaría a las que dependen de esta actividad
+ */
+export const previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost =
+  (
+    actividadId: string,
+    programacionActividadPeticion: ProgramacionActividadPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<SucesoraDeEdicionRespuesta[]>(
+      {
+        url: `/api/v1/actividades/${actividadId}/programacion/previa`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: programacionActividadPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getPreviaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost
+        >
+      >,
+      TError,
+      { actividadId: string; data: ProgramacionActividadPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost
+      >
+    >,
+    TError,
+    { actividadId: string; data: ProgramacionActividadPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost
+        >
+      >,
+      { actividadId: string; data: ProgramacionActividadPeticion }
+    > = (props) => {
+      const { actividadId, data } = props ?? {};
+
+      return previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost(
+        actividadId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PreviaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost
+      >
+    >
+  >;
+export type PreviaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPostMutationBody =
+  ProgramacionActividadPeticion;
+export type PreviaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPostMutationError =
+  void;
+
+/**
+ * @summary Qué les pasaría a las que dependen de esta actividad
+ */
+export const usePreviaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost
+          >
+        >,
+        TError,
+        { actividadId: string; data: ProgramacionActividadPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof previaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPost
+      >
+    >,
+    TError,
+    { actividadId: string; data: ProgramacionActividadPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getPreviaDeProgramacionActividadApiV1ActividadesActividadIdProgramacionPreviaPostMutationOptions(
         options,
       );
 

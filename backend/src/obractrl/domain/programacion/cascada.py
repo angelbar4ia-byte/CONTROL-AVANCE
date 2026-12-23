@@ -1,6 +1,7 @@
-"""Qué pasa con las sucesoras cuando se aplica una reprogramación (0215).
+"""Qué pasa con las sucesoras cuando se mueve la fecha de una actividad (0215, 0218).
 
-La fecha aceptada mueve la actividad **también en la ruta crítica** y con ella a lo que
+Vale para una reprogramación que se aplica y para una fecha editada a mano. La fecha
+nueva mueve la actividad **también en la ruta crítica** y con ella a lo que
 le sigue:
 
 * las sucesoras **libres** se recorren solas. Las que tienen fechas capturadas las
@@ -8,7 +9,10 @@ le sigue:
 * las **asignadas** a un contratista no se mueven (P-4): se quedan donde están y se
   avisa a dónde las empujaría el cambio, para que alguien proponga su reprogramación;
 * las que **ya empezaron** o tienen un **arranque fijo** tampoco se mueven, y también se
-  avisan. Lo que cuelga de una que se queda quieta no se recorre por culpa de ella.
+  avisan. Lo que cuelga de una que se queda quieta no se recorre por culpa de ella;
+* la que se **refuerza** con más cuadrillas dura menos (`reforzar`). Empieza cuando su
+  predecesora la deja, pero puede terminar cuando ya estaba programada, y entonces lo
+  que sigue no se recorre.
 
 Para que «quedarse quieta» sea cierto en la ruta crítica, la que el motor movería recibe
 un ancla (`inicio_dias`) en el día que ya tenía.
@@ -23,10 +27,10 @@ Módulo puro: sin BD ni FastAPI (§12.11).
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -39,9 +43,26 @@ from obractrl.domain.programacion.cpm import (
     span_de,
     trabajo_de,
 )
-from obractrl.domain.programacion.reglas import ActividadProgramable, nodos_cpm
+from obractrl.domain.programacion.reglas import (
+    ActividadProgramable,
+    ErrorDeProgramacion,
+    nodos_cpm,
+)
 
-__all__ = ["Cascada", "MotivoDeQuedarse", "SucesoraAfectada", "recorrer_sucesoras"]
+__all__ = [
+    "MAX_CUADRILLAS",
+    "Cascada",
+    "MotivoDeQuedarse",
+    "SucesoraAfectada",
+    "recorrer_sucesoras",
+    "reforzar",
+]
+
+MAX_CUADRILLAS = 50
+"""El mismo tope que `ck_actividad_cuadrillas`."""
+
+_MAX_SUGERIDAS = 10
+"""Más que esto no es un refuerzo que se proponga solo: se dice que no alcanza."""
 
 
 class MotivoDeQuedarse(StrEnum):
@@ -58,6 +79,13 @@ class SucesoraAfectada:
     """A dónde se recorrió o, si se quedó quieta, a dónde la empujaría el cambio."""
     motivo: MotivoDeQuedarse | None = None
     """Por qué no se movió. `None` = se recorrió."""
+    termino_anterior: date | None = field(default=None, compare=False)
+    termino_nuevo: date | None = field(default=None, compare=False)
+    cuadrillas: int = field(default=1, compare=False)
+    """Con cuántas queda, ya contando el refuerzo."""
+    cuadrillas_sugeridas: int | None = field(default=None, compare=False)
+    """Con cuántas terminaría cuando ya estaba programada. `None` = no hace falta o ni
+    con `_MAX_SUGERIDAS` alcanza."""
 
     @property
     def se_movio(self) -> bool:
@@ -81,6 +109,8 @@ def recorrer_sucesoras(
     calendario: CalendarioLaboral,
     asignadas: frozenset[str] = frozenset(),
     fijar_anclas: bool = True,
+    editada: ActividadProgramable | None = None,
+    refuerzos: Mapping[str, int] | None = None,
 ) -> Cascada:
     """Lo que hay que escribir para que el programa siga a la fecha aceptada.
 
@@ -88,7 +118,17 @@ def recorrer_sucesoras(
     tener al final. `fijar_anclas=False` es para una obra sin fecha de arranque: un ancla
     cuenta días desde él y, sin arranque, se iría corriendo cada día. Entonces solo se
     mueven las fechas capturadas.
+
+    `editada` es la actividad con lo que la misma edición le cambió a su estructura. Si
+    cambió su duración o sus tramos, esos mandan y no se deducen de las fechas.
+    `refuerzos` son las cuadrillas nuevas de la actividad o de sus sucesoras.
     """
+    refuerzos = dict(refuerzos or {})
+    if editada is not None:
+        actividades = [
+            replace(a, dependencias=editada.dependencias) if a.id == actividad_id else a
+            for a in actividades
+        ]
     por_id = {a.id: a for a in actividades}
     movida = por_id[actividad_id]
     vigente = calcular_cpm(nodos_cpm(actividades), arranque, calendario=calendario)
@@ -115,10 +155,35 @@ def recorrer_sucesoras(
     estirado = calendario.dias_entre(inicio, termino) - calendario.dias_entre(
         inicio_antes, termino_antes
     )
-    aceptada = _estirar(movida, estirado) if estirado else movida
+    toca_fechas = (fecha_inicio, fecha_termino) != (movida.fecha_inicio, movida.fecha_termino)
+    duracion_dada = editada is not None and (editada.duracion_dias, editada.tramos) != (
+        movida.duracion_dias,
+        movida.tramos,
+    )
+    if duracion_dada:
+        assert editada is not None  # noqa: S101
+        aceptada = replace(
+            movida, duracion_dias=editada.duracion_dias, tramos=editada.tramos
+        )
+    else:
+        aceptada = _estirar(movida, estirado) if estirado else movida
+    if actividad_id in refuerzos:
+        if duracion_dada or fecha_termino != movida.fecha_termino:
+            # La ventana que se capturó ya dice cuánto dura con esa gente.
+            aceptada = replace(aceptada, cuadrillas=refuerzos[actividad_id])
+        else:
+            aceptada = reforzar(aceptada, refuerzos[actividad_id])
+            if fecha_termino is not None:
+                fecha_termino = sumar(fecha_termino, _span(aceptada) - span)
 
     # --- Quién se queda quieta -------------------------------------------------
     sucesoras = _sucesoras_de(actividad_id, actividades)
+    _exigir_refuerzos_validos(refuerzos, por_id, actividad_id, sucesoras, asignadas)
+    reforzadas = {
+        ref: reforzar(por_id[ref], cuadrillas)
+        for ref, cuadrillas in refuerzos.items()
+        if ref != actividad_id
+    }
     quietas: dict[str, MotivoDeQuedarse] = {}
     for ref in sucesoras:
         a = por_id[ref]
@@ -130,12 +195,15 @@ def recorrer_sucesoras(
             quietas[ref] = MotivoDeQuedarse.ARRANQUE_FIJO
 
     def calcular(
-        reprogramada: ActividadProgramable, dia: date
+        reprogramada: ActividadProgramable,
+        dia: date,
+        con: Mapping[str, ActividadProgramable],
     ) -> tuple[dict[str, ResultadoCPM], dict[str, date]]:
         """La ruta con las quietas ancladas y, aparte, a dónde iría cada una sin su
         ancla: un nodo sombra con sus mismas predecesoras y del que nada depende."""
         grafo: list[ActividadProgramable] = []
-        for a in actividades:
+        for original in actividades:
+            a = con.get(original.id, original)
             if a.id == actividad_id:
                 a = replace(reprogramada, inicio_dias=ancla(dia))
             elif a.id in quietas and a.inicio_dias is None:
@@ -157,8 +225,8 @@ def recorrer_sucesoras(
             ref: ruta[f"sombra:{ref}"].inicio_temprano for ref in (*quietas, actividad_id)
         }
 
-    antes, empujada_antes = calcular(movida, inicio_antes)
-    despues, empujada = calcular(aceptada, inicio)
+    antes, empujada_antes = calcular(movida, inicio_antes, {})
+    despues, empujada = calcular(aceptada, inicio, reforzadas)
 
     # --- Lo que se escribe -----------------------------------------------------
     cambios: dict[str, dict[str, Any]] = {}
@@ -173,9 +241,13 @@ def recorrer_sucesoras(
         propios["duracion_dias"] = aceptada.duracion_dias
     if aceptada.tramos != movida.tramos:
         propios["tramos"] = aceptada.tramos
-    necesita_ancla = movida.inicio_dias is not None or empujada[
-        actividad_id
-    ] != calendario.primer_habil(inicio)
+    if aceptada.cuadrillas != movida.cuadrillas:
+        propios["cuadrillas"] = aceptada.cuadrillas
+    # Reforzarla sin tocar sus fechas no la mueve: no hay nada que anclar.
+    necesita_ancla = (toca_fechas or not refuerzos) and (
+        movida.inicio_dias is not None
+        or empujada[actividad_id] != calendario.primer_habil(inicio)
+    )
     if fijar_anclas and necesita_ancla and ancla(inicio) != movida.inicio_dias:
         propios["inicio_dias"] = ancla(inicio)
     if propios:
@@ -184,18 +256,40 @@ def recorrer_sucesoras(
     for ref in sucesoras:
         a = por_id[ref]
         mostrado = inicio_de(a)
+        termino_mostrado = a.fecha_termino or sumar(mostrado, _span(a))
+        final = reforzadas.get(ref, a)
+        acortado = _span(final) - _span(a)
+        escribir: dict[str, Any] = {}
+        if ref in reforzadas:
+            escribir = {
+                campo: getattr(final, campo)
+                for campo in ("duracion_dias", "tramos", "cuadrillas")
+                if getattr(final, campo) != getattr(a, campo)
+            }
+            if a.fecha_termino is not None and acortado:
+                escribir["fecha_termino"] = sumar(a.fecha_termino, acortado)
 
         if ref in quietas:
             sitio = calendario.primer_habil(mostrado)
             if fijar_anclas and a.inicio_dias is None and empujada[ref] != sitio:
-                cambios[ref] = {"inicio_dias": ancla(mostrado)}
+                escribir["inicio_dias"] = ancla(mostrado)
+            if escribir:
+                cambios[ref] = escribir
             # Se avisa si este cambio la empuja más allá de donde está, o si iba pegada
             # a sus predecesoras y ahora podría adelantarse. Si le sobra lugar, no.
             if empujada[ref] != empujada_antes[ref] and (
                 empujada[ref] > sitio or empujada_antes[ref] == sitio
             ):
                 afectadas.append(
-                    SucesoraAfectada(ref, mostrado, empujada[ref], quietas[ref])
+                    SucesoraAfectada(
+                        ref,
+                        mostrado,
+                        empujada[ref],
+                        quietas[ref],
+                        termino_anterior=termino_mostrado,
+                        termino_nuevo=sumar(empujada[ref], _span(final)),
+                        cuadrillas=final.cuadrillas,
+                    )
                 )
             continue
 
@@ -205,13 +299,24 @@ def recorrer_sucesoras(
         else:
             nuevo = sumar(mostrado, dias) if dias else mostrado
             if dias:
-                cambios[ref] = {
-                    campo: sumar(valor, dias)
-                    for campo in ("fecha_inicio", "fecha_termino")
-                    if (valor := getattr(a, campo)) is not None
-                }
-        if nuevo != mostrado:
-            afectadas.append(SucesoraAfectada(ref, mostrado, nuevo))
+                if a.fecha_inicio is not None:
+                    escribir["fecha_inicio"] = sumar(a.fecha_inicio, dias)
+                if a.fecha_termino is not None:
+                    escribir["fecha_termino"] = sumar(a.fecha_termino, dias + acortado)
+        if escribir:
+            cambios[ref] = escribir
+        if nuevo != mostrado or ref in reforzadas:
+            afectadas.append(
+                SucesoraAfectada(
+                    ref,
+                    mostrado,
+                    nuevo,
+                    termino_anterior=termino_mostrado,
+                    termino_nuevo=sumar(termino_mostrado, dias + acortado),
+                    cuadrillas=final.cuadrillas,
+                    cuadrillas_sugeridas=_cuadrillas_para_absorber(a, dias),
+                )
+            )
 
     return Cascada(cambios=cambios, sucesoras=tuple(afectadas))
 
@@ -255,3 +360,64 @@ def _estirar(a: ActividadProgramable, dias: int) -> ActividadProgramable:
             )
     largo = Decimal(str(span_de(float(a.duracion_dias), a.tramos))) + dias
     return replace(a, tramos=(), duracion_dias=largo if largo > 0 else Decimal(1))
+
+
+def _span(a: ActividadProgramable) -> float:
+    return span_de(float(a.duracion_dias), a.tramos)
+
+
+def reforzar(a: ActividadProgramable, cuadrillas: int) -> ActividadProgramable:
+    """La actividad con otras cuadrillas: lo que **falta** se hace en proporción.
+
+    El doble de gente hace lo pendiente en la mitad de los días, redondeado al día
+    completo hacia arriba. Lo ya ejecutado no se acorta.
+    """
+    pendiente = a.duracion_dias * (100 - min(a.avance_pct, Decimal(100))) / 100
+    larga = a.duracion_dias - pendiente + pendiente * a.cuadrillas / cuadrillas
+    nueva = larga.to_integral_value(ROUND_CEILING)
+    if cuadrillas > a.cuadrillas:
+        nueva = min(nueva, a.duracion_dias)
+    dias = int(nueva - a.duracion_dias)
+    if a.tramos:
+        return replace(_estirar(a, dias) if dias else a, cuadrillas=cuadrillas)
+    return replace(a, duracion_dias=nueva, cuadrillas=cuadrillas)
+
+
+def _cuadrillas_para_absorber(a: ActividadProgramable, dias: float) -> int | None:
+    """Con cuántas cuadrillas terminaría en su fecha aunque empiece `dias` más tarde."""
+    if dias <= 0:
+        return None
+    for cuadrillas in range(a.cuadrillas + 1, _MAX_SUGERIDAS + 1):
+        if _span(reforzar(a, cuadrillas)) <= _span(a) - dias:
+            return cuadrillas
+    return None
+
+
+def _exigir_refuerzos_validos(
+    refuerzos: Mapping[str, int],
+    por_id: Mapping[str, ActividadProgramable],
+    actividad_id: str,
+    sucesoras: Sequence[str],
+    asignadas: frozenset[str],
+) -> None:
+    for ref, cuadrillas in refuerzos.items():
+        if not 1 <= cuadrillas <= MAX_CUADRILLAS:
+            raise ErrorDeProgramacion(
+                f"Las cuadrillas van de 1 a {MAX_CUADRILLAS}; llegaron {cuadrillas}."
+            )
+        if ref != actividad_id and ref not in sucesoras:
+            raise ErrorDeProgramacion(
+                "Solo se refuerza la actividad que se edita o las que dependen de ella."
+            )
+        if ref in asignadas:
+            raise ErrorDeProgramacion(
+                "Una de las actividades a reforzar está asignada a un contratista: su "
+                "fecha se cambia proponiendo una reprogramación."
+            )
+        a = por_id[ref]
+        if a.fecha_real_termino is not None or a.avance_pct >= 100:
+            raise ErrorDeProgramacion("Una actividad terminada no se refuerza.")
+        if ref != actividad_id and cuadrillas <= a.cuadrillas:
+            raise ErrorDeProgramacion(
+                f"Reforzar es poner más cuadrillas de las que ya tiene ({a.cuadrillas})."
+            )

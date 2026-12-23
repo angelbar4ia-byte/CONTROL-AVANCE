@@ -5277,7 +5277,7 @@
           "programacion"
         ],
         "summary": "Ajustar fechas, duración y dependencias de una actividad",
-        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Cada edición queda en la bitácora del programa. El recálculo\nde la ruta va en la misma transacción.",
+        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo\nlas asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo\nde la ruta va en la misma transacción.",
         "operationId": "editar_programacion_actividad_api_v1_actividades__actividad_id__programacion_patch",
         "security": [
           {
@@ -5325,6 +5325,65 @@
           },
           "403": {
             "description": "El residente solo edita fechas; la estructura del programa (duración, vínculos, tramos, frente) es de Control de obra."
+          }
+        }
+      }
+    },
+    "/api/v1/actividades/{actividad_id}/programacion/previa": {
+      "post": {
+        "tags": [
+          "programacion"
+        ],
+        "summary": "Qué les pasaría a las que dependen de esta actividad",
+        "description": "El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles\nreforzar antes de guardar.",
+        "operationId": "previa_de_programacion_actividad_api_v1_actividades__actividad_id__programacion_previa_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actividad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Actividad Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramacionActividadPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SucesoraDeEdicionRespuesta"
+                  },
+                  "title": "Response Previa De Programacion Actividad Api V1 Actividades  Actividad Id  Programacion Previa Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "El cronograma tiene dependencias circulares o la programación es inválida; nada se escribió (§6, §7.5)."
           }
         }
       }
@@ -36641,6 +36700,20 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Avance Pct"
+          },
+          "cuadrillas": {
+            "type": "integer",
+            "title": "Cuadrillas",
+            "description": "Con cuántas se calculó la duración (0218).",
+            "default": 1
+          },
+          "sucesoras": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraDeEdicionRespuesta"
+            },
+            "type": "array",
+            "title": "Sucesoras",
+            "description": "Solo al editar: qué les pasó a las que dependen de ella."
           }
         },
         "type": "object",
@@ -86529,6 +86602,21 @@
             ],
             "title": "Inicio Dias",
             "description": "Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se toca; para desclavarla se reescribe el programa base, que es donde el ancla se decide (§7.5)."
+          },
+          "refuerzos": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RefuerzoPeticion"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refuerzos",
+            "description": "Cuadrillas nuevas de esta actividad o de las que dependen de ella. La reforzada dura menos, y si con eso termina en su fecha, lo que sigue no se recorre. No es para el residente."
           }
         },
         "type": "object",
@@ -89184,6 +89272,28 @@
         },
         "type": "object",
         "title": "ReemplazarEnlacePeticion"
+      },
+      "RefuerzoPeticion": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "cuadrillas": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Cuadrillas",
+            "description": "Con cuántas queda, no cuántas más."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "cuadrillas"
+        ],
+        "title": "RefuerzoPeticion"
       },
       "RegistrarDispositivoPeticion": {
         "properties": {
@@ -94515,6 +94625,91 @@
           "inicio_nuevo"
         ],
         "title": "SucesoraAfectadaRespuesta"
+      },
+      "SucesoraDeEdicionRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "inicio_anterior": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Anterior"
+          },
+          "inicio_nuevo": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Nuevo",
+            "description": "A dónde se recorre o, si no se mueve, a dónde la empujaría el cambio."
+          },
+          "termino_anterior": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termino Anterior"
+          },
+          "termino_nuevo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termino Nuevo"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no se mueve: `asignada` · `iniciada` · `arranque_fijo`."
+          },
+          "cuadrillas": {
+            "type": "integer",
+            "title": "Cuadrillas"
+          },
+          "cuadrillas_sugeridas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuadrillas Sugeridas",
+            "description": "Con cuántas terminaría en su fecha. Vacío = no hace falta o no alcanza."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "inicio_anterior",
+          "inicio_nuevo",
+          "termino_anterior",
+          "termino_nuevo",
+          "motivo",
+          "cuadrillas",
+          "cuadrillas_sugeridas"
+        ],
+        "title": "SucesoraDeEdicionRespuesta",
+        "description": "Qué le pasa a una actividad que depende de la que se movió."
       },
       "SugerenciaDeCaras": {
         "properties": {

@@ -61,6 +61,8 @@ export interface FilaGantt {
   readonly finTardio: string | null;
   /** Interrupciones (§7.6); vacío = actividad continua. */
   readonly tramos: readonly Tramo[];
+  /** Con cuántas se calculó la duración (0218). Sin dato, una. */
+  readonly cuadrillas?: number;
 }
 
 /** Decimal del contrato (cadena) → número; `null` si no viene o no es finito. */
@@ -123,6 +125,7 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
     inicioTardio: actividad.inicio_tardio,
     finTardio: actividad.fin_tardio,
     tramos: aTramos(actividad.tramos),
+    cuadrillas: actividad.cuadrillas ?? 1,
   };
 }
 
@@ -169,6 +172,7 @@ export function construirFilas(
       esCritica: calculada.esCritica,
       inicioTardio: calculada.inicioTardio,
       finTardio: calculada.finTardio,
+      cuadrillas: calculada.cuadrillas ?? 1,
     });
   }
 

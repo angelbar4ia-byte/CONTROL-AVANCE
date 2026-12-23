@@ -36,7 +36,7 @@ __all__ = ["ActividadNoModificada", "RepositorioActividadesSQL"]
 
 _COLUMNAS_PROGRAMACION = """
     id, prototipo_nodo_id, frente_id, etapa_id, nivel_id, descripcion,
-    duracion_dias, dependencias, tramos, inicio_dias,
+    duracion_dias, cuadrillas, dependencias, tramos, inicio_dias,
     fecha_inicio, fecha_termino, fecha_real_termino,
     avance_pct, estatus, bloqueada, es_critica, holgura, desfase,
     cant_base, precio_unitario,
@@ -67,6 +67,7 @@ Presupuesto por un dato que ya está en la fila sobraría (§11.1).
 
 _CAMPOS_PROGRAMACION = {
     "duracion_dias": "duracion_dias = :duracion_dias",
+    "cuadrillas": "cuadrillas = :cuadrillas",
     "dependencias": "dependencias = cast(:dependencias as jsonb)",
     "tramos": "tramos = cast(:tramos as jsonb)",
     "inicio_dias": "inicio_dias = :inicio_dias",

@@ -10,7 +10,13 @@ import type { ProgramaObraRespuesta, RutaCriticaRespuesta } from '@/api/generado
 import { BarraHerramientasObra } from '@/programacion/BarraHerramientasObra';
 import { ANCHO_SEMANA, construirEscala } from '@/programacion/escala';
 import { construirFilas, soloAtrasadas, type FilaGantt } from '@/programacion/filas';
-import { cambiosDeProgramacion, formularioDeFila } from '@/programacion/formulario';
+import { DependientesAfectadas } from '@/programacion/DependientesAfectadas';
+import {
+  cambiosDeProgramacion,
+  conRefuerzos,
+  formularioDeFila,
+  mueveDependientes,
+} from '@/programacion/formulario';
 import { Gantt } from '@/programacion/Gantt';
 import {
   PASOS_ZOOM,
@@ -228,5 +234,53 @@ describe('la barra', () => {
     rerender(<BarraHerramientasObra {...props} nVisibles={0} zoom={ZOOM_AJUSTADO} />);
     expect(screen.getByLabelText<HTMLButtonElement>('Alejar').disabled).toBe(true);
     expect(screen.getByText<HTMLButtonElement>(/Exportar CSV/).disabled).toBe(true);
+  });
+});
+
+describe('cuadrillas y las que dependen (0218)', () => {
+  it('cambiar las cuadrillas viaja como refuerzo de la propia actividad', () => {
+    const f = fila({ cuadrillas: 1 });
+    const cambios = cambiosDeProgramacion(f, { ...formularioDeFila(f), cuadrillas: '2' });
+    expect(cambios).toEqual({ refuerzos: [{ actividad_id: 'a', cuadrillas: 2 }] });
+    expect(mueveDependientes(cambios)).toBe(true);
+    expect(cambiosDeProgramacion(f, formularioDeFila(f))).toEqual({});
+  });
+
+  it('se juntan con las de las dependientes, y sin ninguna no se manda nada', () => {
+    const cambios = { fecha_inicio: '2026-03-05' };
+    expect(conRefuerzos(cambios, {})).toBe(cambios);
+    expect(conRefuerzos(cambios, { b: 3 })).toEqual({
+      fecha_inicio: '2026-03-05',
+      refuerzos: [{ actividad_id: 'b', cuadrillas: 3 }],
+    });
+    expect(mueveDependientes({ frente_id: 'f2' })).toBe(false);
+  });
+
+  it('al residente se le dice qué se recorre, sin ofrecerle reforzar', () => {
+    render(
+      <DependientesAfectadas
+        afectadas={[
+          {
+            actividad_id: 'b',
+            inicio_anterior: '2026-03-07',
+            inicio_nuevo: '2026-03-10',
+            termino_anterior: '2026-03-13',
+            termino_nuevo: '2026-03-16',
+            motivo: null,
+            cuadrillas: 1,
+            cuadrillas_sugeridas: 2,
+          },
+        ]}
+        nombreDe={() => 'Plantilla'}
+        puedeReforzar={false}
+        ocupado={false}
+        reforzadas={{}}
+        onReforzar={vi.fn()}
+        onConfirmar={vi.fn()}
+        onCancelar={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Plantilla')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reforzar' })).toBeNull();
   });
 });

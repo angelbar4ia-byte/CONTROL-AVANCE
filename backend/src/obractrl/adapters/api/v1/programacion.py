@@ -73,6 +73,7 @@ from obractrl.domain.programacion.calendario import (
     CalendarioInvalidoError,
     CalendarioLaboral,
 )
+from obractrl.domain.programacion.cascada import SucesoraAfectada
 from obractrl.domain.programacion.cpm import Dependencia, TipoDependencia, Tramo
 from obractrl.domain.programacion.reglas import ItemProgramaBase
 from obractrl.domain.shared.diccionario import ClaseNodo, Rol
@@ -481,6 +482,43 @@ class InstanciarProgramaPeticion(BaseModel):
     )
 
 
+class SucesoraDeEdicionRespuesta(BaseModel):
+    """Qué le pasa a una actividad que depende de la que se movió."""
+
+    actividad_id: UUID
+    inicio_anterior: date
+    inicio_nuevo: date = Field(
+        description="A dónde se recorre o, si no se mueve, a dónde la empujaría el cambio."
+    )
+    termino_anterior: date | None
+    termino_nuevo: date | None
+    motivo: str | None = Field(
+        description="Por qué no se mueve: `asignada` · `iniciada` · `arranque_fijo`."
+    )
+    cuadrillas: int
+    cuadrillas_sugeridas: int | None = Field(
+        description="Con cuántas terminaría en su fecha. Vacío = no hace falta o no alcanza."
+    )
+
+    @classmethod
+    def desde_dominio(cls, s: SucesoraAfectada) -> SucesoraDeEdicionRespuesta:
+        return cls(
+            actividad_id=UUID(s.actividad_id),
+            inicio_anterior=s.inicio_anterior,
+            inicio_nuevo=s.inicio_nuevo,
+            termino_anterior=s.termino_anterior,
+            termino_nuevo=s.termino_nuevo,
+            motivo=s.motivo.value if s.motivo else None,
+            cuadrillas=s.cuadrillas,
+            cuadrillas_sugeridas=s.cuadrillas_sugeridas,
+        )
+
+
+class RefuerzoPeticion(BaseModel):
+    actividad_id: UUID
+    cuadrillas: int = Field(ge=1, le=50, description="Con cuántas queda, no cuántas más.")
+
+
 class ActividadEnRutaRespuesta(BaseModel):
     """Una actividad con su cálculo de CPM (§6)."""
 
@@ -499,6 +537,13 @@ class ActividadEnRutaRespuesta(BaseModel):
     es_critica: bool
     bloqueada: bool
     avance_pct: Decimal
+    cuadrillas: int = Field(
+        default=1, description="Con cuántas se calculó la duración (0218)."
+    )
+    sucesoras: list[SucesoraDeEdicionRespuesta] = Field(
+        default_factory=list,
+        description="Solo al editar: qué les pasó a las que dependen de ella.",
+    )
 
     @classmethod
     def desde_dominio(cls, actividad: ActividadEnRuta) -> ActividadEnRutaRespuesta:
@@ -520,6 +565,10 @@ class ActividadEnRutaRespuesta(BaseModel):
             es_critica=actividad.es_critica,
             bloqueada=actividad.bloqueada,
             avance_pct=actividad.avance_pct,
+            cuadrillas=actividad.cuadrillas,
+            sucesoras=[
+                SucesoraDeEdicionRespuesta.desde_dominio(s) for s in actividad.sucesoras
+            ],
         )
 
 
@@ -982,6 +1031,14 @@ class ProgramacionActividadPeticion(BaseModel):
             "donde el ancla se decide (§7.5)."
         ),
     )
+    refuerzos: list[RefuerzoPeticion] | None = Field(
+        default=None,
+        description=(
+            "Cuadrillas nuevas de esta actividad o de las que dependen de ella. La "
+            "reforzada dura menos, y si con eso termina en su fecha, lo que sigue no se "
+            "recorre. No es para el residente."
+        ),
+    )
 
 
 # --- Programas base (§11.2) ---------------------------------------------
@@ -1348,6 +1405,36 @@ async def recalcular_ruta_critica(
     )
 
 
+def _comando_de_edicion(
+    actividad_id: UUID, peticion: ProgramacionActividadPeticion, ctx: ContextoActual
+) -> ComandoEditarProgramacion:
+    return ComandoEditarProgramacion(
+        actividad_id=actividad_id,
+        rol=Rol(ctx.rol),
+        usuario_id=ctx.usuario_id,
+        duracion_dias=peticion.duracion_dias,
+        dependencias=(
+            tuple(dep.a_dominio() for dep in peticion.dependencias)
+            if peticion.dependencias is not None
+            else None
+        ),
+        tramos=(
+            tuple(tramo.a_dominio() for tramo in peticion.tramos)
+            if peticion.tramos is not None
+            else None
+        ),
+        frente_id=peticion.frente_id,
+        fecha_inicio=peticion.fecha_inicio,
+        fecha_termino=peticion.fecha_termino,
+        inicio_dias=peticion.inicio_dias,
+        refuerzos=(
+            {r.actividad_id: r.cuadrillas for r in peticion.refuerzos}
+            if peticion.refuerzos
+            else None
+        ),
+    )
+
+
 @router.patch(
     "/actividades/{actividad_id}/programacion",
     response_model=ActividadEnRutaRespuesta,
@@ -1371,29 +1458,32 @@ async def editar_programacion_actividad(
     ctx: ContextoActual,
 ) -> ActividadEnRutaRespuesta:
     """Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,
-    solo las fechas. Cada edición queda en la bitácora del programa. El recálculo
+    solo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo
+    las asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo
     de la ruta va en la misma transacción."""
     return ActividadEnRutaRespuesta.desde_dominio(
         await caso_uso.ejecutar(
-            ComandoEditarProgramacion(
-                actividad_id=actividad_id,
-                rol=Rol(ctx.rol),
-                usuario_id=ctx.usuario_id,
-                duracion_dias=peticion.duracion_dias,
-                dependencias=(
-                    tuple(dep.a_dominio() for dep in peticion.dependencias)
-                    if peticion.dependencias is not None
-                    else None
-                ),
-                tramos=(
-                    tuple(tramo.a_dominio() for tramo in peticion.tramos)
-                    if peticion.tramos is not None
-                    else None
-                ),
-                frente_id=peticion.frente_id,
-                fecha_inicio=peticion.fecha_inicio,
-                fecha_termino=peticion.fecha_termino,
-                inicio_dias=peticion.inicio_dias,
-            )
+            _comando_de_edicion(actividad_id, peticion, ctx)
         )
     )
+
+
+@router.post(
+    "/actividades/{actividad_id}/programacion/previa",
+    response_model=list[SucesoraDeEdicionRespuesta],
+    summary="Qué les pasaría a las que dependen de esta actividad",
+    dependencies=[EDITA_FECHAS_DEL_PROGRAMA],
+    responses={**_NO_ENCONTRADA, **_CICLO},
+)
+async def previa_de_programacion_actividad(
+    actividad_id: UUID,
+    peticion: ProgramacionActividadPeticion,
+    caso_uso: EditarProgramacionActividadDep,
+    ctx: ContextoActual,
+) -> list[SucesoraDeEdicionRespuesta]:
+    """El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles
+    reforzar antes de guardar."""
+    return [
+        SucesoraDeEdicionRespuesta.desde_dominio(s)
+        for s in await caso_uso.simular(_comando_de_edicion(actividad_id, peticion, ctx))
+    ]
