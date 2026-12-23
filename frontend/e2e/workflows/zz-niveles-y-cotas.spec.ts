@@ -36,12 +36,26 @@ test.describe('Cuantificador · niveles y cotas', () => {
     await barra.getByRole('button', { name: '+ Nivel' }).click();
     const alta = page.getByRole('dialog', { name: 'Agregar un nivel' });
     await alta.getByLabel('Planta', { exact: true }).selectOption({ label: 'PB · Planta baja (se da de alta con el nivel)' });
+    await alta.getByLabel('Plano').selectOption(''); // «+ Nivel» propone la hoja abierta; aquí se deja sin plano para probar la asignación desde Planos
     await alta.getByLabel('Piso a techo (m)').fill('2.88');
     await alta.getByRole('button', { name: 'Agregar nivel' }).click();
     await expect(alta).toHaveCount(0);
     await expect(barra.getByRole('button', { name: /^1 PB/ })).toBeVisible();
 
-    // Las cotas de la planta (piso, entrepiso y espesor) se editan desde «⋯» de la línea del nivel.
+    // Una hoja sin asignar no lleva al nivel: lo dice (la línea del nivel se abre desde su pestaña).
+    await barra.getByRole('button', { name: /^1 PB/ }).click();
+    await expect(page.getByText('Ninguna hoja está asignada a la planta PB')).toBeVisible();
+
+    expect((await niveles()).niveles.find((n) => n.clave === 'PB')).toMatchObject({ tipo: 'planta', numero_de_nivel: 1, n_hojas: 0 });
+
+    // --- 2. Planos: la hoja se asigna a su nivel --------------------------------------------------------------------
+    await page.getByRole('tab', { name: /^Planos/ }).click();
+    const selector = page.getByRole('combobox', { name: new RegExp(`^Planta de la hoja Arquitectónica ${sufijo}`) });
+    await selector.selectOption({ label: 'PB · Planta baja' });
+    await expect.poll(async () => (await niveles()).niveles.find((n) => n.clave === 'PB')!.n_hojas).toBe(1);
+    await expect(barra.getByRole('button', { name: /^1 PB/ })).toHaveAttribute('aria-pressed', 'true');
+
+    // Con la hoja en su planta, la línea del nivel aparece: las cotas de la planta (piso, entrepiso y espesor) se editan desde «⋯» de la línea del nivel.
     await page.getByRole('button', { name: 'Más acciones del nivel 1' }).click();
     await page.getByRole('menuitem', { name: 'Cotas de la planta PB' }).click();
     const cotas = page.getByRole('dialog', { name: 'Cotas de la planta PB' });
@@ -52,22 +66,9 @@ test.describe('Cuantificador · niveles y cotas', () => {
     await expect(cotas.getByTestId('altura-libre-del-nivel')).toContainText('2.88 m');
     await cotas.getByRole('button', { name: 'Guardar la planta' }).click();
     await expect(cotas).toHaveCount(0);
-
     const pb = (await niveles()).niveles.find((n) => n.clave === 'PB')!;
-    expect(pb).toMatchObject({ tipo: 'planta', numero_de_nivel: 1, n_hojas: 0 });
     expect(Number(pb.altura_entrepiso_m)).toBe(3);
     expect(Number(pb.altura_libre_m)).toBeCloseTo(2.88, 3);
-
-    // Una hoja sin asignar no lleva al nivel: lo dice.
-    await barra.getByRole('button', { name: /^1 PB/ }).click();
-    await expect(page.getByText('Ninguna hoja está asignada a la planta PB')).toBeVisible();
-
-    // --- 2. Planos: la hoja se asigna a su nivel --------------------------------------------------------------------
-    await page.getByRole('tab', { name: /^Planos/ }).click();
-    const selector = page.getByRole('combobox', { name: new RegExp(`^Planta de la hoja Arquitectónica ${sufijo}`) });
-    await selector.selectOption({ label: 'PB · Planta baja' });
-    await expect.poll(async () => (await niveles()).niveles.find((n) => n.clave === 'PB')!.n_hojas).toBe(1);
-    await expect(barra.getByRole('button', { name: /^1 PB/ })).toHaveAttribute('aria-pressed', 'true');
 
     // --- 3. Planos da acceso a las mismas cotas ----------------------------------------------------------------------
     await page.getByRole('button', { name: new RegExp(`^Cotas de la planta de la hoja Arquitectónica ${sufijo}`) }).click();

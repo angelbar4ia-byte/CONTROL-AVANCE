@@ -94,4 +94,46 @@ test.describe('Cuantificador · casa de niveles', () => {
     await resumen.click();
     await expect(page.getByRole('textbox', { name: 'Piso a techo del nivel 1' })).toBeVisible();
   });
+  test('con el catálogo de un presupuesto real (NIV-n): la cimentación se da de alta sin altura, la pestaña dice «PB» y lo que no parece planta va en «Otros capítulos»', async ({ page, request }) => {
+    const sufijo = Date.now().toString(36).toUpperCase();
+    const n = (Date.now() % 90000) + 10000;
+    const clusters = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/clusters');
+    const prototipos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/prototipos');
+    const obra = await llamarApi<{ id: string }>(request, 'control', 'POST', '/obras', {
+      cluster_id: clusters.find((c) => c.clave === 'CLU-E2E')!.id,
+      prototipo_id: prototipos.find((p) => p.clave === 'CAS-E2E')!.id,
+      clave: `CNR-${sufijo}`,
+    });
+    const hoja = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: `Hoja real ${sufijo}`, archivo_url: 'planos/pb.pdf' });
+    await llamarApi(request, 'control', 'POST', '/niveles', { clave: `NIV-${n}`, descripcion: 'CIMENTACIÓN' });
+    await llamarApi(request, 'control', 'POST', '/niveles', { clave: `NIV-${n + 1}`, descripcion: 'PLANTA BAJA' });
+    await llamarApi(request, 'control', 'POST', '/niveles', { clave: `NIV-${n + 2}`, descripcion: `ACABADOS ${sufijo}` });
+
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${obra.id}&plano=${hoja.id}`);
+    const barra = page.getByTestId('barra-de-niveles');
+
+    await barra.getByRole('button', { name: '+ Nivel' }).click();
+    const alta = page.getByRole('dialog', { name: 'Agregar un nivel' });
+    const planta = alta.getByLabel('Planta', { exact: true });
+    // Lo que no parece planta no se mezcla con las plantas: va aparte, en «Otros capítulos».
+    await expect(planta.locator('optgroup[label="Otros capítulos"] option', { hasText: `ACABADOS ${sufijo}` })).toHaveCount(1);
+    await expect(planta.locator('optgroup[label="Del catálogo"] option', { hasText: 'ACABADOS' })).toHaveCount(0);
+    // La cimentación no pide altura: se da de alta con el nombre y ya.
+    await planta.selectOption({ label: (await planta.locator('option', { hasText: 'CIMENTACIÓN' }).first().textContent())! });
+    await alta.getByRole('button', { name: 'Agregar nivel' }).click();
+    await expect(alta).toHaveCount(0);
+    await expect(barra.getByRole('button', { name: /^0 CIM/ })).toBeVisible();
+
+    await barra.getByRole('button', { name: '+ Nivel' }).click();
+    const alta2 = page.getByRole('dialog', { name: 'Agregar un nivel' });
+    const planta2 = alta2.getByLabel('Planta', { exact: true });
+    await planta2.selectOption({ label: (await planta2.locator('option', { hasText: 'PLANTA BAJA' }).first().textContent())! });
+    await alta2.getByLabel('Piso a techo (m)').fill('3');
+    await alta2.getByRole('button', { name: 'Agregar nivel' }).click();
+    await expect(alta2).toHaveCount(0);
+    // La pestaña dice la planta en corto, no el código del catálogo.
+    await expect(barra.getByRole('button', { name: /^1 PB \+3\.00/ })).toBeVisible();
+    await expect(barra.getByText(`NIV-${n + 1}`)).toHaveCount(0);
+  });
 });

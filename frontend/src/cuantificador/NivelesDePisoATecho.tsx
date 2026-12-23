@@ -550,13 +550,15 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
   const plantaIdReal = esDelCatalogo ? '' : b.plantaId;
   const delCatalogo = esDelCatalogo ? (niveles.catalogo.find((x) => `catalogo:${x.id}` === b.plantaId) ?? null) : null;
   const hojas = hojasParaElNivel(niveles.hojas, plantaIdReal === '' ? null : plantaIdReal);
+  // La hoja que estaba abierta solo vale si es de la planta elegida o no tiene planta: al cambiar de planta se suelta.
+  const planoDelAlta = hojas.some((h) => h.id === b.planoId) ? b.planoId : '';
   const candidatos = candidatosDeArranque(niveles.niveles, niveles.plantas, plantaIdReal === '' ? null : plantaIdReal);
 
   async function alEnviar(e: FormEvent) {
     e.preventDefault();
     setError(null);
     try {
-      const p = peticionDeAlta(b, planta);
+      const p = peticionDeAlta({ ...b, planoId: planoDelAlta }, planta);
       if (!p.ok) {
         setError(p.error);
         return;
@@ -619,14 +621,13 @@ export function AltaDeNivel({ obraId, niveles, plantaId, planoId, onCerrar, onCr
             <label className="field__label" htmlFor="alta-hoja">
               Plano
             </label>
-            <select id="alta-hoja" className="select" value={b.planoId} onChange={(e) => cambiar({ planoId: e.target.value })}>
+            <select id="alta-hoja" className="select" value={planoDelAlta} onChange={(e) => cambiar({ planoId: e.target.value })}>
               <option value="">Sin plano todavía</option>
               {hojas.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.nombre}
                 </option>
               ))}
-              {esDelCatalogo && niveles.hojas.filter((h) => h.nivel_de_obra_id === null).map((h) => <option key={h.id} value={h.id}>{h.nombre}</option>)}
             </select>
           </div>
           <div className="field">
