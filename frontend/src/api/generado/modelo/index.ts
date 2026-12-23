@@ -592,6 +592,8 @@ export type * from "./castilloRespuesta";
 export type * from "./castilloRespuestaAltoM";
 export type * from "./castilloRespuestaCargoTramoId";
 export type * from "./castilloRespuestaDistanciaM";
+export type * from "./castilloRespuestaNivelEtiqueta";
+export type * from "./castilloRespuestaNivelNumero";
 export type * from "./castilloRespuestaNodoId";
 export type * from "./castilloRespuestaRegla";
 export type * from "./castilloRespuestaTramoId";

@@ -11,6 +11,8 @@ import type { CastilloRespuestaDistanciaM } from "./castilloRespuestaDistanciaM"
 import type { CastilloRespuestaCargoTramoId } from "./castilloRespuestaCargoTramoId";
 import type { CastilloRespuestaRegla } from "./castilloRespuestaRegla";
 import type { CastilloRespuestaAltoM } from "./castilloRespuestaAltoM";
+import type { CastilloRespuestaNivelNumero } from "./castilloRespuestaNivelNumero";
+import type { CastilloRespuestaNivelEtiqueta } from "./castilloRespuestaNivelEtiqueta";
 import type { CastilloRespuestaX } from "./castilloRespuestaX";
 import type { CastilloRespuestaY } from "./castilloRespuestaY";
 
@@ -34,8 +36,12 @@ export interface CastilloRespuesta {
   tipo_a_mano?: boolean;
   /** De dónde viene: `artefacto` (lo pide el artefacto del muro), `hoja` (la regla de la hoja) o `a_mano` (lo agregó quien cuantifica). */
   fuente?: string;
-  /** Lo que sube el castillo y se paga: el alto del muro al que se carga. Vacío si no se sabe. */
+  /** Lo que sube el castillo y se paga: lo que sube en su lugar (el mayor alto de los tramos de su nivel que llegan a su punto). Vacío si no se sabe. */
   alto_m?: CastilloRespuestaAltoM;
+  /** El número del nivel (altura de piso a techo) al que pertenece el castillo por el lugar donde está parado. Vacío en una obra sin niveles dados de alta. */
+  nivel_numero?: CastilloRespuestaNivelNumero;
+  /** La etiqueta de ese nivel («1 PB +3.00»). */
+  nivel_etiqueta?: CastilloRespuestaNivelEtiqueta;
   x?: CastilloRespuestaX;
   y?: CastilloRespuestaY;
 }

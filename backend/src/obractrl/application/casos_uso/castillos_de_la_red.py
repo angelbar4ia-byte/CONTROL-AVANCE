@@ -159,7 +159,14 @@ class GestionarCastillosDeLaRed:
                 largo = dominio.largo_m(t, escala)
                 k = min(max(float(f["distancia_m"]) / largo, 0.0), 1.0) if largo > 0 else 0.0
                 x, y = a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k
-            filas.append({**f, "x": x, "y": y, "fuente": fuente, "alto_m": sube[str(f["id"])].alto_m if str(f["id"]) in sube else None})
+            lo = sube.get(str(f["id"]))
+            nivel = lo.nivel if lo is not None else None
+            filas.append(
+                {
+                    **f, "x": x, "y": y, "fuente": fuente, "alto_m": lo.alto_m if lo is not None else None,
+                    "nivel_numero": nivel.numero if nivel is not None else None, "nivel_etiqueta": nivel.etiqueta if nivel is not None else None,
+                }
+            )
         vanos = [
             VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")))
             for v in await self._castillos.vanos_de_los_tramos(plano_id, version_plano)

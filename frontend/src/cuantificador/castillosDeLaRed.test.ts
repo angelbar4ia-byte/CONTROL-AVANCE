@@ -7,6 +7,7 @@ import {
   distanciaEnElMuro,
   enLaEsquinaContadosEnOtroMuro,
   loQuePideElMuro,
+  nivelesDelMuro,
   lugarParaAgregar,
   tablaPorTipo,
   etiquetasDeCastillos,
@@ -161,5 +162,21 @@ describe('la distancia de cada castillo sobre su muro', () => {
     const propio = { ...base, id: 'p', x: 0, y: 0, cargo_tramo_id: 't' };
     const lejos = { ...base, id: 'l', x: 4, y: 3, cargo_tramo_id: 'otro' };
     expect(enLaEsquinaContadosEnOtroMuro([otro, propio, lejos], 't', eje).map((c) => c.id)).toEqual(['o']);
+  });
+});
+
+describe('los niveles de un muro', () => {
+  const base: CastilloParaMostrar = { id: 'x', elemento_ref: 'K-1', origen: 'regla', suprimido: false, movido: false };
+  it('un muro que cruza de un nivel a otro dice los dos, de abajo hacia arriba', () => {
+    const cs = [
+      { ...base, id: 'a', nivel_numero: 2, nivel_etiqueta: '2 PB +4.20' },
+      { ...base, id: 'b', nivel_numero: 1, nivel_etiqueta: '1 PB +3.00' },
+      { ...base, id: 'c', nivel_numero: 2, nivel_etiqueta: '2 PB +4.20' },
+      { ...base, id: 'd', suprimido: true, nivel_numero: 3, nivel_etiqueta: '3 PA +3.00' },
+    ];
+    expect(nivelesDelMuro(cs)).toEqual(['1 PB +3.00', '2 PB +4.20']);
+  });
+  it('sin niveles dados de alta no dice ninguno', () => {
+    expect(nivelesDelMuro([base])).toEqual([]);
   });
 });

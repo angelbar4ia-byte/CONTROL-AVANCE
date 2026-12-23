@@ -129,9 +129,9 @@ export function ClasificacionDeMuro({
       {tipo && plantillaId && niveles && onNivel && (
         <>
           <label className="mct__campo">
-            Nivel del muro
-            <select className="input" aria-label="Nivel del muro nuevo" value={nivelId ?? ''} disabled={ocupado} onChange={(e) => onNivel(e.target.value || null)}>
-              <option value="">Sin nivel (el de la hoja o el de la actividad)</option>
+            Planta del muro
+            <select className="input" aria-label="Planta del muro nuevo" value={nivelId ?? ''} disabled={ocupado} onChange={(e) => onNivel(e.target.value || null)}>
+              <option value="">Sin planta (la de la hoja o la de la actividad)</option>
               {niveles.map((n) => (
                 <option key={n.id} value={n.id}>
                   {n.descripcion}

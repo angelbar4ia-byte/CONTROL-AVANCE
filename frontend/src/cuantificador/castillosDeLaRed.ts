@@ -76,6 +76,8 @@ export interface CastilloParaMostrar {
   readonly ancho_m?: number | string | null;
   /** Lo que sube el castillo y se paga (lo da el servidor). */
   readonly alto_m?: number | string | null;
+  readonly nivel_numero?: number | null;
+  readonly nivel_etiqueta?: string | null;
 }
 
 /**
@@ -132,6 +134,13 @@ export function loQuePideElMuro(pedido: PedidoDeMuro | undefined): string {
   if (cada && pedido.nodo_ref && pedido.nodo_ref !== pedido.inter_ref) return `${pedido.nodo_ref} en extremos y ${cada}`;
   if (cada) return cada;
   return pedido.nodo_ref ? `${pedido.nodo_ref} en extremos` : 'Sin castillos: el artefacto no los lleva';
+}
+
+/** Los niveles (altura de piso a techo) donde están parados los castillos de un muro, de abajo hacia arriba. Un muro que cruza de un nivel a otro dice los dos. */
+export function nivelesDelMuro(castillos: readonly CastilloParaMostrar[]): string[] {
+  const por: Map<number, string> = new Map();
+  for (const c of castillos) if (!c.suprimido && c.nivel_numero != null && c.nivel_etiqueta) por.set(c.nivel_numero, c.nivel_etiqueta);
+  return [...por.entries()].sort((a, b) => a[0] - b[0]).map(([, etiqueta]) => etiqueta);
 }
 
 /** El eje de un muro en la planta: sus dos puntas (unidades de plano) y su largo en metros. */

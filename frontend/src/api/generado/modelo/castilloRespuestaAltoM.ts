@@ -7,6 +7,6 @@
  */
 
 /**
- * Lo que sube el castillo y se paga: el alto del muro al que se carga. Vacío si no se sabe.
+ * Lo que sube el castillo y se paga: lo que sube en su lugar (el mayor alto de los tramos de su nivel que llegan a su punto). Vacío si no se sabe.
  */
 export type CastilloRespuestaAltoM = string | null;

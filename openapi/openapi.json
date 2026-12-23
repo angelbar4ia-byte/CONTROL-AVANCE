@@ -46627,7 +46627,31 @@
               }
             ],
             "title": "Alto M",
-            "description": "Lo que sube el castillo y se paga: el alto del muro al que se carga. Vacío si no se sabe."
+            "description": "Lo que sube el castillo y se paga: lo que sube en su lugar (el mayor alto de los tramos de su nivel que llegan a su punto). Vacío si no se sabe."
+          },
+          "nivel_numero": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Numero",
+            "description": "El número del nivel (altura de piso a techo) al que pertenece el castillo por el lugar donde está parado. Vacío en una obra sin niveles dados de alta."
+          },
+          "nivel_etiqueta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Etiqueta",
+            "description": "La etiqueta de ese nivel («1 PB +3.00»)."
           },
           "x": {
             "anyOf": [

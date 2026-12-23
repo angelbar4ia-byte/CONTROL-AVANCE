@@ -24,6 +24,7 @@ import {
   distanciaEnElMuro,
   enLaEsquinaContadosEnOtroMuro,
   loQuePideElMuro,
+  nivelesDelMuro,
   lugarParaAgregar,
   origenDelCastillo,
   resumenDeCastillos,
@@ -67,6 +68,7 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, pedido, ej
   const quitados = delMuro.filter((c) => c.suprimido);
   const elegido = delMuro.find((c) => c.id === castilloElegido) ?? null;
   const tabla = tablaPorTipo(delMuro);
+  const niveles = nivelesDelMuro(delMuro);
   const enOtroMuro = enLaEsquinaContadosEnOtroMuro(datos?.castillos ?? [], trazoId, eje);
   const distanciaDelElegido = elegido ? distanciaDe(elegido) : null;
   const avisos = (datos?.separaciones ?? []).filter((s) => s.tramo_ids.includes(trazoId));
@@ -138,6 +140,11 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, pedido, ej
           </button>
         </div>
       </div>
+      {niveles.length > 0 && (
+        <div className="text-xs text-mute" data-testid="castillos-niveles">
+          {niveles.length > 1 ? `Cruza del nivel ${niveles[0]} al nivel ${niveles[niveles.length - 1]}` : `Nivel ${niveles[0]}`}
+        </div>
+      )}
       <div className="text-xs" data-testid="castillos-del-muro-resumen">
         {resumenDeCastillos(delMuro)}
       </div>

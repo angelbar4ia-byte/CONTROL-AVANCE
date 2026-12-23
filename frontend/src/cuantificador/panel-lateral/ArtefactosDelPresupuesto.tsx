@@ -74,7 +74,7 @@ function AlcanceDelArtefacto({ plantillaId, planoId }: { readonly plantillaId: s
         {a.clave ?? 'Sin clave'} · {a.nombre}
       </h4>
       <p className="text-xs" data-testid="nivel-del-artefacto">
-        Nivel de la hoja: {a.nivel ? <strong>{a.nivel.descripcion}</strong> : <span className="badge badge--warn">sin nivel</span>}
+        Planta de la hoja: {a.nivel ? <strong>{a.nivel.descripcion}</strong> : <span className="badge badge--warn">sin planta</span>}
       </p>
       {a.conceptos.length === 0 ? (
         <p className="text-mute text-xs">Este artefacto aún no cuantifica ningún concepto.</p>
@@ -204,7 +204,7 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }
       </table>
       {vePrecios && costos.data && (
         <p className="text-mute text-xs" data-testid="muro-de-muestra-del-costo">
-          Costo por m² con un muro de muestra de {fmtNum(costos.data.largo_m)} m × la altura base del artefacto (3 m si no la tiene), {costos.data.nivel ? `nivel ${costos.data.nivel}` : 'sin nivel'}. P.U. sin desglose de IVA.
+          Costo por m² con un muro de muestra de {fmtNum(costos.data.largo_m)} m × la altura base del artefacto (3 m si no la tiene), {costos.data.nivel ? `planta ${costos.data.nivel}` : 'sin planta'}. P.U. sin desglose de IVA.
         </p>
       )}
       {elegidaVigente && <AlcanceDelArtefacto plantillaId={elegida} planoId={planoId} />}
