@@ -630,9 +630,10 @@ class SincronizarTomas:
         return obra
 
     async def obra_si_es_elemento(self, trazo_id: UUID) -> UUID | None:
-        """La obra del trazo, si está marcado como un elemento o eligió una plantilla de muro (para rehacer sus tomas al borrarlo)."""
+        """La obra del trazo, si lo que toma depende de él: un elemento, un muro con plantilla o un tramo de la red (aunque no tenga artefacto, lleva los castillos de la regla de
+        la hoja y esos suman). Es lo que se rehace al trazarlo, moverlo, cambiarle la altura o borrarlo. Un muro suelto sin plantilla no lleva castillos: `None`."""
         trazo = await self._elementos.trazo_de(trazo_id)
-        if trazo is None or (trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id")):
+        if trazo is None or (trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id") and not trazo.get("es_tramo")):
             return None
         return await self._elementos.obra_del_trazo(trazo_id)
 

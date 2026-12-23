@@ -895,8 +895,9 @@ class RegistrarTrazoConEnlaces:
                 # Un muro con plantilla y sin actividad elegida: el artefacto enlaza su mampostería por material y nivel, en medida Eje (F2).
                 await self._mamposteria.asegurar(trazo_id, detectada_en=detectada_en)
             obra_sincronizada: UUID | None = None
-            if cmd.muro_plantilla_id is not None and self._tomas is not None:
-                # Registrar un muro con plantilla cambia lo que sus castillos y cadenas toman: se rehace dentro de la transacción (F3).
+            if (cmd.muro_plantilla_id is not None or cmd.tramo is not None) and self._tomas is not None:
+                # Registrar un muro con plantilla, o un tramo de la red (sin artefacto lleva los castillos de la hoja), cambia lo que toman sus castillos y cadenas:
+                # se rehace dentro de la transacción (F3).
                 obra_sincronizada = await self._tomas.del_trazo_si_aplica(trazo_id)
             if vecinos:
                 # El tramo recortó (o dejó de recortar) a sus vecinos: lo que ellos miden cambió y se recalcula con la misma función de aportes.
