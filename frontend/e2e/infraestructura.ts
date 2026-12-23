@@ -236,8 +236,16 @@ export async function llamarApi<T = unknown>(
 export async function crearArtefactoAutorizado<T = { id: string }>(request: APIRequestContext, cuerpo: Record<string, unknown>): Promise<T> {
   const clave = typeof cuerpo.clave === 'string' && cuerpo.clave !== '' ? cuerpo.clave : `E2E-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.toUpperCase().slice(0, 40);
   const creada = await llamarApi<T & { id: string }>(request, 'control', 'POST', '/muro-plantillas', { ...cuerpo, clave });
+  await autorizarArtefacto(request, creada.id);
+  return creada;
+}
+
+/** Control de obra valida un artefacto que ya tiene su clave (para los specs que lo arman o lo editan antes de trazar con él). */
+export async function autorizarArtefacto(request: APIRequestContext, plantillaId: string): Promise<void> {
+  // Los elementos de la semilla (K-1, K-2…) ya traen sus conceptos de ahí: se siembran primero (es idempotente) para no repartirlos de otra manera.
+  await llamarApi(request, 'control', 'POST', '/semilla-de-confinado');
   // Una parte sin concepto del catálogo BLOQUEA la validación: a cada elemento que aún no tiene concepto se le propone uno (sin precio: no cuenta en las cantidades).
-  const revision = await llamarApi<{ alertas: { codigo: string; ref: string }[] }>(request, 'control', 'GET', `/muro-plantillas/${creada.id}/revision`);
+  const revision = await llamarApi<{ alertas: { codigo: string; ref: string }[] }>(request, 'control', 'GET', `/muro-plantillas/${plantillaId}/revision`);
   const sinConcepto = [...new Set(revision.alertas.filter((a) => a.codigo === 'sin_concepto').map((a) => a.ref))];
   if (sinConcepto.length > 0) {
     const elementos = await llamarApi<{ id: string; clave: string; tipo: string }[]>(request, 'control', 'GET', '/elementos-parametricos');
@@ -250,8 +258,7 @@ export async function crearArtefactoAutorizado<T = { id: string }>(request: APIR
       });
     }
   }
-  await llamarApi(request, 'control', 'POST', `/muro-plantillas/${creada.id}/validar`, { aceptar_alertas: true });
-  return creada;
+  await llamarApi(request, 'control', 'POST', `/muro-plantillas/${plantillaId}/validar`, { aceptar_alertas: true });
 }
 
 /** Control de obra le pone su clave definitiva a un artefacto ya creado (cambiar solo la clave no crea versión ni quita la validación). */

@@ -45,6 +45,8 @@ test.describe('Cuantificador · versión vigente de la plantilla', () => {
       ).trazo_id;
     const muro = await trazar('LINESTRING(0 0, 10 0)');
     await llamarApi(request, 'control', 'PUT', `/trazos/${muro}/muro/plantilla`, { plantilla_id: v1.id });
+    // Solo se traza con lo autorizado: el muro se trazó con la v1 (la única autorizada) y ahora Control de obra valida la v2, que pasa a ser la vigente.
+    await llamarApi(request, 'control', 'POST', `/muro-plantillas/${v2.id}/validar`, { aceptar_alertas: true });
     const clasificacion = async () =>
       llamarApi<{ plantilla_id: string | null }>(request, 'control', 'GET', `/trazos/${muro}/muro/clasificacion`);
     expect((await clasificacion()).plantilla_id).toBe(v1.id);
@@ -80,10 +82,10 @@ test.describe('Cuantificador · versión vigente de la plantilla', () => {
     await expect(aviso).toHaveCount(0); // ya usa la vigente: no queda nada que ofrecer
 
     // --- 3. La otra salida: eliminar el trazo desde la misma ventana -----------------------------------------------------------------
-    // La plantilla vuelve a cambiar (la 2 ya estaba por validar: se valida y su cambio crea la 3), así que el muro queda con una anterior.
-    await llamarApi(request, 'control', 'POST', `/muro-plantillas/${v2.id}/validar`, { aceptar_alertas: true });
+    // La plantilla vuelve a cambiar (la 2 ya está validada y su cambio crea la 3), así que el muro queda con una anterior.
     const v3 = await llamarApi<{ id: string; version: number }>(request, 'control', 'PUT', `/muro-plantillas/${v2.id}`, { ...base, altura_m: '2.5' });
     expect(v3.version).toBe(3);
+    await llamarApi(request, 'control', 'POST', `/muro-plantillas/${v3.id}/validar`, { aceptar_alertas: true }); // mientras está por validar el muro sigue al día con la 2
     await page.reload();
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await cajaEstable(page, lienzo);

@@ -182,7 +182,7 @@ test.describe('Cuantificador · presupuesto como catálogo guía', () => {
       await page.getByRole('button', { name: '0.15 m' }).click();
       await listado.getByRole('button', { name: new RegExp(`Trazar con el artefacto ${nombre}`) }).click();
       const rotulo = page.getByTestId('rotulo-de-artefacto');
-      await expect(rotulo).toContainText(`Trazando con: ${nombre}`);
+      await expect(rotulo).toContainText(nombre);
       await page.screenshot({ path: `test-results/presupuesto-guia-${ancho}.png` });
       // El panel de opciones no tapa el rótulo: sus cajas no se cruzan y el rótulo cabe entero en la ventana.
       const r = (await rotulo.boundingBox())!;

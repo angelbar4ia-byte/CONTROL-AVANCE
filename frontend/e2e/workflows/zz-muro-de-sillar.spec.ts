@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, ponerClaveAlArtefacto } from '../infraestructura';
 
 /**
  * Muro de sillar amarillo de 19 cm, BAP-01010 (decisión del usuario 2026-11-20: realizar el elemento).
@@ -153,7 +153,8 @@ test.describe('Cuantificador · muro de sillar amarillo BAP-01010', () => {
       })
     ).trazo_id;
     const nombre = `Barda de sillar ${sufijo}`;
-    const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
+    // Nace por validar: lo valida la pantalla y Control de obra le pone su clave definitiva (lo que lo autoriza a trazarse).
+    const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
       nombre, tipo: 'confinado', material: 'sillar_amarillo', ubicacion: 'barda', altura_m: '2.6', elementos: [{ ref: castillo }],
     });
 
@@ -179,6 +180,7 @@ test.describe('Cuantificador · muro de sillar amarillo BAP-01010', () => {
     await validacion.getByLabel('Acepto las alertas por revisar').check();
     await validar.click();
     await expect(area.getByText('Plantilla validada.')).toBeVisible();
+    await ponerClaveAlArtefacto(request, plantilla.id, `E2E-SY-${sufijo}`);
 
     // --- El selector de elementos de muro ofrece BAP-01010 ----------------------------------------------------------------------------
     const opciones = await area.getByLabel('Agregar un elemento a la plantilla').locator('option').allTextContents();

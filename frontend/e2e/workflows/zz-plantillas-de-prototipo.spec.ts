@@ -1,4 +1,4 @@
-import { adoptarALaRed, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
+import { adoptarALaRed, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, autorizarArtefacto } from '../infraestructura';
 
 /**
  * Plantillas de muro por prototipo (Ola 4, «plantillas por prototipo»): el muro confinado lleva VARIOS castillos, cada uno con su regla
@@ -72,8 +72,9 @@ test.describe('Cuantificador · plantillas de muro por prototipo', () => {
 
     // Una plantilla de Oro PB capturada a mano (el Excel es solo referencia: no se carga como datos); antes de abrir la pantalla.
     const nombreOro = `Oro PB ${sufijo}`;
-    const oroPb = await crearArtefactoAutorizado<Plantilla>(request, {
-      nombre: nombreOro, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', prototipo: 'oro_401', planta: 'PB', por_confirmar: true,
+    // Nace por validar (la pantalla lo muestra así); antes de trazar con él Control de obra lo valida.
+    const oroPb = await llamarApi<Plantilla>(request, 'control', 'POST', '/muro-plantillas', {
+      clave: `E2E-ORO-${sufijo}`.slice(0, 40), nombre: nombreOro, tipo: 'confinado', material: 'tabique_rojo', ubicacion: 'interior', prototipo: 'oro_401', planta: 'PB', por_confirmar: true,
       notas: 'Capturada a mano; referencia: ASIGNACIÓN!K2152.', partes: [{ nombre: 'Cuerpo', desde_m: '0', hasta_m: '3', rol: 'cuerpo' }],
       elementos: [
         { ref: 'K-1', regla: 'total', total_m: '126', base_m2: '286', origen: 'ASIGNACIÓN!K2152' },
@@ -149,6 +150,7 @@ test.describe('Cuantificador · plantillas de muro por prototipo', () => {
     await expect(panel.locator('[data-prototipo="rubi"]').getByRole('button', { name: 'Rubí PB: abrir la plantilla' })).toBeVisible();
 
     // --- 4. El muro elige la plantilla de Oro PB y el detalle dice cuánto lleva de cada castillo y cómo lo contó -------------
+    await autorizarArtefacto(request, oroPb.id);
     await llamarApi(request, 'control', 'PUT', `/trazos/${muro}/muro/plantilla`, { plantilla_id: oroPb.id });
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
