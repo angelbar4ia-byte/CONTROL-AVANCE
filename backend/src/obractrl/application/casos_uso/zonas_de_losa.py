@@ -48,8 +48,10 @@ class ZonaDeLosaNoEncontrada(LookupError):
 
 
 def _zona_de_dominio(z: dict[str, Any]) -> ZonaDeLosa:
+    """Solo para un nivel con altura: un nivel sin altura no tiene techo (azotea, cimentación) y no da altura, cara ni enrase al muro."""
     return ZonaDeLosa(
-        id=str(z["id"]), nombre=z["nombre"], altura_libre_m=Decimal(str(z["altura_libre_m"])), espesor_m=Decimal(str(z["espesor_m"])),
+        id=str(z["id"]), nombre=z["nombre"], altura_libre_m=Decimal(str(z["altura_libre_m"])),
+        espesor_m=Decimal(str(z["espesor_m"])) if z["espesor_m"] is not None else None,
         cota_piso_m=Decimal(str(z["cota_piso_m"])), nivel=z.get("nivel"),
         arranca_en=tuple(str(a) for a in z["arranca_en"]) if z.get("arranca_en") else None,
     )
@@ -58,7 +60,7 @@ def _zona_de_dominio(z: dict[str, Any]) -> ZonaDeLosa:
 def _cotas_de_la_losa(z: dict[str, Any]) -> tuple[Decimal | None, Decimal | None]:
     """Las cotas bajo y alta de la losa de la zona; un vacío sin altura libre ni espesor (no los exige) no tiene losa que cotar."""
     if z["altura_libre_m"] is None or z["espesor_m"] is None:
-        return None, None
+        return None, None  # sin altura no hay techo; sin espesor, no se sabe la cota de arriba
     dom = _zona_de_dominio(z)
     return dom.cota_inferior_m, dom.cota_superior_m
 
@@ -297,7 +299,7 @@ class GestionarZonasDeLosa:
         linea = tuple((float(p[0]) * escala, float(p[1]) * escala) for p in trazo["geojson"]["coordinates"])
 
         zonas_filas = [z for z in await self._zonas.zonas(plano_id) if not z.get("sin_losa")]  # un vacío no es losa: no da altura ni cara al muro
-        zonas = [_zona_de_dominio(z) for z in zonas_filas]
+        zonas = [_zona_de_dominio(z) for z in zonas_filas if z["altura_libre_m"] is not None]
         todas_las_losas = await self._zonas.losas(plano_id)
         inclinaciones = {str(z["id"]): inc for z in zonas_filas if (inc := inclinacion_de_la_zona(z, todas_las_losas, escala)) is not None}
         losas = [

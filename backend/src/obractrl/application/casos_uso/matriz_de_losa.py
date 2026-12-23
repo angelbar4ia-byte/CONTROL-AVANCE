@@ -64,6 +64,7 @@ from obractrl.domain.cuantificacion.matriz_de_losa import (
 )
 from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.zonas_de_losa import (
+    ErrorDeZonaDeLosa,
     descontar_vacios,
     exigir_zona_con_losa,
 )
@@ -301,6 +302,8 @@ class GestionarMatrizDeLosa:
             )
             for m in medidas
         ]
+        if zona["espesor_m"] is None and not zona.get("sin_losa"):
+            raise ErrorDeZonaDeLosa(f"La zona «{zona['nombre']}» no tiene el espesor de su losa: falta para sacar su concreto. Ponle su espesor.")
         entrada = EntradaMatrizDeLosa(
             tipo=zona["tipo_de_losa"], uso=zona["uso_de_losa"], espesor_m=float(zona["espesor_m"]) if zona["espesor_m"] is not None else ESPESOR_DE_UN_VACIO_M, losas=losas, elementos=elementos,
             capa_de_compresion_cm=CAPA_DE_COMPRESION_CM, desperdicio_concreto_pct=desperdicio, drivers=drivers,
