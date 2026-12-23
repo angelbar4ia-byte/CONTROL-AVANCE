@@ -146,7 +146,10 @@ test.describe('Cuantificador · castillos del artefacto', () => {
 
     // El catálogo de artefactos (Presupuesto) atenúa el que falta autorizar, dice por qué y da el acceso para abrirlo.
     await page.getByRole('tablist', { name: 'Panel lateral' }).getByRole('tab', { name: /^Presupuesto/ }).click();
-    // Con otra herramienta que no sea «Trazar muro», el panel derecho de Presupuesto es el catálogo de artefactos.
+    // Sin nada elegido y con otra herramienta que no sea «Trazar muro», el panel derecho de Presupuesto es el catálogo de artefactos.
+    const lienzo = await cajaEstable(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
+    await page.mouse.click(lienzo.x + lienzo.width * 0.55, lienzo.y + lienzo.height * 0.85);
+    await expect(page.getByTestId('castillos-del-muro')).toHaveCount(0);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const listado = page.getByTestId('listado-de-artefactos');
     const fila = listado.getByRole('row').filter({ hasText: `Sin autorizar ${sufijo}` });
