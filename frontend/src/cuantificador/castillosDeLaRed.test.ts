@@ -9,6 +9,7 @@ import {
   loQuePideElMuro,
   nivelesDelMuro,
   renglonesDeRotulos,
+  rotuloDeNiveles,
   lugarParaAgregar,
   tablaPorTipo,
   etiquetasDeCastillos,
@@ -198,5 +199,15 @@ describe('los rótulos de castillos cercanos', () => {
       0.2,
     );
     expect([r.get('a'), r.get('b'), r.get('c'), r.get('lejos')]).toEqual([0, 1, 0, 0]);
+  });
+});
+
+describe('el rótulo de los niveles de un muro', () => {
+  const n = (numero: number) => ({ numero, etiqueta: `${numero} PB +3.00` });
+  it('con un nivel dice cuál; con dos, los dos; con tres o más, la lista con «y»', () => {
+    expect(rotuloDeNiveles([])).toBeNull();
+    expect(rotuloDeNiveles([n(1)])).toBe('Nivel 1 PB +3.00');
+    expect(rotuloDeNiveles([n(1), n(2)])).toBe('Castillos en los niveles 1 y 2');
+    expect(rotuloDeNiveles([n(1), n(2), n(3)])).toBe('Castillos en los niveles 1, 2 y 3');
   });
 });

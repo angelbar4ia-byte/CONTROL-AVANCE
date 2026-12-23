@@ -79,7 +79,7 @@ test.describe('Cuantificador · castillos por niveles', () => {
     const caja = (await page.locator(`[data-castillo-id="${primero.id}"] .visor__castillo-zona`).boundingBox())!;
     await page.mouse.click(caja.x + caja.width / 2, caja.y + caja.height / 2);
     const panel = page.getByTestId('castillos-del-muro');
-    await expect(panel.getByTestId('castillos-niveles')).toHaveText('Cruza del nivel 1 al nivel 2');
+    await expect(panel.getByTestId('castillos-niveles')).toHaveText('Castillos en los niveles 1 y 2');
     await expect(panel.getByTestId('castillos-titulo')).toHaveText(`${clave} cada 3.00 m`);
     await expect(panel.getByTestId('castillos-del-muro-resumen')).toHaveText('4 castillos: 4 del artefacto');
   });

@@ -25,6 +25,7 @@ import {
   enLaEsquinaContadosEnOtroMuro,
   loQuePideElMuro,
   nivelesDelMuro,
+  rotuloDeNiveles,
   lugarParaAgregar,
   origenDelCastillo,
   resumenDeCastillos,
@@ -140,9 +141,9 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, pedido, ej
           </button>
         </div>
       </div>
-      {niveles.length > 0 && (
+      {rotuloDeNiveles(niveles) && (
         <div className="text-xs text-mute" data-testid="castillos-niveles">
-          {niveles.length > 1 ? `Cruza del nivel ${niveles[0]!.numero} al nivel ${niveles[niveles.length - 1]!.numero}` : `Nivel ${niveles[0]!.etiqueta}`}
+          {rotuloDeNiveles(niveles)}
         </div>
       )}
       <div className="text-xs" data-testid="castillos-del-muro-resumen">

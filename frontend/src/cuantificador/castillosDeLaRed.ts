@@ -191,6 +191,14 @@ export function etiquetasDeCastillos(
     .map((c) => ({ tipo: 'longitud' as const, punto: [c.x as number, c.y as number] as const, texto: c.id === elegido ? `[${c.elemento_ref}]` : c.elemento_ref }));
 }
 
+/** Lo que dice el panel de los niveles de un muro: con uno, «Nivel 1 PB +3.00»; con varios, «Castillos en los niveles 1 y 2» (tres o más: «1, 2 y 3»). Sin niveles, nada. */
+export function rotuloDeNiveles(niveles: readonly { readonly numero: number; readonly etiqueta: string }[]): string | null {
+  if (niveles.length === 0) return null;
+  if (niveles.length === 1) return `Nivel ${niveles[0]!.etiqueta}`;
+  const numeros = niveles.map((n) => String(n.numero));
+  return `Castillos en los niveles ${numeros.slice(0, -1).join(', ')} y ${numeros[numeros.length - 1]}`;
+}
+
 /**
  * En qué renglón va el rótulo de cada castillo: los de castillos cercanos se escalonan hacia arriba para no encimarse. ``cercania`` es el ancho de una letra en unidades de plano
  * (``px`` × el ancho de un carácter) y ``alto`` lo que ocupa un renglón. Lo decide el orden de izquierda a derecha, así que no cambia al arrastrar otro castillo.
