@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -63,6 +63,11 @@ from obractrl.domain.obras.reglas import Obra
 from obractrl.domain.programacion.calendario import (
     SEMANA_NATURAL,
     CalendarioLaboral,
+)
+from obractrl.domain.programacion.cascada import (
+    Cascada,
+    SucesoraAfectada,
+    recorrer_sucesoras,
 )
 from obractrl.domain.programacion.cpm import (
     CicloEnGrafoError,
@@ -95,6 +100,7 @@ from obractrl.domain.programacion.reglas import (
     validar_item_base,
 )
 from obractrl.domain.programacion.reprogramacion import (
+    FechasDeLoAsignado,
     esta_asignada,
     exigir_fechas_libres,
 )
@@ -254,6 +260,9 @@ class ComandoProgramarNodo:
     obra_id: UUID
     prototipo_nodo_id: UUID
     duracion_dias: Decimal
+    rol: Rol
+    usuario_id: UUID
+    """De quien programa: quedan en la bitácora de cada concepto que se mueve."""
     fecha_inicio: date | None = None
     """Ancla de la ventana. Sin ella se usa el inicio que ya traen las hojas del
     nodo y, si ninguna lo tiene, el arranque de la obra: reprogramar la duración
@@ -306,6 +315,8 @@ class ComandoEditarProgramacion:
     fecha_termino: date | None = None
     tramos: tuple[Tramo, ...] | None = None
     inicio_dias: Decimal | None = None
+    refuerzos: dict[UUID, int] | None = None
+    """Cuadrillas nuevas de esta actividad o de las que dependen de ella (0218)."""
     reprogramacion_id: UUID | None = None
     """Solo lo pone `AplicarReprogramacion`: la fecha de lo asignado se mueve por
     la cadena (D-533), y ese es el único camino que puede tocarla (P-4)."""
@@ -342,6 +353,9 @@ class ActividadEnRuta:
     bloqueada: bool
     avance_pct: Decimal
     tramos: tuple[Tramo, ...] = ()
+    cuadrillas: int = 1
+    sucesoras: tuple[SucesoraAfectada, ...] = ()
+    """Qué les pasó a las que dependen de ella. Solo lo llena una edición."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -523,6 +537,8 @@ def _a_actividad(fila: dict) -> ActividadProgramable:
         bloqueada=bool(fila["bloqueada"]),
         tramos=tuple(Tramo.desde_jsonb(t) for t in (fila["tramos"] or [])),
         inicio_dias=_a_decimal(fila.get("inicio_dias")),
+        fecha_real_termino=fila.get("fecha_real_termino"),
+        cuadrillas=int(fila.get("cuadrillas") or 1),
     )
 
 
@@ -602,6 +618,7 @@ def _ensamblar_ruta(
             bloqueada=bool(fila["bloqueada"]),
             avance_pct=Decimal(str(fila["avance_pct"] or 0)),
             tramos=tuple(Tramo.desde_jsonb(t) for t in (fila["tramos"] or [])),
+            cuadrillas=int(fila.get("cuadrillas") or 1),
         )
         for fila in filas
         if (resultado := resultados.get(str(fila["id"]))) is not None
@@ -672,7 +689,10 @@ class _ConCronograma:
         filas = await self._actividades.programacion_de_obra(obra_id)
 
         arranque = obra["fecha_inicio"] or date.today()
-        corte = fecha_corte or (programa or {}).get("fecha_corte") or date.today()
+        # Sin fecha pedida, hoy. `programa_obra.fecha_corte` es la constancia de
+        # contra qué fecha se midió la última vez, no un valor por defecto:
+        # heredarla congelaba el desfase en el día del último cálculo (§6).
+        corte = fecha_corte or date.today()
         return filas, arranque, corte, programa
 
 
@@ -891,7 +911,7 @@ class IniciarObra(_ConCronograma):
             calcular_cpm(
                 nodos_cpm([_a_actividad(f) for f in filas]),
                 fecha,
-                fecha_corte=(programa or {}).get("fecha_corte") or date.today(),
+                fecha_corte=date.today(),
                 calendario=_calendario_de(programa),
             )
             if filas
@@ -1175,6 +1195,20 @@ def _sin_repetir(obras: tuple[UUID, ...]) -> tuple[UUID, ...]:
     return tuple(unicas)
 
 
+@dataclass(frozen=True, slots=True)
+class _PlanDeEdicion:
+    """Lo que una edición va a escribir, ya validado y sin haber escrito nada."""
+
+    tipo: str
+    fila: dict
+    filas: list[dict]
+    cambios: dict
+    cascada: Cascada
+    resultados: dict[str, ResultadoCPM]
+    arranque: date
+    calendario: CalendarioLaboral
+
+
 class EditarProgramacionActividad:
     """`PATCH /actividades/{id}/programacion` (S, C — §11.2).
 
@@ -1209,11 +1243,20 @@ class EditarProgramacionActividad:
         self,
         cmd: ComandoEditarProgramacion,
         *,
-        en_la_transaccion: Callable[[], Awaitable[None]] | None = None,
+        en_la_transaccion: Callable[[tuple[SucesoraAfectada, ...]], Awaitable[None]]
+        | None = None,
     ) -> ActividadEnRuta:
         """`en_la_transaccion` corre dentro de la unidad de trabajo, antes del commit:
         es como `AplicarReprogramacion` marca la reprogramación como aplicada **en la
-        misma transacción** que mueve la fecha, sin dejar una sin la otra."""
+        misma transacción** que mueve la fecha, sin dejar una sin la otra. Recibe lo
+        que les pasó a las sucesoras (`domain.programacion.cascada`)."""
+        return await self._editar(cmd, en_la_transaccion=en_la_transaccion)
+
+    async def simular(self, cmd: ComandoEditarProgramacion) -> tuple[SucesoraAfectada, ...]:
+        """Qué les pasaría a las que dependen de ella, sin escribir nada."""
+        return (await self._planear(cmd)).cascada.sucesoras
+
+    async def _planear(self, cmd: ComandoEditarProgramacion) -> _PlanDeEdicion:
         # Primero el permiso: quien no puede tocar esto no debe enterarse de si la
         # actividad existe ni de si el cronograma tendría un ciclo.
         tipo = exigir_permiso_de_edicion(cmd.rol, _campos_pedidos(cmd))
@@ -1229,7 +1272,9 @@ class EditarProgramacionActividad:
         if cmd.reprogramacion_id is None:
             exigir_fechas_libres(
                 asignada=esta_asignada(contratista_id=fila.get("contratista_id")),
-                toca_fechas=cmd.fecha_inicio is not None or cmd.fecha_termino is not None,
+                toca_fechas=cmd.fecha_inicio is not None
+                or cmd.fecha_termino is not None
+                or cmd.actividad_id in (cmd.refuerzos or {}),
             )
 
         obra_id = fila["obra_id"]
@@ -1255,14 +1300,86 @@ class EditarProgramacionActividad:
         arranque = (obra or {}).get("fecha_inicio") or date.today()
         calendario = _calendario_de(await self._programas.programa_vigente(obra_id))
 
+        cambios = _cambios(cmd, programacion)
+        cascada = Cascada(cambios={})
+        if (
+            cmd.reprogramacion_id is not None
+            or cmd.fecha_inicio is not None
+            or cmd.fecha_termino is not None
+            or cmd.refuerzos
+        ):
+            editada = replace(
+                actual,
+                duracion_dias=programacion.duracion_dias,
+                dependencias=programacion.dependencias,
+                tramos=programacion.tramos,
+            )
+            cascada = recorrer_sucesoras(
+                actividades,
+                actividad_id=actual.id,
+                fecha_inicio=programacion.fecha_inicio,
+                fecha_termino=programacion.fecha_termino,
+                arranque=arranque,
+                calendario=calendario,
+                asignadas=frozenset(
+                    str(f["id"])
+                    for f in filas
+                    if esta_asignada(contratista_id=f.get("contratista_id"))
+                ),
+                fijar_anclas=(obra or {}).get("fecha_inicio") is not None,
+                editada=editada,
+                refuerzos={str(k): v for k, v in (cmd.refuerzos or {}).items()},
+            )
+            propios = dict(cascada.cambios.get(actual.id, {}))
+            if cmd.inicio_dias is not None:
+                # El ancla que se capturó le gana a la que se deduce de la fecha.
+                propios["inicio_dias"] = programacion.inicio_dias
+            cambios |= _a_columnas(propios)
+            nodos = nodos_cpm(
+                [
+                    replace(editada, **propios)
+                    if a.id == actual.id
+                    else replace(a, **cascada.cambios.get(a.id, {}))
+                    for a in actividades
+                ]
+            )
+        else:
+            nodos = nodos_cpm(actividades, {programacion.actividad_id: programacion})
+
         # El ciclo se detecta sobre el grafo completo y **antes** de escribir.
-        resultados = calcular_cpm(
-            nodos_cpm(actividades, {programacion.actividad_id: programacion}),
-            arranque,
+        resultados = calcular_cpm(nodos, arranque, calendario=calendario)
+
+        return _PlanDeEdicion(
+            tipo=tipo,
+            fila=fila,
+            filas=filas,
+            cambios=cambios,
+            cascada=cascada,
+            resultados=resultados,
+            arranque=arranque,
             calendario=calendario,
         )
 
-        cambios = _cambios(cmd, programacion)
+    async def _editar(
+        self,
+        cmd: ComandoEditarProgramacion,
+        *,
+        en_la_transaccion: Callable[[tuple[SucesoraAfectada, ...]], Awaitable[None]]
+        | None,
+    ) -> ActividadEnRuta:
+        plan = await self._planear(cmd)
+        tipo, fila, filas = plan.tipo, plan.fila, plan.filas
+        cambios, cascada = plan.cambios, plan.cascada
+        resultados, arranque, calendario = plan.resultados, plan.arranque, plan.calendario
+        obra_id, actual_id = fila["obra_id"], str(cmd.actividad_id)
+
+        # Si la fecha se movió por una reprogramación, la bitácora dice cuál.
+        origen = (
+            {"reprogramacion_id": str(cmd.reprogramacion_id)}
+            if cmd.reprogramacion_id is not None
+            else {}
+        )
+        filas_por_id = {str(f["id"]): f for f in filas}
         async with self._uow:
             try:
                 await self._actividades.actualizar_programacion(
@@ -1275,8 +1392,8 @@ class EditarProgramacionActividad:
             await self._actividades.guardar_resultado_cpm(
                 obra_id, _a_guardable(resultados)
             )
-            # La bitácora lleva solo lo que esta persona pidió cambiar, no lo que
-            # el recálculo reescribió solo en las demás actividades.
+            # La bitácora lleva lo que se escribió en el plan, no lo que el recálculo
+            # derivó solo en las demás actividades.
             await self._ediciones.registrar(
                 obra_id=obra_id,
                 actividad_id=cmd.actividad_id,
@@ -1286,16 +1403,30 @@ class EditarProgramacionActividad:
                 antes={campo: _a_json(fila.get(campo)) for campo in cambios},
                 despues={
                     **{campo: _a_json(valor) for campo, valor in cambios.items()},
-                    # Si la fecha se movió por una reprogramación, la bitácora dice cuál.
-                    **(
-                        {"reprogramacion_id": str(cmd.reprogramacion_id)}
-                        if cmd.reprogramacion_id is not None
-                        else {}
-                    ),
+                    **origen,
                 },
             )
+            for ref, campos in cascada.cambios.items():
+                if ref == actual_id:
+                    continue
+                columnas = _a_columnas(campos)
+                try:
+                    await self._actividades.actualizar_programacion(UUID(ref), columnas)
+                except RegistroNoEncontrado as exc:
+                    raise ActividadNoProgramable(
+                        f"La actividad sucesora {ref} ya no está en tu alcance."
+                    ) from exc
+                await self._ediciones.registrar(
+                    obra_id=obra_id,
+                    actividad_id=UUID(ref),
+                    usuario_id=cmd.usuario_id,
+                    rol=cmd.rol.value,
+                    tipo=tipo,
+                    antes={c: _a_json(filas_por_id[ref].get(c)) for c in columnas},
+                    despues={**{c: _a_json(v) for c, v in columnas.items()}, **origen},
+                )
             if en_la_transaccion is not None:
-                await en_la_transaccion()
+                await en_la_transaccion(cascada.sucesoras)
             await self._uow.commit()
 
         # Se relee para devolver lo que quedó escrito, no lo que se propuso:
@@ -1316,7 +1447,15 @@ class EditarProgramacionActividad:
             programa=None,
             calendario=calendario,
         )
-        return ruta.actividades[0]
+        return replace(ruta.actividades[0], sucesoras=cascada.sucesoras)
+
+
+def _a_columnas(campos: dict) -> dict:
+    """Los cambios de una cascada en la forma que recibe el UPDATE."""
+    return {
+        campo: _serializar_tramos(valor) if campo == "tramos" else valor
+        for campo, valor in campos.items()
+    }
 
 
 def _campos_pedidos(cmd: ComandoEditarProgramacion) -> tuple[str, ...]:
@@ -1476,7 +1615,7 @@ class _ConArbol(_ConCronograma):
         programa = await self._programas.programa_vigente(obra_id)
         filas = await self._actividades.programacion_de_obra(obra_id)
         arranque = obra["fecha_inicio"] or date.today()
-        corte = fecha_corte or (programa or {}).get("fecha_corte") or date.today()
+        corte = fecha_corte or date.today()
 
         calendario = _calendario_de(programa)
         resultados = calcular_cpm(
@@ -1563,6 +1702,12 @@ class ProgramarNodoDelArbol(_ConArbol):
     como `ConflictoNoResuelto`; repetir con `forzar` es la decisión del usuario
     de conservar la cifra del padre.
 
+    **Lo asignado a un contratista no se mueve por aquí** (P-4): si alguno de los
+    conceptos por repartir está asignado, la operación se rechaza entera —ni
+    `forzar` la pasa—, porque repartir la ventana solo entre los demás los
+    encimaría con lo que no se movió. Cada concepto que sí se mueve deja su
+    renglón en la bitácora del programa (0067).
+
     Igual que el resto de las operaciones que tocan el cronograma, el motor
     corre **antes** de abrir la unidad de trabajo: un ciclo deja la obra con su
     programación anterior intacta (§6).
@@ -1574,12 +1719,17 @@ class ProgramarNodoDelArbol(_ConArbol):
         actividades: RepositorioActividades,
         obras: RepositorioObras,
         programas: RepositorioProgramas,
+        ediciones: RepositorioEdicionesDePrograma,
         uow: UnidadDeTrabajo,
     ) -> None:
         super().__init__(actividades=actividades, obras=obras, programas=programas)
+        self._ediciones = ediciones
         self._uow = uow
 
     async def ejecutar(self, cmd: ComandoProgramarNodo) -> NodoProgramado:
+        tipo = exigir_permiso_de_edicion(
+            cmd.rol, ("duracion_dias", "fecha_inicio", "fecha_termino")
+        )
         ctx = await self._contexto_del_arbol(cmd.obra_id)
         nodo_id = str(cmd.prototipo_nodo_id)
 
@@ -1608,6 +1758,25 @@ class ProgramarNodoDelArbol(_ConArbol):
                 f"interrumpidos en tramos: una ventana gruesa no sabe cómo "
                 f"volver a partirlos, así que no hay nada que repartir. "
                 f"Prográmalos uno por uno (§7.6, §11.2 `PATCH`)."
+            )
+
+        # Antes que el conflicto: no se le pide decidir entre dos cifras a quien
+        # de todos modos no va a poder escribir ninguna.
+        filas_por_id = {str(f["id"]): f for f in ctx.filas}
+        asignadas = [
+            filas_por_id[h.actividad_id]["descripcion"] or h.actividad_id
+            for h in repartibles
+            if esta_asignada(
+                contratista_id=filas_por_id[h.actividad_id].get("contratista_id")
+            )
+        ]
+        if asignadas:
+            raise FechasDeLoAsignado(
+                f"{len(asignadas)} concepto(s) de este nodo ya están asignados a "
+                f"un contratista ({', '.join(asignadas[:3])}"
+                f"{'…' if len(asignadas) > 3 else ''}): sus fechas no se mueven "
+                f"solas. Propón una reprogramación de cada uno, o programa los "
+                f"demás conceptos por separado."
             )
 
         _verificar_conflicto(
@@ -1644,6 +1813,10 @@ class ProgramarNodoDelArbol(_ConArbol):
                 fecha_inicio=por_id[actividad.id].fecha_inicio,
                 fecha_termino=por_id[actividad.id].fecha_termino,
                 tramos=actividad.tramos,
+                # El ancla no se escribe aquí y sigue en la fila: si el motor no
+                # la viera, guardaría una ruta crítica distinta de la que da la
+                # siguiente lectura.
+                inicio_dias=actividad.inicio_dias,
             )
             for actividad in actividades
             if actividad.id in por_id
@@ -1657,14 +1830,14 @@ class ProgramarNodoDelArbol(_ConArbol):
 
         async with self._uow:
             for colocacion in colocaciones:
+                cambios = {
+                    "duracion_dias": colocacion.duracion_dias,
+                    "fecha_inicio": colocacion.fecha_inicio,
+                    "fecha_termino": colocacion.fecha_termino,
+                }
                 try:
                     await self._actividades.actualizar_programacion(
-                        UUID(colocacion.actividad_id),
-                        {
-                            "duracion_dias": colocacion.duracion_dias,
-                            "fecha_inicio": colocacion.fecha_inicio,
-                            "fecha_termino": colocacion.fecha_termino,
-                        },
+                        UUID(colocacion.actividad_id), cambios
                     )
                 except RegistroNoEncontrado as exc:
                     raise ActividadNoProgramable(
@@ -1672,6 +1845,16 @@ class ProgramarNodoDelArbol(_ConArbol):
                         f"tu alcance: el reparto del nodo {nodo_id} no se "
                         f"aplicó."
                     ) from exc
+                antes = filas_por_id[colocacion.actividad_id]
+                await self._ediciones.registrar(
+                    obra_id=cmd.obra_id,
+                    actividad_id=UUID(colocacion.actividad_id),
+                    usuario_id=cmd.usuario_id,
+                    rol=cmd.rol.value,
+                    tipo=tipo,
+                    antes={campo: _a_json(antes.get(campo)) for campo in cambios},
+                    despues={campo: _a_json(v) for campo, v in cambios.items()},
+                )
             await self._actividades.guardar_resultado_cpm(
                 cmd.obra_id, _a_guardable(resultados)
             )

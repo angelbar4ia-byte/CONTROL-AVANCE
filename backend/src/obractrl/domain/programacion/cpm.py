@@ -463,9 +463,12 @@ def _calcular_desfase(
     fin de semana. Con semana natural `dias_entre` es la resta de fechas de
     siempre.
     """
-    if nodo.avance_pct >= 100:
-        if nodo.fecha_real_termino is None:
-            return 0.0
+    # La fecha real manda aunque el avance no llegue a 100: una actividad que se
+    # cerró con menos de lo previsto también terminó, y sin esto su atraso
+    # seguiría creciendo para siempre.
+    if nodo.fecha_real_termino is None and nodo.avance_pct >= 100:
+        return 0.0
+    if nodo.fecha_real_termino is not None:
         return max(
             0.0, float(calendario.dias_entre(fin_programado, nodo.fecha_real_termino))
         )

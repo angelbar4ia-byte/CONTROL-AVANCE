@@ -170,11 +170,12 @@ async def test_nodos_cpm_de_obra_parsea_dependencias_jsonb(
                 ),
             },
         )
-        # Solo se puede marcar fecha_termino directo por SQL (no hay caso de
-        # uso de cierre todavía); es lo que el repo usa para decidir si
-        # fecha_real_termino aplica (avance_pct >= 100).
+        # La planeada y la real se fijan distintas para ver cuál lee el repo.
         await conn.execute(
-            text("update actividad set fecha_termino = '2026-03-15' where id = :id"),
+            text(
+                "update actividad set fecha_termino = '2026-03-10', "
+                "fecha_real_termino = '2026-03-15' where id = :id"
+            ),
             {"id": str(segunda)},
         )
     await admin.dispose()
@@ -193,7 +194,7 @@ async def test_nodos_cpm_de_obra_parsea_dependencias_jsonb(
     assert dep.ref == str(escenario.actividad_id)
     assert dep.tipo == TipoDependencia.FIN_INICIO
     assert dep.lag_dias == 1.0
-    # avance_pct=100 -> debe leer fecha_termino como la fecha real (§6)
+    # La real, no `fecha_termino`, que es la planeada (§6, 0214).
     assert nodo.fecha_real_termino is not None
     assert nodo.fecha_real_termino.isoformat() == "2026-03-15"
 

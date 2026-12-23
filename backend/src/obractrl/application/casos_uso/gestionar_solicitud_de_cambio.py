@@ -49,6 +49,11 @@ from obractrl.application.casos_uso.gestionar_control_cambio import (
     ControlDeCambioNoResoluble,
     ResolverControlDeCambio,
 )
+from obractrl.application.eventos import (
+    PublicadorEventos,
+    SolicitudDeCambioEnviada,
+    SolicitudDeCambioResuelta,
+)
 from obractrl.domain.cuantificacion.solicitud_en_plano import total_pedido
 from obractrl.domain.obras.ampliacion_de_obra import (
     es_ampliacion,
@@ -111,9 +116,12 @@ class ComandoResolverSolicitud:
 class SolicitarCambioDeObra:
     """`POST /obras/{id}/solicitudes-cambio` — el residente pide."""
 
-    def __init__(self, *, solicitudes, uow) -> None:
+    def __init__(
+        self, *, solicitudes, uow, eventos: PublicadorEventos | None = None
+    ) -> None:
         self._solicitudes = solicitudes
         self._uow = uow
+        self._eventos = eventos
 
     async def ejecutar(self, cmd: ComandoSolicitarCambioDeObra) -> UUID:
         solicitud = SolicitudDeCambioDeObra.crear(
@@ -164,6 +172,12 @@ class SolicitarCambioDeObra:
                 }
             )
             await self._uow.commit()
+        if self._eventos is not None:
+            await self._eventos.publicar(
+                SolicitudDeCambioEnviada(
+                    obra_id=cmd.obra_id, solicitud_id=solicitud_id, usuario_id=cmd.usuario_id
+                )
+            )
         return solicitud_id
 
 
@@ -171,8 +185,10 @@ class ResolverSolicitudDeCambio:
     """`POST /solicitudes-cambio/{id}/resolver` — Control decide."""
 
     def __init__(
-        self, *, solicitudes, controles, resolver_control, ampliaciones, uow, ingenieria=None
+        self, *, solicitudes, controles, resolver_control, ampliaciones, uow, ingenieria=None,
+        eventos: PublicadorEventos | None = None,
     ) -> None:
+        self._eventos = eventos
         self._solicitudes = solicitudes
         self._ingenieria = ingenieria
         self._controles = controles
@@ -261,6 +277,10 @@ class ResolverSolicitudDeCambio:
                 a_aplicar = [
                     {**ln, "precio_unitario": precios[str(ln["id"])]}
                     if precios.get(str(ln["id"])) is not None
+                    # Sin precio de Control, lo del catálogo toma el del catálogo: el
+                    # estimado del residente es referencia, no precio pactado.
+                    else {**ln, "precio_unitario": Decimal(0)}
+                    if ln.get("concepto_id")
                     else ln
                     for ln in lineas
                     if str(ln["id"]) in precios and not es_ampliacion(ln)
@@ -293,6 +313,14 @@ class ResolverSolicitudDeCambio:
                 if self._ingenieria is not None:
                     await self._ingenieria.recalcular(cmd.solicitud_id)
             await self._uow.commit()
+        if self._eventos is not None:
+            await self._eventos.publicar(
+                SolicitudDeCambioResuelta(
+                    obra_id=UUID(str(solicitud["obra_id"])),
+                    solicitud_id=cmd.solicitud_id,
+                    usuario_id=cmd.usuario_id,
+                )
+            )
         return efecto
 
     async def _con_el_techo_de_hoy(self, lineas: list[dict]) -> list[dict]:

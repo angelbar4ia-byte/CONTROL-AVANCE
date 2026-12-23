@@ -26,7 +26,10 @@ import { AppShell } from '@/shell/AppShell';
 import { TABS_MOVILES, navegacionDe, tabsDe } from '@/shell/navegacion';
 import type { Rol } from '@/shell/navegacion';
 
-function montar(rol: Rol = 'control_obra') {
+function montar(
+  rol: Rol = 'control_obra',
+  semana: { semana: number; anio: number } | null | undefined = { semana: 33, anio: 2026 },
+) {
   return render(
     <MemoryRouter initialEntries={['/torre']}>
       <Routes>
@@ -35,7 +38,7 @@ function montar(rol: Rol = 'control_obra') {
             <AppShell
               rol={rol}
               usuario="Ana Ruiz"
-              semana={{ numero: 33, anio: 2026 }}
+              semana={semana}
               enLinea
             />
           }
@@ -54,6 +57,19 @@ function raiz(contenedor: HTMLElement): HTMLElement {
   expect(nodo).not.toBeNull();
   return nodo as HTMLElement;
 }
+
+describe('semana activa en el encabezado (§3.1)', () => {
+  it('enseña la que fijó el admin', () => {
+    montar();
+    expect(screen.getByText('S33 · 2026')).toBeTruthy();
+  });
+
+  it('si nadie la ha fijado lo dice, en vez de inventar una', () => {
+    montar('control_obra', null);
+    expect(screen.getByText('Sin semana activa')).toBeTruthy();
+    expect(screen.queryByText(/^S\d\d/)).toBeNull();
+  });
+});
 
 describe('sidebar', () => {
   it('pinta las entradas del rol con la clase del sistema de diseño', () => {

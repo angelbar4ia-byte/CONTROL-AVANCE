@@ -14,6 +14,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/shell/AppShell';
 import { useAplicarDensidad } from '@/shell/SelectorDensidad';
 import { useAplicarTema } from '@/shell/SelectorTema';
+import { useObtenerPerfilApiV1MeGet } from '@/api/generado/identidad/identidad';
 import { useSesion } from '@/app/sesion';
 import { Login } from '@/app/Login';
 import { queryClient } from '@/app/queryClient';
@@ -91,6 +92,7 @@ function Rutas() {
 
   const { sesion, cargando, error } = useSesion();
   const enLinea = useEnLinea();
+  const perfil = useObtenerPerfilApiV1MeGet({ query: { enabled: sesion !== null } });
 
   if (cargando) return <Cargando />;
   if (error) return <SesionSinVincular mensaje={error} />;
@@ -103,7 +105,7 @@ function Rutas() {
           <AppShell
             rol={sesion.rol}
             usuario={sesion.nombre}
-            semana={sesion.semanaActiva}
+            semana={perfil.data?.semana_activa}
             enLinea={enLinea}
           />
         }
@@ -211,7 +213,10 @@ function Rutas() {
         {/* Los cuatro roles, cada uno con su alcance (§4): RLS decide
             qué obras entran y el endpoint omite los importes para quien
             no es Control ni Super intendente. */}
-        <Route path="/insumos-programados" element={<InsumosProgramados />} />
+        <Route path="/insumos-programados" element={<InsumosProgramados key="programa" />} />
+        {/* La misma tabla con otra pregunta: qué falta esta semana y las que siguen. La
+            `key` evita que al pasar de una a otra se conserven los filtros. */}
+        <Route path="/materiales-semana" element={<InsumosProgramados key="semana" semanal />} />
         <Route path="/planeacion" element={<PlaneacionObra />} />
         <Route path="/cuantificador" element={<Cuantificador />} />
         <Route path="/materiales/salidas" element={<Salidas />} />

@@ -65,6 +65,13 @@ const AFECTA: Readonly<Record<string, readonly string[]>> = {
     '/ruta-critica',
   ],
   estimacion_validada: ['/api/v1/torre', '/estimaciones'],
+  solicitud_cambio: [
+    '/api/v1/solicitudes-cambio',
+    '/api/v1/controles-cambio',
+    '/actividades',
+    '/ruta-critica',
+    '/api/v1/insumos',
+  ],
   cierre_de_obra_completado: ['/api/v1/torre', '/api/v1/cierres-obra', '/api/v1/obras'],
 };
 

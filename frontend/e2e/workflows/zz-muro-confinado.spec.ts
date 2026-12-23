@@ -90,7 +90,7 @@ test.describe('Cuantificador · primer artefacto muro (tabique confinado)', () =
     const castillo = `KM${sufijo}`.slice(0, 20);
     const cerramiento = `CM${sufijo}`.slice(0, 20);
     const el = (cuerpo: Record<string, unknown>) => llamarApi<{ id: string }>(request, 'control', 'POST', '/elementos-parametricos', cuerpo);
-    const k = await el({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15, alto: Number(altoPropio(25).toFixed(6)) } });
+    const k = await el({ clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { largo: 0.15, ancho: 0.15, alto: altoPropio(25) } });
     const ce = await el({ clave: cerramiento, nombre: `Cadena ${cerramiento}`, tipo: 'lineal', categoria: 'cadenas', subcategoria: 'intermedia', parametros: { ancho: a, alto: 0.2 + b } });
     const concepto = (id: string, cuerpo: Record<string, unknown>) => llamarApi(request, 'control', 'POST', `/elementos-parametricos/${id}/conceptos-por-contexto`, cuerpo);
     const completo = { acero: true, estribos: true, alambre: true, concreto: true, cimbra: true };

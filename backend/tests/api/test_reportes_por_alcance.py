@@ -194,6 +194,24 @@ class TestInsumosProgramados:
         _, argumentos = cola.encolados[0]
         assert "estimacion_id" not in argumentos
 
+    def test_el_excel_pide_lo_mismo_que_la_pantalla(
+        self, residente: TestClient, cola: _ColaFalsa
+    ) -> None:
+        residente.post(
+            "/api/v1/reportes/insumos-programados",
+            json={
+                **self._RANGO,
+                "tipo": ["material"],
+                "tipo_semana": "obra",
+                "solo_pendiente": True,
+            },
+        )
+
+        _, argumentos = cola.encolados[0]
+        assert argumentos["tipo"] == ["material"]
+        assert argumentos["tipo_semana"] == "obra"
+        assert argumentos["solo_pendiente"] is True
+
 
 class TestGuardas:
     def test_un_tipo_inexistente_es_404_y_dice_cuáles_hay(

@@ -28,6 +28,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
+from typing import Any
 
 from obractrl.domain.shared.diccionario import Rol
 
@@ -78,7 +79,9 @@ def exigir_fechas_libres(*, asignada: bool, toca_fechas: bool) -> None:
         )
 
 
-def roles_a_avisar_al_aplicar(propuesta_rol: Rol) -> frozenset[Rol]:
+def roles_a_avisar_al_aplicar(
+    propuesta_rol: Rol, *, hay_sucesoras_sin_mover: bool = False
+) -> frozenset[Rol]:
     """A quién se avisa cuando se aplica una reprogramación (D-533: «se notifica el
     cambio a los demás»). Depende de quién la propuso: los demás son los otros dos.
 
@@ -87,7 +90,12 @@ def roles_a_avisar_al_aplicar(propuesta_rol: Rol) -> frozenset[Rol]:
 
     La persona que realiza la acción no se avisa a sí misma: eso lo resuelve quien
     notifica; aquí solo se dice qué **roles** son «los demás».
+
+    Si quedaron sucesoras sin mover se avisa a los tres, también a quien propuso: el
+    residente y el supervisor son quienes pueden proponer la fecha nueva de esas (0215).
     """
+    if hay_sucesoras_sin_mover and propuesta_rol in (Rol.RESIDENTE, Rol.SUPERVISOR):
+        return frozenset({Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA})
     if propuesta_rol is Rol.RESIDENTE:
         return frozenset({Rol.SUPERVISOR, Rol.CONTROL_OBRA})
     if propuesta_rol is Rol.SUPERVISOR:
@@ -151,6 +159,8 @@ class Reprogramacion:
     aplicada_por: str | None = None
     rechazada_por: str | None = None
     motivo_rechazo: str | None = None
+    sucesoras: tuple[dict[str, Any], ...] = ()
+    """Qué les pasó a las sucesoras al aplicarla (0215)."""
 
     @classmethod
     def proponer(

@@ -26,6 +26,7 @@ import type { ReprogramacionDeObraRespuestaRechazadaPor } from "./reprogramacion
 import type { ReprogramacionDeObraRespuestaRechazadaPorNombre } from "./reprogramacionDeObraRespuestaRechazadaPorNombre";
 import type { ReprogramacionDeObraRespuestaRechazadaEn } from "./reprogramacionDeObraRespuestaRechazadaEn";
 import type { ReprogramacionDeObraRespuestaMotivoRechazo } from "./reprogramacionDeObraRespuestaMotivoRechazo";
+import type { SucesoraAfectadaRespuesta } from "./sucesoraAfectadaRespuesta";
 import type { ObservacionRespuesta } from "./observacionRespuesta";
 
 /**
@@ -63,6 +64,8 @@ export interface ReprogramacionDeObraRespuesta {
   rechazada_por_nombre?: ReprogramacionDeObraRespuestaRechazadaPorNombre;
   rechazada_en?: ReprogramacionDeObraRespuestaRechazadaEn;
   motivo_rechazo?: ReprogramacionDeObraRespuestaMotivoRechazo;
+  /** Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas. */
+  sucesoras?: SucesoraAfectadaRespuesta[];
   /** Lo que control de obra le ha dicho al residente y al supervisor, en orden. */
   observaciones?: ObservacionRespuesta[];
 }

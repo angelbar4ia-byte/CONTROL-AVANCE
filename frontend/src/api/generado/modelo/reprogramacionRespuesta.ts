@@ -12,6 +12,7 @@ import type { ReprogramacionRespuestaValidadaPor } from "./reprogramacionRespues
 import type { ReprogramacionRespuestaAplicadaPor } from "./reprogramacionRespuestaAplicadaPor";
 import type { ReprogramacionRespuestaRechazadaPor } from "./reprogramacionRespuestaRechazadaPor";
 import type { ReprogramacionRespuestaMotivoRechazo } from "./reprogramacionRespuestaMotivoRechazo";
+import type { SucesoraAfectadaRespuesta } from "./sucesoraAfectadaRespuesta";
 
 export interface ReprogramacionRespuesta {
   id: string;
@@ -29,4 +30,6 @@ export interface ReprogramacionRespuesta {
   aplicada_por?: ReprogramacionRespuestaAplicadaPor;
   rechazada_por?: ReprogramacionRespuestaRechazadaPor;
   motivo_rechazo?: ReprogramacionRespuestaMotivoRechazo;
+  /** Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas. */
+  sucesoras?: SucesoraAfectadaRespuesta[];
 }

@@ -19,13 +19,14 @@
  * disponible, y la base lo repite como CHECK.
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   useListarControlesDeCambioApiV1ControlesCambioGet,
   useLineasDelControlApiV1ControlesCambioControlIdLineasGet,
   useResolverControlDeCambioApiV1ControlesCambioControlIdResolverPost,
 } from '@/api/generado/control-cambio/control-cambio';
+import { useListarObrasApiV1ObrasGet } from '@/api/generado/obras/obras';
 import type {
   ControlCambioRespuesta,
   LineaDeControlRespuesta,
@@ -57,7 +58,10 @@ export default function ControlCambio() {
   // la del primero.
   const idempotente = useClavesPorRecurso();
 
-  const [tab, setTab] = useState('solicitado');
+  // Quien no resuelve entra a ver cómo quedó lo suyo, no una bandeja de pendientes.
+  // Se deriva y no se fija al montar: al recargar, la sesión llega después.
+  const [elegida, setTab] = useState<string | null>(null);
+  const tab = elegida ?? (sesion && puedeResolver(sesion.rol) ? 'solicitado' : 'todas');
   const [abierto, setAbierto] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +82,12 @@ export default function ControlCambio() {
     },
     ...idempotente,
   });
+
+  const obrasQ = useListarObrasApiV1ObrasGet();
+  const claveDeObra = useMemo(
+    () => new Map((obrasQ.data ?? []).map((o) => [o.id, o.clave])),
+    [obrasQ.data],
+  );
 
   if (!sesion) return null;
   const resuelve = puedeResolver(sesion.rol);
@@ -136,6 +146,7 @@ export default function ControlCambio() {
               <thead>
                 <tr>
                   <th style={{ minWidth: 30 }} />
+                  <th style={{ minWidth: 90 }}>Obra</th>
                   <th style={{ minWidth: 140 }}>Tipo</th>
                   <th style={{ minWidth: 300 }}>Motivo</th>
                   <th className="is-num" style={{ minWidth: 80 }}>
@@ -155,6 +166,7 @@ export default function ControlCambio() {
                   <FilaControl
                     key={c.id}
                     control={c}
+                    obra={claveDeObra.get(c.obra_id) ?? '—'}
                     abierto={abierto === c.id}
                     resuelve={resuelve}
                     onAlternar={() => setAbierto(abierto === c.id ? null : c.id)}
@@ -198,6 +210,7 @@ export default function ControlCambio() {
 
 function FilaControl({
   control,
+  obra,
   abierto,
   resuelve,
   onAlternar,
@@ -205,6 +218,7 @@ function FilaControl({
   onRechazar,
 }: {
   readonly control: ControlCambioRespuesta;
+  readonly obra: string;
   readonly abierto: boolean;
   readonly resuelve: boolean;
   readonly onAlternar: () => void;
@@ -230,10 +244,27 @@ function FilaControl({
             {abierto ? '▾' : '▸'}
           </button>
         </td>
+        <td className="mono text-xs">{obra}</td>
         <td className="text-sm">{etiquetaTipoCambio(control.tipo)}</td>
-        <td>{control.motivo}</td>
+        <td>
+          {control.motivo}
+          {control.nota_resolucion && (
+            <div className="text-mute text-xs">
+              {control.estatus === 'rechazado' ? 'Por qué se rechazó: ' : 'Nota: '}
+              {control.nota_resolucion}
+            </div>
+          )}
+        </td>
         <td className="is-num tnum">{control.renglones ?? 0}</td>
-        <td className="is-num tnum">{fmtMXN(control.importe ?? 0)}</td>
+        <td className="is-num tnum">
+          {Number(control.importe ?? 0) > 0 ? (
+            fmtMXN(control.importe)
+          ) : (
+            <span className="text-mute" title="Se paga con el precio que ya tiene la actividad">
+              —
+            </span>
+          )}
+        </td>
         <td className="text-xs">{fmtFecha(control.solicitado_en)}</td>
         <td>
           <span className={`badge badge--${tonoEstatusCambio(control.estatus)}`}>
@@ -262,7 +293,7 @@ function FilaControl({
       </tr>
       {abierto && (
         <tr style={{ background: 'var(--c-panel-2)' }}>
-          <td colSpan={resuelve ? 9 : 8}>
+          <td colSpan={resuelve ? 10 : 9}>
             <div className="col gap-2" style={{ padding: '8px 0 8px 28px' }}>
               {lineasQ.isLoading ? (
                 <span className="text-mute text-xs">Cargando renglones…</span>
@@ -277,7 +308,11 @@ function FilaControl({
                         base {fmtNum(linea.cant_base)} → prog. {fmtNum(linea.cant_programada)}
                       </span>
                     )}
-                    <span className="text-mute">{fmtMXN(Number(linea.cantidad) * Number(linea.precio_unitario))}</span>
+                    {Number(linea.precio_unitario) > 0 && (
+                      <span className="text-mute">
+                        {fmtMXN(Number(linea.cantidad) * Number(linea.precio_unitario))}
+                      </span>
+                    )}
                   </div>
                 ))
               )}
@@ -315,8 +350,13 @@ function DialogoAutorizar({
       <div className="sheet__body">
         <p className="text-mute text-sm">{control.motivo}</p>
         <p className="text-sm">
-          Le mueve <strong>{fmtMXN(control.importe ?? 0)}</strong> al costo final
-          de la obra.
+          {Number(control.importe ?? 0) > 0 ? (
+            <>
+              Le mueve <strong>{fmtMXN(control.importe)}</strong> al costo final de la obra.
+            </>
+          ) : (
+            'La cantidad de más se paga con el precio que ya tiene la actividad.'
+          )}
         </p>
 
         <div className="field">

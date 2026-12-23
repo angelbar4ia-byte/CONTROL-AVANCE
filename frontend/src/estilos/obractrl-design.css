@@ -622,7 +622,9 @@ a { color: inherit; text-decoration: none; }
 .is-muted { color: var(--c-text-mute); }
 .is-muted td, .is-muted .is-key { color: var(--c-text-faint); }
 .table td.is-key { font-family: var(--f-mono); color: var(--c-text-soft); }
-.table td.cell-actions { width: 1%; }
+/* `1px` y no `1%`: en una tabla `max-content` el porcentaje obliga a la tabla a medir cien
+   veces esta columna y las acciones quedaban a miles de píxeles, fuera de la pantalla. */
+.table td.cell-actions { width: 1px; }
 
 /* Editable cell */
 .cell-edit {
@@ -883,6 +885,8 @@ a { color: inherit; text-decoration: none; }
   flex: 1; min-height: 0;
 }
 .modal > .sheet__body { min-height: 0; }
+/* El cuerpo es una columna flexible que se desplaza: sin esto aplastaba las tarjetas. */
+.sheet__body > .card { flex-shrink: 0; }
 @keyframes modal-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ===== Gantt =============================================== */
@@ -921,6 +925,19 @@ a { color: inherit; text-decoration: none; }
   font-family: var(--f-mono);
   text-align: center;
   border-right: 1px solid var(--c-line-soft);
+}
+/* Escala elegida en la barra de herramientas del programa de obra: el ancho lo
+   fija `escala.ts` y las 12 semanas mínimas de arriba dejan de mandar. */
+.gantt--zoom .gantt__head, .gantt--zoom .gantt__row { grid-template-columns: 280px minmax(0, 1fr); }
+.gantt--zoom .gantt__head, .gantt--zoom .gantt__row, .gantt--zoom .gantt__group { min-width: 0; }
+.gantt--zoom .gantt__timeline { grid-auto-columns: minmax(0, 1fr); }
+/* El rótulo se sale de su semana a propósito: solo se escribe una de cada tantas. */
+.gantt--zoom .gantt__week { padding: 6px 0 6px 2px; overflow: visible; white-space: nowrap; text-align: left; }
+.gantt--zoom .gantt__timeline { overflow: hidden; }
+.gantt__pausa {
+  position: absolute; top: 0; bottom: 0;
+  background: var(--c-surface);
+  border-block: 1px dashed var(--c-line-strong);
 }
 .gantt__week.is-now { background: var(--c-accent-soft); color: var(--c-accent-strong); font-weight: 600; }
 .gantt__row { border-bottom: 1px solid var(--c-line-soft); min-height: 36px; align-items: center; }

@@ -73,6 +73,22 @@ class ObservacionRespuesta(BaseModel):
     creada_en: datetime
 
 
+class SucesoraAfectadaRespuesta(BaseModel):
+    actividad_id: UUID
+    actividad: str | None = None
+    inicio_anterior: date
+    inicio_nuevo: date = Field(
+        description="A dónde se recorrió o, si no se movió, a dónde la empujaría el cambio."
+    )
+    motivo: str | None = Field(
+        default=None,
+        description=(
+            "Por qué no se movió: `asignada` · `iniciada` · `arranque_fijo`. "
+            "Vacío si se recorrió."
+        ),
+    )
+
+
 class ReprogramacionRespuesta(BaseModel):
     id: UUID
     actividad_id: UUID
@@ -91,6 +107,10 @@ class ReprogramacionRespuesta(BaseModel):
     aplicada_por: UUID | None = None
     rechazada_por: UUID | None = None
     motivo_rechazo: str | None = None
+    sucesoras: list[SucesoraAfectadaRespuesta] = Field(
+        default_factory=list,
+        description="Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas.",
+    )
 
     @classmethod
     def desde_dominio(
@@ -113,6 +133,7 @@ class ReprogramacionRespuesta(BaseModel):
             aplicada_por=_id(reprogramacion.aplicada_por),
             rechazada_por=_id(reprogramacion.rechazada_por),
             motivo_rechazo=reprogramacion.motivo_rechazo,
+            sucesoras=[SucesoraAfectadaRespuesta(**s) for s in reprogramacion.sucesoras],
         )
 
 
@@ -151,6 +172,10 @@ class ReprogramacionDeObraRespuesta(BaseModel):
     rechazada_por_nombre: str | None = None
     rechazada_en: datetime | None = None
     motivo_rechazo: str | None = None
+    sucesoras: list[SucesoraAfectadaRespuesta] = Field(
+        default_factory=list,
+        description="Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas.",
+    )
     observaciones: list[ObservacionRespuesta] = Field(
         default_factory=list,
         description="Lo que control de obra le ha dicho al residente y al supervisor, en orden.",
@@ -260,7 +285,10 @@ async def aplicar_reprogramacion(
     reprogramacion_id: UUID, ctx: ContextoActual, caso_uso: AplicarReprogramacionDep
 ) -> ReprogramacionRespuesta:
     """Control de obra realiza lo validado. La fecha se mueve y la reprogramación queda
-    aplicada en la misma transacción; después se notifica a los demás."""
+    aplicada en la misma transacción; después se notifica a los demás.
+
+    Las sucesoras libres se recorren solas. Las asignadas a un contratista, las ya
+    empezadas y las de arranque fijo no se mueven: vienen en `sucesoras` con su motivo."""
     reprogramacion = await caso_uso.ejecutar(
         ComandoAplicarReprogramacion(
             reprogramacion_id=reprogramacion_id, usuario_id=ctx.usuario_id, rol=Rol(ctx.rol)

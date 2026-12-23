@@ -10,6 +10,7 @@ permisos, selección de actividades y transición viven en
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
     ArmarReporteDeEstimacionDep,
+    ConsultarPorEstimarDep,
     EnviarEstimacionDep,
     GenerarEstimacionDep,
     ValidarEstimacionDep,
@@ -202,6 +204,75 @@ async def listar_estimaciones(obra_id: UUID, sesion: SesionRLS) -> list[Estimaci
     repo = RepositorioEstimacionesSQL(sesion)
     filas = await repo.listar(obra_id)
     return [EstimacionRespuesta.desde_fila(fila) for fila in filas]
+
+
+# --- Lo que falta por estimar (0216) --------------------------------------
+
+
+class RenglonPorEstimarRespuesta(BaseModel):
+    cierre_id: UUID
+    actividad_id: UUID
+    clave: str | None
+    descripcion: str
+    unidad: str | None
+    modo: ModoPago = Field(description="Con qué modo se paga: en esa corrida entra.")
+    cantidad: Decimal
+    precio_unitario: Decimal
+    importe: Decimal
+    validado_en: datetime
+    rezagado: bool = Field(
+        description="Se validó antes de la semana activa y ninguna estimación lo cobró."
+    )
+
+
+class PorEstimarRespuesta(BaseModel):
+    semana: int
+    anio: int
+    periodo_bloqueado: bool = Field(
+        description="La semana ya se cerró: estos renglones entran en la siguiente."
+    )
+    renglones: list[RenglonPorEstimarRespuesta]
+
+
+@router.get(
+    "/obras/{obra_id}/estimaciones/por-estimar",
+    response_model=PorEstimarRespuesta,
+    summary="Los cierres validados que ninguna estimación ha cobrado",
+    dependencies=[
+        Depends(
+            exigir_rol(
+                Rol.RESIDENTE, Rol.SUPERVISOR, Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE
+            )
+        )
+    ],
+    responses={409: {"description": "No hay ancla de semana configurada (§3.1)."}},
+)
+async def por_estimar(
+    obra_id: UUID, caso_uso: ConsultarPorEstimarDep
+) -> PorEstimarRespuesta:
+    """Lo que entraría si se generara hoy, de los tres modos de pago."""
+    r = await caso_uso.ejecutar(obra_id)
+    return PorEstimarRespuesta(
+        semana=r.semana,
+        anio=r.anio,
+        periodo_bloqueado=r.periodo_bloqueado,
+        renglones=[
+            RenglonPorEstimarRespuesta(
+                cierre_id=x.concepto.cierre_id,
+                actividad_id=x.concepto.actividad_id,
+                clave=x.clave,
+                descripcion=x.descripcion,
+                unidad=x.unidad,
+                modo=x.modo,
+                cantidad=x.concepto.cantidad_validada,
+                precio_unitario=x.concepto.precio_unitario.monto,
+                importe=x.concepto.importe.monto,
+                validado_en=x.validado_en,
+                rezagado=x.rezagado,
+            )
+            for x in r.renglones
+        ],
+    )
 
 
 # --- El detalle: guía de estimación, agrupada por frente (§11.3 E) --------

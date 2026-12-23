@@ -17,6 +17,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.eventos import PublicadorEventos, SolicitudDeCambioEnviada
 from obractrl.application.puertos.solicitud_en_plano import RepositorioSolicitudEnPlano
 from obractrl.domain.cuantificacion.solicitud_en_plano import (
     ObjetivoDeMarca,
@@ -247,8 +248,9 @@ class ActualizarBorradorDeSolicitud:
 class EnviarBorradorDeSolicitud:
     """`POST /solicitudes-cambio/{id}/enviar` — el borrador pasa a Control de obra como una solicitud de S1."""
 
-    def __init__(self, *, solicitudes: RepositorioSolicitudEnPlano, uow: Any) -> None:
+    def __init__(self, *, solicitudes: RepositorioSolicitudEnPlano, uow: Any, eventos: PublicadorEventos | None = None) -> None:
         self._solicitudes = solicitudes
+        self._eventos = eventos
         self._uow = uow
 
     async def ejecutar(self, solicitud_id: UUID, *, usuario_id: UUID, rol: Rol) -> None:
@@ -262,6 +264,10 @@ class EnviarBorradorDeSolicitud:
             if not await self._solicitudes.enviar(solicitud_id, motivo=motivo):
                 raise ErrorDeControlDeCambio("La solicitud ya no es un borrador.", campo="solicitud")
             await self._uow.commit()
+        if self._eventos is not None:
+            await self._eventos.publicar(
+                SolicitudDeCambioEnviada(obra_id=UUID(str(solicitud["obra_id"])), solicitud_id=solicitud_id, usuario_id=usuario_id)
+            )
 
 
 class DescartarBorradorDeSolicitud:

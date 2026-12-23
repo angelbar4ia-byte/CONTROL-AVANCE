@@ -1,7 +1,7 @@
 /**
- * Sesión del usuario: identidad, rol y semana activa.
+ * Sesión del usuario: identidad y rol. La semana activa la trae `GET /me`.
  *
- * Spec §4 (roles) · §12.4 (JWT → org_id + rol) · §3.1 (semana activa).
+ * Spec §4 (roles) · §12.4 (JWT → org_id + rol).
  *
  * El rol viene del **token**, no de la UI. Lo que se guarda aquí es solo para
  * pintar la navegación correcta (§5.1); las fronteras reales son el RBAC del
@@ -22,8 +22,6 @@ export interface Sesion {
   readonly rol: Rol;
   readonly orgId: string;
   readonly orgNombre: string;
-  /** Ancla de semana fijada por el admin (§3.1). */
-  readonly semanaActiva: { readonly numero: number; readonly anio: number };
 }
 
 interface EstadoSesion {
@@ -87,8 +85,6 @@ export function useSesion(): EstadoSesion {
         return;
       }
 
-      // El resto del perfil y la semana activa vienen de GET /me (§11.2),
-      // que es donde el backend resuelve el alcance efectivo.
       setEstado({
         sesion: {
           usuarioId: data.session.user.id,
@@ -97,7 +93,6 @@ export function useSesion(): EstadoSesion {
           rol,
           orgId,
           orgNombre: (claims.org_nombre as string) ?? '',
-          semanaActiva: { numero: 1, anio: new Date().getFullYear() },
         },
         cargando: false,
         error: null,

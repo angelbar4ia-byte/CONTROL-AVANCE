@@ -117,8 +117,9 @@ class ResolverControlDeCambio:
     aplicar sería invisible: ni sale como pendiente ni cambió nada.
     """
 
-    def __init__(self, *, controles, actividades, uow) -> None:
+    def __init__(self, *, controles, actividades, uow, obras) -> None:
         self._controles = controles
+        self._obras = obras
         self._actividades = actividades
         self._uow = uow
 
@@ -223,6 +224,7 @@ class ResolverControlDeCambio:
         Nace con `extra = true` y su orden de cambio, que es lo que la distingue
         de una actividad del prototipo al estimarla y al cerrar la obra.
         """
+        total, destajo = await self._precio_de(linea)
         await self._actividades.crear_extra(
             {
                 "obra_id": control["obra_id"],
@@ -232,8 +234,8 @@ class ResolverControlDeCambio:
                 "orden_cambio": orden,
                 "cant_base": linea["cantidad"],
                 "modo_pago": str(ModoPago.DESTAJO),
-                "precio_unitario": Decimal(0),
-                "precio_destajo": linea.get("precio_unitario") or Decimal(0),
+                "precio_unitario": total,
+                "precio_destajo": destajo,
                 "concepto_id": linea.get("concepto_id"),
                 "frente_id": None,
                 "nivel_id": control.get("nivel_id"),
@@ -242,3 +244,19 @@ class ResolverControlDeCambio:
                 "estatus": str(EstatusActividad.EXTRA_CATALOGO),
             }
         )
+
+    async def _precio_de(self, linea: dict) -> tuple[Decimal, Decimal]:
+        """`(total, destajo)` con que nace lo autorizado.
+
+        El precio que trae la línea es lo que se paga a destajo. Sin él, lo del catálogo
+        toma su CPU vigente, igual que al generar la obra. El total nunca queda por debajo
+        del destajo: es una porción suya (§7.3) y sin eso no se podría cerrar ni estimar.
+        """
+        fijado = Decimal(str(linea.get("precio_unitario") or 0))
+        cpu: dict = {}
+        if linea.get("concepto_id"):
+            concepto_id = UUID(str(linea["concepto_id"]))
+            precios = await self._obras.precios_vigentes([concepto_id])
+            cpu = precios.get(str(concepto_id), {})
+        destajo = fijado if fijado > 0 else Decimal(cpu.get("precio_destajo") or 0)
+        return max(destajo, Decimal(cpu.get("precio_unitario") or 0)), destajo

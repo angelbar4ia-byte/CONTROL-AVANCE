@@ -50,9 +50,14 @@ class RepositorioReprogramaciones(Protocol):
         aplicada_por: UUID | None = None,
         rechazada_por: UUID | None = None,
         motivo_rechazo: str | None = None,
+        sucesoras: list[dict[str, Any]] | None = None,
     ) -> None:
         """Avanza el estatus y sella a quien lo hizo y cuándo. Lo que no se pasa no
         se toca."""
+        ...
+
+    async def nombres_de_actividades(self, actividad_ids: list[UUID]) -> dict[str, str]:
+        """Cómo se llama cada actividad (clave y descripción), por id."""
         ...
 
     async def agregar_observacion(
