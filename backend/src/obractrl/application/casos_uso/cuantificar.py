@@ -83,6 +83,7 @@ from obractrl.domain.cuantificacion.carpinteria import (
     alto_de_cancel_de_acceso,
     cadena_intermedia_z_m,
 )
+from obractrl.domain.cuantificacion.castillos_por_nivel import area_por_tramos
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import alto_de_castillo
 from obractrl.domain.cuantificacion.conversion import (
     CAMPOS_POR_MODO,
@@ -1450,7 +1451,9 @@ async def area_de_muro(trazos: Any, trazo_id: UUID, largo_m: Decimal, altura_m: 
     """(bruto, vanos, neto) en m² de un muro. El muro es **bruto** (largo × alto) hasta que se coloca un vano; entonces es **neto**: se le
     restan los m² de los vanos ya colocados (puertas, ventanas, pasos…: ancho × alto × piezas). Los castillos no cuentan aquí: no son
     aperturas. Sin vanos, neto = bruto. Es la base con que la regla «total» de un castillo reparte los metros del prototipo."""
-    bruto = largo_m * altura_m
+    # Un muro que cruza de un nivel a otro mide cada tramo lógico con su altura (no largo × la altura mayor): la misma cuenta con la que se mide su mampostería.
+    conversion = await trazos.conversion_de_altura(trazo_id) if hasattr(trazos, "conversion_de_altura") else None
+    bruto = area_por_tramos(conversion, largo_m, altura_m)
     vanos = sum(
         (Decimal(str(v["ancho_m"])) * Decimal(str(v["alto_m"])) * Decimal(int(v["piezas"])) for v in await trazos.vanos_de_trazo(trazo_id) if v["tipo"] != "castillo"),
         Decimal(0),
