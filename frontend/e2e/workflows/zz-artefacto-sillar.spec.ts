@@ -117,7 +117,7 @@ test.describe('Cuantificador · artefacto del muro de sillar y cantera rosa', ()
     const sufijo = Date.now().toString(36).toUpperCase();
     const castillo = `KS${sufijo}`;
     await llamarApi(request, 'control', 'POST', '/elementos-parametricos', {
-      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { alto: Number(altoPropio(21).toFixed(5)) },
+      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { alto: altoPropio(21) },
     });
     const elementos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/elementos-parametricos');
     await llamarApi(request, 'control', 'POST', `/elementos-parametricos/${elementos.find((e) => e.clave === castillo)!.id}/conceptos-por-contexto`, {

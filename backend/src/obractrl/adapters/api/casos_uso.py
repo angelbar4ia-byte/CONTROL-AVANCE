@@ -382,6 +382,7 @@ from obractrl.application.casos_uso.gestionar_ensamble import (
     GenerarDesdeEnsamble,
 )
 from obractrl.application.casos_uso.gestionar_estimacion import (
+    ConsultarPorEstimar,
     EnviarEstimacion,
     GenerarEstimacion,
     ValidarEstimacion,
@@ -506,6 +507,9 @@ from obractrl.application.casos_uso.notificar_partes import NotificarPartes
 from obractrl.application.casos_uso.notificar_reprogramacion import (
     NotificarReprogramacion,
 )
+from obractrl.application.casos_uso.notificar_solicitud_de_cambio import (
+    NotificarSolicitudDeCambio,
+)
 from obractrl.application.casos_uso.parametrico import (
     GestionarDrivers,
     GestionarNumeroDeNivel,
@@ -584,6 +588,8 @@ from obractrl.application.eventos import (
     PartesCambiaronDeEstado,
     ReprogramacionAplicada,
     ReprogramacionObservada,
+    SolicitudDeCambioEnviada,
+    SolicitudDeCambioResuelta,
 )
 from obractrl.domain.shared.diccionario import Rol, TipoCarga, TipoConcepto, TipoInsumo
 from obractrl.infrastructure.auth.supabase_admin import AdminDeSupabase
@@ -657,6 +663,7 @@ __all__ = [
     "ConsultarModificacionesDep",
     "ConsultarPartesDep",
     "ConsultarPlaneacionDep",
+    "ConsultarPorEstimarDep",
     "ConsultarReprogramacionesDep",
     "ConsultarRutaCriticaDep",
     "ConsultarValuacionDep",
@@ -888,6 +895,13 @@ def obtener_generar_estimacion(sesion: SesionRLS) -> GenerarEstimacion:
     )
 
 
+def obtener_consultar_por_estimar(sesion: SesionRLS) -> ConsultarPorEstimar:
+    return ConsultarPorEstimar(
+        estimaciones=RepositorioEstimacionesSQL(sesion),
+        calendario=RepositorioCalendarioSQL(sesion),
+    )
+
+
 def obtener_enviar_estimacion(sesion: SesionRLS) -> EnviarEstimacion:
     return EnviarEstimacion(
         estimaciones=RepositorioEstimacionesSQL(sesion),
@@ -945,6 +959,9 @@ def obtener_armar_reporte_estimacion(sesion: SesionRLS) -> ArmarReporteDeEstimac
 
 
 GenerarEstimacionDep = Annotated[GenerarEstimacion, Depends(obtener_generar_estimacion)]
+ConsultarPorEstimarDep = Annotated[
+    ConsultarPorEstimar, Depends(obtener_consultar_por_estimar)
+]
 EnviarEstimacionDep = Annotated[EnviarEstimacion, Depends(obtener_enviar_estimacion)]
 ValidarEstimacionDep = Annotated[ValidarEstimacion, Depends(obtener_validar_estimacion)]
 ArmarReporteDeEstimacionDep = Annotated[
@@ -2549,21 +2566,50 @@ def obtener_resolver_control_de_cambio(sesion: SesionRLS) -> ResolverControlDeCa
         # Autorizar puede crear actividades —un trabajo fuera de catálogo, o la
         # nueva de una sustitución—, así que necesita el repo que las da de alta.
         actividades=RepositorioActividadesSQL(sesion),
+        # Lo que viene del catálogo nace con su CPU vigente.
+        obras=RepositorioObrasSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
-def obtener_solicitar_cambio_de_obra(sesion: SesionRLS) -> SolicitarCambioDeObra:
+def _bus_de_solicitud_de_cambio(sesion: SesionRLS, ctx: ContextoActual) -> BusEnProceso:
+    """Enviada → control de obra; resuelta → residente y supervisor. Correo, push y el
+    aviso en vivo, con el mismo cableado que `_bus_de_estimacion`."""
+    notificar = NotificarSolicitudDeCambio(
+        solicitudes=RepositorioSolicitudCambioSQL(sesion),
+        obras=RepositorioObrasSQL(sesion),
+        usuarios=RepositorioUsuariosSQL(sesion),
+        correo=ClienteResend(),
+        push=ClienteExpoPush(),
+    )
+
+    async def _enviada(evento: SolicitudDeCambioEnviada) -> None:
+        await notificar.enviada(evento)
+
+    async def _resuelta(evento: SolicitudDeCambioResuelta) -> None:
+        await notificar.resuelta(evento)
+
+    bus = BusEnProceso()
+    bus.suscribir(SolicitudDeCambioEnviada, _enviada)
+    bus.suscribir(SolicitudDeCambioResuelta, _resuelta)
+    return suscribir_avisos(bus, ctx=ctx, canal=canal_de_avisos)
+
+
+def obtener_solicitar_cambio_de_obra(
+    sesion: SesionRLS, ctx: ContextoActual
+) -> SolicitarCambioDeObra:
     return SolicitarCambioDeObra(
+        eventos=_bus_de_solicitud_de_cambio(sesion, ctx),
         solicitudes=RepositorioSolicitudCambioSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
 def obtener_resolver_solicitud_de_cambio(
-    sesion: SesionRLS,
+    sesion: SesionRLS, ctx: ContextoActual
 ) -> ResolverSolicitudDeCambio:
     return ResolverSolicitudDeCambio(
+        eventos=_bus_de_solicitud_de_cambio(sesion, ctx),
         solicitudes=RepositorioSolicitudCambioSQL(sesion),
         controles=RepositorioControlCambioSQL(sesion),
         # Autorizar abre un control de cambio por tipo y los resuelve con el
@@ -2631,8 +2677,12 @@ def obtener_actualizar_borrador_de_solicitud(sesion: SesionRLS) -> ActualizarBor
     return ActualizarBorradorDeSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
-def obtener_enviar_borrador_de_solicitud(sesion: SesionRLS) -> EnviarBorradorDeSolicitud:
-    return EnviarBorradorDeSolicitud(solicitudes=RepositorioSolicitudEnPlanoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+def obtener_enviar_borrador_de_solicitud(sesion: SesionRLS, ctx: ContextoActual) -> EnviarBorradorDeSolicitud:
+    return EnviarBorradorDeSolicitud(
+        solicitudes=RepositorioSolicitudEnPlanoSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        eventos=_bus_de_solicitud_de_cambio(sesion, ctx),
+    )
 
 
 def obtener_descartar_borrador_de_solicitud(sesion: SesionRLS) -> DescartarBorradorDeSolicitud:
@@ -2750,6 +2800,7 @@ def obtener_programar_nodo(sesion: SesionRLS) -> ProgramarNodoDelArbol:
         actividades=RepositorioActividadesSQL(sesion),
         obras=RepositorioObrasSQL(sesion),
         programas=RepositorioProgramasSQL(sesion),
+        ediciones=RepositorioEdicionesDeProgramaSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 

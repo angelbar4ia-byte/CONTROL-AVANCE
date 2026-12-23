@@ -49,6 +49,7 @@ documento quedara más ortodoxo rompería el contrato que la web ya usa
 from __future__ import annotations
 
 from datetime import date
+from enum import StrEnum
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -59,7 +60,7 @@ from obractrl.adapters.api.casos_uso import ColaDeTrabajosDep
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.adapters.export.catalogo import CATALOGO, TipoDeReporte, tipo_de_reporte
 from obractrl.adapters.export.trabajos import EXPORTAR_ESTIMACION_XLSX
-from obractrl.domain.shared.diccionario import Rol
+from obractrl.domain.shared.diccionario import Rol, TipoInsumo, TipoSemana
 from obractrl.infrastructure.jobs.cola import (
     EstadoTrabajo,
     ResultadoTrabajo,
@@ -196,6 +197,15 @@ class ParametrosReporte(BaseModel):
         ge=0,
         description="Con cuántos días de anticipación se necesita el material.",
     )
+    tipo: list[TipoInsumo] | None = Field(
+        default=None, description="Filtra insumos por tipo; sin él, los cuatro."
+    )
+    tipo_semana: TipoSemana | None = Field(
+        default=None, description="Con qué semana se arman las columnas (§3.1)."
+    )
+    solo_pendiente: bool | None = Field(
+        default=None, description="Solo lo que falta por ejecutar a hoy."
+    )
 
 
 class TipoDeReporteRespuesta(BaseModel):
@@ -312,8 +322,10 @@ def _a_payload(valor: object) -> object:
     al worker como `"40"` para reventar al multiplicarlo por una cantidad. La
     firma del trabajo dice `int` y esto es lo que la hace cierta.
     """
-    if isinstance(valor, UUID | date):
+    if isinstance(valor, UUID | date | StrEnum):
         return str(valor)
+    if isinstance(valor, list):
+        return [_a_payload(v) for v in valor]
     return valor
 
 
@@ -332,6 +344,9 @@ _PARAMETROS_ACEPTADOS: dict[str, frozenset[str]] = {
             "prototipo_id",
             "n_casas",
             "dias_anticipacion",
+            "tipo",
+            "tipo_semana",
+            "solo_pendiente",
         }
     ),
 }

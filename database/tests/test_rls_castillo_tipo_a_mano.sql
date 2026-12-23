@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · El tipo de un castillo puesto a mano (migración 0215)
+-- ObraCtrl · El tipo de un castillo puesto a mano (migración 0219)
 --
 -- Lo que se prueba:
 --   1. Un castillo nace sin la marca; quien traza en la obra la pone en un castillo de regla (cambiar su tipo) y la quita (restaurar).
@@ -92,4 +92,4 @@ select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-
 select pg_temp.esperar('Beta no cambia la marca de Alfa', count(*), 0) from muro_castillo where tipo_a_mano;
 
 rollback;
-\echo 'OK: tipo a mano de los castillos (0215)'
+\echo 'OK: tipo a mano de los castillos (0219)'

@@ -53,4 +53,8 @@ export type InsumosProgramadosApiV1InsumosProgramadosGetParams = {
    */
   dias_anticipacion?: number;
   tipo_semana?: TipoSemana;
+  /**
+   * Solo lo que falta por ejecutar a hoy: descuenta el avance y trae a hoy lo atrasado y lo que ya debió pedirse.
+   */
+  solo_pendiente?: boolean;
 };

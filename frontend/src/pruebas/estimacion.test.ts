@@ -9,6 +9,8 @@ import {
   etiquetaModo,
   puedeGenerar,
   tonoEstatusEstimacion,
+  porModo,
+  puedeExportar,
 } from '@/estimacion/reglas';
 
 describe('puedeGenerar (§11.3 E.1: R, S)', () => {
@@ -55,5 +57,27 @@ describe('tonoEstatusEstimacion y etiquetaModo (§8.2)', () => {
     expect(etiquetaModo('destajo')).toBe('Destajo');
     expect(etiquetaModo('concepto')).toBe('Concepto');
     expect(etiquetaModo('subcontrato')).toBe('Subcontrato');
+  });
+});
+
+describe('lo que falta por estimar', () => {
+  it('se junta por modo: cada corrida cobra uno', () => {
+    expect(
+      porModo([
+        { modo: 'destajo', importe: '100.50' },
+        { modo: 'concepto', importe: '10' },
+        { modo: 'destajo', importe: '49.50' },
+      ]),
+    ).toEqual([
+      { modo: 'destajo', renglones: 2, importe: 150 },
+      { modo: 'concepto', renglones: 1, importe: 10 },
+    ]);
+  });
+
+  it('el Excel se ofrece solo a quien el servidor se lo da', () => {
+    expect(puedeExportar('control_obra')).toBe(true);
+    expect(puedeExportar('super_intendente')).toBe(true);
+    expect(puedeExportar('residente')).toBe(false);
+    expect(puedeExportar('supervisor')).toBe(false);
   });
 });

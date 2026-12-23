@@ -184,7 +184,9 @@ class ActividadExtra:
             orden_cambio=orden,
             cant_base=cant_base,
             modo_pago=modo_pago,
-            precio_unitario=precio_unitario,
+            # El destajo es una porción del total (§7.3): con el total por debajo, la
+            # actividad no se podría cerrar ni estimar.
+            precio_unitario=max(precio_unitario, precio_destajo),
             precio_destajo=precio_destajo,
             concepto_id=concepto_id,
             frente_id=frente_id,

@@ -36,7 +36,13 @@ test.describe('§11.3 E · Estimación semanal', () => {
     await supervisor.goto('/estimacion');
     await supervisor.getByLabel('Obra').selectOption({ label: 'OBRA-E' });
     await supervisor.getByLabel('Modo de la estimación a generar').selectOption({ label: 'Destajo' });
+    // Antes de generar ya se sabe qué va a entrar (0216).
+    const porEstimar = supervisor.getByRole('region', { name: 'Por estimar' });
+    await expect(porEstimar).toContainText('Destajo: 2 · $2,400.00');
     await supervisor.getByRole('button', { name: 'Generar estimación' }).click();
+    await expect(porEstimar).toContainText('No hay cierres validados pendientes de cobrar');
+    // El Excel lo baja Control: al supervisor no se le ofrece un botón que el servidor niega.
+    await expect(supervisor.getByRole('button', { name: 'Exportar' })).toHaveCount(0);
 
     // Una fila nueva en borrador. El monto es Σ cantidad validada × precio de
     // destajo de la semilla: 10 × 90 (excavación) + 10 × 150 (plantilla).

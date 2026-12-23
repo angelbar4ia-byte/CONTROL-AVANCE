@@ -40,6 +40,7 @@ from obractrl.application.puertos.repositorios import (
     UnidadDeTrabajo,
 )
 from obractrl.application.puertos.reprogramacion import RepositorioReprogramaciones
+from obractrl.domain.programacion.cascada import SucesoraAfectada
 from obractrl.domain.programacion.reprogramacion import (
     ErrorDeReprogramacion,
     EstatusReprogramacion,
@@ -297,6 +298,9 @@ class AplicarReprogramacion(_PasoDeLaCadena):
     su renglón en la bitácora del programa con el id de esta reprogramación. Que la
     reprogramación quede `aplicada` va en el gancho de esa misma transacción: o se
     mueve y queda aplicada, o no pasa ninguna de las dos.
+
+    Las sucesoras libres se recorren solas en esa misma transacción; las asignadas se
+    quedan donde están y quedan anotadas en la reprogramación para avisar (0215).
     """
 
     def __init__(
@@ -315,9 +319,25 @@ class AplicarReprogramacion(_PasoDeLaCadena):
         fila, reprogramacion = await self._cargar(cmd.reprogramacion_id)
         reprogramacion.aplicar(usuario_id=str(cmd.usuario_id), rol=cmd.rol)
 
-        async def _marcar_aplicada() -> None:
+        async def _marcar_aplicada(sucesoras: tuple[SucesoraAfectada, ...]) -> None:
+            nombres = await self._reprogramaciones.nombres_de_actividades(
+                [UUID(s.actividad_id) for s in sucesoras]
+            )
+            reprogramacion.sucesoras = tuple(
+                {
+                    "actividad_id": s.actividad_id,
+                    "actividad": nombres.get(s.actividad_id),
+                    "inicio_anterior": s.inicio_anterior.isoformat(),
+                    "inicio_nuevo": s.inicio_nuevo.isoformat(),
+                    "motivo": s.motivo.value if s.motivo else None,
+                }
+                for s in sucesoras
+            )
             await self._actualizar(
-                cmd.reprogramacion_id, reprogramacion, aplicada_por=cmd.usuario_id
+                cmd.reprogramacion_id,
+                reprogramacion,
+                aplicada_por=cmd.usuario_id,
+                sucesoras=list(reprogramacion.sucesoras),
             )
 
         await self._editar.ejecutar(

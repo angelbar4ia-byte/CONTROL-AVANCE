@@ -13,7 +13,10 @@
  * servidor va a responder con 403/409.
  */
 
-import type { ReprogramacionDeObraRespuesta } from '@/api/generado/modelo';
+import type {
+  ReprogramacionDeObraRespuesta,
+  SucesoraAfectadaRespuesta,
+} from '@/api/generado/modelo';
 import type { TonoBadge } from '@/lib/tonos';
 import type { Rol } from '@/shell/navegacion';
 
@@ -88,6 +91,53 @@ export function quienSigue(
     default:
       return null;
   }
+}
+
+const PORQUE: Readonly<Record<string, string>> = {
+  asignada: 'asignada a un contratista',
+  iniciada: 'ya empezó',
+  arranque_fijo: 'tiene arranque fijo',
+};
+
+/** Por qué una sucesora se quedó donde estaba. */
+export function porqueNoSeMovio(motivo: string): string {
+  return PORQUE[motivo] ?? motivo;
+}
+
+/** Las sucesoras de una reprogramación aplicada: las que se recorrieron y las que solo se
+ * avisan (las asignadas no se mueven solas, P-4). */
+export function separarSucesoras(sucesoras: readonly SucesoraAfectadaRespuesta[] | undefined): {
+  readonly recorridas: readonly SucesoraAfectadaRespuesta[];
+  readonly sinMover: readonly SucesoraAfectadaRespuesta[];
+} {
+  const todas = sucesoras ?? [];
+  return {
+    recorridas: todas.filter((s) => !s.motivo),
+    sinMover: todas.filter((s) => s.motivo),
+  };
+}
+
+/** Lo que se dice al realizar: la fecha se movió y qué pasó con lo que sigue. */
+export function mensajeAlRealizar(
+  sucesoras: readonly SucesoraAfectadaRespuesta[] | undefined,
+): string {
+  const { recorridas, sinMover } = separarSucesoras(sucesoras);
+  const partes = ['Reprogramación realizada: la fecha se movió y se avisó a los demás.'];
+  if (recorridas.length > 0) {
+    partes.push(
+      recorridas.length === 1
+        ? 'Se recorrió 1 sucesora.'
+        : `Se recorrieron ${recorridas.length} sucesoras.`,
+    );
+  }
+  if (sinMover.length > 0) {
+    partes.push(
+      sinMover.length === 1
+        ? '1 sucesora no se movió: revísala en la lista.'
+        : `${sinMover.length} sucesoras no se movieron: revísalas en la lista.`,
+    );
+  }
+  return partes.join(' ');
 }
 
 /** El rechazo del `PATCH` de fechas de algo asignado (P-4): el camino es proponer. */

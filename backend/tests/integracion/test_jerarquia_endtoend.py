@@ -31,6 +31,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from obractrl.adapters.repos.actividades_sql import RepositorioActividadesSQL
+from obractrl.adapters.repos.ediciones_de_programa_sql import (
+    RepositorioEdicionesDeProgramaSQL,
+)
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.programas_sql import RepositorioProgramasSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
@@ -38,11 +41,13 @@ from obractrl.application.casos_uso.gestionar_programacion import (
     ComandoProgramarNodo,
     ConflictoNoResuelto,
     ConsultarArbolPrograma,
+    ConsultarRutaCritica,
     ErrorDeProgramacion,
     NodoNoProgramable,
     ProgramarNodoDelArbol,
 )
-from obractrl.domain.shared.diccionario import ClaseNodo
+from obractrl.domain.programacion.reprogramacion import FechasDeLoAsignado
+from obractrl.domain.shared.diccionario import ClaseNodo, Rol
 from obractrl.infrastructure.db.sesion import ContextoSesion, sesion_con_rls
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
 
@@ -196,6 +201,7 @@ def _programar(sesion: AsyncSession) -> ProgramarNodoDelArbol:
         actividades=RepositorioActividadesSQL(sesion),
         obras=RepositorioObrasSQL(sesion),
         programas=RepositorioProgramasSQL(sesion),
+        ediciones=RepositorioEdicionesDeProgramaSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 
@@ -291,6 +297,8 @@ async def test_programar_la_etapa_reparte_los_dias_entre_sus_conceptos(
         resultado = await _programar(sesion).ejecutar(
             ComandoProgramarNodo(
                 obra_id=escenario.obra_id,
+                rol=Rol.CONTROL_OBRA,
+                usuario_id=escenario.control_id,
                 prototipo_nodo_id=arbol.etapa,
                 duracion_dias=Decimal(20),
                 fecha_inicio=ARRANQUE,
@@ -333,6 +341,8 @@ async def test_lo_repartido_vuelve_a_subir_como_la_misma_ventana(
         await _programar(sesion).ejecutar(
             ComandoProgramarNodo(
                 obra_id=escenario.obra_id,
+                rol=Rol.CONTROL_OBRA,
+                usuario_id=escenario.control_id,
                 prototipo_nodo_id=arbol.etapa,
                 duracion_dias=Decimal(20),
                 fecha_inicio=ARRANQUE,
@@ -358,6 +368,8 @@ async def test_programar_el_nivel_tambien_reparte(
         resultado = await _programar(sesion).ejecutar(
             ComandoProgramarNodo(
                 obra_id=escenario.obra_id,
+                rol=Rol.CONTROL_OBRA,
+                usuario_id=escenario.control_id,
                 prototipo_nodo_id=arbol.nivel,
                 duracion_dias=Decimal(12),
                 fecha_inicio=ARRANQUE,
@@ -378,6 +390,8 @@ async def test_programar_un_concepto_le_da_toda_la_ventana(
         await _programar(sesion).ejecutar(
             ComandoProgramarNodo(
                 obra_id=escenario.obra_id,
+                rol=Rol.CONTROL_OBRA,
+                usuario_id=escenario.control_id,
                 prototipo_nodo_id=arbol.conceptos[0],
                 duracion_dias=Decimal(16),
                 fecha_inicio=ARRANQUE,
@@ -402,6 +416,8 @@ async def test_no_se_crea_ninguna_actividad_de_resumen(
         await _programar(sesion).ejecutar(
             ComandoProgramarNodo(
                 obra_id=escenario.obra_id,
+                rol=Rol.CONTROL_OBRA,
+                usuario_id=escenario.control_id,
                 prototipo_nodo_id=arbol.etapa,
                 duracion_dias=Decimal(20),
             )
@@ -421,6 +437,8 @@ async def test_un_nodo_de_otro_arbol_es_404(
             await _programar(sesion).ejecutar(
                 ComandoProgramarNodo(
                     obra_id=escenario.obra_id,
+                    rol=Rol.CONTROL_OBRA,
+                    usuario_id=escenario.control_id,
                     prototipo_nodo_id=uuid.uuid4(),
                     duracion_dias=Decimal(20),
                 )
@@ -456,6 +474,8 @@ async def test_el_conflicto_aborta_sin_escribir_nada(
             await _programar(sesion).ejecutar(
                 ComandoProgramarNodo(
                     obra_id=escenario.obra_id,
+                    rol=Rol.CONTROL_OBRA,
+                    usuario_id=escenario.control_id,
                     prototipo_nodo_id=arbol.etapa,
                     duracion_dias=Decimal(20),
                 )
@@ -487,6 +507,8 @@ async def test_forzar_es_la_decision_de_conservar_al_padre(
         await _programar(sesion).ejecutar(
             ComandoProgramarNodo(
                 obra_id=escenario.obra_id,
+                rol=Rol.CONTROL_OBRA,
+                usuario_id=escenario.control_id,
                 prototipo_nodo_id=arbol.etapa,
                 duracion_dias=Decimal(20),
                 fecha_inicio=ARRANQUE,
@@ -571,3 +593,92 @@ async def test_la_profundidad_de_captura_viaja_por_la_columna(
     async with sesion_con_rls(contexto_control) as sesion:
         resultado = await _consultar(sesion).ejecutar(escenario.obra_id)
     assert resultado.profundidad_captura is ClaseNodo.NIVEL
+
+
+# --- Lo asignado, el ancla y la bitácora -----------------------------------
+
+
+def _ventana(escenario: Escenario, arbol: Arbol, *, forzar: bool = False) -> ComandoProgramarNodo:
+    return ComandoProgramarNodo(
+        obra_id=escenario.obra_id,
+        prototipo_nodo_id=arbol.etapa,
+        duracion_dias=Decimal(20),
+        rol=Rol.CONTROL_OBRA,
+        usuario_id=escenario.control_id,
+        fecha_inicio=ARRANQUE,
+        forzar=forzar,
+    )
+
+
+@pytest.mark.parametrize("forzar", [False, True])
+async def test_lo_asignado_no_se_mueve_ni_forzando(
+    escenario: Escenario, contexto_control: ContextoSesion, forzar: bool
+) -> None:
+    """P-4: la ventana gruesa no es un atajo para saltarse la reprogramación."""
+    arbol = await _armar_arbol(escenario)
+    contratista = uuid.uuid4()
+    admin = create_async_engine(DATABASE_URL_ADMIN)
+    async with admin.begin() as conn:
+        await conn.execute(
+            text(
+                "insert into contratista (id, org_id, clave, razon_social) "
+                "values (:id, :org, 'CONT-J', 'Contratista')"
+            ),
+            {"id": str(contratista), "org": str(escenario.org_id)},
+        )
+        await conn.execute(
+            text("update actividad set contratista_id = :c where id = :id"),
+            {"c": str(contratista), "id": str(arbol.muro)},
+        )
+    await admin.dispose()
+    antes = await _duraciones(contexto_control, escenario.obra_id)
+
+    async with sesion_con_rls(contexto_control) as sesion:
+        with pytest.raises(FechasDeLoAsignado, match="muro"):
+            await _programar(sesion).ejecutar(_ventana(escenario, arbol, forzar=forzar))
+
+    assert await _duraciones(contexto_control, escenario.obra_id) == antes
+
+
+async def test_cada_concepto_movido_queda_en_la_bitacora(
+    escenario: Escenario, contexto_control: ContextoSesion
+) -> None:
+    arbol = await _armar_arbol(escenario)
+    async with sesion_con_rls(contexto_control) as sesion:
+        await _programar(sesion).ejecutar(_ventana(escenario, arbol))
+
+    async with sesion_con_rls(contexto_control) as sesion:
+        ediciones = await RepositorioEdicionesDeProgramaSQL(sesion).de_obra(escenario.obra_id)
+
+    assert {e["actividad_id"] for e in ediciones} == set(arbol.actividades)
+    muro = next(e for e in ediciones if e["actividad_id"] == arbol.muro)
+    assert muro["antes"]["fecha_inicio"] is None
+    assert muro["despues"]["fecha_inicio"] == str(ARRANQUE)
+
+
+async def test_la_ruta_guardada_respeta_el_arranque_fijo(
+    escenario: Escenario, contexto_control: ContextoSesion
+) -> None:
+    """Lo que devuelve programar la etapa es lo mismo que da volver a consultar."""
+    arbol = await _armar_arbol(escenario)
+    admin = create_async_engine(DATABASE_URL_ADMIN)
+    async with admin.begin() as conn:
+        await conn.execute(
+            text("update actividad set inicio_dias = 30 where id = :id"),
+            {"id": str(arbol.muro)},
+        )
+    await admin.dispose()
+
+    async with sesion_con_rls(contexto_control) as sesion:
+        resultado = await _programar(sesion).ejecutar(_ventana(escenario, arbol))
+    async with sesion_con_rls(contexto_control) as sesion:
+        releida = await ConsultarRutaCritica(
+            actividades=RepositorioActividadesSQL(sesion),
+            obras=RepositorioObrasSQL(sesion),
+            programas=RepositorioProgramasSQL(sesion),
+        ).ejecutar(escenario.obra_id)
+
+    def resumen(ruta):  # type: ignore[no-untyped-def]
+        return {a.actividad_id: (a.inicio_temprano, a.holgura, a.es_critica) for a in ruta.actividades}
+
+    assert resumen(resultado.ruta) == resumen(releida)

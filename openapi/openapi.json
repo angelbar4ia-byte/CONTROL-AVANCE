@@ -5277,7 +5277,7 @@
           "programacion"
         ],
         "summary": "Ajustar fechas, duración y dependencias de una actividad",
-        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Cada edición queda en la bitácora del programa. El recálculo\nde la ruta va en la misma transacción.",
+        "description": "Control de obra y Supervisor ajustan el cronograma (§11.2); el Residente,\nsolo las fechas. Al mover una fecha se recorren las que dependen de ella, salvo\nlas asignadas y las que se refuercen. Cada edición queda en la bitácora del programa. El recálculo\nde la ruta va en la misma transacción.",
         "operationId": "editar_programacion_actividad_api_v1_actividades__actividad_id__programacion_patch",
         "security": [
           {
@@ -5325,6 +5325,65 @@
           },
           "403": {
             "description": "El residente solo edita fechas; la estructura del programa (duración, vínculos, tramos, frente) es de Control de obra."
+          }
+        }
+      }
+    },
+    "/api/v1/actividades/{actividad_id}/programacion/previa": {
+      "post": {
+        "tags": [
+          "programacion"
+        ],
+        "summary": "Qué les pasaría a las que dependen de esta actividad",
+        "description": "El mismo cálculo que el `PATCH`, sin escribir nada: sirve para decidir a cuáles\nreforzar antes de guardar.",
+        "operationId": "previa_de_programacion_actividad_api_v1_actividades__actividad_id__programacion_previa_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "actividad_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Actividad Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramacionActividadPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SucesoraDeEdicionRespuesta"
+                  },
+                  "title": "Response Previa De Programacion Actividad Api V1 Actividades  Actividad Id  Programacion Previa Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance (§12.4)."
+          },
+          "422": {
+            "description": "El cronograma tiene dependencias circulares o la programación es inválida; nada se escribió (§6, §7.5)."
           }
         }
       }
@@ -7483,6 +7542,58 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/estimaciones/por-estimar": {
+      "get": {
+        "tags": [
+          "estimacion"
+        ],
+        "summary": "Los cierres validados que ninguna estimación ha cobrado",
+        "description": "Lo que entraría si se generara hoy, de los tres modos de pago.",
+        "operationId": "por_estimar_api_v1_obras__obra_id__estimaciones_por_estimar_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PorEstimarRespuesta"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No hay ancla de semana configurada (§3.1)."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/materiales/consumo": {
       "get": {
         "tags": [
@@ -8299,6 +8410,18 @@
               "$ref": "#/components/schemas/TipoSemana",
               "default": "ordinaria"
             }
+          },
+          {
+            "name": "solo_pendiente",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Solo lo que falta por ejecutar a hoy: descuenta el avance y trae a hoy lo atrasado y lo que ya debió pedirse.",
+              "default": false,
+              "title": "Solo Pendiente"
+            },
+            "description": "Solo lo que falta por ejecutar a hoy: descuenta el avance y trae a hoy lo atrasado y lo que ya debió pedirse."
           }
         ],
         "responses": {
@@ -33944,7 +34067,7 @@
           "programacion"
         ],
         "summary": "Realizar la reprogramación: mueve la fecha de lo asignado y avisa",
-        "description": "Control de obra realiza lo validado. La fecha se mueve y la reprogramación queda\naplicada en la misma transacción; después se notifica a los demás.",
+        "description": "Control de obra realiza lo validado. La fecha se mueve y la reprogramación queda\naplicada en la misma transacción; después se notifica a los demás.\n\nLas sucesoras libres se recorren solas. Las asignadas a un contratista, las ya\nempezadas y las de arranque fijo no se mueven: vienen en `sucesoras` con su motivo.",
         "operationId": "aplicar_reprogramacion_api_v1_reprogramaciones__reprogramacion_id__aplicar_post",
         "security": [
           {
@@ -36969,6 +37092,20 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Avance Pct"
+          },
+          "cuadrillas": {
+            "type": "integer",
+            "title": "Cuadrillas",
+            "description": "Con cuántas se calculó la duración (0218).",
+            "default": 1
+          },
+          "sucesoras": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraDeEdicionRespuesta"
+            },
+            "type": "array",
+            "title": "Sucesoras",
+            "description": "Solo al editar: qué les pasó a las que dependen de ella."
           }
         },
         "type": "object",
@@ -83451,6 +83588,44 @@
             ],
             "title": "Dias Anticipacion",
             "description": "Con cuántos días de anticipación se necesita el material."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TipoInsumo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "Filtra insumos por tipo; sin él, los cuatro."
+          },
+          "tipo_semana": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoSemana"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Con qué semana se arman las columnas (§3.1)."
+          },
+          "solo_pendiente": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solo Pendiente",
+            "description": "Solo lo que falta por ejecutar a hoy."
           }
         },
         "type": "object",
@@ -85185,6 +85360,17 @@
             "type": "integer",
             "title": "Obras En Alcance",
             "description": "Cuántas obras ve este usuario; lo determina RLS, no la API."
+          },
+          "semana_activa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SemanaActivaRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La semana de obra que fijó el admin (§3.1), la misma con la que se generan las estimaciones. Vacía si nadie la ha fijado: no se adivina con la fecha."
           }
         },
         "type": "object",
@@ -85195,7 +85381,8 @@
           "rol",
           "org_id",
           "org_nombre",
-          "obras_en_alcance"
+          "obras_en_alcance",
+          "semana_activa"
         ],
         "title": "PerfilRespuesta",
         "description": "Perfil, rol y alcance del usuario del token (§11.2 `GET /me`)."
@@ -87170,6 +87357,38 @@
         "type": "object",
         "title": "PonerMatrizPeticion"
       },
+      "PorEstimarRespuesta": {
+        "properties": {
+          "semana": {
+            "type": "integer",
+            "title": "Semana"
+          },
+          "anio": {
+            "type": "integer",
+            "title": "Anio"
+          },
+          "periodo_bloqueado": {
+            "type": "boolean",
+            "title": "Periodo Bloqueado",
+            "description": "La semana ya se cerró: estos renglones entran en la siguiente."
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonPorEstimarRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semana",
+          "anio",
+          "periodo_bloqueado",
+          "renglones"
+        ],
+        "title": "PorEstimarRespuesta"
+      },
       "PrecedenciaDeMuro": {
         "properties": {
           "espacio_id": {
@@ -88042,6 +88261,21 @@
             ],
             "title": "Inicio Dias",
             "description": "Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se toca; para desclavarla se reescribe el programa base, que es donde el ancla se decide (§7.5)."
+          },
+          "refuerzos": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RefuerzoPeticion"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refuerzos",
+            "description": "Cuadrillas nuevas de esta actividad o de las que dependen de ella. La reforzada dura menos, y si con eso termina en su fecha, lo que sigue no se recorre. No es para el residente."
           }
         },
         "type": "object",
@@ -90698,6 +90932,28 @@
         "type": "object",
         "title": "ReemplazarEnlacePeticion"
       },
+      "RefuerzoPeticion": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "cuadrillas": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Cuadrillas",
+            "description": "Con cuántas queda, no cuántas más."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "cuadrillas"
+        ],
+        "title": "RefuerzoPeticion"
+      },
       "RegistrarDispositivoPeticion": {
         "properties": {
           "token": {
@@ -92440,6 +92696,90 @@
         ],
         "title": "RenglonGeneradoRespuesta"
       },
+      "RenglonPorEstimarRespuesta": {
+        "properties": {
+          "cierre_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Cierre Id"
+          },
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "modo": {
+            "$ref": "#/components/schemas/ModoPago",
+            "description": "Con qué modo se paga: en esa corrida entra."
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Unitario"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "validado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Validado En"
+          },
+          "rezagado": {
+            "type": "boolean",
+            "title": "Rezagado",
+            "description": "Se validó antes de la semana activa y ninguna estimación lo cobró."
+          }
+        },
+        "type": "object",
+        "required": [
+          "cierre_id",
+          "actividad_id",
+          "clave",
+          "descripcion",
+          "unidad",
+          "modo",
+          "cantidad",
+          "precio_unitario",
+          "importe",
+          "validado_en",
+          "rezagado"
+        ],
+        "title": "RenglonPorEstimarRespuesta"
+      },
       "RenombrarPeticion": {
         "properties": {
           "nombre": {
@@ -92975,6 +93315,14 @@
             ],
             "title": "Motivo Rechazo"
           },
+          "sucesoras": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraAfectadaRespuesta"
+            },
+            "type": "array",
+            "title": "Sucesoras",
+            "description": "Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas."
+          },
           "observaciones": {
             "items": {
               "$ref": "#/components/schemas/ObservacionRespuesta"
@@ -93111,6 +93459,14 @@
               }
             ],
             "title": "Motivo Rechazo"
+          },
+          "sucesoras": {
+            "items": {
+              "$ref": "#/components/schemas/SucesoraAfectadaRespuesta"
+            },
+            "type": "array",
+            "title": "Sucesoras",
+            "description": "Qué les pasó a las sucesoras al aplicarse: las recorridas y las avisadas."
           }
         },
         "type": "object",
@@ -95124,6 +95480,24 @@
         ],
         "title": "SeccionDelMuro"
       },
+      "SemanaActivaRespuesta": {
+        "properties": {
+          "semana": {
+            "type": "integer",
+            "title": "Semana"
+          },
+          "anio": {
+            "type": "integer",
+            "title": "Anio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semana",
+          "anio"
+        ],
+        "title": "SemanaActivaRespuesta"
+      },
       "SemillaCargada": {
         "properties": {
           "creados": {
@@ -95915,6 +96289,141 @@
           "dentro_del_espacio"
         ],
         "title": "SubzonaRespuesta"
+      },
+      "SucesoraAfectadaRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "actividad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actividad"
+          },
+          "inicio_anterior": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Anterior"
+          },
+          "inicio_nuevo": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Nuevo",
+            "description": "A dónde se recorrió o, si no se movió, a dónde la empujaría el cambio."
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no se movió: `asignada` · `iniciada` · `arranque_fijo`. Vacío si se recorrió."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "inicio_anterior",
+          "inicio_nuevo"
+        ],
+        "title": "SucesoraAfectadaRespuesta"
+      },
+      "SucesoraDeEdicionRespuesta": {
+        "properties": {
+          "actividad_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Actividad Id"
+          },
+          "inicio_anterior": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Anterior"
+          },
+          "inicio_nuevo": {
+            "type": "string",
+            "format": "date",
+            "title": "Inicio Nuevo",
+            "description": "A dónde se recorre o, si no se mueve, a dónde la empujaría el cambio."
+          },
+          "termino_anterior": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termino Anterior"
+          },
+          "termino_nuevo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termino Nuevo"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no se mueve: `asignada` · `iniciada` · `arranque_fijo`."
+          },
+          "cuadrillas": {
+            "type": "integer",
+            "title": "Cuadrillas"
+          },
+          "cuadrillas_sugeridas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuadrillas Sugeridas",
+            "description": "Con cuántas terminaría en su fecha. Vacío = no hace falta o no alcanza."
+          }
+        },
+        "type": "object",
+        "required": [
+          "actividad_id",
+          "inicio_anterior",
+          "inicio_nuevo",
+          "termino_anterior",
+          "termino_nuevo",
+          "motivo",
+          "cuadrillas",
+          "cuadrillas_sugeridas"
+        ],
+        "title": "SucesoraDeEdicionRespuesta",
+        "description": "Qué le pasa a una actividad que depende de la que se movió."
       },
       "SugerenciaDeCaras": {
         "properties": {

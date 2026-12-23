@@ -31,6 +31,20 @@ class RepositorioEstimacionesSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
 
+    async def apartar_turno(self) -> None:
+        """Una generación de estimación a la vez por organización, hasta el commit.
+
+        Lo pendiente de estimar y el consecutivo del folio se leen y luego se escriben: dos
+        generaciones a la vez leerían lo mismo. El índice único de la 0216 evitaría el doble
+        cobro, pero la segunda vería un error en vez de lo que de verdad falta por estimar.
+        """
+        await self._sesion.execute(
+            text(
+                "select pg_advisory_xact_lock("
+                "hashtextextended('estimacion:' || current_setting('app.org_id'), 0))"
+            )
+        )
+
     async def ultimo_consecutivo(self, semana: int, anio: int) -> int:
         """Último consecutivo de la semana, leyendo el `folio` guardado.
 
@@ -118,6 +132,7 @@ class RepositorioEstimacionesSQL:
                 "estimacion_id": str(estimacion_id),
                 "actividad_id": str(c["actividad_id"]),
                 "concepto_id": str(c["concepto_id"]) if c.get("concepto_id") else None,
+                "cierre_id": str(c["cierre_id"]) if c.get("cierre_id") else None,
                 "cantidad_validada": c["cantidad_validada"],
                 "precio_unitario": c["precio_unitario"],
                 "importe": c["importe"],
@@ -131,12 +146,14 @@ class RepositorioEstimacionesSQL:
                 """
                 insert into estimacion_concepto
                     (org_id, estimacion_id, actividad_id, concepto_id,
-                     cantidad_validada, precio_unitario, importe, fuera_catalogo)
+                     cantidad_validada, precio_unitario, importe, fuera_catalogo,
+                     solicitud_cierre_id)
                 values
                     (cast(current_setting('app.org_id') as uuid),
                      cast(:estimacion_id as uuid), cast(:actividad_id as uuid),
                      cast(:concepto_id as uuid), :cantidad_validada,
-                     :precio_unitario, :importe, :fuera_catalogo)
+                     :precio_unitario, :importe, :fuera_catalogo,
+                     cast(:cierre_id as uuid))
                 """
             ),
             params,
@@ -402,30 +419,40 @@ class RepositorioEstimacionesSQL:
     async def actividades_estimables(
         self, obra_id: UUID, semana: int, anio: int
     ) -> list[dict[str, Any]]:
-        """Actividades con cierre validado en la semana (§11.3 E.2).
+        """Cierres validados hasta esa semana que ninguna estimación ha cobrado (§11.3 E.2).
 
-        "Validado" = tienen una `solicitud_cierre` en estatus `validada`
-        (Control de obra ya la revisó; §4) cuya `fecha_valida` cae dentro del
-        rango de esa semana. El rango sale de `calendario` con
-        `tipo = 'obra'`: es el default documentado en §3.1 para estimaciones;
-        el puerto no recibe `tipo_semana` explícito porque hoy nada lo
-        necesita distinto al default.
+        "Validado" = `solicitud_cierre` en estatus `validada` (Control de obra ya la
+        revisó; §4). Entra lo de la semana **y lo rezagado**: un cierre validado después de
+        bloquear el periodo, o en una semana que nadie estimó, no tenía otra por donde
+        cobrarse. Lo que ya está en una estimación —aunque sea borrador— no vuelve a
+        entrar (0216).
+
+        El fin de la semana sale de `calendario` con `tipo = 'obra'`: es el default
+        documentado en §3.1 para estimaciones.
         """
         filas = (
             await self._sesion.execute(
                 text(
                     """
-                    select a.id as actividad_id, a.concepto_id,
+                    select a.id as actividad_id, a.concepto_id, sc.id as cierre_id,
                            sc.cantidad as cantidad_validada,
-                           a.precio_unitario, a.precio_destajo, a.modo_pago
+                           a.precio_unitario, a.precio_destajo, a.modo_pago,
+                           coalesce(a.descripcion, con.descripcion) as descripcion,
+                           con.clave, u.clave as unidad,
+                           sc.fecha_valida,
+                           sc.fecha_valida < c.fecha_inicio as rezagado
                     from actividad a
                     join solicitud_cierre sc
                       on sc.actividad_id = a.id and sc.estatus = 'validada'
                     join calendario c
                       on c.tipo = 'obra' and c.anio = :anio and c.semana = :semana
+                    left join concepto con on con.id = a.concepto_id
+                    left join unidad u on u.id = con.unidad_id
                     where a.obra_id = :obra_id
-                      and sc.fecha_valida >= c.fecha_inicio
                       and sc.fecha_valida < c.fecha_fin + 1
+                      and not exists (select 1 from estimacion_concepto ec
+                                       where ec.solicitud_cierre_id = sc.id)
+                    order by sc.fecha_valida, sc.id
                     """
                 ),
                 {"obra_id": str(obra_id), "semana": semana, "anio": anio},

@@ -476,7 +476,7 @@ export async function cajaEstable(
 
 /**
  * Un alto de castillo propio de cada spec: la firma anti-duplicados (M-29) rechaza un elemento idéntico a otro, y todos los specs comparten la
- * base. Cada spec reserva un rango de 0.1 m que NINGÚN otro usa (resolución de 1e-7, la firma redondea a 1e-6):
+ * base. Cada spec reserva un rango de 0.1 m que NINGÚN otro usa (la firma redondea a 1e-6):
  *   0.5 zz-elementos-clasificacion · 2.0 zj-colocar-elemento · 2.5 zz-colocar-plantilla · 3.0 zs-toma-de-elementos · 3.1 zz-insumos-del-elemento · 7.0 zz-muro-de-sillar ·
  *   3.2 zz-autorizacion-de-elementos · 3.5 zz-conceptos-por-contexto · 6.0 zz-encuadre-del-visor · 9.0 zz-conceptos-por-contexto (segundo) ·
  *   8.0 zz-flujo-completo (el castillo que propone Costos; el rango 8.1 queda reservado para su siguiente castillo) ·
@@ -512,7 +512,16 @@ export async function cajaEstable(
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */
-export const altoPropio = (base: number): number => base + (Date.now() % 1_000_000) / 1e7;
+export function altoPropio(base: number): number {
+  // La firma anti-duplicados redondea a 1e-6. Con el reloj a secas, dos workers que pedían el alto en los mismos 10 ms recibían el mismo
+  // castillo y uno fallaba con 409. Cada worker tiene sus ranuras y dentro del proceso ninguna se repite; el ciclo sigue siendo de 1000 s.
+  ultimaDecima = Math.max(Math.floor(Date.now() / 100), ultimaDecima + 1);
+  return Number((base + ((ultimaDecima % 10_000) * 10 + workerActual()) / 1e6).toFixed(6));
+}
+
+let ultimaDecima = 0;
+
+const workerActual = (): number => Number(process.env.TEST_PARALLEL_INDEX ?? process.env.TEST_WORKER_INDEX ?? 0) % 10;
 
 let ultimaMarca = 0;
 
@@ -529,8 +538,7 @@ let ultimaMarca = 0;
 export function medidasPropias(): { a: number; b: number } {
   const ms = Math.max(Date.now(), ultimaMarca + 1);
   ultimaMarca = ms;
-  const worker = Number(process.env.TEST_PARALLEL_INDEX ?? process.env.TEST_WORKER_INDEX ?? 0) % 10;
-  const ranura = (ms % 100_000_000) * 10 + worker; // 0 … 999 999 999
+  const ranura = (ms % 100_000_000) * 10 + workerActual(); // 0 … 999 999 999
   return {
     a: Number((0.15 + (1 + (ranura % 99_999)) / 1e6).toFixed(6)),
     b: Number((Math.floor(ranura / 99_999) / 1e6).toFixed(6)),

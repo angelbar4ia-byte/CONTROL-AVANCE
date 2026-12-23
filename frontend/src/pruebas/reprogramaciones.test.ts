@@ -11,14 +11,40 @@ import {
   esFechaDeLoAsignado,
   estaViva,
   etiquetaEstatusDeReprogramacion,
+  mensajeAlRealizar,
+  porqueNoSeMovio,
   puedeObservar,
   puedeProponerReprogramacion,
   quienSigue,
+  separarSucesoras,
   tonoEstatusDeReprogramacion,
 } from '@/reprogramaciones/reglas';
 import { navegacionDe, rutaPermitida, type Rol } from '@/shell/navegacion';
 
 const ROLES: readonly Rol[] = ['residente', 'supervisor', 'control_obra', 'super_intendente'];
+
+describe('las sucesoras al realizar', () => {
+  const s = (id: string, motivo: string | null) => ({
+    actividad_id: id,
+    inicio_anterior: '2026-03-13',
+    inicio_nuevo: '2026-03-20',
+    motivo,
+  });
+
+  it('separa las recorridas de las que solo se avisan', () => {
+    const r = separarSucesoras([s('a', null), s('b', 'asignada')]);
+    expect(r.recorridas.map((x) => x.actividad_id)).toEqual(['a']);
+    expect(r.sinMover.map((x) => x.actividad_id)).toEqual(['b']);
+  });
+
+  it('el mensaje dice cuántas se movieron y cuántas no', () => {
+    expect(mensajeAlRealizar(undefined)).not.toContain('sucesora');
+    const m = mensajeAlRealizar([s('a', null), s('b', null), s('c', 'asignada')]);
+    expect(m).toContain('Se recorrieron 2 sucesoras');
+    expect(m).toContain('1 sucesora no se movió');
+    expect(porqueNoSeMovio('asignada')).toBe('asignada a un contratista');
+  });
+});
 
 describe('quién propone', () => {
   it('proponen el residente y el supervisor; control y super intendente no', () => {

@@ -12,6 +12,9 @@
  * Control de obra también puede **observar**: dejar una nota al residente y al supervisor
  * sin mover la cadena, en cualquier estatus.
  *
+ * Al realizarse, las sucesoras libres se recorren solas; las asignadas no se mueven y aquí
+ * se avisa cuáles son y a dónde las empujaría el cambio.
+ *
  * Esta pantalla es la bandeja de esa cadena: cada reprogramación de la obra, lo que se
  * movió y quién ha intervenido, con la acción que le toca a cada rol.
  */
@@ -28,7 +31,10 @@ import {
   useRevisarReprogramacionApiV1ReprogramacionesReprogramacionIdRevisarPost,
   useValidarReprogramacionApiV1ReprogramacionesReprogramacionIdValidarPost,
 } from '@/api/generado/programacion/programacion';
-import type { ReprogramacionDeObraRespuesta } from '@/api/generado/modelo';
+import type {
+  ReprogramacionDeObraRespuesta,
+  SucesoraAfectadaRespuesta,
+} from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 import { useSesion } from '@/app/sesion';
 import { ErrorBanner } from '@/lib/ErrorBanner';
@@ -39,8 +45,11 @@ import { SelectorObra } from '@/lib/SelectorObra';
 import {
   accionesDeReprogramacion,
   etiquetaEstatusDeReprogramacion,
+  mensajeAlRealizar,
+  porqueNoSeMovio,
   puedeObservar,
   quienSigue,
+  separarSucesoras,
   tonoEstatusDeReprogramacion,
 } from './reglas';
 
@@ -82,7 +91,13 @@ export default function Reprogramaciones() {
     opciones('Reprogramación validada: control de obra puede realizarla.'),
   );
   const aplicar = useAplicarReprogramacionApiV1ReprogramacionesReprogramacionIdAplicarPost<ErrorApi>(
-    opciones('Reprogramación realizada: la fecha se movió y se avisó a los demás.'),
+    {
+      mutation: {
+        onSuccess: (r) => alExito(mensajeAlRealizar(r.sucesoras))(),
+        onError: (e: ErrorApi) => setError(e.message),
+      },
+      ...idempotente,
+    },
   );
   const rechazar = useRechazarReprogramacionApiV1ReprogramacionesReprogramacionIdRechazarPost<ErrorApi>(
     opciones('Reprogramación rechazada.'),
@@ -194,7 +209,10 @@ export default function Reprogramaciones() {
                       <td className="tnum">
                         <Cambio antes={f.fecha_termino_anterior} despues={f.fecha_termino} />
                       </td>
-                      <td className="text-sm">{f.motivo}</td>
+                      <td className="text-sm">
+                        {f.motivo}
+                        <Sucesoras sucesoras={f.sucesoras} />
+                      </td>
                       <td>
                         <span
                           className={`badge badge--${tonoEstatusDeReprogramacion(f.estatus)}`}
@@ -423,6 +441,55 @@ export default function Reprogramaciones() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Qué les pasó a las que siguen: primero las que piden atención. */
+function Sucesoras({
+  sucesoras,
+}: {
+  readonly sucesoras: readonly SucesoraAfectadaRespuesta[] | undefined;
+}) {
+  const { recorridas, sinMover } = separarSucesoras(sucesoras);
+  return (
+    <>
+      {sinMover.length > 0 && (
+        <details open className="text-xs" style={{ marginTop: 6 }}>
+          <summary>
+            <span className="badge badge--warn">
+              {sinMover.length === 1
+                ? '1 sucesora no se movió'
+                : `${sinMover.length} sucesoras no se movieron`}
+            </span>
+          </summary>
+          <ul style={{ margin: '4px 0 0', padding: 0, listStyle: 'none' }}>
+            {sinMover.map((s) => (
+              <li key={s.actividad_id}>
+                {s.actividad ?? 'Sin descripción'} ({porqueNoSeMovio(s.motivo ?? '')}): inicia{' '}
+                {fmtFecha(s.inicio_anterior)}, le tocaría {fmtFecha(s.inicio_nuevo)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {recorridas.length > 0 && (
+        <details className="text-xs" style={{ marginTop: 6 }}>
+          <summary>
+            {recorridas.length === 1
+              ? '1 sucesora se recorrió'
+              : `${recorridas.length} sucesoras se recorrieron`}
+          </summary>
+          <ul style={{ margin: '4px 0 0', padding: 0, listStyle: 'none' }}>
+            {recorridas.map((s) => (
+              <li key={s.actividad_id}>
+                {s.actividad ?? 'Sin descripción'}:{' '}
+                <Cambio antes={s.inicio_anterior} despues={s.inicio_nuevo} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
 }
 

@@ -788,7 +788,11 @@ class RepositorioEstimaciones(Protocol):
     async def actividades_estimables(
         self, obra_id: UUID, semana: int, anio: int
     ) -> list[dict]:
-        """Actividades con avance validado de la semana (§11.3 E.2)."""
+        """Cierres validados hasta esa semana que ninguna estimación ha cobrado."""
+        ...
+
+    async def apartar_turno(self) -> None:
+        """Serializa la generación de estimaciones hasta el commit."""
         ...
 
     async def agregar_conceptos(

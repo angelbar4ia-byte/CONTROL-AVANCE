@@ -17,6 +17,9 @@ import type { ParametrosReporteSupervisorId } from "./parametrosReporteSuperviso
 import type { ParametrosReportePrototipoId } from "./parametrosReportePrototipoId";
 import type { ParametrosReporteNCasas } from "./parametrosReporteNCasas";
 import type { ParametrosReporteDiasAnticipacion } from "./parametrosReporteDiasAnticipacion";
+import type { ParametrosReporteTipo } from "./parametrosReporteTipo";
+import type { ParametrosReporteTipoSemana } from "./parametrosReporteTipoSemana";
+import type { ParametrosReporteSoloPendiente } from "./parametrosReporteSoloPendiente";
 
 /**
  * Lo que puede necesitar un reporte del catálogo.
@@ -56,4 +59,10 @@ export interface ParametrosReporte {
   n_casas?: ParametrosReporteNCasas;
   /** Con cuántos días de anticipación se necesita el material. */
   dias_anticipacion?: ParametrosReporteDiasAnticipacion;
+  /** Filtra insumos por tipo; sin él, los cuatro. */
+  tipo?: ParametrosReporteTipo;
+  /** Con qué semana se arman las columnas (§3.1). */
+  tipo_semana?: ParametrosReporteTipoSemana;
+  /** Solo lo que falta por ejecutar a hoy. */
+  solo_pendiente?: ParametrosReporteSoloPendiente;
 }

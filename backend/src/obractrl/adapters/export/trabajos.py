@@ -64,6 +64,7 @@ from obractrl.adapters.repos.insumos_sql import RepositorioInsumosSQL
 from obractrl.adapters.repos.materiales_sql import RepositorioMaterialesSQL
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.presupuestos_sql import RepositorioPresupuestosSQL
+from obractrl.adapters.repos.programas_sql import RepositorioProgramasSQL
 from obractrl.adapters.repos.prototipo_nodo_sql import RepositorioPrototipoNodoSQL
 from obractrl.adapters.repos.revisiones_sql import RepositorioRevisionesSQL
 from obractrl.adapters.repos.torre_sql import RepositorioTorreSQL
@@ -79,7 +80,8 @@ from obractrl.application.casos_uso.exportar_estimacion import (
     ArmarReporteDeEstimacion,
 )
 from obractrl.application.casos_uso.gestionar_expediente import ArmarExpediente
-from obractrl.domain.shared.diccionario import Rol
+from obractrl.application.casos_uso.gestionar_programacion import ConsultarRutaCritica
+from obractrl.domain.shared.diccionario import Rol, TipoSemana
 from obractrl.infrastructure.db.sesion import ContextoSesion, sesion_con_rls
 
 __all__ = [
@@ -238,6 +240,9 @@ async def insumos_programados_xlsx(
     prototipo_id: str | None = None,
     n_casas: int = 1,
     dias_anticipacion: int = 0,
+    tipo: list[str] | None = None,
+    tipo_semana: str = TipoSemana.ORDINARIA.value,
+    solo_pendiente: bool = False,
 ) -> dict[str, Any]:
     """§11.2 `POST /reportes/insumos-programados` — qué comprar y cuándo.
 
@@ -265,6 +270,13 @@ async def insumos_programados_xlsx(
             presupuestos=RepositorioPresupuestosSQL(sesion),
             materiales=RepositorioMaterialesSQL(sesion),
             nodos=RepositorioPrototipoNodoSQL(sesion),
+            # Las fechas del CPM no se persisten: sin la ruta, el archivo salía vacío
+            # donde la pantalla sí tenía datos.
+            ruta=ConsultarRutaCritica(
+                actividades=RepositorioActividadesSQL(sesion),
+                obras=RepositorioObrasSQL(sesion),
+                programas=RepositorioProgramasSQL(sesion),
+            ),
         )
         resultado = await caso_uso.ejecutar(
             ComandoInsumosProgramados(
@@ -278,6 +290,9 @@ async def insumos_programados_xlsx(
                 n_casas=n_casas,
                 dias_anticipacion=dias_anticipacion,
                 con_importe=con_importe,
+                tipos=frozenset(tipo) if tipo else None,
+                tipo_semana=TipoSemana(tipo_semana),
+                hoy=date.today() if solo_pendiente else None,
             )
         )
 

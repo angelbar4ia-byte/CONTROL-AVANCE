@@ -88,6 +88,8 @@ export interface Escala {
   readonly semanas: readonly SemanaEscala[];
   /** Ancho mínimo del lienzo en px, para el scroll horizontal de `.gantt`. */
   readonly anchoMinimo: number;
+  /** Píxeles por semana; `0` = que quepa entero en el ancho disponible. */
+  readonly anchoSemana: number;
 }
 
 export interface RangoFecha {
@@ -105,6 +107,7 @@ export interface RangoFecha {
 export function construirEscala(
   rangos: readonly RangoFecha[],
   fechaCorte?: string | null,
+  anchoSemana: number = ANCHO_SEMANA,
 ): Escala | null {
   const limites: number[] = [];
   for (const rango of rangos) {
@@ -144,7 +147,8 @@ export function construirEscala(
     diaInicio,
     dias,
     semanas,
-    anchoMinimo: ANCHO_ETIQUETAS + ANCHO_SEMANA * nSemanas,
+    anchoMinimo: ANCHO_ETIQUETAS + anchoSemana * nSemanas,
+    anchoSemana,
   };
 }
 

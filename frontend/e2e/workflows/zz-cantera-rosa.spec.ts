@@ -113,7 +113,7 @@ test.describe('Cuantificador · muro de cantera rosa EJ-840', () => {
     const castillo = `KC${sufijo}`;
     // El alto propio hace única la firma del castillo (la biblioteca rechaza un segundo castillo idéntico).
     await llamarApi(request, 'control', 'POST', '/elementos-parametricos', {
-      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { alto: Number(altoPropio(18).toFixed(5)) },
+      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { alto: altoPropio(18) },
     });
     const elementos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/elementos-parametricos');
     await llamarApi(request, 'control', 'POST', `/elementos-parametricos/${elementos.find((e) => e.clave === castillo)!.id}/conceptos-por-contexto`, {

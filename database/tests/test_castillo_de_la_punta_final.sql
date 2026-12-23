@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · El castillo de la punta final descuenta su ancho (migración 0216)
+-- ObraCtrl · El castillo de la punta final descuenta su ancho (migración 0220)
 --
 -- Lo que se prueba, con un muro de 9 m medido por dos tramos lógicos (0 a 4.5 m a 3.00 y 4.5 a 9 m a 4.20) y castillos de 15 cm en cada punta:
 --   1. El castillo del nodo inicial descuenta 0.15 × 3.00 y el del nodo final 0.15 × 4.20 (antes el final no descontaba).
@@ -96,4 +96,4 @@ select pg_temp.igual('Límites con decimales de sobra',
   4.5 * 3.0 + 4.5 * 4.2 - 0.15 * 3.0 - 0.15 * 4.2);
 
 rollback;
-\echo 'OK: el castillo de la punta final descuenta (0216)'
+\echo 'OK: el castillo de la punta final descuenta (0220)'

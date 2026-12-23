@@ -68,7 +68,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 
 from obractrl.domain.catalogos.apu import ExplosionCalculada, LineaExplosion
 from obractrl.domain.programacion.cpm import Tramo
@@ -125,6 +125,9 @@ class ActividadConVentana:
     pide cada frente. `None` es una etapa a la que todavía no se le asignó
     frente: no es un error y se reporta aparte en vez de repartirse a ciegas.
     """
+
+    cant_ejecutada: Decimal = _CERO
+    """Lo que ya se hizo. Solo cuenta al preguntar por lo pendiente (`hoy`)."""
 
     especialidad_id: str | None = None
     """Oficio con el que se ejecuta, del concepto (0047).
@@ -307,6 +310,7 @@ def insumos_programados(
     tipos: frozenset[str] | None = None,
     dias_anticipacion: int = 0,
     con_importe: bool = True,
+    hoy: date | None = None,
 ) -> MatrizDeInsumos:
     """La matriz insumo × periodo del cronograma recibido.
 
@@ -317,6 +321,10 @@ def insumos_programados(
 
     ``tipos`` filtra por `insumo.tipo`; `None` los trae los cuatro.
     ``con_importe`` es la decisión de rol que ya tomó el borde.
+
+    Con ``hoy`` la matriz contesta **qué falta**, no qué pedía el programa: se descuenta
+    lo ejecutado, lo que falta se reparte de hoy en adelante (`_por_hacer`) y lo que ya
+    debió pedirse cae en hoy en vez de quedar en una semana pasada que nadie mira.
     """
     acumulado: dict[str, list[Decimal]] = {}
     desglose: dict[str, dict[tuple[str, str], Decimal]] = {}
@@ -324,6 +332,11 @@ def insumos_programados(
     sin_explosion: list[str] = []
 
     for actividad in actividades:
+        por_ejecutar = actividad.cantidad
+        if hoy is not None:
+            por_ejecutar = max(_CERO, actividad.cantidad - actividad.cant_ejecutada)
+            if por_ejecutar == 0:
+                continue
         if actividad.concepto_clave is None:
             sin_explosion.append(actividad.actividad_id)
             continue
@@ -341,13 +354,17 @@ def insumos_programados(
         if not intervalos:
             sin_programar.append(actividad.actividad_id)
             continue
+        if hoy is not None:
+            intervalos = _por_hacer(
+                intervalos, hoy, por_ejecutar / actividad.cantidad
+            )
 
         for linea in explosion.lineas:
             insumo = _insumo_de(linea, catalogo, tipos)
             if insumo is None:
                 continue
 
-            cantidad = actividad.cantidad * linea.cantidad
+            cantidad = por_ejecutar * linea.cantidad
             if cantidad == 0:
                 continue
 
@@ -360,6 +377,8 @@ def insumos_programados(
                 else dias_anticipacion
             )
             adelantados = _adelantar(intervalos, plazo)
+            if hoy is not None:
+                adelantados = _no_antes_de(adelantados, hoy)
 
             partes = repartir_en_periodos(adelantados, periodos, cantidad)
             fila = acumulado.setdefault(
@@ -520,6 +539,41 @@ def _adelantar(
         return tuple(intervalos)
     delta = timedelta(days=dias)
     return tuple((desde - delta, hasta - delta) for desde, hasta in intervalos)
+
+
+def _por_hacer(
+    intervalos: Sequence[tuple[date, date]], hoy: date, fraccion: Decimal
+) -> tuple[tuple[date, date], ...]:
+    """Cuándo se trabaja lo que falta: lo que queda de la ventana, de hoy en adelante.
+
+    Si la ventana ya pasó, la actividad va atrasada y su material se necesita ya: ocupa
+    desde hoy los días que le tocan a lo que falta, al ritmo que tenía programado.
+    """
+    restantes = tuple(
+        (max(desde, hoy), hasta) for desde, hasta in intervalos if hasta > hoy
+    )
+    if restantes:
+        return restantes
+    trabajo = sum((hasta - desde).days for desde, hasta in intervalos)
+    dias = max(1, int((trabajo * fraccion).to_integral_value(ROUND_CEILING)))
+    return ((hoy, hoy + timedelta(days=dias)),)
+
+
+def _no_antes_de(
+    intervalos: Sequence[tuple[date, date]], hoy: date
+) -> tuple[tuple[date, date], ...]:
+    """Lo que debió pedirse antes de hoy se pide hoy: esos días cuentan sobre hoy.
+
+    Se repite el día de hoy una vez por cada día vencido, así el peso de cada día no
+    cambia y el reparto sigue cuadrando con el total.
+    """
+    salida: list[tuple[date, date]] = []
+    vencidos = 0
+    for desde, hasta in intervalos:
+        vencidos += max(0, (min(hasta, hoy) - desde).days)
+        if hasta > hoy:
+            salida.append((max(desde, hoy), hasta))
+    return tuple([(hoy, hoy + timedelta(days=1))] * vencidos + salida)
 
 
 def _dias_dentro(

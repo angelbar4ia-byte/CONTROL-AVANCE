@@ -141,5 +141,10 @@ test.describe('Solicitud de cambio · autorización parcial por línea', () => {
     await expect(lineas.nth(2).getByTestId('motivo-del-rechazo-de-linea')).toContainText(
       'Ya viene en el alcance del contrato',
     );
+
+    // Y en su menú tiene el control de cambio, con la obra de cada uno y sin poder resolverlo.
+    await residente.getByRole('link', { name: 'Control de cambio' }).click();
+    await expect(residente.getByRole('row').filter({ hasText: clave })).toHaveCount(2);
+    await expect(residente.getByRole('button', { name: 'Autorizar' })).toHaveCount(0);
   });
 });

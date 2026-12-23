@@ -90,6 +90,8 @@ const RESIDENTE: readonly SeccionNav[] = [
       { a: '/incidencias', etiqueta: 'Mis incidencias', icono: ClipboardList },
       { a: '/extra-catalogo', etiqueta: 'Extra-catálogo', icono: FolderTree },
       { a: '/solicitudes-cambio', etiqueta: 'Solicitud de cambio', icono: FileEdit },
+      // Pide y consulta cómo quedó; quien resuelve es Control (§4)
+      { a: '/control-cambio', etiqueta: 'Control de cambio', icono: FileEdit, soloLectura: true },
       { a: '/ruta-critica', etiqueta: 'Mi ruta crítica', icono: GitBranch },
       {
         a: '/materiales',
@@ -97,6 +99,7 @@ const RESIDENTE: readonly SeccionNav[] = [
         icono: Package,
         soloLectura: true,
       },
+      { a: '/materiales-semana', etiqueta: 'Materiales de la semana', icono: Truck },
       { a: '/insumos-programados', etiqueta: 'Insumos programados', icono: Boxes },
       { a: '/planeacion', etiqueta: 'Cuadrillas por frente', icono: HardHat },
       { a: '/cuantificador', etiqueta: 'Cuantificador', icono: Ruler },
@@ -138,6 +141,7 @@ const SUPERVISOR: readonly SeccionNav[] = [
     titulo: 'Obras',
     items: [
       { a: '/obras', etiqueta: 'Obras supervisadas', icono: Home },
+      { a: '/materiales-semana', etiqueta: 'Materiales de la semana', icono: Truck },
       { a: '/insumos-programados', etiqueta: 'Insumos programados', icono: Boxes },
       { a: '/planeacion', etiqueta: 'Cuadrillas por frente', icono: HardHat },
       { a: '/cuantificador', etiqueta: 'Cuantificador', icono: Ruler },
@@ -171,6 +175,7 @@ const CONTROL_OBRA: readonly SeccionNav[] = [
     items: [
       { a: '/materiales/salidas', etiqueta: 'Salidas de almacén', icono: Truck },
       { a: '/materiales/consumo', etiqueta: 'Consumo vs presupuesto', icono: Package },
+      { a: '/materiales-semana', etiqueta: 'Materiales de la semana', icono: Truck },
       { a: '/insumos-programados', etiqueta: 'Insumos programados', icono: Boxes },
       { a: '/planeacion', etiqueta: 'Cuadrillas por frente', icono: HardHat },
       { a: '/cuantificador', etiqueta: 'Cuantificador', icono: Ruler },
@@ -260,6 +265,7 @@ const SUPER_INTENDENTE: readonly SeccionNav[] = [
     items: [
       { a: '/presupuesto', etiqueta: 'Presupuesto de obras', icono: FileSpreadsheet },
       { a: '/rendimientos', etiqueta: 'Rendimientos de obra', icono: LineChart },
+      { a: '/materiales-semana', etiqueta: 'Materiales de la semana', icono: Truck },
       { a: '/insumos-programados', etiqueta: 'Insumos programados', icono: Boxes },
       { a: '/planeacion', etiqueta: 'Cuadrillas por frente', icono: HardHat },
       { a: '/cuantificador', etiqueta: 'Cuantificador', icono: Ruler },

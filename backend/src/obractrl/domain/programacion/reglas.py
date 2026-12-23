@@ -73,7 +73,14 @@ DURACION_POR_DEFECTO = Decimal(1)
 `PATCH /actividades/{id}/programacion` (§11.2)."""
 
 
-CAMPOS_DE_ESTRUCTURA = ("duracion_dias", "dependencias", "tramos", "frente_id", "inicio_dias")
+CAMPOS_DE_ESTRUCTURA = (
+    "duracion_dias",
+    "dependencias",
+    "tramos",
+    "frente_id",
+    "inicio_dias",
+    "refuerzos",
+)
 """Lo que cambia **la forma** del programa: cuánto dura, de qué depende, si se
 parte, en qué frente va. Es `editar_estructura_programa` del cerebro (MODELO.md
 §5b) y es de Control de obra."""
@@ -110,7 +117,7 @@ def exigir_permiso_de_edicion(rol: Rol, campos: Sequence[str]) -> str:
         if toca_estructura:
             raise EdicionDeProgramaNoPermitida(
                 "El residente solo puede editar las fechas del programa; la "
-                "duración, los vínculos, los tramos y el frente los edita "
+                "duración, los vínculos, los tramos, el frente y las cuadrillas los edita "
                 "Control de obra."
             )
     else:
@@ -184,6 +191,10 @@ class ActividadProgramable:
     tramos: tuple[Tramo, ...] = ()
     inicio_dias: Decimal | None = None
     """Ancla de arranque ya instanciada; ver `ItemProgramaBase.inicio_dias`."""
+    fecha_real_termino: date | None = None
+    """Cuándo terminó de verdad (migración 0214). `fecha_termino` es la planeada."""
+    cuadrillas: int = 1
+    """Con cuántas cuadrillas se calculó `duracion_dias` (0218)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -388,9 +399,12 @@ def _resolver(
     ya se bajó una vez), así que ese caso se respeta tal cual. Un `ref` que no
     corresponde a ninguna actividad de la obra se conserva —el motor lo
     ignora— y se acumula en `no_resueltas` para reportarlo.
+
+    Una predecesora puede venir con varias relaciones de **distinto tipo** —el
+    par `SS`+`FF` de lo que acompaña a otra actividad de punta a punta— y todas
+    se conservan. Solo colapsan las del mismo tipo.
     """
-    resueltas: list[Dependencia] = []
-    vistas: set[str] = set()
+    resueltas: dict[tuple[str, str], Dependencia] = {}
 
     for dep in dependencias:
         ref = dep.ref if dep.ref in ids else por_nodo.get(dep.ref, dep.ref)
@@ -403,18 +417,15 @@ def _resolver(
             )
         if ref not in ids:
             no_resueltas.append(dep.ref)
-        if ref in vistas:
-            # Dos renglones distintos del programa base que apuntan al mismo
-            # nodo colapsan en la misma actividad; el grafo no gana nada con
-            # la arista repetida y el backward pass la resolvería dos veces.
-            continue
+        # Dos relaciones del mismo tipo sobre la misma predecesora son la misma
+        # desigualdad `>=` con distinto lag: basta la más exigente.
+        previa = resueltas.get((ref, dep.tipo))
+        if previa is None or dep.lag_dias > previa.lag_dias:
+            resueltas[ref, dep.tipo] = Dependencia(
+                ref=ref, tipo=dep.tipo, lag_dias=dep.lag_dias
+            )
 
-        vistas.add(ref)
-        resueltas.append(
-            Dependencia(ref=ref, tipo=dep.tipo, lag_dias=dep.lag_dias)
-        )
-
-    return tuple(resueltas)
+    return tuple(resueltas.values())
 
 
 def instanciar_programa(
@@ -584,7 +595,7 @@ def editar_programacion(
         actual.dependencias if dependencias is None else tuple(dependencias)
     )
     if dependencias is not None:
-        vistas: set[str] = set()
+        vistas: set[tuple[str, str]] = set()
         for dep in nuevas_deps:
             if dep.ref == actual.id:
                 raise ErrorDeProgramacion(
@@ -597,12 +608,13 @@ def editar_programacion(
                     f"obra: una precedencia solo existe dentro de su propio "
                     f"cronograma (§7.5)."
                 )
-            if dep.ref in vistas:
+            if (dep.ref, dep.tipo) in vistas:
                 raise ErrorDeProgramacion(
-                    f"La dependencia {dep.ref!r} viene repetida: una "
-                    f"precedencia se declara una sola vez (§7.5)."
+                    f"La dependencia {dep.ref!r} viene repetida con el mismo "
+                    f"tipo ({dep.tipo}): cada relación se declara una sola vez "
+                    f"(§7.5)."
                 )
-            vistas.add(dep.ref)
+            vistas.add((dep.ref, dep.tipo))
 
     nuevo_inicio = actual.fecha_inicio if fecha_inicio is None else fecha_inicio
     nuevo_termino = actual.fecha_termino if fecha_termino is None else fecha_termino
@@ -656,11 +668,9 @@ def nodos_cpm(
                 ),
                 dependencias=plan.dependencias if plan else actividad.dependencias,
                 avance_pct=avance,
-                # Igual que en `actividades_sql.nodos_cpm_de_obra`:
-                # `fecha_termino` solo es la fecha **real** una vez concluida
-                # la actividad; antes es la planeada y usarla como real
-                # invalidaría el cálculo del desfase (§6).
-                fecha_real_termino=actividad.fecha_termino if avance >= 100 else None,
+                # Nunca `fecha_termino`: esa es la planeada, y medir lo real
+                # contra lo planeado borraba el atraso al concluir (0214).
+                fecha_real_termino=actividad.fecha_real_termino,
                 bloqueada=actividad.bloqueada,
                 # Los tramos siguen a la duración: si se está evaluando una
                 # programación propuesta, el span que el motor debe usar es el

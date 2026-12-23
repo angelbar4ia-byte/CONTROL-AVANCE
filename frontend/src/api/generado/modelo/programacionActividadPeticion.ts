@@ -12,6 +12,7 @@ import type { ProgramacionActividadPeticionFrenteId } from "./programacionActivi
 import type { ProgramacionActividadPeticionFechaInicio } from "./programacionActividadPeticionFechaInicio";
 import type { ProgramacionActividadPeticionFechaTermino } from "./programacionActividadPeticionFechaTermino";
 import type { ProgramacionActividadPeticionInicioDias } from "./programacionActividadPeticionInicioDias";
+import type { ProgramacionActividadPeticionRefuerzos } from "./programacionActividadPeticionRefuerzos";
 
 /**
  * §11.2 `PATCH /actividades/{id}/programacion`.
@@ -30,4 +31,6 @@ export interface ProgramacionActividadPeticion {
   fecha_termino?: ProgramacionActividadPeticionFechaTermino;
   /** Ancla de arranque de esta actividad (§7.6, §6). Vacío = no se toca; para desclavarla se reescribe el programa base, que es donde el ancla se decide (§7.5). */
   inicio_dias?: ProgramacionActividadPeticionInicioDias;
+  /** Cuadrillas nuevas de esta actividad o de las que dependen de ella. La reforzada dura menos, y si con eso termina en su fecha, lo que sigue no se recorre. No es para el residente. */
+  refuerzos?: ProgramacionActividadPeticionRefuerzos;
 }

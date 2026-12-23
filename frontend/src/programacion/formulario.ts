@@ -17,6 +17,7 @@
 
 import type { DependenciaDTO, ProgramacionActividadPeticion } from '@/api/generado/modelo';
 import type { FilaGantt } from './filas';
+import { trabajoDe, type Tramo } from './tramos';
 
 export interface FormularioDependencia {
   readonly ref: string;
@@ -30,6 +31,9 @@ export interface FormularioProgramacion {
   readonly duracionDias: string;
   readonly frenteId: string;
   readonly dependencias: readonly FormularioDependencia[];
+  /** Interrupciones; vacío = continua (§7.6). */
+  readonly tramos: readonly Tramo[];
+  readonly cuadrillas?: string;
 }
 
 /** Vuelca la fila del Gantt a los campos del formulario. */
@@ -44,6 +48,8 @@ export function formularioDeFila(fila: FilaGantt): FormularioProgramacion {
       tipo: dependencia.tipo ?? 'FS',
       lagDias: String(dependencia.lag_dias ?? 0),
     })),
+    tramos: fila.tramos,
+    cuadrillas: String(fila.cuadrillas ?? 1),
   };
 }
 
@@ -95,6 +101,17 @@ function mismasDependencias(
   });
 }
 
+function mismosTramos(actuales: readonly Tramo[], nuevos: readonly Tramo[]): boolean {
+  return (
+    actuales.length === nuevos.length &&
+    actuales.every(
+      (tramo, indice) =>
+        tramo.duracionDias === nuevos[indice]?.duracionDias &&
+        tramo.offsetDias === nuevos[indice]?.offsetDias,
+    )
+  );
+}
+
 /** Solo los campos que cambiaron respecto a la actividad actual. */
 export function cambiosDeProgramacion(
   fila: FilaGantt,
@@ -121,7 +138,49 @@ export function cambiosDeProgramacion(
     cambios.dependencias = [...dependencias];
   }
 
+  if (!mismosTramos(fila.tramos, formulario.tramos)) {
+    cambios.tramos = formulario.tramos.map((t) => ({
+      duracion_dias: t.duracionDias,
+      offset_dias: t.offsetDias,
+    }));
+  }
+  // Con tramos, la duración es su suma (§7.6): lo que diga el campo no se manda para
+  // no contradecirlos.
+  if (formulario.tramos.length > 0) {
+    const trabajo = trabajoDe(0, formulario.tramos);
+    if (trabajo === fila.duracionDias) delete cambios.duracion_dias;
+    else cambios.duracion_dias = trabajo;
+  }
+
+  const cuadrillas = numeroOpcional(formulario.cuadrillas ?? '');
+  if (cuadrillas !== null && cuadrillas >= 1 && cuadrillas !== (fila.cuadrillas ?? 1)) {
+    cambios.refuerzos = [
+      { actividad_id: fila.actividadId, cuadrillas: Math.trunc(cuadrillas) },
+    ];
+  }
+
   return cambios;
+}
+
+/**
+ * Los cambios con el refuerzo de las que dependen, además del de la propia actividad.
+ */
+export function conRefuerzos(
+  cambios: ProgramacionActividadPeticion,
+  reforzadas: Readonly<Record<string, number>>,
+): ProgramacionActividadPeticion {
+  const nuevos = Object.entries(reforzadas).map(([actividad_id, cuadrillas]) => ({
+    actividad_id,
+    cuadrillas,
+  }));
+  return nuevos.length === 0
+    ? cambios
+    : { ...cambios, refuerzos: [...(cambios.refuerzos ?? []), ...nuevos] };
+}
+
+/** ¿Este cambio puede mover a las que dependen? Entonces se pregunta antes de guardar. */
+export function mueveDependientes(cambios: ProgramacionActividadPeticion): boolean {
+  return Boolean(cambios.fecha_inicio ?? cambios.fecha_termino ?? cambios.refuerzos);
 }
 
 /**

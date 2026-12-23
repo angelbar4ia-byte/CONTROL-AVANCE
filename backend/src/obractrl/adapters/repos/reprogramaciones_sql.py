@@ -6,6 +6,7 @@ RLS (§12.4). `org_id` en el INSERT sale de `current_setting('app.org_id')`.
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Any
 from uuid import UUID, uuid4
@@ -22,7 +23,8 @@ _COLUMNAS = """
     r.fecha_inicio, r.fecha_termino, r.fecha_inicio_anterior, r.fecha_termino_anterior,
     r.motivo, r.propuesta_por, r.propuesta_rol, r.propuesta_en,
     r.revisada_por, r.revisada_en, r.validada_por, r.validada_en,
-    r.aplicada_por, r.aplicada_en, r.rechazada_por, r.rechazada_en, r.motivo_rechazo
+    r.aplicada_por, r.aplicada_en, r.rechazada_por, r.rechazada_en, r.motivo_rechazo,
+    r.sucesoras
 """
 
 
@@ -167,6 +169,7 @@ class RepositorioReprogramacionesSQL:
         aplicada_por: UUID | None = None,
         rechazada_por: UUID | None = None,
         motivo_rechazo: str | None = None,
+        sucesoras: list[dict[str, Any]] | None = None,
     ) -> None:
         resultado = await self._sesion.execute(
             text(
@@ -185,7 +188,8 @@ class RepositorioReprogramacionesSQL:
                        rechazada_por  = coalesce(cast(:rechazada_por as uuid), rechazada_por),
                        rechazada_en   = case when cast(:rechazada_por as uuid) is not null
                                              then now() else rechazada_en end,
-                       motivo_rechazo = coalesce(:motivo_rechazo, motivo_rechazo)
+                       motivo_rechazo = coalesce(:motivo_rechazo, motivo_rechazo),
+                       sucesoras      = coalesce(cast(:sucesoras as jsonb), sucesoras)
                  where id = :id
                 """
             ),
@@ -197,6 +201,7 @@ class RepositorioReprogramacionesSQL:
                 "aplicada_por": str(aplicada_por) if aplicada_por else None,
                 "rechazada_por": str(rechazada_por) if rechazada_por else None,
                 "motivo_rechazo": motivo_rechazo,
+                "sucesoras": json.dumps(sucesoras) if sucesoras is not None else None,
             },
         )
         if resultado.rowcount == 0:
@@ -204,6 +209,25 @@ class RepositorioReprogramacionesSQL:
                 f"No se actualizó la reprogramación {reprogramacion_id}: ya no existe o "
                 "salió de tu alcance."
             )
+
+    async def nombres_de_actividades(self, actividad_ids: list[UUID]) -> dict[str, str]:
+        if not actividad_ids:
+            return {}
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select a.id, concat_ws(' ', con.clave,
+                                           coalesce(a.descripcion, con.descripcion)) as nombre
+                      from actividad a
+                      left join concepto con on con.id = a.concepto_id
+                     where a.id = any(cast(:ids as uuid[]))
+                    """
+                ),
+                {"ids": [str(i) for i in actividad_ids]},
+            )
+        ).mappings().all()
+        return {str(f["id"]): f["nombre"] for f in filas if f["nombre"]}
 
     async def agregar_observacion(
         self,

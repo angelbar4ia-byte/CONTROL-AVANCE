@@ -499,3 +499,57 @@ class TestJornadasPorFrente:
         assert jornadas["est"][0] > 0
         assert jornadas["est"][1] > 0
         assert jornadas["est"][2] == 0
+
+
+# --- Lo que falta por ejecutar (`hoy`) -------------------------------------
+
+
+def _pendiente(actividad: ActividadConVentana, hoy: date, **extra):
+    cemento = Componente(
+        categoria="material", cantidad=Decimal(1), clave_insumo="CEM-01"
+    )
+    return insumos_programados(
+        actividades=[actividad],
+        explosiones={"MURO": _explosion(cemento)},
+        catalogo=CATALOGO,
+        periodos=SEMANAS,
+        hoy=hoy,
+        **extra,
+    )
+
+
+def _muro(inicio: date, fin: date, ejecutada: int) -> ActividadConVentana:
+    return ActividadConVentana(
+        actividad_id="a",
+        obra_id="o",
+        concepto_clave="MURO",
+        descripcion="Muro",
+        cantidad=Decimal(100),
+        inicio=inicio,
+        fin=fin,
+        cant_ejecutada=Decimal(ejecutada),
+    )
+
+
+def test_lo_pendiente_descuenta_lo_ejecutado_y_se_reparte_de_hoy_en_adelante() -> None:
+    # Mitad hecha; de hoy en adelante le quedan 7 días en S20 y 7 en S21.
+    matriz = _pendiente(_muro(date(2026, 5, 4), S21.hasta, 50), S20.desde)
+    assert matriz.filas[0].cantidades == (Decimal(25), Decimal(25), Decimal(0))
+
+
+def test_lo_atrasado_se_necesita_ya() -> None:
+    """Terminaba antes del rango: sin esto su material no salía en ninguna semana."""
+    matriz = _pendiente(_muro(date(2026, 4, 20), date(2026, 5, 4), 60), S20.desde)
+    assert matriz.filas[0].cantidades == (Decimal(40), Decimal(0), Decimal(0))
+
+
+def test_lo_que_ya_debio_pedirse_cae_en_esta_semana() -> None:
+    """Se usa en S21 pero tarda 21 días: había que pedirlo hace dos semanas."""
+    matriz = _pendiente(_muro(S21.desde, S21.hasta, 0), S20.desde, dias_anticipacion=21)
+    assert matriz.filas[0].cantidades == (Decimal(100), Decimal(0), Decimal(0))
+
+
+def test_lo_terminado_no_pide_nada() -> None:
+    matriz = _pendiente(_muro(S20.desde, S21.hasta, 120), S20.desde)
+    assert matriz.filas == ()
+    assert matriz.sin_programar == ()

@@ -453,6 +453,18 @@ class TestDesfase:
         r = calcular_cpm(_cadena(), INICIO, fecha_corte=date(2026, 3, 5))
         assert r["A"].desfase == 0
 
+    def test_cerrada_sin_llegar_a_100_deja_de_acumular_atraso(self) -> None:
+        nodos = [
+            NodoCPM(
+                ref="A",
+                duracion_dias=5,
+                avance_pct=95,
+                fecha_real_termino=date(2026, 3, 9),
+            )
+        ]
+        r = calcular_cpm(nodos, INICIO, fecha_corte=date(2026, 6, 1))
+        assert r["A"].desfase == 2
+
     def test_concluida_se_mide_contra_su_fecha_real(self) -> None:
         nodos = [
             NodoCPM(

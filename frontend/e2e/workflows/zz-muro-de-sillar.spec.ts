@@ -128,7 +128,7 @@ test.describe('Cuantificador · muro de sillar amarillo BAP-01010', () => {
     const castillo = `KS${sufijo}`;
     // El alto propio hace única la firma del castillo (la biblioteca rechaza un segundo castillo idéntico).
     await llamarApi(request, 'control', 'POST', '/elementos-parametricos', {
-      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { alto: Number(altoPropio(7).toFixed(5)) },
+      clave: castillo, nombre: `Castillo ${castillo}`, tipo: 'castillo', parametros: { alto: altoPropio(7) },
     });
     const elementos = await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/elementos-parametricos');
     await llamarApi(request, 'control', 'POST', `/elementos-parametricos/${elementos.find((e) => e.clave === castillo)!.id}/conceptos-por-contexto`, {

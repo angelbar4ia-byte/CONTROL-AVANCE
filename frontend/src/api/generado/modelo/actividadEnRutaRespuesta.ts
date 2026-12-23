@@ -9,6 +9,7 @@ import type { ActividadEnRutaRespuestaDescripcion } from "./actividadEnRutaRespu
 import type { ActividadEnRutaRespuestaFrenteId } from "./actividadEnRutaRespuestaFrenteId";
 import type { DependenciaDTO } from "./dependenciaDTO";
 import type { TramoDTO } from "./tramoDTO";
+import type { SucesoraDeEdicionRespuesta } from "./sucesoraDeEdicionRespuesta";
 
 /**
  * Una actividad con su cálculo de CPM (§6).
@@ -31,4 +32,8 @@ export interface ActividadEnRutaRespuesta {
   bloqueada: boolean;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   avance_pct: string;
+  /** Con cuántas se calculó la duración (0218). */
+  cuadrillas?: number;
+  /** Solo al editar: qué les pasó a las que dependen de ella. */
+  sucesoras?: SucesoraDeEdicionRespuesta[];
 }

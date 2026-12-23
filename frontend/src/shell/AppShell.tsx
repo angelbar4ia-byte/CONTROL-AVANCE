@@ -46,8 +46,11 @@ import { ProveedorDeVentanaCuantificador } from '@/cuantificador/VentanaCuantifi
 interface Props {
   readonly rol: Rol;
   readonly usuario: string;
-  /** Semana activa del ancla de configuración (§3.1). */
-  readonly semana: { readonly numero: number; readonly anio: number };
+  /**
+   * Semana activa del ancla de configuración (§3.1). `null` = nadie la ha fijado;
+   * `undefined` = todavía no se sabe (cargando o sin conexión).
+   */
+  readonly semana: { readonly semana: number; readonly anio: number } | null | undefined;
   readonly enLinea: boolean;
 }
 
@@ -254,8 +257,20 @@ function BarraSuperior({
       </div>
 
       <div className="crumbs">
-        <span className="mono">{fmtSemana(semana.numero, semana.anio)}</span>
-        <span className="crumbs__sep">/</span>
+        {semana !== undefined && (
+          <>
+            {semana === null ? (
+              <span title="La fija el administrador. Sin ella no se generan estimaciones.">
+                Sin semana activa
+              </span>
+            ) : (
+              <span className="mono" title="Semana activa de obra">
+                {fmtSemana(semana.semana, semana.anio)}
+              </span>
+            )}
+            <span className="crumbs__sep">/</span>
+          </>
+        )}
         <span className="crumbs__item-mut">{ALCANCE_ROL[rol]}</span>
       </div>
 

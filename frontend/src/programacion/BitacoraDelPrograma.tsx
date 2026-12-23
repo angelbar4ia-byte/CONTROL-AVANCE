@@ -21,6 +21,7 @@ const ROTULO_CAMPO: Readonly<Record<string, string>> = {
   inicio_dias: 'Ancla de inicio (días)',
   fecha_inicio: 'Inicio',
   fecha_termino: 'Término',
+  reprogramacion_id: 'Por una reprogramación',
 };
 
 const ROTULO_TIPO: Readonly<Record<string, string>> = {
@@ -31,6 +32,7 @@ const ROTULO_TIPO: Readonly<Record<string, string>> = {
 
 /** Un valor de la bitácora en una línea legible. */
 export function valorDeBitacora(campo: string, valor: unknown): string {
+  if (campo === 'reprogramacion_id') return valor ? 'sí' : 'no';
   if (valor === null || valor === undefined || valor === '') return '—';
   if (campo === 'fecha_inicio' || campo === 'fecha_termino') return fmtFecha(String(valor));
   if (Array.isArray(valor)) return valor.length === 0 ? 'ninguna' : `${valor.length}`;

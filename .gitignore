@@ -36,6 +36,9 @@ test-results/
 *.mobileprovision
 play-service-account.json
 
+# Copias de trabajo de los agentes
+.claude/worktrees/
+
 # Sistema
 .DS_Store
 Thumbs.db
