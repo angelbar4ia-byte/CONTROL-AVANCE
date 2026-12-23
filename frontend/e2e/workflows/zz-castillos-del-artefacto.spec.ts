@@ -98,6 +98,13 @@ test.describe('Cuantificador · castillos del artefacto', () => {
     const alto = Number((await castillos()).castillos[0]!.alto_m);
     await expect(panel.getByTestId('castillos-tabla').locator(`tr[data-tipo="${ancho}"]`)).toContainText(`4${(4 * alto).toFixed(2)}`);
     await expect(panel.getByTestId('castillo-acciones')).toBeVisible();
+    // El título dice lo que pide el artefacto y cada castillo su distancia: los de las puntas «a 0.00 m» y «a 9.00 m».
+    await expect(panel.getByTestId('castillos-titulo')).toHaveText('K-2 cada 3.00 m'.replace('K-2', ancho));
+    const filas = panel.getByTestId('castillo-fila');
+    await expect(filas.first()).toContainText('a 0.00 m');
+    await expect(filas.last()).toContainText('a 9.00 m');
+    await expect(panel.getByRole('button', { name: 'Agregar castillo' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Volver al artefacto' })).toBeVisible();
 
     // Esc suelta el castillo donde estaba: arrastra un poco, lee las distancias y cancela.
     const c6 = await centro((await enX(6)).id);

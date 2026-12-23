@@ -4,6 +4,9 @@ import {
   castilloBajoElClic,
   castillosDelMuro,
   castillosEnPlanta,
+  distanciaEnElMuro,
+  enLaEsquinaContadosEnOtroMuro,
+  loQuePideElMuro,
   lugarParaAgregar,
   tablaPorTipo,
   etiquetasDeCastillos,
@@ -128,5 +131,35 @@ describe('castillos a escala en la planta', () => {
     expect(lugarParaAgregar([3, 6], 9)).toBe(1.5);
     expect(lugarParaAgregar([], 9)).toBe(4.5);
     expect(lugarParaAgregar([0, 9], 9)).toBe(4.5);
+  });
+});
+
+describe('lo que pide el muro', () => {
+  const base = { tramo_id: 't', con_artefacto: true, pide: true };
+  it('dice el tipo y la separación del artefacto', () => {
+    expect(loQuePideElMuro({ ...base, nodo_ref: 'K-2', inter_ref: 'K-2', inter_sep_m: '3.0' })).toBe('K-2 cada 3.00 m');
+    expect(loQuePideElMuro({ ...base, nodo_ref: 'K-1', inter_ref: 'K-2', inter_sep_m: '2.5' })).toBe('K-1 en extremos y K-2 cada 2.50 m');
+    expect(loQuePideElMuro({ ...base, nodo_ref: 'K-1' })).toBe('K-1 en extremos');
+  });
+  it('sin artefacto son los de la hoja y un artefacto sin castillos no los pide', () => {
+    expect(loQuePideElMuro({ ...base, con_artefacto: false, nodo_ref: 'K-1' })).toBe('Castillos de la hoja');
+    expect(loQuePideElMuro(undefined)).toBe('Castillos de la hoja');
+    expect(loQuePideElMuro({ ...base, pide: false })).toMatch(/^Sin castillos/);
+  });
+});
+
+describe('la distancia de cada castillo sobre su muro', () => {
+  const eje = { ini: [0, 0] as const, fin: [9, 0] as const, largoM: 9 };
+  const base: CastilloParaMostrar = { id: 'x', elemento_ref: 'K-1', origen: 'regla', suprimido: false, movido: false };
+  it('los de las puntas dicen 0.00 y el largo, y los de un tramo su distancia', () => {
+    expect(distanciaEnElMuro({ ...base, x: 0, y: 0 }, 't', eje)).toBe(0);
+    expect(distanciaEnElMuro({ ...base, x: 9, y: 0 }, 't', eje)).toBe(9);
+    expect(distanciaEnElMuro({ ...base, tramo_id: 't', distancia_m: '3.2' }, 't', eje)).toBe(3.2);
+  });
+  it('la esquina contada en el otro muro se dice aparte', () => {
+    const otro = { ...base, id: 'o', x: 9, y: 0, cargo_tramo_id: 'otro' };
+    const propio = { ...base, id: 'p', x: 0, y: 0, cargo_tramo_id: 't' };
+    const lejos = { ...base, id: 'l', x: 4, y: 3, cargo_tramo_id: 'otro' };
+    expect(enLaEsquinaContadosEnOtroMuro([otro, propio, lejos], 't', eje).map((c) => c.id)).toEqual(['o']);
   });
 });

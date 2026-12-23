@@ -19,13 +19,28 @@ import { useListarElementosParametricosApiV1ElementosParametricosGet } from '@/a
 import type { CastillosDeLaHojaRespuesta } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
-import { castillosDelMuro, lugarParaAgregar, origenDelCastillo, resumenDeCastillos, tablaPorTipo } from './castillosDeLaRed';
+import {
+  castillosDelMuro,
+  distanciaEnElMuro,
+  enLaEsquinaContadosEnOtroMuro,
+  loQuePideElMuro,
+  lugarParaAgregar,
+  origenDelCastillo,
+  resumenDeCastillos,
+  tablaPorTipo,
+  type EjeDeMuro,
+  type PedidoDeMuro,
+} from './castillosDeLaRed';
 
 interface Props {
   readonly planoId: string;
   readonly version: number;
   readonly trazoId: string;
   readonly largoM: number;
+  /** Lo que pide el artefacto de este muro (o la hoja, sin artefacto). */
+  readonly pedido?: PedidoDeMuro;
+  /** Las dos puntas del muro en la planta: con ellas cada castillo dice a cuántos metros está. */
+  readonly eje?: EjeDeMuro;
   readonly datos: CastillosDeLaHojaRespuesta | undefined;
   readonly castilloElegido: string | null;
   readonly onElegir: (id: string | null) => void;
@@ -35,7 +50,7 @@ interface Props {
 
 const dosDecimales = (n: number) => n.toFixed(2);
 
-export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, castilloElegido, onElegir, onCambio, onError }: Props) {
+export function CastillosDelMuro({ planoId, version, trazoId, largoM, pedido, eje, datos, castilloElegido, onElegir, onCambio, onError }: Props) {
   const mover = useMoverCastilloApiV1CastillosCastilloIdPatch<ErrorApi>();
   const quitar = useQuitarCastilloApiV1CastillosCastilloIdDelete<ErrorApi>();
   const restaurar = useRestaurarCastilloApiV1CastillosCastilloIdRestaurarPost<ErrorApi>();
@@ -46,17 +61,21 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
   const [distancia, setDistancia] = useState('');
 
   const delMuro = castillosDelMuro(datos?.castillos ?? [], trazoId);
-  const vivos = delMuro.filter((c) => !c.suprimido);
+  const distanciaDe = (c: (typeof delMuro)[number]) => distanciaEnElMuro(c, trazoId, eje);
+  // De la punta de inicio a la otra, como se leen en la planta.
+  const vivos = delMuro.filter((c) => !c.suprimido).sort((a, b) => (distanciaDe(a) ?? 0) - (distanciaDe(b) ?? 0));
   const quitados = delMuro.filter((c) => c.suprimido);
   const elegido = delMuro.find((c) => c.id === castilloElegido) ?? null;
   const tabla = tablaPorTipo(delMuro);
+  const enOtroMuro = enLaEsquinaContadosEnOtroMuro(datos?.castillos ?? [], trazoId, eje);
+  const distanciaDelElegido = elegido ? distanciaDe(elegido) : null;
   const avisos = (datos?.separaciones ?? []).filter((s) => s.tramo_ids.includes(trazoId));
   const tipos = [...new Set([...(biblioteca.data ?? []).filter((e) => e.tipo === 'castillo').map((e) => e.clave), ...delMuro.map((c) => c.elemento_ref)])].sort();
 
   // La medida del castillo elegido se escribe aquí; al elegir otro (o moverlo en la planta) se vuelve a leer.
   useEffect(() => {
-    setDistancia(elegido?.distancia_m != null ? dosDecimales(Number(elegido.distancia_m)) : '');
-  }, [elegido?.id, elegido?.distancia_m]);
+    setDistancia(distanciaDelElegido != null ? dosDecimales(distanciaDelElegido) : '');
+  }, [elegido?.id, distanciaDelElegido]);
 
   const recargar = () => void queryClient.invalidateQueries({ queryKey: getVerCastillosApiV1PlanosPlanoIdCastillosGetQueryKey(planoId) });
   const fallo = (err: unknown) => onError(err instanceof Error ? err.message : 'No se pudo cambiar el castillo.');
@@ -74,11 +93,51 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
 
   const distanciaNumero = Number(distancia);
   const distanciaValida = distancia.trim() !== '' && Number.isFinite(distanciaNumero) && distanciaNumero >= 0 && distanciaNumero <= largoM;
-  const sinCambioDeLugar = elegido?.distancia_m != null && Math.abs(Number(elegido.distancia_m) - distanciaNumero) < 0.0005;
+  const sinCambioDeLugar = distanciaDelElegido != null && Math.abs(distanciaDelElegido - distanciaNumero) < 0.005;
 
   return (
     <section role="group" aria-label="Castillos del muro" data-testid="castillos-del-muro" style={{ display: 'grid', gap: 6, minWidth: 0, maxWidth: '100%' }}>
-      <div className="text-xs text-mute">Castillos de este muro</div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <strong className="text-sm" data-testid="castillos-titulo">
+          {loQuePideElMuro(pedido)}
+        </strong>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn--sm"
+            data-testid="castillo-agregar"
+            disabled={colocar.isPending || largoM <= 0}
+            onClick={() =>
+              void hacer(
+                async () => {
+                  const r = await colocar.mutateAsync({
+                    planoId,
+                    data: {
+                      version_plano: version,
+                      tramo_id: trazoId,
+                      distancia_m: String(lugarParaAgregar(vivos.map(distanciaDe).filter((d): d is number => d !== null), largoM)),
+                    },
+                  });
+                  if (r.castillo_id) onElegir(r.castillo_id);
+                  return r;
+                },
+                'Castillo agregado.',
+              )
+            }
+          >
+            Agregar castillo
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            data-testid="castillos-volver-al-artefacto"
+            disabled={restaurarMuro.isPending}
+            onClick={() => void hacer(() => restaurarMuro.mutateAsync({ trazoId }), 'Los castillos del muro volvieron a lo que dice su artefacto.')}
+          >
+            Volver al artefacto
+          </button>
+        </div>
+      </div>
       <div className="text-xs" data-testid="castillos-del-muro-resumen">
         {resumenDeCastillos(delMuro)}
       </div>
@@ -116,13 +175,13 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
                 type="button"
                 className="btn btn--ghost btn--sm"
                 aria-pressed={castilloElegido === c.id}
-                aria-label={`Castillo ${c.elemento_ref}, ${origenDelCastillo(c)}, ${c.nodo_id ? 'en un nodo' : `a ${c.distancia_m ?? '?'} m`}${c.suprimido ? ', quitado' : ''}`}
+                aria-label={`Castillo ${c.elemento_ref}, ${origenDelCastillo(c)}, ${distanciaDe(c) != null ? `a ${dosDecimales(distanciaDe(c) as number)} m` : 'en un nodo'}${c.suprimido ? ', quitado' : ''}`}
                 onClick={() => onElegir(castilloElegido === c.id ? null : c.id)}
               >
                 <strong>{c.elemento_ref}</strong>
               </button>
               <span data-testid="castillo-origen">{c.suprimido ? 'Quitado' : origenDelCastillo(c)}</span>
-              <span className="text-mute">{c.nodo_id ? 'en un nodo' : `a ${c.distancia_m != null ? dosDecimales(Number(c.distancia_m)) : '?'} m`}</span>
+              <span className="text-mute">{distanciaDe(c) != null ? `a ${dosDecimales(distanciaDe(c) as number)} m` : 'en un nodo'}</span>
               {c.suprimido && (
                 <button type="button" className="btn btn--ghost btn--sm" data-testid="castillo-restaurar" onClick={() => void hacer(() => restaurar.mutateAsync({ castilloId: c.id }), 'Castillo devuelto a lo que dice la regla.')}>
                   Restaurar
@@ -132,9 +191,14 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
           </li>
         ))}
       </ul>
+      {enOtroMuro.length > 0 && (
+        <div className="text-xs text-mute" data-testid="castillos-en-la-esquina-del-otro-muro">
+          {enOtroMuro.length} en la esquina, {enOtroMuro.length === 1 ? 'contado' : 'contados'} en el otro muro
+        </div>
+      )}
       {elegido && !elegido.suprimido && (
         <div className="row text-xs" style={{ gap: 6, flexWrap: 'wrap', minWidth: 0 }} role="group" aria-label={`Acciones del castillo ${elegido.elemento_ref}`} data-testid="castillo-acciones">
-          {elegido.tramo_id ? (
+          {distanciaDelElegido != null ? (
             <label className="row" style={{ gap: 4 }}>
               Castillo a
               <input
@@ -154,9 +218,9 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
               m
             </label>
           ) : (
-            <span className="text-mute">En un nodo: arrástralo o agrega otro en el muro.</span>
+            <span className="text-mute">Arrástralo en la planta.</span>
           )}
-          {elegido.tramo_id && (
+          {distanciaDelElegido != null && (
             <button
               type="button"
               className="btn btn--ghost btn--sm"
@@ -194,42 +258,6 @@ export function CastillosDelMuro({ planoId, version, trazoId, largoM, datos, cas
           )}
         </div>
       )}
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className="btn btn--sm"
-          data-testid="castillo-agregar"
-          disabled={colocar.isPending || largoM <= 0}
-          onClick={() =>
-            void hacer(
-              async () => {
-                const r = await colocar.mutateAsync({
-                  planoId,
-                  data: {
-                    version_plano: version,
-                    tramo_id: trazoId,
-                    distancia_m: String(lugarParaAgregar(vivos.filter((c) => c.tramo_id).map((c) => Number(c.distancia_m)), largoM)),
-                  },
-                });
-                if (r.castillo_id) onElegir(r.castillo_id);
-                return r;
-              },
-              'Castillo agregado.',
-            )
-          }
-        >
-          Agregar castillo
-        </button>
-        <button
-          type="button"
-          className="btn btn--ghost btn--sm"
-          data-testid="castillos-volver-al-artefacto"
-          disabled={restaurarMuro.isPending}
-          onClick={() => void hacer(() => restaurarMuro.mutateAsync({ trazoId }), 'Los castillos del muro volvieron a lo que dice su artefacto.')}
-        >
-          Volver al artefacto
-        </button>
-      </div>
       {mensaje && (
         <div className="text-xs" role="status" data-testid="castillos-mensaje">
           {mensaje}

@@ -71,6 +71,8 @@ export interface CastilloParaMostrar {
   readonly y?: number | null;
   readonly cargo_tramo_id?: string | null;
   readonly tramo_id?: string | null;
+  readonly nodo_id?: string | null;
+  readonly distancia_m?: number | string | null;
   readonly ancho_m?: number | string | null;
   /** Lo que sube el castillo y se paga (lo da el servidor). */
   readonly alto_m?: number | string | null;
@@ -110,6 +112,64 @@ export function resumenDeCastillos(castillos: readonly CastilloParaMostrar[]): s
 /** Los castillos que carga un muro (el tramo al que se les resta el ancho). */
 export function castillosDelMuro<T extends CastilloParaMostrar>(castillos: readonly T[], trazoId: string): T[] {
   return castillos.filter((c) => (c.cargo_tramo_id ?? c.tramo_id) === trazoId);
+}
+
+/** Lo que pide un muro (de `pedidos` de la hoja). */
+export interface PedidoDeMuro {
+  readonly tramo_id: string;
+  readonly con_artefacto: boolean;
+  readonly pide: boolean;
+  readonly nodo_ref?: string | null;
+  readonly inter_ref?: string | null;
+  readonly inter_sep_m?: number | string | null;
+}
+
+/** El título del panel: lo que pide el artefacto del muro («K-2 cada 3.00 m», «K-1 en extremos y K-2 cada 2.50 m») o «Castillos de la hoja» si no tiene artefacto. */
+export function loQuePideElMuro(pedido: PedidoDeMuro | undefined): string {
+  if (!pedido || !pedido.con_artefacto) return 'Castillos de la hoja';
+  if (!pedido.pide) return 'Sin castillos: el artefacto no los lleva';
+  const cada = pedido.inter_ref && pedido.inter_sep_m != null ? `${pedido.inter_ref} cada ${Number(pedido.inter_sep_m).toFixed(2)} m` : null;
+  if (cada && pedido.nodo_ref && pedido.nodo_ref !== pedido.inter_ref) return `${pedido.nodo_ref} en extremos y ${cada}`;
+  if (cada) return cada;
+  return pedido.nodo_ref ? `${pedido.nodo_ref} en extremos` : 'Sin castillos: el artefacto no los lleva';
+}
+
+/** El eje de un muro en la planta: sus dos puntas (unidades de plano) y su largo en metros. */
+export interface EjeDeMuro {
+  readonly ini: readonly [number, number];
+  readonly fin: readonly [number, number];
+  readonly largoM: number;
+}
+
+/** (a lo largo en m, de lado en m) de un punto del plano respecto al eje de un muro. */
+function sobreElEje(eje: EjeDeMuro, x: number, y: number): { readonly alo: number; readonly lado: number } | null {
+  const dx = eje.fin[0] - eje.ini[0];
+  const dy = eje.fin[1] - eje.ini[1];
+  const largoPlano = Math.hypot(dx, dy);
+  if (largoPlano === 0) return null;
+  const metrosPorUnidad = eje.largoM / largoPlano;
+  const alo = (((x - eje.ini[0]) * dx + (y - eje.ini[1]) * dy) / largoPlano) * metrosPorUnidad;
+  const lado = (Math.abs((x - eje.ini[0]) * dy - (y - eje.ini[1]) * dx) / largoPlano) * metrosPorUnidad;
+  return { alo, lado };
+}
+
+/** A cuántos metros del inicio del muro está un castillo: los de las puntas dicen 0.00 y el largo, no «en un nodo». `null` si no se sabe. */
+export function distanciaEnElMuro(c: CastilloParaMostrar, trazoId: string, eje: EjeDeMuro | undefined): number | null {
+  if (c.tramo_id === trazoId && c.distancia_m != null) return Number(c.distancia_m);
+  if (!eje || c.x == null || c.y == null) return null;
+  const p = sobreElEje(eje, c.x, c.y);
+  if (!p) return null;
+  return Math.min(Math.max(p.alo, 0), eje.largoM);
+}
+
+/** Los castillos de las puntas del muro que se cuentan en otro muro (la esquina se paga una vez): se dicen aparte para que no parezca que faltan. */
+export function enLaEsquinaContadosEnOtroMuro<T extends CastilloParaMostrar>(castillos: readonly T[], trazoId: string, eje: EjeDeMuro | undefined): T[] {
+  if (!eje) return [];
+  return castillos.filter((c) => {
+    if (c.suprimido || c.x == null || c.y == null || (c.cargo_tramo_id ?? c.tramo_id) === trazoId) return false;
+    const p = sobreElEje(eje, c.x, c.y);
+    return p !== null && p.lado <= 0.3 && (Math.abs(p.alo) <= 0.2 || Math.abs(p.alo - eje.largoM) <= 0.2);
+  });
 }
 
 /** El tipo de cada castillo, legible en la planta sin abrir nada («K-2»); el elegido va entre corchetes. */

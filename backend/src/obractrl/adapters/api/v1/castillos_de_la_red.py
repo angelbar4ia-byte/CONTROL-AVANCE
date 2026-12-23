@@ -113,6 +113,15 @@ class SeparacionExcedidaRespuesta(BaseModel):
     aviso: str
 
 
+class PedidoDelMuroRespuesta(BaseModel):
+    tramo_id: UUID
+    con_artefacto: bool = Field(description="Lo pide el artefacto del muro (si no, las reglas de la hoja).")
+    pide: bool = Field(description="El muro pide castillos: un artefacto sin castillos (el tabique) no los pide.")
+    nodo_ref: str | None = Field(description="El tipo que pone donde llega (extremos, esquinas, tes, cruces); `null` = ninguno.")
+    inter_ref: str | None = Field(description="El tipo de los que va poniendo a lo largo del muro; `null` = ninguno.")
+    inter_sep_m: Decimal | None = Field(description="La separación máxima de esos castillos, en metros.")
+
+
 class CastillosDeLaHojaRespuesta(BaseModel):
     plano_id: UUID
     version_plano: int
@@ -121,6 +130,7 @@ class CastillosDeLaHojaRespuesta(BaseModel):
     castillos: list[CastilloRespuesta]
     avisos: list[str] = Field(default_factory=list)
     separaciones: list[SeparacionExcedidaRespuesta] = Field(default_factory=list, description="Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto.")
+    pedidos: list[PedidoDelMuroRespuesta] = Field(default_factory=list, description="Lo que pide cada muro de la hoja: su artefacto (o, sin él, la hoja).")
 
 
 class CambioDeCastillosRespuesta(BaseModel):
@@ -157,6 +167,7 @@ async def ver_castillos(plano_id: UUID, caso_uso: GestionarCastillosDeLaRedDep, 
         castillos=[CastilloRespuesta(**c) for c in d["castillos"]],
         avisos=d["avisos"],
         separaciones=[SeparacionExcedidaRespuesta(**x) for x in d["separaciones"]],
+        pedidos=[PedidoDelMuroRespuesta(**x) for x in d["pedidos"]],
     )
 
 

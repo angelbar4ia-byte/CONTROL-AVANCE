@@ -56,8 +56,10 @@ export function ElementoDelTrazo({ planoId, trazoId, geometria, onCambio, onErro
 
   const lados = elegido ? ladosDeCimbra(elegido.tipo as TipoParametrico) : [];
   return (
-    <div className="row" role="group" aria-label="Elemento paramétrico del trazo">
+    <div className="row" role="group" aria-label="Elemento paramétrico del trazo" style={{ minWidth: 0, maxWidth: '100%', flexWrap: 'wrap' }}>
       <select
+        className="select"
+        style={{ minWidth: 0, maxWidth: '100%' }}
         aria-label="Elemento paramétrico"
         value={actual?.elemento_id ?? ''}
         disabled={poner.isPending}
@@ -82,6 +84,8 @@ export function ElementoDelTrazo({ planoId, trazoId, geometria, onCambio, onErro
       )}
       {lados.length > 1 && elegido && (
         <select
+          className="select"
+          style={{ minWidth: 0, maxWidth: '100%' }}
           aria-label="Lados de cimbra"
           value={actual?.lados_cimbra ?? ''}
           disabled={poner.isPending}

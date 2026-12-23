@@ -161,7 +161,13 @@ class GestionarCastillosDeLaRed:
             {"tramo_ids": [UUID(t) for t in tramos_], "distancia_m": distancia, "pide_m": pide, "aviso": f"Hay {distancia:.2f} m entre dos castillos y el artefacto pide {pide:.2f}."}
             for tramos_, distancia, pide in separaciones_excedidas(dominio, hoja.planes, escala, [guardado_de(f) for f in await self._castillos.de_la_hoja(plano_id, version_plano)], vanos, anchos=hoja.anchos)
         ]
+        pedidos = [
+            {"tramo_id": UUID(t), "con_artefacto": p.con_artefacto, "pide": p.pide, "nodo_ref": p.nodo_ref, "inter_ref": p.inter_ref, "inter_sep_m": p.inter_sep_m}
+            for t, p in sorted(hoja.planes.items())
+            if t in dominio.tramos
+        ]
         return {
+            "pedidos": pedidos,
             "separaciones": separaciones,
             "plano_id": plano_id, "version_plano": version_plano, "reglas": reglas, "elemento": ({"clave": elemento["clave"], "nombre": elemento["nombre"], "ancho_m": ancho_del_elemento(elemento)} if elemento else None),
             "castillos": filas, "avisos": avisos,

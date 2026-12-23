@@ -46347,6 +46347,14 @@
             "type": "array",
             "title": "Separaciones",
             "description": "Avisos que no bloquean: donde los castillos quedan más lejos de lo que pide el artefacto."
+          },
+          "pedidos": {
+            "items": {
+              "$ref": "#/components/schemas/PedidoDelMuroRespuesta"
+            },
+            "type": "array",
+            "title": "Pedidos",
+            "description": "Lo que pide cada muro de la hoja: su artefacto (o, sin él, la hoja)."
           }
         },
         "type": "object",
@@ -83555,6 +83563,72 @@
           "a"
         ],
         "title": "PasoDeParteRespuesta"
+      },
+      "PedidoDelMuroRespuesta": {
+        "properties": {
+          "tramo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tramo Id"
+          },
+          "con_artefacto": {
+            "type": "boolean",
+            "title": "Con Artefacto",
+            "description": "Lo pide el artefacto del muro (si no, las reglas de la hoja)."
+          },
+          "pide": {
+            "type": "boolean",
+            "title": "Pide",
+            "description": "El muro pide castillos: un artefacto sin castillos (el tabique) no los pide."
+          },
+          "nodo_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Ref",
+            "description": "El tipo que pone donde llega (extremos, esquinas, tes, cruces); `null` = ninguno."
+          },
+          "inter_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inter Ref",
+            "description": "El tipo de los que va poniendo a lo largo del muro; `null` = ninguno."
+          },
+          "inter_sep_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inter Sep M",
+            "description": "La separación máxima de esos castillos, en metros."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tramo_id",
+          "con_artefacto",
+          "pide",
+          "nodo_ref",
+          "inter_ref",
+          "inter_sep_m"
+        ],
+        "title": "PedidoDelMuroRespuesta"
       },
       "PendienteBandejaRespuesta": {
         "properties": {

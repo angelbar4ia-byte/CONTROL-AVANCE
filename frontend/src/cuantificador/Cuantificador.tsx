@@ -1133,6 +1133,17 @@ export function EspacioDeTrazo({
     () => (seleccion?.tipo === 'trazo' ? tramosDeLaRed.find((t) => t.trazo_id === seleccion.id) : undefined),
     [seleccion, tramosDeLaRed],
   );
+  /** Lo que pide el artefacto del muro elegido y sus dos puntas en la planta (para el panel de sus castillos). */
+  const pedidoDelMuroElegido = useMemo(
+    () => (tramoElegidoDeLaRed ? castillosDeLaRed.data?.pedidos?.find((p) => p.tramo_id === tramoElegidoDeLaRed.trazo_id) : undefined),
+    [castillosDeLaRed.data, tramoElegidoDeLaRed],
+  );
+  const ejeDelMuroElegido = useMemo(() => {
+    if (!tramoElegidoDeLaRed) return undefined;
+    const ini = nodosDeLaRed.find((n) => n.id === tramoElegidoDeLaRed.nodo_ini_id);
+    const fin = nodosDeLaRed.find((n) => n.id === tramoElegidoDeLaRed.nodo_fin_id);
+    return ini && fin ? { ini: [ini.x, ini.y] as const, fin: [fin.x, fin.y] as const, largoM: Number(tramoElegidoDeLaRed.largo_m) } : undefined;
+  }, [nodosDeLaRed, tramoElegidoDeLaRed]);
   const castillosEnLaPlanta = useMemo(
     () => (herramienta === 'muro' || herramienta === 'seleccionar' ? castillosEnPlanta(castillosDeLaRed.data?.castillos ?? [], nodosDeLaRed, tramosDeLaRed) : []),
     [herramienta, castillosDeLaRed.data, nodosDeLaRed, tramosDeLaRed],
@@ -3227,6 +3238,8 @@ export function EspacioDeTrazo({
               version={plano.version}
               trazoId={tramoElegidoDeLaRed.trazo_id}
               largoM={Number(tramoElegidoDeLaRed.largo_m)}
+              pedido={pedidoDelMuroElegido}
+              eje={ejeDelMuroElegido}
               datos={castillosDeLaRed.data}
               castilloElegido={castilloElegido}
               onElegir={setCastilloElegido}
@@ -3416,6 +3429,8 @@ export function EspacioDeTrazo({
                 version={plano.version}
                 trazoId={tramoElegidoDeLaRed.trazo_id}
                 largoM={Number(tramoElegidoDeLaRed.largo_m)}
+              pedido={pedidoDelMuroElegido}
+              eje={ejeDelMuroElegido}
                 datos={castillosDeLaRed.data}
                 castilloElegido={castilloElegido}
                 onElegir={setCastilloElegido}
