@@ -1,4 +1,4 @@
-import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, crearArtefactoAutorizado } from '../infraestructura';
+import { altoPropio, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test, ponerClaveAlArtefacto } from '../infraestructura';
 
 /**
  * Muro de cantera rosa de 20 cm, EJ-840 (decisión del usuario 2026-11-22: sillar y cantera rosa primero como ELEMENTO; el artefacto después).
@@ -138,7 +138,8 @@ test.describe('Cuantificador · muro de cantera rosa EJ-840', () => {
       })
     ).trazo_id;
     const nombre = `Barda de cantera ${sufijo}`;
-    const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
+    // Nace por validar: lo valida la pantalla y Control de obra le pone su clave definitiva (lo que lo autoriza a trazarse).
+    const plantilla = await llamarApi<{ id: string }>(request, 'control', 'POST', '/muro-plantillas', {
       nombre, tipo: 'confinado', material: 'cantera_rosa', ubicacion: 'barda', altura_m: '2.6', elementos: [{ ref: castillo }],
     });
 
@@ -164,6 +165,7 @@ test.describe('Cuantificador · muro de cantera rosa EJ-840', () => {
     await validacion.getByLabel('Acepto las alertas por revisar').check();
     await validar.click();
     await expect(area.getByText('Plantilla validada.')).toBeVisible();
+    await ponerClaveAlArtefacto(request, plantilla.id, `E2E-CR-${sufijo}`);
 
     // --- El selector de elementos de muro ofrece EJ-840 ----------------------------------------------------------------------------
     const opciones = await area.getByLabel('Agregar un elemento a la plantilla').locator('option').allTextContents();

@@ -78,9 +78,24 @@ test.describe('Cuantificador · castillos del artefacto', () => {
     await expect(page.getByTestId('etiquetas').getByText(ancho)).toHaveCount(4);
     for (const fila of await panel.getByTestId('castillo-origen').allTextContents()) expect(fila).toBe('Del artefacto');
 
+    // Un clic sobre un castillo en la planta lo elige (modo «Castillo»): sus acciones salen en el panel.
+    await page.getByTestId('trazar-muro-castillo').click();
+    // Un rótulo que se vea (los de las orillas pueden quedar bajo las paletas flotantes): aquel cuyo centro cae sobre el propio plano.
+    const rotulo = await page.getByTestId('etiquetas').locator('text').evaluateAll((ts) => {
+      for (const t of ts) {
+        const r = t.getBoundingClientRect();
+        const arriba = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        if (arriba !== null && (arriba === t || arriba.closest('svg') === t.closest('svg'))) return { x: r.x, y: r.y, width: r.width, height: r.height };
+      }
+      return null;
+    });
+    expect(rotulo).not.toBeNull();
+    await page.mouse.click(rotulo!.x + rotulo!.width / 2, rotulo!.y + rotulo!.height / 2);
+    await expect(panel.getByTestId('castillo-acciones')).toBeVisible();
+    await page.getByTestId('trazar-muro-castillo').click(); // vuelve a «Trazar muro»
+
     // Se elige un castillo, se le cambia el tipo: queda «Tipo cambiado» y el resumen lo cuenta.
-    const primera = panel.getByTestId('castillo-fila').first();
-    await primera.getByRole('button', { name: /^Castillo / }).click();
+    const primera = panel.getByTestId('castillo-fila').filter({ has: page.getByTestId('castillo-acciones') });
     await primera.getByTestId('castillo-tipo').selectOption(angosto);
     await expect.poll(async () => (await tipos()).join()).toBe([angosto, ancho, ancho, ancho].sort().join());
     await expect(panel.getByTestId('castillos-resumen')).toHaveText('4 castillos: 3 del artefacto, 1 cambiado');
@@ -100,6 +115,8 @@ test.describe('Cuantificador · castillos del artefacto', () => {
 
     // El catálogo de artefactos (Presupuesto) atenúa el que falta autorizar, dice por qué y da el acceso para abrirlo.
     await page.getByRole('tablist', { name: 'Panel lateral' }).getByRole('tab', { name: /^Presupuesto/ }).click();
+    // Con otra herramienta que no sea «Trazar muro», el panel derecho de Presupuesto es el catálogo de artefactos.
+    await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     const listado = page.getByTestId('listado-de-artefactos');
     const fila = listado.getByRole('row').filter({ hasText: `Sin autorizar ${sufijo}` });
     await expect(fila).toHaveAttribute('data-autorizado', 'false');

@@ -260,6 +260,16 @@ export async function ponerClaveAlArtefacto(request: APIRequestContext, plantill
   await llamarApi(request, 'control', 'PUT', `/muro-plantillas/${plantillaId}`, { ...actual, clave });
 }
 
+/** Control de obra valida la versión vigente de un artefacto (la que nace al editar uno ya validado): hasta entonces se sigue trazando con la anterior. */
+export async function validarLaVersionVigente(request: APIRequestContext, nombre: string, version: number): Promise<void> {
+  type Fila = { id: string; nombre: string; vigente: boolean; version: number; validacion: string };
+  // La versión nueva puede tardar un momento en nacer (la guarda la pantalla).
+  await expect.poll(async () => (await llamarApi<Fila[]>(request, 'control', 'GET', '/muro-plantillas')).some((p) => p.nombre === nombre && p.vigente && p.version === version)).toBe(true);
+  const lista = await llamarApi<Fila[]>(request, 'control', 'GET', '/muro-plantillas');
+  const v = lista.find((p) => p.nombre === nombre && p.vigente && p.version === version)!;
+  if (v.validacion !== 'validada') await llamarApi(request, 'control', 'POST', `/muro-plantillas/${v.id}/validar`, { aceptar_alertas: true });
+}
+
 /** La obra de cada plano que armó este proceso: la hoja se entera de su nivel al crear su primera zona. */
 const obraDelPlano = new Map<string, string>();
 

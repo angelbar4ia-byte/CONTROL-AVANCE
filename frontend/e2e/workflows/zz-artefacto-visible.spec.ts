@@ -64,7 +64,7 @@ test.describe('Cuantificador · artefacto visible', () => {
     // Con plantilla: el nombre completo, aunque el panel de opciones esté plegado (el rótulo vive en el pie de la paleta).
     await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v1` });
     await expect(rotulo).toHaveAttribute('data-con-plantilla', 'si');
-    await expect(rotulo).toContainText(`Trazando con: ${completo}`);
+    await expect(rotulo).toContainText(completo);
     await page.mouse.click(c.x + c.width * 0.55, c.y + c.height * 0.6);
     await page.mouse.click(c.x + c.width * 0.9, c.y + c.height * 0.6);
     await expect.poll(async () => (await llamarApi<{ features: unknown[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`)).features.length).toBe(1);
@@ -90,7 +90,8 @@ test.describe('Cuantificador · artefacto visible', () => {
     const cp = (await parametros.boundingBox())!;
     expect(cp.x).toBeGreaterThan(cc.x + cc.width - 2); // los parámetros quedan a la derecha del centro
     const fila = centro.locator(`[data-elemento="${clave}"]`);
-    await expect(fila).toContainText('Sin concepto para este contexto');
+    // Para validarlo, Control de obra le propuso un concepto al castillo (aún pendiente de autorizar): sigue sin pagarlo.
+    await expect(fila).toContainText('aún está pendiente');
     await expect(fila).toContainText('2 pza × 2.8 m = 5.6 ml'); // 6 m de muestra: dos castillos de extremo a 2.80 m
     await expect(centro.locator('[data-fila="mamposteria"]')).toContainText('16.8 m²');
 

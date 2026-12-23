@@ -1,4 +1,4 @@
-import { cajaEstable, entrarComo, expect, llamarApi, test, crearArtefactoAutorizado } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, test, crearArtefactoAutorizado, validarLaVersionVigente } from '../infraestructura';
 
 /**
  * Desacople del plano del driver `altura_estandar`: el plano NO lo lee. La altura de un muro trazado sale del trazo, de su zona de losa,
@@ -91,9 +91,14 @@ test.describe('Cuantificador · altura del plano sin el driver', () => {
     await area.getByLabel('Altura de la plantilla (m)').fill('3.4');
     await area.getByRole('button', { name: 'Guardar cambios' }).click();
     await expect(area.getByLabel('Altura de la plantilla (m)')).toHaveValue('3.4');
+    // La versión nueva nace por validar: se traza con la v1 hasta que Control de obra la valide.
+    await validarLaVersionVigente(request, nombre, 2);
+    await page.reload(); // la lista de plantillas se relee con la versión ya validada
     await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();
-    await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v1` });
+    await page.getByRole('button', { name: '0.15 m' }).click();
+    await page.getByRole('group', { name: 'Tipo de muro' }).getByRole('button', { name: 'Con cadena' }).click();
+    await page.getByLabel('Plantilla del muro nuevo').selectOption({ label: `${nombre} · v2` });
     await expect(page.getByLabel('Altura (m)')).toHaveValue('3.4');
 
     // --- 5. Q1: lo ya trazado conserva su altura, cambie lo que cambie ---------------------------------------------------------
