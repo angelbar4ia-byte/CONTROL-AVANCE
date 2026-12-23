@@ -26035,6 +26035,343 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/niveles-de-piso-a-techo": {
+      "get": {
+        "tags": [
+          "niveles de piso a techo"
+        ],
+        "summary": "Los niveles de la obra por altura de piso a techo, en orden y numerados",
+        "operationId": "niveles_de_piso_a_techo_api_v1_obras__obra_id__niveles_de_piso_a_techo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelesDePisoATechoDeLaObra"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "niveles de piso a techo"
+        ],
+        "summary": "Dar de alta un nivel en una planta de la obra (solo Control de obra)",
+        "operationId": "dar_de_alta_nivel_api_v1_obras__obra_id__niveles_de_piso_a_techo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NivelNuevoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelDePisoATecho"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Falta la altura de piso a techo, o la hoja, el arranque o la partida no valen."
+          }
+        }
+      }
+    },
+    "/api/v1/niveles-de-piso-a-techo/{nivel_id}": {
+      "put": {
+        "tags": [
+          "niveles de piso a techo"
+        ],
+        "summary": "Cambiar un nivel: su altura, su piso, su arranque, su hoja o su partida (solo Control de obra)",
+        "description": "Si cambia la altura, no cambia nada medido en silencio: la respuesta trae en `muros_con_la_altura_de_antes` los muros que siguen con la de antes.",
+        "operationId": "cambiar_nivel_api_v1_niveles_de_piso_a_techo__nivel_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NivelCambioPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NivelDePisoATecho"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "niveles de piso a techo"
+        ],
+        "summary": "Quitar un nivel; avisa si otro arranca sobre su losa o si tiene muros (solo Control de obra)",
+        "operationId": "quitar_nivel_api_v1_niveles_de_piso_a_techo__nivel_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          },
+          {
+            "name": "confirmar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Confirmar"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "Otro nivel arranca sobre su losa o tiene muros: confirma para quitarlo igual."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/niveles-de-piso-a-techo/{nivel_id}/muros": {
+      "get": {
+        "tags": [
+          "niveles de piso a techo"
+        ],
+        "summary": "Vista previa: los muros del nivel que siguen con una altura distinta a la del nivel, con sus m² antes y después",
+        "operationId": "muros_del_nivel_api_v1_niveles_de_piso_a_techo__nivel_id__muros_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MurosDelNivel"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/niveles-de-piso-a-techo/{nivel_id}/muros/actualizar": {
+      "post": {
+        "tags": [
+          "niveles de piso a techo"
+        ],
+        "summary": "Actualizar los muros del nivel a la altura que hoy tiene (no toca los que traen su alto a mano)",
+        "operationId": "actualizar_muros_del_nivel_api_v1_niveles_de_piso_a_techo__nivel_id__muros_actualizar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nivel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Nivel Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MurosActualizados"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Solo Control de obra edita los niveles."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/red-de-muros": {
       "get": {
         "tags": [
@@ -39490,6 +39827,30 @@
           "clave"
         ],
         "title": "ArmexPeticion"
+      },
+      "ArranqueDelNivel": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "etiqueta"
+        ],
+        "title": "ArranqueDelNivel"
       },
       "ArranqueRespuesta": {
         "properties": {
@@ -52987,6 +53348,25 @@
             ],
             "title": "Etapa Id",
             "description": "La etapa en que se mide el muro; `null` la deja como estaba."
+          },
+          "nivel_piso_techo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Piso Techo Id",
+            "description": "El nivel (altura de piso a techo, 0214) del muro; `null` lo deja como estaba. Debe ser de la planta de la hoja."
+          },
+          "quitar_nivel_piso_techo": {
+            "type": "boolean",
+            "title": "Quitar Nivel Piso Techo",
+            "description": "Quita el nivel de piso a techo que se eligió al trazar el muro.",
+            "default": false
           }
         },
         "type": "object",
@@ -52994,6 +53374,48 @@
       },
       "ContextoDelMuroRespuesta": {
         "properties": {
+          "altura_del_nivel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "aplicada",
+                  "a_mano",
+                  "losa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Del Nivel",
+            "description": "Al pasar el muro a otro nivel: `aplicada` (se midió con la altura del nivel), `a_mano` (trae su alto: no se tocó) o `losa` (lo cubre una losa dibujada)."
+          },
+          "aviso_de_altura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso De Altura",
+            "description": "Lo anterior dicho en palabras de obra, para mostrarlo en el panel del muro."
+          },
+          "nivel_piso_techo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Piso Techo Id",
+            "description": "El nivel de piso a techo elegido para el muro (0214)."
+          },
           "nivel_id": {
             "anyOf": [
               {
@@ -69502,6 +69924,38 @@
         ],
         "title": "HojaCandidata"
       },
+      "HojaDeLaObra": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "nivel_de_obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel De Obra Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "nivel_de_obra_id"
+        ],
+        "title": "HojaDeLaObra"
+      },
       "HojaDelVanoPeticion": {
         "properties": {
           "bisagra": {
@@ -77721,6 +78175,50 @@
         ],
         "title": "MuroColocadoRespuesta"
       },
+      "MuroConOtraAltura": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "altura_antes_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Altura Antes M"
+          },
+          "altura_despues_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Altura Despues M"
+          },
+          "largo_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Largo M"
+          },
+          "m2_por_cara_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "M2 Por Cara Antes"
+          },
+          "m2_por_cara_despues": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "M2 Por Cara Despues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "altura_antes_m",
+          "altura_despues_m",
+          "largo_m",
+          "m2_por_cara_antes",
+          "m2_por_cara_despues"
+        ],
+        "title": "MuroConOtraAltura"
+      },
       "MuroDeConcretoCalculado": {
         "properties": {
           "clave": {
@@ -78334,6 +78832,193 @@
         ],
         "title": "MuroSinCaraExterior"
       },
+      "MurosActualizados": {
+        "properties": {
+          "nivel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nivel Id"
+          },
+          "actualizados": {
+            "type": "integer",
+            "title": "Actualizados"
+          },
+          "con_alto_a_mano": {
+            "type": "integer",
+            "title": "Con Alto A Mano"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel_id",
+          "actualizados",
+          "con_alto_a_mano"
+        ],
+        "title": "MurosActualizados"
+      },
+      "MurosDelNivel": {
+        "properties": {
+          "nivel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nivel Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura M"
+          },
+          "con_cambio": {
+            "items": {
+              "$ref": "#/components/schemas/MuroConOtraAltura"
+            },
+            "type": "array",
+            "title": "Con Cambio",
+            "description": "Muros que siguen con una altura distinta a la del nivel: lo que la acción actualiza."
+          },
+          "con_alto_a_mano": {
+            "type": "integer",
+            "title": "Con Alto A Mano",
+            "description": "Muros que traen su alto a mano: no se tocan."
+          },
+          "sin_cambio": {
+            "type": "integer",
+            "title": "Sin Cambio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nivel_id",
+          "numero",
+          "etiqueta",
+          "altura_m",
+          "con_cambio",
+          "con_alto_a_mano",
+          "sin_cambio"
+        ],
+        "title": "MurosDelNivel"
+      },
+      "NivelCambioPeticion": {
+        "properties": {
+          "plano_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "altura_libre_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Libre M"
+          },
+          "espesor_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor M"
+          },
+          "cota_piso_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": -30.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Piso M"
+          },
+          "arranca_en_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranca En Id"
+          },
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id"
+          }
+        },
+        "type": "object",
+        "title": "NivelCambioPeticion",
+        "description": "Solo cambia lo que viene; `null` en un campo opcional lo quita (vuelve a derivarse o a quedar sin dato)."
+      },
       "NivelDeLaEtapaPeticion": {
         "properties": {
           "nivel_id": {
@@ -78560,6 +79245,267 @@
         "type": "object",
         "title": "NivelDeObraPeticion"
       },
+      "NivelDePisoATecho": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "`null` en una planta sin niveles dados de alta: cuenta como un nivel y se comporta como hasta hoy."
+          },
+          "planta_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Planta Id"
+          },
+          "planta_clave": {
+            "type": "string",
+            "title": "Planta Clave"
+          },
+          "planta_tipo": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Planta Tipo"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero",
+            "description": "Cimentación = 0; los demás de 1 en adelante por orden de planta, altura y nombre. No se guarda: al agregar un nivel, los demás se recorren."
+          },
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta",
+            "description": "«0 CIM +0.00», «1 PB +3.00», «5 AZ»."
+          },
+          "altura_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura M",
+            "description": "Altura de piso a techo: la que toman sus muros."
+          },
+          "espesor_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor M"
+          },
+          "piso_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Piso M",
+            "description": "Su ajuste propio, o el piso + la altura + el espesor del nivel donde arranca, o la cota de la planta, o 0."
+          },
+          "techo_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Techo M"
+          },
+          "arranca_en": {
+            "items": {
+              "$ref": "#/components/schemas/ArranqueDelNivel"
+            },
+            "type": "array",
+            "title": "Arranca En"
+          },
+          "arranque_elegido": {
+            "type": "boolean",
+            "title": "Arranque Elegido",
+            "description": "`true` si se eligió; `false` si se infirió (el único nivel de la planta de abajo; en la azotea, todos los de la planta de abajo)."
+          },
+          "arranque_pendiente": {
+            "type": "boolean",
+            "title": "Arranque Pendiente",
+            "description": "Hay varios niveles abajo y no se dijo sobre cuál arranca: no se adivina."
+          },
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id",
+            "description": "La rama del árbol (partida) donde se paga la losa del nivel y el acero de los castillos que arrancan sobre ella."
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida",
+            "description": "El camino de la rama en el árbol."
+          },
+          "partida_sugerida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Sugerida Id",
+            "description": "La rama que parece ser la losa del nivel por su nombre y su altura; solo se sugiere."
+          },
+          "plano_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id"
+          },
+          "hoja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja"
+          },
+          "uso_de_losa": {
+            "type": "string",
+            "title": "Uso De Losa"
+          },
+          "de_alta": {
+            "type": "boolean",
+            "title": "De Alta"
+          },
+          "ajusta_piso": {
+            "type": "boolean",
+            "title": "Ajusta Piso"
+          },
+          "ajusta_altura": {
+            "type": "boolean",
+            "title": "Ajusta Altura"
+          },
+          "n_muros": {
+            "type": "integer",
+            "title": "N Muros"
+          },
+          "n_poligonos": {
+            "type": "integer",
+            "title": "N Poligonos",
+            "description": "Cuántos polígonos de losa tiene dibujados."
+          },
+          "faltas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Faltas",
+            "description": "Lo que falta y no tiene un campo propio en la pantalla (por ejemplo, la planta de abajo sin dar de alta), en palabras de obra."
+          },
+          "falta_partida": {
+            "type": "boolean",
+            "title": "Falta Partida",
+            "description": "El nivel necesita la partida de su losa y no la tiene (una azotea sin altura no tiene techo: no la necesita)."
+          },
+          "falta_altura": {
+            "type": "boolean",
+            "title": "Falta Altura",
+            "description": "Una planta sin la altura de piso a techo de su nivel."
+          },
+          "muros_con_la_altura_de_antes": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muros Con La Altura De Antes",
+            "description": "Solo al cambiar la altura: los muros del nivel que siguen con la de antes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "planta_id",
+          "planta_clave",
+          "planta_tipo",
+          "nombre",
+          "numero",
+          "etiqueta",
+          "altura_m",
+          "espesor_m",
+          "piso_m",
+          "techo_m",
+          "arranca_en",
+          "arranque_elegido",
+          "arranque_pendiente",
+          "nodo_id",
+          "partida",
+          "partida_sugerida_id",
+          "plano_id",
+          "hoja",
+          "uso_de_losa",
+          "de_alta",
+          "ajusta_piso",
+          "ajusta_altura",
+          "n_muros",
+          "n_poligonos",
+          "faltas",
+          "falta_partida",
+          "falta_altura"
+        ],
+        "title": "NivelDePisoATecho"
+      },
       "NivelDelAlcance": {
         "properties": {
           "id": {
@@ -78675,6 +79621,12 @@
               }
             ],
             "title": "Nivel De Obra Id"
+          },
+          "muros_sin_nivel": {
+            "type": "integer",
+            "title": "Muros Sin Nivel",
+            "description": "Cuántos muros de la hoja tenían un nivel de piso a techo elegido y lo sueltan al cambiar la hoja de planta: vuelven a medirse con su losa dibujada o con las cotas de la planta nueva.",
+            "default": 0
           }
         },
         "type": "object",
@@ -78794,6 +79746,159 @@
         ],
         "title": "NivelExteriorPeticion"
       },
+      "NivelNuevoPeticion": {
+        "properties": {
+          "planta_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planta Id",
+            "description": "La planta (nivel de obra) de la obra. Si la obra aún no la usa, manda `nivel_catalogo_id` en su lugar."
+          },
+          "nivel_catalogo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Catalogo Id",
+            "description": "Una planta del catálogo que la obra aún no usa: se da de alta junto con el nivel, en la misma transacción. Si la obra ya la usa, se toma esa."
+          },
+          "tipo_de_planta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cimentacion",
+                  "planta",
+                  "azotea"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo De Planta",
+            "description": "Solo con `nivel_catalogo_id`. Sin él: el número 0 es cimentación, la que se llama azotea en el catálogo es azotea y las demás son planta."
+          },
+          "plano_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id",
+            "description": "La hoja del nivel; si no tiene planta, queda en la de este nivel."
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "altura_libre_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Libre M",
+            "description": "Altura de piso a techo. Obligatoria, salvo en la cimentación y la azotea o si la planta ya trae la suya."
+          },
+          "espesor_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espesor M"
+          },
+          "cota_piso_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": -30.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cota Piso M",
+            "description": "Ajuste propio del piso; sin él, el piso se deriva de dónde arranca el nivel."
+          },
+          "arranca_en_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranca En Id",
+            "description": "El nivel sobre cuya losa arranca; sin él se infiere."
+          },
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id",
+            "description": "La rama del árbol donde se paga su losa y el acero de los castillos que arrancan sobre ella."
+          }
+        },
+        "type": "object",
+        "title": "NivelNuevoPeticion"
+      },
       "NivelPeticion": {
         "properties": {
           "clave": {
@@ -78902,6 +80007,60 @@
           "numero_de_azotea_sugerido"
         ],
         "title": "NivelesDeLaObra"
+      },
+      "NivelesDePisoATechoDeLaObra": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "niveles": {
+            "items": {
+              "$ref": "#/components/schemas/NivelDePisoATecho"
+            },
+            "type": "array",
+            "title": "Niveles"
+          },
+          "plantas": {
+            "items": {
+              "$ref": "#/components/schemas/PlantaDeLaObra"
+            },
+            "type": "array",
+            "title": "Plantas"
+          },
+          "catalogo": {
+            "items": {
+              "$ref": "#/components/schemas/PlantaDelCatalogo"
+            },
+            "type": "array",
+            "title": "Catalogo"
+          },
+          "hojas": {
+            "items": {
+              "$ref": "#/components/schemas/HojaDeLaObra"
+            },
+            "type": "array",
+            "title": "Hojas"
+          },
+          "partidas": {
+            "items": {
+              "$ref": "#/components/schemas/PartidaElegible"
+            },
+            "type": "array",
+            "title": "Partidas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "niveles",
+          "plantas",
+          "catalogo",
+          "hojas",
+          "partidas"
+        ],
+        "title": "NivelesDePisoATechoDeLaObra"
       },
       "NoHeredarPeticion": {
         "properties": {
@@ -83170,6 +84329,30 @@
         ],
         "title": "PartidaDelRastro"
       },
+      "PartidaElegible": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "ruta": {
+            "type": "string",
+            "title": "Ruta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "ruta"
+        ],
+        "title": "PartidaElegible"
+      },
       "PartidaExistenteRespuesta": {
         "properties": {
           "actual": {
@@ -84241,6 +85424,129 @@
           "version"
         ],
         "title": "PlanoRespuesta"
+      },
+      "PlantaDeLaObra": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "clave_corta": {
+            "type": "string",
+            "title": "Clave Corta",
+            "description": "Cómo se dice la planta en corto: la clave si ya es corta (CIM, PB); si es un código del catálogo (NIV-00002), se abrevia por su descripción."
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo"
+          },
+          "numero_de_nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero De Nivel"
+          },
+          "altura_libre_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Libre M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "clave_corta",
+          "descripcion",
+          "tipo",
+          "numero_de_nivel",
+          "altura_libre_m"
+        ],
+        "title": "PlantaDeLaObra"
+      },
+      "PlantaDelCatalogo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "clave_corta": {
+            "type": "string",
+            "title": "Clave Corta"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "numero_de_nivel": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numero De Nivel"
+          },
+          "tipo_sugerido": {
+            "type": "string",
+            "enum": [
+              "cimentacion",
+              "planta",
+              "azotea"
+            ],
+            "title": "Tipo Sugerido",
+            "description": "El tipo con que se da de alta sin decirlo: por su nombre (CIMENT… cimentación, AZOTEA azotea) o el número 0."
+          },
+          "parece_planta": {
+            "type": "boolean",
+            "title": "Parece Planta",
+            "description": "Falso para capítulos del presupuesto que no son una planta (ACABADOS, CANCELERÍA…): «+ Nivel» los ofrece al final, en «Otros capítulos»."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "clave",
+          "clave_corta",
+          "descripcion",
+          "numero_de_nivel",
+          "tipo_sugerido",
+          "parece_planta"
+        ],
+        "title": "PlantaDelCatalogo"
       },
       "PlantasPeticion": {
         "properties": {
@@ -96546,6 +97852,19 @@
               }
             ],
             "title": "Muro Etapa Id"
+          },
+          "nivel_piso_techo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Piso Techo Id",
+            "description": "El nivel (altura de piso a techo, 0214) en que se traza el tramo: su altura es la del tramo si no hay losa dibujada encima."
           }
         },
         "type": "object",
@@ -97208,6 +98527,19 @@
             ],
             "title": "Muro Etapa Id",
             "description": "La etapa en que se mide el muro (explícita, 0154). Solo de una línea."
+          },
+          "nivel_piso_techo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Piso Techo Id",
+            "description": "El nivel (altura de piso a techo, 0214) en que se traza el muro: de la misma planta que la hoja. Si no cae bajo una losa dibujada y no trae su alto, el muro nace con la altura de ese nivel. Solo de una línea."
           },
           "revestimiento_muro_id": {
             "anyOf": [
@@ -102616,9 +103948,17 @@
             "title": "Id"
           },
           "plano_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Plano Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plano Id",
+            "description": "La hoja donde se dibuja la zona; `null` si el nivel aún no tiene plano (D-662)."
           },
           "nivel_de_obra_id": {
             "type": "string",
@@ -102791,7 +104131,6 @@
         "type": "object",
         "required": [
           "id",
-          "plano_id",
           "nivel_de_obra_id",
           "nombre",
           "nivel",

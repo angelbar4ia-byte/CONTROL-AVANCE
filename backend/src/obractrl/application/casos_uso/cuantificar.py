@@ -259,6 +259,8 @@ class ComandoRegistrarTrazo:
     muro_nivel_id: UUID | None = None
     muro_etapa_id: UUID | None = None
     """El nivel y la etapa EXPLÍCITOS en que se mide el muro (0154); sin ellos se infieren del primer enlace y se avisa."""
+    nivel_piso_techo_id: UUID | None = None
+    """El nivel (altura de piso a techo, 0214) en que se traza el muro: da su altura cuando no hay losa dibujada encima ni alto a mano."""
     revestimiento_muro_id: UUID | None = None
     revestimiento_cara: str | None = None
     """Un revestimiento (D-645) nace ligado a su muro y a su cara en la MISMA transacción del trazo y sus enlaces (antes: POST y luego PUT)."""
@@ -809,6 +811,9 @@ class RegistrarTrazoConEnlaces:
             if cmd.muro_plantilla_id is not None:
                 # La altura base del artefacto cuenta desde que el muro nace (cadena: trazo > zona > artefacto > herramienta).
                 await self._trazos.fijar_plantilla_del_trazo(trazo_id, cmd.muro_plantilla_id)
+            if cmd.nivel_piso_techo_id is not None:
+                # El nivel elegido va ANTES de medir: su altura es la base con que nace la conversión (alto a mano > losa dibujada > nivel elegido > planta > artefacto > herramienta).
+                await self._trazos.fijar_nivel_piso_techo(trazo_id, cmd.nivel_piso_techo_id)
             if (cmd.muro_nivel_id is not None or cmd.muro_etapa_id is not None) and self._mamposteria is not None:
                 await self._mamposteria.fijar_contexto(trazo_id, nivel_id=cmd.muro_nivel_id, etapa_id=cmd.muro_etapa_id)
             if cmd.revestimiento_muro_id is not None:

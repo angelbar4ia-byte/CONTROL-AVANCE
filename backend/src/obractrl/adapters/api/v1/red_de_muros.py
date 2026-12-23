@@ -82,6 +82,7 @@ class TramoPeticion(BaseModel):
     muro_plantilla_id: UUID | None = Field(default=None, description="La plantilla de muro (el artefacto) activa: su altura base cuenta desde que el tramo nace.")
     muro_nivel_id: UUID | None = None
     muro_etapa_id: UUID | None = None
+    nivel_piso_techo_id: UUID | None = Field(default=None, description="El nivel (altura de piso a techo, 0214) en que se traza el tramo: su altura es la del tramo si no hay losa dibujada encima.")
 
 
 class TramoRegistradoRespuesta(TrazoRespuesta):
@@ -203,6 +204,7 @@ async def trazar_tramo(
             muro_plantilla_id=peticion.muro_plantilla_id,
             muro_nivel_id=peticion.muro_nivel_id,
             muro_etapa_id=peticion.muro_etapa_id,
+            nivel_piso_techo_id=peticion.nivel_piso_techo_id,
             tramo=(peticion.desde.a_dominio(), peticion.hasta.a_dominio()),
             enlaces=tuple(
                 IntencionEnlace(

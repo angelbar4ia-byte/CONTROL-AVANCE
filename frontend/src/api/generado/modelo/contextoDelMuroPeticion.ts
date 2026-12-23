@@ -7,10 +7,15 @@
  */
 import type { ContextoDelMuroPeticionNivelId } from "./contextoDelMuroPeticionNivelId";
 import type { ContextoDelMuroPeticionEtapaId } from "./contextoDelMuroPeticionEtapaId";
+import type { ContextoDelMuroPeticionNivelPisoTechoId } from "./contextoDelMuroPeticionNivelPisoTechoId";
 
 export interface ContextoDelMuroPeticion {
   /** El nivel en que se mide el muro; `null` lo deja como estaba. */
   nivel_id?: ContextoDelMuroPeticionNivelId;
   /** La etapa en que se mide el muro; `null` la deja como estaba. */
   etapa_id?: ContextoDelMuroPeticionEtapaId;
+  /** El nivel (altura de piso a techo, 0214) del muro; `null` lo deja como estaba. Debe ser de la planta de la hoja. */
+  nivel_piso_techo_id?: ContextoDelMuroPeticionNivelPisoTechoId;
+  /** Quita el nivel de piso a techo que se eligió al trazar el muro. */
+  quitar_nivel_piso_techo?: boolean;
 }

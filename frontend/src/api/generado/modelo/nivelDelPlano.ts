@@ -10,4 +10,6 @@ import type { NivelDelPlanoNivelDeObraId } from "./nivelDelPlanoNivelDeObraId";
 export interface NivelDelPlano {
   plano_id: string;
   nivel_de_obra_id: NivelDelPlanoNivelDeObraId;
+  /** Cuántos muros de la hoja tenían un nivel de piso a techo elegido y lo sueltan al cambiar la hoja de planta: vuelven a medirse con su losa dibujada o con las cotas de la planta nueva. */
+  muros_sin_nivel?: number;
 }

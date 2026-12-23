@@ -2884,6 +2884,8 @@ a { color: inherit; text-decoration: none; }
 .trazos-plano__cantidad { font-size: var(--fs-xs); white-space: nowrap; }
 .estacion__panel-pestana { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: auto; }
 .estacion__subencabezado { display: flex; align-items: center; padding: 6px 10px 0; flex: none; }
+.planos-pestana { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.planos-pestana > * { flex: 0 0 auto; }
 .planos { display: flex; flex-direction: column; min-height: 0; }
 .planos__lista, .planos__lista ul { list-style: none; margin: 0; padding: 0; }
 .planos__lista { padding: 0 6px 10px; display: grid; gap: 6px; }
@@ -3255,6 +3257,49 @@ a { color: inherit; text-decoration: none; }
 .niveles__numero { font-size: var(--fs-xs); font-weight: 400; color: var(--c-text-mute); }
 .niveles__engrane { width: 22px; height: 22px; }
 .niveles__alta { height: 24px; min-height: 0; padding-top: 0; padding-bottom: 0; width: auto; font-size: var(--fs-sm); }
+.niveles__mas { height: 24px; min-height: 0; padding: 0 8px; font-size: var(--fs-sm); }
+/* La línea del nivel activo (D-662): una sola línea bajo las pestañas; en teléfono es un resumen que abre los campos. Lo que falta se marca en el campo. */
+.nivel-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 12px; border-bottom: 1px solid var(--c-line); background: var(--c-surface); min-width: 0; }
+.nivel-linea__resumen { display: none; align-items: center; gap: 6px; background: transparent; border: 0; padding: 4px 0; cursor: pointer; color: var(--c-text); font-size: var(--fs-sm); min-width: 0; }
+.nivel-linea__campos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; flex: 1 1 auto; }
+.nivel-linea__campo { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.nivel-linea__rotulo { color: var(--c-text-mute); font-size: var(--fs-xs); white-space: nowrap; }
+.nivel-linea__etiqueta { font-size: var(--fs-sm); }
+.nivel-linea__select { height: 26px; min-height: 0; padding-top: 0; padding-bottom: 0; width: auto; max-width: 190px; min-width: 0; font-size: var(--fs-sm); }
+.nivel-linea__num { width: 64px; height: 26px; min-height: 0; padding-top: 0; padding-bottom: 0; text-align: right; }
+.nivel-linea .is-falta { border-color: var(--c-warn, #b54708); box-shadow: inset 0 0 0 1px var(--c-warn, #b54708); }
+.nivel-linea__sugerida, .nivel-linea__accion { height: 26px; min-height: 0; padding: 0 8px; font-size: var(--fs-sm); }
+.nivel-linea__punto { width: 8px; height: 8px; border-radius: 50%; background: var(--c-warn, #b54708); display: inline-block; }
+.nivel-linea__flecha { color: var(--c-text-mute); }
+.nivel-linea__nota { flex-basis: 100%; color: var(--c-text-mute); overflow-wrap: anywhere; }
+.nivel-linea__menu { position: relative; }
+.nivel-linea__lista { position: absolute; right: 0; top: 28px; z-index: 20; display: grid; min-width: 200px; padding: 4px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+.nivel-linea__item { text-align: left; background: transparent; border: 0; padding: 6px 8px; border-radius: var(--r-sm, 4px); cursor: pointer; font-size: var(--fs-sm); color: var(--c-text); }
+.nivel-linea__item:hover, .nivel-linea__item:focus-visible { background: var(--c-accent-soft); }
+.nivel-linea .nivel-datos__aviso { flex-basis: 100%; }
+/* En Planos: una línea por nivel que se abre con los mismos campos (también en pantalla ancha). */
+.nivel-linea--compacta { border: 1px solid var(--c-line); border-radius: var(--r-md); margin-top: 4px; padding: 2px 8px; }
+.nivel-linea--compacta .nivel-linea__resumen { display: flex; flex: 1 1 100%; justify-content: flex-start; }
+.nivel-linea--compacta .nivel-linea__flecha { margin-left: auto; }
+.nivel-linea--compacta .nivel-linea__resumen { text-align: left; align-items: flex-start; }
+.nivel-linea__textos { display: grid; gap: 1px; justify-items: start; text-align: left; min-width: 0; flex: 1 1 auto; }
+.nivel-linea__titulo { display: block; text-align: left; overflow-wrap: anywhere; }
+.nivel-linea__partida { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.nivel-linea--compacta .nivel-linea__campos { display: none; flex-basis: 100%; padding-bottom: 6px; }
+.nivel-linea--compacta.is-abierto .nivel-linea__campos { display: flex; }
+@media (max-width: 640px) {
+  .nivel-linea:not(.nivel-linea--compacta) .nivel-linea__resumen { display: flex; flex: 1 1 100%; }
+  .nivel-linea:not(.nivel-linea--compacta) .nivel-linea__flecha { margin-left: auto; }
+  .nivel-linea:not(.nivel-linea--compacta) .nivel-linea__campos { display: none; flex-basis: 100%; }
+  .nivel-linea:not(.nivel-linea--compacta).is-abierto .nivel-linea__campos { display: flex; }
+  .nivel-linea__select { max-width: 150px; }
+}
+.nivel-datos__aviso { padding: 6px 8px; border: 1px solid var(--c-accent); border-radius: var(--r-md); background: var(--c-accent-soft); }
+.planos__niveles { display: grid; gap: 4px; padding: 8px 6px; border-top: 1px solid var(--c-line); }
+@media (max-width: 640px) {
+  .nivel-datos__campos { gap: 8px; }
+  .nivel-datos__campo .select { max-width: 150px; }
+}
 /* Nivel de cada hoja en la pestaña Planos */
 .planos__nivel { display: flex; align-items: center; gap: 6px; padding: 2px 6px 6px; }
 .planos__nivel .select { height: 24px; min-height: 0; padding-top: 0; padding-bottom: 0; flex: 1; min-width: 0; }

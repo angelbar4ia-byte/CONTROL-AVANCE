@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-__all__ = ["Contexto", "Partida", "partida_en_capa"]
+__all__ = ["Contexto", "Partida", "partida_en_capa", "partida_en_rama"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +37,8 @@ class Partida:
     orden: int = 0
     espacio_id: UUID | None = None
     """El espacio de la rama del árbol donde está la partida (heredado); `None` = partida general (sin espacio)."""
+    ruta: tuple[UUID, ...] = ()
+    """Los nodos del camino de la partida, de ella hasta la raíz (0214): sirve para saber si está dentro de una rama, como la losa donde arranca un nivel."""
 
 
 def partida_en_capa(partidas: Sequence[Partida], concepto_id: UUID, ctx: Contexto) -> Partida | None:
@@ -56,3 +58,10 @@ def partida_en_capa(partidas: Sequence[Partida], concepto_id: UUID, ctx: Context
         key=lambda p: (0 if ctx.espacio_id is not None and p.espacio_id == ctx.espacio_id else 1, p.orden, p.nombre),
         default=None,
     )
+
+
+def partida_en_rama(partidas: Sequence[Partida], concepto_id: UUID, rama_id: UUID, espacio_id: UUID | None = None) -> Partida | None:
+    """La partida del concepto que está DENTRO de una rama del árbol (la losa donde arranca el nivel de un castillo): no mira el nivel ni la etapa que le dan sus ancestros, porque
+    la rama de una losa cuelga del nivel de abajo. Con espacio, gana la de ese espacio y, si no hay, la general; con varias, la de menor orden."""
+    candidatas = [p for p in partidas if p.concepto_id == concepto_id and rama_id in p.ruta and (p.espacio_id is None or p.espacio_id == espacio_id)]
+    return min(candidatas, key=lambda p: (0 if espacio_id is not None and p.espacio_id == espacio_id else 1, p.orden, p.nombre), default=None)

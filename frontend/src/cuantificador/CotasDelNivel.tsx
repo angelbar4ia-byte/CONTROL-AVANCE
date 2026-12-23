@@ -22,6 +22,7 @@ import {
   type BorradorDeNivel,
   type FilaDeNivel,
 } from './niveles';
+import { tituloDeCotas } from './nivelesDePisoATecho';
 import type { TipoDeNivel } from './paletas';
 
 interface Props {
@@ -65,7 +66,7 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
       }
       await guardarNivel.mutateAsync({ obraId, nivelId: fila.nivelId, data: p.datos });
       refrescarNiveles();
-      onGuardado(`Nivel ${fila.clave} guardado.`);
+      onGuardado(`Planta ${fila.clave} guardada.`);
       onCerrar();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar el nivel.');
@@ -91,23 +92,23 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
   );
 
   return (
-    <Sheet titulo={`Cotas del nivel ${fila.clave}`} subtitulo={fila.descripcion} onCerrar={onCerrar}>
+    <Sheet titulo={tituloDeCotas(fila.clave, fila.descripcion)} subtitulo={fila.descripcion} onCerrar={onCerrar}>
       <form onSubmit={(e) => void alEnviar(e)} data-testid="cotas-del-nivel">
         <div className="sheet__body col gap-12">
           {error && <ErrorBanner mensaje={error} />}
-          {!puedeEditar && <p className="text-mute text-sm">Solo Control de obra cambia las cotas del nivel.</p>}
+          {!puedeEditar && <p className="text-mute text-sm">Solo Control de obra cambia las cotas de la planta.</p>}
           <p className="text-mute text-xs">
-            Las cotas son del nivel, no de la hoja: un nivel tiene varias hojas (arquitectónica, estructural, instalaciones). De ellas salen las alturas de
-            muros y castillos. Metros, con el piso terminado de planta baja en 0.
+            Las cotas son de la planta, no de la hoja: una planta tiene varias hojas (arquitectónica, estructural, instalaciones). Los niveles de la planta heredan de
+            ellas lo que no ajustan. Metros, con el piso terminado de planta baja en 0.
           </p>
           <div className="field">
             <label className="field__label" htmlFor="nivel-tipo">
-              Tipo de nivel
+              Tipo de planta
             </label>
             <select
               id="nivel-tipo"
               className="select"
-              aria-label="Tipo de nivel"
+              aria-label="Tipo de planta"
               value={b.tipo}
               disabled={!puedeEditar || fila.deObra?.tipo === 'azotea'}
               onChange={(e) => cambiar({ tipo: e.target.value as TipoDeNivel })}
@@ -118,29 +119,29 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
                 </option>
               ))}
             </select>
-            <div className="field__hint">Cimentación = nivel 0; azotea = última planta + 1. Solo la planta da altura a un muro bajo losa.</div>
+            <div className="field__hint">Cimentación = planta 0; azotea = la planta después de la última. Solo la planta da altura a un muro bajo losa.</div>
           </div>
           {b.tipo === 'azotea' ? (
             <p className="text-sm" data-testid="numero-de-azotea">
-              Número de nivel: <b>{fila.deObra?.numero_de_nivel ?? 'lo asigna el sistema'}</b> (la última planta + 1; no se captura).
+              Número de planta: <b>{fila.deObra?.numero_de_nivel ?? 'lo asigna el sistema'}</b> (la última planta + 1; no se captura).
             </p>
           ) : (
             campo(
               'numero',
-              'Número de nivel',
-              b.tipo === 'cimentacion' ? 'La cimentación es siempre el nivel 0.' : 'Planta baja = 1, primer piso = 2… Con él se eligen los conceptos de lo que se coloca.',
+              'Número de planta',
+              b.tipo === 'cimentacion' ? 'La cimentación es siempre la planta 0.' : 'Planta baja = 1, primer piso = 2… Con él se eligen los conceptos de lo que se coloca.',
               b.tipo === 'cimentacion',
             )
           )}
           {campo('cotaPiso', 'Cota del piso (m)', 'Piso terminado de planta baja = 0; la cimentación queda por debajo.')}
           {campo('alturaEntrepiso', 'Altura de entrepiso (m)', 'De su piso al piso del nivel de arriba.')}
-          {campo('espesorLosa', 'Espesor de la losa (m)', 'De la losa que cubre este nivel.')}
+          {campo('espesorLosa', 'Espesor de la losa (m)', 'De la losa que cubre esta planta.')}
           <p className="text-sm" data-testid="altura-libre-del-nivel">
-            Altura libre (la que toma un muro bajo losa): <b>{libre === null ? 'falta el entrepiso o el espesor' : `${fmtNum(libre)} m`}</b>
+            Altura libre (la que toma un muro bajo losa si su nivel de piso a techo no trae la suya): <b>{libre === null ? 'falta el entrepiso o el espesor' : `${fmtNum(libre)} m`}</b>
           </p>
           {fila.deObra && (
             <p className="text-mute text-xs">
-              {fila.deObra.n_hojas === 0 ? 'Ninguna hoja apunta a este nivel.' : `${fila.deObra.n_hojas} ${fila.deObra.n_hojas === 1 ? 'hoja apunta' : 'hojas apuntan'} a este nivel.`}
+              {fila.deObra.n_hojas === 0 ? 'Ninguna hoja apunta a esta planta.' : `${fila.deObra.n_hojas} ${fila.deObra.n_hojas === 1 ? 'hoja apunta' : 'hojas apuntan'} a esta planta.`}
             </p>
           )}
         </div>
@@ -150,7 +151,7 @@ export function CotasDelNivel({ obraId, fila, puedeEditar, onCerrar, onGuardado 
           </button>
           {puedeEditar && (
             <button type="submit" className="btn btn--primary" disabled={ocupado}>
-              {ocupado ? 'Guardando…' : fila.deObra ? 'Guardar el nivel' : 'Dar de alta el nivel'}
+              {ocupado ? 'Guardando…' : fila.deObra ? 'Guardar la planta' : 'Dar de alta la planta'}
             </button>
           )}
         </div>

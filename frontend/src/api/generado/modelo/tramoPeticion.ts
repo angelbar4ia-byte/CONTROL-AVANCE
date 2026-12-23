@@ -14,6 +14,7 @@ import type { IntencionEnlacePeticion } from "./intencionEnlacePeticion";
 import type { TramoPeticionMuroPlantillaId } from "./tramoPeticionMuroPlantillaId";
 import type { TramoPeticionMuroNivelId } from "./tramoPeticionMuroNivelId";
 import type { TramoPeticionMuroEtapaId } from "./tramoPeticionMuroEtapaId";
+import type { TramoPeticionNivelPisoTechoId } from "./tramoPeticionNivelPisoTechoId";
 
 /**
  * Alta de un tramo de muro: lo que el **muro activo** estampa en cada tramo (grosor, alineación, plantilla, nivel y etapa, enlaces) y los dos extremos.
@@ -33,4 +34,6 @@ export interface TramoPeticion {
   muro_plantilla_id?: TramoPeticionMuroPlantillaId;
   muro_nivel_id?: TramoPeticionMuroNivelId;
   muro_etapa_id?: TramoPeticionMuroEtapaId;
+  /** El nivel (altura de piso a techo, 0214) en que se traza el tramo: su altura es la del tramo si no hay losa dibujada encima. */
+  nivel_piso_techo_id?: TramoPeticionNivelPisoTechoId;
 }

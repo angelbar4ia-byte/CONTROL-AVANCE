@@ -5,11 +5,20 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { ContextoDelMuroRespuestaAlturaDelNivel } from "./contextoDelMuroRespuestaAlturaDelNivel";
+import type { ContextoDelMuroRespuestaAvisoDeAltura } from "./contextoDelMuroRespuestaAvisoDeAltura";
+import type { ContextoDelMuroRespuestaNivelPisoTechoId } from "./contextoDelMuroRespuestaNivelPisoTechoId";
 import type { ContextoDelMuroRespuestaNivelId } from "./contextoDelMuroRespuestaNivelId";
 import type { ContextoDelMuroRespuestaEtapaId } from "./contextoDelMuroRespuestaEtapaId";
 import type { ContextoDelMuroRespuestaNivel } from "./contextoDelMuroRespuestaNivel";
 
 export interface ContextoDelMuroRespuesta {
+  /** Al pasar el muro a otro nivel: `aplicada` (se midió con la altura del nivel), `a_mano` (trae su alto: no se tocó) o `losa` (lo cubre una losa dibujada). */
+  altura_del_nivel?: ContextoDelMuroRespuestaAlturaDelNivel;
+  /** Lo anterior dicho en palabras de obra, para mostrarlo en el panel del muro. */
+  aviso_de_altura?: ContextoDelMuroRespuestaAvisoDeAltura;
+  /** El nivel de piso a techo elegido para el muro (0214). */
+  nivel_piso_techo_id?: ContextoDelMuroRespuestaNivelPisoTechoId;
   nivel_id: ContextoDelMuroRespuestaNivelId;
   etapa_id: ContextoDelMuroRespuestaEtapaId;
   /** El número de nivel con que se eligen los conceptos (PB = 1). */

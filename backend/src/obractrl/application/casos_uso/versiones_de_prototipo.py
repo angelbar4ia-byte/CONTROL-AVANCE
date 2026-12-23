@@ -207,7 +207,6 @@ class VersionDeLaObra:
             raise ErrorDeVersionDePrototipo(f"La obra ya está en la versión {destino['etiqueta']}.")
         async with self._uow:
             efecto = await self._v.actualizar_obra(obra_id, UUID(str(destino["id"])))
-            await self._v.asignar_numero_de_azotea(obra_id)
             if self._tomas is not None:
                 await self._tomas.de_la_obra(obra_id)
             await self._uow.commit()

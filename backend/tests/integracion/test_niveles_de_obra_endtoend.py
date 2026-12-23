@@ -148,8 +148,7 @@ async def test_los_niveles_de_la_obra_con_sus_cotas_y_la_altura_libre(escenario:
 
 async def test_lo_que_no_vale_se_rechaza(escenario: Escenario, control: httpx.AsyncClient) -> None:
     catalogo = await _catalogo(escenario)
-    # La cimentación es el nivel 0: PB (1) no puede serlo; la azotea es la última planta + 1.
-    assert (await _poner(control, escenario, catalogo["pb"], tipo="cimentacion")).status_code == 422
+    # Regla que cambió (D-662): la cimentación se conoce por su tipo y ya no exige un 0 en el catálogo; la azotea es la última planta + 1.
     assert (await _poner(control, escenario, catalogo["pb"], tipo="planta")).status_code == 200
     assert (await _poner(control, escenario, catalogo["pa"], tipo="planta")).status_code == 200
     assert (await _poner(control, escenario, catalogo["az"], tipo="azotea")).status_code == 200  # 3 > 2
@@ -209,7 +208,7 @@ async def test_la_hoja_apunta_a_su_nivel_y_quitar_el_nivel_la_deja_sin_nivel(esc
     # Un nivel tiene varias hojas (arquitectónica y estructural): las cotas son del nivel, no de la hoja.
     for plano in (arquitectonica, estructural):
         r = await control.put(f"{API}/planos/{plano}/nivel", json={"nivel_de_obra_id": niveles["pb"]})
-        assert r.status_code == 200 and r.json() == {"plano_id": plano, "nivel_de_obra_id": niveles["pb"]}, r.text
+        assert r.status_code == 200 and r.json() == {"plano_id": plano, "nivel_de_obra_id": niveles["pb"], "muros_sin_nivel": 0}, r.text
     assert {p["nivel_de_obra_id"] for p in (await hojas()).json()} == {niveles["pb"]}
     pb = next(n for n in (await control.get(f"{API}/obras/{escenario.obra_id}/niveles")).json()["niveles"] if n["clave"] == "NIV-PB")
     assert pb["n_hojas"] == 2

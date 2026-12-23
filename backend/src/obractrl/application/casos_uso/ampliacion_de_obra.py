@@ -106,7 +106,7 @@ class DarDeAltaAmpliaciones:
                     clave=clave, descripcion=pedida.nombre, numero_de_nivel=numero
                 )
                 await self._ampliaciones.poner_nivel_en_la_obra(obra_id, nivel_creado, autor_id=usuario_id)
-                if await self._ampliaciones.asignar_numero_de_azotea(obra_id) is not None:
+                if await self._ampliaciones.la_obra_tiene_azotea(obra_id):
                     azotea_cambio = True
                 niveles += 1
             else:

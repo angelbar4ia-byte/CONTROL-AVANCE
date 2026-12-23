@@ -696,7 +696,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
                 <input className="input" inputMode="decimal" aria-label="Alto del muro de muestra (m)" placeholder={borrador.altura || '3'} value={muestra.alto} onChange={(e) => /^[0-9]*[.,]?[0-9]*$/.test(e.target.value) && setMuestra((m) => ({ ...m, alto: e.target.value }))} />
               </label>
               <label className="mct__campo">
-                Nivel
+                Planta
                 <input className="input" inputMode="numeric" aria-label="Nivel del muro de muestra" value={muestra.nivel} onChange={(e) => /^[0-9]*$/.test(e.target.value) && setMuestra((m) => ({ ...m, nivel: e.target.value }))} />
               </label>
             </div>

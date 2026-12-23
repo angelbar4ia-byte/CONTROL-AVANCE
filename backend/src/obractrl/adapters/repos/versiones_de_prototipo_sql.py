@@ -188,22 +188,3 @@ class RepositorioVersionesDePrototipoSQL:
             raise
         return dict(fila)
 
-    async def asignar_numero_de_azotea(self, obra_id: UUID) -> int | None:
-        """El mismo recorrido del nivel de obra: la azotea es siempre la última planta + 1 (el nivel del catálogo lo guarda)."""
-        return (
-            await self._sesion.execute(
-                text(
-                    """
-                    update nivel set numero_de_nivel = sub.numero
-                      from (
-                        select a.nivel_id, (select max(app.numero_de_nivel(p.nivel_id)) + 1 from nivel_de_obra p where p.obra_id = :o and p.tipo = 'planta') as numero
-                          from nivel_de_obra a where a.obra_id = :o and a.tipo = 'azotea'
-                      ) sub
-                     where nivel.id = sub.nivel_id and sub.numero is not null and sub.numero <= 100
-                       and nivel.numero_de_nivel is distinct from sub.numero
-                    returning nivel.numero_de_nivel
-                    """
-                ),
-                {"o": str(obra_id)},
-            )
-        ).scalar_one_or_none()

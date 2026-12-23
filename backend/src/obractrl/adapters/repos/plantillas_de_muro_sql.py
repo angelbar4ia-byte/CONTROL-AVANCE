@@ -151,7 +151,7 @@ class RepositorioPlantillasDeMuroSQL:
                 text(
                     """
                     select p.id as plano_id, p.obra_id, nv.id as nivel_id, nv.clave as nivel_clave, nv.descripcion as nivel_descripcion,
-                           app.numero_de_nivel(nv.id) as numero_de_nivel
+                           app.numero_de_planta(p.obra_id, nv.id) as numero_de_nivel
                       from plano p
                       left join nivel_de_obra nd on nd.id = p.nivel_de_obra_id
                       left join nivel nv on nv.id = nd.nivel_id
@@ -206,7 +206,7 @@ class RepositorioPlantillasDeMuroSQL:
                     )
                     select c.clave, c.descripcion, c.unidad, k.precio_unitario as precio_de_catalogo,
                            pa.concepto_id is not null as hay_partida, pa.precio_unitario as precio_de_obra, pa.prototipo_nodo_id as nodo_id,
-                           app.numero_de_nivel(pa.nivel_id) as numero_de_nivel
+                           app.numero_de_planta(cast(:o as uuid), pa.nivel_id) as numero_de_nivel
                       from c
                       left join lateral (select precio_unitario from cpu where concepto_id = c.id and vigente and variante is null
                                           order by version desc limit 1) k on true

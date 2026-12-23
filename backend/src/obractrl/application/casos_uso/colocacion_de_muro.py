@@ -122,8 +122,10 @@ def _concepto_dict(c: ConceptoColocado) -> dict[str, Any]:
 
 
 class ColocarElementosDeMuro(GestionarVanos):
-    def __init__(self, *, elementos: Any, parametrico: Any, plantillas: Any | None = None, **deps: Any) -> None:
+    def __init__(self, *, elementos: Any, parametrico: Any, plantillas: Any | None = None, aplicar: Any | None = None, **deps: Any) -> None:
         super().__init__(elementos=elementos, **deps)
+        # Para medir un muro con la altura del nivel al que se pasa (0214).
+        self._aplicar = aplicar
         self._parametrico = parametrico
         # Las plantillas de muro: para cambiar de una a otra.
         self._plantillas = plantillas
@@ -187,7 +189,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         # Los castillos (estimados y ubicados) y las cadenas alimentan conceptos: la cadena cuenta el largo del muro en ml (no se coloca).
         grupos = [
             {
-                "elemento_id": catalogo[i.ref]["id"], "ref": i.ref, "uid": i.uid,
+                "elemento_id": catalogo[i.ref]["id"], "ref": i.ref, "uid": i.uid, "trazo_id": trazo_id,
                 "numero_de_nivel": contexto.get("numero_de_nivel"), "nivel_id": contexto.get("nivel_id"), "etapa_id": contexto.get("etapa_id"),
                 "ubicacion": contexto.get("ubicacion"),
                 "espacio_id": contexto.get("espacio_id"), "espacio_comparte_id": contexto.get("espacio_comparte_id"),
@@ -494,7 +496,8 @@ class ColocarElementosDeMuro(GestionarVanos):
         return Decimal(str(await self._elementos.descuento_de_castillos(trazo_id)))
 
     async def fijar_contexto(
-        self, trazo_id: UUID, *, nivel_id: UUID | None, etapa_id: UUID | None, rol: Rol, autor_id: UUID, detectada_en: datetime
+        self, trazo_id: UUID, *, nivel_id: UUID | None, etapa_id: UUID | None, rol: Rol, autor_id: UUID, detectada_en: datetime,
+        nivel_piso_techo_id: UUID | None = None, quitar_nivel_piso_techo: bool = False,
     ) -> dict[str, Any]:
         """Fija el nivel y la etapa EXPLÍCITOS del muro (0154, F3): con ellos el concepto de cada parte y la partida donde se mide ya no dependen del primer
         enlace. Rehace las tomas de la obra. `None` en uno de los dos lo deja como estaba."""
@@ -503,13 +506,30 @@ class ColocarElementosDeMuro(GestionarVanos):
         if not await self._trazos.es_linea(trazo_id):
             raise ErrorDeCuantificacion("El nivel y la etapa se fijan sobre una línea (un muro).")
 
+        altura_del_nivel: dict[str, Any] = {}
+
         async def guardar() -> UUID:
             await self._elementos.fijar_contexto_del_muro(trazo_id, nivel_id=nivel_id, etapa_id=etapa_id, conservar=True)
+            # Pasar el muro a otro nivel (0214) es una acción explícita sobre ESE muro: se mide de una vez con la altura de ese nivel. Si trae su alto a mano no se toca, y si lo cubre
+            # una losa dibujada su nivel sale de la losa: en los dos casos se dice.
+            if nivel_piso_techo_id is not None or quitar_nivel_piso_techo:
+                await self._trazos.fijar_nivel_piso_techo(trazo_id, None if quitar_nivel_piso_techo else nivel_piso_techo_id)
+            if nivel_piso_techo_id is not None and not quitar_nivel_piso_techo and self._aplicar is not None:
+                datos = await self._aplicar.resolucion(trazo_id)
+                if datos["altura_explicita_m"] is not None:
+                    altura_del_nivel.update(estado="a_mano", texto="El muro trae su alto a mano: no se cambió su altura.")
+                elif datos["resolucion"].con_zona:
+                    altura_del_nivel.update(estado="losa", texto="Lo cubre una losa dibujada: su nivel y su altura salen de la losa.")
+                else:
+                    await self._aplicar.reevaluar(trazo_id, rol=rol, usuario_id=autor_id, detectada_en=detectada_en, con_nivel=True)
+                    altura_del_nivel.update(estado="aplicada", texto="El muro se midió con la altura de su nuevo nivel.")
             return trazo_id
 
         await self._cambiar(trazo_id, rol, autor_id, detectada_en, guardar)
         contexto = await self._elementos.contexto_de_trazo(trazo_id) or {}
         return {
+            "altura_del_nivel": altura_del_nivel.get("estado"), "aviso_de_altura": altura_del_nivel.get("texto"),
+            "nivel_piso_techo_id": contexto.get("nivel_piso_techo_id"),
             "nivel_id": contexto.get("nivel_id"), "etapa_id": contexto.get("etapa_id"), "nivel": nivel_para_conceptos(contexto.get("numero_de_nivel")),
             "nivel_inferido": bool(contexto.get("nivel_inferido")), "etapa_inferida": bool(contexto.get("etapa_inferida")),
         }

@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import niveles_de_la_obra
 from obractrl.domain.cuantificacion.zonas_de_losa import ErrorDeZonaDeLosa
 
 __all__ = ["RepositorioZonasDeLosaSQL"]
@@ -23,7 +24,7 @@ _PISO_PB = (
     "order by (pn.numero_de_nivel = 1) desc nulls last, pb.cota_piso_m nulls last, pn.orden limit 1), 0)"
 )
 _COLUMNAS_ZONA = (
-    "z.id, z.plano_id, z.nivel_de_obra_id, n.nivel_id, n.tipo as tipo_de_nivel, nv.descripcion as nivel, z.nombre, "
+    "z.id, z.plano_id, z.nivel_de_obra_id, n.obra_id, n.nivel_id, n.tipo as tipo_de_nivel, nv.descripcion as nivel, z.nombre, z.arranca_en_id, z.nodo_id, "
     "coalesce(z.cota_piso_m, n.cota_piso_m, 0) as cota_piso_m, "
     "coalesce(z.altura_libre_m, n.altura_entrepiso_m - n.espesor_losa_m) as altura_libre_m, "
     "coalesce(z.espesor_m, n.espesor_losa_m) as espesor_m, "
@@ -41,6 +42,22 @@ _COLUMNAS_ZONA = (
 class RepositorioZonasDeLosaSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    async def _con_el_piso_del_nivel(self, filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """El piso de una zona (su nivel de piso a techo) sale de un solo lugar, el dominio (0214): su ajuste propio > el piso, la altura y el espesor del nivel donde arranca > la cota
+        de la planta > 0. Con eso `cota_piso_m` ya no es lo que se capturó sino el piso del nivel; `ajusta_cota_piso` sigue diciendo si es un ajuste propio."""
+        if not filas:
+            return filas
+        pisos: dict[str, Any] = {}
+        for obra_id in {f["obra_id"] for f in filas}:
+            for nivel in await niveles_de_la_obra(self._sesion, obra_id):
+                if nivel.id is not None:
+                    pisos[nivel.id] = nivel
+        salida = []
+        for f in filas:
+            n = pisos.get(str(f["id"]))
+            salida.append({**f, "cota_piso_m": n.piso_m, "numero_de_nivel_de_piso_a_techo": n.numero, "etiqueta_del_nivel": n.etiqueta, "arranca_en": n.arranca_en} if n is not None else f)
+        return salida
 
     async def plano(self, plano_id: UUID) -> dict[str, Any] | None:
         fila = (
@@ -78,7 +95,7 @@ class RepositorioZonasDeLosaSQL:
                 {"p": str(plano_id)},
             )
         ).mappings().all()
-        return [dict(f) for f in filas]
+        return await self._con_el_piso_del_nivel([dict(f) for f in filas])
 
     async def zonas_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
         filas = (
@@ -90,13 +107,13 @@ class RepositorioZonasDeLosaSQL:
                 {"o": str(obra_id)},
             )
         ).mappings().all()
-        return [dict(f) for f in filas]
+        return await self._con_el_piso_del_nivel([dict(f) for f in filas])
 
     async def zona(self, zona_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(text(f"select {_COLUMNAS_ZONA} from {_DESDE_ZONA} where z.id = :z"), {"z": str(zona_id)})
         ).mappings().one_or_none()
-        return dict(fila) if fila else None
+        return (await self._con_el_piso_del_nivel([dict(fila)]))[0] if fila else None
 
     async def losas(self, plano_id: UUID) -> list[dict[str, Any]]:
         # `area_en_vacios`: lo que del polígono cae dentro de las zonas SIN LOSA (vacíos) del MISMO nivel y de la MISMA hoja (la unión, así que dos vacíos que se traslapan no
@@ -188,7 +205,7 @@ class RepositorioZonasDeLosaSQL:
                 await self._sesion.execute(
                     text(
                         "update losa_zona set nombre = :nombre, cota_piso_m = :cota, altura_libre_m = :altura, "
-                        "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa), sin_losa = :sin_losa, inclinacion = cast(:inclinacion as jsonb) where id = :z"
+                        "espesor_m = :espesor, tipo_de_losa = coalesce(:tipo, tipo_de_losa), uso_de_losa = coalesce(:uso, uso_de_losa), uso_elegido = (uso_elegido or cast(:uso as text) is not null), sin_losa = :sin_losa, inclinacion = cast(:inclinacion as jsonb) where id = :z"
                     ),
                     self._valores(datos) | {"z": str(zona_id)},
                 )
@@ -240,6 +257,9 @@ class RepositorioZonasDeLosaSQL:
             text("update trazo set losa_zona_id = cast(:z as uuid), losa_espesor_m = :e where id = :t"),
             {"z": str(zona_id) if zona_id else None, "e": espesor_m if zona_id else None, "t": str(trazo_id)},
         )
+
+    async def fijar_hoja(self, zona_id: UUID, plano_id: UUID) -> None:
+        await self._sesion.execute(text("update losa_zona set plano_id = :p where id = :z and plano_id is null"), {"p": str(plano_id), "z": str(zona_id)})
 
     async def fijar_nivel_exterior(self, trazo_id: UUID, cota_m: Decimal | None, rotulo: str | None) -> None:
         await self._sesion.execute(
