@@ -46568,7 +46568,7 @@
               }
             ],
             "title": "Cargo Tramo Id",
-            "description": "El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces)."
+            "description": "El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría."
           },
           "elemento_ref": {
             "type": "string",

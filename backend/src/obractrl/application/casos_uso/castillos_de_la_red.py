@@ -179,10 +179,17 @@ class GestionarCastillosDeLaRed:
             if self._trazos is not None
             else {}
         )
+        memoria = red_en_memoria(dominio, escala, hoja.planes, hoja.anchos, hoja.anchos.get(reglas.elemento_ref, Decimal("0.15"))) if any(f["suprimido"] for f in guardados) else None
         for f in guardados:
             fuente = "a_mano"
+            cargo = str(f["cargo_tramo_id"]) if f.get("cargo_tramo_id") else None
             if f["origen"] == ORIGEN_REGLA:
-                de = str(f["cargo_tramo_id"]) if f.get("cargo_tramo_id") else tramo_de_cargo(dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None, escala=escala)
+                de = cargo or tramo_de_cargo(
+                    dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None,
+                    escala=escala, ref=str(f["elemento_ref"]), planes=hoja.planes, memoria=memoria,
+                )
+                if f["suprimido"]:
+                    cargo = de  # el muro que lo cargaría: en su panel se ve quitado y se restaura
                 fuente = "artefacto" if de is not None and hoja.planes.get(de) is not None and hoja.planes[de].con_artefacto else "hoja"
             x = y = None
             tramo_id = str(f["tramo_id"]) if f["tramo_id"] else None
@@ -199,7 +206,7 @@ class GestionarCastillosDeLaRed:
             nivel = lo.nivel if lo is not None else None
             filas.append(
                 {
-                    **f, "x": x, "y": y, "fuente": fuente, "alto_m": lo.alto_m if lo is not None else None,
+                    **f, "cargo_tramo_id": UUID(cargo) if cargo else None, "x": x, "y": y, "fuente": fuente, "alto_m": lo.alto_m if lo is not None else None,
                     "nivel_numero": nivel.numero if nivel is not None else None, "nivel_etiqueta": nivel.etiqueta if nivel is not None else None,
                 }
             )

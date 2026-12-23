@@ -21,7 +21,7 @@ export interface CastilloRespuesta {
   nodo_id?: CastilloRespuestaNodoId;
   tramo_id?: CastilloRespuestaTramoId;
   distancia_m?: CastilloRespuestaDistanciaM;
-  /** El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). */
+  /** El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría. */
   cargo_tramo_id?: CastilloRespuestaCargoTramoId;
   elemento_ref: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */

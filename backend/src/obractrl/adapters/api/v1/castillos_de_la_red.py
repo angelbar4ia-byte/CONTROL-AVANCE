@@ -86,7 +86,7 @@ class CastilloRespuesta(BaseModel):
     nodo_id: UUID | None = None
     tramo_id: UUID | None = None
     distancia_m: Decimal | None = None
-    cargo_tramo_id: UUID | None = Field(default=None, description="El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces).")
+    cargo_tramo_id: UUID | None = Field(default=None, description="El tramo al que se carga su ancho (uno solo: nunca se descuenta dos veces). En uno quitado, el que lo cargaría.")
     elemento_ref: str
     ancho_m: Decimal
     origen: str = Field(description="`regla` o `manual`.")

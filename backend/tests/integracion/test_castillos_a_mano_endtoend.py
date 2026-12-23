@@ -220,3 +220,34 @@ async def test_un_castillo_que_ya_no_existe_responde_404_en_mover_quitar_y_resta
     ).status_code == 404
     assert (await c.delete(f"{API}/castillos/{fantasma}")).status_code == 404
     assert (await c.post(f"{API}/castillos/{fantasma}/restaurar")).status_code == 404
+
+
+async def test_un_castillo_quitado_dice_el_muro_que_lo_cargaria_en_una_punta_y_en_una_esquina_sin_cambiar_lo_descontado(
+    control, escenario: Escenario, presupuesto
+) -> None:
+    from tests.integracion.test_rastro_de_artefactos_endtoend import _sincronizar
+
+    c, e = control, escenario
+    o, a = await _prepara(c, e, presupuesto)
+    hoja = o["hoja"]["pb"]
+    m1 = await _muro(c, o, "pb", (0, 0), (9, 0), a["k1"], red=True, nivel=1)
+    m2 = await _muro(c, o, "pb", (9, 0), (9, 5), a["k1"], red=True, nivel=1)
+    cs = await _castillos(c, hoja)
+    punta, esquina = _en(cs, 0.0), _en(cs, 9.0, 0.0)
+    assert punta["cargo_tramo_id"] == m1
+    # quitar uno de una punta y el de la esquina de dos muros: en la base no los carga nadie, pero la hoja dice quién los cargaría
+    for k in (punta, esquina):
+        assert (await c.delete(f"{API}/castillos/{k['id']}")).status_code == 200
+    descontado = await _guardado(e)
+    cs = await _castillos(c, hoja)
+    quitado_punta = _en(cs, 0.0, vivos=False)
+    quitado_esquina = _en(cs, 9.0, 0.0, vivos=False)
+    assert quitado_punta["suprimido"] and quitado_punta["cargo_tramo_id"] == m1, (
+        "el de la punta quitado debe decir su muro"
+    )
+    assert quitado_esquina["suprimido"] and quitado_esquina["cargo_tramo_id"] in (
+        m1,
+        m2,
+    ), "el de la esquina quitado debe decir un muro"
+    await _sincronizar(c, e)
+    assert await _guardado(e) == descontado, "lo descontado no cambia"
