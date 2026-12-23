@@ -145,3 +145,39 @@ async def test_un_muro_que_pasa_de_la_separacion_avisa_sin_bloquear(escenario: E
     # Entre el castillo de 2.40 y el de 6.00 hay 3.60 m y el artefacto pide 3.00.
     avisos = (await _castillos(control, plano))["separaciones"]
     assert [(a["aviso"]) for a in avisos] == ["Hay 3.60 m entre dos castillos y el artefacto pide 3.00."]
+
+
+async def _u(control: httpx.AsyncClient, escenario: Escenario, plano: str, x: int, plantilla: str) -> dict[str, Any]:
+    cuerpo = {
+        "version_plano": 1, "desde": {"x": x, "y": 0}, "hasta": {"x": x, "y": 4}, "grosor_m": "0.15", "muro_plantilla_id": plantilla,
+        "enlaces": [{"medida": "longitud", "factor": "1", "actividad_id": str(escenario.actividad_id), "conversion": {"modo": "largo"}}],
+    }
+    r = await control.post(f"/api/v1/planos/{plano}/red-de-muros/tramos", json=cuerpo)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def test_un_muro_que_llega_a_la_mitad_de_otro_da_lo_mismo_partiendo_antes_o_sin_partir(escenario: Escenario, control: httpx.AsyncClient) -> None:
+    await _k2(control)
+    grande = await _artefacto(control, [{"ref": "K-2", "regla": "separacion", "sep_m": "3"}], "K-2 cada 3 m")
+    chico = await _artefacto(control, [{"ref": "K-1", "regla": "separacion", "sep_m": "2"}], "K-1 cada 2 m")
+    resultados = []
+    for partiendo in (False, True):
+        antes = await _cantidad(escenario)
+        plano = await _plano(control, escenario)
+        muro = await _tramo(control, escenario, plano, 0, 13, grande)
+        if partiendo:
+            r = await control.post(f"/api/v1/red-de-muros/tramos/{muro['trazo_id']}/partir", json={"distancia_m": "5"})
+            assert r.status_code in (200, 201), r.text
+        await _u(control, escenario, plano, 5, chico)
+        d = await _castillos(control, plano)
+        resultados.append((_lugares(d), await _cantidad(escenario) - antes))
+        # Cada artefacto trae solo sus castillos: el del nodo es de mayor sección (K-2) y lo carga el muro grande.
+        en_el_nodo = next(c for c in _vigentes(d) if round(c["x"], 2) == 5.0 and round(c["y"], 2) == 0.0)
+        assert en_el_nodo["elemento_ref"] == "K-2"
+        assert str(en_el_nodo["cargo_tramo_id"]) == muro["trazo_id"]
+    sin, con = resultados
+    assert sin[0] == con[0]
+    assert len(sin[0]) == 8
+    # El recorte de medio grosor del muro que llega queda como hoy: solo existe si el nodo parte al otro muro de verdad.
+    assert sin[1] - con[1] == D("0.075")

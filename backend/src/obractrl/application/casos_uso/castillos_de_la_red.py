@@ -134,7 +134,7 @@ class GestionarCastillosDeLaRed:
         for f in await self._castillos.de_la_hoja(plano_id, version_plano):
             fuente = "a_mano"
             if f["origen"] == ORIGEN_REGLA:
-                de = tramo_de_cargo(dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None)
+                de = str(f["cargo_tramo_id"]) if f.get("cargo_tramo_id") else tramo_de_cargo(dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None, escala=escala)
                 fuente = "artefacto" if de is not None and hoja.planes.get(de) is not None and hoja.planes[de].con_artefacto else "hoja"
             x = y = None
             tramo_id = str(f["tramo_id"]) if f["tramo_id"] else None
@@ -231,7 +231,7 @@ class GestionarCastillosDeLaRed:
         if tramo_id is not None:
             plan = hoja.planes.get(str(tramo_id))
             return (plan.inter_ref or plan.nodo_ref) if plan is not None and plan.con_artefacto and plan.pide else None
-        cargo = tramo_de_cargo(dominio, nodo_id=str(nodo_id))
+        cargo = tramo_de_cargo(dominio, nodo_id=str(nodo_id), escala=self._escala(await self._plano(plano_id)))
         candidatos = ([dominio.tramos[cargo]] if cargo is not None and cargo in dominio.tramos else []) + [t for t in dominio.tramos_en(str(nodo_id)) if t.id != cargo]
         return next((hoja.planes[t.id].nodo_ref for t in candidatos if hoja.planes[t.id].con_artefacto and hoja.planes[t.id].pide and hoja.planes[t.id].nodo_ref), None)
 
@@ -415,11 +415,17 @@ class GestionarCastillosDeLaRed:
         plano = await self._plano(plano_id)
         dominio, tramos = await self._dominio(plano_id, version)
         self._exigir_que_toca([t for t in tramos if str(t["trazo_id"]) == str(trazo_id)], rol, usuario_id)
+        hoja = await planes_de_la_hoja(self._castillos, plano_id, version, dominio)
+        escala = self._escala(plano)
         async with self._uow:
             for c in await self._castillos.de_la_hoja(plano_id, version):
                 if c["origen"] != ORIGEN_REGLA:
                     continue
-                if tramo_de_cargo(dominio, nodo_id=str(c["nodo_id"]) if c["nodo_id"] else None, tramo_id=str(c["tramo_id"]) if c["tramo_id"] else None) != str(trazo_id):
+                carga = tramo_de_cargo(
+                    dominio, nodo_id=str(c["nodo_id"]) if c["nodo_id"] else None, tramo_id=str(c["tramo_id"]) if c["tramo_id"] else None,
+                    escala=escala, ref=str(c["elemento_ref"]), planes=hoja.planes,
+                )
+                if carga != str(trazo_id):
                     continue
                 if c["suprimido"] or c["movido"] or c.get("tipo_a_mano"):
                     await self._castillos.fijar_estado(UUID(str(c["id"])), suprimido=False, movido=False, tipo_a_mano=False)
@@ -428,7 +434,7 @@ class GestionarCastillosDeLaRed:
             propios = [
                 c for c in await self._castillos.de_la_hoja(plano_id, version)
                 if not c["suprimido"]
-                and tramo_de_cargo(dominio, nodo_id=str(c["nodo_id"]) if c["nodo_id"] else None, tramo_id=str(c["tramo_id"]) if c["tramo_id"] else None) == str(trazo_id)
+                and str(c.get("cargo_tramo_id")) == str(trazo_id)
             ]
             del_artefacto = sum(1 for c in propios if c["origen"] == ORIGEN_REGLA)
             a_mano = len(propios) - del_artefacto

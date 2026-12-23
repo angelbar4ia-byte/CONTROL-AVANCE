@@ -25,7 +25,7 @@ from obractrl.domain.cuantificacion.castillos_de_la_red import (
 from obractrl.domain.cuantificacion.elementos_parametricos import normalizar_parametros
 from obractrl.domain.cuantificacion.red_de_muros import RedDeMuros
 
-__all__ = ["PlanesDeLaHoja", "ancho_del_elemento", "guardado_de", "planes_de_la_hoja", "reglas_de", "rehacer_castillos"]
+__all__ = ["PlanesDeLaHoja", "ancho_del_elemento", "guardado_de", "planes_de_la_hoja", "rango_del_elemento", "reglas_de", "rehacer_castillos"]
 
 _ANCHO_DE_RESPALDO_M = Decimal("0.15")
 
@@ -33,6 +33,12 @@ _ANCHO_DE_RESPALDO_M = Decimal("0.15")
 def ancho_del_elemento(elemento: dict[str, Any]) -> Decimal:
     """Lo que ocupa a lo largo del muro un castillo de la biblioteca (el `largo` de su sección)."""
     return Decimal(str(normalizar_parametros(elemento["tipo"], dict(elemento["parametros"] or {}))["largo"]))
+
+
+def rango_del_elemento(elemento: dict[str, Any]) -> tuple[Decimal, Decimal]:
+    """(sección = ancho × largo, área de varilla = piezas × número²) de un castillo de la biblioteca. El armex ya viene como el menor de los armados (4 varillas del no. 2)."""
+    p = normalizar_parametros(elemento["tipo"], dict(elemento["parametros"] or {}))
+    return Decimal(str(p["largo"])) * Decimal(str(p["ancho"])), Decimal(int(p["n_var"])) * Decimal(int(p["no_var"])) ** 2
 
 
 def reglas_de(fila: dict[str, Any] | None) -> ReglasDeCastillos:
@@ -61,6 +67,8 @@ class PlanesDeLaHoja:
 
     planes: dict[str, PlanDeTramo] = field(default_factory=dict)
     anchos: dict[str, Decimal] = field(default_factory=dict)
+    rangos: dict[str, tuple[Decimal, Decimal]] = field(default_factory=dict)
+    """tipo → (sección, área de varilla): con ellos gana un tipo en un nodo que comparten varios muros."""
     avisos: list[str] = field(default_factory=list)
     reglas: ReglasDeCastillos = field(default_factory=ReglasDeCastillos)
 
@@ -81,14 +89,16 @@ async def planes_de_la_hoja(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
     for p in planes.values():
         refs.update(r for r in (p.nodo_ref, p.inter_ref, p.jamba_ref) if r)
     anchos: dict[str, Decimal] = {}
+    rangos: dict[str, tuple[Decimal, Decimal]] = {}
     for ref in sorted(refs):
         elemento = await repo.elemento(ref)
         if elemento is not None:
             anchos[ref] = ancho_del_elemento(elemento)
+            rangos[ref] = rango_del_elemento(elemento)
     # Sin el castillo del artefacto en la biblioteca no se coloca ese tipo (el aviso lo dice); sin el de la hoja, tampoco las reglas de la hoja.
     for ref in sorted(refs - set(anchos) - {reglas.elemento_ref}):
         avisos.append(f"El castillo {ref} no está en la biblioteca de elementos: no se coloca nada de ese tipo.")
-    return PlanesDeLaHoja(planes, anchos, avisos, reglas)
+    return PlanesDeLaHoja(planes, anchos, rangos, avisos, reglas)
 
 
 async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, version_plano: int, dominio: RedDeMuros, escala: float) -> list[UUID]:
@@ -105,7 +115,7 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
         VanoParaJamba(str(v["id"]), str(v["tramo_id"]), Decimal(str(v["posicion_m"])), Decimal(str(v["ancho_m"])), bool(v.get("con_jambas")))
         for v in await repo.vanos_de_los_tramos(plano_id, version_plano)
     ]
-    r = reconciliar(dominio, reglas, [guardado_de(f) for f in filas], escala=escala, ancho_m=ancho_hoja, vanos=vanos, planes=hoja.planes, anchos=hoja.anchos)
+    r = reconciliar(dominio, reglas, [guardado_de(f) for f in filas], escala=escala, ancho_m=ancho_hoja, vanos=vanos, planes=hoja.planes, anchos=hoja.anchos, rangos=hoja.rangos)
     for c in r.crear:
         ref = c.elemento_ref or reglas.elemento_ref
         await repo.crear(
@@ -126,12 +136,19 @@ async def rehacer_castillos(repo: RepositorioCastillosDeRed, plano_id: UUID, ver
     for f in filas:
         if f["origen"] != ORIGEN_REGLA or str(f["id"]) in r.borrar or f.get("tipo_a_mano"):
             continue
-        ref = r.tipos.get(str(f["clave"]))
-        if ref is not None and ref in hoja.anchos and (str(f["elemento_ref"]) != ref or Decimal(str(f["ancho_m"])) != hoja.anchos[ref]):
-            await repo.fijar_elemento(UUID(str(f["id"])), elemento_ref=ref, ancho_m=hoja.anchos[ref])
+        nuevo = r.tipos.get(str(f["clave"]))
+        if nuevo is not None and nuevo in hoja.anchos and (str(f["elemento_ref"]) != nuevo or Decimal(str(f["ancho_m"])) != hoja.anchos[nuevo]):
+            await repo.fijar_elemento(UUID(str(f["id"])), elemento_ref=nuevo, ancho_m=hoja.anchos[nuevo])
     cargos: dict[UUID, UUID | None] = {}
     for f in await repo.de_la_hoja(plano_id, version_plano):
-        cargo = None if f["suprimido"] else tramo_de_cargo(dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None)
+        cargo = (
+            None
+            if f["suprimido"]
+            else tramo_de_cargo(
+                dominio, nodo_id=str(f["nodo_id"]) if f["nodo_id"] else None, tramo_id=str(f["tramo_id"]) if f["tramo_id"] else None,
+                escala=escala, ref=str(f["elemento_ref"]), planes=hoja.planes,
+            )
+        )
         cargos[UUID(str(f["id"]))] = UUID(cargo) if cargo else None
     await repo.fijar_cargos(cargos)
     despues = await repo.cargado_por_tramo(plano_id, version_plano)

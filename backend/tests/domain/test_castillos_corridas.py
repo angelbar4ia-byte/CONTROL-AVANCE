@@ -188,11 +188,12 @@ def test_y_luego_un_tabique_que_llega_al_corte_la_te_reparte_de_nuevo_y_cada_uno
     assert D("2.25") not in xs and D(3) not in xs  # el quitado tomó el de 2.25: sigue quitado
 
 
-def test_en_linea_k1_y_k2_cada_uno_con_lo_suyo_y_el_de_6_es_del_tramo_que_lo_carga() -> None:
+def test_en_linea_k1_y_k2_cada_uno_con_lo_suyo_y_el_nodo_de_junta_es_k2() -> None:
+    """Regla 1 bis: en el nodo gana el castillo de mayor sección (antes quedaba el del muro trazado primero)."""
     o = Obra(_recta(6, 6), {"t1": SEP3, "t2": SEP3_K2})
     o.rehacer()
     assert o.xs() == [D(0), D(3), D(6), D(9), D(12)]
-    assert [t for _, t in o.lugares()] == ["K-1", "K-1", "K-1", "K-2", "K-2"]
+    assert [t for _, t in o.lugares()] == ["K-1", "K-1", "K-2", "K-2", "K-2"]
 
 
 def test_en_linea_k1_y_tabique() -> None:
