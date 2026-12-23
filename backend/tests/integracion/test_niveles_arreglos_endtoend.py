@@ -122,13 +122,7 @@ async def test_losas_a_paño_dan_siempre_el_nivel_mas_alto(control: httpx.AsyncC
     for activo in (3, 4):
         t = await muro(control, o, "pa", (20, -10), (20, 0), plantilla, red=True, nivel=activo)
         r = await mide(control, escenario, [t])
-        fr = await _sql(
-            "select tl.losa_zona_id::text as z, ST_Length(ST_Intersection(ST_MakeValid(m.geometria), ST_Buffer(ST_MakeValid(tl.geometria), greatest(0.08, coalesce(m.grosor_m, 0) / 2 + 0.05)))) / ST_Length(m.geometria) as f, "
-            "ST_DWithin(m.geometria, tl.geometria, greatest(0.08, coalesce(m.grosor_m, 0) / 2 + 0.05)) as cerca, m.grosor_m as g from trazo m join trazo tl on tl.plano_id = m.plano_id and tl.losa_zona_id is not null where m.id = :m", m=t
-        )
-        ni = [(n["id"][:4], n["numero"], n["piso_m"], n["techo_m"], n["etiqueta"]) for n in await _niveles(control, escenario)]
-        diag = f"fracciones={[(str(d['z'])[:4], float(d['f']), d['cerca'], str(d['g'])) for d in fr]} niveles={ni}"
-        assert r["conceptos"]["EST-10010"][1] == ["LOSA ENTREPISO - 4.20"], (activo, r['conceptos']['EST-10010'], diag)
+        assert r["conceptos"]["EST-10010"][1] == ["LOSA ENTREPISO - 4.20"], (activo, r)
         assert (await control.delete(f"{API}/trazos/{t}")).status_code in (200, 204)
 
 
