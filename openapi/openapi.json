@@ -53364,6 +53364,35 @@
       },
       "ContextoDelMuroRespuesta": {
         "properties": {
+          "altura_del_nivel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "aplicada",
+                  "a_mano",
+                  "losa"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Del Nivel",
+            "description": "Al pasar el muro a otro nivel: `aplicada` (se midió con la altura del nivel), `a_mano` (trae su alto: no se tocó) o `losa` (lo cubre una losa dibujada)."
+          },
+          "aviso_de_altura": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso De Altura",
+            "description": "Lo anterior dicho en palabras de obra, para mostrarlo en el panel del muro."
+          },
           "nivel_piso_techo_id": {
             "anyOf": [
               {
@@ -79570,6 +79599,12 @@
               }
             ],
             "title": "Nivel De Obra Id"
+          },
+          "muros_sin_nivel": {
+            "type": "integer",
+            "title": "Muros Sin Nivel",
+            "description": "Cuántos muros de la hoja tenían un nivel de piso a techo elegido y lo sueltan al cambiar la hoja de planta: vuelven a medirse con su losa dibujada o con las cotas de la planta nueva.",
+            "default": 0
           }
         },
         "type": "object",
@@ -79692,10 +79727,47 @@
       "NivelNuevoPeticion": {
         "properties": {
           "planta_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Planta Id",
-            "description": "La planta (nivel de obra) de la obra. Si no está dada de alta, se da de alta antes con `PUT /obras/{obra_id}/niveles/{nivel_id}`."
+            "description": "La planta (nivel de obra) de la obra. Si la obra aún no la usa, manda `nivel_catalogo_id` en su lugar."
+          },
+          "nivel_catalogo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Catalogo Id",
+            "description": "Una planta del catálogo que la obra aún no usa: se da de alta junto con el nivel, en la misma transacción. Si la obra ya la usa, se toma esa."
+          },
+          "tipo_de_planta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cimentacion",
+                  "planta",
+                  "azotea"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo De Planta",
+            "description": "Solo con `nivel_catalogo_id`. Sin él: el número 0 es cimentación, la que se llama azotea en el catálogo es azotea y las demás son planta."
           },
           "plano_id": {
             "anyOf": [
@@ -79803,9 +79875,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "planta_id"
-        ],
         "title": "NivelNuevoPeticion"
       },
       "NivelPeticion": {

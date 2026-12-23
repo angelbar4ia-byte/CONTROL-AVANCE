@@ -102,7 +102,14 @@ class NivelesDePisoATechoDeLaObra(BaseModel):
 
 
 class NivelNuevoPeticion(BaseModel):
-    planta_id: UUID = Field(description="La planta (nivel de obra) de la obra. Si no está dada de alta, se da de alta antes con `PUT /obras/{obra_id}/niveles/{nivel_id}`.")
+    planta_id: UUID | None = Field(default=None, description="La planta (nivel de obra) de la obra. Si la obra aún no la usa, manda `nivel_catalogo_id` en su lugar.")
+    nivel_catalogo_id: UUID | None = Field(
+        default=None,
+        description="Una planta del catálogo que la obra aún no usa: se da de alta junto con el nivel, en la misma transacción. Si la obra ya la usa, se toma esa.",
+    )
+    tipo_de_planta: Literal["cimentacion", "planta", "azotea"] | None = Field(
+        default=None, description="Solo con `nivel_catalogo_id`. Sin él: el número 0 es cimentación, la que se llama azotea en el catálogo es azotea y las demás son planta."
+    )
     plano_id: UUID | None = Field(default=None, description="La hoja del nivel; si no tiene planta, queda en la de este nivel.")
     nombre: str | None = Field(default=None, max_length=80)
     altura_libre_m: Decimal | None = Field(default=None, gt=0, le=30, description="Altura de piso a techo. Obligatoria, salvo en la cimentación y la azotea o si la planta ya trae la suya.")

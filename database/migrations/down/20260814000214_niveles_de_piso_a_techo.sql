@@ -1,4 +1,6 @@
 -- down · 0214 · Niveles por altura de piso a techo
+drop trigger if exists trg_plano_suelta_el_nivel_de_sus_muros on plano;
+drop function if exists app.plano_suelta_el_nivel_de_sus_muros();
 --
 -- Se quita lo que la 0214 agregó. Las zonas que quedaron sin hoja (nivel todavía sin plano) no caben en el esquema anterior (hoja obligatoria): se borran con sus polígonos sueltos.
 -- Lo demás (zonas con hoja, trazos, cantidades) se conserva.

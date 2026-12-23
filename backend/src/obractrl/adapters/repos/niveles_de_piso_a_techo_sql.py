@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import Any
+from typing import Any, ClassVar
 from uuid import UUID
 
 from sqlalchemy import text
@@ -126,7 +126,8 @@ class RepositorioNivelesDePisoATechoSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select d.id, d.nivel_id, n.clave, n.descripcion, d.tipo, d.cota_piso_m, d.altura_entrepiso_m, d.espesor_losa_m, app.numero_de_nivel(n.id) as numero_de_nivel
+                    select d.id, d.nivel_id, n.clave, n.descripcion, d.tipo, d.cota_piso_m, d.altura_entrepiso_m, d.espesor_losa_m, app.numero_de_nivel(n.id) as numero_de_nivel,
+                       coalesce(app.numero_de_nivel(n.id), n.orden) as orden
                       from nivel_de_obra d join nivel n on n.id = d.nivel_id where d.obra_id = :o
                     """
                 ),
@@ -194,18 +195,24 @@ class RepositorioNivelesDePisoATechoSQL:
         except IntegrityError as e:
             raise self._conflicto(e, datos["nombre"]) from e
 
-    async def actualizar(self, nivel_id: UUID, datos: dict[str, Any]) -> None:
+    _COLUMNAS: ClassVar[dict[str, str]] = {
+        "nombre": "nombre = :nombre", "altura_libre_m": "altura_libre_m = :altura", "espesor_m": "espesor_m = :espesor", "cota_piso_m": "cota_piso_m = :piso",
+        "plano_id": "plano_id = cast(:plano as uuid)", "arranca_en_id": "arranca_en_id = cast(:arranca as uuid)", "nodo_id": "nodo_id = cast(:nodo as uuid)",
+        "uso_de_losa": "uso_de_losa = :uso",
+    }
+
+    async def actualizar(self, nivel_id: UUID, datos: dict[str, Any], nombre: str) -> None:
+        """Guarda SOLO lo que viene en ``datos`` (un valor ``None`` lo deja otra vez heredado de la planta); lo demás no se toca. ``nombre`` es para el aviso de choque."""
+        if not datos:
+            return
+        valores = self._valores({"nombre": nombre, **datos})
+        sets = [self._COLUMNAS[k] for k in datos if k in self._COLUMNAS]
+        parametros = {k: v for k, v in valores.items() if any(f":{k}" in c for c in sets)}
         try:
             async with self._sesion.begin_nested():
-                await self._sesion.execute(
-                    text(
-                        "update losa_zona set nombre = :nombre, altura_libre_m = :altura, espesor_m = :espesor, cota_piso_m = :piso, plano_id = cast(:plano as uuid), "
-                        "arranca_en_id = cast(:arranca as uuid), nodo_id = cast(:nodo as uuid) where id = :z"
-                    ),
-                    self._valores(datos) | {"z": str(nivel_id)},
-                )
+                await self._sesion.execute(text(f"update losa_zona set {', '.join(sets)} where id = :z"), parametros | {"z": str(nivel_id)})  # noqa: S608 - columnas fijas
         except IntegrityError as e:
-            raise self._conflicto(e, datos["nombre"]) from e
+            raise self._conflicto(e, nombre) from e
 
     @staticmethod
     def _valores(d: dict[str, Any]) -> dict[str, Any]:
@@ -266,15 +273,19 @@ class RepositorioNivelesDePisoATechoSQL:
                              select jsonb_agg(jsonb_build_object('zona_id', c.zona_id, 'fraccion', c.f))
                                from (
                                  select tl.losa_zona_id as zona_id,
-                                        sum(ST_Length(ST_Intersection(ST_MakeValid(g.geom), ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria))))) / nullif(ST_Length(g.geom), 0) as f
+                                        sum(ST_Length(ST_Intersection(ST_MakeValid(g.geom), ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion)))) / nullif(ST_Length(g.geom), 0) as f
                                    from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
-                                  where tl.plano_id = t.plano_id and tl.hueco_de is null and ST_Intersects(g.geom, app.geometria_efectiva(tl.id, tl.geometria))
+                                  where tl.plano_id = t.plano_id and tl.hueco_de is null and ST_DWithin(g.geom, app.geometria_efectiva(tl.id, tl.geometria), g.separacion)
                                   group by tl.losa_zona_id
                                ) c where c.f > 0.000001
                            ), '[]'::jsonb) as cubiertos
                       from trazo t
                       join plano p on p.id = t.plano_id
-                     cross join lateral (select app.geometria_efectiva(t.id, t.geometria) as geom) g
+                     cross join lateral (
+                            select app.geometria_efectiva(t.id, t.geometria) as geom,
+                                   -- el mismo criterio que `resolver_muro`: la losa cuelga de un lado del muro si está a (mitad del grosor + 5 cm, mínimo 8 cm) del eje, en metros
+                                   greatest(0.08, coalesce(t.grosor_m, 0) / 2 + 0.05) / coalesce(p.escala_m_por_unidad, 1) as separacion
+                         ) g
                      where p.obra_id = :o and geometrytype(t.geometria) = 'LINESTRING' and t.grosor_m is not null
                        and (cast(:ids as uuid[]) is null or t.id = any(cast(:ids as uuid[])))
                        and t.hueco_de is null and not t.propuesta and t.revestimiento_de is null

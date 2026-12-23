@@ -8,6 +8,7 @@
 --   4. Candados: el arranque es de la misma obra y de una planta de abajo (no de la misma ni de arriba); la partida es del prototipo de la obra; el nivel elegido al trazar es
 --      de la misma planta que la hoja del muro.
 --   5. Borrar el nivel donde arranca otro lo deja sin arranque; borrar la partida deja el nivel sin partida; los elementos de losa siguen la RLS por la obra del nivel.
+--   6. La hoja que cambia de planta suelta el nivel elegido de sus muros.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_niveles_de_piso_a_techo.sql
 -- ============================================================
 
@@ -163,5 +164,15 @@ select pg_temp.esperar('El muro queda sin nivel elegido', count(*), 1) from traz
 reset role;
 delete from prototipo_nodo where id = 'a5000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('La cimentación queda sin partida', count(*), 1) from losa_zona where id = 'a9000000-0000-0000-0000-000000000000' and nodo_id is null;
+
+-- 6 · La hoja que cambia de planta suelta el nivel de sus muros
+insert into losa_zona (id, org_id, plano_id, nivel_de_obra_id, nombre, altura_libre_m, espesor_m) values
+  ('a9000000-0000-0000-0000-000000000010', '11111111-1111-1111-1111-111111111111', null, 'a7100000-0000-0000-0000-000000000001', 'PB 4.20', 4.20, 0.25);
+update trazo set nivel_piso_techo_id = 'a9000000-0000-0000-0000-000000000010' where id = 'a8000000-0000-0000-0000-000000000001';
+select pg_temp.esperar('El muro tiene su nivel elegido', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000001' and nivel_piso_techo_id is not null;
+update plano set nombre = 'Planta baja (renombrada)' where id = 'a7000000-0000-0000-0000-000000000001';
+select pg_temp.esperar('Renombrar la hoja no suelta el nivel', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000001' and nivel_piso_techo_id is not null;
+update plano set nivel_de_obra_id = 'a7100000-0000-0000-0000-000000000002' where id = 'a7000000-0000-0000-0000-000000000001';
+select pg_temp.esperar('La hoja pasó a otra planta: el muro suelta el nivel', count(*), 1) from trazo where id = 'a8000000-0000-0000-0000-000000000001' and nivel_piso_techo_id is null;
 
 rollback;

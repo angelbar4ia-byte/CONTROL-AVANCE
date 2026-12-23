@@ -103,6 +103,10 @@ class RepositorioNivelesDeObraSQL:
         """Cuántas zonas de losa se dibujan en la hoja (0159)."""
         return int((await self._sesion.execute(text("select count(*) from losa_zona where plano_id = :p"), {"p": str(plano_id)})).scalar_one())
 
+    async def muros_con_nivel_elegido(self, plano_id: UUID) -> int:
+        """Cuántos trazos de la hoja tienen un nivel de piso a techo elegido al trazar (0214)."""
+        return int((await self._sesion.execute(text("select count(*) from trazo where plano_id = :p and nivel_piso_techo_id is not null"), {"p": str(plano_id)})).scalar_one())
+
     async def quitar(self, obra_id: UUID, nivel_id: UUID) -> bool:
         # Las zonas del nivel se van con él (son su subdivisión): el espesor propio de sus polígonos no significa nada sin ellas; los polígonos y los elementos quedan.
         await self._sesion.execute(

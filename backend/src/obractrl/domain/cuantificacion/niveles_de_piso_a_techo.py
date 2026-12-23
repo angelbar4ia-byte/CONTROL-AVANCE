@@ -8,7 +8,8 @@ Dos palabras que no se confunden:
 
 Nada de esto va fijo en código: sale de los datos de cada obra. El número del nivel no se guarda ni se captura:
 
-* la cimentación es el 0; los demás, de 1 en adelante, por orden de planta y, dentro de ella, por altura (sin altura al final) y nombre; al agregar uno, los demás se recorren;
+* la cimentación es el 0 (todos sus niveles); los demás, de 1 en adelante, por orden de planta y, dentro de ella, por el número del nivel donde arrancan (el menor si son varios; los que no
+  dicen dónde arrancan, al final), luego por altura (sin altura al final) y por nombre; al agregar uno, los demás se recorren;
 * una **planta sin niveles** (las obras de hoy) cuenta como un nivel, con su número, y se comporta exactamente como hasta hoy (su piso y su altura son los de la planta).
 
 Funciones puras, sin base de datos.
@@ -178,20 +179,8 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
         return z.espesor_m if z.espesor_m is not None else por_planta[z.planta_id].espesor_losa_m
 
     ordenadas = sorted(plantas, key=_clave_de_planta)
-    for lista in reales.values():
-        lista.sort(key=lambda z: (altura_de(z) is None, altura_de(z) or Decimal(0), z.nombre.lower(), z.id))
 
-    # Los niveles en orden (reales y plantas sin niveles), con su número.
-    secuencia: list[tuple[PlantaDeObra, ZonaComoNivel | None]] = []
-    for p in ordenadas:
-        if reales.get(p.id):
-            secuencia.extend((p, z) for z in reales[p.id])
-        else:
-            secuencia.append((p, None))
-    numero_inicial = 0 if secuencia and secuencia[0][0].tipo == "cimentacion" else 1
-    numeros = {(z.id if z else f"planta:{p.id}"): numero_inicial + i for i, (p, z) in enumerate(secuencia)}
-
-    # Dónde arranca cada nivel real.
+    # Dónde arranca cada nivel real (no depende de los números: sale de la estructura).
     plantas_con_niveles = [p for p in ordenadas if reales.get(p.id)]
     por_id = {z.id: z for z in zs}
 
@@ -211,6 +200,34 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
         return (), False, True
 
     datos_de_arranque = {z.id: arranques(z) for z in zs}
+
+    # Los niveles en orden (reales y plantas sin niveles) y su número: la cimentación es 0 (todos sus niveles); en cada planta, primero el número del nivel donde arranca (el menor;
+    # sin arranque, al final), luego la altura (sin altura al final) y el nombre.
+    secuencia: list[tuple[PlantaDeObra, ZonaComoNivel | None]] = []
+    numeros: dict[str, int] = {}
+    siguiente = 1
+    for p in ordenadas:
+        es_cimentacion = p.tipo == "cimentacion"
+        lista = reales.get(p.id)
+        if not lista:
+            secuencia.append((p, None))
+            numeros[f"planta:{p.id}"] = 0 if es_cimentacion else siguiente
+            siguiente += 0 if es_cimentacion else 1
+            continue
+
+        def menor_arranque(z: ZonaComoNivel) -> int | None:
+            numeros_de_abajo = [numeros[a] for a in datos_de_arranque[z.id][0] if a in numeros]
+            return min(numeros_de_abajo) if numeros_de_abajo else None
+
+        lista.sort(
+            key=lambda z: (
+                menor_arranque(z) is None, menor_arranque(z) or 0, altura_de(z) is None, altura_de(z) or Decimal(0), z.nombre.lower(), z.id,
+            )
+        )
+        for z in lista:
+            secuencia.append((p, z))
+            numeros[z.id] = 0 if es_cimentacion else siguiente
+            siguiente += 0 if es_cimentacion else 1
     pisos: dict[str, tuple[Decimal, bool]] = {}
     avisos_de_piso: dict[str, list[str]] = {}
 
@@ -278,7 +295,7 @@ def resolver_niveles(plantas: Sequence[PlantaDeObra], zonas: Iterable[ZonaComoNi
             faltas.append(f"Di sobre qué losa arranca el nivel {numero}.")
         if alto is None and p.tipo == "planta":
             faltas.append(f"Falta la altura de piso a techo del nivel {numero}.")
-        if z.nodo_id is None:
+        if z.nodo_id is None and not (alto is None and p.tipo == "azotea"):  # una azotea sin altura no tiene techo ni losa que pagar
             faltas.append(f"El nivel {numero} no tiene partida.")
         salida.append(
             NivelDePisoATecho(

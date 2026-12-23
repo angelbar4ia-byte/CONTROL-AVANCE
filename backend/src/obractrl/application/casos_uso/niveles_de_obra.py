@@ -86,6 +86,25 @@ class GestionarNivelesDeObra:
         espesor_losa_m: Any = None,
     ) -> dict[str, Any]:
         """Da de alta el nivel del catálogo en la obra o cambia sus cotas y su tipo (los tres campos viajan completos: `null` borra una cota)."""
+        await self.escribir(
+            obra_id, nivel_id, rol=rol, autor_id=autor_id, tipo=tipo, cota_piso_m=cota_piso_m, altura_entrepiso_m=altura_entrepiso_m, espesor_losa_m=espesor_losa_m, confirmar=True
+        )
+        return await self.uno(obra_id, nivel_id)
+
+    async def escribir(
+        self,
+        obra_id: UUID,
+        nivel_id: UUID,
+        *,
+        rol: str,
+        autor_id: UUID,
+        tipo: str,
+        cota_piso_m: Any = None,
+        altura_entrepiso_m: Any = None,
+        espesor_losa_m: Any = None,
+        confirmar: bool = False,
+    ) -> None:
+        """Lo de ``guardar`` sin dar la respuesta. Con ``confirmar=False`` no hace commit: lo usa quien da de alta la planta y el nivel en una sola transacción (el alta en un paso)."""
         self._exigir_que_edita(rol)
         await self._obra(obra_id)
         catalogo = await self._niveles.nivel_del_catalogo(nivel_id)
@@ -120,8 +139,8 @@ class GestionarNivelesDeObra:
             # La azotea es siempre la última planta + 1 (no se captura): al agregar o cambiar una planta se recorre.
             if await self._niveles.asignar_numero_de_azotea(obra_id) is not None:
                 await self._resincronizar(obra_id)
-            await self._uow.commit()
-        return await self.uno(obra_id, nivel_id)
+            if confirmar:
+                await self._uow.commit()
 
     async def quitar(self, obra_id: UUID, nivel_id: UUID, *, rol: str) -> None:
         """Quita el nivel de la obra: sus hojas quedan sin nivel (no se borran), sus zonas se van con él, los elementos de esas zonas quedan sin nivel (no se borran) y se rehacen las tomas."""
@@ -146,8 +165,11 @@ class GestionarNivelesDeObra:
                 raise NivelDeObraNoEncontrado(f"La obra de este plano no tiene el nivel de obra {nivel_de_obra_id}.")
         if str(plano["nivel_de_obra_id"] or "") != str(nivel_de_obra_id or "") and await self._niveles.zonas_de_la_hoja(plano_id):
             raise ErrorDeNivelDeObra("La hoja tiene zonas de losa, que son subdivisión de su nivel: bórralas antes de cambiar o quitar el nivel de la hoja.")
+        cambia_de_planta = str(plano["nivel_de_obra_id"] or "") != str(nivel_de_obra_id or "")
+        # El nivel elegido al trazar es de la planta de la hoja: al cambiar de planta, sus muros lo sueltan (también lo hace la base) y se dice cuántos fueron.
+        sueltan = await self._niveles.muros_con_nivel_elegido(plano_id) if cambia_de_planta else 0
         async with self._uow:
             await self._niveles.fijar_nivel_del_plano(plano_id, nivel_de_obra_id)
             await self._resincronizar(UUID(str(plano["obra_id"])))
             await self._uow.commit()
-        return {"plano_id": plano_id, "nivel_de_obra_id": nivel_de_obra_id}
+        return {"plano_id": plano_id, "nivel_de_obra_id": nivel_de_obra_id, "muros_sin_nivel": sueltan}

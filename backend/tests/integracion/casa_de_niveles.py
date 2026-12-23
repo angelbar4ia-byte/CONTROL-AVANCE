@@ -121,3 +121,19 @@ async def _mide(c, e, titulo, trazos):
         assert (await c.delete(f"{API}/trazos/{t}")).status_code in (200, 204)
 
 
+
+async def mide(c, e, trazos, *, borrar=False):
+    """Lo que el rastro de artefactos dice de los muros, sin imprimir: altos, m² brutos, y por concepto de acero y colado (cantidad, partidas donde se suma) y lo que queda sin sumar."""
+    await _sincronizar(c, e)
+    r = await _rastro(c, e)
+    altos = [float((await c.get(f"{API}/trazos/{t}/muro")).json()["altura_efectiva_m"]) for t in trazos]
+    conceptos = {}
+    for a in r["artefactos"]:
+        for x in a["conceptos"]:
+            if x["clave"] in ("EST-02010", "EST-02011", "EST-02110") or x["clave"].startswith("EST-100"):
+                conceptos[x["clave"]] = (float(x["cantidad"]), sorted(p["nombre"].split(" en ", 1)[-1] for p in x["partidas"]))
+    sin_sumar = [(f["concepto"] or {}).get("clave") for f in r["sin_sumar"] if ((f["concepto"] or {}).get("clave") or "").startswith("EST-100")]
+    if borrar:
+        for t in trazos:
+            assert (await c.delete(f"{API}/trazos/{t}")).status_code in (200, 204)
+    return {"altos": altos, "m2": [float(a["m2"]) for a in r["artefactos"]], "conceptos": conceptos, "sin_sumar": sin_sumar}

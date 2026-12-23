@@ -144,7 +144,9 @@ def test_el_acero_dice_que_falta_en_palabras_de_obra() -> None:
     assert acero_del_nivel(por["z1"], por).motivo == "El nivel 0 no tiene partida."
     pendiente = [z for z in _zafiro() if z.id != "z3"] + [ZonaComoNivel("z3", "p2", "PA a", altura_libre_m=D("3.00"), espesor_m=D("0.12"))]
     por = {x.id: x for x in resolver_niveles(PLANTAS, pendiente) if x.id}
-    assert acero_del_nivel(por["z3"], por).motivo == "Di sobre qué losa arranca el nivel 3."
+    # El que no dice dónde arranca va al final de su planta (regla de numeración de la revisión): es el 4.
+    assert por["z3"].numero == 4
+    assert acero_del_nivel(por["z3"], por).motivo == "Di sobre qué losa arranca el nivel 4."
 
 
 def test_la_partida_se_sugiere_por_nombre_y_altura_sin_guardarse() -> None:
@@ -154,3 +156,54 @@ def test_la_partida_se_sugiere_por_nombre_y_altura_sin_guardarse() -> None:
     assert sugerir_partida("entrepiso", D("4.20"), cand) == "c"
     assert sugerir_partida("azotea", D("3.00"), cand) == "d"
     assert sugerir_partida("entrepiso", D("3.60"), cand) is None
+
+
+# ── Revisión del PR: numeración por arranque, cimentación = 0, azotea sin altura ──────────────────────────
+
+
+def test_la_azotea_pareja_numera_por_donde_arranca_y_no_por_la_altura() -> None:
+    """3 = 4.20 sobre el 1 y 4 = 3.00 sobre el 2 (el usuario lo confirmó): por altura iría al revés."""
+    pareja = _zafiro(
+        z3=ZonaComoNivel("z3", "p2", "Azotea sobre 3.00", altura_libre_m=D("4.20"), espesor_m=D("0.12"), arranca_en_id="z1", nodo_id="n-az", uso_de_losa="azotea"),
+        z4=ZonaComoNivel("z4", "p2", "Azotea sobre 4.20", altura_libre_m=D("3.00"), espesor_m=D("0.12"), arranca_en_id="z2", nodo_id="n-az", uso_de_losa="azotea"),
+    )
+    n = _por_numero(resolver_niveles(PLANTAS, pareja))
+    assert (n[3].nombre, n[3].arranca_en, n[3].altura_m) == ("Azotea sobre 3.00", ("z1",), D("4.200"))
+    assert (n[4].nombre, n[4].arranca_en, n[4].altura_m) == ("Azotea sobre 4.20", ("z2",), D("3.000"))
+
+
+def test_el_que_no_dice_dónde_arranca_va_al_final_de_su_planta() -> None:
+    """En la planta alta hay dos niveles abajo: el que dice sobre cuál arranca va primero; el pendiente, al final, aunque sea más bajo."""
+    zonas = [z for z in _zafiro() if z.id not in ("z3", "z4")] + [
+        ZonaComoNivel("zp", "p2", "Pendiente 2.50", altura_libre_m=D("2.50"), espesor_m=D("0.12")),
+        ZonaComoNivel("zq", "p2", "Sobre el 2", altura_libre_m=D("3.00"), espesor_m=D("0.12"), arranca_en_id="z2"),
+    ]
+    por = {n.nombre: n for n in resolver_niveles(PLANTAS, zonas)}
+    assert (por["Sobre el 2"].numero, por["Pendiente 2.50"].numero) == (3, 4)
+    assert por["Pendiente 2.50"].arranque_pendiente
+
+
+def test_dos_niveles_sin_arranque_van_por_altura_y_nombre() -> None:
+    plantas = [PlantaDeObra("p1", "PB", "planta", 1, "Planta baja", cota_piso_m=D(0))]
+    zonas = [
+        ZonaComoNivel("c", "p1", "C", altura_libre_m=D("4.20"), espesor_m=D("0.25")),
+        ZonaComoNivel("b", "p1", "B", altura_libre_m=D("3.00"), espesor_m=D("0.25")),
+        ZonaComoNivel("a", "p1", "A", altura_libre_m=D("3.00"), espesor_m=D("0.25")),
+    ]
+    assert [n.nombre for n in sorted(resolver_niveles(plantas, zonas), key=lambda n: n.numero)] == ["A", "B", "C"]
+
+
+def test_todos_los_niveles_de_la_cimentacion_son_el_0() -> None:
+    dos = ZonaComoNivel("zc", "p0", "Zapatas", nodo_id="n-cim", espesor_m=D("0.20"), uso_de_losa="cimentacion")
+    n = resolver_niveles(PLANTAS, [*_zafiro(), dos])
+    assert sorted(x.numero for x in n if x.planta_clave == "CIM") == [0, 0]
+    # PB sigue siendo 1 y 2: la segunda zona de cimentación no recorre nada.
+    assert [x.numero for x in n if x.planta_clave == "PB"] == [1, 2]
+    assert max(x.numero for x in n) == 5
+
+
+def test_una_azotea_sin_altura_no_pide_partida_y_con_altura_si() -> None:
+    sin = _por_numero(resolver_niveles(PLANTAS, [z for z in _zafiro() if z.id != "z5"] + [ZonaComoNivel("z5", "p3", "Azotea", uso_de_losa="azotea")]))[5]
+    assert sin.altura_m is None and not any("partida" in f for f in sin.faltas)
+    cuarto = _por_numero(resolver_niveles(PLANTAS, [z for z in _zafiro() if z.id != "z5"] + [ZonaComoNivel("z5", "p3", "Cuarto", altura_libre_m=D("2.40"), uso_de_losa="azotea")]))[5]
+    assert any("no tiene partida" in f for f in cuarto.faltas)

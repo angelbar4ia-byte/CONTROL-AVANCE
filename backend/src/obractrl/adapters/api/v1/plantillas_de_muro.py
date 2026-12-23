@@ -747,6 +747,10 @@ class ContextoDelMuroPeticion(BaseModel):
 
 
 class ContextoDelMuroRespuesta(BaseModel):
+    altura_del_nivel: Literal["aplicada", "a_mano", "losa"] | None = Field(
+        default=None, description="Al pasar el muro a otro nivel: `aplicada` (se midió con la altura del nivel), `a_mano` (trae su alto: no se tocó) o `losa` (lo cubre una losa dibujada)."
+    )
+    aviso_de_altura: str | None = Field(default=None, description="Lo anterior dicho en palabras de obra, para mostrarlo en el panel del muro.")
     nivel_piso_techo_id: UUID | None = Field(default=None, description="El nivel de piso a techo elegido para el muro (0214).")
     nivel_id: UUID | None
     etapa_id: UUID | None

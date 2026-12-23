@@ -1245,6 +1245,7 @@ def obtener_colocar_elementos_de_muro(sesion: SesionRLS, ctx: ContextoActual) ->
         elementos=RepositorioElementosParametricosSQL(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
+        aplicar=obtener_aplicar_zona_al_muro(sesion, ctx),
     )
 
 
@@ -1716,6 +1717,7 @@ def obtener_gestionar_niveles_de_piso_a_techo(sesion: SesionRLS, ctx: ContextoAc
         uow=UnidadDeTrabajoSQL(sesion),
         aplicar=obtener_aplicar_zona_al_muro(sesion, ctx),
         tomas=_sincronizador_de_tomas(sesion),
+        niveles_de_obra=obtener_gestionar_niveles_de_obra(sesion),
     )
 
 

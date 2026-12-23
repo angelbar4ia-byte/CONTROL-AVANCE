@@ -153,3 +153,15 @@ end $$;
 drop trigger if exists trg_trazo_nivel_piso_techo on trazo;
 create trigger trg_trazo_nivel_piso_techo before insert or update of nivel_piso_techo_id on trazo
   for each row when (new.nivel_piso_techo_id is not null) execute function app.trazo_nivel_piso_techo_de_su_planta();
+
+-- ── 4 · La hoja que cambia de planta suelta el nivel de sus muros ─────────────────────────────────────────────
+-- El nivel elegido al trazar es de la planta de la hoja. Si la hoja pasa a otra planta, sus muros dejan de tener ese nivel (el de la planta anterior): vuelven a medirse con la
+-- losa dibujada o con las cotas de la planta nueva, y la API dice cuántos fueron.
+create or replace function app.plano_suelta_el_nivel_de_sus_muros() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  update trazo set nivel_piso_techo_id = null where plano_id = new.id and nivel_piso_techo_id is not null;
+  return new;
+end $$;
+drop trigger if exists trg_plano_suelta_el_nivel_de_sus_muros on plano;
+create trigger trg_plano_suelta_el_nivel_de_sus_muros after update of nivel_de_obra_id on plano
+  for each row when (old.nivel_de_obra_id is distinct from new.nivel_de_obra_id) execute function app.plano_suelta_el_nivel_de_sus_muros();

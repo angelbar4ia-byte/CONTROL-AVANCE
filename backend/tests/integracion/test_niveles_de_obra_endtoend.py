@@ -209,7 +209,7 @@ async def test_la_hoja_apunta_a_su_nivel_y_quitar_el_nivel_la_deja_sin_nivel(esc
     # Un nivel tiene varias hojas (arquitectónica y estructural): las cotas son del nivel, no de la hoja.
     for plano in (arquitectonica, estructural):
         r = await control.put(f"{API}/planos/{plano}/nivel", json={"nivel_de_obra_id": niveles["pb"]})
-        assert r.status_code == 200 and r.json() == {"plano_id": plano, "nivel_de_obra_id": niveles["pb"]}, r.text
+        assert r.status_code == 200 and r.json() == {"plano_id": plano, "nivel_de_obra_id": niveles["pb"], "muros_sin_nivel": 0}, r.text
     assert {p["nivel_de_obra_id"] for p in (await hojas()).json()} == {niveles["pb"]}
     pb = next(n for n in (await control.get(f"{API}/obras/{escenario.obra_id}/niveles")).json()["niveles"] if n["clave"] == "NIV-PB")
     assert pb["n_hojas"] == 2

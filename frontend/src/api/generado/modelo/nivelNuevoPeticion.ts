@@ -5,6 +5,9 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { NivelNuevoPeticionPlantaId } from "./nivelNuevoPeticionPlantaId";
+import type { NivelNuevoPeticionNivelCatalogoId } from "./nivelNuevoPeticionNivelCatalogoId";
+import type { NivelNuevoPeticionTipoDePlanta } from "./nivelNuevoPeticionTipoDePlanta";
 import type { NivelNuevoPeticionPlanoId } from "./nivelNuevoPeticionPlanoId";
 import type { NivelNuevoPeticionNombre } from "./nivelNuevoPeticionNombre";
 import type { NivelNuevoPeticionAlturaLibreM } from "./nivelNuevoPeticionAlturaLibreM";
@@ -14,8 +17,12 @@ import type { NivelNuevoPeticionArrancaEnId } from "./nivelNuevoPeticionArrancaE
 import type { NivelNuevoPeticionNodoId } from "./nivelNuevoPeticionNodoId";
 
 export interface NivelNuevoPeticion {
-  /** La planta (nivel de obra) de la obra. Si no está dada de alta, se da de alta antes con `PUT /obras/{obra_id}/niveles/{nivel_id}`. */
-  planta_id: string;
+  /** La planta (nivel de obra) de la obra. Si la obra aún no la usa, manda `nivel_catalogo_id` en su lugar. */
+  planta_id?: NivelNuevoPeticionPlantaId;
+  /** Una planta del catálogo que la obra aún no usa: se da de alta junto con el nivel, en la misma transacción. Si la obra ya la usa, se toma esa. */
+  nivel_catalogo_id?: NivelNuevoPeticionNivelCatalogoId;
+  /** Solo con `nivel_catalogo_id`. Sin él: el número 0 es cimentación, la que se llama azotea en el catálogo es azotea y las demás son planta. */
+  tipo_de_planta?: NivelNuevoPeticionTipoDePlanta;
   /** La hoja del nivel; si no tiene planta, queda en la de este nivel. */
   plano_id?: NivelNuevoPeticionPlanoId;
   nombre?: NivelNuevoPeticionNombre;
