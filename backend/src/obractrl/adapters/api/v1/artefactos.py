@@ -233,6 +233,7 @@ class ColocarArtefactosPeticion(BaseModel):
     version_plano: int = Field(ge=1)
     fuente: FuenteTrazo = FuenteTrazo.PDF
     instancias: list[InstanciaPeticion] = Field(min_length=1, max_length=200)
+    restaurar: bool = Field(default=False, description="Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.")
 
 
 class ArtefactoEnVanoPeticion(BaseModel):
@@ -240,6 +241,7 @@ class ArtefactoEnVanoPeticion(BaseModel):
     tipo: str | None = Field(default=None, max_length=40)
     espacio_id: UUID | None = None
     opciones: dict[str, OpcionDeElemento] | None = None
+    restaurar: bool = Field(default=False, description="Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.")
 
 
 class ArtefactoEnTrazoPeticion(ArtefactoEnVanoPeticion):
@@ -383,7 +385,7 @@ async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion
     instancias = [{**i.model_dump(exclude={"opciones"}), "opciones": _opciones(i.opciones)} for i in peticion.instancias]
     return await caso_uso.colocar(
         plano_id, peticion.artefacto_id, version_plano=peticion.version_plano, fuente=peticion.fuente.value, instancias=instancias,
-        autor_id=ctx.usuario_id,
+        autor_id=ctx.usuario_id, restaurar=peticion.restaurar,
     )
 
 
@@ -395,7 +397,7 @@ async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion
 async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
     return await caso_uso.poner_en_trazo(
         trazo_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
-        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC),
+        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC), restaurar=peticion.restaurar,
     )
 
 
@@ -415,7 +417,7 @@ async def quitar_artefacto_del_trazo(trazo_id: UUID, caso_uso: ColocarArtefactos
 async def poner_artefacto_en_vano(vano_id: UUID, peticion: ArtefactoEnVanoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
     return await caso_uso.poner_en_vano(
         vano_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
-        autor_id=ctx.usuario_id,
+        autor_id=ctx.usuario_id, restaurar=peticion.restaurar,
     )
 
 

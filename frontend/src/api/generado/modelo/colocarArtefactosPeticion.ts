@@ -18,4 +18,6 @@ export interface ColocarArtefactosPeticion {
    * @maxItems 200
    */
   instancias: InstanciaPeticion[];
+  /** Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave. */
+  restaurar?: boolean;
 }

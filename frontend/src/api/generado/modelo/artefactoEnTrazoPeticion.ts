@@ -14,6 +14,8 @@ export interface ArtefactoEnTrazoPeticion {
   tipo?: ArtefactoEnTrazoPeticionTipo;
   espacio_id?: ArtefactoEnTrazoPeticionEspacioId;
   opciones?: ArtefactoEnTrazoPeticionOpciones;
+  /** Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave. */
+  restaurar?: boolean;
   /** Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro). */
   reemplazar?: boolean;
 }

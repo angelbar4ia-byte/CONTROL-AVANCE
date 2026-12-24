@@ -437,3 +437,63 @@ async def test_en_una_puerta_o_ventana_mide_el_ancho_y_se_va_con_ella(
     await ok(await control.delete(f"{API}/vanos/{ventana}"))
     assert await del_artefacto() == 0
     assert await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/artefactos")) == []
+
+
+async def test_colocar_cien_de_una_vez_no_hace_mas_consultas_que_colocar_uno_y_dice_cual_esta_mal(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    a = await obra.artefacto("Cisterna")
+    await obra.colocar(a, "POINT(1 1)")
+    consultas = [0]
+
+    def anota(*_: Any) -> None:
+        consultas[0] += 1
+
+    async def contar(puntos: list[str]) -> int:
+        event.listen(Engine, "before_cursor_execute", anota)
+        try:
+            consultas[0] = 0
+            await obra.colocar(a, *puntos)
+            return consultas[0]
+        finally:
+            event.remove(Engine, "before_cursor_execute", anota)
+
+    uno = await contar(["POINT(2 2)"])
+    cien = await contar([f"POINT({i % 10} {i // 10 + 3})" for i in range(100)])
+    print(f"consultas al colocar: 1 = {uno}, 100 = {cien}")
+    assert cien <= uno + 10
+
+    for mala, por_que in (("POINT EMPTY", "vacía"), ("esto no es", "WKT"), ("LINESTRING(0 0, 1 1)", "se traza")):
+        r = await control.post(
+            f"{API}/planos/{obra.plano}/artefactos",
+            json={"artefacto_id": a["id"], "version_plano": 1, "instancias": [{"geometria_wkt": "POINT(1 20)"}, {"geometria_wkt": mala}]},
+        )
+        assert r.status_code == 422, r.text
+        assert "Instancia 2:" in r.text and por_que in r.text, r.text
+    assert await obra.medido() == obra.esperado("Cisterna", 102)
+
+
+async def test_al_deshacer_un_borrado_vuelve_la_version_que_tenia(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    v1 = await obra.artefacto("Asador")
+    puesto = (await obra.colocar(v1, "POINT(1 1)"))[0]
+    cambiado = {
+        "nombre": "Asador", "forma": "punto", "clave": v1["clave"], "rama": v1["rama"],
+        "elementos": [{"uid": e["uid"], "nombre": e["nombre"], "regla": e["regla"], "cantidad": "1", "conceptos": [{"concepto_id": e["conceptos"][0]["concepto_id"]}]} for e in v1["elementos"]],
+    }
+    v2 = await ok(await control.put(f"{API}/artefactos/{v1['id']}", json=cambiado))
+    await ok(await control.post(f"{API}/artefactos/{v2['id']}/validacion", json={"aceptar_avisos": True}))
+    assert (await control.delete(f"{API}/trazos/{puesto['trazo_id']}")).status_code < 300
+    assert await obra.medido() == {}
+
+    cuerpo = {"artefacto_id": v1["id"], "version_plano": 1, "instancias": [{"geometria_wkt": "POINT(1 1)"}]}
+    assert (await control.post(f"{API}/planos/{obra.plano}/artefactos", json=cuerpo)).status_code == 422
+    vuelto = (await ok(await control.post(f"{API}/planos/{obra.plano}/artefactos", json={**cuerpo, "restaurar": True}), 201))[0]
+    assert vuelto["version"] == 1
+    assert await obra.medido() == obra.esperado("Asador")
+
+    # Restaurar no abre la puerta a lo que nunca se pudo trazar.
+    sin_validar = await ok(await control.put(f"{API}/artefactos/{v2['id']}", json={**cambiado, "nombre": "Asador nuevo"}))
+    r = await control.post(f"{API}/planos/{obra.plano}/artefactos", json={**cuerpo, "artefacto_id": sin_validar["id"], "restaurar": True})
+    assert r.status_code == 422, r.text

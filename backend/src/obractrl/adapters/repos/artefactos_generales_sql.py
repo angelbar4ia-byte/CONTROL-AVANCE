@@ -8,7 +8,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from obractrl.domain.cuantificacion.artefacto_general import ErrorDeArtefactoGeneral
@@ -294,6 +294,36 @@ class RepositorioArtefactosGeneralesSQL:
             t=str(trazo_id) if trazo_id else None, v=str(vano_id) if vano_id else None, i=str(colocado_id) if colocado_id else None,
         )
         return filas[0] if filas else None
+
+    async def motivos_de_las_geometrias(self, wkts: Sequence[str]) -> list[tuple[str | None, str | None]]:
+        """Por cada WKT y en una sola consulta: su tipo y por qué no sirve para medir. Uno que ni siquiera se lee aborta la consulta: solo entonces se
+        leen uno por uno, para decir cuál fue."""
+        sql = """
+            select ST_GeometryType(g) as tipo,
+                   case when ST_IsEmpty(g) then 'La geometría está vacía.' when not ST_IsValid(g) then 'La geometría es inválida: ' || ST_IsValidReason(g) || '.' end as motivo
+              from (select ST_GeomFromText(w, 0) as g, n from unnest(cast(:w as text[])) with ordinality as x(w, n)) s
+             order by n
+        """
+        try:
+            async with self._sesion.begin_nested():
+                return [(f["tipo"], f["motivo"]) for f in await self._filas(sql, w=list(wkts))]
+        except DBAPIError:
+            if len(wkts) == 1:
+                return [(None, "No es una geometría WKT válida (revisa que tenga los puntos que su forma exige).")]
+            return [(await self.motivos_de_las_geometrias([w]))[0] for w in wkts]
+
+    async def crear_trazos(self, plano_id: UUID, trazos: Sequence[tuple[UUID, str]], *, version_plano: int, fuente: str, autor_id: UUID) -> None:
+        """Los trazos de varios artefactos, en una sola sentencia."""
+        await self._sesion.execute(
+            text(
+                """
+                insert into trazo (id, org_id, plano_id, version_plano, geometria, fuente, autor_id)
+                select (x->>'id')::uuid, app.current_org_id(), :p, :v, ST_GeomFromText(x->>'wkt', 0), cast(:f as fuente_trazo), :u
+                  from jsonb_array_elements(cast(:t as jsonb)) x
+                """
+            ),
+            {"p": str(plano_id), "v": version_plano, "f": fuente, "u": str(autor_id), "t": json.dumps([{"id": str(i), "wkt": w} for i, w in trazos])},
+        )
 
     async def colocar(self, obra_id: UUID, filas: Sequence[dict[str, Any]], *, autor_id: UUID) -> list[UUID]:
         nuevas = await self._filas(

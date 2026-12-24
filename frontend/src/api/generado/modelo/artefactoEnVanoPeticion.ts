@@ -14,4 +14,6 @@ export interface ArtefactoEnVanoPeticion {
   tipo?: ArtefactoEnVanoPeticionTipo;
   espacio_id?: ArtefactoEnVanoPeticionEspacioId;
   opciones?: ArtefactoEnVanoPeticionOpciones;
+  /** Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave. */
+  restaurar?: boolean;
 }

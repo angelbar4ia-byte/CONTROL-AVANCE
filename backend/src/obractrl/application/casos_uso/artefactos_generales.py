@@ -56,6 +56,7 @@ from obractrl.domain.cuantificacion.donde_se_paran_las_salidas import (
 )
 from obractrl.domain.cuantificacion.muro_plantilla import (
     autorizacion_del_artefacto,
+    esta_autorizado,
     exigir_que_se_pueda_trazar,
     validar_que_fija_la_clave,
 )
@@ -451,12 +452,15 @@ class ColocarArtefactos:
         self._tomas = tomas
         self._matrices = matrices
 
-    async def _ficha(self, artefacto_id: UUID) -> tuple[dict[str, Any], list[ElementoDeArtefacto]]:
-        """El artefacto que se quiere poner: solo se traza lo autorizado (D-661), y se revisa antes de escribir nada."""
+    async def _ficha(self, artefacto_id: UUID, *, restaurar: bool = False) -> tuple[dict[str, Any], list[ElementoDeArtefacto]]:
+        """El artefacto que se quiere poner: solo se traza lo autorizado (D-661), y se revisa antes de escribir nada.
+
+        Con ``restaurar`` (deshacer un borrado) entra también una versión anterior, siempre que ella misma esté validada y con clave."""
         fila = await self._repo.obtener(artefacto_id)
         if fila is None:
             raise ArtefactoNoEncontrado(f"El artefacto {artefacto_id} no existe o está fuera de tu alcance.")
-        exigir_que_se_pueda_trazar(artefacto_id, await self._repo.versiones(fila["raiz_id"]))
+        if not (restaurar and esta_autorizado(fila)):
+            exigir_que_se_pueda_trazar(artefacto_id, await self._repo.versiones(fila["raiz_id"]))
         return fila, elementos_del_artefacto((await self._repo.elementos_de([artefacto_id])).get(str(artefacto_id), []))
 
     async def _exigir_espacios(self, obra_id: Any, espacios: Sequence[Any]) -> None:
@@ -464,7 +468,8 @@ class ColocarArtefactos:
             raise ErrorDeArtefactoGeneral("Ese espacio no es de esta obra.")
 
     async def colocar(
-        self, plano_id: UUID, artefacto_id: UUID, *, version_plano: int, fuente: str, instancias: Sequence[Mapping[str, Any]], autor_id: UUID
+        self, plano_id: UUID, artefacto_id: UUID, *, version_plano: int, fuente: str, instancias: Sequence[Mapping[str, Any]], autor_id: UUID,
+        restaurar: bool = False,
     ) -> list[dict[str, Any]]:
         """Los trazos, su artefacto y una sola sincronización, en la misma transacción: entran todos o ninguno."""
         if not 1 <= len(instancias) <= MAXIMO_DE_UNA_VEZ:
@@ -472,18 +477,19 @@ class ColocarArtefactos:
         plano = await self._repo.plano(plano_id)
         if plano is None:
             raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
-        ficha, elementos = await self._ficha(artefacto_id)
+        ficha, elementos = await self._ficha(artefacto_id, restaurar=restaurar)
         forma = str(ficha["forma"])
         if forma == "vano":
             raise ErrorDeArtefactoGeneral("Este artefacto va sobre una puerta o ventana que ya esté puesta.")
         if forma != "punto" and plano["escala"] is None:
             raise PlanoSinEscala("Este plano no tiene escala calibrada: calibra la escala antes de trazar.")
-        for i in instancias:
-            motivo = await self._trazos.motivo_de_geometria_invalida(i["geometria_wkt"])
+        revisadas = await self._repo.motivos_de_las_geometrias([i["geometria_wkt"] for i in instancias])
+        for n, (tipo, motivo) in enumerate(revisadas, start=1):
+            cual = f"Instancia {n}: " if len(instancias) > 1 else ""
             if motivo is not None:
-                raise ErrorDeArtefactoGeneral(f"El trazo no se puede medir. {motivo}")
-            if await self._trazos.tipo_de_geometria(i["geometria_wkt"]) != _GEOMETRIA_DE_LA_FORMA[forma]:
-                raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[forma]}.")
+                raise ErrorDeArtefactoGeneral(f"{cual}El trazo no se puede medir. {motivo}")
+            if tipo != _GEOMETRIA_DE_LA_FORMA[forma]:
+                raise ErrorDeArtefactoGeneral(f"{cual}Este artefacto se traza {_COMO_SE_TRAZA[forma]}.")
         datos = [
             {
                 "tipo": tipo_del_colocado(ficha["tipos"], i.get("tipo")), "opciones": limpiar_opciones(i.get("opciones"), elementos),
@@ -494,12 +500,11 @@ class ColocarArtefactos:
         obra_id = plano["obra_id"]
         await self._exigir_espacios(obra_id, [d["espacio_id"] for d in datos if d["espacio_id"]])
         async with self._uow:
-            trazos = [
-                await self._trazos.crear(
-                    plano_id=plano_id, version_plano=version_plano, capa=None, geometria_wkt=i["geometria_wkt"], fuente=fuente, autor_id=autor_id
-                )
-                for i in instancias
-            ]
+            trazos = [uuid.uuid4() for _ in instancias]
+            await self._repo.crear_trazos(
+                plano_id, [(t, i["geometria_wkt"]) for t, i in zip(trazos, instancias, strict=True)], version_plano=version_plano, fuente=fuente,
+                autor_id=autor_id,
+            )
             sin_espacio = [t for t, d in zip(trazos, datos, strict=True) if not d["espacio_id"]]
             en = await self._repo.espacios_de(sin_espacio) if sin_espacio else {}
             filas = [
@@ -559,12 +564,12 @@ class ColocarArtefactos:
 
     async def poner_en_trazo(
         self, trazo_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, reemplazar: bool,
-        autor_id: UUID, detectada_en: datetime,
+        autor_id: UUID, detectada_en: datetime, restaurar: bool = False,
     ) -> dict[str, Any]:
         trazo = await self._repo.trazo(trazo_id)
         if trazo is None:
             raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
-        ficha, elementos = await self._ficha(artefacto_id)
+        ficha, elementos = await self._ficha(artefacto_id, restaurar=restaurar)
         forma = str(ficha["forma"])
         este = _QUE_ES_LO_DIBUJADO.get(str(trazo["geometria"]), "Este trazo")
         if trazo["que_es"]:
@@ -596,12 +601,13 @@ class ColocarArtefactos:
         return (await self._como_quedaron([colocado_id]))[0]
 
     async def poner_en_vano(
-        self, vano_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, autor_id: UUID
+        self, vano_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, autor_id: UUID,
+        restaurar: bool = False,
     ) -> dict[str, Any]:
         vano = await self._repo.vano(vano_id)
         if vano is None:
             raise TrazoNoEncontrado(f"La puerta o ventana {vano_id} no existe o no está en tu alcance.")
-        ficha, elementos = await self._ficha(artefacto_id)
+        ficha, elementos = await self._ficha(artefacto_id, restaurar=restaurar)
         if str(ficha["forma"]) != "vano":
             raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[str(ficha['forma'])]}.")
         datos = {

@@ -44227,6 +44227,12 @@
             ],
             "title": "Opciones"
           },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
+          },
           "reemplazar": {
             "type": "boolean",
             "title": "Reemplazar",
@@ -44284,6 +44290,12 @@
               }
             ],
             "title": "Opciones"
+          },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
           }
         },
         "type": "object",
@@ -54113,6 +54125,12 @@
             "maxItems": 200,
             "minItems": 1,
             "title": "Instancias"
+          },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
           }
         },
         "type": "object",
