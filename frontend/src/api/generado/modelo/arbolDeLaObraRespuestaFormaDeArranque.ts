@@ -15,4 +15,5 @@ export type ArbolDeLaObraRespuestaFormaDeArranque =
   | "ingenieria"
   | "desde_cero"
   | "prototipo_nuevo"
+  | "cotizacion"
   | null;
