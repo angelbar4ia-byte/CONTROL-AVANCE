@@ -79,6 +79,7 @@ from obractrl.adapters.repos.cuantificacion_sql import (
     RepositorioPlanosSQL,
     RepositorioTrazosSQL,
 )
+from obractrl.adapters.repos.dejar_de_contar_sql import RepositorioSalidasQueCuentanSQL
 from obractrl.adapters.repos.desviaciones_sql import RepositorioDesviacionesSQL
 from obractrl.adapters.repos.diseno_de_prototipo_sql import (
     RepositorioDisenoDePrototipoSQL,
@@ -309,6 +310,10 @@ from obractrl.application.casos_uso.cuantificar import (
     TransformarTrazos,
 )
 from obractrl.application.casos_uso.dar_de_alta_extra import DarDeAltaExtra
+from obractrl.application.casos_uso.dejar_de_contar import (
+    DejarDeContar,
+    SalidasEnOtraPartida,
+)
 from obractrl.application.casos_uso.diseno_de_prototipo import (
     ConsultarDisenoDePrototipo,
     CrearDisenoDePrototipo,
@@ -822,6 +827,7 @@ __all__ = [
     "RevertirCargaEnCadenaDep",
     "RevertirGeneracionDeObraDep",
     "RevisarReprogramacionDep",
+    "SalidasEnOtraPartidaDep",
     "SolicitarCierreDeFrenteDep",
     "SolicitarCierreDep",
     "TraerTrazoDep",
@@ -1689,6 +1695,26 @@ def obtener_gestionar_propuestas_de_instalacion(sesion: SesionRLS) -> GestionarP
     )
 
 
+def _dejar_de_contar(sesion: SesionRLS) -> DejarDeContar:
+    return DejarDeContar(
+        salidas=RepositorioSalidasQueCuentanSQL(sesion),
+        enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        actividades=RepositorioActividadesSQL(sesion),
+        prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
+        desviaciones=RepositorioDesviacionesSQL(sesion),
+        matrices=RepositorioMatricesSQL(sesion),
+    )
+
+
+def obtener_salidas_en_otra_partida(sesion: SesionRLS) -> SalidasEnOtraPartida:
+    return SalidasEnOtraPartida(
+        salidas=RepositorioSalidasQueCuentanSQL(sesion),
+        dejar=_dejar_de_contar(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+        sincronizador=_sincronizador_de_tomas(sesion),
+    )
+
+
 def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarInstalacionesHidrosanitarias:
     return GestionarInstalacionesHidrosanitarias(
         zonas=RepositorioZonasDeLosaSQL(sesion),
@@ -1698,6 +1724,7 @@ def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: Sincro
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
+        dejar_de_contar=_dejar_de_contar(sesion),
     )
 
 
@@ -1716,6 +1743,7 @@ def _instalacion_electrica_de_zona(sesion: SesionRLS, sincronizador: Sincronizar
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
+        dejar_de_contar=_dejar_de_contar(sesion),
     )
 
 
@@ -1744,6 +1772,7 @@ def _instalacion_de_gas_de_zona(sesion: SesionRLS, sincronizador: SincronizarTom
         parametrico=RepositorioParametricoSQL(sesion),
         sincronizador=sincronizador,
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
+        dejar_de_contar=_dejar_de_contar(sesion),
     )
 
 
@@ -2293,6 +2322,7 @@ GestionarInstalacionesElectricasDep = Annotated[GestionarInstalacionesElectricas
 GestionarPropuestasDeInstalacionElectricaDep = Annotated[
     GestionarPropuestasDeInstalacionElectrica, Depends(obtener_gestionar_propuestas_de_instalacion_electrica)
 ]
+SalidasEnOtraPartidaDep = Annotated[SalidasEnOtraPartida, Depends(obtener_salidas_en_otra_partida)]
 GestionarInstalacionesDeGasDep = Annotated[GestionarInstalacionesDeGas, Depends(obtener_gestionar_instalaciones_de_gas)]
 AutotrazoDeInstalacionesDep = Annotated[AutotrazoDeInstalaciones, Depends(obtener_autotrazo_de_instalaciones)]
 GestionarAlineacionDeHojasDep = Annotated[GestionarAlineacionDeHojas, Depends(obtener_gestionar_alineacion_de_hojas)]

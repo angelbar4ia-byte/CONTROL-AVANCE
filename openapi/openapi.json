@@ -24270,6 +24270,165 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/salidas-en-otra-partida": {
+      "get": {
+        "tags": [
+          "salidas en otra partida"
+        ],
+        "summary": "Las salidas y recorridos cuyo punto o línea además cuenta en una partida",
+        "operationId": "listar_salidas_en_otra_partida_api_v1_obras__obra_id__salidas_en_otra_partida_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalidasQueCuentanDosVeces"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/salidas-en-otra-partida/dejar-de-contar": {
+      "post": {
+        "tags": [
+          "salidas en otra partida"
+        ],
+        "summary": "Dejar de contar ahí: quitar el enlace directo de las salidas elegidas",
+        "description": "El enlace queda como evidencia (no vigente) y las cantidades de la obra se rehacen en el mismo gesto.",
+        "operationId": "dejar_de_contar_ahi_api_v1_obras__obra_id__salidas_en_otra_partida_dejar_de_contar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DejarDeContarPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoQueDejoDeContar"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/salidas": {
+      "get": {
+        "tags": [
+          "salidas en otra partida"
+        ],
+        "summary": "Qué puntos y líneas de la hoja ya son salida o recorrido",
+        "operationId": "salidas_del_plano_api_v1_planos__plano_id__salidas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrazoQueEsSalida"
+                  },
+                  "title": "Response Salidas Del Plano Api V1 Planos  Plano Id  Salidas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/alineacion": {
       "get": {
         "tags": [
@@ -61902,6 +62061,30 @@
         ],
         "title": "CuadrillaRespuesta"
       },
+      "CuentaQueSeQuito": {
+        "properties": {
+          "concepto": {
+            "type": "string",
+            "title": "Concepto",
+            "description": "Clave y descripción del concepto donde contaba."
+          },
+          "partida": {
+            "type": "string",
+            "title": "Partida"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto",
+          "partida",
+          "cantidad"
+        ],
+        "title": "CuentaQueSeQuito"
+      },
       "CumbreraDeLosa": {
         "properties": {
           "altura_m": {
@@ -63755,6 +63938,25 @@
           "pendientes"
         ],
         "title": "DefinicionDelTabique"
+      },
+      "DejarDeContarPeticion": {
+        "properties": {
+          "enlace_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Enlace Ids",
+            "description": "Los `enlace_id` de la lista que dejan de contar; lo que no esté en ella se ignora."
+          }
+        },
+        "type": "object",
+        "required": [
+          "enlace_ids"
+        ],
+        "title": "DejarDeContarPeticion"
       },
       "DentellonDelCimiento": {
         "properties": {
@@ -77187,6 +77389,14 @@
               }
             ],
             "description": "Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué."
+          },
+          "dejo_de_contar": {
+            "items": {
+              "$ref": "#/components/schemas/CuentaQueSeQuito"
+            },
+            "type": "array",
+            "title": "Dejo De Contar",
+            "description": "Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido."
           }
         },
         "type": "object",
@@ -77534,6 +77744,14 @@
               }
             ],
             "description": "Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué."
+          },
+          "dejo_de_contar": {
+            "items": {
+              "$ref": "#/components/schemas/CuentaQueSeQuito"
+            },
+            "type": "array",
+            "title": "Dejo De Contar",
+            "description": "Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido."
           }
         },
         "type": "object",
@@ -78213,6 +78431,14 @@
               }
             ],
             "description": "Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué."
+          },
+          "dejo_de_contar": {
+            "items": {
+              "$ref": "#/components/schemas/CuentaQueSeQuito"
+            },
+            "type": "array",
+            "title": "Dejo De Contar",
+            "description": "Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido."
           }
         },
         "type": "object",
@@ -82228,6 +82454,22 @@
           "importe"
         ],
         "title": "LineaSinInsumosRespuesta"
+      },
+      "LoQueDejoDeContar": {
+        "properties": {
+          "dejo_de_contar": {
+            "items": {
+              "$ref": "#/components/schemas/CuentaQueSeQuito"
+            },
+            "type": "array",
+            "title": "Dejo De Contar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dejo_de_contar"
+        ],
+        "title": "LoQueDejoDeContar"
       },
       "LosaCalculada": {
         "properties": {
@@ -102636,6 +102878,65 @@
         ],
         "title": "SalidaElectricaDelCatalogo"
       },
+      "SalidaEnOtraPartida": {
+        "properties": {
+          "enlace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Enlace Id"
+          },
+          "salida_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Salida Id",
+            "description": "La salida o el recorrido; puede repetirse si cuenta en varias partidas."
+          },
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "hoja": {
+            "type": "string",
+            "title": "Hoja"
+          },
+          "que": {
+            "type": "string",
+            "title": "Que",
+            "description": "«Salida de contacto», «Recorrido de ducto»…"
+          },
+          "concepto": {
+            "type": "string",
+            "title": "Concepto"
+          },
+          "partida": {
+            "type": "string",
+            "title": "Partida"
+          },
+          "cantidad": {
+            "type": "number",
+            "title": "Cantidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enlace_id",
+          "salida_id",
+          "trazo_id",
+          "plano_id",
+          "hoja",
+          "que",
+          "concepto",
+          "partida",
+          "cantidad"
+        ],
+        "title": "SalidaEnOtraPartida"
+      },
       "SalidaRespuesta": {
         "properties": {
           "id": {
@@ -102711,6 +103012,22 @@
           "fecha"
         ],
         "title": "SalidaRespuesta"
+      },
+      "SalidasQueCuentanDosVeces": {
+        "properties": {
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/SalidaEnOtraPartida"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "renglones"
+        ],
+        "title": "SalidasQueCuentanDosVeces"
       },
       "SeccionCalculada": {
         "properties": {
@@ -107933,6 +108250,38 @@
           "enlaces"
         ],
         "title": "TrazoPropiedades"
+      },
+      "TrazoQueEsSalida": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "que": {
+            "type": "string",
+            "title": "Que"
+          },
+          "medicion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medicion Id",
+            "description": "La medición en la que está el trazo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "que"
+        ],
+        "title": "TrazoQueEsSalida"
       },
       "TrazoRespuesta": {
         "properties": {
