@@ -10,6 +10,7 @@ import type { ResumenDeHojaRespuestaNotas } from "./resumenDeHojaRespuestaNotas"
 import type { ResumenDeHojaRespuestaOrigen } from "./resumenDeHojaRespuestaOrigen";
 import type { ResumenDeHojaRespuestaArchivadaEn } from "./resumenDeHojaRespuestaArchivadaEn";
 import type { ResumenDeHojaRespuestaCreadaPor } from "./resumenDeHojaRespuestaCreadaPor";
+import type { ResumenDeHojaRespuestaUltimaCotizacion } from "./resumenDeHojaRespuestaUltimaCotizacion";
 
 export interface ResumenDeHojaRespuesta {
   id: string;
@@ -41,4 +42,6 @@ export interface ResumenDeHojaRespuesta {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   total_venta: string;
+  /** Solo en la lista. Nulo: no se ha cotizado. */
+  ultima_cotizacion?: ResumenDeHojaRespuestaUltimaCotizacion;
 }

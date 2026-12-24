@@ -3,6 +3,8 @@
 import type {
   CategoriaExplosion,
   ConceptoDeSobrecosto,
+  CotizacionDeHojaRespuesta,
+  CotizarHojaPeticion,
   ExplosionDeHojaRespuesta,
   HojaRespuesta,
   InsumoDeHojaRespuesta,
@@ -136,4 +138,33 @@ export function explosionACsv(e: ExplosionDeHojaRespuesta): string {
       ['', 'Total', '', '', '', '', Number(e.total)],
     ],
   );
+}
+
+/** Cómo va una cotización. La vencida es una enviada que ya no se puede aceptar. */
+export function estadoDeCotizacion(c: Pick<CotizacionDeHojaRespuesta, 'estado' | 'vencida'>): { texto: string; tono: 'info' | 'ok' | 'danger' | 'warn' | 'outline' } {
+  if (c.estado === 'aceptada') return { texto: 'Aceptada', tono: 'ok' };
+  if (c.estado === 'rechazada') return { texto: 'Rechazada', tono: 'danger' };
+  if (c.estado === 'reemplazada') return { texto: 'Reemplazada', tono: 'outline' };
+  return c.vencida ? { texto: 'Vencida', tono: 'warn' } : { texto: 'Esperando respuesta', tono: 'info' };
+}
+
+/** Por qué no se puede emitir otra, o nulo. El servidor lo vuelve a revisar. */
+export function impideCotizar(hoja: HojaRespuesta, aceptada: boolean): string | null {
+  if (hoja.archivada_en) return 'Está archivado: sácalo del archivo para cotizarlo.';
+  if (aceptada) return 'El cliente ya aceptó una. Duplica el presupuesto para cotizar algo distinto.';
+  const conCantidad = hoja.renglones.filter((r) => r.tipo === 'concepto' && Number(r.cantidad) > 0);
+  if (conCantidad.length === 0) return 'Ningún concepto tiene cantidad.';
+  const faltan = conCantidad.filter((r) => r.precio_unitario == null).length;
+  if (faltan > 0) return `${faltan === 1 ? 'Falta el precio de un concepto' : `Faltan los precios de ${faltan} conceptos`} con cantidad.`;
+  return null;
+}
+
+/** Lo que se manda al emitir, o por qué no. Un IVA vacío es «más IVA», no 0 %. */
+export function leerCotizacion(f: { cliente: string; vigencia: string; iva: string; condiciones: string }): CotizarHojaPeticion | string {
+  if (!f.cliente.trim()) return 'Falta el cliente.';
+  const dias = f.vigencia.trim();
+  if (dias && (!/^\d{1,3}$/.test(dias) || Number(dias) < 1 || Number(dias) > 365)) return 'La vigencia va de 1 a 365 días.';
+  const iva = f.iva.trim();
+  if (iva && (!/^\d{1,3}(\.\d{1,2})?$/.test(iva) || Number(iva) > 100)) return 'El IVA va de 0 a 100, con hasta dos decimales.';
+  return { cliente: f.cliente.trim(), vigencia_dias: dias ? Number(dias) : null, iva_pct: iva || null, condiciones: f.condiciones.trim() || null };
 }

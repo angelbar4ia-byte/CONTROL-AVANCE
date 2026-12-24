@@ -10,6 +10,7 @@ import type { HojaRespuestaNotas } from "./hojaRespuestaNotas";
 import type { HojaRespuestaOrigen } from "./hojaRespuestaOrigen";
 import type { HojaRespuestaArchivadaEn } from "./hojaRespuestaArchivadaEn";
 import type { HojaRespuestaCreadaPor } from "./hojaRespuestaCreadaPor";
+import type { HojaRespuestaUltimaCotizacion } from "./hojaRespuestaUltimaCotizacion";
 import type { VentaRespuesta } from "./ventaRespuesta";
 import type { RenglonDeHojaRespuesta } from "./renglonDeHojaRespuesta";
 
@@ -43,6 +44,8 @@ export interface HojaRespuesta {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   total_venta: string;
+  /** Solo en la lista. Nulo: no se ha cotizado. */
+  ultima_cotizacion?: HojaRespuestaUltimaCotizacion;
   venta: VentaRespuesta;
   renglones: RenglonDeHojaRespuesta[];
 }

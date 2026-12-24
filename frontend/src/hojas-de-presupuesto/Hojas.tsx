@@ -19,7 +19,7 @@ import { useSesion } from '@/app/sesion';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { Modal } from '@/lib/Modal';
-import { puedeArmar } from './reglas';
+import { estadoDeCotizacion, puedeArmar } from './reglas';
 
 export default function Hojas() {
   const { sesion } = useSesion();
@@ -71,13 +71,14 @@ export default function Hojas() {
                 <th className="is-num">Costo directo</th>
                 <th className="is-num">Precio de venta</th>
                 <th>Estado</th>
+                <th>Cotización</th>
                 <th>Último cambio</th>
               </tr>
             </thead>
             <tbody>
               {filas.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-mute text-sm">
+                  <td colSpan={9} className="text-mute text-sm">
                     {consulta.isLoading ? 'Cargando…' : todas.length === 0 ? 'Todavía no hay presupuestos para clientes.' : 'Ninguno coincide.'}
                   </td>
                 </tr>
@@ -96,6 +97,9 @@ export default function Hojas() {
                     <td className="is-num mono">{h.conceptos > 0 && h.conceptos === h.sin_precio ? '—' : fmtMXN(h.total_venta)}</td>
                     <td>
                       <Estado hoja={h} />
+                    </td>
+                    <td className="text-sm">
+                      <UltimaCotizacion hoja={h} />
                     </td>
                     <td className="text-sm">{fmtFecha(h.updated_at)}</td>
                   </tr>
@@ -116,6 +120,16 @@ function Estado({ hoja: h }: { readonly hoja: ResumenDeHojaRespuesta }) {
   if (h.sin_precio > 0) return <span className="badge badge--danger">{h.sin_precio} sin precio</span>;
   if (h.por_actualizar > 0) return <span className="badge badge--warn">{h.por_actualizar} por actualizar</span>;
   return <span className="badge badge--ok">Al día</span>;
+}
+
+function UltimaCotizacion({ hoja: { ultima_cotizacion: c } }: { readonly hoja: ResumenDeHojaRespuesta }) {
+  if (!c) return <span className="text-mute">Sin cotizar</span>;
+  const { texto, tono } = estadoDeCotizacion(c);
+  return (
+    <>
+      <span className={`badge badge--${tono}`}>{texto}</span> <span className="mono text-xs">{c.folio}</span>
+    </>
+  );
 }
 
 type Partir = 'cuantificado' | 'copia' | 'cero';
