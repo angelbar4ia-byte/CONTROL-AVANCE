@@ -104,6 +104,7 @@ describe('navegación por rol (§5.1)', () => {
     const conCatalogo = todos.filter((rol) => rutaPermitida(rol, '/catalogo-global'));
     expect(conCatalogo).toEqual(['control_obra', 'super_intendente', 'costos', 'proyectos']);
     expect(rutaPermitida('proyectos', '/obras')).toBe(false);
+    expect(todos.filter((rol) => rutaPermitida(rol, '/hojas-de-presupuesto/1'))).toEqual(conCatalogo);
     expect(rutaInicial('proyectos')).toBe('/catalogo-global');
     for (const rol of ROLES) expect(rutaPermitida(rol, rutaInicial(rol))).toBe(true);
   });

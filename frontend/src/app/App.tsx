@@ -71,6 +71,8 @@ import Torre from '@/torre/Torre';
 import ExtraCatalogo from '@/extras/ExtraCatalogo';
 import Revisiones from '@/revisiones/Revisiones';
 import CierresDeObra from '@/cierresObra/CierresDeObra';
+import Hoja from '@/hojas-de-presupuesto/Hoja';
+import Hojas from '@/hojas-de-presupuesto/Hojas';
 import CatalogoGlobal from '@/catalogo-global/CatalogoGlobal';
 import { rutaInicial } from '@/shell/navegacion';
 import Presupuesto from '@/presupuesto/Presupuesto';
@@ -143,6 +145,9 @@ function Rutas() {
         {/* Cada concepto con sus versiones, su matriz y su precio (0223): Costos prepara, Control de obra
             autoriza, Super intendente y Proyectos consultan. */}
         <Route path="/catalogo-global" element={<CatalogoGlobal />} />
+        {/* El presupuesto que se arma para un cliente después de cuantificar (0225). No es el del prototipo. */}
+        <Route path="/hojas-de-presupuesto" element={<Hojas />} />
+        <Route path="/hojas-de-presupuesto/:hojaId" element={<Hoja />} />
         {/* Las features se registran aquí conforme se implementan. */}
         {/* Proyecto → Cluster → Obra: una sola pantalla montada en la ruta
             que cada rol trae en su sidebar (§5.1, §5.3) — "Mis obras" y

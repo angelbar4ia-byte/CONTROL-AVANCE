@@ -49,7 +49,7 @@ export function diasDelPrecio(f: ConceptoGlobalRespuesta, hoy: Date): number | n
 
 export interface Aviso {
   readonly etiqueta: string;
-  readonly tono: 'ok' | 'warn' | 'danger' | 'info' | 'neutral';
+  readonly tono: 'ok' | 'warn' | 'danger' | 'info' | 'outline';
 }
 
 /** Lo que hay que atender de un concepto, lo más urgente primero. Vacío: está al día. */
@@ -58,7 +58,7 @@ export function avisosDe(f: ConceptoGlobalRespuesta): Aviso[] {
   if (sinPrecio(f)) avisos.push({ etiqueta: 'Sin precio', tono: 'danger' });
   if (f.por_autorizar > 0) avisos.push({ etiqueta: 'Por autorizar', tono: 'info' });
   if (f.por_actualizar > 0) avisos.push({ etiqueta: 'Precio por actualizar', tono: 'warn' });
-  if (f.borradores > 0) avisos.push({ etiqueta: 'En borrador', tono: 'neutral' });
+  if (f.borradores > 0) avisos.push({ etiqueta: 'En borrador', tono: 'outline' });
   return avisos;
 }
 
@@ -139,8 +139,8 @@ export function estadoDeVersion(v: VersionDelCatalogoRespuesta): Aviso {
     activa: { etiqueta: 'Activa', tono: 'ok' },
     por_autorizar: { etiqueta: 'Por autorizar', tono: 'info' },
     precio_por_actualizar: { etiqueta: 'Precio por actualizar', tono: 'warn' },
-    borrador: { etiqueta: 'Borrador', tono: 'neutral' },
-    retirada: { etiqueta: 'Retirada', tono: 'neutral' },
+    borrador: { etiqueta: 'Borrador', tono: 'outline' },
+    retirada: { etiqueta: 'Retirada', tono: 'outline' },
   };
   return estados[v.estado];
 }

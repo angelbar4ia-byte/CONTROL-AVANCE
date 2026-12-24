@@ -18,6 +18,7 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { FilasVirtuales, useTablaVirtual } from '@/lib/tablaVirtual';
 import { DetalleDelConcepto } from './DetalleDelConcepto';
+import { PreciosPedidos } from './PreciosPedidos';
 import {
   FILTROS,
   avisosDe,
@@ -79,6 +80,8 @@ export default function CatalogoGlobal() {
       </div>
 
       {consulta.error && <ErrorBanner mensaje={consulta.error.message} />}
+
+      <PreciosPedidos rol={sesion.rol} catalogo={todas} onAbrir={setAbierto} />
 
       <div className="row gap-12 mb-8" style={{ flexWrap: 'wrap' }} role="group" aria-label="Lo pendiente">
         {pendientes.map((p) => (

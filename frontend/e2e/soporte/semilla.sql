@@ -224,6 +224,10 @@ select :org_id, k.id, 'insumo', i.id,
 from concepto k, insumo i
 where k.org_id = :org_id and k.clave = 'E2E-CGL' and i.org_id = :org_id and i.clave in ('CGI-BLO', 'CGI-OFI');
 
+-- Presupuestos a clientes (0225): un concepto sin precio que Proyectos pide. Ningún otro spec lo toca.
+insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id) values
+  (:org_id, 'concepto', 'E2E-HSP', 'Pérgola sin precio', :'unidad_m2', :'fam_obra');
+
 -- «Presupuesto de obras» (0221): una obra terminada con 20 % más volumen que su presupuesto, que arrancó con la versión 1 cuando el prototipo
 -- ya va en la 2, y con el mismo concepto en dos niveles. Prototipo propio y sin residente: ningún otro spec la toca. Sin `plantas`: con ellas
 -- se ofrecería como catálogo base de las obras nuevas (`q-escenario-nuevo`).
