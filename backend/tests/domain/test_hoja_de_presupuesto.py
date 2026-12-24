@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from obractrl.domain.presupuesto.correspondencia import Unidades
 from obractrl.domain.presupuesto.hoja import (
     PROFUNDIDAD_MAXIMA,
     ErrorDeHoja,
@@ -95,9 +96,13 @@ def test_las_partidas_tienen_tope() -> None:
 
 
 def test_la_unidad_debe_ser_la_misma() -> None:
-    validar_unidad("M2", "m2 ")
-    with pytest.raises(ErrorDeHoja, match="pza"):
-        validar_unidad("m2", "pza")
+    unidades = Unidades({"sal": ["SALIDA ELÉCTRICA"]})
+    validar_unidad("M2", "m² ", unidades)
+    validar_unidad("ML", "m", unidades)
+    validar_unidad("Salida eléctrica", "SAL", unidades)
+    for del_renglon, del_concepto in (("m2", "pza"), ("m2", None), (None, "pza")):
+        with pytest.raises(ErrorDeHoja, match="Elige un concepto con la misma unidad"):
+            validar_unidad(del_renglon, del_concepto, unidades)
 
 
 def test_la_cuantificacion_se_agrupa_por_nivel_y_etapa() -> None:

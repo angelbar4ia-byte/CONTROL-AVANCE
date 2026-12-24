@@ -1,7 +1,8 @@
 /**
  * Los presupuestos que se arman para clientes (0225): la lista y el alta.
  *
- * Se puede partir de lo cuantificado, de otra hoja o de cero. Las cantidades se copian; los precios son los del catálogo global.
+ * Se puede partir de lo cuantificado, del catálogo que mandó el cliente, de otra hoja o de cero. Las cantidades se copian; los precios
+ * son los del catálogo global.
  */
 
 import { useMutation } from '@tanstack/react-query';
@@ -146,7 +147,7 @@ function UltimaCotizacion({ hoja: { ultima_cotizacion: c } }: { readonly hoja: R
   );
 }
 
-type Partir = 'cuantificado' | 'copia' | 'cero';
+type Partir = 'cuantificado' | 'catalogo' | 'copia' | 'cero';
 
 function NuevaHoja({ hojas, onCerrar }: { readonly hojas: readonly ResumenDeHojaRespuesta[]; readonly onCerrar: () => void }) {
   const navegar = useNavigate();
@@ -165,7 +166,7 @@ function NuevaHoja({ hojas, onCerrar }: { readonly hojas: readonly ResumenDeHoja
       }),
     onSuccess: ({ id }) => navegar(`/hojas-de-presupuesto/${id}`),
   });
-  const completo = nombre.trim() !== '' && (partir === 'cero' || de !== '');
+  const completo = partir === 'catalogo' || (nombre.trim() !== '' && (partir === 'cero' || de !== ''));
 
   return (
     <Modal titulo="Nuevo presupuesto" onCerrar={onCerrar}>
@@ -173,7 +174,8 @@ function NuevaHoja({ hojas, onCerrar }: { readonly hojas: readonly ResumenDeHoja
         className="sheet__body col gap-12"
         onSubmit={(e) => {
           e.preventDefault();
-          if (completo) crear.mutate();
+          if (partir === 'catalogo') navegar('/hojas-de-presupuesto/importar', { state: { nombre: nombre.trim(), cliente: cliente.trim() } });
+          else if (completo) crear.mutate();
         }}
       >
         {crear.error && <ErrorBanner mensaje={crear.error.message} />}
@@ -196,6 +198,7 @@ function NuevaHoja({ hojas, onCerrar }: { readonly hojas: readonly ResumenDeHoja
             }}
           >
             <option value="cuantificado">Con lo cuantificado</option>
+            <option value="catalogo">Con el catálogo de conceptos del cliente (Excel)</option>
             <option value="copia">Copiando otro presupuesto</option>
             <option value="cero">Desde cero</option>
           </select>
@@ -228,8 +231,8 @@ function NuevaHoja({ hojas, onCerrar }: { readonly hojas: readonly ResumenDeHoja
           </label>
         )}
         {origenes.error && <ErrorBanner mensaje={origenes.error.message} />}
-        <button type="submit" className="btn btn--primary" disabled={!completo || crear.isPending}>
-          Crear
+        <button type="submit" className="btn btn--primary" style={{ justifyContent: 'center' }} disabled={!completo || crear.isPending}>
+          {partir === 'catalogo' ? 'Elegir el Excel' : 'Crear'}
         </button>
       </form>
     </Modal>

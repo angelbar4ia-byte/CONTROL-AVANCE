@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
+  analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet as pedirAnalisis,
   autorizarVersionApiV1CatalogoGlobalVersionesVersionIdAutorizarPost,
   devolverVersionApiV1CatalogoGlobalVersionesVersionIdDevolverPost,
   retirarVersionApiV1CatalogoGlobalVersionesVersionIdRetirarPost,
@@ -22,6 +23,7 @@ import type {
 import { BotonDeHistorial, HistorialDeCosto } from '@/catalogos/HistorialDeCosto';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
+import { PdfOExcel } from '@/lib/PdfOExcel';
 import { Sheet } from '@/lib/Sheet';
 import type { Rol } from '@/shell/navegacion';
 import { EditorDePrecio } from './EditorDePrecio';
@@ -276,6 +278,12 @@ function TarjetaDeVersion({
         )}
 
         {verMatriz && <Matriz version={v} onHistorial={onHistorial} />}
+        {verMatriz && v.renglones != null && v.renglones.length > 0 && Number(v.precio_unitario) > 0 && (
+          <div className="field">
+            <span className="field__label">Análisis de su precio</span>
+            <PdfOExcel pedir={(formato) => pedirAnalisis(v.id, { formato })} />
+          </div>
+        )}
       </div>
     </section>
   );

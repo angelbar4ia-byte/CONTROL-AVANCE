@@ -3666,6 +3666,64 @@
         }
       }
     },
+    "/api/v1/catalogo-global/versiones/{version_id}/analisis": {
+      "get": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "El análisis de su precio en PDF o Excel, a costo directo",
+        "operationId": "analisis_de_version_api_v1_catalogo_global_versiones__version_id__analisis_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx"
+              ],
+              "type": "string",
+              "default": "pdf",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo.",
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "503": {
+            "description": "El servidor no tiene con qué generar PDF."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La versión no tiene precio o matriz."
+          }
+        }
+      }
+    },
     "/api/v1/catalogo-global/{concepto_id}/versiones": {
       "post": {
         "tags": [
@@ -4062,6 +4120,92 @@
         ]
       }
     },
+    "/api/v1/hojas-de-presupuesto/importacion/vista-previa": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Revisar el catálogo que mandó un cliente",
+        "description": "Qué trae y a qué concepto del catálogo corresponde cada renglón. No guarda nada.",
+        "operationId": "revisar_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_vista_previa_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_revisar_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_vista_previa_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionDeCatalogoRespuesta"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El archivo pesa más de lo permitido."
+          },
+          "422": {
+            "description": "El archivo no se puede leer como un catálogo."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/importacion": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Crear una hoja con el catálogo que mandó un cliente",
+        "description": "Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo.",
+        "operationId": "crear_hoja_del_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_crear_hoja_del_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El archivo pesa más de lo permitido."
+          },
+          "422": {
+            "description": "El archivo no se puede leer como un catálogo."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/hojas-de-presupuesto/{hoja_id}": {
       "get": {
         "tags": [
@@ -4259,6 +4403,100 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/analisis": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "El análisis de sus precios unitarios en PDF o Excel",
+        "description": "Una tarjeta por precio y, al final, las de sus auxiliares y los conceptos que no se pueden analizar. Lleva costos: no es la cotización.",
+        "operationId": "analisis_de_hoja_api_v1_hojas_de_presupuesto__hoja_id__analisis_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx"
+              ],
+              "type": "string",
+              "default": "pdf",
+              "title": "Formato"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "costo",
+                "venta"
+              ],
+              "type": "string",
+              "description": "`costo`: sin indirectos, financiamiento, utilidad ni cargos.",
+              "default": "venta",
+              "title": "Hasta"
+            },
+            "description": "`costo`: sin indirectos, financiamiento, utilidad ni cargos."
+          },
+          {
+            "name": "renglon_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Solo el precio de ese renglón.",
+              "title": "Renglon Id"
+            },
+            "description": "Solo el precio de ese renglón."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo.",
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "503": {
+            "description": "El servidor no tiene con qué generar PDF."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Ningún precio tiene matriz."
           }
         }
       }
@@ -5139,11 +5377,11 @@
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
             }
           },
-          "404": {
-            "description": "No existe o está fuera de tu alcance."
-          },
           "503": {
             "description": "El servidor no tiene con qué generar PDF."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
           },
           "422": {
             "description": "Validation Error",
@@ -42026,7 +42264,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 500,
+                "maxLength": 32767,
                 "minLength": 1
               },
               {
@@ -42039,7 +42277,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 20
+                "maxLength": 40
               },
               {
                 "type": "null"
@@ -46147,6 +46385,93 @@
         ],
         "title": "BandaDeFachada"
       },
+      "Body_crear_hoja_del_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_post": {
+        "properties": {
+          "archivo": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Archivo",
+            "description": "El mismo que se revisó."
+          },
+          "hoja": {
+            "type": "string",
+            "title": "Hoja"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "elegidos": {
+            "type": "string",
+            "contentMediaType": "application/json",
+            "contentSchema": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Elegidos",
+            "description": "Por la fila de cada concepto, el nuestro o nulo si no está en el catálogo. Van todos."
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          }
+        },
+        "type": "object",
+        "required": [
+          "archivo",
+          "hoja",
+          "nombre",
+          "elegidos"
+        ],
+        "title": "Body_crear_hoja_del_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_post"
+      },
+      "Body_revisar_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_vista_previa_post": {
+        "properties": {
+          "archivo": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Archivo",
+            "description": "Un `.xlsx` con descripción, unidad y cantidad."
+          },
+          "hoja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja",
+            "description": "La hoja del Excel. Sin ella, la primera con encabezados."
+          }
+        },
+        "type": "object",
+        "required": [
+          "archivo"
+        ],
+        "title": "Body_revisar_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_vista_previa_post"
+      },
       "Body_subir_carga_api_v1_cargas_post": {
         "properties": {
           "archivo": {
@@ -49740,24 +50065,38 @@
             "title": "Parent Id",
             "description": "Mandarlo nulo lo saca a la raíz; no mandarlo lo deja donde está."
           },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Otro concepto del catálogo en la misma unidad, con su precio. Nulo saca del catálogo uno que llegó en la lista de un cliente."
+          },
           "descripcion": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 500,
+                "maxLength": 32767,
                 "minLength": 1
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Descripcion"
+            "title": "Descripcion",
+            "description": "La de un concepto del catálogo no se cambia, salvo que haya llegado en la lista de un cliente: entonces es la que él lee."
           },
           "unidad": {
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 20,
+                "maxLength": 40,
                 "minLength": 1
               },
               {
@@ -76380,6 +76719,35 @@
         ],
         "title": "FilaDelPlanDeApu"
       },
+      "FilaFueraRespuesta": {
+        "properties": {
+          "fila": {
+            "type": "integer",
+            "title": "Fila"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "es_error": {
+            "type": "boolean",
+            "title": "Es Error",
+            "description": "Era un concepto y no se pudo leer. Falso: una suma, una nota o una partida vacía."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fila",
+          "texto",
+          "motivo",
+          "es_error"
+        ],
+        "title": "FilaFueraRespuesta"
+      },
       "FilaSinSumar": {
         "properties": {
           "origen": {
@@ -99243,6 +99611,16 @@
         ],
         "title": "RastroDeArtefactosRespuesta"
       },
+      "Razon": {
+        "type": "string",
+        "enum": [
+          "ligado_antes",
+          "misma_clave",
+          "mismo_texto"
+        ],
+        "title": "Razon",
+        "description": "Por qué se ligó."
+      },
       "ReasignarConceptoPeticion": {
         "properties": {
           "concepto_id": {
@@ -101993,6 +102371,40 @@
             ],
             "title": "Unidad"
           },
+          "clave_cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Cliente"
+          },
+          "descripcion_cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion Cliente",
+            "description": "Como lo escribió el cliente en su catálogo; con sus palabras se le cotiza. Nula: el renglón no llegó en uno."
+          },
+          "unidad_cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Cliente"
+          },
           "cantidad": {
             "anyOf": [
               {
@@ -102367,6 +102779,112 @@
         ],
         "title": "RenglonDeSolicitudRespuesta",
         "description": "Una línea contra el proyecto: lo que hay, lo que se agrega y lo que cuesta de más."
+      },
+      "RenglonDelClienteRespuesta": {
+        "properties": {
+          "fila": {
+            "type": "integer",
+            "title": "Fila",
+            "description": "La del Excel."
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoRenglon"
+          },
+          "nivel": {
+            "type": "integer",
+            "title": "Nivel"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad",
+            "description": "Nula en un concepto: el archivo no la trae y entra en cero."
+          },
+          "unidades": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unidades",
+            "description": "Las del catálogo que son la misma. Vacía en un concepto: no la tenemos y no se puede ligar."
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "El que se liga solo. Nulo: lo decide una persona."
+          },
+          "razon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Razon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Por qué se ligó solo."
+          },
+          "sugerencias": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Sugerencias",
+            "description": "Los que se parecen, del más al menos."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fila",
+          "tipo",
+          "nivel",
+          "descripcion",
+          "unidades",
+          "sugerencias"
+        ],
+        "title": "RenglonDelClienteRespuesta"
       },
       "RenglonEnsamblePeticion": {
         "properties": {
@@ -105012,6 +105530,58 @@
           "avisos"
         ],
         "title": "RevisionDeArtefacto"
+      },
+      "RevisionDeCatalogoRespuesta": {
+        "properties": {
+          "hojas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hojas",
+            "description": "Las del Excel."
+          },
+          "hoja": {
+            "type": "string",
+            "title": "Hoja",
+            "description": "La que se leyó."
+          },
+          "encabezados": {
+            "type": "integer",
+            "title": "Encabezados",
+            "description": "La fila donde se encontraron."
+          },
+          "trae_precios": {
+            "type": "boolean",
+            "title": "Trae Precios",
+            "description": "El archivo trae precios o importes; no se toman."
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDelClienteRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones"
+          },
+          "fuera": {
+            "items": {
+              "$ref": "#/components/schemas/FilaFueraRespuesta"
+            },
+            "type": "array",
+            "title": "Fuera",
+            "description": "Las filas que no entran y por qué."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hojas",
+          "hoja",
+          "encabezados",
+          "trae_precios",
+          "renglones",
+          "fuera"
+        ],
+        "title": "RevisionDeCatalogoRespuesta"
       },
       "RevisionDeLaCorreccion": {
         "properties": {

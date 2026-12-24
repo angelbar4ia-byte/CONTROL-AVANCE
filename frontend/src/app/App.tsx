@@ -74,6 +74,7 @@ import Revisiones from '@/revisiones/Revisiones';
 import CierresDeObra from '@/cierresObra/CierresDeObra';
 import Hoja from '@/hojas-de-presupuesto/Hoja';
 import Hojas from '@/hojas-de-presupuesto/Hojas';
+import ImportarCatalogo from '@/hojas-de-presupuesto/ImportarCatalogo';
 import CatalogoGlobal from '@/catalogo-global/CatalogoGlobal';
 import { CONSULTA_PRECIOS, pendientesDePrecios, rutaInicial } from '@/shell/navegacion';
 import Presupuesto from '@/presupuesto/Presupuesto';
@@ -153,6 +154,7 @@ function Rutas() {
         <Route path="/catalogo-global" element={<CatalogoGlobal />} />
         {/* El presupuesto que se arma para un cliente después de cuantificar (0225). No es el del prototipo. */}
         <Route path="/hojas-de-presupuesto" element={<Hojas />} />
+        <Route path="/hojas-de-presupuesto/importar" element={<ImportarCatalogo />} />
         <Route path="/hojas-de-presupuesto/:hojaId" element={<Hoja />} />
         {/* Las features se registran aquí conforme se implementan. */}
         {/* Proyecto → Cluster → Obra: una sola pantalla montada en la ruta

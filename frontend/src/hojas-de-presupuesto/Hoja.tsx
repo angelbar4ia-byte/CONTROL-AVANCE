@@ -34,8 +34,9 @@ import { fmtMXN } from '@/lib/formato';
 import { Cotizaciones } from './Cotizaciones';
 import { EditarRenglon } from './EditarRenglon';
 import { Explosion } from './Explosion';
+import { ImprimirAnalisis } from './ImprimirAnalisis';
 import { ContraElMinimo, DesgloseDeVenta, EditorDeSobrecosto } from './PrecioDeVenta';
-import { destinosDe, fmtCantidad, fmtPct, formaDeVenta, hojaACsv, leerCantidad, leerSobrecosto, puedeArmar } from './reglas';
+import { destinosDe, fmtCantidad, fmtPct, formaDeVenta, hojaACsv, leerCantidad, leerSobrecosto, nombreDe, puedeArmar } from './reglas';
 import { Simulacion } from './Simulacion';
 
 type Accion = () => Promise<unknown>;
@@ -58,6 +59,7 @@ export default function Hoja() {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>('costo');
   const [ajustando, setAjustando] = useState(false);
+  const [imprimiendo, setImprimiendo] = useState(false);
   const [cerradas, setCerradas] = useState<ReadonlySet<string>>(new Set());
   const consulta = useVerHojaApiV1HojasDePresupuestoHojaIdGet<HojaRespuesta, ErrorApi>(hojaId);
   const catalogo = useListarCatalogoGlobalApiV1CatalogoGlobalGet<ConceptoGlobalRespuesta[], ErrorApi>();
@@ -118,6 +120,9 @@ export default function Hoja() {
             onClick={() => descargarCsv(`${hoja.folio}${vista === 'venta' ? '-venta' : ''}.csv`, hojaACsv(hoja, vista === 'venta'))}
           >
             <Download size={14} aria-hidden /> Exportar CSV
+          </button>
+          <button type="button" className="btn btn--sm" disabled={hoja.conceptos === 0} onClick={() => setImprimiendo(true)}>
+            <Download size={14} aria-hidden /> Análisis de precios
           </button>
           {arma && (
             <>
@@ -272,7 +277,7 @@ export default function Hoja() {
                 <thead>
                   <tr>
                     <th>Nº</th>
-                    <th>Concepto</th>
+                    <th className="cell-larga">Concepto</th>
                     <th>Unidad</th>
                     <th className="is-num">Cantidad</th>
                     <th className="is-num">Precio unitario</th>
@@ -303,7 +308,7 @@ export default function Hoja() {
                       }}
                       onCantidad={(cantidad) => hacer(() => cambiarRenglon(hoja.id, r.id, { cantidad }))}
                       onMover={(direccion) => hacer(() => mover(hoja.id, r.id, { direccion }))}
-                      onPedir={() => hacer(() => pedirPrecio(hoja.id, r.id, {}), `Se pidió a Costos el precio de ${r.clave ?? r.descripcion}.`)}
+                      onPedir={() => hacer(() => pedirPrecio(hoja.id, r.id, {}), `Se pidió a Costos el precio de ${nombreDe(r)}.`)}
                       onAbrir={() => setAbierto(r.id)}
                     />
                   ))}
@@ -314,6 +319,7 @@ export default function Hoja() {
         </>
       )}
 
+      {imprimiendo && <ImprimirAnalisis hoja={hoja} onCerrar={() => setImprimiendo(false)} />}
       {ajustando && (
         <EditorDeSobrecosto
           hoja={hoja}
@@ -330,8 +336,10 @@ export default function Hoja() {
       {renglonAbierto && (
         <EditarRenglon
           key={renglonAbierto.id}
+          hojaId={hoja.id}
           renglon={renglonAbierto}
           renglones={hoja.renglones}
+          catalogo={catalogo.data ?? []}
           edita={edita}
           ocupado={accion.isPending}
           onGuardar={(cambios) => {
@@ -373,17 +381,19 @@ function Fila({
   readonly onAbrir: () => void;
 }) {
   const partida = r.tipo === 'partida';
-  const nombre = r.clave ?? r.descripcion;
+  const nombre = nombreDe(r);
+  // Sin ligar, su descripción ya es la del cliente.
+  const delCliente = [r.clave_cliente, r.concepto_id && r.descripcion_cliente].filter(Boolean).join(' · ');
   const precio = aVenta ? r.precio_venta : r.precio_unitario;
   const importe = aVenta ? r.importe_venta : r.importe;
   return (
     <tr aria-label={`${r.numero} ${nombre}`}>
       <td className="mono text-sm">{r.numero}</td>
-      <td className="text-sm">
-        <div style={{ paddingLeft: r.nivel * 16, maxWidth: 460 }}>
+      <td className="text-sm cell-larga">
+        <div style={{ paddingLeft: r.nivel * 16 }}>
           {partida ? (
-            <button type="button" className="btn btn--ghost btn--sm" aria-expanded={!cerrada} onClick={onAlternar}>
-              {cerrada ? '▸' : '▾'} <strong>{r.descripcion}</strong>
+            <button type="button" className="btn btn--ghost btn--sm" style={{ maxWidth: '100%' }} aria-expanded={!cerrada} title={r.descripcion} onClick={onAlternar}>
+              {cerrada ? '▸' : '▾'} {r.clave_cliente && <span className="mono text-mute">{r.clave_cliente}</span>} <strong className="truncate">{r.descripcion}</strong>
             </button>
           ) : (
             <>
@@ -398,6 +408,11 @@ function Fila({
               <div className="text-xs text-mute truncate" title={r.descripcion}>
                 {r.descripcion}
               </div>
+              {delCliente && (
+                <div className="text-xs truncate" title={delCliente}>
+                  Cliente: {delCliente}
+                </div>
+              )}
               {r.rechazo && <div className="text-xs">Rechazado: {r.rechazo}</div>}
             </>
           )}
@@ -583,7 +598,6 @@ function Agregar({
             <input
               className="input"
               style={{ flex: 1 }}
-              maxLength={500}
               aria-label={que === 'partida' ? 'Nombre de la partida' : 'Descripción del concepto'}
               placeholder={que === 'partida' ? 'Nombre de la partida' : 'Qué es'}
               value={descripcion}
@@ -593,7 +607,7 @@ function Agregar({
               <input
                 className="input"
                 style={{ width: 90 }}
-                maxLength={20}
+                maxLength={40}
                 aria-label="Unidad"
                 placeholder="Unidad"
                 value={unidad}

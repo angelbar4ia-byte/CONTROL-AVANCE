@@ -142,7 +142,8 @@ class RepositorioVersionesConceptoSQL:
         fila = (
             await self._sesion.execute(
                 text(
-                    "select c.id as concepto_id, c.clave, c.descripcion, c.tipo::text as tipo, u.clave as unidad "
+                    "select c.id as concepto_id, c.clave, c.descripcion, c.tipo::text as tipo, u.clave as unidad, "
+                    "(select g.nombre from organizacion g where g.id = c.org_id) as organizacion "
                     "from concepto c left join unidad u on u.id = c.unidad_id where c.id = :id"
                 ),
                 {"id": str(concepto_id)},

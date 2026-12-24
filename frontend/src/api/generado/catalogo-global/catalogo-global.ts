@@ -26,6 +26,7 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
   ConceptoConVersionesRespuesta,
   ConceptoGlobalRespuesta,
   DevolverPeticion,
@@ -864,6 +865,548 @@ export function useVerConceptoDelCatalogoGlobalApiV1CatalogoGlobalConceptoIdGet<
   const queryOptions =
     getVerConceptoDelCatalogoGlobalApiV1CatalogoGlobalConceptoIdGetQueryOptions(
       conceptoId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary El análisis de su precio en PDF o Excel, a costo directo
+ */
+export const analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet =
+  (
+    versionId: string,
+    params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<unknown>(
+      {
+        url: `/api/v1/catalogo-global/versiones/${versionId}/analisis`,
+        method: "GET",
+        params,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfiniteQueryKey =
+  (
+    versionId?: string,
+    params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/catalogo-global/versiones/${versionId}/analisis`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetQueryKey =
+  (
+    versionId?: string,
+    params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  ) => {
+    return [
+      `/api/v1/catalogo-global/versiones/${versionId}/analisis`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+        >
+      >
+    >,
+    TError = void,
+  >(
+    versionId: string,
+    params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfiniteQueryKey(
+        versionId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+        >
+      >
+    > = ({ signal }) =>
+      analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet(
+        versionId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!versionId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >
+  >;
+export type AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfiniteQueryError =
+  void;
+
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params:
+    | undefined
+    | AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El análisis de su precio en PDF o Excel, a costo directo
+ */
+
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetInfiniteQueryOptions(
+      versionId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >,
+    TError = void,
+  >(
+    versionId: string,
+    params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetQueryKey(
+        versionId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+        >
+      >
+    > = ({ signal }) =>
+      analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet(
+        versionId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!versionId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+      >
+    >
+  >;
+export type AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetQueryError =
+  void;
+
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<
+      typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params:
+    | undefined
+    | AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<
+      typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<
+      typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El análisis de su precio en PDF o Excel, a costo directo
+ */
+
+export function useAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<
+      typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+    >
+  >,
+  TError = void,
+>(
+  versionId: string,
+  params?: AnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAnalisisDeVersionApiV1CatalogoGlobalVersionesVersionIdAnalisisGetQueryOptions(
+      versionId,
+      params,
       options,
     );
 

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CambiarRenglonPeticionParentId } from "./cambiarRenglonPeticionParentId";
+import type { CambiarRenglonPeticionConceptoId } from "./cambiarRenglonPeticionConceptoId";
 import type { CambiarRenglonPeticionDescripcion } from "./cambiarRenglonPeticionDescripcion";
 import type { CambiarRenglonPeticionUnidad } from "./cambiarRenglonPeticionUnidad";
 import type { CambiarRenglonPeticionCantidad } from "./cambiarRenglonPeticionCantidad";
@@ -14,6 +15,9 @@ import type { CambiarRenglonPeticionVersionId } from "./cambiarRenglonPeticionVe
 export interface CambiarRenglonPeticion {
   /** Mandarlo nulo lo saca a la raíz; no mandarlo lo deja donde está. */
   parent_id?: CambiarRenglonPeticionParentId;
+  /** Otro concepto del catálogo en la misma unidad, con su precio. Nulo saca del catálogo uno que llegó en la lista de un cliente. */
+  concepto_id?: CambiarRenglonPeticionConceptoId;
+  /** La de un concepto del catálogo no se cambia, salvo que haya llegado en la lista de un cliente: entonces es la que él lee. */
   descripcion?: CambiarRenglonPeticionDescripcion;
   unidad?: CambiarRenglonPeticionUnidad;
   cantidad?: CambiarRenglonPeticionCantidad;

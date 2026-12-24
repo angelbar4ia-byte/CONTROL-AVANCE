@@ -6,13 +6,16 @@ import type {
   ExplosionDeHojaRespuesta,
   HojaRespuesta,
   RenglonDeHojaRespuesta,
+  RenglonDelClienteRespuesta,
   VentaRespuesta,
 } from '@/api/generado/modelo';
 import {
   comparacionACsv,
   conCualComparar,
+  conQueEntra,
   destinosDe,
   estadoDeCotizacion,
+  estadoDeLoPedido,
   explosionACsv,
   factorDe,
   fmtCantidad,
@@ -25,6 +28,8 @@ import {
   leerCotizacion,
   leerMinimo,
   leerSobrecosto,
+  loQuePide,
+  nombreDe,
   porCategoria,
   puedeArmar,
   quedaBajoElMinimo,
@@ -60,6 +65,34 @@ describe('la hoja de presupuesto', () => {
     const csv = hojaACsv({ renglones: [A, C, D], sin_precio: 1, total: '50.00' } as unknown as HojaRespuesta);
     expect(csv).toContain('C,C-1,C,m2,2.5,Sin precio,');
     expect(csv).toContain('faltan 1 sin precio');
+  });
+
+  it('el CSV lleva lo que escribió el cliente solo si la hoja nació de su catálogo', () => {
+    const ligado = { ...C, clave_cliente: 'A.1', descripcion_cliente: 'Muro, 2 caras', unidad_cliente: 'M²' };
+    const csv = (renglones: RenglonDeHojaRespuesta[]) => hojaACsv({ renglones, sin_precio: 0, total: '0' } as unknown as HojaRespuesta);
+    expect(csv([C])).not.toContain('del cliente');
+    expect(csv([D, ligado])).toContain('Importe,Clave del cliente,Descripción del cliente,Unidad del cliente');
+    expect(csv([D, ligado])).toContain('Sin precio,,A.1,"Muro, 2 caras",M²');
+    expect(csv([D, ligado])).toContain('D,,D,,,,50,,,');
+  });
+
+  it('un renglón sin clave se nombra con el principio de su descripción', () => {
+    expect(nombreDe(C)).toBe('C-1');
+    expect(nombreDe({ clave: null, descripcion: 'Banca' })).toBe('Banca');
+    expect(nombreDe({ clave: null, descripcion: 'x'.repeat(3000) })).toHaveLength(81);
+  });
+
+  it('lo que se elige para un texto vale para todas las filas que dicen lo mismo', () => {
+    const pide = (fila: number, extra: Partial<RenglonDelClienteRespuesta> = {}) =>
+      ({ fila, descripcion: 'Muro', unidad: 'm2', concepto_id: null, sugerencias: ['uno'], ...extra }) as RenglonDelClienteRespuesta;
+    const [a, b, otraUnidad, solo, nuevo] = [pide(1), pide(9), pide(2, { unidad: 'pza' }), pide(3, { descripcion: 'Firme', concepto_id: 'firme', sugerencias: [] }), pide(4, { descripcion: 'Banca', sugerencias: [] })];
+    const nada = new Map<string, string | null>();
+    expect([a, b, otraUnidad, solo, nuevo].map((x) => estadoDeLoPedido(x, nada))).toEqual(['por_revisar', 'por_revisar', 'por_revisar', 'ligado', 'fuera']);
+    const una = new Map([[loQuePide(a), 'uno']]);
+    expect([a, b, otraUnidad].map((x) => conQueEntra(x, una))).toEqual(['uno', 'uno', null]);
+    // También se puede decir que no es ninguno, aunque se haya ligado solo.
+    const ninguno = new Map([[loQuePide(a), null], [loQuePide(solo), null]]);
+    expect([a, solo].map((x) => [conQueEntra(x, ninguno), estadoDeLoPedido(x, ninguno)])).toEqual([[null, 'fuera'], [null, 'fuera']]);
   });
 
   it('el CSV a precio de venta lleva los precios de venta', () => {

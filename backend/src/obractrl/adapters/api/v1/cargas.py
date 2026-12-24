@@ -36,6 +36,7 @@ from fastapi import (
 from fastapi.responses import Response
 from pydantic import BaseModel, BeforeValidator, Field
 
+from obractrl.adapters.api.archivos import leer_con_tope
 from obractrl.adapters.api.casos_uso import (
     AVISA_PRECIOS,
     AprobarPendientesEnLoteDep,
@@ -47,7 +48,6 @@ from obractrl.adapters.api.casos_uso import (
     RevertirCargaEnCadenaDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
-from obractrl.adapters.excel.lector import LIMITES
 from obractrl.adapters.excel.plantillas import nombre_de_plantilla, plantilla_de
 from obractrl.application.casos_uso.gestionar_carga import (
     ComandoEjecutarCarga,
@@ -221,30 +221,6 @@ class ReversaRespuesta(BaseModel):
     )
 
 
-async def _leer_con_tope(archivo: UploadFile) -> bytes:
-    """Lee el archivo en trozos, cortando en cuanto pasa el tope.
-
-    `await archivo.read()` sin argumento traería el cuerpo completo a memoria
-    antes de poder medirlo: con un archivo de varios GB eso es el ataque, no
-    la defensa. Aquí se corta en el trozo que cruza el límite.
-    """
-    tope = LIMITES.bytes_maximos
-    trozos: list[bytes] = []
-    leidos = 0
-    while trozo := await archivo.read(1024 * 1024):
-        leidos += len(trozo)
-        if leidos > tope:
-            raise HTTPException(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                detail=(
-                    f"El archivo excede el máximo de "
-                    f"{tope // 1024 // 1024} MB por carga."
-                ),
-            )
-        trozos.append(trozo)
-    return b"".join(trozos)
-
-
 @router.post(
     "/cargas",
     response_model=CargaRespuesta,
@@ -367,7 +343,7 @@ async def subir_carga(
             detail="prototipo_id es obligatorio para tipo='programa_base' (§7.5).",
         )
 
-    contenido = await _leer_con_tope(archivo)
+    contenido = await leer_con_tope(archivo)
     caso_uso = await fabrica.para(tipo)
     resultado = await caso_uso.ejecutar(
         ComandoEjecutarCarga(
