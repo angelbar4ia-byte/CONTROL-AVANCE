@@ -458,15 +458,17 @@ class RepositorioArtefactosGeneralesSQL:
         return await self._filas(
             """
             with recursive sube as (
-              select n.id as hoja, n.parent_id as rama, a.concepto_id, a.cant_base as cantidad, a.precio_unitario, n.orden
+              select n.id as hoja, n.parent_id as rama, a.concepto_id, a.cant_base as cantidad, a.precio_unitario, n.orden,
+                     coalesce(nullif(btrim(a.descripcion), ''), n.nombre) as partida
                 from actividad a join prototipo_nodo n on n.id = a.prototipo_nodo_id
                where a.obra_id = :o and a.concepto_id is not null
               union all
-              select s.hoja, p.parent_id, s.concepto_id, s.cantidad, s.precio_unitario, s.orden
+              select s.hoja, p.parent_id, s.concepto_id, s.cantidad, s.precio_unitario, s.orden, s.partida
                 from sube s join prototipo_nodo p on p.id = s.rama where p.parent_id is not null
             )
             select r.id, r.nombre, r.parent_id, s.concepto_id, c.clave, c.descripcion, u.clave as unidad, sum(s.cantidad) as cantidad,
-                   sum(s.cantidad * s.precio_unitario) as importe, min(s.orden) as orden, r.orden as orden_de_la_rama
+                   sum(s.cantidad * s.precio_unitario) as importe, min(s.orden) as orden, r.orden as orden_de_la_rama,
+                   (array_agg(s.partida order by s.orden, s.hoja))[1] as partida
               from sube s
               join prototipo_nodo r on r.id = s.rama
               join concepto c on c.id = s.concepto_id and c.estatus = 'activo'

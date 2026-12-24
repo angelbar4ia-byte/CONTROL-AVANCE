@@ -42,6 +42,7 @@ from obractrl.domain.cuantificacion.artefacto_general import (
     exigir_que_valida,
     limpiar_opciones,
     limpiar_tipos,
+    nombre_del_elemento,
     revisar,
     tipo_del_colocado,
 )
@@ -184,7 +185,7 @@ class GestionarArtefactos:
             elementos.append(
                 {
                     "uid": str(e.get("uid") or uuid.uuid4().hex[:12]),
-                    "nombre": _texto_corto(e.get("nombre")) or (str(conceptos[0]["descripcion"])[:80].strip() if conceptos else ""),
+                    "nombre": _texto_corto(e.get("nombre")) or (nombre_del_elemento(None, conceptos[0]["descripcion"]) if conceptos else ""),
                     "servicio": e.get("servicio"), "regla": str(e.get("regla") or ""), "cantidad": e.get("cantidad"), "cada_m": e.get("cada_m"),
                     "con_extremos": bool(e.get("con_extremos")), "lados": e.get("lados"), "lugar": e.get("lugar") or SU_NIVEL,
                     "va": e.get("va") is not False, "tipos": list(e["tipos"]) if e.get("tipos") is not None else None, "conceptos": conceptos,
@@ -330,7 +331,7 @@ class GestionarArtefactos:
             raise ErrorDeArtefactoGeneral("Esa rama no está en la obra o no tiene entre 2 y 25 conceptos.")
         elementos = [
             {
-                "nombre": str(f["descripcion"])[:80].strip(), "regla": "por_pieza", "cantidad": Decimal(str(f["cantidad"])).quantize(Decimal("0.0001")),
+                "nombre": nombre_del_elemento(f.get("partida"), f["descripcion"]), "regla": "por_pieza", "cantidad": Decimal(str(f["cantidad"])).quantize(Decimal("0.0001")),
                 "lugar": DONDE_ARRANCA if f["clave"] in CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE else SU_NIVEL,
                 "conceptos": [{"concepto_id": f["concepto_id"]}],
             }

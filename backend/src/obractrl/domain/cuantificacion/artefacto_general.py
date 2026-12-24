@@ -304,3 +304,14 @@ def exigir_que_edita(rol: str) -> None:
 def exigir_que_valida(rol: str) -> None:
     if rol not in ROLES_QUE_VALIDAN:
         raise ErrorDeArtefactoGeneral("Solo Control de obra valida un artefacto.")
+
+
+def nombre_del_elemento(partida: str | None, descripcion: str | None, *, tope: int = 80) -> str:
+    """Cómo se llama un elemento que sale del presupuesto: el nombre corto de su partida o, si falta, la descripción del concepto. Lo que no cabe en ``tope``
+    letras se corta en una palabra completa y termina con «…»."""
+    nombre = " ".join(str(partida or "").split()) or " ".join(str(descripcion or "").split())
+    if len(nombre) <= tope:
+        return nombre
+    cabe = nombre[:tope]  # si la letra que sigue a ``tope - 1`` es un espacio, la última palabra está entera
+    corte = cabe.rfind(" ")
+    return f"{(cabe[:corte] if corte > 0 else cabe[:-1]).rstrip(' ,;:.')}…"

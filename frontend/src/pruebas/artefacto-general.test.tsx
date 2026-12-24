@@ -14,6 +14,7 @@ import {
   rotuloEnElPlano,
   type Borrador,
   type ElementoDelBorrador,
+  nombreDeElemento,
 } from '@/cuantificador/artefactos/reglas';
 
 const elemento: ElementoDelBorrador = {
@@ -34,6 +35,14 @@ const elemento: ElementoDelBorrador = {
 const borrador: Borrador = { ...BORRADOR_VACIO, nombre: ' Guarnición ', forma: 'linea', elementos: [elemento] };
 
 describe('el artefacto general en pantalla', () => {
+  it('nombra el elemento agregado del catálogo sin cortar palabras', () => {
+    expect(nombreDeElemento('Chaflán  cemento-arena')).toBe('Chaflán cemento-arena');
+    expect(nombreDeElemento('Chaflán cemento-arena 1:4 de 10 cm de ancho, sobre teja. Incluye: Limpieza, material, mano de obra')).toBe(
+      'Chaflán cemento-arena 1:4 de 10 cm de ancho, sobre teja. Incluye: Limpieza…',
+    );
+    expect(nombreDeElemento('a'.repeat(90))).toBe(`${'a'.repeat(79)}…`);
+  });
+
   it('manda los extremos solo en una línea y los tipos solo si el artefacto tiene', () => {
     const p = peticionDe(borrador);
     expect(p.nombre).toBe('Guarnición');

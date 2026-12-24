@@ -51,6 +51,7 @@ import {
   cadaQue,
   contraElPresupuesto,
   loQueNoEsNormal,
+  nombreDeElemento,
 } from './reglas';
 
 interface Props {
@@ -144,7 +145,7 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
           {
             uid: '',
             llave: `nuevo-${contador.current}`,
-            nombre: c.descripcion.slice(0, 80),
+            nombre: nombreDeElemento(c.descripcion),
             regla: 'por_pieza',
             cantidad: '1',
             cada_m: '',
@@ -588,7 +589,7 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
                 <tr key={`${e.uid}-${e.concepto_id}`} data-testid="cae-en" data-clave={e.clave}>
                   <td>
                     <span className="mono">{e.clave}</span>
-                    <span className="artefacto-general__desc text-xs text-mute">
+                    <span className="artefacto-general__desc text-xs text-mute" title={e.descripcion}>
                       {e.descripcion}
                       {e.va ? '' : ' · no viene puesto'}
                     </span>

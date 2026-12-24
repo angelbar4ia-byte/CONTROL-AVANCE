@@ -3483,8 +3483,8 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .artefacto-general__avisos { margin: 0; padding-left: 18px; color: var(--c-danger); }
 .artefacto-general h3 { margin: 0 0 4px; font-size: 1rem; }
 .artefacto-general__lleva, .artefacto-general__cae { display: grid; gap: 8px; justify-items: start; }
-.artefacto-general__tabla { width: 100%; }
-.artefacto-general__tabla td { vertical-align: top; padding-block: 4px; }
+.artefacto-general__tabla { width: 100%; justify-self: stretch; }
+.artefacto-general__tabla td { vertical-align: top; padding-block: 4px; white-space: normal; overflow-wrap: anywhere; }
 .artefacto-general__tabla .is-num { white-space: nowrap; }
 .artefacto-general__que { width: 46%; }
 .artefacto-general__detalle { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
@@ -3501,7 +3501,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .artefacto-general .artefacto-general__tipos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .artefacto-general .artefacto-general__tipo { width: 160px; }
 .artefacto-general__titulo { justify-self: stretch; display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: baseline; }
-.artefacto-general__desc { display: block; }
+.artefacto-general__desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .artefacto-general__no-suma { color: var(--c-danger); }
 .artefacto-general__opciones { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
 .artefacto-general__opcion { width: 100%; height: auto; display: grid; gap: 4px; text-align: left; justify-items: start; white-space: normal; }
@@ -3525,6 +3525,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .artefacto-colocado { display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
 .artefacto-colocado ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .artefacto-colocado li { display: grid; gap: 4px; }
+.artefacto-colocado .mono { white-space: nowrap; }
 .artefacto-colocado select { max-width: 100%; }
 .visor__artefacto { pointer-events: none; }
 .visor__artefacto circle { fill: var(--c-accent); stroke: var(--c-panel); }

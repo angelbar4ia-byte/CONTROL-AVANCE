@@ -221,3 +221,12 @@ export function loQueNoEsNormal(e: ElementoDelBorrador, tipos: Borrador['tipos']
   if (e.regla === 'uno_cada' && e.con_extremos) salida.push('con los extremos');
   return salida;
 }
+
+/** El nombre de un elemento sacado de una descripción: lo que no cabe en `tope` letras se corta en una palabra completa y termina con «…». Como el servidor. */
+export function nombreDeElemento(descripcion: string, tope = 80): string {
+  const nombre = descripcion.trim().split(/\s+/).join(' ');
+  if (nombre.length <= tope) return nombre;
+  const cabe = nombre.slice(0, tope);
+  const corte = cabe.lastIndexOf(' ');
+  return `${(corte > 0 ? cabe.slice(0, corte) : cabe.slice(0, -1)).replace(/[ ,;:.]+$/, '')}…`;
+}

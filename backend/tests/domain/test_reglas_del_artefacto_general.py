@@ -20,6 +20,7 @@ from obractrl.domain.cuantificacion.artefacto_general import (
     exigir_elementos,
     limpiar_opciones,
     limpiar_tipos,
+    nombre_del_elemento,
     revisar,
     tipo_del_colocado,
 )
@@ -250,3 +251,18 @@ def test_entre_equivalentes_el_que_tiene_partida_en_su_lugar() -> None:
     assert variante_preferida(destinos) == str(b)
     assert variante_preferida({str(c): destino([de_a, de_b], Lugar(nivel_de_planta=PB), c) for c in (a, b)}) == str(a)
     assert variante_preferida({str(c): destino([], lugar, c) for c in (a, b)}) is None
+
+
+def test_el_elemento_de_una_rama_se_llama_como_su_partida_y_si_falta_como_el_concepto() -> None:
+    assert nombre_del_elemento("ZAPATA Z-1 60X60X20 CM", "Zapata Z-1 de 60x60 cm de 20 cm de peralte") == "ZAPATA Z-1 60X60X20 CM"
+    for sin_nombre in (None, "", "   "):
+        assert nombre_del_elemento(sin_nombre, "Chaflán cemento-arena") == "Chaflán cemento-arena"
+
+
+def test_un_nombre_de_mas_de_80_letras_se_corta_en_una_palabra_entera() -> None:
+    largo = "Columna forrada de cantera de 25x25 cm armada con 4 var del #3/8 est @15. Incluye: Limpieza, materiales"
+    corto = nombre_del_elemento(None, largo)
+    assert corto == "Columna forrada de cantera de 25x25 cm armada con 4 var del #3/8 est @15…" and len(corto) <= 80
+    assert nombre_del_elemento("a" * 80, "") == "a" * 80
+    assert nombre_del_elemento("a" * 90, "") == "a" * 79 + "…"
+    assert nombre_del_elemento("palabra " * 11, "") == " ".join(["palabra"] * 10) + "…"  # 80 justas
