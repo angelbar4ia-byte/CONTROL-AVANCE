@@ -72,7 +72,7 @@ class DejarDeContar:
         vigentes = await self._salidas.enlaces_vigentes([trazo_id])
         if not vigentes:
             return []
-        fuera = [dict(e) for e in que_deja_de_contar(vigentes, es_muro=await self._salidas.es_muro(trazo_id))]
+        fuera = [dict(e) for e in que_deja_de_contar(vigentes, es_de_muro_o_elemento=await self._salidas.es_de_muro_o_elemento(trazo_id))]
         return await self.quitar(fuera)
 
     async def quitar(self, filas: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -115,7 +115,7 @@ class SalidasEnOtraPartida:
         self._sincronizador = sincronizador
 
     async def _pendientes(self, obra_id: UUID) -> list[tuple[dict[str, Any], dict[str, Any]]]:
-        instalaciones = {i["trazo_id"]: i for i in await self._salidas.instalaciones(obra_id=obra_id) if not i["es_elemento"]}
+        instalaciones = {i["trazo_id"]: i for i in await self._salidas.instalaciones(obra_id=obra_id)}
         enlaces = await self._salidas.enlaces_vigentes(list(instalaciones))
         orden = {t: n for n, t in enumerate(instalaciones)}
         return [

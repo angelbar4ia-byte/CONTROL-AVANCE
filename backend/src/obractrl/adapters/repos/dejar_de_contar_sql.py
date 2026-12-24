@@ -13,8 +13,9 @@ from obractrl.adapters.repos.cuantificacion_sql import _medida_valor_sql
 
 __all__ = ["RepositorioSalidasQueCuentanSQL"]
 
-_ES_MURO = (
-    "(t.muro_plantilla_id is not null or t.muro_tipo is not null or t.muro_material is not null or t.grosor_m is not null "
+# El trazo ya es un muro o un elemento: su cuenta es de ellos, no de la instalación que pasa por él.
+_ES_DE_MURO_O_ELEMENTO = (
+    "(t.elemento_parametrico_id is not null or t.muro_plantilla_id is not null or t.muro_tipo is not null or t.muro_material is not null or t.grosor_m is not null "
     "or exists (select 1 from muro_tramo mt where mt.trazo_id = t.id))"
 )
 
@@ -31,8 +32,8 @@ class RepositorioSalidasQueCuentanSQL:
     async def _filas(self, sql: str, **parametros: Any) -> list[dict[str, Any]]:
         return [dict(f) for f in (await self._sesion.execute(text(sql), parametros)).mappings().all()]
 
-    async def es_muro(self, trazo_id: UUID) -> bool:
-        filas = await self._filas(f"select {_ES_MURO} as es from trazo t where t.id = :t", t=str(trazo_id))  # noqa: S608
+    async def es_de_muro_o_elemento(self, trazo_id: UUID) -> bool:
+        filas = await self._filas(f"select {_ES_DE_MURO_O_ELEMENTO} as es from trazo t where t.id = :t", t=str(trazo_id))  # noqa: S608
         return bool(filas and filas[0]["es"])
 
     async def enlaces_vigentes(self, trazo_ids: Collection[UUID]) -> list[dict[str, Any]]:
@@ -61,11 +62,11 @@ class RepositorioSalidasQueCuentanSQL:
         donde, parametros = ("p.obra_id = :o", {"o": str(obra_id)}) if plano_id is None else ("p.id = :p", {"p": str(plano_id)})
         return await self._filas(
             f"""
-            select i.id, i.trazo_id, i.elemento_clave, i.aparato, p.id as plano_id, p.nombre as hoja, t.medicion_id, t.elemento_parametrico_id is not null as es_elemento
+            select i.id, i.trazo_id, i.elemento_clave, i.aparato, p.id as plano_id, p.nombre as hoja, t.medicion_id
               from ({_INSTALACIONES}) i
               join trazo t on t.id = i.trazo_id
               join plano p on p.id = t.plano_id
-             where {donde} and not {_ES_MURO}
+             where {donde} and not {_ES_DE_MURO_O_ELEMENTO}
              order by p.nombre, p.id, i.created_at, i.id
             """,  # noqa: S608
             **parametros,

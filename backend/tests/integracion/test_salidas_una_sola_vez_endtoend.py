@@ -181,6 +181,34 @@ async def test_una_linea_que_es_muro_sigue_midiendo_su_muro(control: httpx.Async
     assert await _medido(casa, AJENA) == {AJENA: 1}
 
 
+async def test_una_linea_que_es_elemento_conserva_su_enlace_al_volverse_recorrido(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    trabe = await ok(await control.post(f"{API}/elementos-parametricos", json={"clave": "T-1", "nombre": "Trabe T-1", "tipo": "lineal"}), 201)
+    linea = await _trazo(casa, "LINESTRING(1 -2, 5 -2)", _enlace(casa, AJENA))
+    marca = f"{API}/trazos/{linea}/elemento-parametrico"
+    assert (await control.put(marca, json={"elemento_id": trabe["id"]})).status_code == 204
+
+    async def enlaces_vigentes() -> list[str]:
+        return [str(f["id"]) for f in await _sql("select id from enlace_cuantificacion where trazo_id = :t and vigente", t=linea)]
+
+    antes, cantidades = await enlaces_vigentes(), await _medido(casa, AJENA)
+    nuevo = await _agregar(casa, "instalaciones-electricas", {"elemento_clave": "REC-DUC", "tipo_de_ducto": "poliducto", "diametro": "1/2"}, linea)
+    assert nuevo["dejo_de_contar"] == []
+    assert len(antes) == 1 and await enlaces_vigentes() == antes
+    assert await _medido(casa, AJENA) == cantidades
+    # El mismo criterio en la lista: ni sale ni «Dejar de contar ahí» lo alcanza.
+    assert (await ok(await control.get(_lista(casa))))["renglones"] == []
+    r = await control.post(f"{_lista(casa)}/dejar-de-contar", json={"enlace_ids": antes})
+    assert (await ok(r))["dejo_de_contar"] == []
+    assert await enlaces_vigentes() == antes
+    # Sin la marca de elemento, el enlace vuelve a sumar y entonces sí sale en la lista.
+    assert (await control.put(marca, json={"elemento_id": None})).status_code == 204
+    assert await _medido(casa, AJENA) == {AJENA: 1}
+    assert [x["enlace_id"] for x in (await ok(await control.get(_lista(casa))))["renglones"]] == antes
+
+
 async def _como_antes(casa: CasaDePartidas, trazo: str, partida: str) -> None:
     """El estado que quedó guardado antes de D1: la salida y, además, su trazo contando en una partida (la API de hoy ya no lo deja así)."""
     await _sql(

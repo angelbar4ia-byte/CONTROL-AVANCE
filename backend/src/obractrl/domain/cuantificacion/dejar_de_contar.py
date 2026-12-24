@@ -26,10 +26,10 @@ class EnlaceDePrototipo(ErrorDeCuantificacion):
     """El trazo alimenta un nodo del prototipo: eso lo comparten todas sus obras y no se quita solo."""
 
 
-def que_deja_de_contar(enlaces: Sequence[Mapping[str, Any]], *, es_muro: bool) -> list[Mapping[str, Any]]:
-    """De los enlaces vigentes del trazo, los que dejan de contar: todos los que van a actividades. Una línea que además es muro conserva los suyos (son su muro, no la
-    instalación que pasa por él)."""
-    if es_muro:
+def que_deja_de_contar(enlaces: Sequence[Mapping[str, Any]], *, es_de_muro_o_elemento: bool) -> list[Mapping[str, Any]]:
+    """De los enlaces vigentes del trazo, los que dejan de contar: todos los que van a actividades. Un trazo que además es muro o elemento (castillo, trabe,
+    zapata, cadena) conserva los suyos: esa cuenta es de su muro o su elemento, no de la instalación que pasa por él."""
+    if es_de_muro_o_elemento:
         return []
     if any(e["tipo_nodo"] == "prototipo_nodo" for e in enlaces):
         raise EnlaceDePrototipo(
