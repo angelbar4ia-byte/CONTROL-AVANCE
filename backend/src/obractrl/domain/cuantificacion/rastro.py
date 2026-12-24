@@ -54,7 +54,10 @@ TITULOS: dict[MotivoSinSumar, str] = {
 }
 
 _QUE_HACER: dict[MotivoSinSumar, str] = {
-    MotivoSinSumar.FALTA_PARTIDA: "Agrega el concepto al presupuesto de la obra en ese nivel (el acero de un castillo, en la losa donde arranca su nivel).",
+    MotivoSinSumar.FALTA_PARTIDA: (
+        "Agrega el concepto al presupuesto de la obra: un acabado, con «Elegir del catálogo»; un castillo o una cadena, en su nivel "
+        "(su acero, en la losa donde arranca)."
+    ),
     MotivoSinSumar.CONCEPTO_EN_SOLICITUD: "Espera a que Control de obra autorice el concepto.",
     MotivoSinSumar.UNIDAD_NO_ADMITIDA: "Revisa el concepto del elemento: un castillo se cuenta en pza o ml y una cadena en ml.",
     MotivoSinSumar.SIN_CONCEPTO: "Pon al elemento el concepto que aplica en ese nivel y ubicación, o solicítalo.",
@@ -64,7 +67,7 @@ _QUE_HACER: dict[MotivoSinSumar, str] = {
     MotivoSinSumar.MAMPOSTERIA_SIN_CONCEPTO: "Solicita el concepto de esa mampostería o enlaza el muro a mano.",
     MotivoSinSumar.MAMPOSTERIA_SIN_PARTIDA: "Agrega el concepto al presupuesto de la obra en ese nivel y vuelve a elegir el artefacto en el muro.",
     MotivoSinSumar.MURO_SIN_NIVEL: "Fija el nivel del muro y vuelve a elegir el artefacto.",
-    MotivoSinSumar.VARIAS_PARTIDAS: "Asígnale nivel o espacio para que se sepa en cuál partida cuenta.",
+    MotivoSinSumar.VARIAS_PARTIDAS: "Asígnale nivel o espacio, o deja una sola partida de ese concepto, para que se sepa en cuál cuenta.",
     MotivoSinSumar.NINGUNA_PARTIDA: "Agrega el concepto al presupuesto de la obra donde se trazó.",
     MotivoSinSumar.LO_MEDIDO_MANDA: "Nada que hacer si los trazos propios ya la cubren; si no, quita esos enlaces.",
     MotivoSinSumar.UNIDAD_DISTINTA: "Pide a Control de obra que la partida y el elemento usen la misma unidad.",

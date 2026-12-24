@@ -529,15 +529,11 @@ class MedidorDeCapas:
             )
             partida, actividad = None, posibles.actividad
             opciones: list[Partida] = []
-            if actividad is None and not posibles.varias:
-                # Sin nodos con actividad ni actividades sin nodo, se toma el nodo que tocaría (nunca se pregunta): «Ninguna partida lo recibe».
+            if posibles.nodos:
                 partida, opciones = partida_de_capa(
-                    posibles.nodos or obra.partidas, UUID(concepto_id),
-                    elegida=obra.elegidas.get((concepto_id, None if fachada else planta_id, fachada)) if posibles.nodos else None,
+                    posibles.nodos, UUID(concepto_id), elegida=obra.elegidas.get((concepto_id, None if fachada else planta_id, fachada)),
                     espacio_id=UUID(espacio) if espacio else None, fachada=fachada, nombres_de_planta=nombres, nivel_de_planta=nivel_de_planta,
                 )
-                if partida is None and opciones and not posibles.nodos:
-                    partida, opciones = opciones[0], []
             unidad = ficha.get("unidad")
             motivo, texto = None, None
             if not es_m2(unidad):

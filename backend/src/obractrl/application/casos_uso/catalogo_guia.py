@@ -60,7 +60,7 @@ class CatalogoGuia:
         self._repo = repo
         self._flujo = flujo
         self._uow = uow
-        # Lo que un concepto toma de lo trazado: al reasignar una partida que ya tiene trazos, el concepto empieza a contar donde antes «no contaba».
+        # Lo que un concepto toma de lo trazado: al poner un concepto en la obra o reasignar una partida, empieza a contar donde antes «no contaba».
         self._sincronizador = sincronizador
 
     async def buscar(self, *, texto: str | None, obra_id: UUID | None, limite: int | None) -> list[dict[str, Any]]:
@@ -89,6 +89,9 @@ class CatalogoGuia:
             if existente is not None:
                 return {"actividad_id": existente, "creada": False}
             actividad_id = await self._repo.crear_actividad(obra_id, concepto)
+            # Lo que ya está trazado con el concepto empieza a contar en la partida recién puesta.
+            if self._sincronizador is not None:
+                await self._sincronizador.de_la_obra(obra_id)
             await self._uow.commit()
         return {"actividad_id": actividad_id, "creada": True}
 

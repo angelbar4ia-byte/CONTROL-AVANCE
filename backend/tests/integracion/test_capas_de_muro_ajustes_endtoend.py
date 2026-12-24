@@ -153,7 +153,6 @@ async def test_un_concepto_puesto_del_catalogo_recibe_su_capa(
     }
 
     puesto = await ok(await control.post(f"{API}/obras/{escenario.obra_id}/cuantificador/conceptos/{concepto}/actividad"))
-    await _sincronizar(control, escenario)
     renglones = [r for x in (await _ficha(casa, muro))["lados"] for r in x["renglones"]]
     assert [(r["cuenta"], r["motivo_clave"], r["partida_id"], r["partida"]) for r in renglones] == [(True, None, None, "Pasta decorativa")] * 2
     medidas = {n["nodo_id"]: n["cantidad_medida"] for n in await ok(await control.get(f"{API}/obras/{escenario.obra_id}/cuantificacion"))}
@@ -185,3 +184,43 @@ async def test_un_nodo_repetido_sin_actividad_no_cuenta_para_nada(
     assert (await ok(await control.get(ruta)))["por_elegir"] == []
     mal = await control.put(ruta, json={"concepto_id": casa.ids["ALB-01010"], "planta_id": casa.planta["pb"], "fachada": False, "nodo_id": nodo})
     assert mal.status_code == 422 and "todavía no existe en la obra" in mal.text, mal.text
+
+
+async def test_un_nodo_sin_actividad_es_falta_de_partida_hasta_que_se_pone_en_la_obra(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    concepto = casa.ids["ACA-30010"]  # el árbol lo trae en un nodo sin actividad
+    capitulo = (await _sql(
+        "select id from prototipo_nodo where prototipo_id = :p and tipo = 'nivel' and nivel_id = :n",
+        p=str(escenario.prototipo_id), n=presupuesto["nivel"][1],
+    ))[0]["id"]
+    await _sql(
+        "insert into prototipo_nodo (id, org_id, prototipo_id, parent_id, tipo, nombre, clave, concepto_id, orden) values (:i, :o, :p, :pa, 'concepto', 'Mármol', 'ACA-30010', :c, 99)",
+        i=str(uuid.uuid4()), o=str(escenario.org_id), p=str(escenario.prototipo_id), pa=str(capitulo), c=concepto,
+    )
+    capa = await ok(await control.post(f"{API}/capas-de-acabado", json={
+        "nombre": "Mármol suelto", "dibujo": "otro", "sigue_bajo_azulejo": False, "orden": 99, "activa": True,
+        "conceptos": [{"cara": "interior", "concepto_id": concepto, "desde_m": 0, "hasta_m": None}],
+    }), 201)
+    casa.capas["Mármol suelto"] = capa["id"]
+    artefacto = await casa.artefacto("Tabique con mármol", ["Mármol suelto"], [])
+    muro = await casa.muro("pb", (3, -7.5), (5, -7.5), nivel=1, plantilla=artefacto)
+
+    async def del_panel() -> set[tuple[Any, ...]]:
+        renglones = [r for x in (await _ficha(casa, muro))["lados"] for r in x["renglones"]]
+        return {(r["cuenta"], r["motivo_clave"], r["partida"], r["motivo"]) for r in renglones}
+
+    async def sin_sumar() -> list[tuple[str, str]]:
+        await _sincronizar(control, escenario)
+        return [(f["motivo"], f["texto"]) for f in (await _rastro(control, escenario))["sin_sumar"] if "ACA-30010" in str(f)]
+
+    falta = "ACA-30010 no está en el presupuesto de la obra: ponlo con «Elegir del catálogo»; mientras tanto no cuenta."
+    assert await del_panel() == {(False, "falta_partida", None, falta)}
+    assert await sin_sumar() == [("falta_partida", falta)]
+
+    puesto = await ok(await control.post(f"{API}/obras/{escenario.obra_id}/cuantificador/conceptos/{concepto}/actividad"))
+    medidas = {n["nodo_id"]: n["cantidad_medida"] for n in await ok(await control.get(f"{API}/obras/{escenario.obra_id}/cuantificacion"))}
+    assert float(medidas[puesto["actividad_id"]]) == pytest.approx(12.00, abs=0.011)
+    assert {(c, m) for c, m, _, _ in await del_panel()} == {(True, None)}
+    assert await sin_sumar() == []

@@ -217,8 +217,9 @@ def test_con_varias_actividades_sin_nodo_cuenta_en_la_unica_de_su_nivel_o_en_nin
 
 def test_sin_actividad_en_ningun_lado_no_hay_donde_contar() -> None:
     c = uuid4()
-    posibles = partidas_posibles([_partida(c, "Repello", "PB")], c, nodos_con_actividad=set(), sin_nodo=[])
-    assert (posibles.nodos, posibles.actividad, posibles.varias) == ((), None, ())
+    for partidas in ([], [_partida(c, "Repello", "PB")], [_partida(c, "Repello", "PB"), _partida(c, "Repello", "PA")]):  # haya nodo o no
+        posibles = partidas_posibles(partidas, c, nodos_con_actividad=set(), sin_nodo=[_suelta(uuid4())])
+        assert (posibles.nodos, posibles.actividad, posibles.varias) == ((), None, ())
 
 
 def test_un_aporte_con_actividad_se_escribe_solo_en_ella() -> None:
