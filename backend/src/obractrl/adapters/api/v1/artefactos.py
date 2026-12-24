@@ -38,7 +38,7 @@ _NO_CABE: dict[int | str, dict[str, Any]] = {
 
 Forma = Literal["punto", "linea", "area", "vano"]
 Regla = Literal["por_pieza", "por_metro", "por_m2", "por_metro_de_perimetro", "por_metro_de_ancho", "uno_cada"]
-Servicio = Literal["hidraulica", "sanitaria", "gas", "electrica"]
+Servicio = Literal["electrica", "hidraulica", "sanitaria", "gas"]
 LugarDelElemento = Literal["su_nivel", "donde_arranca"]
 
 
@@ -55,7 +55,7 @@ class ConceptoEquivalentePeticion(BaseModel):
     etiqueta: str | None = Field(default=None, max_length=60)
 
 
-class ElementoPeticion(BaseModel):
+class ElementoDeArtefactoPeticion(BaseModel):
     uid: str | None = Field(default=None, max_length=40, description="Se conserva entre versiones; vacío en un elemento nuevo.")
     nombre: str | None = Field(default=None, max_length=80, description="Sin él, el del primer concepto.")
     servicio: Servicio | None = None
@@ -80,7 +80,7 @@ class ArtefactoPeticion(BaseModel):
     rama: str | None = Field(default=None, max_length=160, description="El capítulo del presupuesto donde caen sus conceptos.")
     simbolo: str | None = Field(default=None, max_length=6)
     tipos: list[TipoDeArtefacto] = Field(default_factory=list, max_length=20)
-    elementos: list[ElementoPeticion] = Field(default_factory=list, max_length=60)
+    elementos: list[ElementoDeArtefactoPeticion] = Field(default_factory=list, max_length=60)
 
 
 class ConceptoEquivalente(BaseModel):
@@ -92,7 +92,7 @@ class ConceptoEquivalente(BaseModel):
     activo: bool
 
 
-class Elemento(BaseModel):
+class ElementoDeArtefacto(BaseModel):
     uid: str
     nombre: str
     servicio: Servicio | None
@@ -107,7 +107,7 @@ class Elemento(BaseModel):
     conceptos: list[ConceptoEquivalente]
 
 
-class Autorizacion(BaseModel):
+class AutorizacionDeArtefacto(BaseModel):
     autorizado: bool
     se_traza_con_id: UUID | None
     se_traza_con_version: int | None
@@ -137,8 +137,8 @@ class Artefacto(BaseModel):
     validada_por_nombre: str | None
     validada_en: datetime | None
     colocados: int = Field(description="Cuántos puestos en planos usan esta versión.")
-    elementos: list[Elemento]
-    autorizacion: Autorizacion
+    elementos: list[ElementoDeArtefacto]
+    autorizacion: AutorizacionDeArtefacto
 
 
 class ArtefactoGuardado(Artefacto):

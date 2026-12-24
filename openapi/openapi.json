@@ -16087,7 +16087,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/obractrl__adapters__api__v1__mediciones__ElementoPeticion"
+                "$ref": "#/components/schemas/ElementoPeticion"
               }
             }
           },
@@ -43840,13 +43840,13 @@
           },
           "elementos": {
             "items": {
-              "$ref": "#/components/schemas/Elemento"
+              "$ref": "#/components/schemas/ElementoDeArtefacto"
             },
             "type": "array",
             "title": "Elementos"
           },
           "autorizacion": {
-            "$ref": "#/components/schemas/Autorizacion"
+            "$ref": "#/components/schemas/AutorizacionDeArtefacto"
           }
         },
         "type": "object",
@@ -44472,13 +44472,13 @@
           },
           "elementos": {
             "items": {
-              "$ref": "#/components/schemas/Elemento"
+              "$ref": "#/components/schemas/ElementoDeArtefacto"
             },
             "type": "array",
             "title": "Elementos"
           },
           "autorizacion": {
-            "$ref": "#/components/schemas/Autorizacion"
+            "$ref": "#/components/schemas/AutorizacionDeArtefacto"
           },
           "version_nueva": {
             "type": "boolean",
@@ -44615,7 +44615,7 @@
           },
           "elementos": {
             "items": {
-              "$ref": "#/components/schemas/obractrl__adapters__api__v1__artefactos__ElementoPeticion"
+              "$ref": "#/components/schemas/ElementoDeArtefactoPeticion"
             },
             "type": "array",
             "maxItems": 60,
@@ -44944,7 +44944,7 @@
         "title": "AsignarFrentePeticion",
         "description": "El trato de un frente en una obra.\n\nLos tres campos se escriben aunque vengan nulos: vaciar el contratista\n—\"ya no sé quién lo lleva\"— es un cambio tan válido como ponerlo."
       },
-      "Autorizacion": {
+      "AutorizacionDeArtefacto": {
         "properties": {
           "autorizado": {
             "type": "boolean",
@@ -45005,7 +45005,7 @@
           "falta",
           "aviso"
         ],
-        "title": "Autorizacion"
+        "title": "AutorizacionDeArtefacto"
       },
       "AutorizacionDeLaPropuesta": {
         "properties": {
@@ -49859,10 +49859,10 @@
               {
                 "type": "string",
                 "enum": [
+                  "electrica",
                   "hidraulica",
                   "sanitaria",
-                  "gas",
-                  "electrica"
+                  "gas"
                 ]
               },
               {
@@ -68843,128 +68843,6 @@
         ],
         "title": "ElegirPresupuestoPeticion"
       },
-      "Elemento": {
-        "properties": {
-          "uid": {
-            "type": "string",
-            "title": "Uid"
-          },
-          "nombre": {
-            "type": "string",
-            "title": "Nombre"
-          },
-          "servicio": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "hidraulica",
-                  "sanitaria",
-                  "gas",
-                  "electrica"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Servicio"
-          },
-          "regla": {
-            "type": "string",
-            "enum": [
-              "por_pieza",
-              "por_metro",
-              "por_m2",
-              "por_metro_de_perimetro",
-              "por_metro_de_ancho",
-              "uno_cada"
-            ],
-            "title": "Regla"
-          },
-          "cantidad": {
-            "type": "string",
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Cantidad"
-          },
-          "cada_m": {
-            "anyOf": [
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cada M"
-          },
-          "con_extremos": {
-            "type": "boolean",
-            "title": "Con Extremos"
-          },
-          "lados": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lados"
-          },
-          "lugar": {
-            "type": "string",
-            "enum": [
-              "su_nivel",
-              "donde_arranca"
-            ],
-            "title": "Lugar"
-          },
-          "va": {
-            "type": "boolean",
-            "title": "Va"
-          },
-          "tipos": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tipos"
-          },
-          "conceptos": {
-            "items": {
-              "$ref": "#/components/schemas/ConceptoEquivalente"
-            },
-            "type": "array",
-            "title": "Conceptos"
-          }
-        },
-        "type": "object",
-        "required": [
-          "uid",
-          "nombre",
-          "servicio",
-          "regla",
-          "cantidad",
-          "cada_m",
-          "con_extremos",
-          "lados",
-          "lugar",
-          "va",
-          "tipos",
-          "conceptos"
-        ],
-        "title": "Elemento"
-      },
       "ElementoCalculado": {
         "properties": {
           "id": {
@@ -69429,6 +69307,286 @@
           "texto"
         ],
         "title": "ElementoCosteado"
+      },
+      "ElementoDeArtefacto": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "electrica",
+                  "hidraulica",
+                  "sanitaria",
+                  "gas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "regla": {
+            "type": "string",
+            "enum": [
+              "por_pieza",
+              "por_metro",
+              "por_m2",
+              "por_metro_de_perimetro",
+              "por_metro_de_ancho",
+              "uno_cada"
+            ],
+            "title": "Regla"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "cada_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada M"
+          },
+          "con_extremos": {
+            "type": "boolean",
+            "title": "Con Extremos"
+          },
+          "lados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lados"
+          },
+          "lugar": {
+            "type": "string",
+            "enum": [
+              "su_nivel",
+              "donde_arranca"
+            ],
+            "title": "Lugar"
+          },
+          "va": {
+            "type": "boolean",
+            "title": "Va"
+          },
+          "tipos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoEquivalente"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "servicio",
+          "regla",
+          "cantidad",
+          "cada_m",
+          "con_extremos",
+          "lados",
+          "lugar",
+          "va",
+          "tipos",
+          "conceptos"
+        ],
+        "title": "ElementoDeArtefacto"
+      },
+      "ElementoDeArtefactoPeticion": {
+        "properties": {
+          "uid": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uid",
+            "description": "Se conserva entre versiones; vacío en un elemento nuevo."
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre",
+            "description": "Sin él, el del primer concepto."
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "electrica",
+                  "hidraulica",
+                  "sanitaria",
+                  "gas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "regla": {
+            "type": "string",
+            "enum": [
+              "por_pieza",
+              "por_metro",
+              "por_m2",
+              "por_metro_de_perimetro",
+              "por_metro_de_ancho",
+              "uno_cada"
+            ],
+            "title": "Regla"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Cantidad",
+            "description": "En la unidad del concepto."
+          },
+          "cada_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada M"
+          },
+          "con_extremos": {
+            "type": "boolean",
+            "title": "Con Extremos",
+            "default": false
+          },
+          "lados": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  3,
+                  4
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lados"
+          },
+          "lugar": {
+            "type": "string",
+            "enum": [
+              "su_nivel",
+              "donde_arranca"
+            ],
+            "title": "Lugar",
+            "default": "su_nivel"
+          },
+          "va": {
+            "type": "boolean",
+            "title": "Va",
+            "description": "¿Viene puesto?",
+            "default": true
+          },
+          "tipos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipos",
+            "description": "En qué tipos va; vacío: en todos."
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoEquivalentePeticion"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Conceptos",
+            "description": "Los equivalentes, en orden."
+          }
+        },
+        "type": "object",
+        "required": [
+          "regla",
+          "cantidad",
+          "conceptos"
+        ],
+        "title": "ElementoDeArtefactoPeticion"
       },
       "ElementoDeBiblioteca": {
         "properties": {
@@ -70677,6 +70835,45 @@
           "tiene_concepto_de_colado"
         ],
         "title": "ElementoPermitido"
+      },
+      "ElementoPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "area",
+              "lineal",
+              "conteo"
+            ],
+            "title": "Tipo"
+          },
+          "peso_kg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Peso Kg"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "tipo",
+          "peso_kg"
+        ],
+        "title": "ElementoPeticion"
       },
       "ElementoPuestoEnMedicion": {
         "properties": {
@@ -115133,164 +115330,6 @@
         ],
         "title": "PartidaRespuesta"
       },
-      "obractrl__adapters__api__v1__artefactos__ElementoPeticion": {
-        "properties": {
-          "uid": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 40
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uid",
-            "description": "Se conserva entre versiones; vacío en un elemento nuevo."
-          },
-          "nombre": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 80
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nombre",
-            "description": "Sin él, el del primer concepto."
-          },
-          "servicio": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "hidraulica",
-                  "sanitaria",
-                  "gas",
-                  "electrica"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Servicio"
-          },
-          "regla": {
-            "type": "string",
-            "enum": [
-              "por_pieza",
-              "por_metro",
-              "por_m2",
-              "por_metro_de_perimetro",
-              "por_metro_de_ancho",
-              "uno_cada"
-            ],
-            "title": "Regla"
-          },
-          "cantidad": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 100000.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              }
-            ],
-            "title": "Cantidad",
-            "description": "En la unidad del concepto."
-          },
-          "cada_m": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000.0,
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cada M"
-          },
-          "con_extremos": {
-            "type": "boolean",
-            "title": "Con Extremos",
-            "default": false
-          },
-          "lados": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "enum": [
-                  3,
-                  4
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lados"
-          },
-          "lugar": {
-            "type": "string",
-            "enum": [
-              "su_nivel",
-              "donde_arranca"
-            ],
-            "title": "Lugar",
-            "default": "su_nivel"
-          },
-          "va": {
-            "type": "boolean",
-            "title": "Va",
-            "description": "¿Viene puesto?",
-            "default": true
-          },
-          "tipos": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tipos",
-            "description": "En qué tipos va; vacío: en todos."
-          },
-          "conceptos": {
-            "items": {
-              "$ref": "#/components/schemas/ConceptoEquivalentePeticion"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Conceptos",
-            "description": "Los equivalentes, en orden."
-          }
-        },
-        "type": "object",
-        "required": [
-          "regla",
-          "cantidad",
-          "conceptos"
-        ],
-        "title": "ElementoPeticion"
-      },
       "obractrl__adapters__api__v1__autorizacion_de_elementos__FilaDeConciliacion": {
         "properties": {
           "clave": {
@@ -115676,45 +115715,6 @@
         ],
         "title": "PeriodoRespuesta",
         "description": "Una columna de la tabla."
-      },
-      "obractrl__adapters__api__v1__mediciones__ElementoPeticion": {
-        "properties": {
-          "nombre": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Nombre"
-          },
-          "tipo": {
-            "type": "string",
-            "enum": [
-              "area",
-              "lineal",
-              "conteo"
-            ],
-            "title": "Tipo"
-          },
-          "peso_kg": {
-            "anyOf": [
-              {
-                "type": "number",
-                "exclusiveMinimum": 0.0
-              },
-              {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
-              }
-            ],
-            "title": "Peso Kg"
-          }
-        },
-        "type": "object",
-        "required": [
-          "nombre",
-          "tipo",
-          "peso_kg"
-        ],
-        "title": "ElementoPeticion"
       },
       "obractrl__adapters__api__v1__planeacion__PeriodoRespuesta": {
         "properties": {
