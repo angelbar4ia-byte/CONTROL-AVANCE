@@ -13,6 +13,7 @@ entre contextos es por fachada o por evento de dominio (§11.1).
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from contextlib import AbstractAsyncContextManager
 from datetime import date
 from decimal import Decimal
 from types import TracebackType
@@ -57,6 +58,7 @@ __all__ = [
     "RepositorioUnidades",
     "RepositorioUsuarios",
     "UnidadDeTrabajo",
+    "UnidadDeTrabajoConRetorno",
     "VersionVigenteNoEliminable",
 ]
 
@@ -965,6 +967,13 @@ class UnidadDeTrabajo(Protocol):
     async def commit(self) -> None: ...
 
     async def rollback(self) -> None: ...
+
+
+@runtime_checkable
+class UnidadDeTrabajoConRetorno(UnidadDeTrabajo, Protocol):
+    """Unidad de trabajo que además puede deshacer solo una parte: lo escrito dentro del punto de retorno se descarta si falla y lo anterior sigue en la transacción."""
+
+    def punto_de_retorno(self) -> AbstractAsyncContextManager[Any]: ...
 
 
 @runtime_checkable
