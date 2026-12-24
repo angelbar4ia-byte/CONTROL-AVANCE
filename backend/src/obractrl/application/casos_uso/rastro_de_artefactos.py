@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -93,7 +94,8 @@ class RastroDeArtefactos:
         lineas = {_uuid(f["trazo_id"]): f for f in await self._rastro.lineas_de_la_obra(obra_id)}
 
         omisiones: list[Omision] = []
-        aportes = await self._tomas.aportes_de_la_obra(obra_id, omisiones)
+        renglones: list[Any] = []
+        aportes = await self._tomas.aportes_de_la_obra(obra_id, omisiones, renglones)
         plan = await self._matrices.planear_aportes(obra_id, aportes, await self._tomas.partidas_de_espacio(obra_id))
         mamposteria = await self._rastro.enlaces_de_mamposteria(obra_id, CONCEPTOS_DE_MAMPOSTERIA)
         omisiones.extend(await self._mamposteria_que_falta(muros, {_uuid(f["trazo_id"]) for f in mamposteria}))
@@ -132,6 +134,9 @@ class RastroDeArtefactos:
             sumar(trazo_id, concepto_id, str(conceptos.get(concepto_id, {}).get("unidad") or "m2"), actividad_id, Decimal(str(f["cantidad"])), precio)
 
         artefactos = await self._artefactos(muros, lineas, por_raiz, actividades, conceptos, castillos, con_importes)
+        capas = self._capas_por_artefacto(muros, [a for _, a in escrito if a.fuente is FuenteDeAporte.CAPA], renglones)
+        for artefacto in artefactos:
+            artefacto["capas"] = capas.get(artefacto["raiz_id"], [])
         sin_sumar = await self._filas_sin_sumar(muros, lineas, omisiones, plan.omitidos, conceptos)
         return {
             "obra_id": obra_id,
@@ -321,6 +326,26 @@ class RastroDeArtefactos:
             return "Partida"
         return " · ".join(str(x) for x in (a.get("nivel"), a.get("descripcion") or a.get("clave")) if x) or "Partida"
 
+    @staticmethod
+    def _capas_por_artefacto(muros: dict[Any, dict[str, Any]], escritos: list[Aporte], renglones: list[Any]) -> dict[UUID, list[dict[str, Any]]]:
+        """Las capas que suman en los muros de cada artefacto: cada capa, cara, concepto y partida con sus m² (solo lo que sí se escribió)."""
+        suman = {(a.trazo_id, a.elemento_uid, a.concepto_id, a.partida_id) for a in escritos}
+        filas: dict[Any, dict[tuple[str, str, UUID, UUID], dict[str, Any]]] = {}
+        for r in renglones:
+            if not r.cuenta or r.partida is None or (r.trazo_id, f"capa:{r.lado}:{r.uid}", r.concepto_id, r.partida.id) not in suman:
+                continue
+            raiz = _uuid(muros[r.trazo_id]["plantilla_raiz_id"])
+            fila = filas.setdefault(raiz, {}).setdefault(
+                (r.nombre, r.cara, r.concepto_id, r.partida.id),
+                {
+                    "nombre": r.nombre, "cara": r.cara, "concepto_id": r.concepto_id, "clave": r.clave, "m2": _CERO, "partida_id": r.partida.id,
+                    "partida": r.partida.nombre,
+                },
+            )
+            fila["m2"] += r.m2
+        orden = {"interior": 0, "fachada": 1}
+        return {raiz: sorted(f.values(), key=lambda x: (orden[x["cara"]], x["nombre"], x["clave"], x["partida"])) for raiz, f in filas.items()}
+
     # ── Sin sumar ────────────────────────────────────────────────────────────────────────────────────────
 
     async def _filas_sin_sumar(
@@ -367,8 +392,15 @@ class RastroDeArtefactos:
                 "que_hacer": que_hacer(motivo),
             }
 
+        # Las omisiones que se agrupan (las capas): el mismo problema en muchos muros de un artefacto es UNA fila.
+        de_varios: dict[tuple[Any, ...], set[UUID]] = {}
         for o in omisiones:
             if o.trazo_id not in muros or (o.cantidad is not None and o.cantidad <= 0):
+                continue
+            if o.agrupa:
+                llave = ("capa", o.motivo, muros[o.trazo_id]["plantilla_raiz_id"], o.concepto_id, o.concepto_clave, o.parte, o.unidad, o.texto)
+                de_varios.setdefault(llave, set()).add(o.trazo_id)
+                anotar(llave, o.cantidad, partial(renglon, o.motivo, de_un_muro(o.trazo_id), o.parte, ficha(o.concepto_id, o.concepto_clave), o.unidad, o.texto))
                 continue
             anotar(
                 (o.motivo, o.trazo_id, o.concepto_id, o.concepto_clave, o.parte, o.unidad), o.cantidad,
@@ -389,6 +421,15 @@ class RastroDeArtefactos:
                 lambda o=o, base=base, parte=parte, concepto=concepto, motivo=motivo, a=a: renglon(motivo, base, parte, concepto, a.unidad, _texto(o)),
             )
 
+        for llave, trazos in de_varios.items():
+            fila = filas[llave]
+            fila["muros"] = len(trazos)
+            if len(trazos) > 1:
+                hojas_de_la_fila = {muros[t]["plano_id"] for t in trazos}
+                fila["nombre"] = f"{len(trazos)} muros"
+                if len(hojas_de_la_fila) > 1:
+                    fila["plano_id"] = fila["hoja"] = fila["nivel"] = None
+
         salida = list(filas.values())
         orden = list(MotivoSinSumar)
         salida.sort(key=lambda f: (orden.index(MotivoSinSumar(f["motivo"])), str(f["hoja"] or ""), f["nombre"], f["parte"], str((f["concepto"] or {}).get("clave"))))
@@ -396,6 +437,8 @@ class RastroDeArtefactos:
 
     @staticmethod
     def _parte_del_muro(a: Aporte, muro: dict[str, Any]) -> str:
+        if a.fuente is FuenteDeAporte.CAPA:
+            return f"Capa {a.origen_nombre}"
         for e in muro["elementos"] or []:
             if a.elemento_uid and str(e.get("uid") or e.get("ref")) == a.elemento_uid:
                 return f"{'Cadena' if e.get('clase') == 'cadena' else 'Castillo'} {e.get('ref')}"
@@ -435,13 +478,13 @@ _MOTIVOS = {
 _ORIGEN = {
     FuenteDeAporte.ELEMENTO: "elemento", FuenteDeAporte.ZONA: "zona", FuenteDeAporte.ESPACIO: "espacio", FuenteDeAporte.VANO: "vano",
     FuenteDeAporte.CANCEL_DE_BANO: "cancel_de_bano", FuenteDeAporte.DOMO: "domo", FuenteDeAporte.ACABADO: "acabado",
-    FuenteDeAporte.TRAZO_SIMPLE: "trazo", FuenteDeAporte.MEDICION: "medicion",
+    FuenteDeAporte.TRAZO_SIMPLE: "trazo", FuenteDeAporte.MEDICION: "medicion", FuenteDeAporte.CAPA: "capa",
 }
 
 _NOMBRE_DE_FUENTE = {
     FuenteDeAporte.ELEMENTO: "Elemento", FuenteDeAporte.ZONA: "Zona", FuenteDeAporte.ESPACIO: "Espacio", FuenteDeAporte.VANO: "Vano",
     FuenteDeAporte.CANCEL_DE_BANO: "Cancel de baño", FuenteDeAporte.DOMO: "Domo", FuenteDeAporte.ACABADO: "Acabado",
-    FuenteDeAporte.TRAZO_SIMPLE: "Trazo", FuenteDeAporte.MEDICION: "Medición",
+    FuenteDeAporte.TRAZO_SIMPLE: "Trazo", FuenteDeAporte.MEDICION: "Medición", FuenteDeAporte.CAPA: "Capa de acabado",
 }
 
 

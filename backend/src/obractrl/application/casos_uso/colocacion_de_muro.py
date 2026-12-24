@@ -39,6 +39,8 @@ from obractrl.application.casos_uso.plantillas_de_muro import (
     normalizar_entrada_de_plantilla,
 )
 from obractrl.domain.cuantificacion.cadenas_del_muro import vanos_de_muro
+from obractrl.domain.cuantificacion.capas_de_acabado import LADOS_DE_MURO
+from obractrl.domain.cuantificacion.capas_de_muro import caras_por_ubicacion
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     Colocacion,
     ConceptoColocado,
@@ -345,7 +347,9 @@ class ColocarElementosDeMuro(GestionarVanos):
         neta = max(area - castillos, Decimal(0))
         bruta = f"largo {fmt(largo_m)} m × alto {fmt(altura)} m"
         formula = f"{bruta} − castillos {_fmt2(castillos)} m² = {_fmt2(neta)} m²" if castillos > 0 else f"{bruta} = {fmt(area)} m²"
+        capas = await self._capas_de_muestra(datos, largo_m=largo_m, altura_m=altura)
         return {
+            "capas": capas,
             "largo_m": largo_m, "altura_m": altura, "nivel": nivel, "area_m2": area,
             "mamposteria": {
                 "material": datos["material"], "material_nombre": material.get("nombre"), "concepto_clave": decision.clave,
@@ -354,6 +358,37 @@ class ColocarElementosDeMuro(GestionarVanos):
             "elementos": salida,
             "avisos": list(dict.fromkeys(avisos)),
         }
+
+    async def _capas_de_muestra(self, datos: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal) -> list[dict[str, Any]]:
+        """Los acabados por capas en el muro de muestra (0221): cada lado lleva la lista de la cara que le da la ubicación del artefacto, y cada
+        concepto los m² de su banda que caben en la altura. Sin losas ni vanos: es una muestra."""
+        por_cara = datos.get("capas")
+        if not por_cara:
+            return []
+        caras = caras_por_ubicacion(str(datos.get("ubicacion") or ""), datos.get("partes") or [])
+        renglones = []
+        for lado in LADOS_DE_MURO:
+            for capa in por_cara.get(caras[lado]) or []:
+                for c in capa["conceptos"]:
+                    desde = Decimal(str(c["desde_m"]))
+                    hasta = None if c["hasta_m"] is None else Decimal(str(c["hasta_m"]))
+                    alto = min(altura_m, hasta if hasta is not None else altura_m) - desde
+                    if alto <= 0:
+                        continue
+                    renglones.append(
+                        {
+                            "lado": lado, "cara": caras[lado], "uid": capa["uid"], "nombre": capa["nombre"], "concepto_id": str(c["concepto_id"]),
+                            "concepto_clave": c["clave"], "descripcion": "", "unidad": "m2", "desde_m": desde, "hasta_m": hasta,
+                            "cantidad": (largo_m * alto).quantize(Decimal("0.001")),
+                        }
+                    )
+        if renglones and self._capas is not None:
+            fichas = await self._capas.conceptos_por_id(sorted({r["concepto_id"] for r in renglones}))
+            for r in renglones:
+                ficha = fichas.get(r["concepto_id"]) or {}
+                r["descripcion"] = str(ficha.get("descripcion") or "")
+                r["unidad"] = str(ficha.get("unidad") or "m2")
+        return renglones
 
     async def _costear(self, composiciones: list[dict[str, Any]], *, obra_id: UUID | None) -> None:
         """Pone en cada composición lo que cuesta: precio, importe y origen de cada renglón, y el `costo` (total, por m², lo que falta). Los precios de todas las
@@ -365,6 +400,7 @@ class ColocarElementosDeMuro(GestionarVanos):
             if c["mamposteria"]["concepto_clave"]:
                 claves.add(str(c["mamposteria"]["concepto_clave"]).upper())
             claves.update(str(x["clave"]).upper() for e in c["elementos"] for x in e["conceptos"])
+            claves.update(str(x["concepto_clave"]).upper() for x in c["capas"])
         fichas: dict[str, dict[str, Any]] = {}
         partidas: dict[str, list[PartidaConPrecio]] = {}
         for f in await self._plantillas.precios_de_conceptos(obra_id, sorted(claves)):
@@ -395,6 +431,8 @@ class ColocarElementosDeMuro(GestionarVanos):
                     if x["estado"] == "propuesto":
                         # Un concepto sin autorizar no tiene cantidad ni precio que valga.
                         filas[-1] = (x, RenglonACostear(x["clave"], str(e["uid"]), "", x["unidad"], x["cantidad"], None, None))
+            for x in c["capas"]:
+                renglon(x, x["concepto_clave"], f"Capa {x['nombre']}", x["unidad"], x["cantidad"], nivel=c["nivel"], admitida=str(x["unidad"]).lower() in _UNIDADES_DE_M2)
             costo = costear([r for _, r in filas], c["area_m2"])
             for (destino, _), r in zip(filas, costo.renglones, strict=True):
                 if "conceptos" not in destino:  # un elemento sin concepto no tiene renglón propio que anotar
@@ -826,7 +864,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         async def aplicar() -> UUID:
             for trazo_id in trazos:
                 await self._poner_plantilla(trazo_id, hacia)
-            return trazos[0]
+            return UUID(str(trazos[0]))
 
         if trazos:
             await self._cambiar_varios(trazos, rol, detectada_en, aplicar)

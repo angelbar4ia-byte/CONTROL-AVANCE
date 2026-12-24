@@ -1588,6 +1588,7 @@ class GestionarVanos(AgregarHuecoATrazo):
                     tramo = t
                     break
             if tramo is not None:
+                assert self._red is not None  # `_es_tramo` solo dice que sí cuando hay red
                 vecinos = [t for t in await self._red.rehacer_castillos_del_tramo(tramo) if t not in trazos]
                 if vecinos:
                     await self._red.exigir_gobierno_de_vecinos(vecinos, rol)

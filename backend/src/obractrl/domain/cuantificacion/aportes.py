@@ -82,6 +82,8 @@ class FuenteDeAporte(StrEnum):
     DOMO = "domo"
     """Un domo colocado sobre la losa: su pieza y sus m² en la matriz de subcontrato (fase 2.6)."""
     ACABADO = "acabado"
+    CAPA = "capa"
+    """Una capa de acabado de un muro (0221): sus m² en la partida de cada concepto."""
     """Un acabado del tipo de espacio (piso, plafón, muro o azulejo) con concepto elegido: sus m² por el espacio o por una subzona de su piso (migración 0188)."""
 
 

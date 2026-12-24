@@ -498,6 +498,7 @@ from obractrl.application.casos_uso.matrices_de_concepto import (
 )
 from obractrl.application.casos_uso.matriz_de_losa import GestionarMatrizDeLosa
 from obractrl.application.casos_uso.mediciones import GestionarMediciones
+from obractrl.application.casos_uso.medir_capas import MedidorDeCapas
 from obractrl.application.casos_uso.muro_de_concreto_de_zona import (
     GestionarMurosDeConcreto,
     GestionarPropuestasDeMuroDeConcreto,
@@ -1192,9 +1193,19 @@ def obtener_agregar_hueco(sesion: SesionRLS, ctx: ContextoActual) -> AgregarHuec
     )
 
 
+def _medidor_de_capas(sesion: SesionRLS) -> MedidorDeCapas:
+    return MedidorDeCapas(
+        repo=RepositorioCapasDeMuroSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion), niveles=RepositorioNivelesDePisoATechoSQL(sesion), espacios=RepositorioAcabadosDeEspacioSQL(sesion),
+    )
+
+
 def _medidor_de_acabados(sesion: SesionRLS) -> MedidorDeAcabados:
     """Mide los acabados de los espacios (0188): lo que el dominio pide de las caras de muro, el área y las subzonas."""
-    return MedidorDeAcabados(repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion))
+    return MedidorDeAcabados(
+        repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion),
+        capas_de_muro=_medidor_de_capas(sesion),
+    )
 
 
 def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosParametricosSQL | None = None) -> SincronizarTomas:
@@ -1222,6 +1233,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         carpinteria=TomasDeCarpinteria(carpinteria=RepositorioCarpinteriaSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         acabados=TomasDeAcabados(medidor=_medidor_de_acabados(sesion)),
+        capas_de_muro=_medidor_de_capas(sesion),
     )
 
 
@@ -1388,6 +1400,7 @@ def obtener_gestionar_capas_de_acabado(sesion: SesionRLS) -> GestionarCapasDeAca
 def obtener_capas_del_muro(sesion: SesionRLS) -> CapasDelMuro:
     return CapasDelMuro(
         repo=RepositorioCapasDeMuroSQL(sesion),
+        medidor=_medidor_de_capas(sesion),
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
@@ -1398,6 +1411,7 @@ def obtener_capas_del_muro(sesion: SesionRLS) -> CapasDelMuro:
 def obtener_partidas_de_capa(sesion: SesionRLS) -> PartidasDeCapa:
     return PartidasDeCapa(
         repo=RepositorioCapasDeMuroSQL(sesion),
+        medidor=_medidor_de_capas(sesion),
         parametrico=RepositorioParametricoSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
