@@ -33,6 +33,12 @@ export function marcasDeArtefactos(
       const g = geometrias.get(c.en_trazo);
       punto = g ? anclaDe(g) : null;
     }
-    return punto ? [{ tipo: 'artefacto' as const, punto, texto: rotuloEnElPlano(c.nombre, c.simbolo) }] : [];
+    if (!punto) return [];
+    // Solo un punto se arrastra: una línea o un área se mueven con la herramienta Mover.
+    const esPunto = c.vano_id === null && c.trazo_id !== null && partesDe(geometrias.get(c.en_trazo)!).some((p) => p.tipo !== 'anillo' && p.puntos.length === 1);
+    return [{
+      tipo: 'artefacto' as const, punto, texto: rotuloEnElPlano(c.nombre, c.simbolo),
+      ...(esPunto ? { trazoId: c.trazo_id!, ...(Number(c.giro_grados ?? 0) !== 0 ? { giro: Number(c.giro_grados) } : {}) } : {}),
+    }];
   });
 }

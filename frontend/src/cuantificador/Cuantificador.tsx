@@ -62,6 +62,7 @@ import { getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey } fr
 import type {
   FuenteTrazo,
   Artefacto,
+  Juego,
   CuadrillaRespuesta,
   ElementoRespuesta,
   MedicionRespuesta,
@@ -288,11 +289,17 @@ import {
 import { TIPOS_DE_VANO, claveSiguiente, llevaAntepecho, type DatosDeVano } from './vanos';
 import { alternarEnSeleccion, trazosElegidos } from './seleccion';
 import { PanelVolumen } from './PanelVolumen';
+import { useListarArtefactosApiV1ArtefactosGet } from '@/api/generado/artefactos/artefactos';
 import { ColocadoElegido } from './artefactos/ColocadoElegido';
 import { EditorDeArtefacto } from './artefactos/EditorDeArtefacto';
 import { marcasDeArtefactos } from './artefactos/marcas';
-import { esGeneral, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto } from './artefactos/reglas';
+import { esGeneral, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto, rotuloEnElPlano } from './artefactos/reglas';
 import { useColocacion } from './artefactos/useColocacion';
+import { GuardarComoJuego } from './artefactos/GuardarComoJuego';
+import { PonerMueble } from './artefactos/PonerMueble';
+import { PaletaDeInstalaciones } from './artefactos/PaletaDeInstalaciones';
+import { PropuestosDeMueble } from './artefactos/PropuestosDeMueble';
+import { esDeInstalacion, sePuedePoner } from './artefactos/instalaciones';
 import { PantallaDeArtefacto } from './elementos/PantallaDeArtefacto';
 import { ZonaDeLosaDelTrazo } from './ZonasDeLosa';
 import { useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost } from '@/api/generado/recintos/recintos';
@@ -637,6 +644,10 @@ export function EspacioDeTrazo({
   const [aviso, setAviso] = useState<string | null>(null);
   /** El artefacto general con el que se traza y los puestos en la hoja (A2). */
   const colocacion = useColocacion(planoElegido, setAviso);
+  /** «Buscar los iguales» de un mueble: propuestos en pantalla; nada se guarda hasta aceptar. */
+  const [propuestos, setPropuestos] = useState<{ mueble: Artefacto; tipo: string; puntos: readonly Punto[] } | null>(null);
+  const [aceptando, setAceptando] = useState(false);
+  useEffect(() => setPropuestos(null), [planoElegido]);
   const [elegidos, setElegidos] = useState<ReadonlySet<string>>(
     () => new Set(useMemoriaDelCuantificador.getState().elegidosPorObra[obraId] ?? []),
   );
@@ -1290,6 +1301,8 @@ export function EspacioDeTrazo({
     if (trabajandoHistorial) return;
     setTrabajandoHistorial(true);
     try {
+      // Lo que aún se está guardando entra antes al historial: Ctrl+Z quita el último clic.
+      await colocacion.esperar();
       const a = await historial.deshacer();
       if (a) {
         setSeleccion(null);
@@ -1809,24 +1822,107 @@ export function EspacioDeTrazo({
     setAviso(a.forma === 'vano' ? 'Haz clic en una puerta o ventana ya puesta.' : 'Traza en el plano.');
   }
 
+  /** Un juego deja lista la herramienta Punto: un clic dentro del cuarto lo pone entero. */
+  function elegirJuego(j: Juego) {
+    cambiarHerramienta('punto');
+    setMuroNuevo({ ...muroNuevo, plantillaId: null });
+    setGrosorM(null);
+    colocacion.elegirJuego(j);
+    setAviso('Haz clic dentro del cuarto.');
+  }
+
+  /** Borra juntos los trazos de lo que se puso de una vez. */
+  async function borrarPuestos(ids: readonly string[]) {
+    for (const id of ids) await eliminar.mutateAsync({ trazoId: vigente(id) });
+  }
+
+  function ponerJuego(punto: Punto, version: number) {
+    const juego = colocacion.juego;
+    if (!juego) return;
+    const planoDelJuego = planoElegido;
+    const wkt = aWkt('punto', [punto]);
+    colocacion.encolar(punto, null, async () => {
+      const hecho = await colocacion.colocarJuego(planoDelJuego, juego, wkt, version);
+      const ids = hecho.colocados.flatMap((c) => (c.trazo_id ? [c.trazo_id] : []));
+      historial.registrar({
+        etiqueta: `juego ${juego.nombre} puesto`,
+        deshacer: () => borrarPuestos(ids),
+        rehacer: async () => {
+          const otra = await colocacion.colocarJuego(planoDelJuego, juego, wkt, version);
+          otra.colocados.forEach((c, i) => {
+            if (c.trazo_id && ids[i]) alias.current.set(vigente(ids[i]!), c.trazo_id);
+          });
+        },
+      });
+      refrescarHistorial();
+      invalidarTrazos();
+      const recorridos = [...new Set(hecho.colocados.flatMap((c) => (c.aviso_de_recorrido ? [c.aviso_de_recorrido] : [])))];
+      setAviso([`${juego.nombre} puesto: ${ids.length} muebles.`, hecho.aviso, ...recorridos].filter(Boolean).join(' '));
+    });
+  }
+
+  function proponerMuebles(mueble: Artefacto, tipo: string, centros: readonly Punto[], radio: number) {
+    // Los que caen sobre un mueble ya puesto no se proponen.
+    const puestos = marcasDeArtefactos(colocacion.colocados, features, vanosVisibles);
+    const libres = centros.filter((c) => !puestos.some((p) => Math.hypot(p.punto[0] - c[0], p.punto[1] - c[1]) <= radio));
+    setPropuestos({ mueble, tipo, puntos: libres });
+    const ya = centros.length - libres.length;
+    setAviso(ya > 0 ? `${ya === 1 ? '1 ya tenía su mueble puesto y no se propone' : `${ya} ya tenían su mueble puesto y no se proponen`}.` : null);
+  }
+
+  async function aceptarPropuestos() {
+    if (!propuestos || !plano) return;
+    const { mueble, tipo, puntos } = propuestos;
+    const [planoDestino, version] = [planoElegido, plano.version];
+    const wkts = puntos.map((p) => aWkt('punto', [p]));
+    const poner = async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < wkts.length; i += 200) ids.push(...(await colocacion.colocarVarios(planoDestino, mueble, wkts.slice(i, i + 200), version, tipo)));
+      return ids;
+    };
+    setAceptando(true);
+    try {
+      const ids = await poner();
+      historial.registrar({
+        etiqueta: `${ids.length} de ${mueble.nombre} puestos`,
+        deshacer: () => borrarPuestos(ids),
+        rehacer: async () => {
+          (await poner()).forEach((nuevo, i) => alias.current.set(vigente(ids[i]!), nuevo));
+        },
+      });
+      refrescarHistorial();
+      invalidarTrazos();
+      setPropuestos(null);
+      setAviso(`${ids.length} de «${mueble.nombre}» puestos.`);
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'No se pudieron poner.');
+    } finally {
+      setAceptando(false);
+    }
+  }
+
   /** Un trazo con su artefacto: se guarda de una vez y entra al historial para deshacerlo. */
-  async function colocarArtefacto(wkt: string, version: number) {
+  function colocarArtefacto(wkt: string, version: number, punto: Punto) {
     const activo = colocacion.activo;
     if (!activo) return;
-    const hecho = await colocacion.colocar(wkt, version);
-    if (!hecho?.trazo_id) return;
-    const original = hecho.trazo_id;
-    historial.registrar({
-      etiqueta: `${activo.nombre} puesto`,
-      deshacer: async () => {
-        await eliminar.mutateAsync({ trazoId: vigente(original) });
-        colocacion.descontar();
-      },
-      rehacer: () => recrear(original, colocacion.recolocar(planoElegido, hecho, wkt, version, 'pdf')),
+    const [tipo, planoDelTrazo] = [colocacion.tipo, planoElegido];
+    // Los clics rápidos no se pierden: cada uno se dibuja al momento y se guarda en su orden.
+    colocacion.encolar(punto, activo, async () => {
+      const hecho = await colocacion.colocar(wkt, version, activo, tipo);
+      if (!hecho?.trazo_id) return;
+      const original = hecho.trazo_id;
+      historial.registrar({
+        etiqueta: `${activo.nombre} puesto`,
+        deshacer: async () => {
+          await eliminar.mutateAsync({ trazoId: vigente(original) });
+          colocacion.descontar();
+        },
+        rehacer: () => recrear(original, colocacion.recolocar(planoDelTrazo, hecho, wkt, version, 'pdf')),
+      });
+      refrescarHistorial();
+      invalidarTrazos();
+      setAviso([`${activo.nombre} colocado.`, hecho.aviso_de_recorrido].filter(Boolean).join(' '));
     });
-    refrescarHistorial();
-    invalidarTrazos();
-    setAviso(`${activo.nombre} colocado.`);
   }
 
   /** El cancel de baño (fase 2.6): dos clics, los extremos de la línea; el ancho es su largo por la escala y el alto el del tipo (o el propio). Solo dentro de un baño. */
@@ -2026,8 +2122,10 @@ export function EspacioDeTrazo({
     vanos: vanosConsulta.data ?? [],
   });
   const vanoElegido = (vanosConsulta.data ?? []).find((v) => v.id === vanoElegidoId) ?? null;
+  const artefactosParaBuscar = useListarArtefactosApiV1ArtefactosGet({ query: { enabled: zonaDePlantilla !== null } });
   const colocadoDelTrazo = colocacion.colocados.find((c) => c.trazo_id !== null && c.trazo_id === seleccionado?.id) ?? null;
   const colocadoDelVano = colocacion.colocados.find((c) => c.vano_id !== null && c.vano_id === vanoElegidoId) ?? null;
+  const puedeGuardarJuegos = sesion?.rol === 'control_obra' || sesion?.rol === 'costos';
   const puedeTrazarArtefactos = ['residente', 'supervisor', 'control_obra', 'super_intendente', 'costos'].includes(sesion?.rol ?? '');
   const conceptosDeCatalogo = useListarConceptosApiV1ConceptosGet(undefined, { query: { enabled: vanoElegido !== null, staleTime: 60_000 } });
   const murosDelVano = useVerMuroApiV1TrazosTrazoIdMuroGet(vanoElegido?.trazo_id ?? '', {
@@ -2341,7 +2439,7 @@ export function EspacioDeTrazo({
     }
     if (!forma) return;
     if (forma === 'punto') {
-      if (formaPunto !== null && colocacion.activo === null) {
+      if (formaPunto !== null && colocacion.activo === null && colocacion.juego === null) {
         // Un punto con forma: el polígono de la forma, centrado donde se hizo clic.
         cerrarTrazo('poligono', poligonoDeForma(p, formaPunto, unidadesPorMetro), formaPunto);
       } else {
@@ -2447,7 +2545,12 @@ export function EspacioDeTrazo({
     }
     if (colocacion.activo && plano && GEOMETRIA_DE_LA_FORMA[colocacion.activo.forma] === tipo && conForma === null) {
       limpiarDibujo();
-      void colocarArtefacto(aWkt(tipo, puntos), plano.version);
+      colocarArtefacto(aWkt(tipo, puntos), plano.version, puntos[0]!);
+      return;
+    }
+    if (colocacion.juego && plano && tipo === 'punto' && conForma === null) {
+      limpiarDibujo();
+      ponerJuego(puntos[0]!, plano.version);
       return;
     }
     const abrirCajon = () => {
@@ -2742,7 +2845,7 @@ export function EspacioDeTrazo({
   alEsc.current = () => {
     if (borrador.length === 0) terminarArtefacto();
   };
-  const trazandoArtefacto = colocacion.activo !== null;
+  const trazandoArtefacto = colocacion.activo !== null || colocacion.juego !== null;
   useEffect(() => {
     if (!trazandoArtefacto) return;
     const cerrar = (e: KeyboardEvent) => {
@@ -2753,6 +2856,7 @@ export function EspacioDeTrazo({
   }, [trazandoArtefacto]);
   useEffect(() => {
     if (colocacion.activo && !herramientaDeArtefacto(colocacion.activo.forma, herramienta)) colocacion.elegir(null);
+    if (colocacion.juego && herramienta !== 'punto') colocacion.elegir(null);
     // Solo cuando cambia la herramienta: al elegir el artefacto ya se puso la suya.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [herramienta]);
@@ -3469,6 +3573,12 @@ export function EspacioDeTrazo({
                 {idsElegidos.length} trazos elegidos · Mover, Girar y Borrar actúan sobre todos
               </div>
             )}
+            {idsElegidos.length > 1 && puedeGuardarJuegos && idsElegidos.every((id) => colocacion.colocados.some((c) => c.trazo_id === id)) && (
+              <GuardarComoJuego
+                colocadoIds={idsElegidos.flatMap((id) => colocacion.colocados.filter((c) => c.trazo_id === id).map((c) => c.id))}
+                onAviso={setAviso}
+              />
+            )}
             <ResumenDelObjeto
               tipo={nombreDelObjeto(String(seleccionado.geometry.type), seleccionado.properties.grosor_m != null)}
               conceptos={seleccionado.properties.enlaces
@@ -3570,6 +3680,21 @@ export function EspacioDeTrazo({
                 invalidarTrazos();
               }}
               onError={(m) => setAviso(m)}
+              {...(puedeTrazarArtefactos && !colocacion.colocados.some((c) => c.trazo_id === seleccionado.id)
+                ? {
+                    ponerMueble: (sinMuebles: ReactNode) => (
+                      <PonerMueble
+                        trazoId={seleccionado.id as string}
+                        sinMuebles={sinMuebles}
+                        onCambio={(a) => {
+                          setAviso(a);
+                          invalidarTrazos();
+                        }}
+                        onError={(m) => setAviso(m)}
+                      />
+                    ),
+                  }
+                : {})}
             />
             {seleccionado.geometry.type === 'LineString' && seleccionado.properties.grosor_m != null && (
               <ClasificacionDelMuro
@@ -3752,6 +3877,14 @@ export function EspacioDeTrazo({
                   setPlantillaDeMuro(id);
                   setPestana('artefacto');
                 }}
+              />
+            }
+            instalaciones={
+              <PaletaDeInstalaciones
+                elegido={colocacion.activo?.id ?? null}
+                juegoElegido={colocacion.juego?.id ?? null}
+                onElegir={elegirGeneral}
+                onElegirJuego={elegirJuego}
               />
             }
           />
@@ -4538,7 +4671,19 @@ export function EspacioDeTrazo({
                 huecoEnCurso={huecoEnCurso}
                 bandaEnCurso={bandaEnCurso}
                 fantasma={fantasma}
-                etiquetas={[...etiquetasConZonas, ...marcasDeArtefactos(colocacion.colocados, features, vanosVisibles)]}
+                etiquetas={[
+                  ...etiquetasConZonas,
+                  ...marcasDeArtefactos(colocacion.colocados, features, vanosVisibles),
+                  ...colocacion.pendientes.map((x) => ({
+                    tipo: 'artefacto' as const, punto: x.punto, texto: x.de ? rotuloEnElPlano(x.de.nombre, x.de.simbolo) : '…', estado: 'guardando' as const,
+                  })),
+                  ...(propuestos?.puntos ?? []).map((punto, i) => ({
+                    tipo: 'artefacto' as const, punto, texto: rotuloEnElPlano(propuestos!.mueble.nombre, propuestos!.mueble.simbolo),
+                    estado: 'propuesta' as const, trazoId: String(i),
+                  })),
+                ]}
+                onMoverMarca={(trazoId, dx, dy) => void moverTrazos([trazoId], dx, dy)}
+                onQuitarPropuesta={(clave) => setPropuestos((p) => (p ? { ...p, puntos: p.puntos.filter((_, i) => String(i) !== clave) } : p))}
                 cotas={cotas}
                 guiasDeRelleno={guiasVisibles}
                 bajadasDeRelleno={bajadasVisibles}
@@ -4588,15 +4733,39 @@ export function EspacioDeTrazo({
                     onAplicada={(r: EscalaRespuesta) => trasCalibrar(r, 'aplicada')}
                   />
                 )}
-                {colocacion.activo && (
+                {(colocacion.activo || colocacion.juego) && (
                   <div className="badge badge--info row" data-testid="trazando-con" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', height: 'auto', maxWidth: '100%' }}>
                     <span>
-                      Trazando con «{colocacion.activo.nombre}» · {colocacion.puestos === 1 ? '1 puesto' : `${colocacion.puestos} puestos`} · Esc para terminar
+                      Trazando con «{colocacion.activo?.nombre ?? colocacion.juego?.nombre}» · {colocacion.puestos === 1 ? '1 puesto' : `${colocacion.puestos} puestos`} · Esc para terminar
                     </span>
+                    {colocacion.activo && colocacion.activo.tipos.length > 0 && (
+                      <select
+                        className="select"
+                        aria-label="Tipo que se está poniendo"
+                        style={{ width: 'auto', maxWidth: '100%' }}
+                        value={colocacion.tipo || colocacion.activo.tipos[0]!.clave}
+                        onChange={(e) => colocacion.setTipo(e.target.value)}
+                      >
+                        {colocacion.activo.tipos.map((t) => (
+                          <option key={t.clave} value={t.clave}>
+                            {t.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <button type="button" className="btn btn--sm" style={{ minHeight: 44 }} onClick={() => terminarArtefacto()}>
                       Terminar
                     </button>
                   </div>
+                )}
+                {propuestos && (
+                  <PropuestosDeMueble
+                    nombre={propuestos.mueble.nombre}
+                    cuantos={propuestos.puntos.length}
+                    ocupado={aceptando}
+                    onAceptar={() => void aceptarPropuestos()}
+                    onDescartar={() => setPropuestos(null)}
+                  />
                 )}
                 {aviso && (
                   <div className="text-sm" role="status">
@@ -4852,7 +5021,7 @@ export function EspacioDeTrazo({
                   {PASOS_DE_LA_FORMA[forma as HerramientaDeDibujo]} · clic {borrador.length + 1} de {clicsDeLaForma} · Esc descarta
                 </span>
               )}
-              {forma === 'punto' && formaPunto !== null && colocacion.activo === null && (
+              {forma === 'punto' && formaPunto !== null && colocacion.activo === null && colocacion.juego === null && (
                 <span className="text-mute text-xs">
                   Clic para estampar: {formaPunto.nombre ?? NOMBRE_DE_FORMA[formaPunto.tipo]} {formaPunto.anchoM} ×{' '}
                   {formaPunto.altoM} m
@@ -5187,6 +5356,13 @@ export function EspacioDeTrazo({
           fondoUrl={fondoUrl}
           puntoA={zonaDePlantilla[0]}
           puntoB={zonaDePlantilla[1]}
+          muebles={(artefactosParaBuscar.data ?? []).filter((a) => esDeInstalacion(a) && sePuedePoner(a))}
+          onMueble={(mueble, tipo, centros, radio) => {
+            setZonaDePlantilla(null);
+            setBorrador([]);
+            setHerramienta('seleccionar');
+            proponerMuebles(mueble, tipo, centros, radio);
+          }}
           actividades={actividades
             .filter((a) => tipoDeMedicion(a.unidad) === 'conteo')
             .map((a) => ({ id: a.id, etiqueta: etiquetaActividad(a, a.id) }))}

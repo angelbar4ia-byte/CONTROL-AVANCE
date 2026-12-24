@@ -118,6 +118,21 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
       <DondeCuenta obraId={obraId} cosaId={cosa} />
       {puedeEditar && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {colocado.vano_id === null && (
+            <button
+              type="button"
+              className="btn"
+              disabled={ocupado}
+              onClick={() =>
+                void hacer(
+                  () => cambiar.mutateAsync({ colocadoId: colocado.id, data: { giro_grados: (Number(colocado.giro_grados ?? 0) + 90) % 360 } }),
+                  'Símbolo girado.',
+                )
+              }
+            >
+              Girar símbolo
+            </button>
+          )}
           {colocado.version_para_actualizar !== null && (
             <button
               type="button"

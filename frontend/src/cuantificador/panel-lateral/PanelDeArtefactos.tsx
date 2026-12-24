@@ -19,7 +19,7 @@ import { ElegirPartidaDeCapa, PartidasElegidas } from './ElegirPartidaDeCapa';
 import { agruparPorMotivo, type GrupoSinSumar } from './rastroDeArtefactos';
 import { SalidasEnOtraPartida } from './SalidasEnOtraPartida';
 
-export type VistaDeArtefactos = 'catalogo' | 'obra' | 'sin_sumar';
+export type VistaDeArtefactos = 'catalogo' | 'instalaciones' | 'obra' | 'sin_sumar';
 
 /** Lo que el panel recuerda mientras se mira un muro en el plano (al elegirlo, el panel cede su lugar al detalle del trazo). */
 export interface EstadoDelPanelDeArtefactos {
@@ -38,9 +38,11 @@ interface Props {
   readonly onUbicar: (planoId: string, trazoId: string) => void;
   /** El catálogo de artefactos, tal cual. */
   readonly catalogo: ReactNode;
+  /** La paleta de muebles de instalación y sus juegos. */
+  readonly instalaciones?: ReactNode;
 }
 
-export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo }: Props) {
+export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo, instalaciones }: Props) {
   const consulta = useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet(obraId, { query: { refetchOnMount: 'always' } });
   // El rastro se vuelve a pedir cada vez que se vuelve a pedir lo medido de la obra: eso ya lo invalida todo lo que traza, borra o cambia.
   const medido = useEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGet(obraId);
@@ -57,6 +59,7 @@ export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo
   const rastro = consulta.data;
   const vistas: readonly [VistaDeArtefactos, string][] = [
     ['catalogo', 'Catálogo'],
+    ['instalaciones', 'Instalaciones'],
     ['obra', 'En la obra'],
     ['sin_sumar', rastro ? `Sin sumar (${rastro.sin_sumar.length})` : 'Sin sumar'],
   ];
@@ -76,9 +79,11 @@ export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo
           </button>
         ))}
       </div>
-      {estado.vista !== 'catalogo' && <SalidasEnOtraPartida obraId={obraId} onUbicar={onUbicar} />}
+      {(estado.vista === 'obra' || estado.vista === 'sin_sumar') && <SalidasEnOtraPartida obraId={obraId} onUbicar={onUbicar} />}
       {estado.vista === 'catalogo' ? (
         catalogo
+      ) : estado.vista === 'instalaciones' ? (
+        instalaciones
       ) : consulta.isError ? (
         <p className="text-sm" role="alert">
           No se pudo calcular lo que hay en la obra.

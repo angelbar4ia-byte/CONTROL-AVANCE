@@ -196,6 +196,10 @@ interface Props {
   /** Si un clic sobre un castillo lo elige y deja arrastrarlo (Seleccionar y Trazar muro, sin trazo en curso). */
   readonly castillosInteractivos?: boolean;
   readonly onElegirCastillo?: (id: string) => void;
+  /** Arrastrar la marca de un artefacto puesto en un punto (con Seleccionar): cuánto se movió, en unidades del plano. */
+  readonly onMoverMarca?: (trazoId: string, dx: number, dy: number) => void;
+  /** Un clic sobre un mueble propuesto (aún sin guardar) lo quita. */
+  readonly onQuitarPropuesta?: (clave: string) => void;
   readonly onMoverCastillo?: (id: string, donde: { readonly trazoId: string; readonly distanciaPlano: number }) => void;
   /** Con «Mover…» del menú del vano: el siguiente clic en el plano es el lugar nuevo del vano elegido. */
   readonly onSoltarVano?: ((p: Punto) => void) | null;
@@ -324,6 +328,8 @@ export function Visor({
   castillosInteractivos = false,
   onElegirCastillo,
   onMoverCastillo,
+  onMoverMarca,
+  onQuitarPropuesta,
   onCoordenadas,
   onMenu,
   asistir,
@@ -541,6 +547,44 @@ export function Visor({
       const u = ultimo;
       if (!u || cancelado) return;
       if (Math.abs(u.distancia - c.distanciaPlano) > 1e-9) onMoverCastillo?.(c.id, { trazoId: c.trazoId, distanciaPlano: u.distancia });
+    };
+    window.addEventListener('pointermove', alMover);
+    window.addEventListener('pointerup', alSoltar);
+    window.addEventListener('keydown', alTeclear);
+  }
+
+  // La marca de un artefacto se arrastra como un castillo: se ve en su lugar nuevo, se manda al soltar y Esc la deja donde estaba. Sin moverla, elige su trazo.
+  const [arrastreMarca, setArrastreMarca] = useState<{ trazoId: string; dx: number; dy: number } | null>(null);
+  function empezarArrastreMarca(e: React.PointerEvent, trazoId: string) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const origen = aPlano(e.clientX, e.clientY);
+    const umbral = 4 * porPixel;
+    const agregar = e.shiftKey || e.ctrlKey || e.metaKey;
+    let ultimo: { trazoId: string; dx: number; dy: number } | null = null;
+    let cancelado = false;
+    const alMover = (ev: PointerEvent) => {
+      const q = aPlano(ev.clientX, ev.clientY);
+      const dx = q[0] - origen[0];
+      const dy = q[1] - origen[1];
+      if (ultimo === null && Math.hypot(dx, dy) < umbral) return;
+      ultimo = { trazoId, dx, dy };
+      setArrastreMarca(ultimo);
+    };
+    const alTeclear = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      cancelado = true;
+      alSoltar();
+    };
+    const alSoltar = () => {
+      window.removeEventListener('pointermove', alMover);
+      window.removeEventListener('pointerup', alSoltar);
+      window.removeEventListener('keydown', alTeclear);
+      setArrastreMarca(null);
+      if (cancelado) return;
+      if (ultimo) onMoverMarca?.(trazoId, ultimo.dx, ultimo.dy);
+      else onSeleccionar({ tipo: 'trazo', id: trazoId }, agregar);
     };
     window.addEventListener('pointermove', alMover);
     window.addEventListener('pointerup', alSoltar);
@@ -1183,12 +1227,15 @@ export function Visor({
         <g className="visor__etiquetas" data-testid="etiquetas" fontSize={11 * px}>
           {etiquetas.map((e, i) =>
             e.tipo === 'artefacto' ? (
-              <g key={i} className="visor__artefacto" data-testid="marca-de-artefacto">
-                <circle cx={e.punto[0]} cy={e.punto[1]} r={5 * px} vectorEffect="non-scaling-stroke" />
-                <text x={e.punto[0]} y={e.punto[1] - 13 * px} textAnchor="middle" fontSize={11 * px} style={{ strokeWidth: 3 * px }} transform={T.contragiro(e.punto[0], e.punto[1])}>
-                  {e.texto}
-                </text>
-              </g>
+              <MarcaDeArtefacto
+                key={i}
+                e={e}
+                px={px}
+                contragiro={T.contragiro(e.punto[0], e.punto[1])}
+                arrastre={arrastreMarca !== null && arrastreMarca.trazoId === e.trazoId ? arrastreMarca : null}
+                onEmpezar={onMoverMarca && herramienta === 'seleccionar' && e.trazoId !== undefined && e.estado === undefined ? empezarArrastreMarca : null}
+                onQuitar={onQuitarPropuesta && e.estado === 'propuesta' && e.trazoId !== undefined ? () => onQuitarPropuesta(e.trazoId!) : null}
+              />
             ) : e.tipo === 'punto' ? (
               <g key={i} className="visor__vertice" data-testid="punto-numerado">
                 <circle cx={e.punto[0]} cy={e.punto[1]} r={7 * px} />
@@ -1293,6 +1340,48 @@ function marcaDeReferencia(r: Referencia, t: number) {
  * La etiqueta de una medida con lo que se mide: arriba, en chico, «clave y concepto · matriz · medición»; debajo,
  * la medida. Una píldora con el color de la medición a la izquierda, para leerla sin abrir nada.
  */
+/** El símbolo de un artefacto puesto: un círculo de tamaño fijo en pantalla (se ve igual al alejarse), su nombre corto y la raya que dice hacia dónde apunta. */
+function MarcaDeArtefacto({
+  e,
+  px,
+  contragiro,
+  arrastre,
+  onEmpezar,
+  onQuitar,
+}: {
+  readonly onQuitar: (() => void) | null;
+  readonly e: EtiquetaDeMedida;
+  readonly px: number;
+  readonly contragiro: string | undefined;
+  readonly arrastre: { readonly dx: number; readonly dy: number } | null;
+  readonly onEmpezar: ((evento: React.PointerEvent, trazoId: string) => void) | null;
+}) {
+  const [x, y] = [e.punto[0] + (arrastre?.dx ?? 0), e.punto[1] + (arrastre?.dy ?? 0)];
+  const movible = onEmpezar !== null && e.trazoId !== undefined;
+  return (
+    <g
+      className={`visor__artefacto${movible || onQuitar ? ' visor__artefacto--movible' : ''}${e.estado ? ` visor__artefacto--${e.estado}` : ''}`}
+      data-testid={e.estado === 'propuesta' ? 'marca-propuesta' : 'marca-de-artefacto'}
+      onPointerDown={
+        onQuitar
+          ? (ev) => {
+              ev.stopPropagation();
+              onQuitar();
+            }
+          : movible
+            ? (ev) => onEmpezar(ev, e.trazoId!)
+            : undefined
+      }
+    >
+      {e.giro !== undefined && <line x1={x} y1={y} x2={x + 10 * px} y2={y} transform={`rotate(${e.giro} ${x} ${y})`} vectorEffect="non-scaling-stroke" />}
+      <circle cx={x} cy={y} r={5 * px} vectorEffect="non-scaling-stroke" />
+      <text x={x} y={y - 13 * px} textAnchor="middle" fontSize={11 * px} style={{ strokeWidth: 3 * px }} transform={contragiro}>
+        {e.texto}
+      </text>
+    </g>
+  );
+}
+
 function RotuloDeMedida({ e, px, contragiro }: { readonly e: EtiquetaDeMedida; readonly px: number; readonly contragiro: string | undefined }) {
   const titulo = e.titulo ?? '';
   const ancho = (Math.max(titulo.length * 0.92, e.texto.length * 1.25) * 6.2 + 22) * px;
