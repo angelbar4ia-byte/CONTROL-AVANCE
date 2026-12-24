@@ -8,6 +8,10 @@
 import type { ModoDeSobrecosto } from "./modoDeSobrecosto";
 import type { ConceptoDeSobrecosto } from "./conceptoDeSobrecosto";
 import type { CargoRespuesta } from "./cargoRespuesta";
+import type { VentaRespuestaMinimoPct } from "./ventaRespuestaMinimoPct";
+import type { VentaRespuestaMinimoDeLaOrganizacionPct } from "./ventaRespuestaMinimoDeLaOrganizacionPct";
+import type { VentaRespuestaMinimoAutorizadoPor } from "./ventaRespuestaMinimoAutorizadoPor";
+import type { VentaRespuestaMinimoAutorizadoEn } from "./ventaRespuestaMinimoAutorizadoEn";
 
 export interface VentaRespuesta {
   modo: ModoDeSobrecosto;
@@ -23,4 +27,9 @@ export interface VentaRespuesta {
   cargos: CargoRespuesta[];
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   redondeo: string;
+  /** El que rige en esta hoja: el de la organización o hasta donde autorizó Control de obra. Nulo: sin mínimo. */
+  minimo_pct?: VentaRespuestaMinimoPct;
+  minimo_de_la_organizacion_pct?: VentaRespuestaMinimoDeLaOrganizacionPct;
+  minimo_autorizado_por?: VentaRespuestaMinimoAutorizadoPor;
+  minimo_autorizado_en?: VentaRespuestaMinimoAutorizadoEn;
 }

@@ -21,6 +21,7 @@ import type { RenglonDeHojaRespuestaImporteVenta } from "./renglonDeHojaRespuest
 import type { RenglonDeHojaRespuestaCatalogoPrecio } from "./renglonDeHojaRespuestaCatalogoPrecio";
 import type { RenglonDeHojaRespuestaCatalogoVersion } from "./renglonDeHojaRespuestaCatalogoVersion";
 import type { RenglonDeHojaRespuestaSolicitudId } from "./renglonDeHojaRespuestaSolicitudId";
+import type { RenglonDeHojaRespuestaRechazo } from "./renglonDeHojaRespuestaRechazo";
 
 export interface RenglonDeHojaRespuesta {
   id: string;
@@ -51,4 +52,6 @@ export interface RenglonDeHojaRespuesta {
   catalogo_version?: RenglonDeHojaRespuestaCatalogoVersion;
   /** Su precio ya está pedido. */
   solicitud_id?: RenglonDeHojaRespuestaSolicitudId;
+  /** Por qué se rechazó la última vez que se pidió su precio. Solo si sigue sin él. */
+  rechazo?: RenglonDeHojaRespuestaRechazo;
 }

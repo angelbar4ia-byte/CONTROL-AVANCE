@@ -162,6 +162,7 @@ describe('TablaInsumos: IVA por familia con override (§3.5)', () => {
         cuadrillas={[]}
         cargando={false}
         vacia="No hay materiales con estos filtros."
+        onHistorial={vi.fn()}
       />,
     );
   }

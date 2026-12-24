@@ -78,6 +78,7 @@ describe('hechos conocidos', () => {
         'estimacion_validada',
         'solicitud_cambio',
         'cierre_de_obra_completado',
+        'precios_del_catalogo',
       ]),
     );
   });

@@ -19,6 +19,7 @@ import { useSesion } from '@/app/sesion';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { Modal } from '@/lib/Modal';
+import { MinimoDeSobrecosto } from './MinimoDeSobrecosto';
 import { estadoDeCotizacion, puedeArmar } from './reglas';
 
 export default function Hojas() {
@@ -53,11 +54,12 @@ export default function Hojas() {
       </div>
       {consulta.error && <ErrorBanner mensaje={consulta.error.message} />}
       <div className="filterbar">
-        <input type="search" className="input" style={{ flex: 1 }} aria-label="Buscar presupuesto" placeholder="Buscar por folio, nombre o cliente" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <input type="search" className="input" style={{ flex: 1, minWidth: 200 }} aria-label="Buscar presupuesto" placeholder="Buscar por folio, nombre o cliente" value={texto} onChange={(e) => setTexto(e.target.value)} />
         <label className="row gap-4 text-sm" style={{ alignItems: 'center' }}>
           <input type="checkbox" checked={archivadas} onChange={(e) => setArchivadas(e.target.checked)} />
           Ver archivados
         </label>
+        <MinimoDeSobrecosto editable={sesion.rol === 'control_obra'} />
       </div>
       <div className="table-wrap">
         <div className="table-scroll">
@@ -94,7 +96,14 @@ export default function Hojas() {
                     <td className="text-sm">{h.cliente ?? 'Sin cliente'}</td>
                     <td className="text-sm">{h.origen ?? 'Desde cero'}</td>
                     <td className="is-num mono">{h.conceptos > 0 && h.conceptos === h.sin_precio ? 'Sin precio' : fmtMXN(h.total)}</td>
-                    <td className="is-num mono">{h.conceptos > 0 && h.conceptos === h.sin_precio ? '—' : fmtMXN(h.total_venta)}</td>
+                    <td className="is-num mono">
+                      {h.conceptos > 0 && h.conceptos === h.sin_precio ? '—' : fmtMXN(h.total_venta)}
+                      {h.bajo_el_minimo && (
+                        <div>
+                          <span className="badge badge--danger">Bajo el mínimo</span>
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <Estado hoja={h} />
                     </td>
@@ -117,9 +126,13 @@ export default function Hojas() {
 function Estado({ hoja: h }: { readonly hoja: ResumenDeHojaRespuesta }) {
   if (h.archivada_en) return <span className="badge badge--outline">Archivado</span>;
   if (h.conceptos === 0) return <span className="badge badge--outline">Vacío</span>;
-  if (h.sin_precio > 0) return <span className="badge badge--danger">{h.sin_precio} sin precio</span>;
-  if (h.por_actualizar > 0) return <span className="badge badge--warn">{h.por_actualizar} por actualizar</span>;
-  return <span className="badge badge--ok">Al día</span>;
+  if (h.sin_precio === 0 && h.por_actualizar === 0) return <span className="badge badge--ok">Al día</span>;
+  return (
+    <span className="row gap-4">
+      {h.sin_precio > 0 && <span className="badge badge--danger">{h.sin_precio} sin precio</span>}
+      {h.por_actualizar > 0 && <span className="badge badge--warn">{h.por_actualizar} por actualizar</span>}
+    </span>
+  );
 }
 
 function UltimaCotizacion({ hoja: { ultima_cotizacion: c } }: { readonly hoja: ResumenDeHojaRespuesta }) {
@@ -127,7 +140,8 @@ function UltimaCotizacion({ hoja: { ultima_cotizacion: c } }: { readonly hoja: R
   const { texto, tono } = estadoDeCotizacion(c);
   return (
     <>
-      <span className={`badge badge--${tono}`}>{texto}</span> <span className="mono text-xs">{c.folio}</span>
+      <span className={`badge badge--${tono}`}>{texto}</span>
+      <div className="mono text-xs text-mute">{c.folio}</div>
     </>
   );
 }

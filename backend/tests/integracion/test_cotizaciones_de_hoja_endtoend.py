@@ -149,3 +149,57 @@ async def test_no_se_acepta_una_vencida_y_otra_organizacion_no_la_ve(base: dict[
     assert r.status_code == 422 and "venció" in r.text
     assert (await proyectos.post(f"{Q}/{c['id']}/respuesta", json={"respuesta": "rechazada"})).status_code == 204
     assert (await proyectos.get(f"{Q}/{uuid.uuid4()}/archivo")).status_code == 404
+
+
+async def test_que_cambio_entre_dos_cotizaciones_del_mismo_cliente(
+    escenario: Escenario, base: dict[str, str], proyectos: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    hoja = await _hoja_lista(proyectos, base)
+    farol = await _agregar(proyectos, hoja, tipo="concepto", concepto_id=base["muro"], cantidad="1")
+    primera = await _cotizar(proyectos, hoja, iva_pct="16")
+
+    # Más muro, sin el de la raíz, con otro precio en el catálogo y con otro sobrecosto.
+    muro = _de(await _ver(proyectos, hoja), "MURO")["id"]
+    assert (await proyectos.patch(f"{H}/{hoja}/renglones/{muro}", json={"cantidad": "20"})).status_code == 204
+    assert (await proyectos.delete(f"{H}/{hoja}/renglones/{farol}")).status_code == 204
+    r = await control.post(
+        f"/api/v1/catalogo-global/{base['muro']}/versiones", json={"motivo": "Sube", "enviar": True, "precio_unitario": "110", "precio_destajo": "20"}
+    )
+    assert r.status_code == 201, r.text
+    assert (await proyectos.post(f"{H}/{hoja}/precios", json={})).json() == {"cambiados": 1}
+    assert (await proyectos.put(f"{H}/{hoja}/sobrecosto", json={"modo": "factor", "factor": "0.8"})).status_code == 204
+    segunda = await _cotizar(proyectos, hoja)
+
+    # Otra hoja para el mismo cliente, escrito de otra forma; y una de otro cliente.
+    copia = await _crear(proyectos, copiar_de=hoja, cliente="familia  ROBLÉS")
+    tercera = await _cotizar(proyectos, copia)
+    ajena = await _crear(proyectos, copiar_de=hoja, cliente="Ana")
+    await _cotizar(proyectos, ajena)
+
+    r = await proyectos.get(f"{Q}/{primera['id']}/comparables")
+    assert [(c["folio"], c["misma_hoja"]) for c in r.json()] == [("COT-0003", False), ("COT-0002", True)]
+
+    async def comparar(una: str, otra: str) -> dict[str, Any]:
+        r = await proyectos.get(f"{Q}/{una}/comparacion", params={"con": otra})
+        assert r.status_code == 200, r.text
+        cuerpo: dict[str, Any] = r.json()
+        return cuerpo
+
+    c = await comparar(primera["id"], segunda["id"])
+    assert (await comparar(segunda["id"], primera["id"])) == c
+    assert (c["antes"]["folio"], c["ahora"]["folio"], Decimal(c["antes"]["sobrecosto_pct"]), c["ahora"]["iva"]) == ("COT-0001", "COT-0002", Decimal("42.86"), None)
+    # 15 → 20 de muro a $142.86; de $100 a $110 de costo son $157.15; y de factor 0.7 a 0.8, $137.50. Se quitó uno de $142.86.
+    motivos = {k: Decimal(c[k]) for k in ("agregado", "quitado", "por_cantidad", "por_costo", "por_sobrecosto")}
+    assert motivos == {
+        "agregado": 0, "quitado": Decimal("-142.86"), "por_cantidad": Decimal("714.30"), "por_costo": Decimal("285.80"), "por_sobrecosto": Decimal("-393.00"),
+    }
+    assert sum(motivos.values()) == Decimal(c["diferencia"]) == Decimal(segunda["subtotal"]) - Decimal(primera["subtotal"])
+    assert [(x["tipo"], x["partida"], x["clave"], x["descripcion_anterior"]) for x in c["cambios"]] == [
+        ("cambiado", "Muros", "MURO", None), ("quitado", None, "MURO", None),
+    ]
+    assert Decimal(c["cambios"][0]["ahora"]["precio"]) == Decimal("137.5") and c["cambios"][1]["ahora"] is None
+
+    # La copia tiene renglones nuevos, pero son los mismos conceptos en las mismas partidas.
+    entre_hojas = await comparar(segunda["id"], tercera["id"])
+    assert (entre_hojas["cambios"], entre_hojas["iguales"], Decimal(entre_hojas["diferencia"])) == ([], 1, 0)
+    assert (await proyectos.get(f"{Q}/{primera['id']}/comparacion", params={"con": str(uuid.uuid4())})).status_code == 404

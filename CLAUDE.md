@@ -12,8 +12,9 @@ workspaces: cada carpeta se instala y se prueba por separado.
 
 La fuente de verdad de las reglas es `MD/ObraCtrl-especificacion-tecnica.md`; los
 `§` del código apuntan ahí. Es largo: busca la sección, no lo leas entero.
-`MD/AGENTS.md` tiene los principios de coordinación, pero sus rutas
-(`services/api`, `apps/web`) son de una estructura anterior.
+`MD/AGENTS.md` tiene los principios de arquitectura y coordinación. Las guías por
+área que enlaza (`MD/02` a `MD/06`) y las §12.6 y §12.11 de la especificación aún
+usan rutas de una estructura anterior (`services/api`, `apps/web`).
 
 ## Convenciones
 
@@ -38,8 +39,9 @@ python scripts/verificar_compatibilidad.py
 
 `mypy src` tiene deuda conocida y no bloquea el CI: no agregues errores nuevos.
 
-Las pruebas de integración necesitan Postgres 16 y **sin estas variables no se
-recogen**, así que un `pytest` en verde sin ellas no probó los repos:
+Las pruebas de integración necesitan Postgres 16 con PostGIS (la migración 0057
+crea la extensión) y **sin estas variables no se recogen**, así que un `pytest` en
+verde sin ellas no probó los repos:
 
 ```bash
 export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/obractrl
@@ -92,4 +94,5 @@ Los cambios deben ser aditivos: la app móvil publicada no se actualiza a volunt
   con una reprogramación.
 - `precio_destajo` es una porción de `precio_unitario`; nunca lo supera.
 - `fecha_termino` es exclusiva: inicio más duración, contada en días laborables.
-- `autorizar` (Supervisor) y `validar` (Control de obra) son pasos distintos.
+- En los cierres, `autorizar` (Supervisor) y `validar` (Control de obra) son pasos
+  distintos. En cuantificación, catálogo y presupuestos autoriza Control de obra.

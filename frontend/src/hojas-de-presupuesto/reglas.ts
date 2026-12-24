@@ -1,8 +1,11 @@
 /** Lo que las pantallas de presupuestos a clientes muestran. Importes, numeración y precios son del servidor (`domain/presupuesto/hoja.py`). */
 
 import type {
+  CambioDeCotizacionRespuesta,
   CategoriaExplosion,
+  ComparacionDeCotizacionesRespuesta,
   ConceptoDeSobrecosto,
+  CotizacionComparableRespuesta,
   CotizacionDeHojaRespuesta,
   CotizarHojaPeticion,
   ExplosionDeHojaRespuesta,
@@ -10,6 +13,8 @@ import type {
   InsumoDeHojaRespuesta,
   RenglonDeHojaRespuesta,
   SobrecostoPeticion,
+  TipoDeCambio,
+  VentaRespuesta,
 } from '@/api/generado/modelo';
 import type { Rol } from '@/shell/navegacion';
 import { aCsv } from '@/lib/csv';
@@ -85,6 +90,42 @@ export interface FormaDeSobrecosto {
   readonly pct: Record<ConceptoDeSobrecosto, string>;
 }
 
+/** El sobrecosto guardado, como se captura. El derivado va vacío: lo calcula el servidor. */
+export function formaDeVenta(venta: VentaRespuesta): FormaDeSobrecosto {
+  return {
+    modo: venta.modo,
+    factor: String(Number(venta.factor)),
+    ajusta: venta.ajusta,
+    pct: Object.fromEntries(
+      (Object.keys(CARGOS) as ConceptoDeSobrecosto[]).map((c) => {
+        const cargo = venta.cargos.find((x) => x.concepto === c);
+        return [c, cargo?.pct == null || cargo.derivado ? '' : String(Number(cargo.pct))];
+      }),
+    ) as Record<ConceptoDeSobrecosto, string>,
+  };
+}
+
+/** En cuánto quedaría sobre el costo, para decirlo antes de guardar. Nulo si lo capturado no se puede leer. */
+export function sobrecostoDe(f: FormaDeSobrecosto): number | null {
+  if (typeof leerSobrecosto(f) === 'string') return null;
+  if (f.modo === 'factor') return sobreElCosto(f.factor);
+  return (Object.keys(CARGOS) as ConceptoDeSobrecosto[]).reduce((total, c) => total * (1 + Number(f.pct[c]) / 100), 1) * 100 - 100;
+}
+
+/** A dos decimales, como lo revisa el servidor: el factor 0.7 cumple un mínimo de 42.86 %. */
+export const quedaBajoElMinimo = (pct: number | null, minimo: string | null | undefined): boolean =>
+  pct !== null && minimo != null && Math.round(pct * 100) < Math.round(Number(minimo) * 100);
+
+/** El factor que equivale a un sobrecosto: 42.86 % es 0.7. */
+export const factorDe = (pct: number): string => String(Number((100 / (100 + pct)).toFixed(4)));
+
+/** El mínimo que se teclea: `null` es «sin mínimo» y `undefined`, que no se entiende. */
+export function leerMinimo(texto: string): string | null | undefined {
+  const limpio = texto.trim();
+  if (limpio === '') return null;
+  return /^\d{1,4}(\.\d{1,2})?$/.test(limpio) && Number(limpio) <= 1000 ? limpio : undefined;
+}
+
 /** Lo que se manda, o por qué no se puede mandar. Un porcentaje vacío es uno sin capturar, no un cero. */
 export function leerSobrecosto(f: FormaDeSobrecosto): SobrecostoPeticion | string {
   const porFactor = f.modo === 'factor';
@@ -149,13 +190,14 @@ export function estadoDeCotizacion(c: Pick<CotizacionDeHojaRespuesta, 'estado' |
 }
 
 /** Por qué no se puede emitir otra, o nulo. El servidor lo vuelve a revisar. */
-export function impideCotizar(hoja: HojaRespuesta, aceptada: boolean): string | null {
+export function impideCotizar(hoja: HojaRespuesta, aceptada: boolean, rol: Rol): string | null {
   if (hoja.archivada_en) return 'Está archivado: sácalo del archivo para cotizarlo.';
   if (aceptada) return 'El cliente ya aceptó una. Duplica el presupuesto para cotizar algo distinto.';
   const conCantidad = hoja.renglones.filter((r) => r.tipo === 'concepto' && Number(r.cantidad) > 0);
   if (conCantidad.length === 0) return 'Ningún concepto tiene cantidad.';
   const faltan = conCantidad.filter((r) => r.precio_unitario == null).length;
   if (faltan > 0) return `${faltan === 1 ? 'Falta el precio de un concepto' : `Faltan los precios de ${faltan} conceptos`} con cantidad.`;
+  if (hoja.bajo_el_minimo && rol !== 'control_obra') return 'El sobrecosto está debajo del mínimo. Súbelo o pide a Control de obra que lo autorice.';
   return null;
 }
 
@@ -167,4 +209,58 @@ export function leerCotizacion(f: { cliente: string; vigencia: string; iva: stri
   const iva = f.iva.trim();
   if (iva && (!/^\d{1,3}(\.\d{1,2})?$/.test(iva) || Number(iva) > 100)) return 'El IVA va de 0 a 100, con hasta dos decimales.';
   return { cliente: f.cliente.trim(), vigencia_dias: dias ? Number(dias) : null, iva_pct: iva || null, condiciones: f.condiciones.trim() || null };
+}
+
+/** Con cuál se compara de entrada: la anterior de la misma hoja; si no hay, la más cercana de la hoja o del cliente. Vienen de la más reciente a la más antigua. */
+export function conCualComparar(creadaEn: string, otras: readonly CotizacionComparableRespuesta[]): CotizacionComparableRespuesta | undefined {
+  const deLaHoja = otras.filter((c) => c.misma_hoja);
+  const candidatas = deLaHoja.length > 0 ? deLaHoja : otras;
+  return candidatas.find((c) => Date.parse(c.creada_en) < Date.parse(creadaEn)) ?? candidatas.at(-1);
+}
+
+/** Los motivos de la diferencia, en el orden en que se leen. */
+export const MOTIVOS = [
+  ['agregado', 'Conceptos que se agregaron'],
+  ['quitado', 'Conceptos que se quitaron'],
+  ['por_cantidad', 'Cambió la cantidad'],
+  ['por_costo', 'Cambió el costo directo'],
+  ['por_sobrecosto', 'Cambió el sobrecosto'],
+] as const satisfies readonly (readonly [keyof ComparacionDeCotizacionesRespuesta, string])[];
+
+export const CAMBIO: Record<TipoDeCambio, { texto: string; tono: 'ok' | 'danger' | 'info' }> = {
+  agregado: { texto: 'Se agregó', tono: 'ok' },
+  quitado: { texto: 'Se quitó', tono: 'danger' },
+  cambiado: { texto: 'Cambió', tono: 'info' },
+};
+
+export function comparacionACsv(c: ComparacionDeCotizacionesRespuesta): string {
+  const numero = (valor: string | undefined) => (valor === undefined ? '' : Number(valor));
+  const fila = (x: CambioDeCotizacionRespuesta) => [
+    CAMBIO[x.tipo].texto,
+    x.partida,
+    x.clave,
+    x.descripcion,
+    x.unidad,
+    numero(x.antes?.cantidad),
+    numero(x.ahora?.cantidad),
+    numero(x.antes?.precio),
+    numero(x.ahora?.precio),
+    numero(x.antes?.importe),
+    numero(x.ahora?.importe),
+    Number(x.diferencia),
+  ];
+  const de = (que: string) => [`${que} ${c.antes.folio}`, `${que} ${c.ahora.folio}`];
+  return aCsv(
+    ['Cambio', 'Partida', 'Clave', 'Descripción', 'Unidad', ...de('Cantidad'), ...de('Precio'), ...de('Importe'), 'Diferencia'],
+    [
+      ...c.cambios.map(fila),
+      ['', '', '', 'Subtotal antes de IVA', '', '', '', '', '', Number(c.antes.subtotal), Number(c.ahora.subtotal), Number(c.diferencia)],
+    ],
+  );
+}
+
+/** El porcentaje que se teclea en la simulación: sin signo sube, con «-» baja. `null` si no se entiende. */
+export function leerCambio(texto: string): string | null {
+  const limpio = texto.trim().replace('−', '-').replace(/\s*%$/, '').replace(/^\+/, '');
+  return /^-?\d{1,4}(\.\d{1,2})?$/.test(limpio) && Number(limpio) >= -99 && Number(limpio) <= 1000 ? limpio : null;
 }

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 from obractrl.application.casos_uso.hojas_de_presupuesto import (
     HojaNoEncontrada,
     hoy,
+    minimo_de_la_organizacion,
     renglon_de_dominio,
     sobrecosto_de,
 )
@@ -20,11 +21,13 @@ from obractrl.application.puertos.cotizaciones_de_hoja import (
 from obractrl.application.puertos.hojas_de_presupuesto import RepositorioHojas
 from obractrl.application.puertos.repositorios import (
     RepositorioClusters,
+    RepositorioConfiguracion,
     RepositorioObras,
     RepositorioPrototipos,
     UnidadDeTrabajo,
 )
 from obractrl.domain.obras.reglas import Obra
+from obractrl.domain.presupuesto.comparacion import Cambio, Linea, comparar
 from obractrl.domain.presupuesto.cotizacion_de_hoja import (
     CotizacionYaResuelta,
     EstadoDeCotizacion,
@@ -36,7 +39,10 @@ from obractrl.domain.presupuesto.cotizacion_de_hoja import (
     vencida,
 )
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja, TipoRenglon
+from obractrl.domain.presupuesto.sobrecosto import minimo_que_rige, validar_minimo
 from obractrl.domain.proyectos.reglas import Prototipo
+from obractrl.domain.shared.diccionario import Rol
+from obractrl.domain.shared.normalizacion import normalizar
 
 __all__ = ["ComandoCotizarHoja", "ComandoObraDeCotizacion", "CotizacionesDeHoja", "ObraDeCotizacion"]
 
@@ -44,6 +50,7 @@ __all__ = ["ComandoCotizarHoja", "ComandoObraDeCotizacion", "CotizacionesDeHoja"
 class ComandoCotizarHoja:
     hoja_id: UUID
     usuario_id: UUID
+    rol: Rol
     cliente: str | None = None
     """Sin él, el de la hoja."""
     vigencia_dias: int | None = None
@@ -52,9 +59,12 @@ class ComandoCotizarHoja:
 
 
 class CotizacionesDeHoja:
-    def __init__(self, *, cotizaciones: RepositorioCotizacionesDeHoja, hojas: RepositorioHojas, uow: UnidadDeTrabajo) -> None:
+    def __init__(
+        self, *, cotizaciones: RepositorioCotizacionesDeHoja, hojas: RepositorioHojas, config: RepositorioConfiguracion, uow: UnidadDeTrabajo
+    ) -> None:
         self._cotizaciones = cotizaciones
         self._hojas = hojas
+        self._config = config
         self._uow = uow
 
     async def listar(self, hoja_id: UUID) -> list[dict[str, Any]]:
@@ -68,6 +78,26 @@ class CotizacionesDeHoja:
 
     async def ver(self, cotizacion_id: UUID) -> dict[str, Any]:
         return await self._una(cotizacion_id)
+
+    async def comparables(self, cotizacion_id: UUID) -> list[dict[str, Any]]:
+        """Las otras de la misma hoja y las que se le hicieron al mismo cliente, la más reciente primero."""
+        esta = await self._una(cotizacion_id)
+        cliente = normalizar(esta["cliente"])
+        return [
+            {**c, "misma_hoja": c["hoja_id"] == esta["hoja_id"]}
+            for c in await self._cotizaciones.todas()
+            if c["id"] != esta["id"] and (c["hoja_id"] == esta["hoja_id"] or normalizar(c["cliente"]) == cliente)
+        ]
+
+    async def comparar(self, una: UUID, otra: UUID) -> dict[str, Any]:
+        """Qué cambió de la más antigua a la más reciente, se pidan en el orden que se pidan."""
+        antes, ahora = sorted([await self._una(una), await self._una(otra)], key=lambda c: (c["creada_en"], c["folio"]))
+        r = comparar(_lineas(antes["renglones"]), _lineas(ahora["renglones"]))
+        return {
+            "antes": _lado(antes), "ahora": _lado(ahora), "iguales": r.iguales, "diferencia": r.diferencia,
+            **{c: getattr(r, c) for c in ("agregado", "quitado", "por_cantidad", "por_costo", "por_sobrecosto")},
+            "cambios": [_fila(c) for c in r.cambios],
+        }
 
     async def _una(self, cotizacion_id: UUID, *, bloquear: bool = False) -> dict[str, Any]:
         cotizacion = await self._cotizaciones.obtener(cotizacion_id, bloquear=bloquear)
@@ -87,8 +117,11 @@ class CotizacionesDeHoja:
             if not cliente:
                 raise ErrorDeHoja("Falta el cliente: ¿a quién se le cotiza?")
             validar_nueva([EstadoDeCotizacion(c["estado"]) for c in await self._cotizaciones.listar(cmd.hoja_id)])
+            sobrecosto = sobrecosto_de(hoja)
+            minimo = minimo_que_rige(await minimo_de_la_organizacion(self._config), hoja["minimo_autorizado_pct"])
+            validar_minimo(sobrecosto.pct, minimo, autoriza=cmd.rol is Rol.CONTROL_OBRA)
             filas = {f["id"]: f for f in await self._hojas.renglones(cmd.hoja_id)}
-            emision = emitir([renglon_de_dominio(f) for f in filas.values()], sobrecosto_de(hoja).precio, iva_pct=cmd.iva_pct)
+            emision = emitir([renglon_de_dominio(f) for f in filas.values()], sobrecosto.precio, iva_pct=cmd.iva_pct)
             await self._cotizaciones.reemplazar_enviadas(cmd.hoja_id)
             cotizacion_id = await self._cotizaciones.crear(
                 {
@@ -118,6 +151,42 @@ class CotizacionesDeHoja:
                 cotizacion_id, {"estado": str(respuesta), "respuesta": nota or None, "respondida_por": usuario_id, "respondida_en": datetime.now(UTC)}
             )
             await self._uow.commit()
+
+
+def _lineas(renglones: list[dict[str, Any]]) -> list[Linea]:
+    """`renglones` va en el orden en que se lee la cotización: cada partida antes que lo suyo."""
+    ruta: dict[UUID | None, tuple[str, ...]] = {None: ()}
+    lineas: list[Linea] = []
+    for r in renglones:
+        if r["tipo"] == TipoRenglon.PARTIDA:
+            ruta[r["id"]] = (*ruta[r["parent_id"]], r["descripcion"])
+        else:
+            lineas.append(
+                Linea(
+                    id=r["id"], partida=ruta[r["parent_id"]], costo=r["costo_unitario"], precio=r["precio_unitario"],
+                    **{c: r[c] for c in ("concepto_id", "clave", "descripcion", "unidad", "cantidad", "importe")},
+                )
+            )
+    return lineas
+
+
+def _lado(c: dict[str, Any]) -> dict[str, Any]:
+    costo: Decimal = c["costo_directo"]
+    return {
+        **{k: c[k] for k in ("id", "folio", "nombre", "cliente", "creada_en", "costo_directo", "subtotal", "iva_pct", "iva", "total")},
+        "sobrecosto_pct": ((c["subtotal"] / costo - 1) * 100).quantize(Decimal("0.01"), ROUND_HALF_UP) if costo else None,
+    }
+
+
+def _fila(c: Cambio) -> dict[str, Any]:
+    linea = c.ahora or c.antes
+    assert linea is not None
+    return {
+        "tipo": c.tipo, "partida": " › ".join(linea.partida) or None, "clave": linea.clave, "descripcion": linea.descripcion, "unidad": linea.unidad,
+        "descripcion_anterior": c.antes.descripcion if c.antes and c.ahora and c.antes.descripcion != c.ahora.descripcion else None,
+        "antes": c.antes, "ahora": c.ahora, "diferencia": c.diferencia,
+        "por_cantidad": c.por_cantidad, "por_costo": c.por_costo, "por_sobrecosto": c.por_sobrecosto,
+    }
 
 
 @dataclass(frozen=True, slots=True)
