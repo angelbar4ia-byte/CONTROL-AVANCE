@@ -20,10 +20,12 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Sheet } from '@/lib/Sheet';
 import { MEDIDAS_POR_HERRAMIENTA, herramientaDeGeometria, type MedidaDeTrazo } from './geometria';
 import { etiquetaMedida } from './reglas';
+import { confirmarSiYaEsSalida } from './salidas/unaSolaVez';
 
 const NOMBRE_FORMA = { poligono: 'Polígono', linea: 'Línea', punto: 'Punto' } as const;
 
 interface Props {
+  readonly planoId: string;
   readonly enlace: EnlaceDeTrazoRespuesta;
   /** Los demás trazos del plano: candidatos a sustituir a este enlace. */
   readonly candidatos: readonly TrazoFeature[];
@@ -33,6 +35,7 @@ interface Props {
 }
 
 export function ReemplazarEnlace({
+  planoId,
   enlace,
   candidatos,
   nombreDelNodo,
@@ -63,6 +66,7 @@ export function ReemplazarEnlace({
         return;
       }
     }
+    if (trazoId !== '' && !(await confirmarSiYaEsSalida(planoId, (s) => s.trazo_id === trazoId))) return;
     try {
       await reemplazar.mutateAsync({
         enlaceId: enlace.enlace_id,

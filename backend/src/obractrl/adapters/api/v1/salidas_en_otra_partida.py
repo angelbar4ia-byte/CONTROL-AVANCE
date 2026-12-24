@@ -47,6 +47,7 @@ class LoQueDejoDeContar(BaseModel):
 class TrazoQueEsSalida(BaseModel):
     trazo_id: UUID
     que: str
+    medicion_id: UUID | None = Field(default=None, description="La medición en la que está el trazo.")
 
 
 @router.get(

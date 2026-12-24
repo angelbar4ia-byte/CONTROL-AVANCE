@@ -4060,6 +4060,7 @@ export type * from "./trazoPropiedadesRevestimientoCara";
 export type * from "./trazoPropiedadesRevestimientoDe";
 export type * from "./trazoPropiedadesRotulo";
 export type * from "./trazoQueEsSalida";
+export type * from "./trazoQueEsSalidaMedicionId";
 export type * from "./trazoRespuesta";
 export type * from "./trazoTraidoRespuesta";
 export type * from "./trazoTransformadoRespuesta";

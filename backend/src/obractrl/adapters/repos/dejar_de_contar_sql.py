@@ -61,7 +61,7 @@ class RepositorioSalidasQueCuentanSQL:
         donde, parametros = ("p.obra_id = :o", {"o": str(obra_id)}) if plano_id is None else ("p.id = :p", {"p": str(plano_id)})
         return await self._filas(
             f"""
-            select i.id, i.trazo_id, i.elemento_clave, i.aparato, p.id as plano_id, p.nombre as hoja, t.elemento_parametrico_id is not null as es_elemento
+            select i.id, i.trazo_id, i.elemento_clave, i.aparato, p.id as plano_id, p.nombre as hoja, t.medicion_id, t.elemento_parametrico_id is not null as es_elemento
               from ({_INSTALACIONES}) i
               join trazo t on t.id = i.trazo_id
               join plano p on p.id = t.plano_id

@@ -257,4 +257,4 @@ async def test_el_plano_dice_que_puntos_ya_son_salida(control: httpx.AsyncClient
     url = f"{API}/planos/{casa.hoja['pb']}/salidas"
     assert await ok(await casa.c.get(url)) == []
     await _agregar(casa, "instalaciones-de-gas", {"elemento_clave": "SAL-GAS", "aparato": "estufa"}, trazo)
-    assert await ok(await casa.c.get(url)) == [{"trazo_id": trazo, "que": "Salida de gas de estufa"}]
+    assert await ok(await casa.c.get(url)) == [{"trazo_id": trazo, "que": "Salida de gas de estufa", "medicion_id": None}]

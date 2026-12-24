@@ -137,7 +137,7 @@ class SalidasEnOtraPartida:
     async def del_plano(self, plano_id: UUID) -> list[dict[str, Any]]:
         """Qué puntos y líneas de la hoja ya son salida o recorrido: para preguntar antes de enlazarlos también a una partida."""
         return [
-            {"trazo_id": i["trazo_id"], "que": nombre_de_la_instalacion(i["elemento_clave"], i["aparato"])}
+            {"trazo_id": i["trazo_id"], "que": nombre_de_la_instalacion(i["elemento_clave"], i["aparato"]), "medicion_id": i["medicion_id"]}
             for i in await self._salidas.instalaciones(plano_id=plano_id)
         ]
 

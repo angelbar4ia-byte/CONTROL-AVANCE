@@ -19,5 +19,5 @@ class RepositorioSalidasQueCuentan(Protocol):
 
     async def instalaciones(self, *, obra_id: UUID | None = None, plano_id: UUID | None = None) -> list[dict[str, Any]]:
         """Las salidas y recorridos de los tres servicios de una obra o de una hoja, sin los que van sobre un muro: `{id, trazo_id, elemento_clave, aparato, plano_id, hoja,
-        es_elemento}`, en el orden de las hojas y de alta."""
+        medicion_id, es_elemento}`, en el orden de las hojas y de alta."""
         ...

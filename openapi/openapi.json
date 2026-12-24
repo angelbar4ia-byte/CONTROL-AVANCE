@@ -106979,6 +106979,19 @@
           "que": {
             "type": "string",
             "title": "Que"
+          },
+          "medicion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medicion Id",
+            "description": "La medición en la que está el trazo."
           }
         },
         "type": "object",
