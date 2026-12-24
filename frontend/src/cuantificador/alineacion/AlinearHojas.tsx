@@ -11,10 +11,13 @@
  * esquina es un vértice de muro); también se pueden teclear las coordenadas. En cuanto hay los cuatro puntos, los muros de la hoja base se dibujan sobre la hoja de instalaciones con el ajuste
  * calculado para VERLO antes de confirmar.
  *
+ * **Los planos no se mueven** mientras el cuadro está abierto (si no, el clic cae donde ya no está la esquina): el cuadro se ancla arriba, los puntos, «Quitar los puntos» y el campo para teclear
+ * tienen su lugar reservado, y el aviso de error y el resultado van debajo de los planos, en una zona que no se encoge (con el cuerpo desplazado, el navegador recortaría el desplazamiento).
+ *
  * Lo mínimo usable: dos puntos por hoja (no tres ni más), sin ajustar los puntos arrastrándolos (se vuelven a marcar) y sin transparencia entre las dos hojas.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import { useArchivoDePlanoApiV1PlanosPlanoIdArchivoGet, useListarPlanosApiV1ObrasObraIdPlanosGet, useTrazosDePlanoApiV1PlanosPlanoIdTrazosGet } from '@/api/generado/cuantificacion/cuantificacion';
@@ -86,17 +89,17 @@ function HojaMarcable({ plano, titulo, testid, puntos, onPuntos, superpuestos = 
           asistir={(p, porPixel) => ({ punto: pegarAlVertice(p, vertices_, RADIO_DE_PEGADO_PX * porPixel), referencia: null })}
         />
       </div>
-      <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      {/* Alto de dos renglones y el botón siempre en su sitio (oculto sin puntos): marcar o quitar puntos no empuja el plano de abajo cuando las hojas se apilan. */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, max-content) max-content', gap: 8, alignItems: 'center', minHeight: '2.8em', lineHeight: 1.4 }}>
         <span className="text-xs" data-testid={`${testid}-puntos`}>
           {puntos.length === 0 ? 'Marca dos puntos (un clic en cada uno).' : puntos.map((p, i) => `Punto ${i + 1}: (${p[0].toFixed(2)}, ${p[1].toFixed(2)})`).join(' · ')}
         </span>
-        {puntos.length > 0 && (
-          <button type="button" className="btn btn--sm" onClick={() => onPuntos([])}>
-            Quitar los puntos
-          </button>
-        )}
+        <button type="button" className="btn btn--sm" style={{ visibility: puntos.length > 0 ? 'visible' : 'hidden' }} onClick={() => onPuntos([])}>
+          Quitar los puntos
+        </button>
       </div>
-      <details>
+      {/* Reserva el renglón del campo: abrirlo no empuja lo de abajo. */}
+      <details style={{ minHeight: 56 }}>
         <summary className="text-xs">Teclear las coordenadas</summary>
         <div className="row" style={{ gap: 6, alignItems: 'center' }}>
           <input
@@ -130,6 +133,21 @@ interface Props {
   readonly onConfirmada: (aviso: string) => void;
 }
 
+/** La caja crece con lo que trae y ya no se encoge mientras el cuadro siga abierto. */
+function useSinEncoger() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const caja = ref.current;
+    if (caja === null || typeof ResizeObserver === 'undefined') return;
+    const observador = new ResizeObserver(() => {
+      caja.style.minHeight = `${caja.offsetHeight}px`;
+    });
+    observador.observe(caja);
+    return () => observador.disconnect();
+  }, []);
+  return ref;
+}
+
 export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props) {
   const planos = useListarPlanosApiV1ObrasObraIdPlanosGet<PlanoDetalleRespuesta[], ErrorApi>(obraId, { query: { enabled: obraId !== '' } });
   const estado = useAlineacionDeLaHojaApiV1PlanosPlanoIdAlineacionGet(planoId);
@@ -143,6 +161,7 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
   const [puntosBase, setPuntosBase] = useState<Punto[]>([]);
   const [propuesta, setPropuesta] = useState<PropuestaDeAlineacion | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const debajoDeLosPlanos = useSinEncoger();
 
   // Con los dos pares marcados se calcula (sin guardar) y se ve el error y la superposición.
   const listo = baseId !== '' && puntosHoja.length === 2 && puntosBase.length === 2;
@@ -171,6 +190,14 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
   const red = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(baseId, base ? { version_plano: base.version } : undefined, { query: { enabled: baseId !== '' && base !== undefined } });
   const superpuestos = useMemo(() => (propuesta?.ajuste && red.data ? murosAlineados(red.data, propuesta.ajuste) : []), [propuesta, red.data]);
 
+  /** Lo marcado, el resultado y el aviso eran de la base anterior: con otra hoja se empieza de nuevo (los puntos de esta hoja se conservan). */
+  function elegirBase(id: string) {
+    setBaseElegida(id);
+    setPuntosBase([]);
+    setPropuesta(null);
+    setError(null);
+  }
+
   async function confirmar() {
     if (!listo) return;
     setError(null);
@@ -189,7 +216,8 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
 
   return (
     <div className="scrim" onClick={onCerrar}>
-      <div className="modal" style={{ width: 'min(1240px, 96vw)' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Alinear con otra hoja" data-testid="alinear-hojas">
+      {/* Anclado arriba y no centrado: al crecer o encogerse lo de abajo, los planos se quedan donde están. */}
+      <div className="modal" style={{ width: 'min(1240px, 96vw)', marginTop: 16, marginBottom: 'auto' }} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Alinear con otra hoja" data-testid="alinear-hojas">
         <div className="sheet__header">
           <div>
             <h2 className="sheet__title">Alinear con otra hoja</h2>
@@ -199,8 +227,8 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
             ✕
           </button>
         </div>
-        <div className="sheet__body col gap-12">
-          {error && <ErrorBanner mensaje={error} />}
+        {/* El hueco de la barra de desplazamiento se reserva: si no, al aparecer cambiaría el ancho de los planos. */}
+        <div className="sheet__body col gap-12" style={{ scrollbarGutter: 'stable' }}>
           <p className="text-sm">
             Las hojas no comparten origen. Marca <strong>dos puntos homólogos</strong> (la misma esquina o el mismo eje) en esta hoja y en la hoja base, lo más lejos que puedas uno del otro. Si el ajuste cuadra con las
             escalas calibradas de las dos hojas, los recorridos de las instalaciones seguirán los muros de la hoja base.
@@ -212,7 +240,7 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
           )}
           <label className="field">
             <span className="field__label">Hoja base (por defecto, la de arquitectura del nivel)</span>
-            <select className="input" data-testid="alinear-hoja-base" aria-label="Hoja base" value={baseId} onChange={(e) => setBaseElegida(e.target.value)}>
+            <select className="input" data-testid="alinear-hoja-base" aria-label="Hoja base" value={baseId} onChange={(e) => elegirBase(e.target.value)}>
               {baseId === '' && <option value="">Elige la hoja base…</option>}
               {candidatas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -225,30 +253,33 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
           {hoja !== undefined && base !== undefined ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 12 }}>
               <HojaMarcable plano={hoja} titulo={`Esta hoja: ${hoja.nombre}`} testid="alinear-hoja" puntos={puntosHoja} onPuntos={setPuntosHoja} superpuestos={superpuestos} />
-              <HojaMarcable plano={base} titulo={`Hoja base: ${base.nombre}`} testid="alinear-base" puntos={puntosBase} onPuntos={setPuntosBase} />
+              <HojaMarcable key={base.id} plano={base} titulo={`Hoja base: ${base.nombre}`} testid="alinear-base" puntos={puntosBase} onPuntos={setPuntosBase} />
             </div>
           ) : (
             <p className="text-mute text-xs">{baseId === '' ? 'Elige la hoja base para ver las dos hojas.' : 'Cargando las hojas…'}</p>
           )}
-          <div data-testid="alinear-resultado" data-aceptable={propuesta ? String(propuesta.aceptable) : 'pendiente'} className="col gap-4">
-            {!listo && <span className="text-mute text-xs">Marca dos puntos en cada hoja: el error de ajuste se calcula solo.</span>}
-            {propuesta?.ajuste && <span className="text-sm">{textoDelError(propuesta.ajuste)}</span>}
-            {propuesta?.ajuste && (
-              <span className="text-xs text-mute">
-                Escala del ajuste {propuesta.ajuste.escala.toPrecision(5)} · giro {propuesta.ajuste.giro_grados.toFixed(2)}°. Los muros de la hoja base se ven en naranja sobre esta hoja: si no caen sobre sus muros,
-                revisa los puntos.
-              </span>
-            )}
-            {propuesta?.rechazos.map((r) => (
-              <span key={r} className="text-sm" role="alert" style={{ color: 'var(--c-danger, #c92a2a)' }}>
-                {r}
-              </span>
-            ))}
-            {propuesta?.aceptable && (
-              <span className="text-sm" data-testid="alinear-aceptable">
-                El ajuste cuadra con las escalas calibradas: se puede confirmar.
-              </span>
-            )}
+          <div ref={debajoDeLosPlanos} className="col gap-12" style={{ flexShrink: 0 }}>
+            {error && <ErrorBanner mensaje={error} />}
+            <div data-testid="alinear-resultado" data-aceptable={propuesta ? String(propuesta.aceptable) : 'pendiente'} className="col gap-4">
+              {!listo && <span className="text-mute text-xs">Marca dos puntos en cada hoja: el error de ajuste se calcula solo.</span>}
+              {propuesta?.ajuste && <span className="text-sm">{textoDelError(propuesta.ajuste)}</span>}
+              {propuesta?.ajuste && (
+                <span className="text-xs text-mute">
+                  Escala del ajuste {propuesta.ajuste.escala.toPrecision(5)} · giro {propuesta.ajuste.giro_grados.toFixed(2)}°. Los muros de la hoja base se ven en naranja sobre esta hoja: si no caen sobre sus muros,
+                  revisa los puntos.
+                </span>
+              )}
+              {propuesta?.rechazos.map((r) => (
+                <span key={r} className="text-sm" role="alert" style={{ color: 'var(--c-danger, #c92a2a)' }}>
+                  {r}
+                </span>
+              ))}
+              {propuesta?.aceptable && (
+                <span className="text-sm" data-testid="alinear-aceptable">
+                  El ajuste cuadra con las escalas calibradas: se puede confirmar.
+                </span>
+              )}
+            </div>
           </div>
         </div>
         <div className="sheet__footer">
