@@ -187,42 +187,64 @@ class LugaresDeLaObra:
 
 
 async def regla_para_lo_calculado(
-    parametrico: Any, obra_id: UUID, zona_id: Any, grupos: Sequence[Mapping[str, Any]], *, rama: bool = False
+    parametrico: Any, obra_id: UUID, zona_id: Any, grupos: Sequence[Mapping[str, Any]], *, rama: bool = False, lugares: LugaresDeLaObra | None = None
 ) -> Callable[[UUID, str, UUID | None], tuple[Destino, SinPartida | None]] | None:
     """`regla_de_zona`, si la zona calculó algo. Una zona vacía no paga la lectura de la obra: se calculan todas tras cada gesto del plano."""
     if not any(g["conceptos"] for g in grupos):
         return None
-    return (await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)).regla_de_zona(zona_id, rama=rama)
+    lugares = lugares or await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)
+    return lugares.regla_de_zona(zona_id, rama=rama)
 
 
-async def _destinos_de_las_variantes(parametrico: Any, obra_id: UUID, zona_id: Any, claves: Sequence[str]) -> list[tuple[str, Destino]]:
-    """En qué partida contaría cada variante de una salida de la zona, en el orden del catálogo. Las que no están en el catálogo de conceptos no salen."""
-    lugares = await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)
-    salida = []
+async def _destinos_de_las_variantes(
+    parametrico: Any, lugares: LugaresDeLaObra, zona_id: Any, espacio_id: Any, claves: Sequence[str], conceptos: dict[str, Any]
+) -> dict[str, Destino]:
+    """En qué partida contaría cada variante de una salida puesta en esa zona y espacio, en el orden del catálogo. Las que no están en el catálogo de conceptos
+    no salen. ``conceptos`` guarda lo ya buscado en el catálogo."""
+    lugar = lugares.de_zona(zona_id, espacio_id=espacio_id)
+    salida: dict[str, Destino] = {}
     for clave in claves:
-        concepto = await parametrico.concepto_por_clave(clave)
-        if concepto is not None:
-            salida.append((clave, lugares.resolver(UUID(str(concepto["id"])), clave, lugares.de_zona(zona_id))[0]))
+        if clave not in conceptos:
+            conceptos[clave] = await parametrico.concepto_por_clave(clave)
+        if conceptos[clave] is not None:
+            salida[clave] = lugares.resolver(UUID(str(conceptos[clave]["id"])), clave, lugar)[0]
     return salida
 
 
-async def variante_del_presupuesto(parametrico: Any | None, obra_id: UUID, zona_id: Any, variantes: Sequence[tuple[str, str]]) -> str | None:
+async def variante_del_presupuesto(
+    parametrico: Any | None, obra_id: UUID, zona_id: Any, variantes: Sequence[tuple[str, str]], *, espacio_id: Any = None
+) -> str | None:
     """La primera variante del catálogo que tiene partida donde va la salida; `None` si ninguna (se queda la de siempre) o si no hay de dónde escoger."""
     if parametrico is None or len(variantes) < 2:
         return None
-    destinos = await _destinos_de_las_variantes(parametrico, obra_id, zona_id, [c for c, _ in variantes])
-    return next((clave for clave, destino in destinos if destino.cuenta), None)
+    lugares = await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)
+    destinos = await _destinos_de_las_variantes(parametrico, lugares, zona_id, espacio_id, [c for c, _ in variantes], {})
+    return next((clave for clave, destino in destinos.items() if destino.cuenta), None)
+
+
+async def lugares_para_las_variantes(
+    parametrico: Any | None, obra_id: UUID, salidas: Sequence[tuple[str, Sequence[tuple[str, str]], Any]]
+) -> LugaresDeLaObra | None:
+    """Lo que se arma una vez para revisar las variantes de una zona; `None` (no se lee nada) si ninguna salida tiene de dónde escoger."""
+    if parametrico is None or not any(len(variantes) > 1 for _, variantes, _ in salidas):
+        return None
+    return await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)
 
 
 async def avisos_de_variante(
-    parametrico: Any | None, obra_id: UUID, zona_id: Any, salidas: Sequence[tuple[str, Sequence[tuple[str, str]]]]
+    parametrico: Any | None, lugares: LugaresDeLaObra | None, zona_id: Any, salidas: Sequence[tuple[str, Sequence[tuple[str, str]], Any]]
 ) -> list[str]:
-    """De cada salida ``(variante guardada, variantes de su aparato)``: si la suya no tiene partida donde va y otra sí, se dice cuál."""
+    """De cada salida ``(variante guardada, variantes de su aparato, espacio)``: si la suya no tiene partida donde va y otra sí, se dice cuál. Las salidas
+    iguales se revisan una sola vez."""
+    if parametrico is None or lugares is None:
+        return []
     avisos: dict[str, None] = {}
-    for guardada, variantes in salidas:
-        if parametrico is None or len(variantes) < 2:
+    conceptos: dict[str, Any] = {}
+    distintas = dict.fromkeys((guardada, tuple(variantes), str(espacio) if espacio else None) for guardada, variantes, espacio in salidas)
+    for guardada, variantes, espacio in distintas:
+        if len(variantes) < 2:
             continue
-        destinos = dict(await _destinos_de_las_variantes(parametrico, obra_id, zona_id, [c for c, _ in variantes]))
+        destinos = await _destinos_de_las_variantes(parametrico, lugares, zona_id, espacio, [c for c, _ in variantes], conceptos)
         suyo = destinos.get(guardada)
         otra = next((c for c, d in destinos.items() if c != guardada and d.cuenta), None)
         if otra is None or (suyo is not None and suyo.cuenta):

@@ -7,6 +7,8 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 
 from obractrl.domain.cuantificacion.donde_se_paran_las_salidas import (
     CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE,
@@ -219,7 +221,7 @@ async def test_el_panel_dice_en_que_partida_cuenta_una_pieza_o_entre_cuales_hay_
 ) -> None:
     casa = await _casa(control, escenario, presupuesto)
     await casa.arbol((("PLANTA BAJA", ("INSTALACIONES PB", "LOSA INCLINADA"), "IEC-01260", "pza"), ("PLANTA BAJA", ("INSTALACIONES PB", "LOSA DE ARRIBA"), "IEC-01260", "pza")))
-    (duda,) = await casa.pieza("IEC-01260", "IEC-01260", (1, -1))
+    (duda,) = await casa.pieza("pb", "IEC-01260", (1, -1))
     r = await ok(await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{duda}"))
     (renglon,) = r["renglones"]
     assert renglon["cuenta"] is False and renglon["planta_id"] and len(renglon["opciones"]) == 2
@@ -227,3 +229,52 @@ async def test_el_panel_dice_en_que_partida_cuenta_una_pieza_o_entre_cuales_hay_
     await ok(await control.put(f"{API}/obras/{escenario.obra_id}/partidas-de-capa", json={"concepto_id": renglon["concepto_id"], "planta_id": renglon["planta_id"], "fachada": False, "nodo_id": nodo}))
     (renglon,) = (await ok(await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{duda}")))["renglones"]
     assert renglon["cuenta"] is True and renglon["partida"].endswith("IEC-01260") and renglon["opciones"] == []
+
+
+@pytest.mark.parametrize(
+    ("ruta", "salida"),
+    [
+        ("instalaciones-electricas", {"elemento_clave": "SAL-ELE", "aparato": "contacto"}),
+        ("instalaciones-hidrosanitarias", {"elemento_clave": "SAL-SAN", "aparato": "wc"}),
+    ],
+)
+async def test_el_calculo_hace_las_mismas_consultas_con_una_salida_que_con_diez(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], ruta: str, salida: dict[str, str]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    consultas = [0]
+
+    def anota(*_: Any) -> None:
+        consultas[0] += 1
+
+    async def medir(desde: int, hasta: int) -> int:
+        await _salidas(control, casa, ruta, salida, tuple((1, "pb", f"POINT({1 + i * 0.1:.1f} -1)") for i in range(desde, hasta)))
+        event.listen(Engine, "before_cursor_execute", anota)
+        try:
+            consultas[0] = 0
+            await ok(await control.get(f"{API}/zonas-de-losa/{casa.nivel[1]}/{ruta}/calculo"))
+            return consultas[0]
+        finally:
+            event.remove(Engine, "before_cursor_execute", anota)
+
+    assert await medir(0, 1) == await medir(1, 10)
+
+
+async def test_la_variante_se_busca_en_el_espacio_de_la_salida(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    """La variante de 4 m solo tiene partida en la rama del cuarto: para una salida de ese cuarto es la que sale, y fuera de él saldría la de 5 m."""
+    casa = await _casa(control, escenario, presupuesto)
+    espacio = await ok(await control.post(f"{API}/obras/{escenario.obra_id}/espacios", json={"nombre": "Cuarto de atrás", "tipo": "recamara"}), 201)
+    await casa.arbol((("PLANTA BAJA", ("CUARTO DE ATRÁS",), "IEC-01011", "sal"),))
+    rama = (await _sql("select id from prototipo_nodo where prototipo_id = :p and nombre = 'CUARTO DE ATRÁS'", p=str(escenario.prototipo_id)))[0]["id"]
+    await ok(await control.put(f"{API}/espacios/{espacio['id']}/nodos", json={"nodo_ids": [str(rama)]}))
+    trazo = (await ok(await control.post(f"{API}/planos/{casa.hoja['pb']}/trazos", json={"version_plano": 1, "fuente": "pdf", "geometria_wkt": "POINT(2 -2)", "enlaces": []}), 201))["trazo_id"]
+    creada = await ok(
+        await control.post(
+            f"{API}/zonas-de-losa/{casa.nivel[1]}/instalaciones-electricas",
+            json={"elemento_clave": "SAL-ELE", "aparato": "contacto", "trazo_id": trazo, "espacio_id": espacio["id"]},
+        ),
+        201,
+    )
+    assert creada["variante"] == "IEC-01011"

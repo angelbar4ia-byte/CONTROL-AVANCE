@@ -296,7 +296,8 @@ function FilaDeLaInstalacion({
             {(aparatoDeFicha?.variantes.length ?? 0) > 0 && (
               <label className="mct__campo">
                 Variante
-                <select className="input" aria-label={`Variante de ${nombre}`} disabled={!puedeEditar} value={variante || aparatoDeFicha?.variantes[0]?.clave || ''} onChange={(x) => setVariante(x.target.value)}>
+                <select className="input" aria-label={`Variante de ${nombre}`} disabled={!puedeEditar} value={variante || (fila ? (aparatoDeFicha?.variantes[0]?.clave ?? '') : '')} onChange={(x) => setVariante(x.target.value)}>
+                  {!fila && <option value="">La de tu presupuesto</option>}
                   {aparatoDeFicha?.variantes.map((v) => (
                     <option key={v.clave} value={v.clave}>
                       {v.clave} · {v.etiqueta}

@@ -91,7 +91,8 @@ export function SalidaElectricaDelPunto(p: Props) {
       {(elegido?.variantes.length ?? 0) > 1 && (
         <label className="mct__campo">
           Ducto
-          <select className="input" aria-label="Variante de la salida eléctrica del punto" value={variante || elegido?.variantes[0]?.clave || ''} onChange={(e) => setVariante(e.target.value)}>
+          <select className="input" aria-label="Variante de la salida eléctrica del punto" value={variante} onChange={(e) => setVariante(e.target.value)}>
+            <option value="">La de tu presupuesto</option>
             {elegido?.variantes.map((v) => (
               <option key={v.clave} value={v.clave}>
                 {v.clave} · {v.etiqueta}
