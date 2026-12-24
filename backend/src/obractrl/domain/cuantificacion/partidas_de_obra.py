@@ -319,7 +319,7 @@ def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | N
 
 def _en_la_rama(p: Partida, rama: str | None) -> bool:
     """La partida cuelga de un capítulo que se llama así (el nombre completo, sin contar el suyo)."""
-    return bool(rama) and _llano(rama) in {_llano(n) for n in _ramas(p)}
+    return bool(rama) and _llano(rama or "") in {_llano(n) for n in _ramas(p)}
 
 
 def _es_de_su_planta(p: Partida, lugar: Lugar) -> bool:

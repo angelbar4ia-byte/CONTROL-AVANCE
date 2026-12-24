@@ -20,12 +20,12 @@ from obractrl.application.casos_uso.aportes_de_artefactos import (
 )
 from obractrl.application.casos_uso.cuantificar import (
     MedicionNoEncontrada,
-    ObraNoEncontrada,
     PlanoNoEncontrado,
     PlanoSinEscala,
     TrazoNoEncontrado,
     _recalcular_nodo,
 )
+from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
 from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.cuantificacion.artefacto_general import (
@@ -152,7 +152,7 @@ class GestionarArtefactos:
         fila = await self._repo.obtener(artefacto_id)
         if fila is None:
             raise ArtefactoNoEncontrado(f"El artefacto {artefacto_id} no existe o está fuera de tu alcance.")
-        return fila
+        return dict(fila)
 
     async def obtener(self, artefacto_id: UUID) -> dict[str, Any]:
         fila = await self._existente(artefacto_id)
