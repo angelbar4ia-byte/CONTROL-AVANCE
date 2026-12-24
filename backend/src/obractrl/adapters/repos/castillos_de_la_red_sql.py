@@ -181,11 +181,15 @@ class RepositorioCastillosDeRedSQL:
             await self._sesion.execute(text("delete from muro_castillo where id = any(cast(:ids as uuid[]))"), {"ids": [str(c) for c in castillos]})
 
     async def fijar_cargos(self, cargos: dict[UUID, UUID | None]) -> None:
-        for castillo_id, tramo_id in cargos.items():
-            await self._sesion.execute(
-                text("update muro_castillo set cargo_tramo_id = cast(:t as uuid) where id = :i and cargo_tramo_id is distinct from cast(:t as uuid)"),
-                {"i": str(castillo_id), "t": str(tramo_id) if tramo_id else None},
-            )
+        if not cargos:
+            return
+        await self._sesion.execute(
+            text(
+                "update muro_castillo c set cargo_tramo_id = v.tramo from unnest(cast(:ids as uuid[]), cast(:tramos as uuid[])) as v(id, tramo) "
+                "where c.id = v.id and c.cargo_tramo_id is distinct from v.tramo"
+            ),
+            {"ids": [str(c) for c in cargos], "tramos": [str(t) if t else None for t in cargos.values()]},
+        )
 
     async def cargado_por_tramo(self, plano_id: UUID, version_plano: int) -> dict[UUID, Decimal]:
         filas = (

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -10,7 +11,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from obractrl.adapters.repos.memoria_de_lectura import recordada
+from obractrl.adapters.repos.memoria_de_lectura import recordada, recordar_juntas
 
 __all__ = ["RepositorioRedDeMurosSQL"]
 
@@ -71,16 +72,25 @@ class RepositorioRedDeMurosSQL:
 
     @recordada
     async def tramo(self, trazo_id: UUID) -> dict[str, Any] | None:
-        fila = (
+        clave = str(UUID(str(trazo_id)))
+        return (await self._tramos([clave])).get(clave)
+
+    async def leer_tramos_de_una_vez(self, trazo_ids: Iterable[Any]) -> None:
+        """Con la memoria de lectura abierta, deja leído `tramo` de todos esos trazos con una sola consulta."""
+        ids = list(dict.fromkeys(str(UUID(str(t))) for t in trazo_ids))
+        await recordar_juntas(self._sesion, self.tramo, ids, self._tramos, None)
+
+    async def _tramos(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        filas = (
             await self._sesion.execute(
                 text(
                     "select mt.trazo_id, mt.plano_id, t.version_plano, mt.nodo_ini_id, mt.nodo_fin_id "
-                    "from muro_tramo mt join trazo t on t.id = mt.trazo_id where mt.trazo_id = :t"
+                    "from muro_tramo mt join trazo t on t.id = mt.trazo_id where mt.trazo_id = any(cast(:ids as uuid[]))"
                 ),
-                {"t": str(trazo_id)},
+                {"ids": ids},
             )
-        ).mappings().one_or_none()
-        return dict(fila) if fila else None
+        ).mappings().all()
+        return {str(f["trazo_id"]): dict(f) for f in filas}
 
     async def crear_nodo(self, nodo_id: UUID, *, plano_id: UUID, version_plano: int, x: float, y: float) -> None:
         await self._sesion.execute(

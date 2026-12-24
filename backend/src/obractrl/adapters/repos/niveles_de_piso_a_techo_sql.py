@@ -294,31 +294,39 @@ class RepositorioNivelesDePisoATechoSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select t.id as trazo_id, t.plano_id, p.nivel_de_obra_id as planta_id, t.nivel_piso_techo_id, t.muro_altura_m, t.muro_partes is not null as con_partes,
-                           coalesce((
-                             select jsonb_agg(jsonb_build_object('zona_id', c.zona_id, 'fraccion', c.f))
-                               from (
-                                 select tl.losa_zona_id as zona_id,
-                                        -- si el muro cabe entero en la franja de la losa, cubre todo su largo (sin depender de la intersección: con GEOS 3.9.0, la de la CI, cuando el muro queda entero dentro de la franja la intersección sale vacía y ST_Length la da por 0);
-                                        -- si no, solo la parte lineal de la intersección
-                                        sum(case when ST_Covers(ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion), g.geom) then ST_Length(g.geom)
-                                                 else ST_Length(ST_CollectionExtract(ST_Intersection(ST_MakeValid(g.geom), ST_Buffer(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)), g.separacion)), 2)) end) / nullif(ST_Length(g.geom), 0) as f
-                                   from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
-                                  where tl.plano_id = t.plano_id and tl.hueco_de is null and ST_DWithin(g.geom, app.geometria_efectiva(tl.id, tl.geometria), g.separacion)
-                                  group by tl.losa_zona_id
-                               ) c where c.f > 0.000001
-                           ), '[]'::jsonb) as cubiertos
-                      from trazo t
-                      join plano p on p.id = t.plano_id
-                     cross join lateral (
-                            select app.geometria_efectiva(t.id, t.geometria) as geom,
-                                   -- el mismo criterio que `resolver_muro`: la losa cuelga de un lado del muro si está a (mitad del grosor + 5 cm, mínimo 8 cm) del eje, en metros
-                                   greatest(0.08, coalesce(t.grosor_m, 0) / 2 + 0.05) / coalesce(p.escala_m_por_unidad, 1) as separacion
-                         ) g
-                     where p.obra_id = :o and geometrytype(t.geometria) = 'LINESTRING' and t.grosor_m is not null
-                       and (cast(:ids as uuid[]) is null or t.id = any(cast(:ids as uuid[])))
-                       and t.hueco_de is null and not t.propuesta and t.revestimiento_de is null
-                     order by t.created_at, t.id
+                    -- Cada geometría efectiva (la del muro y la de la losa) se calcula una sola vez: en un `join` el plan la repetía por cada pareja.
+                    with muros as materialized (
+                      select t.id, t.plano_id, p.nivel_de_obra_id, t.nivel_piso_techo_id, t.muro_altura_m, t.muro_partes is not null as con_partes, t.created_at,
+                             app.geometria_efectiva(t.id, t.geometria) as geom,
+                             -- el mismo criterio que `resolver_muro`: la losa cuelga de un lado del muro si está a (mitad del grosor + 5 cm, mínimo 8 cm) del eje, en metros
+                             greatest(0.08, coalesce(t.grosor_m, 0) / 2 + 0.05) / coalesce(p.escala_m_por_unidad, 1) as separacion
+                        from plano p join trazo t on t.plano_id = p.id
+                       where p.obra_id = :o and geometrytype(t.geometria) = 'LINESTRING' and t.grosor_m is not null
+                         and (cast(:ids as uuid[]) is null or t.id = any(cast(:ids as uuid[])))
+                         and t.hueco_de is null and not t.propuesta and t.revestimiento_de is null
+                    ), losas as materialized (
+                      select tl.plano_id, tl.losa_zona_id as zona_id, app.geometria_efectiva(tl.id, tl.geometria) as geom
+                        from (select distinct plano_id from muros) h
+                        join trazo tl on tl.plano_id = h.plano_id
+                        join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                       where tl.hueco_de is null
+                    ), franjas as materialized (
+                      select m.id, l.zona_id, m.geom, ST_Buffer(ST_MakeValid(l.geom), m.separacion) as franja
+                        from muros m join losas l on l.plano_id = m.plano_id and ST_DWithin(m.geom, l.geom, m.separacion)
+                    ), cubiertos as materialized (
+                      select k.id, jsonb_agg(jsonb_build_object('zona_id', k.zona_id, 'fraccion', k.f) order by k.zona_id) as zonas
+                        from (
+                          select id, zona_id,
+                                 -- si el muro cabe entero en la franja de la losa, cubre todo su largo (sin depender de la intersección: con GEOS 3.9.0, la de la CI, cuando el muro queda entero dentro de la franja la intersección sale vacía y ST_Length la da por 0);
+                                 -- si no, solo la parte lineal de la intersección
+                                 sum(case when ST_Covers(franja, geom) then ST_Length(geom) else ST_Length(ST_CollectionExtract(ST_Intersection(ST_MakeValid(geom), franja), 2)) end)
+                                   / nullif(max(ST_Length(geom)), 0) as f
+                            from franjas group by id, zona_id
+                        ) k where k.f > 0.000001 group by k.id
+                    )
+                    select m.id as trazo_id, m.plano_id, m.nivel_de_obra_id as planta_id, m.nivel_piso_techo_id, m.muro_altura_m, m.con_partes, coalesce(c.zonas, '[]'::jsonb) as cubiertos
+                      from muros m left join cubiertos c on c.id = m.id
+                     order by m.created_at, m.id
                     """
                 ),
                 {"o": str(obra_id), "ids": [str(t) for t in trazos] if trazos is not None else None},
