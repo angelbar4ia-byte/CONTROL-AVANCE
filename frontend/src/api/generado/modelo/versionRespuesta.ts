@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { VersionRespuestaCargaId } from "./versionRespuestaCargaId";
+import type { VersionRespuestaNota } from "./versionRespuestaNota";
 
 export interface VersionRespuesta {
   id: string;
@@ -16,4 +17,7 @@ export interface VersionRespuesta {
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   monto_total: string;
   created_at: string;
+  /** borrador | confirmada */
+  estado?: string;
+  nota?: VersionRespuestaNota;
 }

@@ -9,7 +9,7 @@ Lo que decide este módulo es puro (sin base de datos):
 - `huella_de_parametros`: el hash de lo que distingue una versión de otra (parámetros normalizados y materiales del elemento). Dos cambios que dejan
   lo mismo no crean versión, y deshacer un cambio (volver a 15 cm) crea una versión nueva, no reescribe la vieja: el historial solo crece.
 - `decidir_version`: qué hacer ante un cambio del elemento: nada (misma huella), alta inicial + versión nueva (el concepto aún no tenía versiones) o
-  versión nueva. **No inventa precios** (D-226, D-228): el PU de la versión nueva es el de la anterior; solo cambia al confirmar el cálculo del APU.
+  versión nueva, que queda «precio por actualizar» en el catálogo global (0223). **No inventa precios** (D-226, D-228): el PU de la versión nueva es el de la anterior; solo cambia al confirmar el cálculo del APU.
 - `motivo_de_version`: el texto «seccion_b_cm: 15 → 20».
 """
 
@@ -68,6 +68,8 @@ class DecisionDeVersion:
     """Las versiones que hay que escribir para un concepto, en orden. Vacía si no hay nada que hacer."""
 
     nuevas: tuple[dict[str, Any], ...] = ()
+    completar: dict[str, Any] | None = None
+    """Lo que hay que anotarle a la última versión, que nació de un precio y aún no decía de qué parámetros es."""
 
     @property
     def crea_versiones(self) -> bool:
@@ -91,17 +93,23 @@ def decidir_version(
     if huella_antes == huella_despues:
         return DecisionDeVersion()
     ordenadas = sorted(versiones, key=lambda v: int(v["version"]))
+    completar: dict[str, Any] | None = None
     nuevas: list[dict[str, Any]] = []
     if not ordenadas:
         pu = pu_inicial if pu_inicial is not None else Decimal(0)
-        nuevas.append({"version": 1, "huella": huella_antes, "parametros": dict(antes), "motivo": MOTIVO_DE_ALTA, "pu": pu})
+        nuevas.append(
+            {"version": 1, "huella": huella_antes, "parametros": dict(antes), "motivo": MOTIVO_DE_ALTA, "pu": pu, "estado": "retirada"}
+        )
         siguiente, pu_heredado = 2, pu
     else:
         ultima = ordenadas[-1]
         if ultima.get("huella") == huella_despues:
             return DecisionDeVersion()
+        if ultima.get("huella") is None and ultima.get("id") is not None:
+            completar = {"id": ultima["id"], "huella": huella_antes, "parametros": dict(antes), "motivo": MOTIVO_DE_ALTA}
         siguiente, pu_heredado = int(ultima["version"]) + 1, Decimal(str(ultima["pu"]))
     nuevas.append(
-        {"version": siguiente, "huella": huella_despues, "parametros": dict(despues), "motivo": motivo_de_version(antes, despues), "pu": pu_heredado}
+        {"version": siguiente, "huella": huella_despues, "parametros": dict(despues), "motivo": motivo_de_version(antes, despues), "pu": pu_heredado,
+         "estado": "precio_por_actualizar"}
     )
-    return DecisionDeVersion(nuevas=tuple(nuevas))
+    return DecisionDeVersion(nuevas=tuple(nuevas), completar=completar)

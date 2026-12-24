@@ -2,8 +2,8 @@
 -- ObraCtrl · Versión del concepto con PU congelado (migración 0096)
 --
 -- Lo que se prueba (MODELO §4, D-227, D-226, D-228):
---   1. Costos da de alta una versión (la inicial de un concepto nuevo), pero no
---      cambia el PU de una versión ya creada: el PU se congela.
+--   1. Costos prepara versiones, pero no las pone activas ni cambia el PU de una
+--      ya autorizada: autorizar es de Control de obra (migración 0223).
 --   2. Costos no borra versiones.
 --   3. Control de obra (configuración) sí da de alta versiones.
 --   4. El residente no escribe nada. Otra organización no ve versiones de Alfa.
@@ -49,10 +49,19 @@ $$;
 
 set local role obractrl_api;
 
--- 1 · Costos: da de alta la versión inicial de un concepto nuevo
+-- 1 · Costos: prepara una versión, pero no la da por activa
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos');
-insert into version_concepto (org_id, concepto_id, version, pu) values
-  ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 2, 80.00);
+insert into version_concepto (org_id, concepto_id, version, pu, estado) values
+  ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 2, 80.00, 'por_autorizar');
+do $$
+begin
+  insert into version_concepto (org_id, concepto_id, version, pu, estado) values
+    ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 8, 80.00, 'activa');
+  raise exception 'FALLA [costos no autoriza]: debió rechazarse';
+exception when insufficient_privilege then
+  raise notice 'OK  [costos no autoriza] -> rechazado por RLS';
+end;
+$$;
 select pg_temp.esperar('costos da de alta una versión nueva', count(*), 1)
   from version_concepto where version = 2;
 

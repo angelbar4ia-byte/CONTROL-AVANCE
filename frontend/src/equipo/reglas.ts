@@ -18,6 +18,7 @@ export const ROLES: readonly Rol[] = [
   'control_obra',
   'super_intendente',
   'costos',
+  'proyectos',
 ];
 
 const ETIQUETA: Record<Rol, string> = {
@@ -26,6 +27,7 @@ const ETIQUETA: Record<Rol, string> = {
   control_obra: 'Control de obra',
   super_intendente: 'Super intendente',
   costos: 'Costos',
+  proyectos: 'Proyectos',
 };
 
 export function etiquetaRol(rol: string): string {

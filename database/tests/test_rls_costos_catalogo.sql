@@ -1,11 +1,11 @@
 -- ============================================================
--- ObraCtrl · Costos da de alta conceptos y matrices, y publica el CPU (migración 0090)
+-- ObraCtrl · Costos da de alta conceptos y matrices (migraciones 0090 y 0223)
 --
 -- Lo que se prueba:
 --   1. Costos da de alta un concepto y (0093) lo cambia, pero no lo borra.
 --   2. Costos pone y quita matrices (composición viva, hijo concepto), pero no escribe insumos ni
 --      filas de una versión de CPU.
---   3. Costos publica una versión de CPU y retira la vigente, pero no borra versiones.
+--   3. Costos da el primer precio de un concepto nuevo, pero no publica, retira ni borra versiones (0223).
 --   4. El residente no escribe nada de esto. Otra organización no ve nada.
 -- Uso:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/test_rls_costos_catalogo.sql
 -- ============================================================
@@ -90,11 +90,20 @@ $$;
 delete from explosion where concepto_id = 'c1000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('costos quita la matriz', count(*), 0) from explosion;
 
--- 3 · CPU: publicar y retirar la vigente sí; borrar no
+-- 3 · CPU: desde la 0223 Costos no publica ni retira; solo da el primer precio de un concepto recién creado
 update cpu set vigente = false where id = 'c2000000-0000-0000-0000-000000000001';
-select pg_temp.esperar('costos retira la versión vigente', count(*), 1) from cpu where vigente = false;
-insert into cpu (org_id, concepto_id, version, precio_unitario, vigente)
-  values ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 2, 120, true);
+select pg_temp.esperar('costos no retira la versión vigente', count(*), 1) from cpu where vigente;
+do $$
+begin
+  insert into cpu (org_id, concepto_id, version, precio_unitario, vigente)
+    values ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 2, 120, false);
+  raise exception 'FALLA [segundo precio]: debió rechazarse';
+exception when insufficient_privilege then
+  raise notice 'OK  [segundo precio] -> rechazado por RLS';
+end;
+$$;
+insert into cpu (org_id, concepto_id, version, precio_unitario)
+  values ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000003', 1, 50);
 delete from cpu where concepto_id = 'c1000000-0000-0000-0000-000000000001';
 select pg_temp.esperar('costos no borra versiones', count(*), 2) from cpu;
 

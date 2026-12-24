@@ -8,6 +8,8 @@
 import type { RendimientoPorCuadrillaRespuestaContratistaNombre } from "./rendimientoPorCuadrillaRespuestaContratistaNombre";
 import type { RendimientoPorCuadrillaRespuestaRendimientoEsperado } from "./rendimientoPorCuadrillaRespuestaRendimientoEsperado";
 import type { RendimientoPorCuadrillaRespuestaCantidadEjecutada } from "./rendimientoPorCuadrillaRespuestaCantidadEjecutada";
+import type { RendimientoPorCuadrillaRespuestaUnidadClave } from "./rendimientoPorCuadrillaRespuestaUnidadClave";
+import type { RendimientoPorCuadrillaRespuestaRendimientoDiario } from "./rendimientoPorCuadrillaRespuestaRendimientoDiario";
 import type { RendimientoPorCuadrillaRespuestaImporteEjecutado } from "./rendimientoPorCuadrillaRespuestaImporteEjecutado";
 
 /**
@@ -24,6 +26,15 @@ export interface RendimientoPorCuadrillaRespuesta {
   rendimiento_esperado?: RendimientoPorCuadrillaRespuestaRendimientoEsperado;
   actividades: number;
   concluidas: number;
+  /** Suma de todas sus actividades, aunque sean de unidades distintas. */
   cantidad_ejecutada?: RendimientoPorCuadrillaRespuestaCantidadEjecutada;
+  /** Unidad de su rendimiento de catálogo. */
+  unidad_clave?: RendimientoPorCuadrillaRespuestaUnidadClave;
+  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
+  cantidad_en_su_unidad?: string;
+  dias_con_avance?: number;
+  /** Lo producido por jornada en su unidad, comparable con `rendimiento_esperado`. `null` sin avance en esa unidad. */
+  rendimiento_diario?: RendimientoPorCuadrillaRespuestaRendimientoDiario;
+  /** Al precio al que se le paga. */
   importe_ejecutado?: RendimientoPorCuadrillaRespuestaImporteEjecutado;
 }

@@ -4,7 +4,7 @@
  * vigente es el que usan las obras que se generen). Aquí se avisa **cuando la edición movió el costo
  * calculado** y se deja publicar la versión nueva —la vigente queda en el histórico—. No se compara
  * calculado contra vigente a secas: un concepto de precio fijo (sin composición) siempre diferiría, y
- * publicarlo lo dejaría en cero. Tampoco toca las obras ya generadas: su precio se congeló al generarlas.
+ * publicarlo lo dejaría en cero. Publicar es de Control de obra: Costos lo prepara en el catálogo global (0223). Tampoco toca las obras ya generadas: su precio se congeló al generarlas.
  */
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ import {
   useObtenerCpuApiV1ConceptosConceptoIdCpuGet,
   usePublicarCpuApiV1ConceptosConceptoIdCpuPost,
 } from '@/api/generado/catalogos/catalogos';
+import { useSesion } from '@/app/sesion';
 import { fmtMXN } from '@/lib/formato';
 
 interface Props {
@@ -25,6 +26,7 @@ interface Props {
 
 export function CostoDelConcepto({ conceptoId, conceptoClave }: Props) {
   const queryClient = useQueryClient();
+  const { sesion } = useSesion();
   const cpu = useObtenerCpuApiV1ConceptosConceptoIdCpuGet(conceptoId);
   const publicar = usePublicarCpuApiV1ConceptosConceptoIdCpuPost<ErrorApi>();
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -57,9 +59,16 @@ export function CostoDelConcepto({ conceptoId, conceptoClave }: Props) {
             La composición movió el costo: calculado {fmtMXN(base.current)} → {fmtMXN(calculado.total)} (vigente{' '}
             {fmtMXN(vigente.precio.total)}).
           </span>{' '}
-          <button type="button" className="btn btn--ghost btn--sm" disabled={publicar.isPending} onClick={() => void publicarNueva()}>
-            Publicar versión nueva
-          </button>
+          {sesion?.rol === 'costos' ? (
+            // En otra pestaña: aquí se está midiendo.
+            <a className="btn btn--ghost btn--sm" href={`/catalogo-global?concepto=${conceptoId}`} target="_blank" rel="noreferrer">
+              Preparar el precio en el catálogo
+            </a>
+          ) : (
+            <button type="button" className="btn btn--ghost btn--sm" disabled={publicar.isPending} onClick={() => void publicarNueva()}>
+              Publicar versión nueva
+            </button>
+          )}
         </>
       ) : (
         <span>{mensaje}</span>

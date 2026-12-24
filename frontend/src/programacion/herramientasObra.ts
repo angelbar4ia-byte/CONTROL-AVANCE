@@ -12,6 +12,7 @@
  * Módulo puro (§12.11).
  */
 
+import { aCsv } from '@/lib/csv';
 import { aDia, aIso, ANCHO_SEMANA } from './escala';
 import type { FilaGantt } from './filas';
 import type { FormularioProgramacion } from './formulario';
@@ -101,14 +102,6 @@ const ENCABEZADO_CSV = [
   'Predecesoras',
 ];
 
-/** Una celda de CSV. Lo que Excel leería como fórmula se neutraliza con un apóstrofo. */
-function celda(valor: string | number | null): string {
-  if (valor === null) return '';
-  if (typeof valor === 'number') return String(valor);
-  const texto = /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor;
-  return /[",\n\r]/.test(texto) ? `"${texto.replace(/"/g, '""')}"` : texto;
-}
-
 /** El programa como CSV, con las predecesoras por nombre y no por id. */
 export function programaACsv(
   filas: readonly FilaGantt[],
@@ -116,29 +109,24 @@ export function programaACsv(
   nombreDeFrente: (frenteId: string | null) => string,
 ): string {
   const nombres = new Map(todas.map((fila) => [fila.actividadId, fila.descripcion]));
-  const renglones = filas.map((fila) =>
-    [
-      fila.descripcion,
-      nombreDeFrente(fila.frenteId),
-      fila.inicio,
-      fila.fin,
-      fila.duracionDias,
-      fila.avancePct,
-      fila.holguraDias,
-      fila.desfaseDias,
-      fila.esCritica ? 'Sí' : 'No',
-      fila.bloqueada ? 'Sí' : 'No',
-      fila.dependencias
-        .map((d) => {
-          const lag = d.lag_dias ?? 0;
-          const retraso = lag === 0 ? '' : ` ${lag > 0 ? '+' : ''}${lag} d`;
-          return `${nombres.get(d.ref) ?? d.ref} (${d.tipo ?? 'FS'}${retraso})`;
-        })
-        .join('; '),
-    ]
-      .map(celda)
-      .join(','),
-  );
-  // El BOM es para que Excel lea los acentos.
-  return `\uFEFF${[ENCABEZADO_CSV.join(','), ...renglones].join('\r\n')}\r\n`;
+  const renglones = filas.map((fila) => [
+    fila.descripcion,
+    nombreDeFrente(fila.frenteId),
+    fila.inicio,
+    fila.fin,
+    fila.duracionDias,
+    fila.avancePct,
+    fila.holguraDias,
+    fila.desfaseDias,
+    fila.esCritica ? 'Sí' : 'No',
+    fila.bloqueada ? 'Sí' : 'No',
+    fila.dependencias
+      .map((d) => {
+        const lag = d.lag_dias ?? 0;
+        const retraso = lag === 0 ? '' : ` ${lag > 0 ? '+' : ''}${lag} d`;
+        return `${nombres.get(d.ref) ?? d.ref} (${d.tipo ?? 'FS'}${retraso})`;
+      })
+      .join('; '),
+  ]);
+  return aCsv(ENCABEZADO_CSV, renglones);
 }

@@ -7,6 +7,6 @@
  */
 
 /**
- * `null` cuando no había presupuesto: dividir entre cero no da infinito, da que la pregunta no aplica.
+ * `null` cuando no hay presupuesto o avance contra el cual comparar: dividir entre cero no da infinito, da que la pregunta no aplica.
  */
 export type RendimientoPorConceptoRespuestaDesviacionPct = string | null;

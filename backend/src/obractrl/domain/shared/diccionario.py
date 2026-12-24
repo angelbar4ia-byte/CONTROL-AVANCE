@@ -75,6 +75,9 @@ class Rol(_Canonico):
     COSTOS = "costos"
     """Cuantifica y forma el presupuesto; ve todas las obras, sin los privilegios de Control
     (D-575; migraciones 0076 y 0077)."""
+    PROYECTOS = "proyectos"
+    """Arma presupuestos y cotizaciones para el cliente y pide los precios que falten. No fija precios
+    ni ve obras (migración 0222)."""
 
     @property
     def puede_configurar(self) -> bool:

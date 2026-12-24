@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Suma de todas sus actividades, aunque sean de unidades distintas.
+ */
 export type RendimientoPorCuadrillaRespuestaCantidadEjecutada = string | null;

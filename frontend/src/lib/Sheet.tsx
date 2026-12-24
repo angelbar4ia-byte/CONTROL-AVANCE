@@ -14,10 +14,12 @@ interface Props {
   /** Línea secundaria del encabezado (clave, estatus…). */
   readonly subtitulo?: string;
   readonly onCerrar: () => void;
+  /** Ancho en px; sin él, el del sistema de diseño (480). */
+  readonly ancho?: number;
   readonly children: ReactNode;
 }
 
-export function Sheet({ titulo, subtitulo, onCerrar, children }: Props) {
+export function Sheet({ titulo, subtitulo, onCerrar, ancho, children }: Props) {
   useEffect(() => {
     function alTeclear(evento: KeyboardEvent) {
       if (evento.key === 'Escape') onCerrar();
@@ -30,6 +32,7 @@ export function Sheet({ titulo, subtitulo, onCerrar, children }: Props) {
     <div className="scrim" onClick={onCerrar}>
       <div
         className="sheet"
+        style={ancho === undefined ? undefined : { width: ancho }}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

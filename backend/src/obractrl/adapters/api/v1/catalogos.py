@@ -92,14 +92,14 @@ CATALOGOS = Depends(exigir_rol(Rol.CONTROL_OBRA))
 """Catálogos y APU: Control de obra (§11.2, §5.1 "Configuración")."""
 
 LECTURA_PARA_ALTAS = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))
-"""Unidades, niveles y etapas: lo que Costos necesita para dar de alta un concepto desde el
-cuantificador (entrega 5). Solo lectura; escribir sigue siendo de Control de obra."""
+"""Unidades, niveles, etapas e insumos: lo que Costos necesita para dar de alta un concepto desde el
+cuantificador (entrega 5) y preparar su matriz en el catálogo global (0223). Solo lectura; escribir sigue siendo de Control de obra."""
 
 ROLES_QUE_VEN_PRECIOS = (Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE, Rol.COSTOS)
 CONSULTA_CPU_Y_COSTOS = Depends(exigir_rol(*ROLES_QUE_VEN_PRECIOS))
-PUBLICA_CPU = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))
-"""El costo del catálogo: Costos lo ve y publica una versión nueva cuando cambia la composición
-de un concepto (entrega 6, migración 0090)."""
+PUBLICA_CPU = Depends(exigir_rol(Rol.CONTROL_OBRA))
+"""El costo del catálogo lo pone en vigor Control de obra. Costos lo prepara y se lo manda por el
+catálogo global (`POST /catalogo-global/{concepto_id}/versiones`, migración 0223)."""
 
 CONSULTA_CPU = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE))
 """`GET /conceptos/{id}/cpu` y `/explosion`: C y SI (§11.2)."""
@@ -403,7 +403,7 @@ def _insumo_creado(creado: InsumoCreado) -> InsumoRespuesta:
     "/insumos",
     response_model=list[InsumoRespuesta],
     summary="Catálogo de insumos",
-    dependencies=[CATALOGOS],
+    dependencies=[LECTURA_PARA_ALTAS],
 )
 async def listar_insumos(
     sesion: SesionRLS,

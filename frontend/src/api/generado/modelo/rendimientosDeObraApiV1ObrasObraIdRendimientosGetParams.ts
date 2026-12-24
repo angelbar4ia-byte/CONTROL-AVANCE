@@ -8,7 +8,7 @@
 
 export type RendimientosDeObraApiV1ObrasObraIdRendimientosGetParams = {
   /**
-   * Porcentaje a partir del cual una desviación se marca (§3.6). Es configurable por organización; sin él se usa el default.
+   * Porcentaje a partir del cual una desviación se marca (§3.6). Sin él se usa el configurado por la organización.
    */
   umbral?: number | string | null;
 };

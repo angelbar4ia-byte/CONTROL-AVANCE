@@ -45,6 +45,7 @@ import type {
 } from '@/api/generado/modelo';
 import type { ErrorApi } from '@/api/cliente';
 import { useSesion } from '@/app/sesion';
+import { descargarCsv } from '@/lib/csv';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtEntero, fmtFecha } from '@/lib/formato';
 import type { Rol } from '@/shell/navegacion';
@@ -83,6 +84,7 @@ const ENCABEZADO: Record<Rol, { readonly eyebrow: string; readonly titulo: strin
   control_obra: { eyebrow: 'Control de obra', titulo: 'Ruta crítica' },
   super_intendente: { eyebrow: 'Control general', titulo: 'Ruta crítica' },
   costos: { eyebrow: 'Presupuesto', titulo: 'Ruta crítica' },
+  proyectos: { eyebrow: 'Presupuesto', titulo: 'Ruta crítica' },
 };
 
 export default function Programacion() {
@@ -258,12 +260,7 @@ export default function Programacion() {
     const csv = programaACsv(filasAExportar, filas, (id) =>
       id === null ? '' : (nombres.get(id) ?? ''),
     );
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const enlace = document.createElement('a');
-    enlace.href = url;
-    enlace.download = `programa-${obra?.clave ?? 'obra'}.csv`;
-    enlace.click();
-    URL.revokeObjectURL(url);
+    descargarCsv(`programa-${obra?.clave ?? 'obra'}.csv`, csv);
   }
 
   function refrescar() {

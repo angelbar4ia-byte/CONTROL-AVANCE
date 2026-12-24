@@ -27,7 +27,7 @@ class PerfilRespuesta(BaseModel):
     id: UUID
     nombre: str
     email: str
-    rol: str = Field(description="residente | supervisor | control_obra | super_intendente")
+    rol: str = Field(description="residente | supervisor | control_obra | super_intendente | costos | proyectos")
     org_id: UUID
     org_nombre: str
     obras_en_alcance: int = Field(
