@@ -93,6 +93,7 @@ test('Presupuesto a un cliente: su catálogo en Excel y el análisis de los prec
   await page.getByRole('link', { name: 'Catálogo global' }).click();
   await page.getByLabel('Buscar concepto').fill('E2E-CGL');
   await page.getByRole('button', { name: 'Abrir E2E-CGL' }).click();
-  const principal = page.getByRole('dialog', { name: 'E2E-CGL' }).getByRole('region', { name: /^Versión \d+$/ }).filter({ hasText: 'Principal' });
+  const versiones = page.getByRole('dialog', { name: 'E2E-CGL' }).getByRole('region', { name: /^Versión \d+$/ });
+  const principal = versiones.filter({ has: page.getByText('Principal', { exact: true }) });
   expect((await bajarExcel(page, principal)).nombre).toMatch(/^E2E-CGL-v\d+-analisis\.xlsx$/);
 });
