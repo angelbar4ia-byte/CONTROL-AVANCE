@@ -94386,6 +94386,17 @@
             ],
             "title": "Motivo",
             "description": "Si no cuenta, por qué."
+          },
+          "motivo_clave": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MotivoSinSumar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "La clave del motivo (las de «Sin sumar»: `elige_su_partida`, `falta_partida`…); `null` si cuenta o no es uno de esos."
           }
         },
         "type": "object",
