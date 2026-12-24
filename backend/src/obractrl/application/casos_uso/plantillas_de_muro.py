@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.casos_uso.capas_de_muro import completar_capas
 from obractrl.application.casos_uso.cuantificar import (
     MedicionNoEncontrada,
     TrazoNoEncontrado,
@@ -90,8 +91,11 @@ def _definicion_de_muro(clave: str) -> dict[str, Any]:
     return muro_sillar.definicion_de(clave) if _es_de_muro_de_sillar(clave) else muro_tabique.definicion_de(clave)
 
 
-async def normalizar_entrada_de_plantilla(elementos_repo: Any, entrada: Mapping[str, Any]) -> dict[str, Any]:
+async def normalizar_entrada_de_plantilla(elementos_repo: Any, entrada: Mapping[str, Any], capas_repo: Any = None) -> dict[str, Any]:
     """La plantilla tecleada, normalizada contra la biblioteca (clase, modo y regla de cada elemento). No guarda nada: la usan el alta y la composición."""
+    if capas_repo is not None and entrada.get("capas") is not None:
+        # Las capas de acabado llegan completas: lo que falta se copia del catálogo y cada concepto se comprueba.
+        entrada = {**entrada, "capas": await completar_capas(capas_repo, entrada["capas"])}
     catalogo = {str(e["clave"]).upper(): e for e in await elementos_repo.listar()}
     info: dict[str, InfoDeElemento] = {}
     elementos: list[dict[str, Any]] = []
@@ -126,10 +130,13 @@ class GestionarPlantillasDeMuro:
         mamposteria: Any | None = None,
         catalogos: Any | None = None,
         red: Any | None = None,
+        capas: Any | None = None,
     ) -> None:
         self._plantillas = plantillas
         # La red de muros: los castillos de un tramo salen de su artefacto, así que al elegirlo, cambiarlo o quitarlo se rehacen (D-661).
         self._red = red
+        # El catálogo de capas de acabado (0221): de ahí se copia lo que el artefacto no trae completo.
+        self._capas = capas
         self._elementos = elementos
         self._conceptos = conceptos
         self._trazos = trazos
@@ -169,7 +176,7 @@ class GestionarPlantillasDeMuro:
     # --- Alta y edición --------------------------------------------------------------------------------------------
 
     async def _normalizar(self, entrada: Mapping[str, Any], autor_id: UUID | None = None) -> dict[str, Any]:
-        datos = await normalizar_entrada_de_plantilla(self._elementos, entrada)
+        datos = await normalizar_entrada_de_plantilla(self._elementos, entrada, self._capas)
         if self._catalogos is not None:
             # La unidad y la familia son filas de los catálogos de artefacto (por id si viene; si no, por su nombre): lo que no está se rechaza.
             datos["unidad_id"] = await self._catalogos.resolver_unidad(unidad_id=entrada.get("unidad_id"), texto=datos["unidad"], autor_id=autor_id)
@@ -197,7 +204,7 @@ class GestionarPlantillasDeMuro:
                 f"La versión {actual['version']} de «{actual['nombre']}» ya no es la vigente: edita la versión vigente."
             )
         # Lo que la entrada no menciona del catálogo (clave, clave propuesta, unidad, familia) se conserva: un cliente que no lo conoce no lo borra.
-        heredado = {c: actual.get(c) for c in ("clave", "clave_propuesta") if c not in entrada}
+        heredado = {c: actual.get(c) for c in ("clave", "clave_propuesta", "capas") if c not in entrada}
         if "unidad" not in entrada and "unidad_id" not in entrada:
             heredado |= {"unidad": actual.get("unidad"), "unidad_id": actual.get("unidad_id")}
         if "familia" not in entrada and "familia_id" not in entrada:

@@ -127,8 +127,12 @@ def _concepto_dict(c: ConceptoColocado) -> dict[str, Any]:
 
 
 class ColocarElementosDeMuro(GestionarVanos):
-    def __init__(self, *, elementos: Any, parametrico: Any, plantillas: Any | None = None, aplicar: Any | None = None, **deps: Any) -> None:
+    def __init__(
+        self, *, elementos: Any, parametrico: Any, plantillas: Any | None = None, aplicar: Any | None = None, capas: Any | None = None, **deps: Any
+    ) -> None:
         super().__init__(elementos=elementos, **deps)
+        # El catálogo de capas de acabado (0221) y los muros de una hoja.
+        self._capas = capas
         # Para medir un muro con la altura del nivel al que se pasa (0214).
         self._aplicar = aplicar
         self._parametrico = parametrico
@@ -274,7 +278,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         self, entrada: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal | None, nivel: int | None, obra_id: UUID | None,
         elementos: Any, parametrico: Any,
     ) -> dict[str, Any]:
-        datos = await normalizar_entrada_de_plantilla(elementos, entrada)
+        datos = await normalizar_entrada_de_plantilla(elementos, entrada, self._capas)
         altura = altura_m if altura_m is not None else (Decimal(str(datos["altura_m"])) if datos.get("altura_m") else Decimal(3))
         catalogo = {e["clave"]: e for e in await elementos.listar()}
         instancias_guardadas = datos["elementos"] or []
@@ -761,6 +765,74 @@ class ColocarElementosDeMuro(GestionarVanos):
             "conserva": conserva, "avisos": list(dict.fromkeys(avisos)),
         }
 
+    async def _poner_plantilla(self, trazo_id: UUID, hacia: dict[str, Any]) -> None:
+        """El muro toma el tipo, el material, la ubicación y la versión de la plantilla (sin confirmar la transacción ni rehacer cantidades)."""
+        clasificacion = await self._trazos.clasificacion_de_muro(trazo_id)
+        await self._trazos.clasificar_muro(
+            trazo_id=trazo_id, tipo=hacia["tipo"], material=hacia["material"],
+            # La plantilla es la guía, no pisa el acabado ya capturado; sin acabado capturado toma el de la plantilla.
+            acabado=clasificacion["acabado"] if clasificacion.get("acabado") is not None else acabado_normalizado(hacia["acabado"]),
+            ubicacion=hacia["ubicacion"], plantilla_id=hacia["id"],
+        )
+
+    # ── Los muros de una hoja a la versión vigente de su artefacto (0221) ──────────────────────────
+
+    async def _por_actualizar(self, plano_id: UUID, plantilla_id: UUID) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
+        """La versión a la que se actualiza (la última autorizada), las versiones del artefacto y los muros de la hoja con una anterior."""
+        if self._plantillas is None or self._capas is None:
+            raise ErrorDeCuantificacion("Actualizar los muros de una hoja necesita las plantillas de muro.")
+        if await self._plantillas.nivel_del_plano(plano_id) is None:
+            raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
+        plantilla = await self._plantillas.obtener(plantilla_id)
+        if plantilla is None:
+            raise PlantillaNoEncontrada(f"La plantilla de muro {plantilla_id} no existe o está fuera de tu alcance.")
+        versiones = await self._plantillas.versiones(plantilla["raiz_id"])
+        a_la_que_se_traza = autorizacion_del_artefacto(versiones)["se_traza_con_id"]
+        hacia = next((v for v in versiones if v["id"] == a_la_que_se_traza), None)
+        if hacia is None:
+            exigir_que_se_pueda_trazar(plantilla_id, versiones)  # dice qué le falta al artefacto
+            raise ErrorDeCuantificacion("El artefacto no tiene una versión con la que se pueda trazar.")
+        anteriores = [v["id"] for v in versiones if int(v["version"]) < int(hacia["version"])]
+        muros = await self._capas.muros_del_plano(plano_id, anteriores) if anteriores else []
+        return hacia, versiones, muros
+
+    async def ver_actualizacion(self, plano_id: UUID, plantilla_id: UUID) -> dict[str, Any]:
+        """Cuántos muros de la hoja usan una versión anterior del artefacto y qué cambiaría. No escribe."""
+        hacia, versiones, muros = await self._por_actualizar(plano_id, plantilla_id)
+        usadas = {m["muro_plantilla_id"] for m in muros}
+        anteriores = [v for v in versiones if v["id"] in usadas]
+        cambia: list[dict[str, Any]] = []
+        for campo in ("tipo", "material", "ubicacion"):
+            for de in sorted({str(v[campo]) for v in anteriores if v[campo] != hacia[campo]}):
+                cambia.append({"campo": campo, "de": de, "a": hacia[campo]})
+        antes = max(anteriores, key=lambda v: int(v["version"]), default=None)
+        capas_antes = antes.get("capas") if antes else None
+        avisos = [] if muros else ["No hay muros de esta hoja con una versión anterior de este artefacto."]
+        return {
+            "plano_id": plano_id, "hacia": {"id": hacia["id"], "nombre": hacia["nombre"], "version": hacia["version"], "tipo": hacia["tipo"]},
+            "muros": len(muros), "trazos": [m["trazo_id"] for m in muros], "desde_versiones": sorted({int(v["version"]) for v in anteriores}),
+            "cambia": cambia, "cambian_las_capas": any(v.get("capas") != hacia.get("capas") for v in anteriores),
+            "capas_antes": capas_antes, "capas_despues": hacia.get("capas"), "avisos": avisos,
+        }
+
+    async def actualizar_los_del_plano(
+        self, plano_id: UUID, plantilla_id: UUID, *, rol: Rol, autor_id: UUID, detectada_en: datetime
+    ) -> dict[str, Any]:
+        """Pasa a la versión vigente todos los muros de la hoja que usan una anterior, en UNA transacción, y rehace las cantidades una vez. Lo
+        ajustado a mano en cada muro se conserva."""
+        hacia, _, muros = await self._por_actualizar(plano_id, plantilla_id)
+        trazos = [m["trazo_id"] for m in muros]
+
+        async def aplicar() -> UUID:
+            for trazo_id in trazos:
+                await self._poner_plantilla(trazo_id, hacia)
+            return trazos[0]
+
+        if trazos:
+            await self._cambiar_varios(trazos, rol, detectada_en, aplicar)
+        ficha = {"id": hacia["id"], "nombre": hacia["nombre"], "version": hacia["version"], "tipo": hacia["tipo"]}
+        return {"plano_id": plano_id, "hacia": ficha, "actualizados": len(trazos), "trazos": trazos}
+
     async def cambiar_plantilla(
         self, trazo_id: UUID, hacia_id: UUID, *, retirar_castillos: bool, rol: Rol, autor_id: UUID, detectada_en: datetime
     ) -> dict[str, Any]:
@@ -768,7 +840,6 @@ class ColocarElementosDeMuro(GestionarVanos):
         conserva (la plantilla es la guía). La medición y los vanos se conservan; los castillos sembrados solo se quitan con
         `retirar_castillos`. Rehace lo que los conceptos toman."""
         antes = await self.ver_cambio(trazo_id, hacia_id)
-        clasificacion = await self._trazos.clasificacion_de_muro(trazo_id)
         hacia = await self._plantillas.obtener(hacia_id)
         assert hacia is not None
         # Solo se traza lo autorizado (D-661): antes de escribir nada.
@@ -777,12 +848,7 @@ class ColocarElementosDeMuro(GestionarVanos):
 
         async def aplicar() -> UUID:
             nonlocal retirados
-            await self._trazos.clasificar_muro(
-                trazo_id=trazo_id, tipo=hacia["tipo"], material=hacia["material"],
-                # La plantilla es la guía, no pisa el acabado ya capturado; sin acabado capturado toma el de la plantilla.
-                acabado=clasificacion["acabado"] if clasificacion.get("acabado") is not None else acabado_normalizado(hacia["acabado"]),
-                ubicacion=hacia["ubicacion"], plantilla_id=hacia["id"],
-            )
+            await self._poner_plantilla(trazo_id, hacia)
             if retirar_castillos:
                 retirados = await self._trazos.quitar_instancias_de_plantilla(trazo_id)
             return trazo_id

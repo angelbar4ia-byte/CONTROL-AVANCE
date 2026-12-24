@@ -8,7 +8,8 @@
 import type { PlantillaDeMuroPeticionAcabadoAnyOf } from "./plantillaDeMuroPeticionAcabadoAnyOf";
 
 /**
- * Sí/No por capa y cara; lo que falta toma el defecto.
+ * En desuso (0221): el acabado va en `capas`. Sí/No por capa y cara; lo que falta toma el defecto.
+ * @deprecated
  */
 export type PlantillaDeMuroPeticionAcabado =
   PlantillaDeMuroPeticionAcabadoAnyOf | null;

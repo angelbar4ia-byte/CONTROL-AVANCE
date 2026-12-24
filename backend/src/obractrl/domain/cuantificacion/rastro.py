@@ -28,6 +28,9 @@ class MotivoSinSumar(StrEnum):
     NINGUNA_PARTIDA = "ninguna_partida"
     LO_MEDIDO_MANDA = "lo_medido_manda"
     UNIDAD_DISTINTA = "unidad_distinta"
+    ELIGE_SU_PARTIDA = "elige_su_partida"
+    CAPA_SIN_CONCEPTO = "capa_sin_concepto"
+    CAPA_EN_OTRA_UNIDAD = "capa_en_otra_unidad"
 
 
 TITULOS: dict[MotivoSinSumar, str] = {
@@ -45,6 +48,9 @@ TITULOS: dict[MotivoSinSumar, str] = {
     MotivoSinSumar.NINGUNA_PARTIDA: "Ninguna partida lo recibe",
     MotivoSinSumar.LO_MEDIDO_MANDA: "La partida ya se mide con trazos propios",
     MotivoSinSumar.UNIDAD_DISTINTA: "Unidad distinta",
+    MotivoSinSumar.ELIGE_SU_PARTIDA: "Elige su partida",
+    MotivoSinSumar.CAPA_SIN_CONCEPTO: "Capa sin concepto para esa altura",
+    MotivoSinSumar.CAPA_EN_OTRA_UNIDAD: "El concepto de la capa no es de m²",
 }
 
 _QUE_HACER: dict[MotivoSinSumar, str] = {
@@ -62,6 +68,9 @@ _QUE_HACER: dict[MotivoSinSumar, str] = {
     MotivoSinSumar.NINGUNA_PARTIDA: "Agrega el concepto al presupuesto de la obra donde se trazó.",
     MotivoSinSumar.LO_MEDIDO_MANDA: "Nada que hacer si los trazos propios ya la cubren; si no, quita esos enlaces.",
     MotivoSinSumar.UNIDAD_DISTINTA: "Pide a Control de obra que la partida y el elemento usen la misma unidad.",
+    MotivoSinSumar.ELIGE_SU_PARTIDA: "Di en cuál partida cuenta: se elige una vez por obra.",
+    MotivoSinSumar.CAPA_SIN_CONCEPTO: "Pon a la capa un concepto para esa altura.",
+    MotivoSinSumar.CAPA_EN_OTRA_UNIDAD: "Cambia el concepto de la capa por uno de m².",
 }
 
 

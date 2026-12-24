@@ -56,6 +56,18 @@ class VersionDelArtefacto(BaseModel):
     muros: int
 
 
+class CapaDelRastro(BaseModel):
+    """Lo que un concepto de una capa de acabado suma en una cara y una partida."""
+
+    nombre: str = Field(description="La capa (Repello, Fina…).")
+    cara: Literal["interior", "fachada"]
+    concepto_id: UUID
+    clave: str
+    m2: Decimal
+    partida_id: UUID | None
+    partida: str | None
+
+
 class ArtefactoDelRastro(BaseModel):
     raiz_id: UUID
     clave: str | None
@@ -68,6 +80,7 @@ class ArtefactoDelRastro(BaseModel):
     importe: Decimal | None
     conceptos: list[ConceptoDelRastro]
     muros: list[MuroDelRastro]
+    capas: list[CapaDelRastro] = Field(default_factory=list, description="Los acabados por capas que suman sus muros (0221).")
     avisos: list[str]
 
 
@@ -100,6 +113,7 @@ class FilaSinSumar(BaseModel):
     texto: str
     que_hacer: str
     trazo_id: UUID | None = Field(description="Para ubicarlo en el plano; `null` si no es un trazo.")
+    muros: int = Field(default=1, description="Cuántos muros tienen este mismo problema; la fila es una sola y suma sus cantidades.")
 
 
 class ResumenDelRastro(BaseModel):

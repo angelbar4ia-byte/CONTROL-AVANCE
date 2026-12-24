@@ -23,6 +23,10 @@ from obractrl.adapters.api.casos_uso import (
     GestionarPlantillasDeMuroDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
+from obractrl.adapters.api.v1.capas_esquemas import (
+    CapasDelArtefacto,
+    CapasDelArtefactoPeticion,
+)
 from obractrl.adapters.api.v1.catalogos import (
     CONSULTA_CPU_Y_COSTOS,
     ROLES_QUE_VEN_PRECIOS,
@@ -136,7 +140,13 @@ class PlantillaDeMuroPeticion(BaseModel):
     altura_m: Decimal | None = Field(default=None, gt=0, description="La ALTURA BASE del artefacto: la que toman sus muros si el trazo no trae otra y no cae bajo una zona de losa. `null` = la de la herramienta de trazo (3.00 m).")
     partes: list[ParteDeAlturaDePlantilla] = Field(default_factory=list, max_length=20)
     elementos: list[ElementoDePlantilla] = Field(default_factory=list, max_length=40)
-    acabado: dict[str, dict[str, bool]] | None = Field(default=None, description="Sí/No por capa y cara; lo que falta toma el defecto.")
+    acabado: dict[str, dict[str, bool]] | None = Field(
+        default=None, deprecated=True, description="En desuso (0221): el acabado va en `capas`. Sí/No por capa y cara; lo que falta toma el defecto."
+    )
+    capas: CapasDelArtefactoPeticion | None = Field(
+        default=None,
+        description="Las capas de acabado de cada cara (0221). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía.",
+    )
     prototipo: str | None = Field(
         default=None, max_length=40,
         description="Solo muro confinado: el prototipo de la plantilla (oro_401, zafiro_1…) o `global_1` / `global_2`; `null` = ninguno.",
@@ -177,7 +187,8 @@ class PlantillaDeMuro(BaseModel):
     altura_m: Decimal | None
     partes: list[ParteDeAlturaDePlantilla]
     elementos: list[ElementoDePlantilla]
-    acabado: dict[str, dict[str, bool]] | None
+    acabado: dict[str, dict[str, bool]] | None = Field(deprecated=True)
+    capas: CapasDelArtefacto | None = None
     prototipo: str | None = None
     planta: Planta | None = None
     notas: str | None = None
@@ -343,7 +354,9 @@ def _entrada(p: PlantillaDeMuroPeticion) -> dict[str, Any]:
     """La petición como entrada del caso de uso. La clave, la unidad y la familia que el cliente no mencionó se quitan: el caso de uso decide qué hace con lo ausente
     (conservar lo que había al cambiar, tomar el valor de un muro al crear)."""
     entrada = p.model_dump(mode="python")
-    for campo in ("clave", "clave_propuesta", "unidad", "unidad_id", "familia", "familia_id"):
+    if p.capas is not None:
+        entrada["capas"] = p.capas.model_dump(mode="json")
+    for campo in ("clave", "clave_propuesta", "unidad", "unidad_id", "familia", "familia_id", "capas"):
         if campo not in p.model_fields_set:
             entrada.pop(campo)
     return entrada
@@ -856,6 +869,24 @@ class MamposteriaDeComposicion(BaseModel):
     origen_precio: OrigenDePrecio | None = None
 
 
+class CapaDeComposicion(BaseModel):
+    """Lo que un concepto de una capa de acabado mide en el muro de muestra."""
+
+    lado: Literal["a", "b"]
+    cara: Literal["interior", "fachada"]
+    uid: str
+    nombre: str
+    concepto_clave: str
+    descripcion: str = ""
+    unidad: str
+    desde_m: Decimal
+    hasta_m: Decimal | None
+    cantidad: Decimal
+    precio: Decimal | None = None
+    importe: Decimal | None = None
+    origen_precio: OrigenDePrecio | None = None
+
+
 class ComposicionDelArtefacto(BaseModel):
     largo_m: Decimal
     altura_m: Decimal
@@ -863,6 +894,7 @@ class ComposicionDelArtefacto(BaseModel):
     area_m2: Decimal
     mamposteria: MamposteriaDeComposicion
     elementos: list[ElementoDeComposicion]
+    capas: list[CapaDeComposicion] = Field(default_factory=list, description="Los acabados por capas en el muro de muestra (0221).")
     avisos: list[str]
     costo: CostoDelArtefactoRespuesta | None = Field(default=None, description="Lo que cuesta; `null` para quien no puede ver precios.")
 

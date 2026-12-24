@@ -24237,6 +24237,553 @@
         }
       }
     },
+    "/api/v1/capas-de-acabado": {
+      "get": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "El catálogo de capas de acabado, con las desactivadas",
+        "operationId": "listar_capas_api_v1_capas_de_acabado_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CapaDeAcabado"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Capas Api V1 Capas De Acabado Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Dar de alta una capa de acabado",
+        "operationId": "crear_capa_api_v1_capas_de_acabado_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapaDeAcabadoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapaDeAcabado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La capa no vale: el nombre ya está, un concepto no existe o se repite en una cara."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/capas-de-acabado/{capa_id}": {
+      "put": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Cambiar o desactivar una capa del catálogo (lo ya guardado en artefactos y muros no cambia)",
+        "operationId": "cambiar_capa_api_v1_capas_de_acabado__capa_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "capa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Capa Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapaDeAcabadoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapaDeAcabado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La capa no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La capa no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/semilla-de-capas": {
+      "get": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Qué capas de la semilla faltan y cuáles se pueden agregar (no escribe)",
+        "operationId": "ver_semilla_de_capas_api_v1_semilla_de_capas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemillaDeCapas"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Agregar las capas de la semilla que tienen todos sus conceptos",
+        "operationId": "cargar_semilla_de_capas_api_v1_semilla_de_capas_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemillaDeCapasCargada"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/trazos/{trazo_id}/muro/capas": {
+      "get": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Las capas de cada lado del muro y lo que miden",
+        "operationId": "capas_del_muro_api_v1_trazos__trazo_id__muro_capas_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapasDeUnMuro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El trazo no es un muro con artefacto, o las capas no valen."
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Fijar a mano la cara o las capas de un lado del muro",
+        "operationId": "ajustar_capas_del_muro_api_v1_trazos__trazo_id__muro_capas_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AjustarCapasPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapasDeUnMuro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El trazo no es un muro con artefacto, o las capas no valen."
+          },
+          "403": {
+            "description": "El muro alimenta un prototipo_nodo y el rol no es Control de obra ni Super intendente."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Volver al artefacto: quitar lo fijado a mano (de un lado o de los dos)",
+        "operationId": "volver_al_artefacto_api_v1_trazos__trazo_id__muro_capas_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          },
+          {
+            "name": "lado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "a",
+                    "b"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapasDeUnMuro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El trazo no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El trazo no es un muro con artefacto, o las capas no valen."
+          },
+          "403": {
+            "description": "El muro alimenta un prototipo_nodo y el rol no es Control de obra ni Super intendente."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/partidas-de-capa": {
+      "get": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Las partidas elegidas a mano para las capas y las que falta elegir",
+        "operationId": "partidas_de_capa_api_v1_obras__obra_id__partidas_de_capa_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartidasDeCapaDeLaObra"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Elegir (o quitar) la partida de un concepto de capa en una planta o en la fachada",
+        "operationId": "elegir_partida_de_capa_api_v1_obras__obra_id__partidas_de_capa_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ElegirPartidaDeCapaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartidasDeCapaDeLaObra"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La partida no es de ese concepto en la obra, o la fachada trae planta."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/muro-plantillas/{plantilla_id}/actualizar": {
+      "get": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Cuántos muros de la hoja usan una versión anterior del artefacto y qué cambiaría (no escribe)",
+        "operationId": "ver_actualizacion_de_la_hoja_api_v1_planos__plano_id__muro_plantillas__plantilla_id__actualizar_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActualizacionDeLaHoja"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano o la plantilla no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no tiene una versión autorizada."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "Pasar todos los muros de la hoja a la versión vigente del artefacto, en una sola operación",
+        "operationId": "actualizar_la_hoja_api_v1_planos__plano_id__muro_plantillas__plantilla_id__actualizar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          },
+          {
+            "name": "plantilla_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plantilla Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HojaActualizada"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El plano o la plantilla no existen o están fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no tiene una versión autorizada."
+          },
+          "403": {
+            "description": "Un muro alimenta un prototipo_nodo y el rol no es Control de obra ni Super intendente."
+          }
+        }
+      }
+    },
     "/api/v1/cuantificador/catalogo-de-conceptos": {
       "get": {
         "tags": [
@@ -37908,6 +38455,91 @@
         "title": "ActividadRespuesta",
         "description": "Una actividad de la obra (§11.2 `GET /obras/{id}/actividades`)."
       },
+      "ActualizacionDeLaHoja": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "hacia": {
+            "$ref": "#/components/schemas/VersionALaQueSeActualiza"
+          },
+          "muros": {
+            "type": "integer",
+            "title": "Muros",
+            "description": "Muros de la hoja que usan una versión anterior de este artefacto."
+          },
+          "trazos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Trazos"
+          },
+          "desde_versiones": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Desde Versiones"
+          },
+          "cambia": {
+            "items": {
+              "$ref": "#/components/schemas/CampoQueCambiaEnLaHoja"
+            },
+            "type": "array",
+            "title": "Cambia"
+          },
+          "cambian_las_capas": {
+            "type": "boolean",
+            "title": "Cambian Las Capas"
+          },
+          "capas_antes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapasDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Las de la versión anterior más nueva que usan esos muros."
+          },
+          "capas_despues": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapasDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "hacia",
+          "muros",
+          "trazos",
+          "desde_versiones",
+          "cambia",
+          "cambian_las_capas",
+          "capas_antes",
+          "capas_despues",
+          "avisos"
+        ],
+        "title": "ActualizacionDeLaHoja"
+      },
       "ActualizarBorradorPeticion": {
         "properties": {
           "motivo": {
@@ -38218,6 +38850,54 @@
           "respuestas"
         ],
         "title": "AgregarRespuestasPeticion"
+      },
+      "AjustarCapasPeticion": {
+        "properties": {
+          "lado": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ],
+            "title": "Lado"
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara"
+          },
+          "capas": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CapaPeticion"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lado"
+        ],
+        "title": "AjustarCapasPeticion",
+        "description": "Lo que no se mande se queda como está; `null` = otra vez lo del artefacto."
       },
       "AjusteCalculado": {
         "properties": {
@@ -40224,6 +40904,14 @@
             },
             "type": "array",
             "title": "Muros"
+          },
+          "capas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaDelRastro"
+            },
+            "type": "array",
+            "title": "Capas",
+            "description": "Los acabados por capas que suman sus muros (0221)."
           },
           "avisos": {
             "items": {
@@ -45699,6 +46387,34 @@
         ],
         "title": "CampoQueCambia"
       },
+      "CampoQueCambiaEnLaHoja": {
+        "properties": {
+          "campo": {
+            "type": "string",
+            "enum": [
+              "tipo",
+              "material",
+              "ubicacion"
+            ],
+            "title": "Campo"
+          },
+          "de": {
+            "type": "string",
+            "title": "De"
+          },
+          "a": {
+            "type": "string",
+            "title": "A"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campo",
+          "de",
+          "a"
+        ],
+        "title": "CampoQueCambiaEnLaHoja"
+      },
       "CampoRespuesta": {
         "properties": {
           "clave": {
@@ -46068,6 +46784,288 @@
         ],
         "title": "CantidadDelInsumoPeticion"
       },
+      "CapaDeAcabado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "dibujo": {
+            "type": "string",
+            "enum": [
+              "repello",
+              "fina",
+              "pintura",
+              "piedra",
+              "azulejo",
+              "otro"
+            ],
+            "title": "Dibujo"
+          },
+          "sigue_bajo_azulejo": {
+            "type": "boolean",
+            "title": "Sigue Bajo Azulejo"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden"
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeCapaDeAcabado"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "dibujo",
+          "sigue_bajo_azulejo",
+          "orden",
+          "activa",
+          "conceptos"
+        ],
+        "title": "CapaDeAcabado"
+      },
+      "CapaDeAcabadoPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "dibujo": {
+            "type": "string",
+            "enum": [
+              "repello",
+              "fina",
+              "pintura",
+              "piedra",
+              "azulejo",
+              "otro"
+            ],
+            "title": "Dibujo",
+            "default": "otro"
+          },
+          "sigue_bajo_azulejo": {
+            "type": "boolean",
+            "title": "Sigue Bajo Azulejo",
+            "default": false
+          },
+          "orden": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Orden",
+            "default": 0
+          },
+          "activa": {
+            "type": "boolean",
+            "title": "Activa",
+            "default": true
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDelCatalogoDeCapas"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "title": "CapaDeAcabadoPeticion"
+      },
+      "CapaDeComposicion": {
+        "properties": {
+          "lado": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ],
+            "title": "Lado"
+          },
+          "cara": {
+            "type": "string",
+            "enum": [
+              "interior",
+              "fachada"
+            ],
+            "title": "Cara"
+          },
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "concepto_clave": {
+            "type": "string",
+            "title": "Concepto Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion",
+            "default": ""
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "desde_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Desde M"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "origen_precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "obra",
+                  "catalogo"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Precio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lado",
+          "cara",
+          "uid",
+          "nombre",
+          "concepto_clave",
+          "unidad",
+          "desde_m",
+          "hasta_m",
+          "cantidad"
+        ],
+        "title": "CapaDeComposicion",
+        "description": "Lo que un concepto de una capa de acabado mide en el muro de muestra."
+      },
+      "CapaDeSemillaDeCapas": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "dibujo": {
+            "type": "string",
+            "enum": [
+              "repello",
+              "fina",
+              "pintura",
+              "piedra",
+              "azulejo",
+              "otro"
+            ],
+            "title": "Dibujo"
+          },
+          "sigue_bajo_azulejo": {
+            "type": "boolean",
+            "title": "Sigue Bajo Azulejo"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ya_esta",
+              "por_agregar",
+              "faltan_conceptos"
+            ],
+            "title": "Estado"
+          },
+          "faltan": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Faltan",
+            "description": "Las claves que no están en el catálogo de la organización."
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeCapaDeSemilla"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "dibujo",
+          "sigue_bajo_azulejo",
+          "estado",
+          "faltan",
+          "conceptos"
+        ],
+        "title": "CapaDeSemillaDeCapas"
+      },
       "CapaDelArbol": {
         "properties": {
           "id": {
@@ -46091,6 +47089,222 @@
           "descripcion"
         ],
         "title": "CapaDelArbol"
+      },
+      "CapaDelRastro": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre",
+            "description": "La capa (Repello, Fina…)."
+          },
+          "cara": {
+            "type": "string",
+            "enum": [
+              "interior",
+              "fachada"
+            ],
+            "title": "Cara"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "M2"
+          },
+          "partida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Id"
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "cara",
+          "concepto_id",
+          "clave",
+          "m2",
+          "partida_id",
+          "partida"
+        ],
+        "title": "CapaDelRastro",
+        "description": "Lo que un concepto de una capa de acabado suma en una cara y una partida."
+      },
+      "CapaGuardada": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "capa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capa Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "dibujo": {
+            "type": "string",
+            "enum": [
+              "repello",
+              "fina",
+              "pintura",
+              "piedra",
+              "azulejo",
+              "otro"
+            ],
+            "title": "Dibujo"
+          },
+          "sigue_bajo_azulejo": {
+            "type": "boolean",
+            "title": "Sigue Bajo Azulejo"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoDeCapaGuardado"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "capa_id",
+          "nombre",
+          "dibujo",
+          "sigue_bajo_azulejo",
+          "conceptos"
+        ],
+        "title": "CapaGuardada",
+        "description": "La copia de una capa que lleva un artefacto o un muro: cambiar el catálogo no la cambia."
+      },
+      "CapaPeticion": {
+        "properties": {
+          "uid": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uid",
+            "description": "Identifica la capa dentro del artefacto o del muro; se genera si falta."
+          },
+          "capa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capa Id",
+            "description": "La capa del catálogo de la que se copia."
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "dibujo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "repello",
+                  "fina",
+                  "pintura",
+                  "piedra",
+                  "azulejo",
+                  "otro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dibujo",
+            "description": "Solo para la vista."
+          },
+          "sigue_bajo_azulejo": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sigue Bajo Azulejo",
+            "description": "Si también va donde hay azulejo o recubrimiento (el repello sí)."
+          },
+          "conceptos": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ConceptoDeCapaPeticion"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "title": "CapaPeticion",
+        "description": "Una capa de una cara. Lo que no se mande se copia de la capa del catálogo (`capa_id`); sus conceptos, los de esa cara."
       },
       "CapasDeLaObra": {
         "properties": {
@@ -46117,6 +47331,108 @@
           "etapas"
         ],
         "title": "CapasDeLaObra"
+      },
+      "CapasDeUnMuro": {
+        "properties": {
+          "trazo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Trazo Id"
+          },
+          "plantilla_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla Id"
+          },
+          "plantilla": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantilla"
+          },
+          "lados": {
+            "items": {
+              "$ref": "#/components/schemas/LadoDelMuroConCapas"
+            },
+            "type": "array",
+            "title": "Lados"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_id",
+          "plantilla_id",
+          "plantilla",
+          "lados",
+          "avisos"
+        ],
+        "title": "CapasDeUnMuro"
+      },
+      "CapasDelArtefacto": {
+        "properties": {
+          "interior": {
+            "items": {
+              "$ref": "#/components/schemas/CapaGuardada"
+            },
+            "type": "array",
+            "title": "Interior"
+          },
+          "fachada": {
+            "items": {
+              "$ref": "#/components/schemas/CapaGuardada"
+            },
+            "type": "array",
+            "title": "Fachada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "interior",
+          "fachada"
+        ],
+        "title": "CapasDelArtefacto"
+      },
+      "CapasDelArtefactoPeticion": {
+        "properties": {
+          "interior": {
+            "items": {
+              "$ref": "#/components/schemas/CapaPeticion"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Interior"
+          },
+          "fachada": {
+            "items": {
+              "$ref": "#/components/schemas/CapaPeticion"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Fachada"
+          }
+        },
+        "type": "object",
+        "title": "CapasDelArtefactoPeticion",
+        "description": "En una cara no se repite una capa del catálogo ni un mismo concepto en bandas que se traslapen."
       },
       "CapituloDelCatalogo": {
         "properties": {
@@ -46204,6 +47520,42 @@
         ],
         "title": "CapturaAvancePeticion",
         "description": "Captura de avance (§6).\n\nLas mismas reglas se reflejan en el cliente para UX y se aplican de forma\nautoritativa en el servidor (§11.1)."
+      },
+      "CaraALaQueDa": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre",
+            "description": "«Recámara 1», «PB +3.00», «la calle»."
+          },
+          "cara": {
+            "type": "string",
+            "enum": [
+              "interior",
+              "fachada"
+            ],
+            "title": "Cara"
+          },
+          "desde_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Desde M",
+            "description": "Desde qué alto del muro."
+          },
+          "hasta_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Hasta M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "cara",
+          "desde_m",
+          "hasta_m"
+        ],
+        "title": "CaraALaQueDa"
       },
       "CaraDeTramoRespuesta": {
         "properties": {
@@ -48707,6 +50059,14 @@
             "type": "array",
             "title": "Elementos"
           },
+          "capas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaDeComposicion"
+            },
+            "type": "array",
+            "title": "Capas",
+            "description": "Los acabados por capas en el muro de muestra (0221)."
+          },
           "avisos": {
             "items": {
               "type": "string"
@@ -49251,6 +50611,209 @@
           "provisional"
         ],
         "title": "ConceptoDeAparato"
+      },
+      "ConceptoDeCapaDeAcabado": {
+        "properties": {
+          "cara": {
+            "type": "string",
+            "enum": [
+              "interior",
+              "fachada"
+            ],
+            "title": "Cara"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "desde_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Desde M",
+            "default": "0"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M",
+            "description": "`null` = sin tope."
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cara",
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "unidad"
+        ],
+        "title": "ConceptoDeCapaDeAcabado"
+      },
+      "ConceptoDeCapaDeSemilla": {
+        "properties": {
+          "cara": {
+            "type": "string",
+            "enum": [
+              "interior",
+              "fachada"
+            ],
+            "title": "Cara"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "desde_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Desde M"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cara",
+          "clave",
+          "desde_m",
+          "hasta_m"
+        ],
+        "title": "ConceptoDeCapaDeSemilla"
+      },
+      "ConceptoDeCapaGuardado": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "desde_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Desde M"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "desde_m",
+          "hasta_m"
+        ],
+        "title": "ConceptoDeCapaGuardado"
+      },
+      "ConceptoDeCapaPeticion": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave",
+            "description": "La resuelve el servidor; se ignora al guardar."
+          },
+          "desde_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Desde M",
+            "description": "Desde qué alto cuenta (dentro, desde el piso del nivel; fuera, desde la calle).",
+            "default": "0"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M",
+            "description": "Hasta qué alto; `null` = sin tope."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id"
+        ],
+        "title": "ConceptoDeCapaPeticion"
       },
       "ConceptoDeComposicion": {
         "properties": {
@@ -50690,6 +52253,62 @@
           "sep_cm"
         ],
         "title": "ConceptoDelBaston"
+      },
+      "ConceptoDelCatalogoDeCapas": {
+        "properties": {
+          "cara": {
+            "type": "string",
+            "enum": [
+              "interior",
+              "fachada"
+            ],
+            "title": "Cara"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "desde_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Desde M",
+            "default": "0"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M",
+            "description": "`null` = sin tope."
+          }
+        },
+        "type": "object",
+        "required": [
+          "cara",
+          "concepto_id"
+        ],
+        "title": "ConceptoDelCatalogoDeCapas"
       },
       "ConceptoDelCatalogoDelElemento": {
         "properties": {
@@ -61911,6 +63530,51 @@
         "title": "EfectoRespuesta",
         "description": "Qué cambió en la obra al autorizar."
       },
+      "ElegirPartidaDeCapaPeticion": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "planta_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planta Id"
+          },
+          "fachada": {
+            "type": "boolean",
+            "title": "Fachada",
+            "default": false
+          },
+          "nodo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nodo Id",
+            "description": "La partida del árbol de la obra; `null` quita la elección."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "nodo_id"
+        ],
+        "title": "ElegirPartidaDeCapaPeticion"
+      },
       "ElegirPlantillaPeticion": {
         "properties": {
           "plantilla_id": {
@@ -68460,6 +70124,12 @@
             ],
             "title": "Trazo Id",
             "description": "Para ubicarlo en el plano; `null` si no es un trazo."
+          },
+          "muros": {
+            "type": "integer",
+            "title": "Muros",
+            "description": "Cuántos muros tienen este mismo problema; la fila es una sola y suma sus cantidades.",
+            "default": 1
           }
         },
         "type": "object",
@@ -70275,6 +71945,38 @@
           "x_m"
         ],
         "title": "HileraDeLloraderos"
+      },
+      "HojaActualizada": {
+        "properties": {
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "hacia": {
+            "$ref": "#/components/schemas/VersionALaQueSeActualiza"
+          },
+          "actualizados": {
+            "type": "integer",
+            "title": "Actualizados"
+          },
+          "trazos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Trazos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plano_id",
+          "hacia",
+          "actualizados",
+          "trazos"
+        ],
+        "title": "HojaActualizada"
       },
       "HojaCandidata": {
         "properties": {
@@ -74597,6 +76299,89 @@
         ],
         "title": "ItemProgramaBaseRespuesta"
       },
+      "LadoDelMuroConCapas": {
+        "properties": {
+          "lado": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b"
+            ],
+            "title": "Lado",
+            "description": "`a`: a la izquierda del sentido de dibujo; `b`: a la derecha."
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara",
+            "description": "Interior o fachada; `null` si no se sabe o cambia con la altura (ver `da_a`)."
+          },
+          "cara_elegida": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara Elegida",
+            "description": "La que se fijó a mano; `null` = la que sale sola."
+          },
+          "capas_elegidas": {
+            "type": "boolean",
+            "title": "Capas Elegidas",
+            "description": "Las capas de este lado se fijaron a mano: mandan hasta «Volver al artefacto»."
+          },
+          "capas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaGuardada"
+            },
+            "type": "array",
+            "title": "Capas",
+            "description": "La pila de capas que aplica en este lado."
+          },
+          "da_a": {
+            "items": {
+              "$ref": "#/components/schemas/CaraALaQueDa"
+            },
+            "type": "array",
+            "title": "Da A"
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDeCapaDelMuro"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lado",
+          "cara",
+          "cara_elegida",
+          "capas_elegidas",
+          "capas",
+          "da_a",
+          "renglones"
+        ],
+        "title": "LadoDelMuroConCapas"
+      },
       "LadoDelTramo": {
         "properties": {
           "lado": {
@@ -78519,7 +80304,10 @@
           "varias_partidas",
           "ninguna_partida",
           "lo_medido_manda",
-          "unidad_distinta"
+          "unidad_distinta",
+          "elige_su_partida",
+          "capa_sin_concepto",
+          "capa_en_otra_unidad"
         ],
         "title": "MotivoSinSumar"
       },
@@ -82406,6 +84194,34 @@
         ],
         "title": "OpcionDeCatalogo"
       },
+      "OpcionDePartidaDeCapa": {
+        "properties": {
+          "nodo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "ruta": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ruta",
+            "description": "Las ramas del árbol donde está, de la raíz hacia la partida."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodo_id",
+          "nombre",
+          "ruta"
+        ],
+        "title": "OpcionDePartidaDeCapa"
+      },
       "OpcionDeSolicitud": {
         "properties": {
           "id": {
@@ -84712,6 +86528,128 @@
         "type": "object",
         "title": "ParticiparPeticion"
       },
+      "PartidaDeCapaElegida": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "planta_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planta Id",
+            "description": "La planta (nivel de obra); `null` en la fachada."
+          },
+          "fachada": {
+            "type": "boolean",
+            "title": "Fachada"
+          },
+          "nodo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Nodo Id"
+          },
+          "partida": {
+            "type": "string",
+            "title": "Partida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "planta_id",
+          "fachada",
+          "nodo_id",
+          "partida"
+        ],
+        "title": "PartidaDeCapaElegida"
+      },
+      "PartidaDeCapaPorElegir": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "planta_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planta Id"
+          },
+          "planta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planta"
+          },
+          "fachada": {
+            "type": "boolean",
+            "title": "Fachada"
+          },
+          "m2": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "M2"
+          },
+          "muros": {
+            "type": "integer",
+            "title": "Muros"
+          },
+          "opciones": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDePartidaDeCapa"
+            },
+            "type": "array",
+            "title": "Opciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "planta_id",
+          "planta",
+          "fachada",
+          "m2",
+          "muros",
+          "opciones"
+        ],
+        "title": "PartidaDeCapaPorElegir"
+      },
       "PartidaDelRastro": {
         "properties": {
           "actividad_id": {
@@ -84830,6 +86768,36 @@
           "concepto_id"
         ],
         "title": "PartidaPeticion"
+      },
+      "PartidasDeCapaDeLaObra": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "elegidas": {
+            "items": {
+              "$ref": "#/components/schemas/PartidaDeCapaElegida"
+            },
+            "type": "array",
+            "title": "Elegidas"
+          },
+          "por_elegir": {
+            "items": {
+              "$ref": "#/components/schemas/PartidaDeCapaPorElegir"
+            },
+            "type": "array",
+            "title": "Por Elegir"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "elegidas",
+          "por_elegir"
+        ],
+        "title": "PartidasDeCapaDeLaObra"
       },
       "PartirTramoPeticion": {
         "properties": {
@@ -86238,7 +88206,18 @@
                 "type": "null"
               }
             ],
-            "title": "Acabado"
+            "title": "Acabado",
+            "deprecated": true
+          },
+          "capas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapasDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "prototipo": {
             "anyOf": [
@@ -86553,7 +88532,18 @@
                 "type": "null"
               }
             ],
-            "title": "Acabado"
+            "title": "Acabado",
+            "deprecated": true
+          },
+          "capas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapasDelArtefacto"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "prototipo": {
             "anyOf": [
@@ -86869,7 +88859,19 @@
               }
             ],
             "title": "Acabado",
-            "description": "Sí/No por capa y cara; lo que falta toma el defecto."
+            "description": "En desuso (0221): el acabado va en `capas`. Sí/No por capa y cara; lo que falta toma el defecto.",
+            "deprecated": true
+          },
+          "capas": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapasDelArtefactoPeticion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Las capas de acabado de cada cara (0221). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía."
           },
           "prototipo": {
             "anyOf": [
@@ -92255,6 +94257,158 @@
         "title": "RendimientoPorCuadrillaRespuesta",
         "description": "Lo que produjo cada cuadrilla (§5.1).\n\nSin contraparte presupuestada: el presupuesto es por concepto y no reparte\nel trabajo entre cuadrillas. Lo comparable es su `rendimiento` de catálogo."
       },
+      "RenglonDeCapaDelMuro": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "dibujo": {
+            "type": "string",
+            "enum": [
+              "repello",
+              "fina",
+              "pintura",
+              "piedra",
+              "azulejo",
+              "otro"
+            ],
+            "title": "Dibujo"
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "desde_m": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Desde M"
+          },
+          "hasta_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta M"
+          },
+          "m2": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M2",
+            "description": "Lo que mide en este muro; `null` si no se puede saber."
+          },
+          "partida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Id"
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida"
+          },
+          "cuenta": {
+            "type": "boolean",
+            "title": "Cuenta"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Si no cuenta, por qué."
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "dibujo",
+          "cara",
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "unidad",
+          "desde_m",
+          "hasta_m",
+          "m2",
+          "partida_id",
+          "partida",
+          "cuenta",
+          "motivo"
+        ],
+        "title": "RenglonDeCapaDelMuro",
+        "description": "Un concepto de una capa en este lado del muro."
+      },
       "RenglonDeHerramienta": {
         "properties": {
           "descripcion": {
@@ -95543,6 +97697,59 @@
           "cadenas"
         ],
         "title": "SemillaCargada"
+      },
+      "SemillaDeCapas": {
+        "properties": {
+          "capas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaDeSemillaDeCapas"
+            },
+            "type": "array",
+            "title": "Capas"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "capas",
+          "avisos"
+        ],
+        "title": "SemillaDeCapas"
+      },
+      "SemillaDeCapasCargada": {
+        "properties": {
+          "capas": {
+            "items": {
+              "$ref": "#/components/schemas/CapaDeSemillaDeCapas"
+            },
+            "type": "array",
+            "title": "Capas"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "agregadas": {
+            "type": "integer",
+            "title": "Agregadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "capas",
+          "avisos",
+          "agregadas"
+        ],
+        "title": "SemillaDeCapasCargada"
       },
       "SeparacionExcedidaRespuesta": {
         "properties": {
@@ -102243,6 +104450,35 @@
           "cantidad"
         ],
         "title": "VarillaPeticion"
+      },
+      "VersionALaQueSeActualiza": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "version",
+          "tipo"
+        ],
+        "title": "VersionALaQueSeActualiza"
       },
       "VersionAutorizada": {
         "properties": {

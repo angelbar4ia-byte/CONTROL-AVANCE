@@ -26,6 +26,7 @@ from obractrl.adapters.api.v1.biblioteca_de_elementos import (
 )
 from obractrl.adapters.api.v1.bitacora import router as router_bitacora
 from obractrl.adapters.api.v1.cambios_de_unidad import router as router_cambios_de_unidad
+from obractrl.adapters.api.v1.capas_de_muro import router as router_capas_de_muro
 from obractrl.adapters.api.v1.cargas import router as router_cargas
 from obractrl.adapters.api.v1.carpinteria import router as router_carpinteria
 from obractrl.adapters.api.v1.castillos_de_la_red import (
@@ -227,6 +228,7 @@ api_v1.include_router(router_alineacion_de_hojas)
 api_v1.include_router(router_instalaciones_electricas)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
+api_v1.include_router(router_capas_de_muro)
 api_v1.include_router(router_catalogo_guia)
 api_v1.include_router(router_catalogos_de_artefacto)
 api_v1.include_router(router_zonas_de_losa)
