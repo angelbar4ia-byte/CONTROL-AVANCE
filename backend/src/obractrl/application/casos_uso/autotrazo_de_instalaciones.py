@@ -33,7 +33,10 @@ from obractrl.application.casos_uso.cuantificar import (
 from obractrl.application.puertos.origenes_de_instalacion import (
     RepositorioOrigenesDeInstalacion,
 )
-from obractrl.application.puertos.repositorios import UnidadDeTrabajo
+from obractrl.application.puertos.repositorios import (
+    UnidadDeTrabajo,
+    UnidadDeTrabajoConRetorno,
+)
 from obractrl.domain.cuantificacion.alineacion_de_hojas import (
     Semejanza,
     ruta_por_alineacion,
@@ -95,7 +98,8 @@ class TrazoAutomaticoDeRecorridos:
 
     _origenes: RepositorioOrigenesDeInstalacion | None = None
     _instalaciones: Any
-    _uow: UnidadDeTrabajo
+    _uow: UnidadDeTrabajoConRetorno
+    _resincronizar: Any
 
     # ── lo que cada gestor define ──
     def _maneja_salida(self, clave: str) -> bool:  # pragma: no cover - lo define el gestor
@@ -238,6 +242,23 @@ class TrazoAutomaticoDeRecorridos:
 
     async def servicio_manejado(self, servicio: str) -> bool:
         return any(p.servicio == servicio and self._maneja_salida(p.salida) for p in (perfil_de(c) for c in ("SAL-ELE", "SAL-HID", "SAL-SAN", "SAL-GAS")) if p)
+
+    async def _trazar_y_confirmar(self, salida_id: UUID, plano_id: UUID, *, autor_id: UUID) -> dict[str, Any]:
+        """Lo que sigue a guardar una salida, dentro de su misma transacción: le traza el recorrido, rehace las tomas **una** vez y confirma. Si algo de eso falla, la salida se
+        confirma sincronizada y sin el recorrido, y el error sigue hacia quien llama."""
+        try:
+            async with self._uow.punto_de_retorno():
+                s = await self._instalaciones.uno(salida_id)
+                if s is None or not self._es_salida_de_artefacto(s["elemento_clave"]):
+                    raise ErrorDeOrigenDeInstalacion("Solo una salida de instalación trae recorrido autotrazado.")
+                resultado = await self._trazar_de_la_salida(s, autor_id=autor_id)
+                await self._resincronizar(plano_id)
+        except Exception:
+            await self._resincronizar(plano_id)
+            await self._uow.commit()
+            raise
+        await self._uow.commit()
+        return resultado
 
     # ── lo que se pide desde la API (cada uno confirma) ──
     async def autotrazar(self, salida_id: UUID, *, autor_id: UUID, horizontal_primero: bool | None = None, forzar: bool = False) -> dict[str, Any]:
