@@ -11,9 +11,11 @@ import {
   useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet,
   useListarPlantillasApiV1MuroPlantillasGet,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
-import type { ConceptoDelAlcance, CostoDePlantillaDeMuro, PlantillaDeMuro } from '@/api/generado/modelo';
+import type { Artefacto, ConceptoDelAlcance, CostoDePlantillaDeMuro, PlantillaDeMuro } from '@/api/generado/modelo';
 import { useSesion } from '@/app/sesion';
 import { fmtMXN, fmtNum } from '@/lib/formato';
+
+import { GeneralesDelPresupuesto } from '../artefactos/GeneralesDelPresupuesto';
 
 import { faltantesDelCosto } from '../elementos/ComposicionDelArtefacto';
 import { avisoDeAutorizacion, sePuedeTrazar, versionParaTrazar } from '../autorizacionDelArtefacto';
@@ -26,6 +28,9 @@ interface Props {
   readonly onAbrir?: (plantillaId: string) => void;
   /** La hoja de plano donde se traza: de ella sale el nivel que identifica el artefacto. */
   readonly planoId: string;
+  /** El artefacto general con el que se está trazando, y al elegir otro. */
+  readonly generalElegido?: string | null;
+  readonly onElegirGeneral?: (artefacto: Artefacto) => void;
 }
 
 /** El costo por m² de un artefacto, en la segunda línea de su renglón (el panel es angosto: no lleva columna). */
@@ -114,7 +119,16 @@ function AlcanceDelArtefacto({ plantillaId, planoId }: { readonly plantillaId: s
   );
 }
 
-export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }: Props) {
+export function ArtefactosDelPresupuesto({ generalElegido = null, onElegirGeneral, ...props }: Props) {
+  return (
+    <>
+      <ArtefactosDeMuro {...props} />
+      {onElegirGeneral && <GeneralesDelPresupuesto elegido={generalElegido} onElegir={onElegirGeneral} onAbrir={props.onAbrir} />}
+    </>
+  );
+}
+
+function ArtefactosDeMuro({ elegida, onElegir, onAbrir, planoId }: Omit<Props, 'generalElegido' | 'onElegirGeneral'>) {
   const consulta = useListarPlantillasApiV1MuroPlantillasGet();
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
   const { sesion } = useSesion();
