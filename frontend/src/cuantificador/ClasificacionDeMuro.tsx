@@ -378,7 +378,7 @@ export function ClasificacionDelMuro({
                 Este muro usa la versión {versionNueva.actual.version} de «{versionNueva.actual.nombre}»; la vigente es la versión{' '}
                 {versionNueva.vigente.version}. Conserva la que eligió hasta que la actualices.
               </p>
-              <div className="opciones__fila">
+              <div className="opciones__fila opciones__fila--apilada">
                 <button
                   type="button"
                   className="btn btn--sm btn--primary"
@@ -387,24 +387,24 @@ export function ClasificacionDelMuro({
                 >
                   Actualizar a la versión vigente
                 </button>
-                {planoId && (
-                  <ActualizarLaHoja
-                    planoId={planoId}
-                    plantillaId={plantillaId}
-                    ocupado={ocupado}
-                    onActualizada={(aviso) => {
-                      refrescar();
-                      onCambio(aviso);
-                    }}
-                    onError={onError}
-                  />
-                )}
                 {onEliminarTrazo && (
                   <button type="button" className="btn btn--ghost btn--sm" disabled={ocupado} onClick={onEliminarTrazo}>
                     Eliminar el trazo
                   </button>
                 )}
               </div>
+              {planoId && (
+                <ActualizarLaHoja
+                  planoId={planoId}
+                  plantillaId={plantillaId}
+                  ocupado={ocupado}
+                  onActualizada={(aviso) => {
+                    refrescar();
+                    onCambio(aviso);
+                  }}
+                  onError={onError}
+                />
+              )}
             </div>
           )}
           {haciaId && (

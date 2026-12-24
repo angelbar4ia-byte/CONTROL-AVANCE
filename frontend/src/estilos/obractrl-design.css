@@ -3416,7 +3416,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="piedra"] { --color: #b
 html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #7fb59b; }
 .corte-capas__forma { position: absolute; inset: 0 0 0 -8px; background: var(--color); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 12px 72%, 2px 45%, 16px 20%); }
 .corte-capas__rotulo { position: relative; z-index: 1; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #14181d; font-size: var(--fs-xs); font-weight: 600; }
-@container (max-width: 300px) { .corte-capas__nombre { display: none; } }
+@container (max-width: 250px) { .corte-capas__nombre { display: none; } }
 /* El catálogo de capas, en el cajón. */
 .capas-catalogo { display: grid; gap: 10px; align-content: start; }
 .capas-catalogo__lista, .capas-catalogo__busqueda ul { list-style: none; margin: 0; padding: 0; min-width: 0; }

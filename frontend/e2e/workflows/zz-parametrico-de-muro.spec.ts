@@ -1,7 +1,7 @@
 import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
- * El paramétrico de muro (F-22): el muro nace con el tipo y el acabado que se eligen en el panel de la línea, y el tipo se
+ * El paramétrico de muro (F-22): el muro nace con el tipo que se elige en el panel de la línea, y el tipo se
  * cambia después en el detalle del trazo (confinado ↔ con cadena ↔ tabique). Solo clasifica: lo que mide es lo mismo.
  */
 
@@ -32,13 +32,13 @@ test.describe('Cuantificador · paramétrico de muro', () => {
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
     const c = (await cajaEstable(page, lienzo));
 
-    // Con grosor (un muro) aparece «Tipo de muro»; se elige con cadena y se quita la pintura de la fachada.
+    // Con grosor (un muro) aparece «Tipo de muro»; se elige con cadena. Los acabados ya no se marcan aquí: salen de las capas del artefacto.
     await barra.getByRole('button', { name: 'Línea', exact: true }).click();
     await page.getByRole('button', { name: '0.15 m' }).click();
     const tipo = page.getByRole('group', { name: 'Tipo de muro' });
     await expect(tipo).toBeVisible();
     await tipo.getByRole('button', { name: 'Con cadena' }).click();
-    await page.getByRole('checkbox', { name: 'Pintura, fachada' }).uncheck();
+    await expect(page.getByRole('checkbox', { name: 'Pintura, fachada' })).toHaveCount(0);
 
     await page.mouse.click(c.x + c.width * 0.55, c.y + c.height * 0.6);
     await page.mouse.click(c.x + c.width * 0.9, c.y + c.height * 0.6);
@@ -46,10 +46,6 @@ test.describe('Cuantificador · paramétrico de muro', () => {
 
     // Nació clasificado.
     await expect.poll(async () => (await trazos())[0]!.properties.muro_tipo).toBe('con_cadena');
-    const acabado = (await trazos())[0]!.properties.muro_acabado as Record<string, Record<string, boolean>>;
-    expect(acabado.fachada).toEqual({ gris: true, blanca: true, pintura: false });
-    expect(acabado.interior).toEqual({ gris: true, blanca: true, pintura: true });
-
     // En el detalle se cambia a tabique.
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await pulsarMarca(page, page.locator('.visor__trazo').first());
@@ -57,6 +53,7 @@ test.describe('Cuantificador · paramétrico de muro', () => {
     await expect(detalle.getByRole('button', { name: 'Con cadena' })).toHaveAttribute('aria-pressed', 'true');
     await detalle.getByRole('button', { name: 'Tabique' }).click();
     await expect.poll(async () => (await trazos())[0]!.properties.muro_tipo).toBe('tabique');
+    await expect(page.getByRole('group', { name: 'Acabados del muro' })).toHaveCount(0);
 
     // --- Revestimiento: un concepto del catálogo con su largo y su altura (D-645, tanda 2) ------------------------------
     const muroId = (await llamarApi<{ features: { id: string }[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`)).features[0]!.id;
