@@ -243,29 +243,39 @@ class RepositorioParametricoSQL:
     @recordada
     async def lugares(self, obra_id: UUID, cosa_id: UUID | None = None) -> dict[str, Any]:
         """Lo de `lugares_de_zona` y, de cada elemento colocado y cada espacio, su planta y las losas que lo cubren: lo que se lee una vez por obra para saber
-        en qué partida cuenta cada cosa trazada. Con ``cosa_id``, de los trazos y espacios solo los de esa cosa."""
+        en qué partida cuenta cada cosa trazada. Con ``cosa_id``, de los trazos y espacios solo los de esa cosa.
+
+        Cada geometría se calcula una sola vez, en bloques ``materialized``: sin eso, con estadísticas viejas el plan de Postgres la repite por cada pareja
+        de cosa y losa y la consulta pasa de centésimas a segundos."""
         trazos = (
             await self._sesion.execute(
                 text(
                     """
-                    select t.id, coalesce((select d.id from nivel_de_obra d where d.obra_id = p.obra_id and d.nivel_id = t.muro_nivel_id order by d.id limit 1),
-                                          p.nivel_de_obra_id) as planta_id,
-                           coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id, t.actividad_guia_id as guia, t.nivel_piso_techo_id as elegido,
-                           coalesce((
-                             select jsonb_agg(jsonb_build_object('zona_id', c.zona_id, 'peso', c.peso))
-                               from (
-                                 select tl.losa_zona_id as zona_id,
-                                        sum(case ST_Dimension(g.geom) when 0 then 1 when 1 then ST_Length(ST_Intersection(g.geom, l.geom))
-                                                 else ST_Area(ST_Intersection(g.geom, l.geom)) end) as peso
-                                   from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
-                                  cross join lateral (select ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom) l
-                                  where t.grosor_m is null and tl.plano_id = t.plano_id and tl.hueco_de is null and ST_Intersects(l.geom, g.geom)
-                                  group by tl.losa_zona_id
-                               ) c
-                           ), '[]'::jsonb) as cubiertos
-                      from trazo t
-                      join plano p on p.id = t.plano_id
-                     cross join lateral (select ST_MakeValid(app.geometria_efectiva(t.id, t.geometria)) as geom) g
+                    with hojas as materialized (select p.id, p.obra_id, p.nivel_de_obra_id from plano p where p.obra_id = :o),
+                    losas as materialized (
+                      select tl.plano_id, tl.losa_zona_id as zona_id, ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom
+                        from hojas p join trazo tl on tl.plano_id = p.id join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                       where tl.hueco_de is null
+                    ), cosas as materialized (
+                      select t.id, t.plano_id, p.obra_id, p.nivel_de_obra_id, t.muro_nivel_id, t.muro_etapa_id, t.actividad_guia_id, t.nivel_piso_techo_id,
+                             case when t.grosor_m is null then ST_MakeValid(app.geometria_efectiva(t.id, t.geometria)) end as geom
+                        from hojas p join trazo t on t.plano_id = p.id
+                       where t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null)
+                         and (cast(:c as uuid) is null or t.id = cast(:c as uuid) or t.id in (select v.trazo_id from vano v where v.id = cast(:c as uuid))
+                              or t.id in (select d.losa_trazo_id from domo d where d.id = cast(:c as uuid)))
+                    ), cubiertos as materialized (
+                      select k.id, jsonb_agg(jsonb_build_object('zona_id', k.zona_id, 'peso', k.peso)) as zonas
+                        from (
+                          select c.id, l.zona_id,
+                                 sum(case ST_Dimension(c.geom) when 0 then 1 when 1 then ST_Length(ST_Intersection(c.geom, l.geom)) else ST_Area(ST_Intersection(c.geom, l.geom)) end) as peso
+                            from cosas c join losas l on l.plano_id = c.plano_id and ST_Intersects(l.geom, c.geom)
+                           group by c.id, l.zona_id
+                        ) k group by k.id
+                    )
+                    select t.id, coalesce((select d.id from nivel_de_obra d where d.obra_id = t.obra_id and d.nivel_id = t.muro_nivel_id order by d.id limit 1), t.nivel_de_obra_id) as planta_id,
+                           coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id, t.actividad_guia_id as guia, t.nivel_piso_techo_id as elegido, coalesce(k.zonas, '[]'::jsonb) as cubiertos
+                      from cosas t
+                      left join cubiertos k on k.id = t.id
                       left join lateral (
                         select coalesce(a.etapa_id, pn.etapa_id) as etapa_id
                           from enlace_cuantificacion e
@@ -274,9 +284,6 @@ class RepositorioParametricoSQL:
                          where e.trazo_id = t.id and e.vigente and coalesce(a.etapa_id, pn.etapa_id) is not null
                          order by e.created_at, e.id limit 1
                       ) x on true
-                     where p.obra_id = :o and t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null)
-                       and (cast(:c as uuid) is null or t.id = cast(:c as uuid) or t.id in (select v.trazo_id from vano v where v.id = cast(:c as uuid))
-                            or t.id in (select d.losa_trazo_id from domo d where d.id = cast(:c as uuid)))
                     """
                 ),
                 {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
@@ -286,16 +293,21 @@ class RepositorioParametricoSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select e.id, coalesce(p.nivel_de_obra_id, (select d.id from nivel_de_obra d where d.obra_id = e.obra_id and d.nivel_id = e.nivel_id order by d.id limit 1)) as planta_id,
-                           (select tl.losa_zona_id
-                              from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
-                             cross join lateral (select ST_Area(ST_Intersection(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)),
-                                                                                ST_MakeValid(coalesce(e.geometria_pano, e.geometria_ejes)))) as area) a
-                             where tl.plano_id = e.plano_id and tl.hueco_de is null and a.area > 0
-                             group by tl.losa_zona_id order by sum(a.area) desc, tl.losa_zona_id limit 1) as zona_id
-                      from espacio e
-                      left join plano p on p.id = e.plano_id
-                     where e.obra_id = :o and (cast(:c as uuid) is null or e.id = cast(:c as uuid))
+                    with losas as materialized (
+                      select tl.plano_id, tl.losa_zona_id as zona_id, ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom
+                        from plano p join trazo tl on tl.plano_id = p.id join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                       where p.obra_id = :o and tl.hueco_de is null
+                    ), cuartos as materialized (
+                      select e.id, e.plano_id, coalesce(p.nivel_de_obra_id, (select d.id from nivel_de_obra d where d.obra_id = e.obra_id and d.nivel_id = e.nivel_id order by d.id limit 1)) as planta_id,
+                             ST_MakeValid(coalesce(e.geometria_pano, e.geometria_ejes)) as geom
+                        from espacio e left join plano p on p.id = e.plano_id
+                       where e.obra_id = :o and (cast(:c as uuid) is null or e.id = cast(:c as uuid))
+                    ), cubiertos as materialized (
+                      select distinct on (k.id) k.id, k.zona_id
+                        from (select c.id, l.zona_id, sum(ST_Area(ST_Intersection(l.geom, c.geom))) as area from cuartos c join losas l on l.plano_id = c.plano_id group by c.id, l.zona_id) k
+                       where k.area > 0 order by k.id, k.area desc, k.zona_id
+                    )
+                    select c.id, c.planta_id, k.zona_id from cuartos c left join cubiertos k on k.id = c.id
                     """
                 ),
                 {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
