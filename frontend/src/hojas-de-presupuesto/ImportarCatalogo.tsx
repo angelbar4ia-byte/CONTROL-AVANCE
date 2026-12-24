@@ -163,7 +163,10 @@ export default function ImportarCatalogo() {
                 className="select"
                 disabled={revision.isPending}
                 value={revision.variables?.hoja ?? leido?.hoja ?? ''}
-                onChange={(e) => revision.variables && revision.mutate({ archivo: revision.variables.archivo, hoja: e.target.value })}
+                onChange={(e) => {
+                  const archivo = leido?.archivo ?? revision.variables?.archivo;
+                  if (archivo) revision.mutate({ archivo, hoja: e.target.value });
+                }}
               >
                 {hojas.map((h) => (
                   <option key={h}>{h}</option>
