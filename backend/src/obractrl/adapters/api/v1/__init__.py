@@ -59,6 +59,9 @@ from obractrl.adapters.api.v1.control_cambio import (
 from obractrl.adapters.api.v1.correcciones_de_catalogo import (
     router as router_correcciones_de_catalogo,
 )
+from obractrl.adapters.api.v1.cotizaciones_de_hoja import (
+    router as router_cotizaciones_de_hoja,
+)
 from obractrl.adapters.api.v1.cuantificacion import router as router_cuantificacion
 from obractrl.adapters.api.v1.desviaciones import router as router_desviaciones
 from obractrl.adapters.api.v1.diseno_de_prototipo import (
@@ -180,6 +183,7 @@ api_v1.include_router(router_proyectos)
 api_v1.include_router(router_catalogos)
 api_v1.include_router(router_catalogo_global)
 api_v1.include_router(router_hojas_de_presupuesto)
+api_v1.include_router(router_cotizaciones_de_hoja)
 api_v1.include_router(router_rastro_de_artefactos)
 api_v1.include_router(router_ensambles)
 api_v1.include_router(router_obras)

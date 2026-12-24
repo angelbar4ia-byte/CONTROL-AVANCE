@@ -30,6 +30,7 @@ import { BuscarConcepto } from '@/catalogo-global/BuscarConcepto';
 import { descargarCsv } from '@/lib/csv';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtMXN } from '@/lib/formato';
+import { Cotizaciones } from './Cotizaciones';
 import { EditarRenglon } from './EditarRenglon';
 import { Explosion } from './Explosion';
 import { DesgloseDeVenta, EditorDeSobrecosto } from './PrecioDeVenta';
@@ -37,11 +38,12 @@ import { destinosDe, fmtCantidad, fmtPct, hojaACsv, leerCantidad, puedeArmar } f
 
 type Accion = () => Promise<unknown>;
 
-type Vista = 'costo' | 'venta' | 'insumos';
+type Vista = 'costo' | 'venta' | 'insumos' | 'cotizaciones';
 const VISTAS: readonly (readonly [Vista, string])[] = [
   ['costo', 'Costo directo'],
   ['venta', 'Precio de venta'],
   ['insumos', 'Explosión de insumos'],
+  ['cotizaciones', 'Cotizaciones'],
 ];
 
 export default function Hoja() {
@@ -198,6 +200,7 @@ export default function Hoja() {
       </div>
 
       {vista === 'insumos' && <Explosion hoja={hoja} />}
+      {vista === 'cotizaciones' && <Cotizaciones hoja={hoja} rol={sesion.rol} />}
       {vista === 'venta' && (
         <section className="card mb-8" aria-label="Sobrecosto">
           <div className="card__body col gap-8" style={{ maxWidth: 640 }}>
@@ -213,7 +216,7 @@ export default function Hoja() {
         </section>
       )}
 
-      {vista !== 'insumos' && (
+      {(vista === 'costo' || vista === 'venta') && (
         <>
           {edita && vista === 'costo' && (
             <Agregar

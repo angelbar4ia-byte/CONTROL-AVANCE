@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import type { ExplosionDeHojaRespuesta, HojaRespuesta, RenglonDeHojaRespuesta } from '@/api/generado/modelo';
 import {
   destinosDe,
+  estadoDeCotizacion,
   explosionACsv,
   fmtCantidad,
   fmtPct,
   hojaACsv,
+  impideCotizar,
   leerCantidad,
+  leerCotizacion,
   leerSobrecosto,
   porCategoria,
   puedeArmar,
@@ -76,6 +79,23 @@ describe('la hoja de presupuesto', () => {
     const csv = explosionACsv(e as unknown as ExplosionDeHojaRespuesta);
     expect(csv).toContain('Sin costo');
     expect(csv).toContain('Sin desglosar: Precio sin matriz');
+  });
+
+  it('dice qué impide cotizar; lo que va en cero no estorba', () => {
+    const c = (cantidad: string, precio: string | null) => renglon('C', { tipo: 'concepto', cantidad, precio_unitario: precio });
+    const h = (...renglones: RenglonDeHojaRespuesta[]) => ({ renglones, archivada_en: null }) as unknown as HojaRespuesta;
+    expect(impideCotizar(h(c('1', '5'), c('0', null)), false)).toBeNull();
+    expect(impideCotizar(h(c('1', '5'), c('2', null)), false)).toMatch(/Falta el precio de un concepto/);
+    expect(impideCotizar(h(c('0', '5')), false)).toMatch(/Ningún concepto/);
+    expect(impideCotizar(h(c('1', '5')), true)).toMatch(/Duplica/);
+  });
+
+  it('un IVA vacío es «más IVA» y una vigencia vacía es sin vigencia', () => {
+    const f = { cliente: ' Ana ', vigencia: '', iva: '', condiciones: ' ' };
+    expect(leerCotizacion(f)).toEqual({ cliente: 'Ana', vigencia_dias: null, iva_pct: null, condiciones: null });
+    expect(leerCotizacion({ ...f, vigencia: '15', iva: '0' })).toMatchObject({ vigencia_dias: 15, iva_pct: '0' });
+    for (const mala of [{ cliente: '' }, { vigencia: '0' }, { vigencia: '400' }, { iva: '101' }, { iva: '-1' }]) expect(typeof leerCotizacion({ ...f, ...mala })).toBe('string');
+    expect(estadoDeCotizacion({ estado: 'enviada', vencida: true }).texto).toBe('Vencida');
   });
 
   it('Super intendente consulta y no arma', () => {

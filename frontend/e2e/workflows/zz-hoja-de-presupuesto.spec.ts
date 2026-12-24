@@ -8,6 +8,7 @@ import { entrarComo, expect, test } from '../infraestructura';
  *  3. Control de obra lo prepara desde los precios pedidos y rechaza el otro con su motivo.
  *  4. La hoja avisa que ya hay precio; Proyectos lo toma y el total lo incluye.
  *  5. El precio de venta: por factor (costo ÷ 0.7) y desglosado; y la explosión, que dice lo que no tiene matriz.
+ *  6. La cotización: se emite, se descarga, el cliente la acepta y Control de obra crea la obra.
  */
 
 test('Presupuesto a un cliente: de lo cuantificado al precio pedido y tomado', async ({ browser }) => {
@@ -111,4 +112,34 @@ test('Presupuesto a un cliente: de lo cuantificado al precio pedido y tomado', a
   await expect(venta).toHaveText('$1,452.00');
   await proyectos.getByRole('tab', { name: 'Explosión de insumos' }).click();
   await expect(proyectos.getByRole('table', { name: 'Conceptos sin desglosar' }).getByRole('row', { name: /E2E-HSP/ })).toContainText('Precio sin matriz');
+
+  // --- 6. Cotización y obra ---------------------------------------------------------------------------
+  await proyectos.getByRole('tab', { name: 'Cotizaciones' }).click();
+  await proyectos.getByRole('button', { name: 'Emitir cotización' }).click();
+  const emitir = proyectos.getByRole('dialog', { name: 'Emitir cotización' });
+  await expect(emitir.getByLabel('Cliente', { exact: true })).toHaveValue('Familia Robles');
+  await expect(emitir.getByText(/en cantidad 0 no salen?/)).toBeVisible();
+  await emitir.getByLabel('Condiciones para el cliente').fill('Anticipo del 30 %');
+  await emitir.getByRole('button', { name: 'Emitir', exact: true }).click();
+  const cotizacion = proyectos.getByRole('row', { name: /^COT-/ });
+  // $1,452.00 más 16 % de IVA.
+  await expect(cotizacion).toContainText('$1,684.32');
+  const descarga = proyectos.waitForEvent('download');
+  await cotizacion.getByRole('button', { name: /^Excel de/ }).click();
+  expect((await descarga).suggestedFilename()).toMatch(/^COT-\d{4}\.xlsx$/);
+  await cotizacion.getByRole('button', { name: 'La aceptó' }).click();
+  await proyectos.getByRole('dialog', { name: 'El cliente la aceptó' }).getByRole('button', { name: 'Registrar' }).click();
+  await expect(cotizacion).toContainText('Aceptada');
+  await expect(proyectos.getByRole('button', { name: 'Emitir cotización' })).toBeDisabled();
+  await expect(cotizacion.getByRole('button', { name: 'Crear la obra' })).toHaveCount(0);
+
+  await control.goto(new URL(proyectos.url()).pathname);
+  await control.getByRole('tab', { name: 'Cotizaciones' }).click();
+  await control.getByRole('button', { name: 'Crear la obra' }).click();
+  const obra = control.getByRole('dialog', { name: 'Crear la obra' });
+  await obra.getByLabel('Cluster').selectOption({ index: 1 });
+  await obra.getByLabel('Clave de la obra').fill('ROBLES 01');
+  await obra.getByRole('button', { name: 'Crear la obra' }).click();
+  await expect(control.getByText('Obra ROBLES 01 creada con 2 actividades.')).toBeVisible();
+  await expect(control.getByRole('row', { name: /^COT-/ })).toContainText('Obra ROBLES 01');
 });

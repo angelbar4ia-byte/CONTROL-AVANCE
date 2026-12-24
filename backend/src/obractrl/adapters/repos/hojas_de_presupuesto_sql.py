@@ -85,7 +85,16 @@ class RepositorioHojasSQL:
     """
 
     async def listar(self) -> list[dict[str, Any]]:
-        return await self._filas(f"{self._HOJA} order by h.archivada_en is not null, h.updated_at desc")
+        return await self._filas(
+            f"""
+            select h.*, q.folio as cotizacion_folio, q.estado as cotizacion_estado, q.vence_en as cotizacion_vence_en
+              from ({self._HOJA}) h
+              left join lateral (
+                  select x.folio, x.estado, x.vence_en from cotizacion_de_hoja x
+                   where x.hoja_id = h.id order by x.creada_en desc, x.folio desc limit 1) q on true
+             order by h.archivada_en is not null, h.updated_at desc
+            """
+        )
 
     async def obtener(self, hoja_id: UUID, *, bloquear: bool = False) -> dict[str, Any] | None:
         return await self._una(f"{self._HOJA} where h.id = :id {'for update of h' if bloquear else ''}", id=hoja_id)

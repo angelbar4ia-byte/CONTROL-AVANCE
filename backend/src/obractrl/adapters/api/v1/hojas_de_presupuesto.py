@@ -31,6 +31,7 @@ from obractrl.application.casos_uso.hojas_de_presupuesto import (
     PrecioYaDisponible,
     SolicitarPrecio,
 )
+from obractrl.domain.presupuesto.cotizacion_de_hoja import EstadoDeCotizacion
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja, TipoRenglon
 from obractrl.domain.presupuesto.sobrecosto import (
     CONCEPTOS,
@@ -77,6 +78,12 @@ class OrigenDeHojaRespuesta(BaseModel):
     partidas: int
 
 
+class UltimaCotizacionRespuesta(BaseModel):
+    folio: str
+    estado: EstadoDeCotizacion
+    vencida: bool
+
+
 class ResumenDeHojaRespuesta(BaseModel):
     id: UUID
     folio: str
@@ -93,6 +100,7 @@ class ResumenDeHojaRespuesta(BaseModel):
     por_actualizar: int = Field(description="Renglones cuyo precio ya es otro en el catálogo.")
     al_actualizar: Decimal = Field(description="El total con los precios de hoy del catálogo.")
     total_venta: Decimal = Field(description="A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio.")
+    ultima_cotizacion: UltimaCotizacionRespuesta | None = Field(default=None, description="Solo en la lista. Nulo: no se ha cotizado.")
 
 
 class RenglonDeHojaRespuesta(BaseModel):
