@@ -400,14 +400,15 @@ class RepositorioArtefactosGeneralesSQL:
         """El espacio dibujado de la hoja donde cae cada trazo (su punto o su centro), solo si es uno."""
         filas = await self._filas(
             """
-            with cuartos as materialized (
+            with centros as materialized (
+              select id, plano_id, ST_Centroid(geometria) as g from trazo where id = any(cast(:t as uuid[]))
+            ), cuartos as materialized (
               select e.id, e.plano_id, ST_MakeValid(coalesce(e.geometria_pano, e.geometria_ejes)) as g
                 from espacio e
-               where e.plano_id in (select plano_id from trazo where id = any(cast(:t as uuid[])))
+               where e.plano_id in (select plano_id from centros)
             )
             select t.id, min(c.id::text) as espacio_id
-              from trazo t join cuartos c on c.plano_id = t.plano_id and ST_Contains(c.g, ST_Centroid(t.geometria))
-             where t.id = any(cast(:t as uuid[]))
+              from centros t join cuartos c on c.plano_id = t.plano_id and ST_Contains(c.g, t.g)
              group by t.id having count(*) = 1
             """,
             t=_ids(trazo_ids),
