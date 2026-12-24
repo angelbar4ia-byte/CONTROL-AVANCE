@@ -5,6 +5,7 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
+import type { InstanciaPeticionArtefactoId } from "./instanciaPeticionArtefactoId";
 import type { InstanciaPeticionTipo } from "./instanciaPeticionTipo";
 import type { InstanciaPeticionEspacioId } from "./instanciaPeticionEspacioId";
 import type { InstanciaPeticionOpciones } from "./instanciaPeticionOpciones";
@@ -12,6 +13,8 @@ import type { InstanciaPeticionOpciones } from "./instanciaPeticionOpciones";
 export interface InstanciaPeticion {
   /** @maxLength 20000 */
   geometria_wkt: string;
+  /** Para poner artefactos distintos de una vez; sin él, el de la petición. */
+  artefacto_id?: InstanciaPeticionArtefactoId;
   tipo?: InstanciaPeticionTipo;
   espacio_id?: InstanciaPeticionEspacioId;
   opciones?: InstanciaPeticionOpciones;

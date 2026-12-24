@@ -6,7 +6,7 @@ el caso de uso.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
@@ -15,8 +15,10 @@ from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
+    CargarMueblesDep,
     ColocarArtefactosDep,
     GestionarArtefactosDep,
+    GestionarJuegosDep,
 )
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.adapters.api.v1.catalogos import (
@@ -225,6 +227,7 @@ class OpcionDeElemento(BaseModel):
 
 class InstanciaPeticion(BaseModel):
     geometria_wkt: str = Field(max_length=20000)
+    artefacto_id: UUID | None = Field(default=None, description="Para poner artefactos distintos de una vez; sin él, el de la petición.")
     tipo: str | None = Field(default=None, max_length=40)
     espacio_id: UUID | None = None
     opciones: dict[str, OpcionDeElemento] | None = None
@@ -254,6 +257,7 @@ class CambioDeColocadoPeticion(BaseModel):
     tipo: str | None = Field(default=None, max_length=40)
     espacio_id: UUID | None = None
     opciones: dict[str, OpcionDeElemento] | None = Field(default=None, description="Se reemplazan completas.")
+    giro_grados: Decimal | None = Field(default=None, ge=0, lt=360, description="Hacia dónde mira el símbolo en el plano.")
 
 
 class ArtefactoColocado(BaseModel):
@@ -271,6 +275,9 @@ class ArtefactoColocado(BaseModel):
     tipo: str | None
     espacio_id: UUID | None
     opciones: dict[str, OpcionDeElemento]
+    giro_grados: float = 0
+    recorridos: list[UUID] = Field(default_factory=list, description="Los recorridos que salieron con él.")
+    aviso_de_recorrido: str | None = Field(default=None, description="Por qué no trajo recorrido; solo en la respuesta de quien lo cambió.")
     version_para_actualizar: int | None
     ya_contados: dict[str, str] = Field(default_factory=dict, description="Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta.")
 
@@ -282,6 +289,140 @@ class ActualizacionDeColocados(BaseModel):
 
 def _opciones(opciones: dict[str, OpcionDeElemento] | None) -> dict[str, Any] | None:
     return None if opciones is None else {uid: o.model_dump(mode="json", exclude_none=True) for uid, o in opciones.items()}
+
+
+# -- Los muebles de instalación y los juegos ------------------------------------------------------------------------------------------------------
+
+
+class MuebleCargado(BaseModel):
+    id: UUID
+    nombre: str
+    grupo: str
+
+
+class MuebleOmitido(BaseModel):
+    mueble: str
+    elemento: str | None = Field(description="Vacío: no se dio de alta el mueble entero (o el juego).")
+    motivo: str
+
+
+class CargaDeMuebles(BaseModel):
+    creados: list[MuebleCargado]
+    existentes: int
+    omitidos: list[MuebleOmitido]
+    juegos_creados: int
+
+
+class RevisionesPeticion(BaseModel):
+    ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class RevisionParaValidar(RevisionDeArtefacto):
+    nombre: str
+    clave: str | None
+    clave_propuesta: str | None
+
+
+class ValidacionDeUno(BaseModel):
+    id: UUID
+    clave: str | None = Field(default=None, max_length=40, description="La definitiva; sin ella, la que ya tenga.")
+
+
+class ValidacionesPeticion(BaseModel):
+    artefactos: list[ValidacionDeUno] = Field(min_length=1, max_length=200)
+    aceptar_avisos: bool = False
+
+
+class PiezaDeJuego(BaseModel):
+    raiz_id: UUID
+    artefacto_id: UUID | None = Field(description="La versión que se pondría; vacío: falta validarlo.")
+    nombre: str
+    simbolo: str | None
+    tipo: str | None
+    dx_m: float
+    dy_m: float
+
+
+class Juego(BaseModel):
+    id: UUID
+    nombre: str
+    orden: int
+    piezas: list[PiezaDeJuego]
+    faltan: list[str]
+    listo: bool
+
+
+class JuegoPeticion(BaseModel):
+    nombre: str = Field(min_length=1, max_length=60)
+    colocado_ids: list[UUID] = Field(min_length=1, max_length=60)
+
+
+class ColocarJuegoPeticion(BaseModel):
+    juego_id: UUID
+    version_plano: int = Field(ge=1)
+    fuente: FuenteTrazo = FuenteTrazo.PDF
+    geometria_wkt: str = Field(max_length=200, description="El punto donde se dio clic.")
+
+
+class JuegoColocado(BaseModel):
+    colocados: list[ArtefactoColocado]
+    aviso: str | None
+
+
+@router.post(
+    "/artefactos/muebles", response_model=CargaDeMuebles, status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))], summary="Dar de alta los muebles de instalación que falten",
+)
+async def cargar_muebles(ctx: ContextoActual, caso_uso: CargarMueblesDep) -> Any:
+    return await caso_uso.ejecutar(autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+@router.post("/artefactos/revisiones", response_model=list[RevisionParaValidar], responses=_NO_ENCONTRADO, summary="Qué revisar antes de validar varios")
+async def revisar_varios(peticion: RevisionesPeticion, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.revisar_varios(peticion.ids)
+
+
+@router.post(
+    "/artefactos/validaciones", response_model=list[RevisionDeArtefacto], responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_VALIDAN))], summary="Validar varios y fijar su clave: todos o ninguno",
+)
+async def validar_varios(peticion: ValidacionesPeticion, ctx: ContextoActual, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.validar_varios(
+        [a.model_dump() for a in peticion.artefactos], usuario_id=ctx.usuario_id, rol=ctx.rol, aceptar_avisos=peticion.aceptar_avisos
+    )
+
+
+@router.get("/juegos", response_model=list[Juego], summary="Los juegos de muebles")
+async def listar_juegos(caso_uso: GestionarJuegosDep) -> Any:
+    return await caso_uso.listar()
+
+
+@router.post(
+    "/juegos", response_model=Juego, status_code=status.HTTP_201_CREATED, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))], summary="Guardar como juego lo seleccionado en el plano",
+)
+async def guardar_juego(peticion: JuegoPeticion, ctx: ContextoActual, caso_uso: GestionarJuegosDep) -> Any:
+    return await caso_uso.guardar(nombre=peticion.nombre, colocado_ids=peticion.colocado_ids, autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+@router.delete(
+    "/juegos/{juego_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_CABE, dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    summary="Borrar un juego",
+)
+async def borrar_juego(juego_id: UUID, ctx: ContextoActual, caso_uso: GestionarJuegosDep) -> Response:
+    await caso_uso.eliminar(juego_id, rol=ctx.rol)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/planos/{plano_id}/juegos", response_model=JuegoColocado, status_code=status.HTTP_201_CREATED, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Poner un juego de un clic: todo o nada",
+)
+async def colocar_juego(plano_id: UUID, peticion: ColocarJuegoPeticion, ctx: ContextoActual, caso_uso: GestionarJuegosDep) -> Any:
+    return await caso_uso.colocar(
+        plano_id, peticion.juego_id, version_plano=peticion.version_plano, fuente=peticion.fuente.value, punto_wkt=peticion.geometria_wkt,
+        autor_id=ctx.usuario_id,
+    )
 
 
 # -- Rutas -----------------------------------------------------------------------------------------------------------------------------------------
@@ -400,7 +541,7 @@ async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion
 async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
     return await caso_uso.poner_en_trazo(
         trazo_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
-        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC), restaurar=peticion.restaurar,
+        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, restaurar=peticion.restaurar,
     )
 
 
@@ -437,16 +578,18 @@ async def quitar_artefacto_del_vano(vano_id: UUID, caso_uso: ColocarArtefactosDe
     "/artefactos-colocados/{colocado_id}", response_model=ArtefactoColocado, responses=_NO_CABE,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Tipo, espacio y elementos de uno",
 )
-async def cambiar_artefacto_colocado(colocado_id: UUID, peticion: CambioDeColocadoPeticion, caso_uso: ColocarArtefactosDep) -> Any:
+async def cambiar_artefacto_colocado(
+    colocado_id: UUID, peticion: CambioDeColocadoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep
+) -> Any:
     cambios = peticion.model_dump(exclude_unset=True, exclude={"opciones"})
     if peticion.opciones is not None:
         cambios["opciones"] = _opciones(peticion.opciones)
-    return await caso_uso.cambiar(colocado_id, cambios)
+    return await caso_uso.cambiar(colocado_id, cambios, autor_id=ctx.usuario_id)
 
 
 @router.post(
     "/obras/{obra_id}/artefactos/{raiz_id}/actualizar", response_model=ActualizacionDeColocados, responses=_NO_CABE,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Pasar lo puesto a la versión autorizada",
 )
-async def actualizar_artefactos_colocados(obra_id: UUID, raiz_id: UUID, caso_uso: ColocarArtefactosDep) -> Any:
-    return await caso_uso.actualizar_version(obra_id, raiz_id)
+async def actualizar_artefactos_colocados(obra_id: UUID, raiz_id: UUID, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.actualizar_version(obra_id, raiz_id, autor_id=ctx.usuario_id)

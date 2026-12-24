@@ -26461,6 +26461,292 @@
         }
       }
     },
+    "/api/v1/artefactos/muebles": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Dar de alta los muebles de instalación que falten",
+        "operationId": "cargar_muebles_api_v1_artefactos_muebles_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CargaDeMuebles"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artefactos/revisiones": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Qué revisar antes de validar varios",
+        "operationId": "revisar_varios_api_v1_artefactos_revisiones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevisionesPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionParaValidar"
+                  },
+                  "type": "array",
+                  "title": "Response Revisar Varios Api V1 Artefactos Revisiones Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artefactos/validaciones": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Validar varios y fijar su clave: todos o ninguno",
+        "operationId": "validar_varios_api_v1_artefactos_validaciones_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidacionesPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RevisionDeArtefacto"
+                  },
+                  "type": "array",
+                  "title": "Response Validar Varios Api V1 Artefactos Validaciones Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/juegos": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Los juegos de muebles",
+        "operationId": "listar_juegos_api_v1_juegos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Juego"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Juegos Api V1 Juegos Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Guardar como juego lo seleccionado en el plano",
+        "operationId": "guardar_juego_api_v1_juegos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JuegoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Juego"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/juegos/{juego_id}": {
+      "delete": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Borrar un juego",
+        "operationId": "borrar_juego_api_v1_juegos__juego_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "juego_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Juego Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/juegos": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Poner un juego de un clic: todo o nada",
+        "operationId": "colocar_juego_api_v1_planos__plano_id__juegos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColocarJuegoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JuegoColocado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
     "/api/v1/artefactos": {
       "get": {
         "tags": [
@@ -44526,6 +44812,32 @@
             "type": "object",
             "title": "Opciones"
           },
+          "giro_grados": {
+            "type": "number",
+            "title": "Giro Grados",
+            "default": 0
+          },
+          "recorridos": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Recorridos",
+            "description": "Los recorridos que salieron con él."
+          },
+          "aviso_de_recorrido": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso De Recorrido",
+            "description": "Por qué no trajo recorrido; solo en la respuesta de quien lo cambió."
+          },
           "version_para_actualizar": {
             "anyOf": [
               {
@@ -50096,6 +50408,24 @@
             ],
             "title": "Opciones",
             "description": "Se reemplazan completas."
+          },
+          "giro_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Giro Grados",
+            "description": "Hacia dónde mira el símbolo en el plano."
           }
         },
         "type": "object",
@@ -52467,6 +52797,40 @@
         ],
         "title": "CaraDelForro"
       },
+      "CargaDeMuebles": {
+        "properties": {
+          "creados": {
+            "items": {
+              "$ref": "#/components/schemas/MuebleCargado"
+            },
+            "type": "array",
+            "title": "Creados"
+          },
+          "existentes": {
+            "type": "integer",
+            "title": "Existentes"
+          },
+          "omitidos": {
+            "items": {
+              "$ref": "#/components/schemas/MuebleOmitido"
+            },
+            "type": "array",
+            "title": "Omitidos"
+          },
+          "juegos_creados": {
+            "type": "integer",
+            "title": "Juegos Creados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creados",
+          "existentes",
+          "omitidos",
+          "juegos_creados"
+        ],
+        "title": "CargaDeMuebles"
+      },
       "CargaDeParteRespuesta": {
         "properties": {
           "clave": {
@@ -54825,6 +55189,37 @@
           "instancias"
         ],
         "title": "ColocarArtefactosPeticion"
+      },
+      "ColocarJuegoPeticion": {
+        "properties": {
+          "juego_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Juego Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version Plano"
+          },
+          "fuente": {
+            "$ref": "#/components/schemas/FuenteTrazo",
+            "default": "pdf"
+          },
+          "geometria_wkt": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Geometria Wkt",
+            "description": "El punto donde se dio clic."
+          }
+        },
+        "type": "object",
+        "required": [
+          "juego_id",
+          "version_plano",
+          "geometria_wkt"
+        ],
+        "title": "ColocarJuegoPeticion"
       },
       "ComparacionDeCotizacionesRespuesta": {
         "properties": {
@@ -81495,6 +81890,19 @@
             "maxLength": 20000,
             "title": "Geometria Wkt"
           },
+          "artefacto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto Id",
+            "description": "Para poner artefactos distintos de una vez; sin él, el de la petición."
+          },
           "tipo": {
             "anyOf": [
               {
@@ -83337,6 +83745,105 @@
           "orden"
         ],
         "title": "ItemProgramaBaseRespuesta"
+      },
+      "Juego": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "orden": {
+            "type": "integer",
+            "title": "Orden"
+          },
+          "piezas": {
+            "items": {
+              "$ref": "#/components/schemas/PiezaDeJuego"
+            },
+            "type": "array",
+            "title": "Piezas"
+          },
+          "faltan": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Faltan"
+          },
+          "listo": {
+            "type": "boolean",
+            "title": "Listo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "orden",
+          "piezas",
+          "faltan",
+          "listo"
+        ],
+        "title": "Juego"
+      },
+      "JuegoColocado": {
+        "properties": {
+          "colocados": {
+            "items": {
+              "$ref": "#/components/schemas/ArtefactoColocado"
+            },
+            "type": "array",
+            "title": "Colocados"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "colocados",
+          "aviso"
+        ],
+        "title": "JuegoColocado"
+      },
+      "JuegoPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "colocado_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Colocado Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "colocado_ids"
+        ],
+        "title": "JuegoPeticion"
       },
       "LadoDeComparacionRespuesta": {
         "properties": {
@@ -87540,6 +88047,61 @@
           "direccion"
         ],
         "title": "MoverPeticion"
+      },
+      "MuebleCargado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "grupo": {
+            "type": "string",
+            "title": "Grupo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "grupo"
+        ],
+        "title": "MuebleCargado"
+      },
+      "MuebleOmitido": {
+        "properties": {
+          "mueble": {
+            "type": "string",
+            "title": "Mueble"
+          },
+          "elemento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento",
+            "description": "Vacío: no se dio de alta el mueble entero (o el juego)."
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mueble",
+          "elemento",
+          "motivo"
+        ],
+        "title": "MuebleOmitido"
       },
       "MuroColocadoRespuesta": {
         "properties": {
@@ -94798,6 +95360,73 @@
         ],
         "title": "PerfilRespuesta",
         "description": "Perfil, rol y alcance del usuario del token (§11.2 `GET /me`)."
+      },
+      "PiezaDeJuego": {
+        "properties": {
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "artefacto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto Id",
+            "description": "La versión que se pondría; vacío: falta validarlo."
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "dx_m": {
+            "type": "number",
+            "title": "Dx M"
+          },
+          "dy_m": {
+            "type": "number",
+            "title": "Dy M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "raiz_id",
+          "artefacto_id",
+          "nombre",
+          "simbolo",
+          "tipo",
+          "dx_m",
+          "dy_m"
+        ],
+        "title": "PiezaDeJuego"
       },
       "PiezaDeTabique": {
         "properties": {
@@ -105407,6 +106036,74 @@
         ],
         "title": "RevisionDePlantilla"
       },
+      "RevisionParaValidar": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "validacion": {
+            "type": "string",
+            "enum": [
+              "por_validar",
+              "validada"
+            ],
+            "title": "Validacion"
+          },
+          "bloqueos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bloqueos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "validacion",
+          "bloqueos",
+          "avisos",
+          "nombre",
+          "clave",
+          "clave_propuesta"
+        ],
+        "title": "RevisionParaValidar"
+      },
       "RevisionRespuesta": {
         "properties": {
           "id": {
@@ -105503,6 +106200,25 @@
           "calidad"
         ],
         "title": "RevisionRespuesta"
+      },
+      "RevisionesPeticion": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "RevisionesPeticion"
       },
       "Rol": {
         "type": "string",
@@ -112060,6 +112776,56 @@
         },
         "type": "object",
         "title": "ValidacionDeArtefactoPeticion"
+      },
+      "ValidacionDeUno": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave",
+            "description": "La definitiva; sin ella, la que ya tenga."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "ValidacionDeUno"
+      },
+      "ValidacionesPeticion": {
+        "properties": {
+          "artefactos": {
+            "items": {
+              "$ref": "#/components/schemas/ValidacionDeUno"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Artefactos"
+          },
+          "aceptar_avisos": {
+            "type": "boolean",
+            "title": "Aceptar Avisos",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefactos"
+        ],
+        "title": "ValidacionesPeticion"
       },
       "ValidarCierreDeFrentePeticion": {
         "properties": {

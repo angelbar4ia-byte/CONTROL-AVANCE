@@ -212,6 +212,13 @@ class RepositorioArtefactosGeneralesSQL:
     async def retirar(self, artefacto_id: UUID) -> None:
         await self._sesion.execute(text("update artefacto set vigente = false where id = :i"), {"i": str(artefacto_id)})
 
+    async def claves_en_uso(self) -> list[dict[str, Any]]:
+        """Las claves definitivas que ya tienen dueño: de los artefactos generales y de los muros."""
+        return await self._filas(
+            "select clave, nombre, raiz_id from artefacto where vigente and clave is not null "
+            "union all select clave, nombre, raiz_id from muro_plantilla where vigente and nullif(clave, '') is not null"
+        )
+
     async def validar(self, artefacto_id: UUID, *, usuario_id: UUID) -> None:
         await self._sesion.execute(
             text("update artefacto set validacion = 'validada', validada_por = :u, validada_en = now() where id = :i"),
@@ -269,7 +276,7 @@ class RepositorioArtefactosGeneralesSQL:
         return await self._filas(
             """
             select ac.id, ac.obra_id, ac.trazo_id, ac.vano_id, coalesce(ac.trazo_id, v.trazo_id) as en_trazo, t.plano_id, ac.artefacto_id, a.raiz_id,
-                   a.version, ac.tipo, ac.espacio_id, ac.opciones
+                   a.version, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados
               from artefacto_colocado ac
               join artefacto a on a.id = ac.artefacto_id
               left join vano v on v.id = ac.vano_id
@@ -285,7 +292,7 @@ class RepositorioArtefactosGeneralesSQL:
         filas = await self._filas(
             """
             select ac.id, ac.obra_id, ac.trazo_id, ac.vano_id, coalesce(ac.trazo_id, v.trazo_id) as en_trazo, t.plano_id, ac.artefacto_id, a.raiz_id,
-                   a.version, ac.tipo, ac.espacio_id, ac.opciones
+                   a.version, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados
               from artefacto_colocado ac
               join artefacto a on a.id = ac.artefacto_id
               left join vano v on v.id = ac.vano_id
@@ -339,10 +346,18 @@ class RepositorioArtefactosGeneralesSQL:
         )
         return [f["id"] for f in nuevas]
 
-    async def cambiar_colocado(self, colocado_id: UUID, *, artefacto_id: Any, tipo: str | None, espacio_id: Any, opciones: dict[str, Any]) -> None:
+    async def cambiar_colocado(
+        self, colocado_id: UUID, *, artefacto_id: Any, tipo: str | None, espacio_id: Any, opciones: dict[str, Any], giro_grados: Any = None
+    ) -> None:
         await self._sesion.execute(
-            text("update artefacto_colocado set artefacto_id = :a, tipo = :t, espacio_id = :e, opciones = cast(:op as jsonb) where id = :i"),
-            {"i": str(colocado_id), "a": str(artefacto_id), "t": tipo, "e": str(espacio_id) if espacio_id else None, "op": json.dumps(opciones)},
+            text(
+                "update artefacto_colocado set artefacto_id = :a, tipo = :t, espacio_id = :e, opciones = cast(:op as jsonb), "
+                "giro_grados = coalesce(cast(:g as numeric), giro_grados) where id = :i"
+            ),
+            {
+                "i": str(colocado_id), "a": str(artefacto_id), "t": tipo, "e": str(espacio_id) if espacio_id else None, "op": json.dumps(opciones),
+                "g": giro_grados,
+            },
         )
 
     async def quitar(self, colocado_id: UUID) -> None:
@@ -363,12 +378,9 @@ class RepositorioArtefactosGeneralesSQL:
             """
             select t.id, t.plano_id, p.obra_id, ST_GeometryType(t.geometria) as geometria, p.escala_m_por_unidad as escala,
                    coalesce(
-                     (select case when i.elemento_clave like 'SAL-%' then 'una salida de ' || replace(i.aparato, '_', ' ') else 'un recorrido eléctrico' end
-                        from instalacion_electrica_zona i where i.trazo_id = t.id limit 1),
-                     (select case when i.elemento_clave like 'SAL-%' then 'una salida de ' || replace(i.aparato, '_', ' ') else 'un recorrido de agua o drenaje' end
-                        from instalacion_hidrosanitaria_zona i where i.trazo_id = t.id limit 1),
-                     (select case when i.elemento_clave like 'SAL-%' then 'una salida de gas' else 'un recorrido de gas' end
-                        from instalacion_gas_zona i where i.trazo_id = t.id limit 1),
+                     (select 'un recorrido eléctrico' from instalacion_electrica_zona i where i.trazo_id = t.id and i.elemento_clave like 'REC-%' limit 1),
+                     (select 'un recorrido de agua o drenaje' from instalacion_hidrosanitaria_zona i where i.trazo_id = t.id and i.elemento_clave like 'REC-%' limit 1),
+                     (select 'un recorrido de gas' from instalacion_gas_zona i where i.trazo_id = t.id and i.elemento_clave like 'REC-%' limit 1),
                      case
                        when t.hueco_de is not null then 'un hueco'
                        when t.propuesta then 'una propuesta sin aceptar'
@@ -388,8 +400,16 @@ class RepositorioArtefactosGeneralesSQL:
                        when exists (select 1 from origen_de_instalacion x where x.trazo_id = t.id) then 'el origen de una instalación'
                        when t.medicion_id is not null then 'parte de una medición'
                      end
-                   ) as que_es
-              from trazo t join plano p on p.id = t.plano_id where t.id = :t
+                   ) as que_es,
+                   salida.elemento_clave as salida_clave, salida.aparato as salida_aparato
+              from trazo t join plano p on p.id = t.plano_id
+              left join lateral (
+                select elemento_clave, aparato from instalacion_electrica_zona i where i.trazo_id = t.id and i.elemento_clave like 'SAL-%'
+                union all select elemento_clave, aparato from instalacion_hidrosanitaria_zona i where i.trazo_id = t.id and i.elemento_clave like 'SAL-%'
+                union all select elemento_clave, aparato from instalacion_gas_zona i where i.trazo_id = t.id and i.elemento_clave like 'SAL-%'
+                limit 1
+              ) salida on true
+             where t.id = :t
             """,
             t=str(trazo_id),
         )

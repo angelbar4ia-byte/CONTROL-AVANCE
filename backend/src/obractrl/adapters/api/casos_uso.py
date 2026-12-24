@@ -132,6 +132,7 @@ from obractrl.adapters.repos.insumos_sql import RepositorioInsumosSQL
 from obractrl.adapters.repos.mano_de_obra_opus_sql import RepositorioManoDeObraOpusSQL
 from obractrl.adapters.repos.materiales_sql import RepositorioMaterialesSQL
 from obractrl.adapters.repos.matriz_de_losa_sql import RepositorioElementosDeLosaSQL
+from obractrl.adapters.repos.muebles_sql import RepositorioMueblesSQL
 from obractrl.adapters.repos.muro_de_concreto_de_zona_sql import (
     RepositorioMurosDeConcretoDeZonaSQL,
 )
@@ -506,6 +507,10 @@ from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
 from obractrl.application.casos_uso.insumos_de_elemento import (
     GestionarInsumosDeElemento,
 )
+from obractrl.application.casos_uso.lecturas_de_muebles import (
+    OrigenesConMemoria,
+    ZonasConMemoria,
+)
 from obractrl.application.casos_uso.mamposteria_del_muro import MamposteriaDelMuro
 from obractrl.application.casos_uso.matrices_de_concepto import (
     GestionarMatricesDeConcepto,
@@ -513,6 +518,10 @@ from obractrl.application.casos_uso.matrices_de_concepto import (
 from obractrl.application.casos_uso.matriz_de_losa import GestionarMatrizDeLosa
 from obractrl.application.casos_uso.mediciones import GestionarMediciones
 from obractrl.application.casos_uso.medir_capas import MedidorDeCapas
+from obractrl.application.casos_uso.muebles_de_instalacion import (
+    CargarMuebles,
+    GestionarJuegos,
+)
 from obractrl.application.casos_uso.muro_de_concreto_de_zona import (
     GestionarMurosDeConcreto,
     GestionarPropuestasDeMuroDeConcreto,
@@ -559,6 +568,10 @@ from obractrl.application.casos_uso.propuestas_de_tabique import (
 )
 from obractrl.application.casos_uso.rastro_de_artefactos import RastroDeArtefactos
 from obractrl.application.casos_uso.recintos import GestionarRecintos, SincronizarRecintos
+from obractrl.application.casos_uso.recorridos_de_muebles import (
+    LectorDeMuebles,
+    RecorridosDeMuebles,
+)
 from obractrl.application.casos_uso.red_de_muros import GestionarRedDeMuros
 from obractrl.application.casos_uso.registrar_revision_fisica import (
     RegistrarRevisionFisica,
@@ -1336,6 +1349,7 @@ def obtener_eliminar_trazo(sesion: SesionRLS, ctx: ContextoActual) -> EliminarTr
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
         red=_red_de_muros(sesion, ctx),
+        muebles=_recorridos_de_muebles(sesion),
     )
 
 
@@ -1427,13 +1441,27 @@ def obtener_gestionar_artefactos(sesion: SesionRLS) -> GestionarArtefactos:
 
 def obtener_colocar_artefactos(sesion: SesionRLS) -> ColocarArtefactos:
     return ColocarArtefactos(
-        artefactos=RepositorioArtefactosGeneralesSQL(sesion), trazos=RepositorioTrazosSQL(sesion), enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
-        actividades=RepositorioActividadesSQL(sesion), prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
-        desviaciones=RepositorioDesviacionesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
-        matrices=RepositorioMatricesSQL(sesion),
+        artefactos=RepositorioArtefactosGeneralesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
+        dejar_de_contar=_dejar_de_contar(sesion), muebles=_recorridos_de_muebles(sesion),
     )
 
 
+def obtener_gestionar_juegos(sesion: SesionRLS) -> GestionarJuegos:
+    return GestionarJuegos(
+        repo=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion), colocar=obtener_colocar_artefactos(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_cargar_muebles(sesion: SesionRLS) -> CargarMuebles:
+    return CargarMuebles(
+        artefactos=obtener_gestionar_artefactos(sesion), repo=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion),
+        juegos=obtener_gestionar_juegos(sesion), catalogos=RepositorioCatalogosDeArtefactoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+GestionarJuegosDep = Annotated[GestionarJuegos, Depends(obtener_gestionar_juegos)]
+CargarMueblesDep = Annotated[CargarMuebles, Depends(obtener_cargar_muebles)]
 GestionarArtefactosDep = Annotated[GestionarArtefactos, Depends(obtener_gestionar_artefactos)]
 ColocarArtefactosDep = Annotated[ColocarArtefactos, Depends(obtener_colocar_artefactos)]
 
@@ -1747,7 +1775,7 @@ def obtener_salidas_en_otra_partida(sesion: SesionRLS) -> SalidasEnOtraPartida:
 
 
 def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarInstalacionesHidrosanitarias:
-    return GestionarInstalacionesHidrosanitarias(
+    gestor = GestionarInstalacionesHidrosanitarias(
         zonas=RepositorioZonasDeLosaSQL(sesion),
         instalaciones=RepositorioInstalacionesHidrosanitariasDeZonaSQL(sesion),
         propuestas=obtener_gestionar_propuestas_de_instalacion(sesion),
@@ -1757,6 +1785,8 @@ def _instalacion_hidrosanitaria_de_zona(sesion: SesionRLS, sincronizador: Sincro
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
         dejar_de_contar=_dejar_de_contar(sesion),
     )
+    gestor.de_muebles = _lector_de_muebles(sesion)
+    return gestor
 
 
 def obtener_gestionar_propuestas_de_instalacion_electrica(sesion: SesionRLS) -> GestionarPropuestasDeInstalacionElectrica:
@@ -1766,7 +1796,7 @@ def obtener_gestionar_propuestas_de_instalacion_electrica(sesion: SesionRLS) -> 
 
 
 def _instalacion_electrica_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarInstalacionesElectricas:
-    return GestionarInstalacionesElectricas(
+    gestor = GestionarInstalacionesElectricas(
         zonas=RepositorioZonasDeLosaSQL(sesion),
         instalaciones=RepositorioInstalacionesElectricasDeZonaSQL(sesion),
         propuestas=obtener_gestionar_propuestas_de_instalacion_electrica(sesion),
@@ -1776,6 +1806,8 @@ def _instalacion_electrica_de_zona(sesion: SesionRLS, sincronizador: Sincronizar
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
         dejar_de_contar=_dejar_de_contar(sesion),
     )
+    gestor.de_muebles = _lector_de_muebles(sesion)
+    return gestor
 
 
 def obtener_gestionar_instalaciones_electricas(sesion: SesionRLS) -> GestionarInstalacionesElectricas:
@@ -1795,7 +1827,7 @@ def obtener_gestionar_propuestas_de_instalacion_de_gas(sesion: SesionRLS) -> Ges
 
 
 def _instalacion_de_gas_de_zona(sesion: SesionRLS, sincronizador: SincronizarTomas | None = None) -> GestionarInstalacionesDeGas:
-    return GestionarInstalacionesDeGas(
+    gestor = GestionarInstalacionesDeGas(
         zonas=RepositorioZonasDeLosaSQL(sesion),
         instalaciones=RepositorioInstalacionesDeGasDeZonaSQL(sesion),
         propuestas=obtener_gestionar_propuestas_de_instalacion_de_gas(sesion),
@@ -1805,6 +1837,24 @@ def _instalacion_de_gas_de_zona(sesion: SesionRLS, sincronizador: SincronizarTom
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
         dejar_de_contar=_dejar_de_contar(sesion),
     )
+    gestor.de_muebles = _lector_de_muebles(sesion)
+    return gestor
+
+
+def _lector_de_muebles(sesion: SesionRLS) -> LectorDeMuebles:
+    return LectorDeMuebles(
+        artefactos=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)
+    )
+
+
+def _recorridos_de_muebles(sesion: SesionRLS) -> RecorridosDeMuebles:
+    """Traza los recorridos de los muebles con los mismos gestores de las salidas; los orígenes, los muros y las zonas se leen una vez por operación."""
+    origenes = OrigenesConMemoria(RepositorioOrigenesDeInstalacionSQL(sesion))
+    zonas = ZonasConMemoria(RepositorioZonasDeLosaSQL(sesion))
+    gestores: list[Any] = [_instalacion_electrica_de_zona(sesion), _instalacion_hidrosanitaria_de_zona(sesion), _instalacion_de_gas_de_zona(sesion)]
+    for g in gestores:
+        g._origenes, g._zonas = origenes, zonas
+    return RecorridosDeMuebles(lector=_lector_de_muebles(sesion), muebles=RepositorioMueblesSQL(sesion), gestores=gestores)
 
 
 def _autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalaciones:
@@ -1813,6 +1863,7 @@ def _autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalaciones:
         gestores=[_instalacion_electrica_de_zona(sesion), _instalacion_hidrosanitaria_de_zona(sesion), _instalacion_de_gas_de_zona(sesion)],
         origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
         sincronizador=_sincronizador_de_tomas(sesion),
+        muebles=_recorridos_de_muebles(sesion),
     )
 
 

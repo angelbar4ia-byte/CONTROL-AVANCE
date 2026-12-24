@@ -159,7 +159,9 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
     def _parametros_de_recorrido(self, clave: str, salida: dict[str, Any]) -> dict[str, Any]:
         """El diámetro del recorrido que sale con la salida: el del tubo que ya trae su APU, si es de los del catálogo; si no, el de omisión."""
         servicio = self._d.servicio_de(clave)
-        tubos = self._d.tubo_de_salida(salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante"))
+        tubos = salida["tubos"] if "tubos" in salida else self._d.tubo_de_salida(
+            salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante")
+        )
         diametro = next((t["diametro"] for t in tubos if t["diametro"] in self._d.DIAMETROS[servicio]), None)
         return {"diametro": diametro}
 
@@ -317,6 +319,7 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         escala, escala_definida, obra_id = await self._escala(zona["plano_id"])
         filas = await self._instalaciones.de_la_zona(zona_id)
         por_id = {UUID(str(f["id"])): f for f in filas}
+        de_muebles = await self._traidos_por_muebles(filas)
         calculados: list[dict[str, Any]] = []
         for f in filas:
             clave = f["elemento_clave"]
@@ -342,6 +345,10 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                                 tubo=tuple(self._d.tubo_de_salida(s["elemento_clave"], aparato=s["aparato"], variante=s.get("variante"))),
                             )
                         )
+                    conectadas.extend(
+                        Conectada(salida_id=m.salida_id, aparato=m.aparato, variante=m.variante, concepto=m.concepto, tubo=m.tubos)
+                        for m in de_muebles.get(str(f["id"]), [])
+                    )
                     r = self._d.calcular_recorrido(
                         EntradaDeRecorrido(
                             elemento_clave=clave, largo_m=largo, diametro=f["diametro"], servicio_de_agua=f.get("servicio_de_agua"), subida_m=_numero(f["subida_m"]),

@@ -36,20 +36,876 @@ import type {
   ArtefactoGuardado,
   ArtefactoPeticion,
   CambioDeColocadoPeticion,
+  CargaDeMuebles,
   ColocarArtefactosPeticion,
+  ColocarJuegoPeticion,
   CostoDeArtefacto,
   CostosDeLosArtefactosApiV1ArtefactosCostosGetParams,
   DesdeRamaPeticion,
   HTTPValidationError,
+  Juego,
+  JuegoColocado,
+  JuegoPeticion,
   RamaParaArtefacto,
   RevisionDeArtefacto,
+  RevisionParaValidar,
+  RevisionesPeticion,
   ValidacionDeArtefactoPeticion,
+  ValidacionesPeticion,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+/**
+ * @summary Dar de alta los muebles de instalación que falten
+ */
+export const cargarMueblesApiV1ArtefactosMueblesPost = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CargaDeMuebles>(
+    { url: `/api/v1/artefactos/muebles`, method: "POST", signal },
+    options,
+  );
+};
+
+export const getCargarMueblesApiV1ArtefactosMueblesPostMutationOptions = <
+  TError = unknown,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cargarMueblesApiV1ArtefactosMueblesPost>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cargarMueblesApiV1ArtefactosMueblesPost>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["cargarMueblesApiV1ArtefactosMueblesPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cargarMueblesApiV1ArtefactosMueblesPost>>,
+    void
+  > = () => {
+    return cargarMueblesApiV1ArtefactosMueblesPost(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CargarMueblesApiV1ArtefactosMueblesPostMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cargarMueblesApiV1ArtefactosMueblesPost>>
+>;
+
+export type CargarMueblesApiV1ArtefactosMueblesPostMutationError = unknown;
+
+/**
+ * @summary Dar de alta los muebles de instalación que falten
+ */
+export const useCargarMueblesApiV1ArtefactosMueblesPost = <
+  TError = unknown,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cargarMueblesApiV1ArtefactosMueblesPost>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cargarMueblesApiV1ArtefactosMueblesPost>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationOptions =
+    getCargarMueblesApiV1ArtefactosMueblesPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Qué revisar antes de validar varios
+ */
+export const revisarVariosApiV1ArtefactosRevisionesPost = (
+  revisionesPeticion: RevisionesPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<RevisionParaValidar[]>(
+    {
+      url: `/api/v1/artefactos/revisiones`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: revisionesPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getRevisarVariosApiV1ArtefactosRevisionesPostMutationOptions = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revisarVariosApiV1ArtefactosRevisionesPost>>,
+    TError,
+    { data: RevisionesPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof revisarVariosApiV1ArtefactosRevisionesPost>>,
+  TError,
+  { data: RevisionesPeticion },
+  TContext
+> => {
+  const mutationKey = ["revisarVariosApiV1ArtefactosRevisionesPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof revisarVariosApiV1ArtefactosRevisionesPost>>,
+    { data: RevisionesPeticion }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return revisarVariosApiV1ArtefactosRevisionesPost(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RevisarVariosApiV1ArtefactosRevisionesPostMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof revisarVariosApiV1ArtefactosRevisionesPost>>
+  >;
+export type RevisarVariosApiV1ArtefactosRevisionesPostMutationBody =
+  RevisionesPeticion;
+export type RevisarVariosApiV1ArtefactosRevisionesPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Qué revisar antes de validar varios
+ */
+export const useRevisarVariosApiV1ArtefactosRevisionesPost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof revisarVariosApiV1ArtefactosRevisionesPost>>,
+      TError,
+      { data: RevisionesPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof revisarVariosApiV1ArtefactosRevisionesPost>>,
+  TError,
+  { data: RevisionesPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getRevisarVariosApiV1ArtefactosRevisionesPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Validar varios y fijar su clave: todos o ninguno
+ */
+export const validarVariosApiV1ArtefactosValidacionesPost = (
+  validacionesPeticion: ValidacionesPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<RevisionDeArtefacto[]>(
+    {
+      url: `/api/v1/artefactos/validaciones`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: validacionesPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getValidarVariosApiV1ArtefactosValidacionesPostMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validarVariosApiV1ArtefactosValidacionesPost>>,
+    TError,
+    { data: ValidacionesPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof validarVariosApiV1ArtefactosValidacionesPost>>,
+  TError,
+  { data: ValidacionesPeticion },
+  TContext
+> => {
+  const mutationKey = ["validarVariosApiV1ArtefactosValidacionesPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof validarVariosApiV1ArtefactosValidacionesPost>>,
+    { data: ValidacionesPeticion }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return validarVariosApiV1ArtefactosValidacionesPost(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ValidarVariosApiV1ArtefactosValidacionesPostMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof validarVariosApiV1ArtefactosValidacionesPost>>
+  >;
+export type ValidarVariosApiV1ArtefactosValidacionesPostMutationBody =
+  ValidacionesPeticion;
+export type ValidarVariosApiV1ArtefactosValidacionesPostMutationError = void;
+
+/**
+ * @summary Validar varios y fijar su clave: todos o ninguno
+ */
+export const useValidarVariosApiV1ArtefactosValidacionesPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof validarVariosApiV1ArtefactosValidacionesPost>>,
+      TError,
+      { data: ValidacionesPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof validarVariosApiV1ArtefactosValidacionesPost>>,
+  TError,
+  { data: ValidacionesPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getValidarVariosApiV1ArtefactosValidacionesPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Los juegos de muebles
+ */
+export const listarJuegosApiV1JuegosGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<Juego[]>(
+    { url: `/api/v1/juegos`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getListarJuegosApiV1JuegosGetInfiniteQueryKey = () => {
+  return ["infinite", `/api/v1/juegos`] as const;
+};
+
+export const getListarJuegosApiV1JuegosGetQueryKey = () => {
+  return [`/api/v1/juegos`] as const;
+};
+
+export const getListarJuegosApiV1JuegosGetInfiniteQueryOptions = <
+  TData = InfiniteData<Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<
+    UseInfiniteQueryOptions<
+      Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof peticion>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListarJuegosApiV1JuegosGetInfiniteQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+  > = ({ signal }) => listarJuegosApiV1JuegosGet(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+    Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListarJuegosApiV1JuegosGetInfiniteQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+>;
+export type ListarJuegosApiV1JuegosGetInfiniteQueryError = unknown;
+
+export function useListarJuegosApiV1JuegosGetInfinite<
+  TData = InfiniteData<Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>>,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListarJuegosApiV1JuegosGetInfinite<
+  TData = InfiniteData<Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListarJuegosApiV1JuegosGetInfinite<
+  TData = InfiniteData<Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los juegos de muebles
+ */
+
+export function useListarJuegosApiV1JuegosGetInfinite<
+  TData = InfiniteData<Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getListarJuegosApiV1JuegosGetInfiniteQueryOptions(options);
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getListarJuegosApiV1JuegosGetQueryOptions = <
+  TData = Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+  TError = unknown,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<
+      Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+      TError,
+      TData
+    >
+  >;
+  request?: SecondParameter<typeof peticion>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListarJuegosApiV1JuegosGetQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+  > = ({ signal }) => listarJuegosApiV1JuegosGet(requestOptions, signal);
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListarJuegosApiV1JuegosGetQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+>;
+export type ListarJuegosApiV1JuegosGetQueryError = unknown;
+
+export function useListarJuegosApiV1JuegosGet<
+  TData = Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListarJuegosApiV1JuegosGet<
+  TData = Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+          TError,
+          Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListarJuegosApiV1JuegosGet<
+  TData = Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los juegos de muebles
+ */
+
+export function useListarJuegosApiV1JuegosGet<
+  TData = Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listarJuegosApiV1JuegosGet>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListarJuegosApiV1JuegosGetQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Guardar como juego lo seleccionado en el plano
+ */
+export const guardarJuegoApiV1JuegosPost = (
+  juegoPeticion: JuegoPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<Juego>(
+    {
+      url: `/api/v1/juegos`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: juegoPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getGuardarJuegoApiV1JuegosPostMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof guardarJuegoApiV1JuegosPost>>,
+    TError,
+    { data: JuegoPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof guardarJuegoApiV1JuegosPost>>,
+  TError,
+  { data: JuegoPeticion },
+  TContext
+> => {
+  const mutationKey = ["guardarJuegoApiV1JuegosPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof guardarJuegoApiV1JuegosPost>>,
+    { data: JuegoPeticion }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return guardarJuegoApiV1JuegosPost(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GuardarJuegoApiV1JuegosPostMutationResult = NonNullable<
+  Awaited<ReturnType<typeof guardarJuegoApiV1JuegosPost>>
+>;
+export type GuardarJuegoApiV1JuegosPostMutationBody = JuegoPeticion;
+export type GuardarJuegoApiV1JuegosPostMutationError = void;
+
+/**
+ * @summary Guardar como juego lo seleccionado en el plano
+ */
+export const useGuardarJuegoApiV1JuegosPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof guardarJuegoApiV1JuegosPost>>,
+      TError,
+      { data: JuegoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof guardarJuegoApiV1JuegosPost>>,
+  TError,
+  { data: JuegoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getGuardarJuegoApiV1JuegosPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Borrar un juego
+ */
+export const borrarJuegoApiV1JuegosJuegoIdDelete = (
+  juegoId: string,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<void>(
+    { url: `/api/v1/juegos/${juegoId}`, method: "DELETE" },
+    options,
+  );
+};
+
+export const getBorrarJuegoApiV1JuegosJuegoIdDeleteMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof borrarJuegoApiV1JuegosJuegoIdDelete>>,
+    TError,
+    { juegoId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof borrarJuegoApiV1JuegosJuegoIdDelete>>,
+  TError,
+  { juegoId: string },
+  TContext
+> => {
+  const mutationKey = ["borrarJuegoApiV1JuegosJuegoIdDelete"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof borrarJuegoApiV1JuegosJuegoIdDelete>>,
+    { juegoId: string }
+  > = (props) => {
+    const { juegoId } = props ?? {};
+
+    return borrarJuegoApiV1JuegosJuegoIdDelete(juegoId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type BorrarJuegoApiV1JuegosJuegoIdDeleteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof borrarJuegoApiV1JuegosJuegoIdDelete>>
+>;
+
+export type BorrarJuegoApiV1JuegosJuegoIdDeleteMutationError = void;
+
+/**
+ * @summary Borrar un juego
+ */
+export const useBorrarJuegoApiV1JuegosJuegoIdDelete = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof borrarJuegoApiV1JuegosJuegoIdDelete>>,
+      TError,
+      { juegoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof borrarJuegoApiV1JuegosJuegoIdDelete>>,
+  TError,
+  { juegoId: string },
+  TContext
+> => {
+  const mutationOptions =
+    getBorrarJuegoApiV1JuegosJuegoIdDeleteMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Poner un juego de un clic: todo o nada
+ */
+export const colocarJuegoApiV1PlanosPlanoIdJuegosPost = (
+  planoId: string,
+  colocarJuegoPeticion: ColocarJuegoPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<JuegoColocado>(
+    {
+      url: `/api/v1/planos/${planoId}/juegos`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: colocarJuegoPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getColocarJuegoApiV1PlanosPlanoIdJuegosPostMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof colocarJuegoApiV1PlanosPlanoIdJuegosPost>>,
+    TError,
+    { planoId: string; data: ColocarJuegoPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof colocarJuegoApiV1PlanosPlanoIdJuegosPost>>,
+  TError,
+  { planoId: string; data: ColocarJuegoPeticion },
+  TContext
+> => {
+  const mutationKey = ["colocarJuegoApiV1PlanosPlanoIdJuegosPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof colocarJuegoApiV1PlanosPlanoIdJuegosPost>>,
+    { planoId: string; data: ColocarJuegoPeticion }
+  > = (props) => {
+    const { planoId, data } = props ?? {};
+
+    return colocarJuegoApiV1PlanosPlanoIdJuegosPost(
+      planoId,
+      data,
+      requestOptions,
+    );
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ColocarJuegoApiV1PlanosPlanoIdJuegosPostMutationResult =
+  NonNullable<
+    Awaited<ReturnType<typeof colocarJuegoApiV1PlanosPlanoIdJuegosPost>>
+  >;
+export type ColocarJuegoApiV1PlanosPlanoIdJuegosPostMutationBody =
+  ColocarJuegoPeticion;
+export type ColocarJuegoApiV1PlanosPlanoIdJuegosPostMutationError = void;
+
+/**
+ * @summary Poner un juego de un clic: todo o nada
+ */
+export const useColocarJuegoApiV1PlanosPlanoIdJuegosPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof colocarJuegoApiV1PlanosPlanoIdJuegosPost>>,
+      TError,
+      { planoId: string; data: ColocarJuegoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof colocarJuegoApiV1PlanosPlanoIdJuegosPost>>,
+  TError,
+  { planoId: string; data: ColocarJuegoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getColocarJuegoApiV1PlanosPlanoIdJuegosPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
 /**
  * @summary Los artefactos generales vigentes
  */

@@ -2197,6 +2197,7 @@ class EliminarTrazo:
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
         red: Any | None = None,
+        muebles: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
@@ -2205,6 +2206,8 @@ class EliminarTrazo:
         self._desviaciones = desviaciones
         self._uow = uow
         self._matrices = matrices
+        # Los recorridos que salieron con un mueble se van con él (I1).
+        self._muebles = muebles
         # Borrar un elemento colocado cambia lo que las matrices toman de él (D-639).
         self._tomas = tomas
         # Borrar un tramo de la red cambia lo que recortan sus vecinos y quita los nodos que se quedan solos (fase 2.1).
@@ -2239,6 +2242,8 @@ class EliminarTrazo:
         obra_de_la_toma = await self._tomas.obra_si_es_elemento(cmd.trazo_id) if self._tomas is not None else None
         tramo = await self._red.antes_de_quitar(cmd.trazo_id) if self._red is not None else None
         async with self._uow:
+            if self._muebles is not None:
+                await self._muebles.al_borrar_trazos([cmd.trazo_id])
             await self._trazos.eliminar(cmd.trazo_id)
             recalculos: list[ResultadoDeRecalculo] = []
             obras_a_rehacer: dict[UUID, None] = {}
@@ -2831,7 +2836,9 @@ class TransformarTrazos:
                     if obra is not None:
                         obras_a_rehacer[obra] = None
                 if self._autotrazo is not None:
-                    await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id)
+                    await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id, ajusta_a_mano=cmd.rol is Rol.CONTROL_OBRA)
+            if self._autotrazo is not None:
+                await self._autotrazo.al_mover_muebles(list(cmd.trazo_ids), autor_id=cmd.usuario_id)
             # Cada obra se rehace UNA vez, al final, y no una por cada trazo movido.
             for obra in obras_a_rehacer:
                 await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]

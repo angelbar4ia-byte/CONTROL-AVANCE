@@ -27,6 +27,7 @@ from typing import Any
 from uuid import UUID
 
 from obractrl.application.casos_uso.cuantificar import (
+    GobiernoDeCuantificacionInvalido,
     MedicionNoEncontrada,
     TrazoNoEncontrado,
 )
@@ -97,6 +98,12 @@ class TrazoAutomaticoDeRecorridos:
     exista, `_origenes` (sin él las salidas se agregan como siempre y no traen recorrido)."""
 
     _origenes: RepositorioOrigenesDeInstalacion | None = None
+    de_muebles: Any | None = None
+
+    async def _zona(self, zona_id: UUID) -> dict[str, Any]:
+        """La zona de losa de una salida; la lee cada instalación."""
+        raise NotImplementedError
+    """El `LectorDeMuebles` (I1): qué elementos de muebles traen cada recorrido."""
     _instalaciones: Any
     _uow: UnidadDeTrabajoConRetorno
     _resincronizar: Any
@@ -108,6 +115,14 @@ class TrazoAutomaticoDeRecorridos:
     def _parametros_de_recorrido(self, clave: str, salida: dict[str, Any]) -> dict[str, Any]:  # pragma: no cover
         raise NotImplementedError
 
+    async def _traidos_por_muebles(self, filas: list[dict[str, Any]]) -> dict[str, list[Any]]:
+        """Por recorrido de estas filas, los elementos de muebles que lo traen."""
+        if self.de_muebles is None:
+            return {}
+        recorridos = [f["id"] for f in filas if f["elemento_clave"].startswith("REC-")]
+        traidos: dict[str, list[Any]] = await self.de_muebles.conectadas(recorridos)
+        return traidos
+
     def _es_salida_de_artefacto(self, clave: str) -> bool:
         return perfil_de(clave) is not None and self._maneja_salida(clave)
 
@@ -118,14 +133,19 @@ class TrazoAutomaticoDeRecorridos:
         await self._origenes.borrar_trazo(r["trazo_id"])
 
     async def _trazar_de_la_salida(self, s: dict[str, Any], *, autor_id: UUID, horizontal_primero: bool | None = None, forzar: bool = False) -> dict[str, Any]:
-        """Crea o rehace los recorridos automáticos de la salida. Devuelve `{recorridos: [ids], aviso}`; no confirma la transacción."""
+        """Crea o rehace los recorridos automáticos de la salida. Devuelve `{recorridos: [ids], aviso}`; no confirma la transacción.
+
+        La «salida» puede ser el elemento de un mueble puesto (I1): entonces trae `enlace` (de dónde se leen sus recorridos y dónde se anota el nuevo, en vez de
+        la conexión de salida a recorrido) y `tubos` (lo que trae)."""
         resultado: dict[str, Any] = {"recorridos": [], "aviso": None, "ruteo": None, "hoja_base_id": None}
         perfil = perfil_de(s["elemento_clave"])
         if self._origenes is None or perfil is None:
             return resultado
         zona = await self._zona(s["zona_id"])
         punto = punto_de_geojson(s.get("geojson"))
-        existentes = {r["elemento_clave"]: r for r in await self._instalaciones.recorridos_de_la_salida(s["id"])}
+        enlace = s.get("enlace")
+        lo_suyo = await (enlace.recorridos() if enlace is not None else self._instalaciones.recorridos_de_la_salida(s["id"]))
+        existentes = {r["elemento_clave"]: r for r in lo_suyo}
         origenes = [(o, p) for o in await self._origenes.de_la_hoja(zona["plano_id"], perfil.servicio) if (p := punto_de_geojson(o.get("geojson"))) is not None]
         origen = origen_mas_cercano(punto, origenes) if punto is not None else None
         if origen is None:
@@ -133,7 +153,8 @@ class TrazoAutomaticoDeRecorridos:
                 if r["trazado"] == "auto":
                     await self._quitar_recorrido_automatico(r)
             if punto is not None:
-                resultado["aviso"] = f"No hay {perfil.origen} marcado en esta hoja: la salida no trae recorrido. Marca el origen y el recorrido se traza solo."
+                cosa = "la salida" if enlace is None else "el mueble"
+                resultado["aviso"] = f"Falta marcar {perfil.origen} en esta hoja: {cosa} no trae recorrido. Marca ese origen y el recorrido se traza solo."
             return resultado
         destino = punto_de_geojson(origen["geojson"])
         assert punto is not None and destino is not None
@@ -170,11 +191,15 @@ class TrazoAutomaticoDeRecorridos:
                 plano_id=hoja["plano_id"], version_plano=hoja["version_plano"], fuente=hoja["fuente"], geometria_wkt=wkt, autor_id=autor_id
             )
             datos = await self._datos(
-                zona, elemento_clave=clave, trazo_id=trazo_id, espacio_id=s.get("espacio_id"), salidas_conectadas=[s["id"]], **self._parametros_de_recorrido(clave, s)
+                zona, elemento_clave=clave, trazo_id=trazo_id, espacio_id=s.get("espacio_id"), salidas_conectadas=[] if enlace is not None else [s["id"]],
+                **self._parametros_de_recorrido(clave, s),
             )
             datos["trazado"] = "auto"
             nuevo = await self._instalaciones.agregar(zona_id=zona["id"], datos=datos, autor_id=autor_id)
-            await self._instalaciones.conectar(nuevo, [s["id"]])
+            if enlace is not None:
+                await enlace.conectar(nuevo, clave)
+            else:
+                await self._instalaciones.conectar(nuevo, [s["id"]])
             resultado["recorridos"].append(nuevo)
         if traza_alguno:
             resultado["ruteo"] = ruteo.origen
@@ -305,7 +330,7 @@ class TrazoAutomaticoDeRecorridos:
         return await self.autotrazar(r["conectadas"][0], autor_id=autor_id, horizontal_primero=horizontal_primero, forzar=True)
 
     # ── lo que oye cuando se mueve un trazo (dentro de la transacción de quien llama) ──
-    async def al_mover_trazo(self, trazo_id: UUID, *, autor_id: UUID) -> bool:
+    async def al_mover_trazo(self, trazo_id: UUID, *, autor_id: UUID, ajusta_a_mano: bool = True) -> bool:
         """Si el trazo es el punto de una salida: rehace sus recorridos automáticos. Si es la línea de un recorrido automático: pasa a manual (el usuario la movió). Devuelve si hizo algo."""
         if self._origenes is None:
             return False
@@ -316,6 +341,8 @@ class TrazoAutomaticoDeRecorridos:
             await self._trazar_de_la_salida(inst, autor_id=autor_id)
             return True
         if inst["elemento_clave"].startswith("REC-") and inst.get("trazado") == "auto":
+            if not ajusta_a_mano:
+                raise GobiernoDeCuantificacionInvalido("Solo Control de obra ajusta un recorrido a mano: mueve el punto y su recorrido se rehace solo.")
             await self._instalaciones.fijar_trazado(inst["id"], "manual")
             return True
         return False
@@ -382,10 +409,15 @@ class GestionarOrigenesDeInstalacion:
 class AutotrazoDeInstalaciones:
     """Reparte el autotrazo entre los gestores de cada instalación (por servicio) y oye cuando se mueve un trazo."""
 
-    def __init__(self, *, gestores: list[TrazoAutomaticoDeRecorridos], origenes: RepositorioOrigenesDeInstalacion, sincronizador: Any | None = None) -> None:
+    def __init__(
+        self, *, gestores: list[TrazoAutomaticoDeRecorridos], origenes: RepositorioOrigenesDeInstalacion, sincronizador: Any | None = None,
+        muebles: Any | None = None,
+    ) -> None:
         self._gestores = gestores
         self._origenes = origenes
         self._sincronizador = sincronizador
+        # Los recorridos que salieron con un mueble (I1): todo lo que rehace los de las salidas también los alcanza.
+        self._muebles = muebles
 
     def _de(self, servicio: str) -> TrazoAutomaticoDeRecorridos | None:
         perfil = next((perfil_de(c) for c in ("SAL-ELE", "SAL-HID", "SAL-SAN", "SAL-GAS") if (p := perfil_de(c)) and p.servicio == servicio), None)
@@ -402,7 +434,16 @@ class AutotrazoDeInstalaciones:
 
     async def volver_a_trazar(self, recorrido_id: UUID, *, autor_id: UUID, horizontal_primero: bool | None = None) -> dict[str, Any]:
         g = await self._gestor_del_recorrido(recorrido_id)
-        await g.volver_a_trazar(recorrido_id, autor_id=autor_id, horizontal_primero=horizontal_primero)
+        if self._muebles is not None and await self._muebles.de_un_mueble(recorrido_id):
+            fila = await g._instalaciones.uno(recorrido_id)
+            assert fila is not None
+            zona = await g._zona(fila["zona_id"])
+            async with g._uow:
+                await self._muebles.volver_a_trazar(recorrido_id, autor_id=autor_id, horizontal_primero=horizontal_primero)
+                await self._resincronizar(zona["plano_id"])
+                await g._uow.commit()
+        else:
+            await g.volver_a_trazar(recorrido_id, autor_id=autor_id, horizontal_primero=horizontal_primero)
         return await g._una_fila(recorrido_id)
 
     async def ajustar_a_mano(self, recorrido_id: UUID, vertices: list[tuple[float, float]]) -> dict[str, Any]:
@@ -418,6 +459,8 @@ class AutotrazoDeInstalaciones:
         if g is None:
             return
         await g._retrazar_la_hoja_sin_commit(plano_id, servicio, autor_id=autor_id)
+        if self._muebles is not None:
+            await self._muebles.retrazar_hoja(plano_id, servicio=servicio, autor_id=autor_id)
         await self._resincronizar(plano_id)
 
     async def retrazar_hoja(self, plano_id: UUID, *, autor_id: UUID) -> None:
@@ -426,6 +469,8 @@ class AutotrazoDeInstalaciones:
             g = self._de(servicio)
             if g is not None:
                 await g._retrazar_la_hoja_sin_commit(plano_id, servicio, autor_id=autor_id)
+        if self._muebles is not None:
+            await self._muebles.retrazar_hoja(plano_id, servicio=None, autor_id=autor_id)
         await self._resincronizar(plano_id)
 
     async def _resincronizar(self, plano_id: UUID) -> None:
@@ -435,7 +480,12 @@ class AutotrazoDeInstalaciones:
         if obra is not None:
             await self._sincronizador.de_la_obra(obra)
 
-    async def al_mover(self, trazo_id: UUID, *, autor_id: UUID | None) -> None:
+    async def al_mover_muebles(self, trazo_ids: list[UUID], *, autor_id: UUID | None) -> None:
+        """Después de mover: los muebles de esos trazos rehacen sus recorridos, todos de una vez."""
+        if autor_id is not None and self._muebles is not None:
+            await self._muebles.al_mover_trazos(trazo_ids, autor_id=autor_id)
+
+    async def al_mover(self, trazo_id: UUID, *, autor_id: UUID | None, ajusta_a_mano: bool = True) -> None:
         """Se movió o giró un trazo: si es una salida, un recorrido automático o un origen, los recorridos se acomodan (dentro de la transacción de quien llama)."""
         if autor_id is None:
             return
@@ -444,7 +494,7 @@ class AutotrazoDeInstalaciones:
             return
         hecho = False
         for g in self._gestores:
-            if await g.al_mover_trazo(trazo_id, autor_id=autor_id):
+            if await g.al_mover_trazo(trazo_id, autor_id=autor_id, ajusta_a_mano=ajusta_a_mano):
                 hecho = True
                 break
         if not hecho:
