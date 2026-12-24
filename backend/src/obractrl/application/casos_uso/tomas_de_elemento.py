@@ -277,6 +277,7 @@ class SincronizarTomas:
     async def aportes_de_una_cosa(self, obra_id: UUID, cosa_id: UUID) -> list[Aporte]:
         """Los aportes de una sola cosa del plano (una pieza, tramo o área trazada; una puerta o ventana; un espacio; un cancel o domo): solo se lee y se calcula su
         fuente, con su lugar. Es lo mismo que saldría de `aportes_de_la_obra` para ella, sin las cantidades que se suman con las de otras."""
+        aportes: list[Aporte]
         with recordando_lecturas(self._elementos):
             suyos = [t for t in await self._elementos.trazos_de_la_obra(obra_id) if str(t["id"]) == str(cosa_id)]
             if suyos:
@@ -287,7 +288,7 @@ class SincronizarTomas:
             if vanos:
                 return vanos
             for fuente in (self._acabados, self._carpinteria):
-                if fuente is not None and (aportes := await fuente.aportes_de_la_obra(obra_id, solo=cosa_id)):
+                if fuente is not None and (aportes := list(await fuente.aportes_de_la_obra(obra_id, solo=cosa_id))):
                     return aportes
             return []
 

@@ -206,7 +206,7 @@ def resolver_matriz_por_espacio(
             en_duda = sin is not None and sin.motivo is not MotivoSinPartida.FALTA
             if cantidad <= 0:
                 estado, aviso, sin = "sin_cantidad", None, None
-            elif regla is not None and en_duda:
+            elif regla is not None and sin is not None and en_duda:
                 # Sin espacio el estado sigue diciendo eso; el aviso trae la duda, y tampoco cuenta hasta elegir.
                 estado, aviso = "sin_espacio" if espacio_id is None else "elige_su_partida", sin.texto
             elif regla is not None and (partida is not None or actividad is not None):

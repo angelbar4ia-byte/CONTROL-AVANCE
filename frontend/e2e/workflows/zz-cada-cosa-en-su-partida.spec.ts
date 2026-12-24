@@ -72,7 +72,7 @@ async function prepararEscena(request: APIRequestContext) {
   await capitulo('CARPINTERÍA', [['CARPINTERÍA PUERTAS', ids.puerta]]);
   await capitulo('ACABADOS', [['ACABADOS PB', ids.piso], ['ACABADOS PA', ids.piso]]);
   // Las dos son de planta baja: la ventana de abajo queda en duda.
-  await capitulo('CANCELERÍA', [['CANCELERÍA PB', ids.ventana], ['CANCELERÍA PB TERRAZA', ids.ventana]]);
+  await capitulo('CANCELERÍA', [['CANCELERÍA PB', ids.ventana], ['TERRAZA PB', ids.ventana]]);
 
   const plantilla = await crearArtefactoAutorizado<{ id: string }>(request, {
     nombre: `Muro ${sufijo}`, tipo: 'tabique', material: 'tabique_rojo', ubicacion: 'interior', partes: [], elementos: [],
@@ -81,8 +81,10 @@ async function prepararEscena(request: APIRequestContext) {
 
   const catalogo = (await llamarApi<{ catalogo: { id: string; clave: string }[] }>(request, 'control', 'GET', `/obras/${obra.id}/niveles-de-piso-a-techo`)).catalogo;
   const hojas: { planoId: string; muros: string[] }[] = [];
-  for (const [i, clave] of ['PB', 'PA'].entries()) {
-    const nivel = await llamarApi<{ id: string }>(request, 'control', 'PUT', `/obras/${obra.id}/niveles/${catalogo.find((c) => c.clave === clave)!.id}`, {
+  // La semilla solo trae la planta baja: la alta es propia de esta corrida (una clave de código se lee por su nombre: «PA»).
+  const alta = await llamarApi<{ id: string }>(request, 'control', 'POST', '/niveles', { clave: `NIV-${(Date.now() % 900_000) + Math.floor(Math.random() * 100_000)}`, descripcion: 'PLANTA ALTA' });
+  for (const [i, [clave, nivelDelCatalogo]] of ([['PB', catalogo.find((c) => c.clave === 'PB')!.id], ['PA', alta.id]] as const).entries()) {
+    const nivel = await llamarApi<{ id: string }>(request, 'control', 'PUT', `/obras/${obra.id}/niveles/${nivelDelCatalogo}`, {
       tipo: 'planta', cota_piso_m: String(i * 3.25), altura_entrepiso_m: '3.25', espesor_losa_m: '0.25',
     });
     const plano = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/planos`, { nombre: `${clave} ${sufijo}`, archivo_url: `planos/par-${clave}-${sufijo}.dwg` });
@@ -143,7 +145,7 @@ test.describe('Cuantificador · cada cosa en su partida', () => {
     expect(antes('CARPINTERÍA PUERTAS')).toBe(2);
     expect(antes('ACABADOS PB')).toBeGreaterThan(0);
     expect(antes('ACABADOS PA')).toBeGreaterThan(0);
-    expect(antes('CANCELERÍA PB') + antes('CANCELERÍA PB TERRAZA')).toBe(0);
+    expect(antes('CANCELERÍA PB') + antes('TERRAZA PB')).toBe(0);
 
     await page.setViewportSize({ width: 1440, height: 1000 });
     await entrarComo(page, 'control');
@@ -153,7 +155,7 @@ test.describe('Cuantificador · cada cosa en su partida', () => {
     await page.locator(`[data-vano-id="${e.ventana}"] .visor__vano-zona`).click({ force: true });
     const delVano = page.getByTestId('vano-elegido').getByTestId('donde-cuenta');
     await expect(delVano.locator('[data-concepto="CAN-01"]')).toHaveAttribute('data-cuenta', 'false');
-    await expect(delVano).toContainText('CANCELERÍA PB TERRAZA');
+    await expect(delVano).toContainText('TERRAZA PB');
     await capturar(page, '1-ventana-en-duda', delVano);
 
     // «Sin sumar» dice lo mismo, y ahí se elige.
@@ -162,21 +164,21 @@ test.describe('Cuantificador · cada cosa en su partida', () => {
     await vistas.getByRole('tab', { name: /^Sin sumar/ }).click();
     const porElegir = page.locator('[data-testid="partida-por-elegir"][data-concepto="CAN-01"]');
     await expect(porElegir).toContainText('CAN-01 · 1 ventana');
-    await expect(porElegir).toContainText('CANCELERÍA PB TERRAZA');
+    await expect(porElegir).toContainText('TERRAZA PB');
     await capturar(page, '2-sin-sumar', porElegir);
     await porElegir.getByRole('button', { name: /TERRAZA/ }).click();
     await expect(porElegir).toHaveCount(0);
-    await expect.poll(async () => (await medido())('CANCELERÍA PB TERRAZA')).toBe(1);
+    await expect.poll(async () => (await medido())('TERRAZA PB')).toBe(1);
     const enElArbol = page
       .getByTestId('fila-del-concepto')
-      .filter({ has: page.getByRole('button', { name: /CANCELERÍA PB TERRAZA/ }) })
+      .filter({ has: page.getByRole('button', { name: /TERRAZA PB/ }) })
       .locator('.arbol__cantidad');
     await expect(enElArbol).toHaveText('1.00');
     await capturar(page, '3-en-el-arbol', enElArbol);
 
     // El panel de la ventana ya dice dónde cuenta.
     await page.locator(`[data-vano-id="${e.ventana}"] .visor__vano-zona`).click({ force: true });
-    await expect(delVano.locator('[data-concepto="CAN-01"]')).toContainText('cuenta en CANCELERÍA PB TERRAZA');
+    await expect(delVano.locator('[data-concepto="CAN-01"]')).toContainText('cuenta en CANCELERÍA › TERRAZA PB');
     await capturar(page, '4-ventana-elegida', delVano);
 
     // Y el espacio, dónde cuenta su piso.
@@ -184,7 +186,7 @@ test.describe('Cuantificador · cada cosa en su partida', () => {
     await page.getByRole('tab', { name: /^Espacios/ }).click();
     await page.getByRole('button', { name: 'Dónde cuenta Cuarto PB' }).click();
     const delEspacio = page.getByTestId('espacios-de-la-obra').getByTestId('donde-cuenta');
-    await expect(delEspacio.locator('[data-concepto="ACA-02010"]')).toContainText('cuenta en ACABADOS PB');
+    await expect(delEspacio.locator('[data-concepto="ACA-02010"]')).toContainText('cuenta en ACABADOS › ACABADOS PB');
     await capturar(page, '5-espacio', delEspacio);
   });
 });

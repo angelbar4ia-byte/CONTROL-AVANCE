@@ -66,7 +66,8 @@ __all__ = ["GestionarInstalacionesElectricas", "GestionarPropuestasDeInstalacion
 
 
 def _variantes(aparato: str | None) -> tuple[tuple[str, str], ...]:
-    return ele.APARATOS.get(aparato or "", {}).get("variantes", ())
+    variantes: tuple[tuple[str, str], ...] = ele.APARATOS.get(aparato or "", {}).get("variantes", ())
+    return variantes
 
 
 class GestionarPropuestasDeInstalacionElectrica(GestionarPropuestasDeLosa):

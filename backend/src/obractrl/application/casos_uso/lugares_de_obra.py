@@ -69,7 +69,8 @@ class LugaresDeLaObra:
         armados = getattr(parametrico, "lugares_armados", None)
         if armados is None:
             return await cls._armar(parametrico, obra_id, solo_zonas)
-        return await armados(obra_id, lambda: cls._armar(parametrico, obra_id, solo_zonas), solo_zonas=solo_zonas)
+        armado: LugaresDeLaObra = await armados(obra_id, lambda: cls._armar(parametrico, obra_id, solo_zonas), solo_zonas=solo_zonas)
+        return armado
 
     @classmethod
     async def _armar(cls, parametrico: Any, obra_id: UUID, solo_zonas: bool, cosa: UUID | None = None) -> LugaresDeLaObra:

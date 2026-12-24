@@ -167,7 +167,8 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         return [self._fila(f) for f in await self._instalaciones.de_la_zona(zona_id)]
 
     def _variantes(self, elemento_clave: str, aparato: str | None) -> tuple[tuple[str, str], ...]:
-        return self._d.APARATOS.get(self._d.servicio_de(elemento_clave), {}).get(aparato or "", {}).get("variantes", ())
+        variantes: tuple[tuple[str, str], ...] = self._d.APARATOS.get(self._d.servicio_de(elemento_clave), {}).get(aparato or "", {}).get("variantes", ())
+        return variantes
 
     async def _datos(
         self, zona: dict[str, Any], *, elemento_clave: str, trazo_id: UUID, espacio_id: UUID | None, propio: UUID | None = None, aparato: str | None = None,

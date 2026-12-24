@@ -410,9 +410,9 @@ class RastroDeArtefactos:
                 lambda o=o: renglon(o.motivo, de_un_muro(o.trazo_id), o.parte, ficha(o.concepto_id, o.concepto_clave), o.unidad, o.texto),
             )
 
-        for o in de_la_escritura:
-            a = o.aporte
-            motivo = _MOTIVOS[o.motivo]
+        for fuera in de_la_escritura:
+            a = fuera.aporte
+            motivo = _MOTIVOS[fuera.motivo]
             if a.plantilla_id is not None and a.trazo_id in muros:
                 base = de_un_muro(a.trazo_id)
                 parte = self._parte_del_muro(a, muros[a.trazo_id])
@@ -421,16 +421,16 @@ class RastroDeArtefactos:
             concepto = ficha(a.concepto_id, a.concepto_clave)
             anotar(
                 (motivo, base["origen_id"], a.concepto_id, parte, a.unidad), a.cantidad.quantize(_SEIS),
-                lambda o=o, base=base, parte=parte, concepto=concepto, motivo=motivo, a=a: renglon(motivo, base, parte, concepto, a.unidad, _texto(o)),
+                lambda fuera=fuera, base=base, parte=parte, concepto=concepto, motivo=motivo, a=a: renglon(motivo, base, parte, concepto, a.unidad, _texto(fuera)),
             )
 
         juntas: dict[tuple[Any, ...], list[Omitido]] = {}
-        for o in por_cosa:
-            a, sin = o.aporte, o.aporte.sin_partida
+        for fuera in por_cosa:
+            a, sin = fuera.aporte, fuera.aporte.sin_partida
             assert sin is not None
-            juntas.setdefault((_MOTIVOS[o.motivo], a.concepto_id, sin.planta_id, a.unidad, a.cosa, sin.texto), []).append(o)
-        for llave, grupo in juntas.items():
-            motivo, concepto_id, _, unidad, cosa, texto = llave
+            juntas.setdefault((_MOTIVOS[fuera.motivo], a.concepto_id, sin.planta_id, a.unidad, a.cosa, sin.texto), []).append(fuera)
+        for de_la_cosa, grupo in juntas.items():
+            motivo, concepto_id, _, unidad, cosa, texto = de_la_cosa
             a, sin = grupo[0].aporte, grupo[0].aporte.sin_partida
             assert sin is not None
             cosas = {x for o in grupo for x in o.aporte.cosas}
@@ -446,10 +446,10 @@ class RastroDeArtefactos:
             )
             if motivo is MotivoSinSumar.FALTA_PARTIDA:
                 fila["que_hacer"] = "Ponlo con «Elegir del catálogo»."
-            filas[llave] = {**fila, "cantidad": sum((o.aporte.cantidad for o in grupo), _CERO).quantize(_SEIS)}
+            filas[de_la_cosa] = {**fila, "cantidad": sum((o.aporte.cantidad for o in grupo), _CERO).quantize(_SEIS)}
 
-        for llave, trazos in de_varios.items():
-            fila = filas[llave]
+        for de_la_cosa, trazos in de_varios.items():
+            fila = filas[de_la_cosa]
             fila["muros"] = len(trazos)
             if len(trazos) > 1:
                 hojas_de_la_fila = {muros[t]["plano_id"] for t in trazos}
