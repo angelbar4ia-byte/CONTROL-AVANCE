@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
+    AVISA_PRECIOS,
     ActualizarApuDesdeElementoDep,
     AutorizarElementosDep,
 )
@@ -202,7 +203,7 @@ async def autorizar_elemento(elemento_id: UUID, ctx: ContextoActual, caso_uso: A
     "/revisiones-de-elementos/{revision_id}/autorizar",
     response_model=VersionAutorizada,
     summary="Autorizar la propuesta de Costos (un cambio del elemento o la actualización de un APU): se aplica y nace la versión",
-    dependencies=[Depends(exigir_rol(*ROLES_QUE_AUTORIZAN))],
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_AUTORIZAN)), AVISA_PRECIOS],
     responses=_RESPUESTAS_DE_AUTORIZAR,
 )
 async def autorizar_revision(revision_id: UUID, ctx: ContextoActual, caso_uso: AutorizarElementosDep) -> VersionAutorizada:
@@ -235,7 +236,7 @@ async def plan_de_apu(elemento_id: UUID, fila_id: UUID, caso_uso: ActualizarApuD
     "/elementos-parametricos/{elemento_id}/conceptos-por-contexto/{fila_id}/apu/confirmar",
     response_model=ConfirmarApuRespuesta,
     summary="Confirmar el cálculo del elemento y actualizar el APU del concepto (Control de obra lo aplica; Costos lo propone)",
-    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN))],
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_PROPONEN)), AVISA_PRECIOS],
     responses={
         403: {"description": "Lo hacen Control de obra y Costos."},
         404: {"description": "No existe o está fuera de tu alcance."},

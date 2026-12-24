@@ -22,14 +22,16 @@ La **lectura** de catálogos también se sirve directo de Supabase al front
 
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from obractrl.adapters.api.casos_uso import (
+    AVISA_PRECIOS,
     CrearConceptoDep,
     CrearContratistaDep,
     CrearCuadrillaDep,
@@ -64,6 +66,10 @@ from obractrl.application.casos_uso.gestionar_catalogos import (
     ComandoCrearInsumo,
     ComandoCrearUnidad,
     InsumoCreado,
+)
+from obractrl.application.casos_uso.historial_de_costo import (
+    HistorialDeCosto,
+    InsumoNoEncontrado,
 )
 from obractrl.application.casos_uso.matrices_de_concepto import (
     ComandoPonerMatriz,
@@ -446,6 +452,43 @@ async def crear_insumo(
                 dias_entrega=peticion.dias_entrega,
             )
         )
+    )
+
+
+class CostoDeInsumoRespuesta(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    costo: Decimal | None = Field(default=None, description="Nulo: desde ese día se quedó sin costo.")
+    desde: datetime
+    origen: str | None = Field(default=None, description="`base`: el del catálogo. `almacen`: lo valuó el almacén.")
+    usuario: str | None = None
+    variacion_pct: Decimal | None = Field(default=None, description="Contra el costo anterior. Nulo: no había otro.")
+
+
+class HistorialDeCostoRespuesta(BaseModel):
+    clave: str
+    descripcion: str
+    unidad: str | None = None
+    costo: Decimal | None = Field(default=None, description="El que rige hoy. Nulo: sin costo.")
+    cambios: list[CostoDeInsumoRespuesta] = Field(description="Del más antiguo al más reciente.")
+
+
+@router.get(
+    "/insumos/{insumo_id}/historial-de-costo",
+    response_model=HistorialDeCostoRespuesta,
+    summary="Los costos que ha tenido un insumo",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_VEN_PRECIOS, Rol.PROYECTOS))],
+    responses={404: {"description": "No existe o está fuera de tu alcance."}},
+)
+async def historial_de_costo_de_insumo(insumo_id: UUID, sesion: SesionRLS) -> HistorialDeCostoRespuesta:
+    """El costo que usa la matriz (0230): cuándo entró cada uno al catálogo, quién lo puso y cuánto cambió."""
+    try:
+        insumo, cambios = await HistorialDeCosto(insumos=RepositorioInsumosSQL(sesion)).ejecutar(insumo_id)
+    except InsumoNoEncontrado as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    return HistorialDeCostoRespuesta(
+        clave=insumo["clave"], descripcion=insumo["descripcion"], unidad=insumo["unidad"], costo=insumo["costo"],
+        cambios=[CostoDeInsumoRespuesta.model_validate(c) for c in cambios],
     )
 
 
@@ -1536,7 +1579,7 @@ async def eliminar_version_de_cpu(
     response_model=VersionPublicadaRespuesta,
     status_code=status.HTTP_201_CREATED,
     summary="Publica una nueva versión del CPU",
-    dependencies=[PUBLICA_CPU],
+    dependencies=[PUBLICA_CPU, AVISA_PRECIOS],
     responses={
         404: {"description": "El concepto no existe o está fuera de tu alcance."},
         422: {"description": "Composición cíclica o precio inválido (§7.3)."},

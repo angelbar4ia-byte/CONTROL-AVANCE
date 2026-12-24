@@ -18,6 +18,11 @@ from obractrl.application.casos_uso.calcular_cpu import (
     ConceptoNoEncontrado,
     componentes_por_clave,
 )
+from obractrl.application.eventos import (
+    PrecioDevuelto,
+    PrecioPorAutorizar,
+    PublicadorEventos,
+)
 from obractrl.application.puertos.repositorios import (
     RepositorioConceptos,
     UnidadDeTrabajo,
@@ -198,6 +203,7 @@ class ConsultarCatalogoGlobal(_ConVersiones):
         return [
             {
                 "tipo_hijo": r.tipo_hijo,
+                "insumo_id": catalogo.get((str(TipoHijoExplosion.INSUMO), r.clave), {}).get("id") if r.tipo_hijo is TipoHijoExplosion.INSUMO else None,
                 "clave": r.clave,
                 "descripcion": catalogo.get((str(r.tipo_hijo), r.clave), {}).get("descripcion"),
                 "unidad": catalogo.get((str(r.tipo_hijo), r.clave), {}).get("unidad"),
@@ -212,9 +218,12 @@ class ConsultarCatalogoGlobal(_ConVersiones):
 
 
 class PrepararPrecio(_ConVersiones):
-    def __init__(self, *, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos, uow: UnidadDeTrabajo) -> None:
+    def __init__(
+        self, *, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos, uow: UnidadDeTrabajo, eventos: PublicadorEventos
+    ) -> None:
         super().__init__(versiones=versiones, conceptos=conceptos)
         self._uow = uow
+        self._eventos = eventos
 
     async def ejecutar(self, cmd: ComandoPrepararPrecio) -> UUID:
         estado = estado_al_guardar(cmd.rol, enviar=cmd.enviar)
@@ -247,6 +256,8 @@ class PrepararPrecio(_ConVersiones):
                     }
                 )
             await self._uow.commit()
+        if estado is EstadoDeVersion.POR_AUTORIZAR:
+            await self._eventos.publicar(PrecioPorAutorizar(cmd.concepto_id, cmd.usuario_id))
         return version_id
 
     @staticmethod
@@ -341,11 +352,14 @@ class PrepararPrecio(_ConVersiones):
 class DecidirVersion(_ConVersiones):
     """Lo que solo decide Control de obra."""
 
-    def __init__(self, *, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos, uow: UnidadDeTrabajo) -> None:
+    def __init__(
+        self, *, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos, uow: UnidadDeTrabajo, eventos: PublicadorEventos
+    ) -> None:
         super().__init__(versiones=versiones, conceptos=conceptos)
         self._uow = uow
+        self._eventos = eventos
 
-    async def ejecutar(self, version_id: UUID, paso: str, *, rol: Rol, nota: str | None = None) -> None:
+    async def ejecutar(self, version_id: UUID, paso: str, *, rol: Rol, usuario_id: UUID, nota: str | None = None) -> None:
         validar_que_autoriza(rol)
         async with self._uow:
             concepto_id = await self._versiones.concepto_de(version_id)
@@ -369,3 +383,5 @@ class DecidirVersion(_ConVersiones):
             else:
                 await self._versiones.cambiar_estado(version_id, str(EstadoDeVersion.RETIRADA))
             await self._uow.commit()
+        if paso == "devolver":
+            await self._eventos.publicar(PrecioDevuelto(concepto_id, version["propuesta_por_id"], (nota or "").strip(), usuario_id))

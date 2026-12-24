@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TipoHijoExplosion } from "./tipoHijoExplosion";
+import type { RenglonRespuestaInsumoId } from "./renglonRespuestaInsumoId";
 import type { RenglonRespuestaDescripcion } from "./renglonRespuestaDescripcion";
 import type { RenglonRespuestaUnidad } from "./renglonRespuestaUnidad";
 import type { RenglonRespuestaCostoUnitario } from "./renglonRespuestaCostoUnitario";
@@ -14,6 +15,8 @@ import type { RenglonRespuestaImporte } from "./renglonRespuestaImporte";
 
 export interface RenglonRespuesta {
   tipo_hijo: TipoHijoExplosion;
+  /** Nulo: es otra matriz o ya no está en el catálogo. */
+  insumo_id?: RenglonRespuestaInsumoId;
   clave: string;
   descripcion?: RenglonRespuestaDescripcion;
   unidad?: RenglonRespuestaUnidad;

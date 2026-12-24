@@ -37,6 +37,10 @@ __all__ = [
     "IncidenciaDetiene",
     "Manejador",
     "PartesCambiaronDeEstado",
+    "PrecioDevuelto",
+    "PrecioPorAutorizar",
+    "PreciosPedidos",
+    "PreciosResueltos",
     "PublicadorEventos",
     "ReprogramacionAplicada",
     "ReprogramacionObservada",
@@ -177,6 +181,40 @@ class PartesCambiaronDeEstado:
     usuario_id: UUID | None = None
     programa_por_revisar: tuple[str, ...] = ()
     """Las partes devueltas que tenían programa: su programa quedó por revisar (D-571)."""
+
+
+@dataclass(frozen=True, slots=True)
+class PreciosPedidos:
+    """Alguien pidió precios que el catálogo global no tiene: Costos los prepara y Control de obra los autoriza."""
+
+    solicitudes: tuple[UUID, ...]
+    usuario_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class PreciosResueltos:
+    """Pudieron quedar resueltas solicitudes de precio. Cuáles faltan de avisar lo sabe la base (0228), porque un precio entra en vigor
+    por varios caminos: el catálogo global, una carga, una corrección."""
+
+    usuario_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class PrecioPorAutorizar:
+    """Costos mandó un precio: le toca a Control de obra."""
+
+    concepto_id: UUID
+    usuario_id: UUID
+
+
+@dataclass(frozen=True, slots=True)
+class PrecioDevuelto:
+    """Control de obra no autorizó el precio y dijo por qué."""
+
+    concepto_id: UUID
+    propuesta_por: UUID | None
+    nota: str
+    usuario_id: UUID
 
 
 @runtime_checkable

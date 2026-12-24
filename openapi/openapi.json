@@ -2126,6 +2126,58 @@
         }
       }
     },
+    "/api/v1/insumos/{insumo_id}/historial-de-costo": {
+      "get": {
+        "tags": [
+          "catalogos"
+        ],
+        "summary": "Los costos que ha tenido un insumo",
+        "description": "El costo que usa la matriz (0230): cuándo entró cada uno al catálogo, quién lo puso y cuánto cambió.",
+        "operationId": "historial_de_costo_de_insumo_api_v1_insumos__insumo_id__historial_de_costo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "insumo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Insumo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorialDeCostoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/materiales": {
       "get": {
         "tags": [
@@ -3946,6 +3998,70 @@
         ]
       }
     },
+    "/api/v1/hojas-de-presupuesto/sobrecosto-minimo": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "El sobrecosto mínimo de la organización",
+        "operationId": "ver_sobrecosto_minimo_api_v1_hojas_de_presupuesto_sobrecosto_minimo_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SobrecostoMinimoCuerpo-Output"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Fijar o quitar el sobrecosto mínimo",
+        "description": "Por debajo de él solo Control de obra guarda un sobrecosto o emite una cotización. Lo ya cotizado no cambia.",
+        "operationId": "fijar_sobrecosto_minimo_api_v1_hojas_de_presupuesto_sobrecosto_minimo_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SobrecostoMinimoCuerpo-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/hojas-de-presupuesto/{hoja_id}": {
       "get": {
         "tags": [
@@ -4051,7 +4167,7 @@
           "hojas-de-presupuesto"
         ],
         "summary": "Fijar el sobrecosto de la hoja",
-        "description": "Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había.",
+        "description": "Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había. Por debajo del mínimo solo lo\nguarda Control de obra, y con eso autoriza ese piso en esta hoja.",
         "operationId": "fijar_sobrecosto_api_v1_hojas_de_presupuesto__hoja_id__sobrecosto_put",
         "security": [
           {
@@ -4127,6 +4243,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ExplosionDeHojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/simulacion": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "¿Qué pasa si cambian estos costos?",
+        "description": "Solo calcula: la hoja y el catálogo se quedan como están.",
+        "operationId": "simular_hoja_api_v1_hojas_de_presupuesto__hoja_id__simulacion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimularPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulacionRespuesta"
                 }
               }
             }
@@ -4498,6 +4676,90 @@
         }
       }
     },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/solicitudes-de-precio": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Pedir de una vez los precios que faltan en la hoja",
+        "description": "Los que nadie ha pedido, uno por concepto. No repite los que ya se rechazaron: esos se piden uno por uno.",
+        "operationId": "pedir_precios_que_faltan_api_v1_hojas_de_presupuesto__hoja_id__solicitudes_de_precio_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedirPrecioPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreciosPedidosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-de-precio/resumen": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Cuántos precios esperan a alguien",
+        "operationId": "resumen_de_precios_api_v1_solicitudes_de_precio_resumen_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenDePreciosRespuesta"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/solicitudes-de-precio": {
       "get": {
         "tags": [
@@ -4763,7 +5025,7 @@
           "cotizaciones-de-hoja"
         ],
         "summary": "Emitir una cotización con lo que hoy tiene la hoja",
-        "description": "Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta.",
+        "description": "Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta. Con un sobrecosto por\ndebajo del mínimo solo la emite Control de obra, o quien sea si Control de obra lo autorizó en la hoja.",
         "operationId": "cotizar_hoja_api_v1_hojas_de_presupuesto__hoja_id__cotizaciones_post",
         "security": [
           {
@@ -4882,6 +5144,124 @@
           },
           "503": {
             "description": "El servidor no tiene con qué generar PDF."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/comparables": {
+      "get": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Con cuáles se puede comparar: las de su hoja y las del mismo cliente",
+        "operationId": "cotizaciones_comparables_api_v1_cotizaciones_de_hoja__cotizacion_id__comparables_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CotizacionComparableRespuesta"
+                  },
+                  "title": "Response Cotizaciones Comparables Api V1 Cotizaciones De Hoja  Cotizacion Id  Comparables Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/comparacion": {
+      "get": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Qué cambió entre dos cotizaciones",
+        "operationId": "comparar_cotizaciones_api_v1_cotizaciones_de_hoja__cotizacion_id__comparacion_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          },
+          {
+            "name": "con",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "La otra cotización. El orden no importa.",
+              "title": "Con"
+            },
+            "description": "La otra cotización. El orden no importa."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparacionDeCotizacionesRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
           },
           "422": {
             "description": "Validation Error",
@@ -47506,6 +47886,113 @@
         ],
         "title": "CambioDeCastillosRespuesta"
       },
+      "CambioDeCotizacionRespuesta": {
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoDeCambio"
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida",
+            "description": "La ruta de partidas. Nula: está en la raíz."
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "descripcion_anterior": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion Anterior",
+            "description": "Solo si el cliente leía otra cosa."
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "antes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineaComparadaRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ahora": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineaComparadaRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "diferencia": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia"
+          },
+          "por_cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Por Cantidad"
+          },
+          "por_costo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Por Costo"
+          },
+          "por_sobrecosto": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Por Sobrecosto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "descripcion",
+          "diferencia",
+          "por_cantidad",
+          "por_costo",
+          "por_sobrecosto"
+        ],
+        "title": "CambioDeCotizacionRespuesta"
+      },
       "CambioDeEspacio": {
         "properties": {
           "plantilla_id": {
@@ -47600,6 +48087,37 @@
           "despues"
         ],
         "title": "CambioDeFabrica"
+      },
+      "CambioDeInsumoPeticion": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Clave"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": -99.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,7}0*$)\\d{0,4}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Pct",
+            "description": "10: sube 10 %. −5: baja 5 %."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "pct"
+        ],
+        "title": "CambioDeInsumoPeticion"
       },
       "CambioDeLaPropuesta": {
         "properties": {
@@ -52052,6 +52570,74 @@
           "avisos"
         ],
         "title": "ColocacionDelMuroRespuesta"
+      },
+      "ComparacionDeCotizacionesRespuesta": {
+        "properties": {
+          "antes": {
+            "$ref": "#/components/schemas/LadoDeComparacionRespuesta",
+            "description": "La más antigua de las dos."
+          },
+          "ahora": {
+            "$ref": "#/components/schemas/LadoDeComparacionRespuesta"
+          },
+          "diferencia": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia",
+            "description": "Antes de IVA. Es la suma de los cinco motivos."
+          },
+          "agregado": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Agregado"
+          },
+          "quitado": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quitado"
+          },
+          "por_cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Por Cantidad"
+          },
+          "por_costo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Por Costo"
+          },
+          "por_sobrecosto": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Por Sobrecosto"
+          },
+          "iguales": {
+            "type": "integer",
+            "title": "Iguales",
+            "description": "Conceptos que siguen con la misma cantidad y el mismo precio."
+          },
+          "cambios": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeCotizacionRespuesta"
+            },
+            "type": "array",
+            "title": "Cambios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "antes",
+          "ahora",
+          "diferencia",
+          "agregado",
+          "quitado",
+          "por_cantidad",
+          "por_costo",
+          "por_sobrecosto",
+          "iguales",
+          "cambios"
+        ],
+        "title": "ComparacionDeCotizacionesRespuesta"
       },
       "ComparacionDeMedida": {
         "properties": {
@@ -56519,6 +57105,61 @@
         ],
         "title": "ConceptoRespuesta"
       },
+      "ConceptoSimuladoRespuesta": {
+        "properties": {
+          "renglon_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Renglon Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "precio_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Antes",
+            "description": "Costo directo por unidad."
+          },
+          "precio_ahora": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Ahora"
+          },
+          "importe_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Antes"
+          },
+          "importe_ahora": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Ahora"
+          }
+        },
+        "type": "object",
+        "required": [
+          "renglon_id",
+          "clave",
+          "descripcion",
+          "cantidad",
+          "precio_antes",
+          "precio_ahora",
+          "importe_antes",
+          "importe_ahora"
+        ],
+        "title": "ConceptoSimuladoRespuesta"
+      },
       "ConceptoTomaPeticion": {
         "properties": {
           "unidad": {
@@ -58803,6 +59444,69 @@
         ],
         "title": "CorteDelBaston"
       },
+      "CostoDeInsumoRespuesta": {
+        "properties": {
+          "costo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo",
+            "description": "Nulo: desde ese día se quedó sin costo."
+          },
+          "desde": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Desde"
+          },
+          "origen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen",
+            "description": "`base`: el del catálogo. `almacen`: lo valuó el almacén."
+          },
+          "usuario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario"
+          },
+          "variacion_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variacion Pct",
+            "description": "Contra el costo anterior. Nulo: no había otro."
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde"
+        ],
+        "title": "CostoDeInsumoRespuesta"
+      },
       "CostoDeJornadaPeticion": {
         "properties": {
           "costo_jornada": {
@@ -59340,6 +60044,57 @@
           "altura_m"
         ],
         "title": "CotasDelCimiento"
+      },
+      "CotizacionComparableRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "folio": {
+            "type": "string",
+            "title": "Folio"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "cliente": {
+            "type": "string",
+            "title": "Cliente"
+          },
+          "creada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creada En"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeCotizacion"
+          },
+          "subtotal": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Subtotal"
+          },
+          "misma_hoja": {
+            "type": "boolean",
+            "title": "Misma Hoja",
+            "description": "Falso: es de otra hoja, para el mismo cliente."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folio",
+          "nombre",
+          "cliente",
+          "creada_en",
+          "estado",
+          "subtotal",
+          "misma_hoja"
+        ],
+        "title": "CotizacionComparableRespuesta"
       },
       "CotizacionCreadaRespuesta": {
         "properties": {
@@ -74734,6 +75489,57 @@
         ],
         "title": "HileraDeLloraderos"
       },
+      "HistorialDeCostoRespuesta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "costo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo",
+            "description": "El que rige hoy. Nulo: sin costo."
+          },
+          "cambios": {
+            "items": {
+              "$ref": "#/components/schemas/CostoDeInsumoRespuesta"
+            },
+            "type": "array",
+            "title": "Cambios",
+            "description": "Del más antiguo al más reciente."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "cambios"
+        ],
+        "title": "HistorialDeCostoRespuesta"
+      },
       "HojaActualizada": {
         "properties": {
           "plano_id": {
@@ -74975,6 +75781,11 @@
             "title": "Total Venta",
             "description": "A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio."
           },
+          "bajo_el_minimo": {
+            "type": "boolean",
+            "title": "Bajo El Minimo",
+            "description": "Su sobrecosto queda por debajo del mínimo y Control de obra no lo ha autorizado."
+          },
           "ultima_cotizacion": {
             "anyOf": [
               {
@@ -74988,6 +75799,11 @@
           },
           "venta": {
             "$ref": "#/components/schemas/VentaRespuesta"
+          },
+          "por_pedir": {
+            "type": "integer",
+            "title": "Por Pedir",
+            "description": "Conceptos sin precio que nadie ha pedido."
           },
           "renglones": {
             "items": {
@@ -75009,7 +75825,9 @@
           "por_actualizar",
           "al_actualizar",
           "total_venta",
+          "bajo_el_minimo",
           "venta",
+          "por_pedir",
           "renglones"
         ],
         "title": "HojaRespuesta"
@@ -77958,6 +78776,19 @@
       },
       "InsumoDeHojaRespuesta": {
         "properties": {
+          "insumo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insumo Id",
+            "description": "Nulo: ya no está en el catálogo."
+          },
           "clave": {
             "type": "string",
             "title": "Clave"
@@ -78924,6 +79755,83 @@
         ],
         "title": "InsumoRespuesta"
       },
+      "InsumoSimuladoRespuesta": {
+        "properties": {
+          "insumo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insumo Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "costo_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Antes"
+          },
+          "costo_ahora": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Ahora"
+          },
+          "importe_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Antes"
+          },
+          "importe_ahora": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe Ahora"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "cantidad",
+          "costo_antes",
+          "costo_ahora",
+          "importe_antes",
+          "importe_ahora"
+        ],
+        "title": "InsumoSimuladoRespuesta"
+      },
       "InsumosDelCimiento": {
         "properties": {
           "piedra_a_comprar_m3": {
@@ -79308,6 +80216,97 @@
         ],
         "title": "ItemProgramaBaseRespuesta"
       },
+      "LadoDeComparacionRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "folio": {
+            "type": "string",
+            "title": "Folio"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "cliente": {
+            "type": "string",
+            "title": "Cliente"
+          },
+          "creada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creada En"
+          },
+          "costo_directo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Directo"
+          },
+          "sobrecosto_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sobrecosto Pct",
+            "description": "El que se cobró de hecho: antes de IVA entre costo directo."
+          },
+          "subtotal": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Subtotal"
+          },
+          "iva_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iva Pct",
+            "description": "Nulo: se cotizó «más IVA»."
+          },
+          "iva": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iva"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folio",
+          "nombre",
+          "cliente",
+          "creada_en",
+          "costo_directo",
+          "subtotal",
+          "total"
+        ],
+        "title": "LadoDeComparacionRespuesta"
+      },
       "LadoDelMuroConCapas": {
         "properties": {
           "lado": {
@@ -79570,6 +80569,33 @@
           "concepto_id"
         ],
         "title": "LigarSolicitudPeticion"
+      },
+      "LineaComparadaRespuesta": {
+        "properties": {
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "precio": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio",
+            "description": "De venta."
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cantidad",
+          "precio",
+          "importe"
+        ],
+        "title": "LineaComparadaRespuesta"
       },
       "LineaDeAcabadoRespuesta": {
         "properties": {
@@ -92961,6 +93987,19 @@
         "title": "PrecioUnitarioRespuesta",
         "description": "CPU con su desglose de destajo (§7.3, §11.1)."
       },
+      "PreciosPedidosRespuesta": {
+        "properties": {
+          "pedidos": {
+            "type": "integer",
+            "title": "Pedidos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pedidos"
+        ],
+        "title": "PreciosPedidosRespuesta"
+      },
       "PrepararPrecioPeticion": {
         "properties": {
           "version_id": {
@@ -98094,6 +99133,18 @@
             ],
             "title": "Solicitud Id",
             "description": "Su precio ya está pedido."
+          },
+          "rechazo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rechazo",
+            "description": "Por qué se rechazó la última vez que se pidió su precio. Solo si sigue sin él."
           }
         },
         "type": "object",
@@ -98632,6 +99683,19 @@
         "properties": {
           "tipo_hijo": {
             "$ref": "#/components/schemas/TipoHijoExplosion"
+          },
+          "insumo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insumo Id",
+            "description": "Nulo: es otra matriz o ya no está en el catálogo."
           },
           "clave": {
             "type": "string",
@@ -100530,6 +101594,11 @@
             "title": "Total Venta",
             "description": "A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio."
           },
+          "bajo_el_minimo": {
+            "type": "boolean",
+            "title": "Bajo El Minimo",
+            "description": "Su sobrecosto queda por debajo del mínimo y Control de obra no lo ha autorizado."
+          },
           "ultima_cotizacion": {
             "anyOf": [
               {
@@ -100553,7 +101622,8 @@
           "sin_precio",
           "por_actualizar",
           "al_actualizar",
-          "total_venta"
+          "total_venta",
+          "bajo_el_minimo"
         ],
         "title": "ResumenDeHojaRespuesta"
       },
@@ -100732,6 +101802,32 @@
         ],
         "title": "ResumenDeObraRespuesta",
         "description": "Un renglón de «Presupuesto de obras» (§5.1)."
+      },
+      "ResumenDePreciosRespuesta": {
+        "properties": {
+          "pedidos": {
+            "type": "integer",
+            "title": "Pedidos",
+            "description": "Solicitudes que nadie ha contestado."
+          },
+          "por_autorizar": {
+            "type": "integer",
+            "title": "Por Autorizar",
+            "description": "Versiones del catálogo que esperan a Control de obra."
+          },
+          "resueltos": {
+            "type": "integer",
+            "title": "Resueltos",
+            "description": "Los que pediste tú y ya tienen respuesta, pero su renglón sigue sin precio."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pedidos",
+          "por_autorizar",
+          "resueltos"
+        ],
+        "title": "ResumenDePreciosRespuesta"
       },
       "ResumenDelRastro": {
         "properties": {
@@ -101807,6 +102903,132 @@
         ],
         "title": "SeparacionExcedidaRespuesta"
       },
+      "SimulacionRespuesta": {
+        "properties": {
+          "costo_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Antes"
+          },
+          "costo_ahora": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Ahora"
+          },
+          "venta_antes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Venta Antes"
+          },
+          "venta_ahora": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Venta Ahora",
+            "description": "Con el mismo sobrecosto."
+          },
+          "sobrecosto_pct": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sobrecosto Pct"
+          },
+          "sobrecosto_sin_subir_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sobrecosto Sin Subir Pct",
+            "description": "En cuánto queda si el precio de venta no se mueve."
+          },
+          "minimo_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo Pct"
+          },
+          "bajo_el_minimo": {
+            "type": "boolean",
+            "title": "Bajo El Minimo",
+            "description": "Sin subir el precio de venta, el sobrecosto quedaría por debajo del mínimo."
+          },
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoSimuladoRespuesta"
+            },
+            "type": "array",
+            "title": "Insumos",
+            "description": "Los que cambian; primero el que más mueve."
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoSimuladoRespuesta"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          },
+          "sin_desglose": {
+            "items": {
+              "$ref": "#/components/schemas/SinDesgloseRespuesta"
+            },
+            "type": "array",
+            "title": "Sin Desglose",
+            "description": "Con precio y sin matriz: se quedan como están."
+          },
+          "sin_costo_hoy": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sin Costo Hoy",
+            "description": "Insumos sin costo en el catálogo: se quedan con el de su matriz."
+          }
+        },
+        "type": "object",
+        "required": [
+          "costo_antes",
+          "costo_ahora",
+          "venta_antes",
+          "venta_ahora",
+          "sobrecosto_pct",
+          "bajo_el_minimo",
+          "insumos",
+          "conceptos",
+          "sin_desglose",
+          "sin_costo_hoy"
+        ],
+        "title": "SimulacionRespuesta"
+      },
+      "SimularPeticion": {
+        "properties": {
+          "cambios": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeInsumoPeticion"
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "title": "Cambios",
+            "default": []
+          },
+          "costos_de_hoy": {
+            "type": "boolean",
+            "title": "Costos De Hoy",
+            "description": "Parte del costo que hoy tiene el catálogo, no del que guardó cada matriz.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "SimularPeticion"
+      },
       "SinDesgloseRespuesta": {
         "properties": {
           "clave": {
@@ -101847,6 +103069,57 @@
           "motivo"
         ],
         "title": "SinDesgloseRespuesta"
+      },
+      "SobrecostoMinimoCuerpo-Input": {
+        "properties": {
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,7}0*$)\\d{0,4}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct",
+            "description": "Sobre el costo directo: 42.86 equivale al factor 0.7. Nulo: sin mínimo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pct"
+        ],
+        "title": "SobrecostoMinimoCuerpo",
+        "description": "Lo que se lee y lo que se manda."
+      },
+      "SobrecostoMinimoCuerpo-Output": {
+        "properties": {
+          "pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,7}0*$)\\d{0,4}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct",
+            "description": "Sobre el costo directo: 42.86 equivale al factor 0.7. Nulo: sin mínimo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pct"
+        ],
+        "title": "SobrecostoMinimoCuerpo",
+        "description": "Lo que se lee y lo que se manda."
       },
       "SobrecostoPeticion": {
         "properties": {
@@ -103156,6 +104429,15 @@
           "etapa"
         ],
         "title": "TipoDeAmpliacion"
+      },
+      "TipoDeCambio": {
+        "type": "string",
+        "enum": [
+          "agregado",
+          "quitado",
+          "cambiado"
+        ],
+        "title": "TipoDeCambio"
       },
       "TipoDeDuctoDeLaFicha": {
         "properties": {
@@ -108904,6 +110186,54 @@
             "type": "string",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Redondeo"
+          },
+          "minimo_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo Pct",
+            "description": "El que rige en esta hoja: el de la organización o hasta donde autorizó Control de obra. Nulo: sin mínimo."
+          },
+          "minimo_de_la_organizacion_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo De La Organizacion Pct"
+          },
+          "minimo_autorizado_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo Autorizado Por"
+          },
+          "minimo_autorizado_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimo Autorizado En"
           }
         },
         "type": "object",

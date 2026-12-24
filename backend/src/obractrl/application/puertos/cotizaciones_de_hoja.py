@@ -11,6 +11,10 @@ class RepositorioCotizacionesDeHoja(Protocol):
         """Sin sus renglones, la más reciente primero."""
         ...
 
+    async def todas(self) -> list[dict[str, Any]]:
+        """Las de la organización, sin sus renglones: la más reciente primero."""
+        ...
+
     async def obtener(self, cotizacion_id: UUID, *, bloquear: bool = False) -> dict[str, Any] | None:
         """Con sus renglones y el nombre de la organización que cotiza."""
         ...
