@@ -94,6 +94,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
                   {e.nombre} <span className="mono text-xs text-mute">{e.conceptos[0]?.clave}</span>
                 </span>
               </label>
+              {colocado.ya_contados?.[e.uid] && <span className="text-xs text-mute">No suma aquí: {colocado.ya_contados[e.uid]}</span>}
               {e.conceptos.length > 1 && (
                 <select
                   className="select"
