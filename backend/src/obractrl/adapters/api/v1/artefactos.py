@@ -272,6 +272,7 @@ class ArtefactoColocado(BaseModel):
     espacio_id: UUID | None
     opciones: dict[str, OpcionDeElemento]
     version_para_actualizar: int | None
+    ya_contados: dict[str, str] = Field(default_factory=dict, description="Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta.")
 
 
 class ActualizacionDeColocados(BaseModel):

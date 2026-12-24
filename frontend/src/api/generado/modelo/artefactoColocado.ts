@@ -13,6 +13,7 @@ import type { ArtefactoColocadoTipo } from "./artefactoColocadoTipo";
 import type { ArtefactoColocadoEspacioId } from "./artefactoColocadoEspacioId";
 import type { ArtefactoColocadoOpciones } from "./artefactoColocadoOpciones";
 import type { ArtefactoColocadoVersionParaActualizar } from "./artefactoColocadoVersionParaActualizar";
+import type { ArtefactoColocadoYaContados } from "./artefactoColocadoYaContados";
 
 export interface ArtefactoColocado {
   id: string;
@@ -31,4 +32,6 @@ export interface ArtefactoColocado {
   espacio_id: ArtefactoColocadoEspacioId;
   opciones: ArtefactoColocadoOpciones;
   version_para_actualizar: ArtefactoColocadoVersionParaActualizar;
+  /** Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta. */
+  ya_contados?: ArtefactoColocadoYaContados;
 }

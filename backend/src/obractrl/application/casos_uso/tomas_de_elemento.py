@@ -18,6 +18,7 @@ from uuid import UUID
 from obractrl.application import lecturas_recordadas
 from obractrl.application.casos_uso.aportes_de_artefactos import (
     aportes_de_artefactos,
+    conceptos_del_vano,
 )
 from obractrl.application.casos_uso.castillos_de_la_red import (
     HojaParaApoyos,
@@ -50,7 +51,7 @@ from obractrl.domain.cuantificacion.cadenas_del_muro import (
     apoyos_de_castillos,
     vanos_de_muro,
 )
-from obractrl.domain.cuantificacion.carpinteria import area_de_pieza_m2, es_unidad_de_m2
+from obractrl.domain.cuantificacion.carpinteria import area_de_pieza_m2
 from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     colocar_plantilla,
     m2_de_castillos_estimados,
@@ -72,7 +73,6 @@ from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
     TipoNodoCuantificacion,
 )
-from obractrl.domain.cuantificacion.vanos_en_tramo import unidad_de_pieza
 
 __all__ = ["SincronizarTomas", "filas_de_toma", "totales_de_trazos"]
 
@@ -507,13 +507,11 @@ class SincronizarTomas:
         lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=solo)
         salida: list[Aporte] = []
         for f in filas:
-            concepto_ok = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))
-            subcontrato_ok = f.get("subcontrato_id") is not None and es_unidad_de_m2(f.get("subcontrato_unidad"))
+            concepto_id, subcontrato_id = conceptos_del_vano(f)
+            concepto_ok, subcontrato_ok = concepto_id is not None, subcontrato_id is not None
             if not concepto_ok and not subcontrato_ok:
                 continue
             m2 = area_de_pieza_m2(f["ancho_m"], f["alto_m"], f["piezas"])
-            concepto_id = UUID(str(f["concepto_id"])) if concepto_ok else None
-            subcontrato_id = UUID(str(f["subcontrato_id"])) if subcontrato_ok else None
             for parte in por_espacio({**f, "piezas": f["piezas"], "metros": m2}):
                 espacio = UUID(str(parte["espacio_id"])) if parte.get("espacio_id") else None
                 nivel = UUID(str(f["nivel_id"])) if f.get("nivel_id") else None
@@ -532,7 +530,14 @@ class SincronizarTomas:
     async def _tomas_de_artefactos(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         if self._artefactos is None or self._parametrico is None:
             return []
-        return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, solo=solo)
+        return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, solo=solo)
+
+    async def elementos_que_ya_cuenta_su_puerta(self, obra_id: UUID) -> dict[str, dict[str, str]]:
+        """Por colocado y elemento, lo que un artefacto puesto en una puerta o ventana no suma porque ella ya lo cuenta. Solo lee."""
+        ya: dict[str, dict[str, str]] = {}
+        if self._artefactos is not None and self._parametrico is not None:
+            await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ya_contados=ya)
+        return ya
 
     async def _tomas_de_castillos_de_la_red(
         self, obra_id: UUID, plantilla_de: dict[Any, Any], omisiones: list[Omision] | None = None

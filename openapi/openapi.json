@@ -43997,6 +43997,14 @@
               }
             ],
             "title": "Version Para Actualizar"
+          },
+          "ya_contados": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Ya Contados",
+            "description": "Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta."
           }
         },
         "type": "object",

@@ -217,6 +217,23 @@ def test_varias_en_la_rama_la_de_su_planta_y_si_queda_duda_pregunta() -> None:
     assert not duda.cuenta and {o.id for o in duda.opciones} == {pb.id, pa.id}
 
 
+def test_la_altura_de_otra_planta_no_desempata_dentro_de_la_rama() -> None:
+    """Oro 4.01: rama «INSTALACIONES HIDRAULICAS PB», puesto en planta alta sobre la losa 4.20; el nivel de arriba mide 3.00, que es la losa de abajo."""
+    baja = partida("INSTALACIONES HIDRAULICAS PB", "HID LOSA ENTREPISO 3.00", nivel=PB)
+    alta = partida("INSTALACIONES HIDRAULICAS PB", "HID LOSA ENTREPISO 4.20", nivel=PB)
+    arriba = Lugar(nivel_de_planta=PA, nombres_de_planta=("PA",), altura_m=Decimal("3.00"), rama="INSTALACIONES HIDRAULICAS PB")
+    duda = destino([baja, alta], arriba)
+    assert not duda.cuenta and {o.id for o in duda.opciones} == {baja.id, alta.id}
+
+
+def test_la_altura_de_su_planta_si_desempata_dentro_de_la_rama() -> None:
+    baja = partida("Instalaciones", "HID LOSA ENTREPISO 3.00", nivel=PA)
+    alta = partida("Instalaciones", "HID LOSA ENTREPISO 4.20", nivel=PA)
+    lugar = Lugar(nivel_de_planta=PA, altura_m=Decimal("3.00"), rama="Instalaciones")
+    assert destino([baja, alta], lugar).partida == baja
+    assert destino([baja, alta], replace(lugar, altura_m=Decimal("4.20"))).partida == alta
+
+
 def test_lo_elegido_a_mano_manda_sobre_la_rama() -> None:
     elegida = partida("Muros", nivel=PB)
     de_rama = partida("Asador")

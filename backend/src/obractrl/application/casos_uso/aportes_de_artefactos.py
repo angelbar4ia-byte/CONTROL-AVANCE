@@ -21,14 +21,16 @@ from obractrl.domain.cuantificacion.artefacto_general import (
     Medida,
     cantidades_del_colocado,
 )
+from obractrl.domain.cuantificacion.carpinteria import es_unidad_de_m2
 from obractrl.domain.cuantificacion.partidas_de_obra import (
     Destino,
     Lugar,
     SinPartida,
     variante_preferida,
 )
+from obractrl.domain.cuantificacion.vanos_en_tramo import unidad_de_pieza
 
-__all__ = ["aportes_de_artefactos", "destino_del_elemento", "elementos_del_artefacto"]
+__all__ = ["aportes_de_artefactos", "conceptos_del_vano", "destino_del_elemento", "elementos_del_artefacto"]
 
 _CUANTO = Decimal("0.000001")
 
@@ -39,6 +41,13 @@ def _uuid(v: Any) -> UUID | None:
 
 def _medida(v: Any) -> Decimal | None:
     return None if v is None else Decimal(str(v)).quantize(_CUANTO, ROUND_HALF_UP)
+
+
+def conceptos_del_vano(f: Mapping[str, Any]) -> tuple[UUID | None, UUID | None]:
+    """Lo que una puerta o ventana ya cuenta por sí misma: su concepto por pieza y su subcontrato por m² (cada uno, ``None`` si no lo cuenta)."""
+    pieza = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))
+    por_m2 = f.get("subcontrato_id") is not None and es_unidad_de_m2(f.get("subcontrato_unidad"))
+    return (UUID(str(f["concepto_id"])) if pieza else None, UUID(str(f["subcontrato_id"])) if por_m2 else None)
 
 
 def elementos_del_artefacto(filas: Sequence[Mapping[str, Any]]) -> list[ElementoDeArtefacto]:
@@ -84,8 +93,12 @@ def destino_del_elemento(
     return concepto, *destino(concepto)
 
 
-async def aportes_de_artefactos(artefactos: Any, parametrico: Any, obra_id: UUID, *, solo: UUID | None = None) -> list[Aporte]:
-    """Un aporte por elemento y destino de lo colocado en la obra (con ``solo``, de una sola cosa: su trazo o su puerta)."""
+async def aportes_de_artefactos(
+    artefactos: Any, parametrico: Any, obra_id: UUID, *, trazos: Any | None = None, solo: UUID | None = None, ya_contados: dict[str, dict[str, str]] | None = None
+) -> list[Aporte]:
+    """Un aporte por elemento y destino de lo colocado en la obra (con ``solo``, de una sola cosa: su trazo o su puerta).
+
+    En una puerta o ventana no suma el elemento cuyo concepto ella ya cuenta; en ``ya_contados`` queda, por colocado y elemento, cómo decirlo."""
     colocados = await artefactos.medidos(obra_id, solo)
     if not colocados:
         return []
@@ -94,6 +107,12 @@ async def aportes_de_artefactos(artefactos: Any, parametrico: Any, obra_id: UUID
     guardados = await artefactos.elementos_de(ids)
     elementos = {i: elementos_del_artefacto(guardados.get(i, [])) for i in ids}
     lugares = await LugaresDeLaObra.de(parametrico, obra_id, cosa=solo)
+    puertas: dict[str, tuple[str, set[UUID]]] = {}
+    if trazos is not None and any(c["vano_id"] is not None for c in colocados):
+        for f in await trazos.vanos_de_la_obra(obra_id):
+            suyos = {x for x in conceptos_del_vano(f) if x is not None}
+            puertas[str(f["vano_id"])] = ("la ventana" if f["tipo"] == "ventana" else "la puerta", suyos)
+    memoria: dict[tuple[UUID, Lugar, bool], tuple[Destino, SinPartida | None]] = {}
 
     grupos: dict[tuple[str, Lugar, str, UUID | None], dict[str, Any]] = {}
     for c in colocados:
@@ -108,14 +127,20 @@ async def aportes_de_artefactos(artefactos: Any, parametrico: Any, obra_id: UUID
         )
         renglones, _ = cantidades_del_colocado(str(ficha["forma"]), elementos[artefacto_id], medida, c["tipo"], c["opciones"])
         cosa_id = UUID(str(c["vano_id"] if vano else c["trazo_id"]))
+        cual, ya = puertas.get(str(c["vano_id"]), ("", set())) if vano else ("", set())
         for r in renglones:
+            if ya:
+                concepto = destino_del_elemento(lugares, lugar, r.conceptos, arranca=r.lugar == DONDE_ARRANCA, elegido=r.elegido, memoria=memoria)[0]
+                if concepto.concepto_id in ya:
+                    if ya_contados is not None:
+                        ya_contados.setdefault(str(c["id"]), {})[r.uid] = f"ya lo cuenta {cual}"
+                    continue
             g = grupos.setdefault(
                 (artefacto_id, lugar, r.uid, r.elegido), {"renglon": r, "cantidad": Decimal(0), "cosas": [], "trazo": _uuid(c["en_trazo"])}
             )
             g["cantidad"] += r.cantidad
             g["cosas"].append(cosa_id)
 
-    memoria: dict[tuple[UUID, Lugar, bool], tuple[Destino, SinPartida | None]] = {}
     salida: list[Aporte] = []
     for (artefacto_id, lugar, uid, elegido), g in grupos.items():
         ficha, renglon = fichas[artefacto_id], g["renglon"]

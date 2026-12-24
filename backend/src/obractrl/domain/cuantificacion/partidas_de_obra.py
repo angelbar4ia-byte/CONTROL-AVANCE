@@ -286,8 +286,10 @@ def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | N
     if de_su_rama:  # la escribió una persona: no pasa por la salvedad de cimentación
         if len(de_su_rama) == 1:
             return de_su_rama[0], []
-        suyas = [p for p in de_su_rama if _es_de_su_planta(p, lugar)] or de_su_rama
-        hallada = _desempatar(suyas, lugar)
+        de_su_planta = [p for p in de_su_rama if _es_de_su_planta(p, lugar)]
+        suyas = de_su_planta or de_su_rama
+        # La altura de un nivel solo dice algo dentro de su planta: la de arriba puede medir lo mismo que la losa de abajo.
+        hallada = _desempatar(suyas, lugar if de_su_planta else replace(lugar, altura_m=None))
         return (hallada, []) if hallada is not None else (None, suyas)
     generales = [p for p in todas if p.espacio_id is None]
     de_la_rama = [p for p in todas if lugar.espacio_id is not None and p.espacio_id == lugar.espacio_id]

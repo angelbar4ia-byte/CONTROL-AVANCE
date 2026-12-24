@@ -506,3 +506,55 @@ async def test_el_costo_dice_lo_que_el_presupuesto_trae_en_cada_partida(control:
     elementos = next(c for c in costos if c["artefacto_id"] == a["id"])["elementos"]
     por_partida = {e["partida_id"]: Decimal(e["presupuestado"]) for e in elementos}
     assert sum(por_partida.values()) == sum(Decimal(e["importe"]) for e in elementos) == _importe(CONJUNTOS["Asador"])
+
+
+async def test_una_ventana_no_cuenta_dos_veces_la_pieza_que_ya_cuenta_su_tipo(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = CasaDePartidas(control, escenario, presupuesto)
+    await casa.preparar_partidas()
+    await casa.arbol((("CANCELERÍA", ("CANCELERÍA PB",), "BOQ-01", "m"),))
+    await casa.bano(azulejo=False, plantas=("pb",))
+    ventana = await casa.vano("pb", 0, "ventana", "CAN-01", "4")
+    muro = casa.muros[("pb", 0)]
+    tipo = next(v for v in await ok(await control.get(f"{API}/vanos-version?tipo=ventana")))
+    version = tipo["id"]
+    await ok(await control.patch(f"{API}/vanos-version/{version}", json={"concepto_id": casa.ids["CAN-01"]}))
+    await ok(await control.patch(f"{API}/vanos/{ventana}/tipo", json={"version_id": version}))
+    puesta = (await ok(await control.get(f"{API}/trazos/{muro}/vanos")))[0]
+    perimetro = (2 * (Decimal(str(puesta["ancho_m"])) + Decimal(str(puesta["alto_m"])))).quantize(Decimal("0.01"))
+
+    async def medido(clave: str) -> Decimal:
+        filas = await ok(await control.get(f"{API}/obras/{escenario.obra_id}/cuantificacion"))
+        por_nodo = {f["nodo_id"]: Decimal(str(f["cantidad_medida"] or 0)) for f in filas}
+        return sum((por_nodo.get(a, Decimal(0)) for llave, a in casa.actividad.items() if llave.endswith(f"|{clave}")), Decimal(0)).quantize(Decimal("0.01"))
+
+    antes = await medido("BOQ-01")
+    assert await medido("CAN-01") == Decimal("1.00")
+    a = await ok(
+        await control.post(
+            f"{API}/artefactos",
+            json={
+                "nombre": "Ventana armada", "forma": "vano", "clave": "ART-VEN",
+                "elementos": [
+                    {"regla": "por_pieza", "cantidad": "1", "conceptos": [{"concepto_id": casa.ids["CAN-01"]}]},
+                    {"regla": "por_metro_de_perimetro", "cantidad": "1", "conceptos": [{"concepto_id": casa.ids["BOQ-01"]}]},
+                ],
+            },
+        ),
+        201,
+    )
+    await ok(await control.post(f"{API}/artefactos/{a['id']}/validacion", json={"aceptar_avisos": True}))
+    puesto = await ok(await control.put(f"{API}/vanos/{ventana}/artefacto", json={"artefacto_id": a["id"]}))
+    pieza = next(e["uid"] for e in a["elementos"] if e["conceptos"][0]["clave"] == "CAN-01")
+    assert puesto["ya_contados"] == {pieza: "ya lo cuenta la ventana"}
+    assert await medido("CAN-01") == Decimal("1.00")
+    assert await medido("BOQ-01") - antes == perimetro  # la boquilla, con el perímetro de la ventana
+
+    # El tipo deja de contarla: al recalcular vuelve a contar, ahora por el artefacto.
+    await ok(await control.patch(f"{API}/vanos-version/{version}", json={"concepto_id": None}))
+    assert await medido("CAN-01") == Decimal("1.00")
+    assert (await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/artefactos")))[0]["ya_contados"] == {}
+    assert await medido("BOQ-01") - antes == perimetro
+    assert (await control.delete(f"{API}/vanos/{ventana}/artefacto")).status_code == 204
+    assert await medido("CAN-01") == Decimal("0.00")

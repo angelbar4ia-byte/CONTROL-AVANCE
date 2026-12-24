@@ -271,6 +271,7 @@ export type * from "./artefactoColocadoTipo";
 export type * from "./artefactoColocadoTrazoId";
 export type * from "./artefactoColocadoVanoId";
 export type * from "./artefactoColocadoVersionParaActualizar";
+export type * from "./artefactoColocadoYaContados";
 export type * from "./artefactoDeLaFila";
 export type * from "./artefactoDeLaFilaClave";
 export type * from "./artefactoDeLaSalida";
