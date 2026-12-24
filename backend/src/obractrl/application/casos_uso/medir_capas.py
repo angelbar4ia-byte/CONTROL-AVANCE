@@ -516,7 +516,11 @@ class MedidorDeCapas:
             elif partida is None and opciones:
                 motivo = MotivoSinSumar.ELIGE_SU_PARTIDA
                 donde = "la fachada" if fachada else (nombres[1] or nombres[0] or "su planta")
-                lista = ", ".join(sorted({" › ".join(reversed(o.ruta_nombres[1:])) or o.nombre for o in opciones}))
+                rutas = [(" › ".join(reversed(o.ruta_nombres[1:])) or o.nombre, o.nombre) for o in opciones]
+                if len({r for r, _ in rutas}) < len(rutas):  # dos partidas en la misma rama: se dice cuál es cada una
+                    lista = " o ".join(sorted(f"{r} › {n}" for r, n in rutas))
+                else:
+                    lista = ", ".join(sorted(r for r, _ in rutas))
                 texto = f"{clave} en {donde} puede ir en: {lista}."
             elif partida is None:
                 motivo = MotivoSinSumar.FALTA_PARTIDA
@@ -561,7 +565,7 @@ class MedidorDeCapas:
                 dentro = sum(max(0.0, min(p.s1, x1) - max(p.s0, x0)) for x0, x1 in encerrado)
                 if propio.nivel_id is None and not propio.vacio and dentro > 0.05:
                     nombres = [_CERRADO_SIN_LOSA, *([nombre] if p.s1 - p.s0 - dentro > 0.05 else [])]
-            lo, hi = p.z0 - p.base_m, max(p.tope0, p.tope1) - p.base_m
+            lo, hi = max(0.0, p.z0 - p.base_m), max(p.tope0, p.tope1) - p.base_m
             for cual in nombres:
                 actual = salida.setdefault((cual, p.cara), [lo, hi])
                 actual[0], actual[1] = min(actual[0], lo), max(actual[1], hi)

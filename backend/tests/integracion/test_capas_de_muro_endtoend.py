@@ -21,10 +21,10 @@ BASE = {
     ("ALB-01010", "ALBAÑILERÍAS PB"): 246.60, ("ACA-01010", "ALBAÑILERÍAS PB"): 246.60,
     ("ALB-01012", "ALBAÑILERÍAS PB"): 32.88, ("ACA-01020", "ALBAÑILERÍAS PB"): 32.88,
     ("ACA-03025", "PINTURA PB"): 279.48,
-    ("ALB-01010", "ALBAÑILERÍAS PA"): 244.175, ("ACA-01010", "ALBAÑILERÍAS PA"): 244.175, ("ACA-03025", "PINTURA PA"): 244.175,
-    ("ALB-01210", "ALBAÑILERÍAS PB"): 139.80, ("ALB-01212", "ALBAÑILERÍA AZ"): 189.478,
-    ("ACA-20011", "OBRA GRIS FACHADA"): 139.80, ("ACA-20020", "OBRA GRIS FACHADA"): 189.478,
-    ("ACA-03047", "PINTURA FACHADA"): 329.278,
+    ("ALB-01010", "ALBAÑILERÍAS PA"): 246.60, ("ACA-01010", "ALBAÑILERÍAS PA"): 246.60, ("ACA-03025", "PINTURA PA"): 246.60,
+    ("ALB-01210", "ALBAÑILERÍAS PB"): 139.80, ("ALB-01212", "ALBAÑILERÍA AZ"): 190.642,
+    ("ACA-20011", "OBRA GRIS FACHADA"): 139.80, ("ACA-20020", "OBRA GRIS FACHADA"): 190.642,
+    ("ACA-03047", "PINTURA FACHADA"): 330.442,
 }
 
 
@@ -74,8 +74,8 @@ async def test_una_puerta_y_dos_ventanas_quitan_sus_m2_donde_caen(control: httpx
         casa,
         mas={
             **_par(PB, "ALB-01010", "ACA-01010", 245.70), **_par(PB, "ALB-01012", "ACA-01020", 31.98), ("ACA-03025", "PINTURA PB"): 279.48 - 1.8,
-            ("ALB-01210", PB): 138.90, ("ACA-20011", "OBRA GRIS FACHADA"): 138.90, ("ALB-01212", AZ): 188.578, ("ACA-20020", "OBRA GRIS FACHADA"): 188.578,
-            ("ACA-03047", "PINTURA FACHADA"): 329.278 - 1.8,
+            ("ALB-01210", PB): 138.90, ("ACA-20011", "OBRA GRIS FACHADA"): 138.90, ("ALB-01212", AZ): 189.742, ("ACA-20020", "OBRA GRIS FACHADA"): 189.742,
+            ("ACA-03047", "PINTURA FACHADA"): 330.442 - 1.8,
         },
     )
     await ok(await control.delete(f"{API}/vanos/{ventana}"))
@@ -84,8 +84,8 @@ async def test_una_puerta_y_dos_ventanas_quitan_sus_m2_donde_caen(control: httpx
     await _cambia(
         casa,
         mas={
-            **_par(PA, "ALB-01010", "ACA-01010", 244.175 - 1.8), ("ACA-03025", "PINTURA PA"): 244.175 - 1.8, ("ALB-01212", AZ): 187.678,
-            ("ACA-20020", "OBRA GRIS FACHADA"): 187.678, ("ACA-03047", "PINTURA FACHADA"): 329.278 - 1.8,
+            **_par(PA, "ALB-01010", "ACA-01010", 246.60 - 1.8), ("ACA-03025", "PINTURA PA"): 246.60 - 1.8, ("ALB-01212", AZ): 188.842,
+            ("ACA-20020", "OBRA GRIS FACHADA"): 188.842, ("ACA-03047", "PINTURA FACHADA"): 330.442 - 1.8,
         },
     )
 
@@ -94,8 +94,8 @@ async def test_con_losas_de_20_la_fachada_sube_con_el_canto(control: httpx.Async
     casa = await _casa(control, escenario, presupuesto, espesor_pb="0.20", espesor_pa="0.20")
     await casa.levantar()
     medido = await casa.cantidades()
-    assert medido[("ALB-01212", AZ)] == pytest.approx(190.10, abs=0.011)
-    assert medido[("ALB-01010", PA)] == pytest.approx(244.66, abs=0.011)
+    assert medido[("ALB-01212", AZ)] == pytest.approx(192.04, abs=0.011)
+    assert medido[("ALB-01010", PA)] == pytest.approx(246.60, abs=0.011)
 
 
 async def test_el_cubo_de_la_escalera_es_interior_y_se_mide_desde_abajo(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
@@ -104,10 +104,10 @@ async def test_el_cubo_de_la_escalera_es_interior_y_se_mide_desde_abajo(control:
     vacio = await ok(await control.post(f"{API}/planos/{casa.hoja['pa']}/zonas-de-losa", json={"nombre": "Cubo", "sin_losa": True}), 201)
     await casa.losa("pa", vacio["id"], "POLYGON((0 -5, 2 -5, 2 -1, 0 -1, 0 -5))")
     medido = await casa.cantidades()
-    assert medido[("ALB-01010", PA)] == pytest.approx(244.175 - 17.55, abs=0.011)
-    assert medido[("ALB-01012", PA)] == pytest.approx(17.55, abs=0.011)
-    assert medido[("ACA-03025", "PINTURA PA")] == pytest.approx(244.175, abs=0.011)
-    assert medido[("ALB-01212", AZ)] == pytest.approx(189.478, abs=0.011)
+    assert medido[("ALB-01010", PA)] == pytest.approx(246.60 - 17.55, abs=0.011)
+    assert medido[("ALB-01012", PA)] == pytest.approx(19.0125, abs=0.011)
+    assert medido[("ACA-03025", "PINTURA PA")] == pytest.approx(248.0625, abs=0.011)
+    assert medido[("ALB-01212", AZ)] == pytest.approx(190.642, abs=0.011)
 
 
 async def test_el_azulejo_del_cuarto_y_el_revestimiento_no_se_pagan_dos_veces(
@@ -152,7 +152,7 @@ async def test_el_revestimiento_de_la_fachada_quita_fina_y_pintura_pero_no_repel
         ),
         201,
     )
-    await _cambia(casa, mas={("ACA-20011", "OBRA GRIS FACHADA"): 133.50, ("ACA-03047", "PINTURA FACHADA"): 329.278 - 6.3})
+    await _cambia(casa, mas={("ACA-20011", "OBRA GRIS FACHADA"): 133.50, ("ACA-03047", "PINTURA FACHADA"): 330.442 - 6.3})
 
 
 async def partida_de_revestimiento(casa: Casa) -> str:
@@ -227,14 +227,14 @@ async def test_el_costo_del_artefacto_suma_sus_capas_por_cara(control: httpx.Asy
 
 
 @pytest.mark.parametrize(
-    "vacio, baja, sube",
+    "vacio, baja, sube, pintura",
     [
-        ("POLYGON((11 -5, 13 -5, 13 -1, 11 -1, 11 -5))", 232.175, 12.00),  # sobre el nivel 4
-        ("POLYGON((7 -5, 9 -5, 9 -1, 7 -1, 7 -5))", 231.335, 12.84),  # sobre el nivel 3, pegado al muro entre 3 y 4
+        ("POLYGON((11 -5, 13 -5, 13 -1, 11 -1, 11 -5))", 234.60, 13.00, 247.60),  # sobre el nivel 4
+        ("POLYGON((7 -5, 9 -5, 9 -1, 7 -1, 7 -5))", 233.76, 13.321, 247.081),  # sobre el nivel 3, pegado al muro entre 3 y 4
     ],
 )
 async def test_un_vacio_junto_a_un_desnivel_mide_desde_la_planta_de_abajo_y_no_toca_lo_de_arriba(
-    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], vacio: str, baja: float, sube: float
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], vacio: str, baja: float, sube: float, pintura: float
 ) -> None:
     casa = await _casa(control, escenario, presupuesto)
     await casa.levantar()
@@ -243,8 +243,8 @@ async def test_un_vacio_junto_a_un_desnivel_mide_desde_la_planta_de_abajo_y_no_t
     medido = await casa.cantidades()
     assert medido[("ALB-01010", PA)] == pytest.approx(baja, abs=0.011)
     assert medido[("ALB-01012", PA)] == pytest.approx(sube, abs=0.011)
-    assert medido[("ACA-03025", "PINTURA PA")] == pytest.approx(244.175, abs=0.011)
-    assert medido[("ALB-01212", AZ)] == pytest.approx(189.478, abs=0.011)
+    assert medido[("ACA-03025", "PINTURA PA")] == pytest.approx(pintura, abs=0.011)
+    assert medido[("ALB-01212", AZ)] == pytest.approx(190.642, abs=0.011)
 
 
 async def test_un_muro_suelto_en_el_cuarto_con_capas_de_un_lado_cuenta_el_otro_una_vez(

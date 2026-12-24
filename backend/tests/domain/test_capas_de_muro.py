@@ -107,3 +107,49 @@ def test_la_partida_de_una_capa_sale_del_espacio_de_la_fachada_o_de_la_planta_y_
     assert len(partida_de_capa([*todas, otra], c, fachada=True, nombres_de_planta=["SOTANO"])[1]) == 2
     assert partida_de_capa([pa], c, nombres_de_planta=["PB"])[0] == pa  # la única del concepto
     assert partida_de_capa(todas, uuid4()) == (None, [])
+
+
+# La casa de dos plantas: niveles 1 (+3.00) y 2 (+4.20) abajo, 3 y 4 arriba de ellos, con losas de 0.25 y 0.12.
+_NIVELES = {
+    "1": NivelDeCara("1", "pb", 0.0, 3.0, 3.25),
+    "2": NivelDeCara("2", "pb", 0.0, 4.2, 4.45),
+    "3": NivelDeCara("3", "pa", 3.25, 6.25, 6.37, arranca_en=("1",)),
+    "4": NivelDeCara("4", "pa", 4.45, 7.45, 7.57, arranca_en=("2",)),
+}
+
+
+def _del_lado_a(tramo: TramoDelMuro) -> list[tuple[str, str | None, float, float]]:
+    return [
+        (p.cara, p.nivel_id, round(p.z0, 3), round(p.tope0, 3))
+        for p in pedazos_del_muro([tramo], {"a": [(0, 4)]}, _NIVELES)
+    ]
+
+
+def test_el_nivel_alto_que_asoma_en_otro_lleva_el_canto_de_su_losa() -> None:
+    # Muro entre los niveles 1 y 2, del lado del 1: arriba está el 3, que ve el canto de la losa del nivel 2 (de 4.20 a 4.45) y llega a sus 3.00.
+    tramo = TramoDelMuro(0, 4, 0, 4.2, LadoDelTramo(nivel_id="1", techo_m=3.0, canto_m=0.25), LadoDelTramo(nivel_id="2", techo_m=4.2, canto_m=0.25))
+    assert _del_lado_a(tramo) == [("interior", "1", 0, 3.0), ("interior", "3", 3.25, 4.45)]
+
+
+def test_sobre_la_azotea_baja_el_canto_de_la_losa_alta_es_fachada() -> None:
+    # Muro entre los niveles 3 y 4, del lado del 3: arriba de su azotea se ve el canto de la losa alta (de 7.45 a 7.57).
+    tramo = TramoDelMuro(0, 4, 3.25, 4.2, LadoDelTramo(nivel_id="3", techo_m=6.25, canto_m=0.12), LadoDelTramo(nivel_id="4", techo_m=7.45, canto_m=0.12))
+    assert _del_lado_a(tramo) == [("interior", "3", 3.25, 6.25), ("fachada", None, 6.37, 7.57)]
+
+
+def test_con_los_dos_techos_iguales_la_losa_sigue_de_largo_y_no_sube_nada() -> None:
+    cubierto = LadoDelTramo(nivel_id="1", techo_m=3.0, canto_m=0.25)
+    assert _del_lado_a(TramoDelMuro(0, 4, 0, 3.0, cubierto, cubierto)) == [("interior", "1", 0, 3.0)]
+
+
+def _vacio_en(tramo_base: float, alto: float, nivel: str) -> list[tuple[str, str | None, float, float]]:
+    lado = LadoDelTramo(nivel_id=nivel, vacio=True, piso_de_abajo_m=0.0, techo_m=_NIVELES[nivel].techo_m, canto_m=0.12)
+    return _del_lado_a(TramoDelMuro(0, 4, tramo_base, alto, lado, lado))
+
+
+def test_en_un_vacio_se_ve_el_canto_de_la_losa_sobre_la_que_arranca_el_muro() -> None:
+    assert _vacio_en(3.25, 3.0, "3") == [("interior", "3", 3.0, 6.25)]
+
+
+def test_en_un_vacio_un_muro_cuya_base_no_es_esa_losa_empieza_en_su_base() -> None:
+    assert _vacio_en(4.45, 1.8, "3") == [("interior", "3", 4.45, 6.25)]
