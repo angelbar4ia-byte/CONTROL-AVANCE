@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
+from obractrl.domain.cuantificacion.unidades import son_la_misma_unidad
 
 __all__ = [
     "CAMPOS_POR_MODO",
@@ -255,8 +256,4 @@ def formula_en_texto(c: dict[str, Any], conv: dict[str, Any]) -> str:
 
 def coincide_la_unidad(unidad_del_resultado: str, unidad_del_concepto: str | None) -> bool:
     """¿El resultado viene en la unidad en que se mide el concepto? (✓ coincide / ⚠ distinta unidad)."""
-    def n(u: str | None) -> str:
-        return (u or "").lower().replace("²", "2").replace("³", "3").replace("m2", "m2").strip()
-
-    r, c = n(unidad_del_resultado), n(unidad_del_concepto)
-    return r == c or (r == "ml" and c == "m") or (r == "m" and c == "ml")
+    return son_la_misma_unidad(unidad_del_resultado, unidad_del_concepto)

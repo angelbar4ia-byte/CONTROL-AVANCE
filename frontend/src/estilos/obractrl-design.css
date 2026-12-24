@@ -3466,5 +3466,8 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 /* La cara del muro cuyos acabados se miran en el panel. */
 .visor__cara-marcada { fill: none; stroke: var(--c-accent); stroke-width: 6px; stroke-linecap: butt; pointer-events: none; }
 .partida-opciones { display: grid; gap: 4px; }
-.artefactos-renglones .partida-opciones__boton { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; min-height: 32px; padding: 4px 8px; white-space: normal; text-align: left; }
-@media (max-width: 640px) { .artefactos-renglones .partida-opciones__boton { min-height: 44px; } }
+.donde-cuenta { display: grid; gap: 6px; list-style: none; margin: 0; padding: 0; min-width: 0; width: 100%; overflow-wrap: anywhere; }
+.donde-cuenta li { display: grid; gap: 4px; }
+.donde-cuenta__aviso { color: var(--c-text-soft); }
+.artefactos-renglones .partida-opciones__boton, .donde-cuenta .partida-opciones__boton { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; min-height: 32px; padding: 4px 8px; white-space: normal; text-align: left; }
+@media (max-width: 640px) { .artefactos-renglones .partida-opciones__boton, .donde-cuenta .partida-opciones__boton { min-height: 44px; } }

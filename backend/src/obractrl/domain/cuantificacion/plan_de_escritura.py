@@ -8,7 +8,7 @@ recorren las actividades de la obra con ellas. Función pura, sin base de datos.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -25,6 +25,7 @@ from obractrl.domain.cuantificacion.aportes import (
     repartir_aportes,
 )
 from obractrl.domain.cuantificacion.conversion import coincide_la_unidad
+from obractrl.domain.cuantificacion.partidas_de_obra import MotivoSinPartida
 
 __all__ = [
     "ActividadDestino",
@@ -93,6 +94,8 @@ class PlanDeActividad:
 
 class MotivoDeEscritura(StrEnum):
     VARIAS_PARTIDAS = "varias_partidas"
+    ELIGE_SU_PARTIDA = "elige_su_partida"
+    FALTA_PARTIDA = "falta_partida"
     NINGUNA_PARTIDA = "ninguna_partida"
     LO_MEDIDO_MANDA = "lo_medido_manda"
     UNIDAD_DISTINTA = "unidad_distinta"
@@ -134,11 +137,23 @@ def candidatas_de_la_obra(
     return por_concepto, por_nivel
 
 
+def con_su_pieza(aportes: Sequence[Aporte], destinos: Sequence[ActividadDestino]) -> list[Aporte]:
+    """Los m² de subcontrato sin partida propia van a la partida de su pieza cuando son una matriz interna de ella."""
+    matrices = {d.nodo_id: {m.concepto_id for m in d.matrices} for d in destinos if d.nodo_id is not None}
+    return [
+        replace(a, partida_id=a.acompana_a, sin_partida=None)
+        if a.partida_id is None and a.actividad_id is None and (a.sin_partida is None or a.sin_partida.motivo is MotivoSinPartida.FALTA) and a.acompana_a is not None and a.concepto_id in matrices.get(a.acompana_a, set())
+        else a
+        for a in aportes
+    ]
+
+
 def planear_escritura(
     aportes: Sequence[Aporte], partidas_de_espacio: set[UUID], destinos: Sequence[ActividadDestino], medido: LoMedido
 ) -> PlanDeEscritura:
     """Qué se escribe en cada actividad y qué aporte se queda fuera. Una matriz medida con trazos propios no se toca (lo medido manda); lo que no trae contexto solo se
     escribe si el concepto tiene UNA actividad que pueda recibirlo (H1), y lo ubicado por nivel, si la tiene en ese nivel (decisión 9)."""
+    aportes = con_su_pieza(aportes, destinos)
     reparto = repartir_aportes(aportes, partidas_de_espacio, {d.nodo_id for d in destinos if d.nodo_id is not None})
     candidatas, por_nivel = candidatas_de_la_obra(reparto, destinos)
     ambiguos = conceptos_ambiguos(reparto, candidatas)
@@ -173,6 +188,7 @@ def planear_escritura(
         planes.append(PlanDeActividad(d.actividad_id, tuple(escrituras)))
 
     omitidos = _omitidos(reparto, planes, destinos, medido, candidatas, por_nivel, ambiguos, ambiguos_de_nivel, fuera_por_unidad)
+    omitidos.extend(Omitido(a, MotivoDeEscritura(a.sin_partida.motivo.value)) for a in aportes if a.retenido and a.sin_partida is not None)
     return PlanDeEscritura(tuple(planes), tuple(omitidos))
 
 
@@ -207,6 +223,10 @@ def _omitidos(
             salida.extend(Omitido(a, MotivoDeEscritura.VARIAS_PARTIDAS, candidatas=tuple(c.etiqueta for c in varias)) for a in fuera)
             continue
         motivo, unidad = _por_que_no_entra(cubeta, destinos, reparto, medido)
+        if motivo is MotivoDeEscritura.NINGUNA_PARTIDA:
+            # La regla ya sabía que falta: se dice con sus palabras (y no «ninguna partida lo recibe»).
+            salida.extend(Omitido(a, MotivoDeEscritura.FALTA_PARTIDA if a.sin_partida is not None else motivo) for a in fuera)
+            continue
         if cubeta in fuera_por_unidad and motivo is not MotivoDeEscritura.LO_MEDIDO_MANDA:
             motivo, unidad = MotivoDeEscritura.UNIDAD_DISTINTA, fuera_por_unidad[cubeta]
         salida.extend(Omitido(a, motivo, unidad_de_la_partida=unidad) for a in fuera)

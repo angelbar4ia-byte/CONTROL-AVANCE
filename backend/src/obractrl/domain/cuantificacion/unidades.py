@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-__all__ = ["medidas_que_caben", "tipo_de_unidad", "unidad_normalizada"]
+__all__ = ["medidas_que_caben", "son_la_misma_unidad", "tipo_de_unidad", "unidad_normalizada"]
 
 _AREA = {"m2", "mt2", "mts2", "metro2", "metros2", "metrocuadrado", "metroscuadrados"}
 _LINEAL = {
@@ -30,7 +30,7 @@ _LINEAL = {
 _VOLUMEN = {"m3", "mt3", "mts3", "metro3", "metros3", "metrocubico", "metroscubicos"}
 _CONTEO = {
     "pza", "pzas", "pz", "pzs", "pieza", "piezas", "lote", "lotes", "jgo", "jgos", "juego", "juegos",
-    "salida", "salidas", "par", "pares", "u", "un", "ud", "uds", "unidad", "unidades", "punto", "puntos",
+    "sal", "salida", "salidas", "par", "pares", "u", "un", "ud", "uds", "unidad", "unidades", "punto", "puntos",
 }  # fmt: skip
 _DERIVADA = {
     "kg", "kgs", "kilo", "kilos", "kilogramo", "kilogramos", "ton", "tons", "t", "tonelada", "toneladas",
@@ -57,6 +57,16 @@ def _normalizar(unidad: str) -> str:
 def unidad_normalizada(unidad: str | None) -> str:
     """La unidad sin mayúsculas, acentos, puntos ni espacios, y con «²» y «³» como 2 y 3: «M²», «m2» y «m 2» salen iguales."""
     return _normalizar(unidad or "")
+
+
+_EQUIVALENTES = (frozenset({"m", "ml"}), frozenset({"pza", "sal", "salida", "salidas"}))
+"""Lo que en obra es lo mismo al sumar y al escribir: el metro y el metro lineal (D-661), y la pieza y la salida de una instalación."""
+
+
+def son_la_misma_unidad(a: str | None, b: str | None) -> bool:
+    """Iguales una vez normalizadas («m²» = «m2», «M2.» = «m2») o del mismo par de equivalentes. Nada más se junta: pieza y metro, m² y m, y «act», siguen aparte."""
+    na, nb = unidad_normalizada(a), unidad_normalizada(b)
+    return na == nb or any(na in grupo and nb in grupo for grupo in _EQUIVALENTES)
 
 
 def tipo_de_unidad(unidad: str | None) -> str | None:

@@ -31,6 +31,13 @@ from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
     _juntar_por_espacio,
     _numero,
 )
+from obractrl.application.casos_uso.lugares_de_obra import (
+    LugaresDeLaObra,
+    avisos_de_variante,
+    lugares_para_las_variantes,
+    regla_para_lo_calculado,
+    variante_del_presupuesto,
+)
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -56,6 +63,11 @@ from obractrl.domain.cuantificacion.instalacion_electrica import (
 from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 
 __all__ = ["GestionarInstalacionesElectricas", "GestionarPropuestasDeInstalacionElectrica"]
+
+
+def _variantes(aparato: str | None) -> tuple[tuple[str, str], ...]:
+    variantes: tuple[tuple[str, str], ...] = ele.APARATOS.get(aparato or "", {}).get("variantes", ())
+    return variantes
 
 
 class GestionarPropuestasDeInstalacionElectrica(GestionarPropuestasDeLosa):
@@ -194,6 +206,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 raise ErrorDeInstalacionElectrica("Solo un recorrido se conecta a salidas: la salida no lleva salidas conectadas.")
             if any(x is not None for x in (tipo_de_ducto, diametro, calibre, conductores)) or subida_m:
                 raise ErrorDeInstalacionElectrica("El tipo de ducto, el diámetro, el calibre, los conductores y la subida son solo de los recorridos.")
+            if propio is None and variante is None:  # una salida nueva sin variante elegida toma la del presupuesto
+                variante = await variante_del_presupuesto(self._parametrico, obra_id, zona["id"], _variantes(aparato), espacio_id=espacio_id)
             p = ele.normalizar_salida(aparato or "", variante=variante, tipo=tipo, con_ranura=con_ranura, con_cableado=con_cableado, con_mecanismo=con_mecanismo)
             datos = {**p, **vacias, "subida_m": 0.0}
         else:
@@ -348,7 +362,9 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
-        por_espacio, precedencias = await self._por_espacio(obra_id, _juntar_por_espacio(validas))
+        guardadas = [(f["variante"], _variantes(f["aparato"]), f.get("espacio_id")) for f in filas if ele.es_salida(f["elemento_clave"]) and f.get("variante")]
+        lugares = await lugares_para_las_variantes(self._parametrico, obra_id, guardadas)
+        por_espacio, precedencias = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas), lugares)
         return {
             "zona": {"id": zona["id"], "plano_id": zona["plano_id"], "nombre": zona["nombre"], "nivel": zona["nivel"], "cota_piso_m": float(zona["cota_piso_m"])},
             "escala_definida": escala_definida,
@@ -356,10 +372,13 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
             "totales": _totales(validas),
             "por_espacio": por_espacio,
             "precedencias": precedencias,
-            "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]] + [p["texto"] for p in precedencias],
+            "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]] + [p["texto"] for p in precedencias]
+            + await avisos_de_variante(self._parametrico, lugares, zona_id, guardadas),
         }
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    async def _por_espacio(
+        self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]], lugares: LugaresDeLaObra | None = None
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         nombres: dict[UUID, str] = {}
         partidas: list[Partida] = []
         concepto_id_de: dict[str, UUID] = {}
@@ -383,7 +402,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     cierre[UUID(str(concepto["id"]))] = clave
-        resueltos = resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        regla = await regla_para_lo_calculado(self._parametrico, obra_id, zona_id, grupos, lugares=lugares)
+        resueltos = resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
         return resueltos, _precedencias(resueltos, partidas, capas, cierre)
 
     async def proponer_conceptos(self, zona_id: UUID, *, usuario_id: UUID, rol: str) -> dict[str, Any]:

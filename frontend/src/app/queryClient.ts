@@ -5,9 +5,16 @@
  * local ligero (densidad, filtros de UI).
  */
 
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 
-export const queryClient = new QueryClient({
+export const queryClient: QueryClient = new QueryClient({
+  // «Dónde cuenta» se queda en caché; cualquier gesto que guarda (poner un elemento, cambiar un concepto, mover, cambiar de espacio, elegir partida) la
+  // vence, y solo se vuelve a pedir la que está a la vista.
+  mutationCache: new MutationCache({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).includes('/donde-cuenta/') });
+    },
+  }),
   defaultOptions: {
     queries: {
       // Los catálogos cambian poco y se consultan mucho (§10.7)

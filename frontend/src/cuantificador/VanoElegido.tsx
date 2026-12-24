@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 
 import type { VanoEnPlanoRespuesta } from '@/api/generado/modelo';
 
+import { DondeCuenta } from './DondeCuenta';
 import type { CambioDeHoja } from './accionesDeVano';
 import { TIPOS_DE_VANO, descuentoDelVano, llevaAntepecho, type TipoDeVano } from './vanos';
 
@@ -15,6 +16,7 @@ import { TIPOS_DE_VANO, descuentoDelVano, llevaAntepecho, type TipoDeVano } from
 export const APERTURAS_DE_HOJA = [0, 45, 90, 135] as const;
 
 interface Props {
+  readonly obraId?: string;
   readonly vano: VanoEnPlanoRespuesta;
   /** Cómo se llama el muro, la línea o el área donde está. */
   readonly colocadoEn: string;
@@ -43,7 +45,7 @@ function Fila({ etiqueta, valor }: { readonly etiqueta: string; readonly valor: 
   );
 }
 
-export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, onHoja, conceptos, onConcepto, onJambas, onDistanciaAlNodo, onIrAlTrazo, onQuitar }: Props) {
+export function VanoElegido({ obraId, vano, colocadoEn, caras, puedeEditar, onPiezas, onHoja, conceptos, onConcepto, onJambas, onDistanciaAlNodo, onIrAlTrazo, onQuitar }: Props) {
   const tipo = (vano.tipo in TIPOS_DE_VANO ? vano.tipo : 'puerta') as TipoDeVano;
   const datos = TIPOS_DE_VANO[tipo];
   const ancho = Number(vano.ancho_m);
@@ -158,6 +160,7 @@ export function VanoElegido({ vano, colocadoEn, caras, puedeEditar, onPiezas, on
                   ))}
                 </datalist>
               </label>
+              {obraId && <DondeCuenta obraId={obraId} cosaId={vano.id} />}
               <label className="opciones__campo" htmlFor="vano-jambas">
                 <span>Castillos en las jambas</span>
                 <select

@@ -685,7 +685,7 @@ async def test_zona_en_partida_general_con_dos_niveles(control: httpx.AsyncClien
     plano, z = await t_escalera._vacia(control, escenario)
     await t_escalera._calibrar(control, plano)
     est = await t_escalera._catalogo_de_la_escalera(escenario)
-    await _rama_de_espacio(escenario, arbol, "General nivel 1", est, "pza")
+    general_1 = await _rama_de_espacio(escenario, arbol, "General nivel 1", est, "pza")
     general_2 = await _rama_de_espacio(escenario, arbol, "General nivel 2", est, "pza")
     nivel_2 = str(uuid.uuid4())
     motor = create_async_engine(DATABASE_URL_ADMIN)
@@ -702,6 +702,13 @@ async def test_zona_en_partida_general_con_dos_niveles(control: httpx.AsyncClien
     espacio = await _espacio(control, escenario.obra_id, "Escalera sin partida propia")
     a = (await control.post(t_escalera._escaleras(z["id"]), json={"espacio_id": espacio["id"]})).json()
     assert a["id"]
+    # Las dos partidas generales están en la misma rama: desde A1f no se toma la primera, se elige (la del nivel 1).
+    await t_escalera._calculo(control, z["id"])
+    (duda,) = [x for x in (await control.get(f"{API}/obras/{escenario.obra_id}/partidas-de-capa")).json()["por_elegir"] if x["clave"] == "EST-01510"]
+    elegida = await control.put(
+        f"{API}/obras/{escenario.obra_id}/partidas-de-capa", json={"concepto_id": est, "planta_id": duda["planta_id"], "fachada": False, "nodo_id": general_1["partida"]}
+    )
+    assert elegida.status_code < 300, elegida.text
     calculo = ref.conceptos_por_espacio(await t_escalera._calculo(control, z["id"]))
     ref.verificar("16_zona_en_partida_general_con_dos_niveles", await _con_cuadro(control, escenario, escaleras=calculo))
 

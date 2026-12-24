@@ -10,7 +10,14 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-__all__ = ["TITULOS", "MotivoSinSumar", "Omision", "que_hacer"]
+__all__ = [
+    "TITULOS",
+    "MotivoSinSumar",
+    "Omision",
+    "cuantas",
+    "lista_de",
+    "que_hacer",
+]
 
 
 class MotivoSinSumar(StrEnum):
@@ -96,3 +103,20 @@ class Omision:
     origen_id: UUID | None = None
     agrupa: bool = False
     """El mismo problema en muchos muros se dice en UNA fila («31 muros»), no una por muro."""
+
+
+_PLURALES = {
+    "puerta": ("puerta", "puertas"), "ventana": ("ventana", "ventanas"), "ventanal": ("ventanal", "ventanales"), "cancel": ("cancel", "canceles"),
+    "domo": ("domo", "domos"), "pieza": ("pieza", "piezas"), "tramo": ("tramo", "tramos"), "área": ("área", "áreas"),
+    "acabado": ("espacio", "espacios"), "zona": ("zona", "zonas"), "muro": ("muro", "muros"),
+}
+
+
+def cuantas(n: int, cosa: str) -> str:
+    """«5 puertas», «1 pieza»: cuántas cosas comparten un problema (lo desconocido es un vano)."""
+    return f"{n} {_PLURALES.get(cosa, ('vano', 'vanos'))[n != 1]}"
+
+
+def lista_de(nombres: list[str]) -> str:
+    """«A», «A y B», «A, B y C»."""
+    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]

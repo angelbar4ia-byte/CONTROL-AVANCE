@@ -19,11 +19,10 @@ import { queryClient } from '@/app/queryClient';
 import { useSesion } from '@/app/sesion';
 import { fmtNum } from '@/lib/formato';
 
-/** Lo elegido para la obra y cómo cambiarlo (`nodoId` null lo quita). Lo comparten las pendientes y las ya elegidas. */
-function usePartidasDeCapa(obraId: string) {
+/** Elegir (o quitar, con `nodoId` null) la partida de un concepto en una planta o en la fachada, y refrescar lo que cambia con ello. */
+export function useElegirPartida(obraId: string) {
   const { sesion } = useSesion();
   const puedeElegir = sesion?.rol === 'control_obra' || sesion?.rol === 'costos';
-  const consulta = usePartidasDeCapaApiV1ObrasObraIdPartidasDeCapaGet(obraId, { query: { refetchOnMount: 'always' } });
   const elegir = useElegirPartidaDeCapaApiV1ObrasObraIdPartidasDeCapaPut<ErrorApi>();
   const [error, setError] = useState<string | null>(null);
 
@@ -49,7 +48,39 @@ function usePartidasDeCapa(obraId: string) {
       {error}
     </p>
   );
-  return { datos: consulta.data, puedeElegir, ocupado: elegir.isPending, aviso, poner };
+  return { puedeElegir, ocupado: elegir.isPending, aviso, poner };
+}
+
+function usePartidasDeCapa(obraId: string) {
+  const consulta = usePartidasDeCapaApiV1ObrasObraIdPartidasDeCapaGet(obraId, { query: { refetchOnMount: 'always' } });
+  return { datos: consulta.data, ...useElegirPartida(obraId) };
+}
+
+/** Las partidas entre las que está la duda, cada una con la rama donde está. */
+export function OpcionesDePartida({
+  etiqueta,
+  opciones,
+  deshabilitado,
+  onElegir,
+}: {
+  readonly etiqueta: string;
+  readonly opciones: PartidaDeCapaPorElegir['opciones'];
+  readonly deshabilitado: boolean;
+  readonly onElegir: (nodoId: string) => void;
+}) {
+  return (
+    <span className="partida-opciones" role="group" aria-label={etiqueta}>
+      {opciones.map((o) => {
+        const ruta = o.ruta.filter((r, i) => !(i === o.ruta.length - 1 && r === o.nombre));
+        return (
+          <button key={o.nodo_id} type="button" className="btn btn--sm partida-opciones__boton" disabled={deshabilitado} onClick={() => onElegir(o.nodo_id)}>
+            <strong>{o.nombre}</strong>
+            {ruta.length > 0 && <span className="text-mute">{ruta.join(' › ')}</span>}
+          </button>
+        );
+      })}
+    </span>
+  );
 }
 
 /**
@@ -107,33 +138,24 @@ export function ElegirPartidaDeCapa({ obraId, children }: { readonly obraId: str
       <ul className="artefactos-renglones" aria-label="Partidas por elegir">
         {pendientes.map((p) => {
           const donde = p.fachada ? 'Fachada' : (p.planta ?? 'Sin planta');
+          // Lo de los muros se lee por planta y m²; puertas, piezas, acabados y lo de las zonas, por cuántas son.
+          const deMuros = p.muros > 0 || !p.que;
           return (
             <li key={`${p.concepto_id}-${p.planta_id ?? 'fachada'}`} data-testid="partida-por-elegir" data-concepto={p.clave}>
               <span className="artefactos-renglones__titulo">
                 <strong>
-                  {p.clave} · {donde}
+                  {p.clave} · {deMuros ? donde : p.que}
                 </strong>
-                <span>{fmtNum(p.m2)} m²</span>
+                <span>{deMuros ? `${fmtNum(p.m2)} m²` : donde}</span>
               </span>
               <span className="artefactos-renglones__descripcion">{p.descripcion}</span>
-              <span className="text-mute">{p.muros === 1 ? '1 muro' : `${p.muros} muros`}</span>
-              <span className="partida-opciones" role="group" aria-label={`Partida de ${p.clave} en ${donde}`}>
-                {p.opciones.map((o) => {
-                  const ruta = o.ruta.filter((r, i) => !(i === o.ruta.length - 1 && r === o.nombre));
-                  return (
-                    <button
-                      key={o.nodo_id}
-                      type="button"
-                      className="btn btn--sm partida-opciones__boton"
-                      disabled={!puedeElegir || ocupado}
-                      onClick={() => void poner(p, o.nodo_id)}
-                    >
-                      <strong>{o.nombre}</strong>
-                      {ruta.length > 0 && <span className="text-mute">{ruta.join(' › ')}</span>}
-                    </button>
-                  );
-                })}
-              </span>
+              {deMuros && <span className="text-mute">{p.que ?? (p.muros === 1 ? '1 muro' : `${p.muros} muros`)}</span>}
+              <OpcionesDePartida
+                etiqueta={`Partida de ${p.clave} en ${donde}`}
+                opciones={p.opciones}
+                deshabilitado={!puedeElegir || ocupado}
+                onElegir={(nodoId) => void poner(p, nodoId)}
+              />
             </li>
           );
         })}
