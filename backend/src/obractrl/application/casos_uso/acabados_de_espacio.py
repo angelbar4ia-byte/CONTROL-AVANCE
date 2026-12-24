@@ -7,6 +7,7 @@ cae. `TomasDeAcabados` las vuelve `Aporte`s: la escritura sigue siendo solo de l
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -38,7 +39,8 @@ def _con_acabados(espacio: dict[str, Any], subzonas: list[dict[str, Any]]) -> bo
 
 
 class MedidorDeAcabados:
-    def __init__(self, *, repo: RepositorioAcabadosDeEspacio, trazos: Any, parametrico: Any | None) -> None:
+    def __init__(self, *, repo: RepositorioAcabadosDeEspacio, trazos: Any, parametrico: Any | None, capas_de_muro: Any | None = None) -> None:
+        self._capas_de_muro = capas_de_muro
         self._repo = repo
         self._trazos = trazos
         self._parametrico = parametrico
@@ -46,14 +48,21 @@ class MedidorDeAcabados:
     async def _caras(self, obra_id: UUID, pedidos: dict[UUID, dict[str, Any]]) -> dict[UUID, list[CaraDeMuro]]:
         """Las caras de tramo que dan a cada espacio de `pedidos` (los que tienen concepto de muro o de azulejo), medidas a paño."""
         caras: dict[UUID, list[CaraDeMuro]] = {e: [] for e in pedidos}
-        for t in await self._repo.tramos_con_caras(obra_id):
+        tramos = await self._repo.tramos_con_caras(obra_id)
+        # Las caras que ya miden las capas de su muro (lado `a` es la izquierda del sentido del trazo).
+        con_capas: set[tuple[UUID, str]] = set()
+        if self._capas_de_muro is not None and tramos:
+            for muro in await self._capas_de_muro.muros(obra_id):
+                con_capas.update((muro.trazo_id, {"a": "izq", "b": "der"}[lado]) for lado, medido in muro.lados.items() if medido.capas)
+        for t in tramos:
             trazo_id = UUID(str(t["trazo_id"]))
             lados: dict[UUID, list[str]] = {}
             for lado, cual in (("izq", t["espacio_izq_id"]), ("der", t["espacio_der_id"])):
                 if cual is not None and UUID(str(cual)) in pedidos:
                     lados.setdefault(UUID(str(cual)), []).append(lado)
             for espacio_id, de_lados in lados.items():
-                caras[espacio_id].append(await self._cara(trazo_id, t, pedidos[espacio_id], de_lados))
+                cara = await self._cara(trazo_id, t, pedidos[espacio_id], de_lados)
+                caras[espacio_id].append(replace(cara, con_capas=all((trazo_id, lado) in con_capas for lado in de_lados)))
         return caras
 
     async def _cara(self, trazo_id: UUID, t: dict[str, Any], espacio: dict[str, Any], lados: list[str]) -> CaraDeMuro:

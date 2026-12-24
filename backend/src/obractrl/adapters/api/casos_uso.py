@@ -1202,7 +1202,10 @@ def _medidor_de_capas(sesion: SesionRLS) -> MedidorDeCapas:
 
 def _medidor_de_acabados(sesion: SesionRLS) -> MedidorDeAcabados:
     """Mide los acabados de los espacios (0188): lo que el dominio pide de las caras de muro, el área y las subzonas."""
-    return MedidorDeAcabados(repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion))
+    return MedidorDeAcabados(
+        repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion),
+        capas_de_muro=_medidor_de_capas(sesion),
+    )
 
 
 def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosParametricosSQL | None = None) -> SincronizarTomas:

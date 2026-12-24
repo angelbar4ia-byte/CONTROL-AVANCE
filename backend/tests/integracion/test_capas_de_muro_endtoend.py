@@ -181,3 +181,20 @@ async def test_un_artefacto_sin_capas_no_cambia_nada(control: httpx.AsyncClient,
     casa.plantilla = await casa.artefacto("Sin acabados", [], [])
     await casa.levantar()
     assert await casa.cantidades() == {}
+
+
+async def test_el_muro_del_tipo_de_espacio_deja_de_contar_en_las_caras_con_capas(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    await casa.levantar()
+    bano = next(t for t in await ok(await control.get(f"{API}/tipos-de-espacio")) if t["clave"] == "bano")
+    cuerpo = {k: bano[k] for k in ("nombre", "muro_cara_interior", "muro_cara_exterior", "piso", "plafon", "altura_libre_m")}
+    cuerpo |= {"muro_concepto_id": casa.ids["ACA-05010"], "azulejo_concepto_id": casa.ids["ACA-02050"], "azulejo_altura_m": "2.1"}
+    await ok(await control.put(f"{API}/tipos-de-espacio/{bano['id']}", json=cuerpo))
+    recintos = (await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/recintos")))["recintos"]
+    sur = next(r for r in recintos if r["centroide"][0] < 9 and r["centroide"][1] > -5)
+    await ok(await control.post(f"{API}/planos/{casa.hoja['pb']}/recintos/confirmar", json={"firma": sur["firma"], "nombre": "Baño", "tipo": "bano"}), 201)
+    lineas = {x["acabado"]: x for x in await ok(await control.get(f"{API}/obras/{escenario.obra_id}/acabados-de-espacio"))}
+    assert float(lineas["muro"]["cantidad"]) == 0 and "capas" in lineas["muro"]["aviso"]
+    assert float(lineas["azulejo"]["cantidad"]) > 0

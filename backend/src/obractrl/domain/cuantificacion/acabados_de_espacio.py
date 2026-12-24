@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
@@ -89,6 +89,11 @@ class CaraDeMuro:
     altura_m: Decimal | None
     vanos: tuple[Vano, ...] = ()
     error: str | None = None
+    con_capas: bool = False
+    """Los acabados por capas del muro (0221) ya miden esta cara: el acabado `muro` del tipo de espacio no la cuenta."""
+
+
+AVISO_CON_CAPAS = "las caras cuyo muro tiene acabados por capas no cuentan aquí: las miden sus capas."
 
 
 def largo_de_cara_m(
@@ -226,7 +231,8 @@ def lineas_de_acabado(
             for c in caras:
                 assert c.largo_m is not None and c.altura_m is not None
                 m, z = cantidades_de_cara(c.largo_m, c.altura_m, c.vanos, azulejo_altura_m=Decimal(str(alto_azulejo)) if con_azulejo else None)
-                muro_m2 += m
+                if not c.con_capas:
+                    muro_m2 += m
                 azulejo_m2 += z
             medidas = (muro_m2, azulejo_m2)
         if not caras:
@@ -234,7 +240,10 @@ def lineas_de_acabado(
         else:
             sin = f"{nombre}: " + "; ".join(sorted(set(fallas))) + ": el acabado de muro no cuenta hasta que se pueda medir cada cara."
         if muro is not None:
-            salida.append(_linea(espacio_id, Acabado.MURO, espacio_id, ROTULO[Acabado.MURO], muro, None if medidas is None else medidas[0], aviso_sin_medida=sin))
+            linea = _linea(espacio_id, Acabado.MURO, espacio_id, ROTULO[Acabado.MURO], muro, None if medidas is None else medidas[0], aviso_sin_medida=sin)
+            if linea.estado in ("cuenta", "sin_cantidad") and any(c.con_capas for c in caras):
+                linea = replace(linea, aviso=f"{ROTULO[Acabado.MURO]} de {nombre}: {AVISO_CON_CAPAS}")
+            salida.append(linea)
         if azulejo is not None:
             if alto_azulejo is None:
                 salida.append(
