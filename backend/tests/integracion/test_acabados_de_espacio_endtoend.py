@@ -250,7 +250,7 @@ async def test_un_concepto_fuera_del_arbol_o_que_no_es_de_m2_no_cuenta_y_avisa(e
     lineas = await _lineas(control, escenario)
     assert lineas["piso|Piso"]["cuenta"] is True
     plafon = lineas["plafon|Plafón"]
-    assert plafon["cuenta"] is False and plafon["estado"] == "falta_partida" and "no está en el árbol" in plafon["aviso"] and plafon["partida_id"] is None
+    assert plafon["cuenta"] is False and plafon["estado"] == "falta_partida" and "no está en el presupuesto de la obra" in plafon["aviso"] and plafon["partida_id"] is None
     # Un concepto que no se mide en m² se rechaza al elegirlo.
     r = await _elegir(control, "recamara", piso_concepto_id=ids["BARANDAL"])
     assert r.status_code == 422 and "m²" in r.text

@@ -31,6 +31,8 @@ from obractrl.domain.cuantificacion.rastro import (
     TITULOS,
     MotivoSinSumar,
     Omision,
+    cuantas,
+    lista_de,
     que_hacer,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -45,10 +47,6 @@ _SEIS = Decimal("0.000001")
 
 def _uuid(valor: Any) -> UUID | None:
     return UUID(str(valor)) if valor else None
-
-
-def _lista(nombres: list[str]) -> str:
-    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
 
 
 @dataclass
@@ -309,7 +307,7 @@ class RastroDeArtefactos:
                 continue
             otros = sorted(r for r in de_la_hoja.get(t, set()) if r.upper() not in {p.upper() for p in pide})
             if otros:
-                llave = (_lista(pide), _lista(otros))
+                llave = (lista_de(pide), lista_de(otros))
                 cuenta = distintos.setdefault(llave, [0, 0])
                 cuenta[0] += 1
                 if not all(o in a_mano.get(t, set()) for o in otros):
@@ -359,7 +357,10 @@ class RastroDeArtefactos:
         conceptos: dict[UUID, dict[str, Any]],
     ) -> list[dict[str, Any]]:
         de_la_escritura = [o for o in omitidos if o.aporte.cantidad > 0]
-        sueltos = {o.aporte.trazo_id for o in de_la_escritura if o.aporte.trazo_id} - set(muros)
+        # Lo que comparte problema (A1f: puertas, piezas, acabados sin partida o con duda) va en UNA fila por concepto y planta: se junta aparte.
+        por_cosa = [o for o in de_la_escritura if _lo_dice_la_regla(o) and o.aporte.cosa is not None]
+        de_la_escritura = [o for o in de_la_escritura if not _lo_dice_la_regla(o) or o.aporte.cosa is None]
+        sueltos = {o.aporte.trazo_id for o in (*de_la_escritura, *por_cosa) if o.aporte.trazo_id} - set(muros)
         hojas = await self._rastro.hojas_de_los_trazos(sueltos)
         nombres = await self._rastro.nombres_de_origenes(
             {o.aporte.origen_id for o in de_la_escritura if o.aporte.origen_id and o.aporte.plantilla_id is None}
@@ -409,9 +410,9 @@ class RastroDeArtefactos:
                 lambda o=o: renglon(o.motivo, de_un_muro(o.trazo_id), o.parte, ficha(o.concepto_id, o.concepto_clave), o.unidad, o.texto),
             )
 
-        for o in de_la_escritura:
-            a = o.aporte
-            motivo = _MOTIVOS[o.motivo]
+        for fuera in de_la_escritura:
+            a = fuera.aporte
+            motivo = _MOTIVOS[fuera.motivo]
             if a.plantilla_id is not None and a.trazo_id in muros:
                 base = de_un_muro(a.trazo_id)
                 parte = self._parte_del_muro(a, muros[a.trazo_id])
@@ -420,11 +421,35 @@ class RastroDeArtefactos:
             concepto = ficha(a.concepto_id, a.concepto_clave)
             anotar(
                 (motivo, base["origen_id"], a.concepto_id, parte, a.unidad), a.cantidad.quantize(_SEIS),
-                lambda o=o, base=base, parte=parte, concepto=concepto, motivo=motivo, a=a: renglon(motivo, base, parte, concepto, a.unidad, _texto(o)),
+                lambda fuera=fuera, base=base, parte=parte, concepto=concepto, motivo=motivo, a=a: renglon(motivo, base, parte, concepto, a.unidad, _texto(fuera)),
             )
 
-        for llave, trazos in de_varios.items():
-            fila = filas[llave]
+        juntas: dict[tuple[Any, ...], list[Omitido]] = {}
+        for fuera in por_cosa:
+            a, sin = fuera.aporte, fuera.aporte.sin_partida
+            assert sin is not None
+            juntas.setdefault((_MOTIVOS[fuera.motivo], a.concepto_id, sin.planta_id, a.unidad, a.cosa, sin.texto), []).append(fuera)
+        for de_la_cosa, grupo in juntas.items():
+            motivo, concepto_id, _, unidad, cosa, texto = de_la_cosa
+            a, sin = grupo[0].aporte, grupo[0].aporte.sin_partida
+            assert sin is not None
+            cosas = {x for o in grupo for x in o.aporte.cosas}
+            planos = {hojas[o.aporte.trazo_id] for o in grupo if o.aporte.trazo_id in hojas}
+            plano_id, hoja = next(iter(planos)) if len(planos) == 1 else (None, None)
+            fila = renglon(
+                motivo,
+                {
+                    "origen": _ORIGEN[a.fuente], "origen_id": a.origen_id, "nombre": cuantas(len(cosas), cosa), "trazo_id": a.trazo_id, "plano_id": plano_id,
+                    "hoja": hoja, "nivel": sin.planta, "artefacto": None,
+                },
+                _NOMBRE_DE_FUENTE[a.fuente], ficha(concepto_id, a.concepto_clave), unidad, texto,
+            )
+            if motivo is MotivoSinSumar.FALTA_PARTIDA:
+                fila["que_hacer"] = "Ponlo con «Elegir del catálogo»."
+            filas[de_la_cosa] = {**fila, "cantidad": sum((o.aporte.cantidad for o in grupo), _CERO).quantize(_SEIS)}
+
+        for de_la_cosa, trazos in de_varios.items():
+            fila = filas[de_la_cosa]
             fila["muros"] = len(trazos)
             if len(trazos) > 1:
                 hojas_de_la_fila = {muros[t]["plano_id"] for t in trazos}
@@ -475,6 +500,8 @@ _MOTIVOS = {
     MotivoDeEscritura.NINGUNA_PARTIDA: MotivoSinSumar.NINGUNA_PARTIDA,
     MotivoDeEscritura.LO_MEDIDO_MANDA: MotivoSinSumar.LO_MEDIDO_MANDA,
     MotivoDeEscritura.UNIDAD_DISTINTA: MotivoSinSumar.UNIDAD_DISTINTA,
+    MotivoDeEscritura.ELIGE_SU_PARTIDA: MotivoSinSumar.ELIGE_SU_PARTIDA,
+    MotivoDeEscritura.FALTA_PARTIDA: MotivoSinSumar.FALTA_PARTIDA,
 }
 
 _ORIGEN = {
@@ -490,10 +517,17 @@ _NOMBRE_DE_FUENTE = {
 }
 
 
+def _lo_dice_la_regla(o: Omitido) -> bool:
+    """Si quedó fuera por lo que la regla de su partida ya sabía. Lo que falta como partida pero es matriz de varias actividades es otro problema (lo dice la escritura)."""
+    return o.aporte.sin_partida is not None and o.motivo.value == o.aporte.sin_partida.motivo.value
+
+
 def _texto(o: Omitido) -> str:
     """La omisión de la escritura, dicha con sus datos (cuáles partidas, en qué unidad)."""
+    if o.aporte.sin_partida is not None and _lo_dice_la_regla(o):
+        return o.aporte.sin_partida.texto
     if o.motivo is MotivoDeEscritura.VARIAS_PARTIDAS:
-        return f"Puede contar en {_lista(sorted(o.candidatas))}: no se escribe en ninguna."
+        return f"Puede contar en {lista_de(sorted(o.candidatas))}: no se escribe en ninguna."
     if o.motivo is MotivoDeEscritura.NINGUNA_PARTIDA:
         return "Ninguna partida del presupuesto lo recibe donde se trazó."
     if o.motivo is MotivoDeEscritura.LO_MEDIDO_MANDA:

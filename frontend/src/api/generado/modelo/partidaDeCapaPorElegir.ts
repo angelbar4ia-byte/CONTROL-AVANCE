@@ -8,6 +8,9 @@
 import type { PartidaDeCapaPorElegirPlantaId } from "./partidaDeCapaPorElegirPlantaId";
 import type { PartidaDeCapaPorElegirPlanta } from "./partidaDeCapaPorElegirPlanta";
 import type { OpcionDePartidaDeCapa } from "./opcionDePartidaDeCapa";
+import type { PartidaDeCapaPorElegirQue } from "./partidaDeCapaPorElegirQue";
+import type { PartidaDeCapaPorElegirCantidad } from "./partidaDeCapaPorElegirCantidad";
+import type { PartidaDeCapaPorElegirUnidad } from "./partidaDeCapaPorElegirUnidad";
 
 export interface PartidaDeCapaPorElegir {
   concepto_id: string;
@@ -20,4 +23,8 @@ export interface PartidaDeCapaPorElegir {
   m2: string;
   muros: number;
   opciones: OpcionDePartidaDeCapa[];
+  /** Qué lo espera: «3 muros», «5 puertas». */
+  que?: PartidaDeCapaPorElegirQue;
+  cantidad?: PartidaDeCapaPorElegirCantidad;
+  unidad?: PartidaDeCapaPorElegirUnidad;
 }

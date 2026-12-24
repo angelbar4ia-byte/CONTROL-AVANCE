@@ -228,7 +228,8 @@ class RepositorioCapasDeMuroSQL:
 
     async def plantas(self, obra_id: UUID) -> dict[str, dict[str, Any]]:
         filas = await self._filas(
-            "select d.id, d.nivel_id, n.clave, n.descripcion from nivel_de_obra d join nivel n on n.id = d.nivel_id where d.obra_id = :o",
+            "select d.id, d.nivel_id, n.clave, n.descripcion, d.tipo, app.numero_de_planta(d.obra_id, n.id) as numero "
+            "from nivel_de_obra d join nivel n on n.id = d.nivel_id where d.obra_id = :o",
             o=str(obra_id),
         )
         return {str(f["id"]): f for f in filas}

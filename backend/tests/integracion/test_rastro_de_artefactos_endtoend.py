@@ -266,8 +266,8 @@ async def test_varias_y_ninguna_partida_en_un_elemento_trazado(control: httpx.As
     assert (await control.put(f"{API}/trazos/{punto}/elemento-parametrico", json={"elemento_id": k9})).status_code == 204
 
     r = await _rastro(control, escenario)
-    f = _una(r, "ninguna_partida", clave="HAB-K9")
-    assert (f["origen"], f["nombre"], float(f["cantidad"]), f["unidad"], f["trazo_id"], f["artefacto"]) == ("elemento", "Castillo K-9", 1, "pza", punto, None)
+    f = _una(r, "falta_partida", clave="HAB-K9")
+    assert (f["origen"], f["nombre"], float(f["cantidad"]), f["unidad"], f["trazo_id"], f["artefacto"]) == ("elemento", "1 pieza", 1, "pza", punto, None)
 
     for n in (1, 2):
         await _sql(
@@ -276,9 +276,18 @@ async def test_varias_y_ninguna_partida_en_un_elemento_trazado(control: httpx.As
         )
     f = _una(await _rastro(control, escenario), "varias_partidas", clave="HAB-K9")
     assert "Nivel 1" in f["texto"] and "Nivel 2" in f["texto"] and float(f["cantidad"]) == 1
+
+    async def dice() -> dict[str, Any]:
+        (renglon,) = (await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{punto}")).json()["renglones"]
+        return renglon
+
+    renglon = await dice()
+    assert renglon["cuenta"] is False and renglon["texto"] == f["texto"]
     await _sql("update trazo set muro_nivel_id = :n where id = :t", n=presupuesto["nivel"][1], t=punto)
     r = await _rastro(control, escenario)
     assert not _filas(r, "varias_partidas") and not _filas(r, "ninguna_partida")
+    # Con su nivel entra en la matriz de la actividad de ese nivel: ni «Sin sumar» ni la pieza dicen que falta.
+    assert not [f for f in _filas(r, "falta_partida") if f["concepto"]["clave"] == "HAB-K9"] and (await dice())["cuenta"] is True
 
 
 async def test_importes_solo_para_costos_control_y_super_y_aislamiento(

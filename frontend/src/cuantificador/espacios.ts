@@ -33,6 +33,7 @@ export const NOMBRE_DEL_ESTADO_DE_PARTIDA: Record<string, string> = {
   sin_concepto: 'no está en el catálogo',
   falta_partida: 'falta la partida en el árbol',
   sin_cantidad: 'sin cantidad',
+  elige_su_partida: 'falta elegir su partida',
 };
 
 export interface EspacioCorto {

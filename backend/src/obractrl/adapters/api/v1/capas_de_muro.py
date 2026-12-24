@@ -263,12 +263,30 @@ class PartidaDeCapaPorElegir(BaseModel):
     m2: Decimal
     muros: int
     opciones: list[OpcionDePartidaDeCapa]
+    que: str | None = Field(default=None, description="Qué lo espera: «3 muros», «5 puertas».")
+    cantidad: Decimal | None = None
+    unidad: str | None = None
 
 
 class PartidasDeCapaDeLaObra(BaseModel):
     obra_id: UUID
     elegidas: list[PartidaDeCapaElegida]
     por_elegir: list[PartidaDeCapaPorElegir]
+
+
+class DondeCuentaUnConcepto(BaseModel):
+    concepto_id: UUID
+    clave: str
+    descripcion: str
+    cuenta: bool
+    partida: str | None = Field(description="La rama del árbol y la partida donde cuenta.")
+    texto: str | None = Field(description="Por qué no cuenta.")
+    planta_id: UUID | None
+    opciones: list[OpcionDePartidaDeCapa] = Field(description="Entre cuáles elegir, si está en duda.")
+
+
+class DondeCuentaLaCosa(BaseModel):
+    renglones: list[DondeCuentaUnConcepto]
 
 
 class ElegirPartidaDeCapaPeticion(BaseModel):
@@ -289,6 +307,16 @@ _DE_LA_OBRA: dict[int | str, dict[str, Any]] = {404: {"description": "La obra no
 )
 async def partidas_de_capa(obra_id: UUID, caso_uso: PartidasDeCapaDep) -> dict[str, Any]:
     return await caso_uso.ver(obra_id)
+
+
+@router.get(
+    "/obras/{obra_id}/donde-cuenta/{cosa_id}",
+    response_model=DondeCuentaLaCosa,
+    summary="En qué partida cuenta una pieza, una puerta o un espacio, o por qué no",
+    responses=_DE_LA_OBRA,
+)
+async def donde_cuenta(obra_id: UUID, cosa_id: UUID, caso_uso: PartidasDeCapaDep) -> dict[str, Any]:
+    return await caso_uso.donde_cuenta(obra_id, cosa_id)
 
 
 @router.put(

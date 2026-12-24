@@ -17,6 +17,7 @@ from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
+from obractrl.application.casos_uso.lugares_de_obra import regla_para_lo_calculado
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -246,7 +247,7 @@ class GestionarMurosDeConcreto:
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
-        por_espacio = await self._por_espacio(obra_id, _juntar_por_espacio(validas))
+        por_espacio = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas))
         return {
             "zona": {"id": zona["id"], "plano_id": plano_id, "nombre": zona["nombre"], "nivel": zona["nivel"], "cota_piso_m": float(zona["cota_piso_m"])},
             "escala_definida": escala_definida,
@@ -256,7 +257,7 @@ class GestionarMurosDeConcreto:
             "advertencias": [f"Un muro de concreto no se puede calcular: {c['error']}" for c in calculados if c["error"]],
         }
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _por_espacio(self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
         nombres: dict[UUID, str] = {}
         partidas: list[Partida] = []
         concepto_id_de: dict[str, UUID] = {}
@@ -273,7 +274,8 @@ class GestionarMurosDeConcreto:
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        regla = await regla_para_lo_calculado(self._parametrico, obra_id, zona_id, grupos)
+        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
 
     async def proponer_conceptos(self, zona_id: UUID, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Propone los dos conceptos nuevos del muro de concreto si la zona tiene alguno. Idempotente: lo ya propuesto o autorizado se omite."""
