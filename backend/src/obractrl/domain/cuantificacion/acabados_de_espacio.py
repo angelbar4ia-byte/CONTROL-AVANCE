@@ -97,7 +97,7 @@ AVISO_CON_CAPAS = "las caras cuyo muro tiene acabados por capas no cuentan aquí
 
 
 def largo_de_cara_m(
-    anillos: Iterable[Sequence[Punto]], a: Punto, b: Punto, distancias: Sequence[float], escala: float, *, tolerancia_m: float = _TOLERANCIA_M
+    anillos: Iterable[Sequence[Punto]], a: Punto, b: Punto, distancias: Sequence[float], escala: float, *, tolerancia_m: float = _TOLERANCIA_M, solo_lado: str | None = None
 ) -> Decimal:
     """Los metros de cara a paño de un tramo (de `a` a `b`, en unidades de plano) que dan a un espacio: lo que las aristas de su contorno a paño (`anillos`: el exterior y los
     huecos) cubren del largo del tramo cuando corren paralelas al eje y a una de las `distancias` (unidades de plano: lo que el cuerpo del muro se extiende de su eje hacia ese lado).
@@ -121,6 +121,10 @@ def largo_de_cara_m(
                 continue
             # Distancia (sin signo) de la arista al eje y su proyección sobre el tramo.
             d = abs((p[0] - a[0]) * -uy + (p[1] - a[1]) * ux)
+            # Con `solo_lado`, solo las aristas de ese lado: `izq` es la izquierda del sentido de `a` a `b` con la Y hacia abajo.
+            a_la_izquierda = (p[0] - a[0]) * uy - (p[1] - a[1]) * ux
+            if (solo_lado == "izq" and a_la_izquierda < -tol) or (solo_lado == "der" and a_la_izquierda > tol):
+                continue
             if not any(abs(d - alvo) <= tol for alvo in distancias):
                 continue
             s0 = ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) * escala

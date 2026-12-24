@@ -365,18 +365,58 @@ def _inglete(g: _Grafo, i: int, j: int) -> Punto | None:
     return None
 
 
-def caras_a_pano(segmentos: Sequence[Segmento], escala: float = 1.0) -> dict[tuple[str, str], tuple[tuple[float, float], ...]]:
+def _medias_cerradas(g: _Grafo) -> set[int]:
+    """Las medias aristas cuya cara da a un espacio cerrado por muros: las de un ciclo de área positiva (un recinto) y las del contorno de afuera de
+    un grupo de muros que queda dentro del recinto de otro (un muro suelto en un cuarto)."""
+    grupo: dict[int, int] = {}
+
+    def raiz(v: int) -> int:
+        while grupo.setdefault(v, v) != v:
+            grupo[v] = grupo[grupo[v]]
+            v = grupo[v]
+        return v
+
+    for lo, hi in g.claves:
+        grupo[raiz(lo)] = raiz(hi)
+    ciclos: list[list[int]] = []
+    vistas: set[int] = set()
+    for h in range(len(g.origen)):
+        ciclo: list[int] = []
+        while h not in vistas:
+            vistas.add(h)
+            ciclo.append(h)
+            h = g.siguiente_de[h]
+        if ciclo:
+            ciclos.append(ciclo)
+    poligonos = [[g.vert.puntos[g.origen[h]] for h in c] for c in ciclos]
+    areas = [area_con_signo(p) if len(p) >= 3 else 0.0 for p in poligonos]
+    cerradas: set[int] = set()
+    for ciclo, area in zip(ciclos, areas, strict=True):
+        propio = raiz(g.origen[ciclo[0]])
+        x, y = g.vert.puntos[g.origen[ciclo[0]]]
+        if area > g.eps * g.eps or any(
+            otra > g.eps * g.eps and raiz(g.origen[c[0]]) != propio and punto_en_anillo(x, y, p) for c, p, otra in zip(ciclos, poligonos, areas, strict=True)
+        ):
+            cerradas.update(ciclo)
+    return cerradas
+
+
+def caras_a_pano(
+    segmentos: Sequence[Segmento], escala: float = 1.0, *, solo_cerradas: bool = False
+) -> dict[tuple[str, str], tuple[tuple[float, float], ...]]:
     """Por dónde corre cada cara de cada muro, a paño: `(segmento_id, 'izq'|'der')` → intervalos en METROS sobre su eje, desde su inicio.
 
     Sale del mismo recorrido de la red que los recintos, de los dos lados de cada arista (también el contorno de afuera): cada media arista va del inglete con la
     anterior al inglete con la siguiente. Por fuera de una esquina la cara es más larga que el eje (empieza antes de 0 o termina después del largo), por dentro más corta,
-    y donde llega otro muro se corta. Las líneas divisorias no son muro y no entran."""
+    y donde llega otro muro se corta. Las líneas divisorias no son muro y no entran. Con ``solo_cerradas``, solo los intervalos que dan a un espacio
+    cerrado por muros (no al contorno de afuera)."""
     g = _construir_grafo([s for s in segmentos if not s.divisoria], escala)
     anterior = [0] * len(g.siguiente_de)
     for h, sig in enumerate(g.siguiente_de):
         anterior[sig] = h
     trozos: dict[tuple[str, str], list[tuple[float, float]]] = {}
-    for h in range(len(g.origen)):
+    cuales = _medias_cerradas(g) if solo_cerradas else range(len(g.origen))
+    for h in sorted(cuales):
         ini, fin, e, _ = _linea_a_pano(g, h)
         p = _inglete(g, anterior[h], h) or ini
         q = _inglete(g, h, g.siguiente_de[h]) or fin

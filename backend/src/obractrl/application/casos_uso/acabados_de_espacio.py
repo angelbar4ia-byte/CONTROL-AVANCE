@@ -61,11 +61,17 @@ class MedidorDeAcabados:
                 if cual is not None and UUID(str(cual)) in pedidos:
                     lados.setdefault(UUID(str(cual)), []).append(lado)
             for espacio_id, de_lados in lados.items():
-                cara = await self._cara(trazo_id, t, pedidos[espacio_id], de_lados)
-                caras[espacio_id].append(replace(cara, con_capas=all((trazo_id, lado) in con_capas for lado in de_lados)))
+                # Un muro suelto da con sus dos caras al mismo cuarto: las que miden sus capas van aparte de las que no.
+                grupos = [[x for x in de_lados if ((trazo_id, x) in con_capas) is tiene] for tiene in (True, False)]
+                grupos = [g for g in grupos if g]
+                for grupo in grupos:
+                    cara = await self._cara(trazo_id, t, pedidos[espacio_id], grupo, solo_lado=grupo[0] if len(grupos) > 1 else None)
+                    caras[espacio_id].append(replace(cara, con_capas=(trazo_id, grupo[0]) in con_capas))
         return caras
 
-    async def _cara(self, trazo_id: UUID, t: dict[str, Any], espacio: dict[str, Any], lados: list[str]) -> CaraDeMuro:
+    async def _cara(
+        self, trazo_id: UUID, t: dict[str, Any], espacio: dict[str, Any], lados: list[str], *, solo_lado: str | None = None
+    ) -> CaraDeMuro:
         escala = t["escala"]
         if escala is None or float(escala) <= 0:
             return CaraDeMuro(trazo_id, None, None, error="el plano de uno de sus muros no tiene escala calibrada")
@@ -76,7 +82,7 @@ class MedidorDeAcabados:
         izq, der = {"izquierda": (g, 0.0), "derecha": (0.0, g)}.get(str(t["alineacion"]), (g / 2.0, g / 2.0))
         distancias = [izq if lado == "izq" else der for lado in lados]
         a, b = (float(t["ax"]), float(t["ay"])), (float(t["bx"]), float(t["by"]))
-        largo = largo_de_cara_m([espacio["pano"], *espacio["huecos_pano"]], a, b, distancias, escala_f)
+        largo = largo_de_cara_m([espacio["pano"], *espacio["huecos_pano"]], a, b, distancias, escala_f, solo_lado=solo_lado)
         if largo <= 0:
             largo_eje = Decimal(str(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 * escala_f))
             if largo_eje < _LARGO_MINIMO_M:

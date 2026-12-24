@@ -3,8 +3,12 @@
 **Las caras.** Cada lado de un muro (``a``: a la izquierda del sentido de dibujo; ``b``: a la derecha) corre a paño por los intervalos que da la red
 (`recintos.caras_a_pano`, en metros sobre el eje) y sube desde la base del muro hasta su altura. Ese rectángulo (un trapecio bajo una losa
 inclinada) se parte en **pedazos** según a qué da: de piso a techo de la losa de ese lado es interior de su nivel; encima, del nivel que arranca
-en ella y contiene esa altura; si no hay, fachada. El canto de la losa de abajo no lleva acabado. Un lado sin losa es fachada (salvo que haya un
-vacío dibujado) y sube con el canto hasta la cara superior de la losa del otro lado.
+en ella y contiene esa altura; si no hay, fachada. Un lado sin losa es fachada (salvo que haya un vacío dibujado).
+
+**El canto de la losa se aplana donde se ve.** El de la losa que cierra el muro se ve desde fuera (un lado sin losa) y desde el lado cuyo techo queda
+más bajo que esa losa: esa cara sube hasta su cara superior. Con techos iguales la losa sigue de largo. En un vacío dibujado también se ve el de la
+losa de abajo sobre la que arranca el muro. Donde hay losa de los dos lados del canto (pegado al muro, donde arranca el nivel de arriba) no lleva
+acabado.
 
 **La banda** de cada concepto se mide desde el piso de su nivel por dentro y desde la calle por fuera. A cada pedazo se le quita la **unión** de
 los huecos que lo tocan; el azulejo y los revestimientos solo se quitan a las capas que no siguen debajo de ellos.
@@ -71,6 +75,8 @@ class LadoDelTramo:
     """Con vacío: el piso de la planta de abajo, desde donde se mide su banda."""
     suelo_m: float = 0.0
     """La calle de ese lado: la cota del punto de nivel exterior o 0.00."""
+    suelo_propio: bool = False
+    """``suelo_m`` es el del punto de nivel exterior de ESTE lado (si no, es el del otro lado o 0.00)."""
     canto_m: float = 0.0
     """El espesor de la losa que cubre este lado: lo que la cara de fuera del otro lado sube de más."""
     techo_m: float | None = None
@@ -187,19 +193,41 @@ def _del_lado(
     base = tramo.base_m
     inclinado = tramo.alto_fin_m is not None
     comun = partial(Pedazo, lado=lado, s0=s0, s1=s1, base_m=base)
+    abajo = propio.piso_de_abajo_m if propio.piso_de_abajo_m is not None else base
+    if propio.vacio and niveles.get(propio.nivel_id or "") is not None:
+        # El vacío cae sobre una losa conocida: solo el primer pedazo se mide desde el piso de abajo; de su techo arriba, como sin vacío.
+        sin_vacio = replace(tramo, a=replace(tramo.a, vacio=False), b=replace(tramo.b, vacio=False))
+        pedazos = _del_lado(lado, sin_vacio, s0, s1, tope0, tope1, niveles, planta_hoja)
+        # En un vacío también se ve el canto de la losa de abajo: si el muro arranca sobre ella, la cara baja hasta el techo del nivel que la tiene.
+        sobre = niveles.get(propio.nivel_id or "")
+        assert sobre is not None
+        z0 = next(
+            (
+                n.techo_m
+                for n in (niveles.get(i) for i in sobre.arranca_en)
+                if n is not None and n.techo_m is not None and n.cara_superior_m is not None and abs(n.cara_superior_m - base) <= _AL_TECHO_M
+            ),
+            base,
+        )
+        return [replace(p, piso_m=abajo, planta_id=planta_hoja, z0=z0) if i == 0 else p for i, p in enumerate(pedazos)]
     if propio.vacio:
-        piso = propio.piso_de_abajo_m if propio.piso_de_abajo_m is not None else base
+        piso = abajo
         return [comun(cara="interior", planta_id=planta_hoja, piso_m=piso, z0=base, tope0=tope0, tope1=tope1)]
     nivel = niveles.get(propio.nivel_id or "")
+    llega = otro.techo_m is not None and (inclinado or abs(max(tope0, tope1) - otro.techo_m) <= _AL_TECHO_M)
     if nivel is None:
         # La cara de fuera sube con el canto de la losa que el muro alcanza.
-        llega = otro.techo_m is not None and (inclinado or abs(max(tope0, tope1) - otro.techo_m) <= _AL_TECHO_M)
         canto = otro.canto_m if llega else 0.0
-        return [comun(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=base, tope0=tope0 + canto, tope1=tope1 + canto)]
+        # En la planta más baja (sin niveles de otra planta debajo), un lado con su propio punto de nivel arranca en él, esté más abajo o más
+        # arriba del piso (como «Fachada por bandas», D-656); sin punto propio, en la base del muro.
+        z0 = propio.suelo_m if propio.suelo_propio and abs(abajo - base) <= _AL_TECHO_M else base
+        return [comun(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=z0, tope0=tope0 + canto, tope1=tope1 + canto)]
     if inclinado:
         return [comun(cara="interior", planta_id=nivel.planta_id, piso_m=nivel.piso_m, z0=base, tope0=tope0, tope1=tope1, nivel_id=nivel.id)]
     salida: list[Pedazo] = []
     tope = tope0
+    if llega and nivel.techo_m is not None and otro.techo_m is not None and nivel.techo_m < otro.techo_m - _AL_TECHO_M:
+        tope += otro.canto_m  # desde este lado, más bajo, se ve el canto de la losa que cierra el muro: se aplana
     z = base
     actual: NivelDeCara | None = nivel
     vistos: set[str] = set()
@@ -286,7 +314,7 @@ def cara_en_la_base(pedazos: Sequence[Pedazo], lado: str) -> str | None:
     """La cara que un lado tiene en su base: la que ocupa más largo al pie del muro."""
     largos: dict[str, float] = {}
     for p in pedazos:
-        if p.lado == lado and p.z0 <= p.base_m + _EPS:
+        if p.lado == lado and p.z0 <= max(p.base_m, p.piso_m) + _EPS:  # con el terreno arriba, la cara empieza en la calle
             largos[p.cara] = largos.get(p.cara, 0.0) + p.s1 - p.s0
     return max(sorted(largos), key=lambda c: largos[c], default=None)
 
@@ -395,10 +423,9 @@ def partida_de_capa(
     generales = [p for p in todas if p.espacio_id is None]
     if len(generales) == 1:
         return generales[0], []
-    if fachada:
-        de_fachada = [p for p in generales if _nombra_la_fachada(p)]
-        if len(de_fachada) == 1:
-            return de_fachada[0], []
+    de_fachada = [p for p in generales if _nombra_la_fachada(p)] if fachada else []
+    if len(de_fachada) == 1:
+        return de_fachada[0], []
     de_la_planta = [
         p
         for p in generales
@@ -407,4 +434,5 @@ def partida_de_capa(
     ]
     if len(de_la_planta) == 1:
         return de_la_planta[0], []
-    return None, generales
+    # Las candidatas son solo aquellas entre las que está la duda.
+    return None, next((duda for duda in (de_fachada, de_la_planta) if len(duda) >= 2), generales)

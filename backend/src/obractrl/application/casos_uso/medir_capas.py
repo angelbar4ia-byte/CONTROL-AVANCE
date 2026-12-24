@@ -61,6 +61,10 @@ def _m2(valor: float) -> Decimal:
     return Decimal(str(round(valor, 6))).quantize(_MILI, ROUND_HALF_UP)
 
 
+_CERRADO_SIN_LOSA = "un espacio cerrado sin losa"
+_AVISO_CERRADO = "Un lado da a un espacio cerrado sin losa dibujada: se mide como fachada. Si es un cuarto, dibuja su losa."
+
+
 @dataclass(frozen=True)
 class Renglon:
     """Un concepto de una capa en un lado de un muro: lo que mide y dónde cuenta."""
@@ -126,6 +130,8 @@ class _Obra:
     vanos: dict[str, list[dict[str, Any]]]
     revestimientos: dict[str, list[dict[str, Any]]]
     caras: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
+    cerradas: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
+    """Como ``caras``, solo lo que da a un espacio cerrado por muros."""
     hojas: dict[str, tuple[Any, Any, Any]] = field(default_factory=dict)
     """``plano → (zonas, losas, puntos de nivel)``: se leen una vez por hoja."""
 
@@ -233,6 +239,7 @@ class MedidorDeCapas:
             vanos=vanos,
             revestimientos=revestimientos,
             caras={hoja: caras_a_pano(lista, escalas[hoja[0]]) for hoja, lista in segmentos.items()},
+            cerradas={hoja: caras_a_pano(lista, escalas[hoja[0]], solo_cerradas=True) for hoja, lista in segmentos.items()},
         )
 
     @staticmethod
@@ -347,8 +354,13 @@ class MedidorDeCapas:
                 pendiente = (fin - alto) / (hasta - desde)
                 alto, fin = alto + pendiente * (d - desde), alto + pendiente * (h - desde)
             base = float(r.base_m) if r.base_m is not None else piso_del_muro
-            suelo = next((float(x.nivel_exterior_m) for x in (r.lado_a, r.lado_b) if x.nivel_exterior_m is not None), 0.0)
-            abajo = max((float(n.piso_m) for n in obra.niveles.values() if n.techo_m is not None and float(n.piso_m) < base - 0.02), default=base)
+            # La calle de cada lado es la suya; si ese lado no tiene punto de nivel, la del otro.
+            suelos = [float(x.nivel_exterior_m) if x.nivel_exterior_m is not None else None for x in (r.lado_a, r.lado_b)]
+            # El piso de abajo sale de los niveles de OTRA planta, la de abajo: nunca de los de la planta de la hoja.
+            abajo = max(
+                (float(n.piso_m) for n in obra.niveles.values() if n.techo_m is not None and n.planta_id != str(f["planta_id"]) and float(n.piso_m) < base - 0.02),
+                default=base,
+            )
 
             lados = {}
             for lado, x, vacio in (("a", r.lado_a, v.lado_a if v else None), ("b", r.lado_b, v.lado_b if v else None)):
@@ -357,7 +369,8 @@ class MedidorDeCapas:
                     nivel_id=x.zona_id if cubierto else None,
                     vacio=vacio is not None and vacio.origen == "losa",
                     piso_de_abajo_m=abajo,
-                    suelo_m=suelo,
+                    suelo_m=next((s for s in (suelos if lado == "a" else suelos[::-1]) if s is not None), 0.0),
+                    suelo_propio=x.nivel_exterior_m is not None,
                     canto_m=float(x.espesor_m) if cubierto and x.espesor_m is not None else 0.0,
                     techo_m=float(x.cota_inferior_m) if cubierto and x.cota_inferior_m is not None else None,
                 )
@@ -414,7 +427,9 @@ class MedidorDeCapas:
 
         medido = MuroMedido(UUID(trazo), UUID(str(f["plantilla_id"])), str(f["plantilla"]), {})
         aplican: dict[str, dict[str, list[dict[str, Any]]]] = {}
+        cerradas = obra.cerradas.get((str(f["plano_id"]), int(f["version_plano"])), {}) if con_losas and por_ubicacion is None else {}
         for lado in LADOS_DE_MURO:
+            encerrado = cerradas.get((trazo, {"a": "izq", "b": "der"}[lado]), ()) if f["en_la_red"] else ()
             ajuste = ajustes.get(lado) or {}
             caras = {p.cara for p in pedazos if p.lado == lado}
             base = cara_base[lado]
@@ -424,8 +439,10 @@ class MedidorDeCapas:
                 medido.avisos.append(f"Las capas puestas a mano eran para {para} y esta cara ahora es {vigente}: valen las del artefacto.")
             medido.lados[lado] = LadoMedido(
                 cara=ajuste.get("cara") or (next(iter(caras)) if len(caras) == 1 else None), cara_elegida=ajuste.get("cara"), capas_elegidas=elegidas,
-                capas=principal, da_a=self._da_a(pedazos, lado, espacio_de[lado], obra), cara_de_la_geometria=geometria[lado],
+                capas=principal, da_a=self._da_a(pedazos, lado, espacio_de[lado], obra, tramos, encerrado), cara_de_la_geometria=geometria[lado],
             )
+            if any(x["nombre"] == _CERRADO_SIN_LOSA for x in medido.lados[lado].da_a) and _AVISO_CERRADO not in medido.avisos:
+                medido.avisos.append(_AVISO_CERRADO)
             aplican[lado] = {cara: capas_que_aplican(f["capas"], ajuste, cara=cara, cara_base=base)[0] for cara in caras}
 
         huecos = self._vanos(obra.vanos.get(trazo, []), tramos, largo)
@@ -500,7 +517,11 @@ class MedidorDeCapas:
             elif partida is None and opciones:
                 motivo = MotivoSinSumar.ELIGE_SU_PARTIDA
                 donde = "la fachada" if fachada else (nombres[1] or nombres[0] or "su planta")
-                lista = ", ".join(sorted({" › ".join(reversed(o.ruta_nombres[1:])) or o.nombre for o in opciones}))
+                rutas = [(" › ".join(reversed(o.ruta_nombres[1:])) or o.nombre, o.nombre) for o in opciones]
+                if len({r for r, _ in rutas}) < len(rutas):  # dos partidas en la misma rama: se dice cuál es cada una
+                    lista = " o ".join(sorted(f"{r} › {n}" for r, n in rutas))
+                else:
+                    lista = ", ".join(sorted(r for r, _ in rutas))
                 texto = f"{clave} en {donde} puede ir en: {lista}."
             elif partida is None:
                 motivo = MotivoSinSumar.FALTA_PARTIDA
@@ -518,7 +539,10 @@ class MedidorDeCapas:
 
     # ── A qué da y qué se le quita ───────────────────────────────────────────────────────────────
 
-    def _da_a(self, pedazos: Sequence[Pedazo], lado: str, espacio_id: Any, obra: _Obra) -> list[dict[str, Any]]:
+    def _da_a(
+        self, pedazos: Sequence[Pedazo], lado: str, espacio_id: Any, obra: _Obra, tramos: Sequence[TramoDelMuro],
+        encerrado: Sequence[tuple[float, float]],
+    ) -> list[dict[str, Any]]:
         salida: dict[tuple[str, str], list[float]] = {}
         for p in pedazos:
             if p.lado != lado:
@@ -534,9 +558,18 @@ class MedidorDeCapas:
                     nombre = nivel.etiqueta.split(" ", 1)[-1]
                 else:
                     nombre = str(planta.get("descripcion") or "interior")
-            lo, hi = p.z0 - p.base_m, max(p.tope0, p.tope1) - p.base_m
-            actual = salida.setdefault((nombre, p.cara), [lo, hi])
-            actual[0], actual[1] = min(actual[0], lo), max(actual[1], hi)
+            nombres = [nombre]
+            if p.cara == "fachada" and p.z0 <= max(p.base_m, p.piso_m) + _EPS:
+                # Un lado sin losa (no un vacío dibujado) que da a un ciclo cerrado de muros: puede ser un patio o un cuarto al que le falta su losa.
+                t = self._tramo_en(tramos, (p.s0 + p.s1) / 2)
+                propio = t.a if lado == "a" else t.b
+                dentro = sum(max(0.0, min(p.s1, x1) - max(p.s0, x0)) for x0, x1 in encerrado)
+                if propio.nivel_id is None and not propio.vacio and dentro > 0.05:
+                    nombres = [_CERRADO_SIN_LOSA, *([nombre] if p.s1 - p.s0 - dentro > 0.05 else [])]
+            lo, hi = max(0.0, p.z0 - p.base_m), max(p.tope0, p.tope1) - p.base_m
+            for cual in nombres:
+                actual = salida.setdefault((cual, p.cara), [lo, hi])
+                actual[0], actual[1] = min(actual[0], lo), max(actual[1], hi)
         return [{"nombre": n, "cara": c, "desde_m": _m2(d), "hasta_m": _m2(h)} for (n, c), (d, h) in sorted(salida.items(), key=lambda x: (x[1][0], x[0]))]
 
     @staticmethod
@@ -613,5 +646,6 @@ class MedidorDeCapas:
 
 def _con_nivel(lado: LadoDelTramo, nivel_id: str) -> LadoDelTramo:
     return LadoDelTramo(
-        nivel_id=nivel_id, vacio=lado.vacio, piso_de_abajo_m=lado.piso_de_abajo_m, suelo_m=lado.suelo_m, canto_m=lado.canto_m, techo_m=lado.techo_m
+        nivel_id=nivel_id, vacio=lado.vacio, piso_de_abajo_m=lado.piso_de_abajo_m, suelo_m=lado.suelo_m, suelo_propio=lado.suelo_propio, canto_m=lado.canto_m,
+        techo_m=lado.techo_m
     )
