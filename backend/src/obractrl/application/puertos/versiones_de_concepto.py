@@ -13,6 +13,10 @@ class RepositorioCatalogoGlobal(Protocol):
 
     async def versiones(self, concepto_id: UUID) -> list[dict[str, Any]]: ...
 
+    async def matrices_de(self, versiones: list[UUID]) -> dict[UUID, list[dict[str, Any]] | None]:
+        """La matriz de cada versión, con el costo con que se guardó. Nula: esa versión no guardó la suya."""
+        ...
+
     async def composicion_sin_precio(self, concepto_id: UUID) -> list[dict[str, Any]]:
         """La matriz de un concepto que todavía no tiene precio; vacía si tampoco tiene matriz."""
         ...

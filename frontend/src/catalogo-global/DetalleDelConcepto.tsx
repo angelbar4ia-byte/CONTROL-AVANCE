@@ -24,6 +24,7 @@ import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
 import { Sheet } from '@/lib/Sheet';
 import type { Rol } from '@/shell/navegacion';
 import { EditorDePrecio } from './EditorDePrecio';
+import { PedirPrecio } from './PreciosPedidos';
 import { diferenciaPct, estadoDeVersion, puedeAutorizar, puedePreparar } from './reglas';
 
 type Paso = 'autorizar' | 'devolver' | 'principal' | 'retirar';
@@ -43,7 +44,7 @@ export function DetalleDelConcepto({ conceptoId, rol, catalogo, onCerrar }: Prop
 
   // El precio que rige lo usan el cuantificador, los presupuestos y la explosión: se refresca todo lo que lo cite.
   function refrescar() {
-    void queryClient.invalidateQueries({ predicate: (q) => /catalogo-global|\/conceptos|matrices/.test(String(q.queryKey[0])) });
+    void queryClient.invalidateQueries({ predicate: (q) => /catalogo-global|solicitudes-de-precio|hojas-de-presupuesto|\/conceptos|matrices/.test(String(q.queryKey[0])) });
   }
 
   const decidir = useMutation<unknown, ErrorApi, { version: VersionDelCatalogoRespuesta; paso: Paso; nota?: string }>({
@@ -111,6 +112,7 @@ export function DetalleDelConcepto({ conceptoId, rol, catalogo, onCerrar }: Prop
             {datos.versiones.length === 0 && (
               <div className="col gap-8" style={{ alignItems: 'flex-start' }}>
                 <span className="text-sm text-mute">Este concepto no tiene precio todavía.</span>
+                {rol === 'proyectos' && <PedirPrecio conceptoId={conceptoId} />}
                 {puedePreparar(rol) && (
                   <button type="button" className="btn btn--sm btn--primary" onClick={() => setEditando('primera')}>
                     Preparar su precio
