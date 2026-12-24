@@ -109,8 +109,8 @@ export default function Hojas() {
 }
 
 function Estado({ hoja: h }: { readonly hoja: ResumenDeHojaRespuesta }) {
-  if (h.archivada_en) return <span className="badge badge--neutral">Archivado</span>;
-  if (h.conceptos === 0) return <span className="badge badge--neutral">Vacío</span>;
+  if (h.archivada_en) return <span className="badge badge--outline">Archivado</span>;
+  if (h.conceptos === 0) return <span className="badge badge--outline">Vacío</span>;
   if (h.sin_precio > 0) return <span className="badge badge--danger">{h.sin_precio} sin precio</span>;
   if (h.por_actualizar > 0) return <span className="badge badge--warn">{h.por_actualizar} por actualizar</span>;
   return <span className="badge badge--ok">Al día</span>;
