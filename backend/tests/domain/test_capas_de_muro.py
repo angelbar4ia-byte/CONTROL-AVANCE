@@ -73,6 +73,7 @@ def test_la_lista_a_mano_vale_para_la_cara_de_la_base_o_para_todo_el_lado_si_se_
     mano = {"cara": None, "capas": [{"uid": "m"}], "para": "interior"}
     assert capas_que_aplican(artefacto, mano, cara="interior", cara_base="interior") == ([{"uid": "m"}], True)
     assert capas_que_aplican(artefacto, mano, cara="fachada", cara_base="interior") == ([{"uid": "c2"}], False)
+    assert capas_que_aplican(artefacto, {**mano, "cara": "fachada"}, cara="fachada", cara_base="fachada") == ([{"uid": "m"}], True)
     # El lado cambió de cara: la lista era para interior y ya no aplica.
     assert capas_que_aplican(artefacto, mano, cara="fachada", cara_base="fachada") == ([{"uid": "c2"}], False)
 

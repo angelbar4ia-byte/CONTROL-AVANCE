@@ -203,7 +203,7 @@ def ajuste_de_lado(
     if "cara" in cambios and cambios["cara"] not in (None, *CARAS_DE_CAPA):
         raise ErrorDeCapa(f"La cara es {' o '.join(CARAS_DE_CAPA)}.")
     salida = {k: dict((actual or {}).get(k) or {}) for k in LADOS_DE_MURO}
-    salida[lado] = {"cara": salida[lado].get("cara"), "capas": salida[lado].get("capas"), **cambios}
+    salida[lado] = {"cara": salida[lado].get("cara"), "capas": salida[lado].get("capas"), "para": salida[lado].get("para"), **cambios}
     # `para` es la cara para la que se eligió la lista a mano: si el lado deja de dar a ella, la lista ya no aplica (`capas_de_muro.capas_que_aplican`).
     limpio = {}
     for k, v in salida.items():

@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from tests.integracion.casa_de_capas import API, MUROS, Casa, ok, partida
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import Escenario, autorizar_artefacto
 from tests.integracion.test_capas_de_muro_endtoend import BASE, PA, PB, TRES, _casa
 from tests.integracion.test_primer_artefacto_muro_endtoend import control, presupuesto  # noqa: F401
 from tests.integracion.test_rastro_de_artefactos_endtoend import _rastro, _sincronizar
@@ -52,13 +52,16 @@ async def test_la_lista_a_mano_de_un_lado_que_cambia_de_cara_deja_de_aplicar_y_a
     casa = await _casa(control, escenario, presupuesto)
     await casa.levantar()
     muro = casa.muros[("pa", 0)]
-    lado = _lado(await _ficha(casa, muro), "interior")["lado"]
+    fuera = _lado(await _ficha(casa, muro), "fachada")["lado"]
     repello = {"capa_id": casa.capas["Repello"]}
-    await ok(await control.put(f"{API}/trazos/{muro}/muro/capas", json={"lado": lado, "capas": [repello]}))
+    ficha = await ok(await control.put(f"{API}/trazos/{muro}/muro/capas", json={"lado": fuera, "capas": [repello]}))
+    assert ficha["avisos"] == []
     antes = await casa.cantidades()
-    # Un vacío sobre el cuarto no cambia la cara; fijar la cara a mano en fachada sí: la lista era para interior.
-    ficha = await ok(await control.put(f"{API}/trazos/{muro}/muro/capas", json={"lado": lado, "cara": "fachada"}))
-    assert any("Las capas puestas a mano eran para interior" in a for a in ficha["avisos"]), ficha["avisos"]
+    # Se dibuja un vacío por fuera: ese lado pasa a ser interior y la lista, que era para fachada, deja de aplicar.
+    vacio = await ok(await control.post(f"{API}/planos/{casa.hoja['pa']}/zonas-de-losa", json={"nombre": "Cubo", "sin_losa": True}), 201)
+    await casa.losa("pa", vacio["id"], "POLYGON((0 -12, 9 -12, 9 -10.05, 0 -10.05, 0 -12))")
+    ficha = await _ficha(casa, muro)
+    assert any("Las capas puestas a mano eran para fachada" in a for a in ficha["avisos"]), ficha["avisos"]
     assert await casa.cantidades() != antes
 
 
@@ -84,11 +87,13 @@ async def test_actualizar_los_muros_de_la_hoja_da_lo_mismo_que_uno_por_uno(
     cuerpo = {k: guardada[k] for k in ("nombre", "tipo", "material", "ubicacion", "altura_m", "partes", "elementos")}
     cuerpo["capas"] = {cara: [{"capa_id": casa.capas[n]} for n in TRES] for cara in ("interior", "fachada")}
     nueva = await ok(await control.put(f"{API}/muro-plantillas/{casa.plantilla}", json=cuerpo))
+    await autorizar_artefacto(nueva["id"])
     for k in ("pb", "pa"):
         ruta = f"{API}/planos/{casa.hoja[k]}/muro-plantillas/{nueva['id']}/actualizar"
         vista = await ok(await control.get(ruta))
         assert "capas" in str(vista).lower(), vista
-        await ok(await control.post(ruta, json={}))
+        hecho = await ok(await control.post(ruta, json={}))
+        assert hecho["actualizados"] == len(MUROS), (vista, hecho)
     assert await casa.cantidades() == pytest.approx(BASE, abs=0.011)
 
 
@@ -106,7 +111,7 @@ async def test_la_partida_a_elegir_se_elige_una_vez_por_obra(
 
     ruta = f"{API}/obras/{escenario.obra_id}/partidas-de-capa"
     pendiente = (await ok(await control.get(ruta)))["por_elegir"]
-    assert len(pendiente) == 1 and len(pendiente[0]["opciones"]) == 2 and pendiente[0]["fachada"] is False, pendiente
+    assert len(pendiente) == 1 and len(pendiente[0]["opciones"]) == 3 and pendiente[0]["fachada"] is False, pendiente
     nodo = next(o["nodo_id"] for o in pendiente[0]["opciones"] if o["nombre"].startswith("ACA-01010 ACABADOS"))
     cuerpo = {"concepto_id": pendiente[0]["concepto_id"], "planta_id": pendiente[0]["planta_id"], "fachada": False, "nodo_id": nodo}
     assert (await ok(await control.put(ruta, json=cuerpo)))["por_elegir"] == []

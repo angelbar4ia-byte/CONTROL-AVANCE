@@ -414,8 +414,8 @@ class MedidorDeCapas:
             caras = {p.cara for p in pedazos if p.lado == lado}
             base = cara_base[lado]
             principal, elegidas = capas_que_aplican(f["capas"], ajuste, cara=base or "interior", cara_base=base)
-            para, vigente = ajuste.get("para"), ajuste.get("cara") or base
-            if ajuste.get("capas") is not None and para is not None and vigente is not None and para != vigente:
+            para, vigente = ajuste.get("para"), base
+            if ajuste.get("capas") is not None and ajuste.get("cara") is None and para is not None and vigente is not None and para != vigente:
                 medido.avisos.append(f"Las capas puestas a mano eran para {para} y esta cara ahora es {vigente}: valen las del artefacto.")
             medido.lados[lado] = LadoMedido(
                 cara=ajuste.get("cara") or (next(iter(caras)) if len(caras) == 1 else None), cara_elegida=ajuste.get("cara"), capas_elegidas=elegidas,

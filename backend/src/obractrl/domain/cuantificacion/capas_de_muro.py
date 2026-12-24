@@ -298,9 +298,10 @@ def capas_que_aplican(
     lado dejó de dar a esa cara, la lista no aplica."""
     mano = ajuste or {}
     if mano.get("capas") is not None:
-        vigente = mano.get("cara") or cara_base
-        para = mano.get("para") or vigente
-        if para == vigente and cara == vigente:
+        fijada = mano.get("cara")
+        vigente = fijada or cara_base
+        # Con la cara fijada a mano la lista vale para todo el lado; sin ella, solo mientras el lado siga dando a la cara para la que se eligió.
+        if cara == vigente and (fijada is not None or (mano.get("para") or vigente) == vigente):
             return list(mano["capas"]), True
     return list((artefacto or {}).get(cara) or []), False
 
