@@ -147,6 +147,13 @@ def test_lo_que_no_se_guarda(cambios: dict[str, object]) -> None:
         exigir_elementos("punto", [replace(elemento("por_pieza"), **cambios)])
 
 
+def test_uno_cada_lleva_cantidad_entera_y_extremos_solo_en_linea() -> None:
+    exigir_elementos("linea", [elemento("uno_cada", 2, con_extremos=True)])
+    for forma, e in (("area", elemento("uno_cada", con_extremos=True)), ("linea", elemento("por_metro", con_extremos=True)), ("linea", elemento("uno_cada", "1.5"))):
+        with pytest.raises(ErrorDeArtefactoGeneral):
+            exigir_elementos(forma, [e])
+
+
 def test_la_revision_bloquea_y_avisa() -> None:
     assert revisar("punto", []) == (["No lleva ningún elemento."], [])
     baja = replace(PIEZA, concepto_id=uuid4(), clave="B-1", activo=False)

@@ -9,6 +9,11 @@ from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.domain.cuantificacion.muro_plantilla import (
+    ROLES_QUE_EDITAN,
+    ROLES_QUE_VALIDAN,
+)
+from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.cuantificacion.unidades import son_la_misma_unidad
 
 FORMAS = ("punto", "linea", "area", "vano")
@@ -35,7 +40,7 @@ _CUANTO = Decimal("0.000001")
 """Las cantidades se redondean a seis decimales, como lo demás que entra al presupuesto."""
 
 
-class ErrorDeArtefactoGeneral(ValueError):
+class ErrorDeArtefactoGeneral(ErrorDeCuantificacion):
     """Lo que no se puede escribir en la ficha de un artefacto o en uno colocado."""
 
 
@@ -133,6 +138,10 @@ def exigir_elementos(forma: str, elementos: Sequence[ElementoDeArtefacto], tipos
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: la cantidad es mayor que cero.")
         if (e.regla == "uno_cada") != (e.cada_m is not None) or (e.cada_m is not None and e.cada_m <= 0):
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: «uno cada tantos metros» necesita cada cuántos, y solo esa regla.")
+        if e.con_extremos and (forma != "linea" or e.regla != "uno_cada"):
+            raise ErrorDeArtefactoGeneral(f"«{nombre}»: los extremos solo se cuentan en «uno cada tantos metros» sobre una línea.")
+        if e.regla == "uno_cada" and e.cantidad != e.cantidad.to_integral_value():
+            raise ErrorDeArtefactoGeneral(f"«{nombre}»: «uno cada tantos metros» da piezas: la cantidad es entera.")
         if e.lados not in (None, 3, 4):
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: el perímetro es de 3 o de 4 lados.")
         if e.lugar not in LUGARES:
@@ -281,3 +290,17 @@ def cantidades_del_colocado(
         elegido = (opciones or {}).get(e.uid, {}).get("concepto_id")
         renglones.append(RenglonDeArtefacto(e.uid, e.nombre, e.conceptos, cantidad, e.lugar, UUID(str(elegido)) if elegido else None))
     return renglones, sin_medida
+
+
+# -- Quién ------------------------------------------------------------------------------------------------------------------------------------------
+
+
+def exigir_que_edita(rol: str) -> None:
+    """Como en el muro: Costos y Control de obra editan."""
+    if rol not in ROLES_QUE_EDITAN:
+        raise ErrorDeArtefactoGeneral("Solo Costos y Control de obra editan los artefactos.")
+
+
+def exigir_que_valida(rol: str) -> None:
+    if rol not in ROLES_QUE_VALIDAN:
+        raise ErrorDeArtefactoGeneral("Solo Control de obra valida un artefacto.")

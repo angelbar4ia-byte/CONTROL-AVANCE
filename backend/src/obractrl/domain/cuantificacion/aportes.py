@@ -86,6 +86,8 @@ class FuenteDeAporte(StrEnum):
     """Un acabado del tipo de espacio (piso, plafón, muro o azulejo) con concepto elegido: sus m² por el espacio o por una subzona de su piso (migración 0188)."""
     CAPA = "capa"
     """Una capa de acabado de un muro (0224): sus m² en la partida de cada concepto."""
+    ARTEFACTO = "artefacto"
+    """Un artefacto general colocado en el plano (0231): cada elemento, en su concepto y su partida."""
 
 
 @dataclass(frozen=True)

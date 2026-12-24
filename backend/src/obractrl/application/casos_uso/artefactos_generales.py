@@ -1,0 +1,679 @@
+"""El artefacto general (A2): su ficha con versiones, armarlo desde una rama del presupuesto, ponerlo en el plano y decir cuánto cuesta y dónde cae.
+
+Las reglas de quién edita, quién valida, quién fija la clave y qué versión se traza son las del artefacto de muro (D-661). Las cantidades no se escriben aquí:
+salen de los aportes (`aportes_de_artefactos`) con la sincronización de siempre (D-659).
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+from uuid import UUID
+
+from obractrl.application.casos_uso.aportes_de_artefactos import (
+    destino_del_elemento,
+    elementos_del_artefacto,
+)
+from obractrl.application.casos_uso.cuantificar import (
+    MedicionNoEncontrada,
+    ObraNoEncontrada,
+    PlanoNoEncontrado,
+    PlanoSinEscala,
+    TrazoNoEncontrado,
+    _recalcular_nodo,
+)
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
+from obractrl.application.puertos.repositorios import UnidadDeTrabajo
+from obractrl.domain.cuantificacion.artefacto_general import (
+    DONDE_ARRANCA,
+    SU_NIVEL,
+    ElementoDeArtefacto,
+    ErrorDeArtefactoGeneral,
+    HechosDelConcepto,
+    Medida,
+    cantidades_del_colocado,
+    exigir_elementos,
+    exigir_forma,
+    exigir_que_edita,
+    exigir_que_valida,
+    limpiar_opciones,
+    limpiar_tipos,
+    revisar,
+    tipo_del_colocado,
+)
+from obractrl.domain.cuantificacion.costo_de_artefacto import (
+    PartidaConPrecio,
+    RenglonACostear,
+    costear,
+    elegir_precio,
+)
+from obractrl.domain.cuantificacion.donde_se_paran_las_salidas import (
+    CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE,
+)
+from obractrl.domain.cuantificacion.muro_plantilla import (
+    autorizacion_del_artefacto,
+    exigir_que_se_pueda_trazar,
+    validar_que_fija_la_clave,
+)
+from obractrl.domain.cuantificacion.partidas_de_obra import Destino, Lugar
+from obractrl.domain.shared.diccionario import TipoNodoCuantificacion
+
+__all__ = ["ArtefactoNoEncontrado", "ColocarArtefactos", "GestionarArtefactos", "TrazoYaCuenta"]
+
+_GEOMETRIA_DE_LA_FORMA = {"punto": "ST_Point", "linea": "ST_LineString", "area": "ST_Polygon"}
+_COMO_SE_TRAZA = {"punto": "con un punto", "linea": "con una línea", "area": "con un área", "vano": "sobre una puerta o ventana"}
+_QUE_ES_LO_DIBUJADO = {"ST_Point": "Este punto", "ST_LineString": "Esta línea", "ST_Polygon": "Esta área"}
+MAXIMO_DE_UNA_VEZ = 200
+_CENT = Decimal("0.01")
+_SEIS = Decimal("0.000001")
+
+_MUESTRAS: dict[str, tuple[Medida, Decimal, str]] = {
+    "punto": (Medida(), Decimal(1), "por pieza"),
+    "linea": (Medida(largo_m=Decimal(10)), Decimal(10), "por metro (con una línea de 10 m)"),
+    "area": (Medida(area_m2=Decimal(16), perimetro_m=Decimal(16)), Decimal(16), "por m² (con un área de 4 × 4 m)"),
+    "vano": (Medida(ancho_m=Decimal("0.9"), alto_m=Decimal("2.1")), Decimal(1), "por puerta o ventana (de 0.90 × 2.10 m)"),
+}
+"""Con qué medida se cuesta cada forma, y entre cuánto se divide para decir el costo por unidad."""
+
+
+class ArtefactoNoEncontrado(MedicionNoEncontrada):
+    """El artefacto no existe o está fuera de tu alcance."""
+
+
+class TrazoYaCuenta(Exception):
+    """El trazo ya es otra cosa o ya cuenta en una partida: con un artefacto se contaría dos veces (409)."""
+
+
+def _texto_corto(valor: Any) -> str | None:
+    return " ".join(str(valor or "").split()) or None
+
+
+def _clave(valor: Any) -> str | None:
+    clave = str(valor or "").strip() or None
+    if clave is not None and (len(clave) > 40 or any(c.isspace() for c in clave)):
+        raise ErrorDeArtefactoGeneral("La clave va sin espacios y es de 40 letras como máximo.")
+    return clave
+
+
+def _comparable(datos: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Lo que cambia cantidades o la ficha (la clave, la unidad y la familia son de catálogo: no crean versión)."""
+
+    def numero(v: Any) -> Decimal | None:
+        return None if v is None else Decimal(str(v)).normalize()
+
+    elementos = tuple(
+        (
+            e["uid"], e["nombre"], e.get("servicio"), e["regla"], numero(e["cantidad"]), numero(e.get("cada_m")), bool(e.get("con_extremos")), e.get("lados"),
+            e.get("lugar") or SU_NIVEL, bool(e.get("va", True)), tuple(e["tipos"]) if e.get("tipos") is not None else None,
+            tuple((str(c["concepto_id"]), c.get("etiqueta")) for c in e["conceptos"]),
+        )
+        for e in datos["elementos"]
+    )
+    return (datos["nombre"], datos["forma"], datos.get("rama"), datos.get("simbolo"), tuple((t["clave"], t["nombre"]) for t in datos["tipos"]), elementos)
+
+
+def _ruta(destino: Destino) -> str | None:
+    if destino.partida is not None:
+        return " › ".join(reversed(destino.partida.ruta_nombres[1:])) or destino.partida.nombre
+    return destino.actividad.nombre if destino.actividad is not None else None
+
+
+class GestionarArtefactos:
+    def __init__(
+        self, *, artefactos: Any, uow: UnidadDeTrabajo, catalogos: Any, parametrico: Any, precios: Any, tomas: Any | None = None
+    ) -> None:
+        self._repo = artefactos
+        self._uow = uow
+        self._catalogos = catalogos
+        self._parametrico = parametrico
+        # Los precios se leen con la misma consulta que el costo del artefacto de muro.
+        self._precios = precios
+        self._tomas = tomas
+
+    # -- Lectura ------------------------------------------------------------------------------------------------------------------------------------
+
+    async def _fichas(self, filas: Sequence[Mapping[str, Any]], versiones: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        elementos = await self._repo.elementos_de([f["id"] for f in filas])
+        por_raiz: dict[Any, list[Mapping[str, Any]]] = {}
+        for v in versiones:
+            por_raiz.setdefault(v["raiz_id"], []).append(v)
+        return [
+            {**f, "elementos": elementos.get(str(f["id"]), []), "autorizacion": autorizacion_del_artefacto(por_raiz.get(f["raiz_id"], [f]))} for f in filas
+        ]
+
+    async def listar(self) -> list[dict[str, Any]]:
+        return await self._fichas(await self._repo.listar(), await self._repo.todas_las_versiones())
+
+    async def _existente(self, artefacto_id: UUID) -> dict[str, Any]:
+        fila = await self._repo.obtener(artefacto_id)
+        if fila is None:
+            raise ArtefactoNoEncontrado(f"El artefacto {artefacto_id} no existe o está fuera de tu alcance.")
+        return fila
+
+    async def obtener(self, artefacto_id: UUID) -> dict[str, Any]:
+        fila = await self._existente(artefacto_id)
+        return (await self._fichas([fila], await self._repo.versiones(fila["raiz_id"])))[0]
+
+    async def versiones(self, artefacto_id: UUID) -> list[dict[str, Any]]:
+        todas = await self._repo.versiones((await self._existente(artefacto_id))["raiz_id"])
+        return await self._fichas(todas, todas)
+
+    # -- Alta y edición -----------------------------------------------------------------------------------------------------------------------------
+
+    async def _normalizar(self, entrada: Mapping[str, Any], autor_id: UUID) -> dict[str, Any]:
+        nombre = _texto_corto(entrada.get("nombre")) or ""
+        if not 1 <= len(nombre) <= 80:
+            raise ErrorDeArtefactoGeneral("Ponle un nombre de 80 letras como máximo.")
+        forma = exigir_forma(str(entrada.get("forma") or ""))
+        tipos = limpiar_tipos(entrada.get("tipos") or [])
+        pedidos = list(entrada.get("elementos") or [])
+        fichas = await self._repo.conceptos(sorted({str(c["concepto_id"]) for e in pedidos for c in e.get("conceptos") or []}))
+        elementos: list[dict[str, Any]] = []
+        for e in pedidos:
+            conceptos = []
+            for c in e.get("conceptos") or []:
+                ficha = fichas.get(str(c["concepto_id"]))
+                if ficha is None or ficha["tipo"] != "concepto":
+                    raise ErrorDeArtefactoGeneral("Ese concepto no está en el catálogo de tu organización.")
+                conceptos.append({**ficha, "concepto_id": ficha["id"], "etiqueta": _texto_corto(c.get("etiqueta"))})
+            elementos.append(
+                {
+                    "uid": str(e.get("uid") or uuid.uuid4().hex[:12]),
+                    "nombre": _texto_corto(e.get("nombre")) or (str(conceptos[0]["descripcion"])[:80].strip() if conceptos else ""),
+                    "servicio": e.get("servicio"), "regla": str(e.get("regla") or ""), "cantidad": e.get("cantidad"), "cada_m": e.get("cada_m"),
+                    "con_extremos": bool(e.get("con_extremos")), "lados": e.get("lados"), "lugar": e.get("lugar") or SU_NIVEL,
+                    "va": e.get("va") is not False, "tipos": list(e["tipos"]) if e.get("tipos") is not None else None, "conceptos": conceptos,
+                }
+            )
+        exigir_elementos(forma, elementos_del_artefacto(elementos), tipos)
+        rama, simbolo = _texto_corto(entrada.get("rama")), _texto_corto(entrada.get("simbolo"))
+        if (rama and len(rama) > 160) or (simbolo and len(simbolo) > 6):
+            raise ErrorDeArtefactoGeneral("El símbolo es de 6 letras como máximo y la rama de 160.")
+        return {
+            "nombre": nombre, "forma": forma, "rama": rama, "simbolo": simbolo, "tipos": tipos, "elementos": elementos,
+            "clave": _clave(entrada.get("clave")), "clave_propuesta": _clave(entrada.get("clave_propuesta")),
+            "unidad_id": await self._catalogos.resolver_unidad(unidad_id=entrada.get("unidad_id"), texto=entrada.get("unidad"), autor_id=autor_id),
+            "familia_id": await self._catalogos.resolver_familia(familia_id=entrada.get("familia_id"), texto=entrada.get("familia"), autor_id=autor_id),
+        }
+
+    async def crear(self, entrada: Mapping[str, Any], *, autor_id: UUID, rol: str) -> dict[str, Any]:
+        exigir_que_edita(rol)
+        nuevo = uuid.uuid4()
+        async with self._uow:
+            datos = await self._normalizar(entrada, autor_id)
+            if datos["clave"] is not None:
+                validar_que_fija_la_clave(rol)
+            await self._repo.crear(artefacto_id=nuevo, raiz_id=nuevo, version=1, datos=datos, autor_id=autor_id, rol=rol)
+            await self._uow.commit()
+        return await self.obtener(nuevo)
+
+    async def actualizar(self, artefacto_id: UUID, entrada: Mapping[str, Any], *, autor_id: UUID, rol: str) -> dict[str, Any]:
+        """Por validar se edita en el lugar; validado, nace la versión siguiente (por validar) y lo ya puesto conserva la anterior."""
+        exigir_que_edita(rol)
+        actual = await self.obtener(artefacto_id)
+        if not actual["vigente"]:
+            raise ErrorDeArtefactoGeneral(f"La versión {actual['version']} de «{actual['nombre']}» ya no es la vigente: edita la vigente.")
+        # Lo que la entrada no menciona se conserva.
+        heredado = {c: actual.get(c) for c in ("nombre", "forma", "rama", "simbolo", "tipos", "elementos", "clave", "clave_propuesta")}
+        for campo in ("unidad", "familia"):
+            if campo not in entrada and f"{campo}_id" not in entrada:
+                heredado[f"{campo}_id"] = actual.get(f"{campo}_id")
+        version_nueva, resultado = False, artefacto_id
+        async with self._uow:
+            datos = await self._normalizar({**heredado, **entrada}, autor_id)
+            if datos["clave"] != actual.get("clave"):
+                validar_que_fija_la_clave(rol)
+            if _comparable(actual) == _comparable(datos):
+                await self._repo.fijar_catalogo(
+                    artefacto_id, clave=datos["clave"], clave_propuesta=datos["clave_propuesta"], unidad_id=datos["unidad_id"], familia_id=datos["familia_id"]
+                )
+            else:
+                if datos["forma"] != actual["forma"] and await self._repo.colocados_de_la_raiz(actual["raiz_id"]):
+                    raise ErrorDeArtefactoGeneral("Ya está puesto en planos: su forma no cambia. Arma otro artefacto.")
+                if actual["validacion"] == "validada":
+                    version_nueva, resultado = True, uuid.uuid4()
+                    await self._repo.retirar(artefacto_id)
+                    await self._repo.crear(
+                        artefacto_id=resultado, raiz_id=actual["raiz_id"], version=int(actual["version"]) + 1, datos=datos, autor_id=autor_id, rol=rol
+                    )
+                else:
+                    await self._repo.reemplazar(artefacto_id, datos, autor_id=autor_id, rol=rol)
+                    if self._tomas is not None:
+                        for obra_id in await self._repo.obras_con_el_artefacto(artefacto_id):
+                            await self._tomas.de_la_obra(obra_id)
+            await self._uow.commit()
+        return {**(await self.obtener(resultado)), "version_nueva": version_nueva}
+
+    async def eliminar(self, artefacto_id: UUID, *, rol: str) -> None:
+        exigir_que_edita(rol)
+        a = await self._existente(artefacto_id)
+        if await self._repo.colocados_de_la_raiz(a["raiz_id"]):
+            raise ErrorDeArtefactoGeneral(f"«{a['nombre']}» está puesto en planos: no se borra.")
+        async with self._uow:
+            await self._repo.eliminar_raiz(a["raiz_id"])
+            await self._uow.commit()
+
+    # -- Validación ---------------------------------------------------------------------------------------------------------------------------------
+
+    async def _informe(self, ficha: Mapping[str, Any]) -> dict[str, Any]:
+        elementos = elementos_del_artefacto(ficha["elementos"])
+        filas = await self._repo.hechos_de_conceptos(sorted({str(c.concepto_id) for e in elementos for c in e.conceptos}))
+        hechos = {
+            UUID(str(f["id"])): HechosDelConcepto(
+                con_precio=bool(f["con_precio"]), en_solicitud=bool(f["en_solicitud"]), en_algun_presupuesto=bool(f["en_algun_presupuesto"])
+            )
+            for f in filas
+        }
+        bloqueos, avisos = revisar(str(ficha["forma"]), elementos, hechos)
+        bloqueos += [f"{c.clave} no tiene unidad en el catálogo." for e in elementos for c in e.conceptos if not c.unidad]
+        return {"artefacto_id": ficha["id"], "validacion": ficha["validacion"], "bloqueos": list(dict.fromkeys(bloqueos)), "avisos": avisos}
+
+    async def revisar(self, artefacto_id: UUID) -> dict[str, Any]:
+        return await self._informe(await self.obtener(artefacto_id))
+
+    async def validar(self, artefacto_id: UUID, *, usuario_id: UUID, rol: str, aceptar_avisos: bool) -> dict[str, Any]:
+        exigir_que_valida(rol)
+        ficha = await self.obtener(artefacto_id)
+        if not ficha["vigente"]:
+            raise ErrorDeArtefactoGeneral("Solo se valida la versión vigente.")
+        informe = await self._informe(ficha)
+        if informe["bloqueos"]:
+            raise ErrorDeArtefactoGeneral("No se puede validar: " + " ".join(informe["bloqueos"]))
+        if informe["avisos"] and not aceptar_avisos:
+            raise ErrorDeArtefactoGeneral("Hay avisos por revisar: acéptalos para validar. " + " ".join(informe["avisos"]))
+        if ficha["validacion"] != "validada":
+            async with self._uow:
+                await self._repo.validar(artefacto_id, usuario_id=usuario_id)
+                await self._uow.commit()
+        return {**informe, "validacion": "validada"}
+
+    # -- Desde una rama del presupuesto ---------------------------------------------------------------------------------------------------------------
+
+    async def _exigir_obra(self, obra_id: UUID) -> None:
+        if not await self._repo.obra_visible(obra_id):
+            raise ObraNoEncontrada(f"La obra {obra_id} no existe o está fuera de tu alcance.")
+
+    async def _ramas(self, obra_id: UUID) -> list[dict[str, Any]]:
+        await self._exigir_obra(obra_id)
+        ramas: dict[UUID, dict[str, Any]] = {}
+        for f in await self._repo.ramas(obra_id):
+            ramas.setdefault(f["id"], {"rama_id": f["id"], "nombre": f["nombre"], "padre": f["parent_id"], "filas": []})["filas"].append(f)
+        for r in ramas.values():
+            ruta, padre = [r["nombre"]], r["padre"]
+            while padre in ramas:
+                ruta.append(ramas[padre]["nombre"])
+                padre = ramas[padre]["padre"]
+            r["ruta"] = list(reversed(ruta))
+        return sorted(ramas.values(), key=lambda r: r["ruta"])
+
+    async def ramas_para_artefacto(self, obra_id: UUID, *, con_importes: bool) -> list[dict[str, Any]]:
+        """Las ramas de la obra que alcanzan para un artefacto: de 2 a 25 conceptos con actividad."""
+        return [
+            {
+                "rama_id": r["rama_id"], "nombre": r["nombre"], "ruta": r["ruta"], "conceptos": len(r["filas"]),
+                "importe": sum((Decimal(str(f["importe"] or 0)) for f in r["filas"]), Decimal(0)).quantize(_CENT) if con_importes else None,
+            }
+            for r in await self._ramas(obra_id)
+            if 2 <= len(r["filas"]) <= 25
+        ]
+
+    async def desde_rama(self, obra_id: UUID, rama_id: UUID, *, nombre: str | None, autor_id: UUID, rol: str) -> dict[str, Any]:
+        """El borrador: un elemento «por pieza» por concepto, con la cantidad del presupuesto. Nace por validar y sin clave."""
+        exigir_que_edita(rol)
+        rama = next((r for r in await self._ramas(obra_id) if r["rama_id"] == rama_id and 2 <= len(r["filas"]) <= 25), None)
+        if rama is None:
+            raise ErrorDeArtefactoGeneral("Esa rama no está en la obra o no tiene entre 2 y 25 conceptos.")
+        elementos = [
+            {
+                "nombre": str(f["descripcion"])[:80].strip(), "regla": "por_pieza", "cantidad": Decimal(str(f["cantidad"])).quantize(Decimal("0.0001")),
+                "lugar": DONDE_ARRANCA if f["clave"] in CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE else SU_NIVEL,
+                "conceptos": [{"concepto_id": f["concepto_id"]}],
+            }
+            for f in rama["filas"]
+            if Decimal(str(f["cantidad"] or 0)) >= Decimal("0.0001")
+        ]
+        base = (_texto_corto(nombre) or str(rama["nombre"]))[:74]
+        usados = {str(a["nombre"]).casefold() for a in await self._repo.listar()}
+        propuesto, n = base, 2
+        while not nombre and propuesto.casefold() in usados:
+            propuesto, n = f"{base} ({n})", n + 1
+        return await self.crear({"nombre": propuesto, "forma": "punto", "rama": rama["nombre"], "elementos": elementos}, autor_id=autor_id, rol=rol)
+
+    # -- Cuánto cuesta y dónde cae ------------------------------------------------------------------------------------------------------------------
+
+    async def costos(self, obra_id: UUID | None) -> list[dict[str, Any]]:
+        """El costo por unidad de cada artefacto vigente y, con obra, la partida donde cae cada elemento. Una sola lectura para todos."""
+        if obra_id is not None:
+            await self._exigir_obra(obra_id)
+        artefactos = await self._repo.listar()
+        guardados = await self._repo.elementos_de([a["id"] for a in artefactos])
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id) if obra_id is not None else None
+        memoria: dict[tuple[UUID, Lugar, bool], Any] = {}
+        preparados = []
+        claves: set[str] = set()
+        for a in artefactos:
+            elementos = elementos_del_artefacto(guardados.get(str(a["id"]), []))
+            medida, unidades, _ = _MUESTRAS[str(a["forma"])]
+            tipo = a["tipos"][0]["clave"] if a["tipos"] else None
+            # En la tabla salen todos, también los que no vienen puestos o son de otro tipo: esos no entran al total.
+            todos = [replace(e, va=True, tipos=None) for e in elementos]
+            renglones, _ = cantidades_del_colocado(str(a["forma"]), todos, medida, tipo)
+            incluidos = {e.uid for e in elementos if e.va and (e.tipos is None or tipo in e.tipos)}
+            filas = []
+            for r in renglones:
+                concepto, destino, sin = r.conceptos[0], None, None
+                if lugares is not None:
+                    concepto, destino, sin = destino_del_elemento(
+                        lugares, Lugar(rama=a["rama"]), r.conceptos, arranca=r.lugar == DONDE_ARRANCA, memoria=memoria
+                    )
+                claves.add(concepto.clave.upper())
+                filas.append((r, concepto, destino, sin, r.uid in incluidos))
+            preparados.append((a, unidades, filas))
+        fichas: dict[str, dict[str, Any]] = {}
+        partidas: dict[str, list[PartidaConPrecio]] = {}
+        for f in await self._precios.precios_de_conceptos(obra_id, sorted(claves)):
+            fichas[f["clave"]] = f
+            if f["hay_partida"]:
+                partidas.setdefault(f["clave"], []).append(PartidaConPrecio(f["precio_de_obra"], f["numero_de_nivel"], f["nodo_id"]))
+        salida = []
+        for a, unidades, filas in preparados:
+            avisos: list[str] = []
+            a_costear: list[RenglonACostear] = []
+            detalle = []
+            for r, concepto, destino, sin, va in filas:
+                clave = concepto.clave.upper()
+                nodo = destino.partida.id if destino is not None and destino.partida is not None else None
+                precio, origen, aviso = elegir_precio(
+                    partidas.get(clave, []), (fichas.get(clave) or {}).get("precio_de_catalogo"), clave=concepto.clave, nivel=None, nodo_id=nodo
+                )
+                if aviso and va:
+                    avisos.append(aviso)
+                if va:
+                    a_costear.append(RenglonACostear(concepto.clave, r.nombre, concepto.descripcion, concepto.unidad, r.cantidad, precio, origen))
+                detalle.append(
+                    {
+                        "uid": r.uid, "nombre": r.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave,
+                        "descripcion": concepto.descripcion, "unidad": concepto.unidad, "va": va,
+                        "cantidad": (r.cantidad / unidades).quantize(_SEIS), "precio": precio, "origen_precio": origen,
+                        "importe": None if precio is None else (r.cantidad * Decimal(str(precio)) / unidades).quantize(_CENT, ROUND_HALF_UP),
+                        "partida": _ruta(destino) if destino is not None and destino.cuenta else None,
+                        "texto": sin.texto if sin is not None else None,
+                    }
+                )
+            costo = costear(a_costear, unidades)
+            salida.append(
+                {
+                    "artefacto_id": a["id"], "por": _MUESTRAS[str(a["forma"])][2], "costo": costo.costo_m2, "completo": costo.completo,
+                    "sin_precio": list(costo.sin_precio), "avisos": list(dict.fromkeys(avisos)), "elementos": detalle,
+                }
+            )
+        return salida
+
+    async def alcance(self, artefacto_id: UUID, plano_id: UUID) -> dict[str, Any]:
+        """Qué conceptos cuenta en esa hoja y en qué partida. No escribe nada."""
+        a = await self.obtener(artefacto_id)
+        plano = await self._repo.plano(plano_id)
+        if plano is None:
+            raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
+        lugares = await LugaresDeLaObra.de(self._parametrico, UUID(str(plano["obra_id"])))
+        lugar = replace(lugares.de_hoja(plano["planta_id"]), rama=a["rama"])
+        conceptos = []
+        for e in elementos_del_artefacto(a["elementos"]):
+            concepto, destino, sin = destino_del_elemento(lugares, lugar, e.conceptos, arranca=e.lugar == DONDE_ARRANCA)
+            conceptos.append(
+                {
+                    "uid": e.uid, "nombre": e.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "descripcion": concepto.descripcion,
+                    "unidad": concepto.unidad, "cuenta": destino.cuenta, "partida": _ruta(destino) if destino.cuenta else None,
+                    "texto": sin.texto if sin is not None else None,
+                }
+            )
+        return {"artefacto_id": artefacto_id, "plano_id": plano_id, "conceptos": conceptos}
+
+
+class ColocarArtefactos:
+    """Poner, cambiar y quitar artefactos en el plano. Cada gesto es una transacción con **una sola** sincronización al final."""
+
+    def __init__(
+        self, *, artefactos: Any, trazos: Any, enlaces: Any, actividades: Any, prototipo_nodos: Any, desviaciones: Any, uow: UnidadDeTrabajo, tomas: Any,
+        matrices: Any | None = None,
+    ) -> None:
+        self._repo = artefactos
+        self._trazos = trazos
+        self._enlaces = enlaces
+        self._actividades = actividades
+        self._prototipo_nodos = prototipo_nodos
+        self._desviaciones = desviaciones
+        self._uow = uow
+        self._tomas = tomas
+        self._matrices = matrices
+
+    async def _ficha(self, artefacto_id: UUID) -> tuple[dict[str, Any], list[ElementoDeArtefacto]]:
+        """El artefacto que se quiere poner: solo se traza lo autorizado (D-661), y se revisa antes de escribir nada."""
+        fila = await self._repo.obtener(artefacto_id)
+        if fila is None:
+            raise ArtefactoNoEncontrado(f"El artefacto {artefacto_id} no existe o está fuera de tu alcance.")
+        exigir_que_se_pueda_trazar(artefacto_id, await self._repo.versiones(fila["raiz_id"]))
+        return fila, elementos_del_artefacto((await self._repo.elementos_de([artefacto_id])).get(str(artefacto_id), []))
+
+    async def _exigir_espacios(self, obra_id: Any, espacios: Sequence[Any]) -> None:
+        if espacios and not await self._repo.espacio_de_la_obra(obra_id, espacios):
+            raise ErrorDeArtefactoGeneral("Ese espacio no es de esta obra.")
+
+    async def colocar(
+        self, plano_id: UUID, artefacto_id: UUID, *, version_plano: int, fuente: str, instancias: Sequence[Mapping[str, Any]], autor_id: UUID
+    ) -> list[dict[str, Any]]:
+        """Los trazos, su artefacto y una sola sincronización, en la misma transacción: entran todos o ninguno."""
+        if not 1 <= len(instancias) <= MAXIMO_DE_UNA_VEZ:
+            raise ErrorDeArtefactoGeneral(f"Se colocan de 1 a {MAXIMO_DE_UNA_VEZ} a la vez.")
+        plano = await self._repo.plano(plano_id)
+        if plano is None:
+            raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
+        ficha, elementos = await self._ficha(artefacto_id)
+        forma = str(ficha["forma"])
+        if forma == "vano":
+            raise ErrorDeArtefactoGeneral("Este artefacto va sobre una puerta o ventana que ya esté puesta.")
+        if forma != "punto" and plano["escala"] is None:
+            raise PlanoSinEscala("Este plano no tiene escala calibrada: calibra la escala antes de trazar.")
+        for i in instancias:
+            motivo = await self._trazos.motivo_de_geometria_invalida(i["geometria_wkt"])
+            if motivo is not None:
+                raise ErrorDeArtefactoGeneral(f"El trazo no se puede medir. {motivo}")
+            if await self._trazos.tipo_de_geometria(i["geometria_wkt"]) != _GEOMETRIA_DE_LA_FORMA[forma]:
+                raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[forma]}.")
+        datos = [
+            {
+                "tipo": tipo_del_colocado(ficha["tipos"], i.get("tipo")), "opciones": limpiar_opciones(i.get("opciones"), elementos),
+                "espacio_id": i.get("espacio_id"),
+            }
+            for i in instancias
+        ]
+        obra_id = plano["obra_id"]
+        await self._exigir_espacios(obra_id, [d["espacio_id"] for d in datos if d["espacio_id"]])
+        async with self._uow:
+            trazos = [
+                await self._trazos.crear(
+                    plano_id=plano_id, version_plano=version_plano, capa=None, geometria_wkt=i["geometria_wkt"], fuente=fuente, autor_id=autor_id
+                )
+                for i in instancias
+            ]
+            sin_espacio = [t for t, d in zip(trazos, datos, strict=True) if not d["espacio_id"]]
+            en = await self._repo.espacios_de(sin_espacio) if sin_espacio else {}
+            filas = [
+                {**d, "id": uuid.uuid4(), "trazo_id": t, "artefacto_id": artefacto_id, "espacio_id": d["espacio_id"] or en.get(str(t))}
+                for t, d in zip(trazos, datos, strict=True)
+            ]
+            await self._repo.colocar(obra_id, filas, autor_id=autor_id)
+            await self._tomas.de_la_obra(UUID(str(obra_id)))
+            await self._uow.commit()
+        return await self._como_quedaron([f["id"] for f in filas])
+
+    async def _como_quedaron(self, ids: Sequence[Any]) -> list[dict[str, Any]]:
+        return await self._con_su_artefacto(await self._repo.colocados(ids=ids))
+
+    async def _con_su_artefacto(self, colocados: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not colocados:
+            return []
+        fichas = {a["id"]: a for a in await self._repo.por_ids(sorted({str(c["artefacto_id"]) for c in colocados}))}
+        versiones: dict[Any, list[dict[str, Any]]] = {}
+        for v in await self._repo.todas_las_versiones():
+            versiones.setdefault(v["raiz_id"], []).append(v)
+        salida = []
+        for c in colocados:
+            ficha = fichas[c["artefacto_id"]]
+            con = autorizacion_del_artefacto(versiones[c["raiz_id"]])["se_traza_con_version"]
+            salida.append(
+                {
+                    **c, "nombre": ficha["nombre"], "forma": ficha["forma"], "simbolo": ficha["simbolo"],
+                    "version_para_actualizar": con if con and con > c["version"] else None,
+                }
+            )
+        return salida
+
+    async def del_plano(self, plano_id: UUID) -> list[dict[str, Any]]:
+        if await self._repo.plano(plano_id) is None:
+            raise PlanoNoEncontrado(f"El plano {plano_id} no existe o no está en tu alcance.")
+        return await self._con_su_artefacto(await self._repo.colocados(plano_id=plano_id))
+
+    async def _escribir(self, puesto: Mapping[str, Any] | None, *, obra_id: Any, cosa: dict[str, Any], datos: dict[str, Any], autor_id: UUID) -> Any:
+        """Pone o cambia el artefacto de una cosa que ya está dibujada (dentro de la transacción)."""
+        if puesto is None:
+            nuevo = uuid.uuid4()
+            await self._repo.colocar(obra_id, [{**cosa, **datos, "id": nuevo}], autor_id=autor_id)
+            return nuevo
+        await self._repo.cambiar_colocado(puesto["id"], **datos)
+        return puesto["id"]
+
+    async def _dejar_de_contar(self, enlaces: Sequence[Mapping[str, Any]], detectada_en: datetime) -> None:
+        """El camino de reemplazar un enlace sin reemplazo: deja de estar vigente y su partida se recalcula."""
+        for e in enlaces:
+            await self._enlaces.marcar_no_vigente(e["id"])
+            await _recalcular_nodo(
+                tipo_nodo=TipoNodoCuantificacion(str(e["tipo_nodo"])), actividad_id=e["actividad_id"], prototipo_nodo_id=e["prototipo_nodo_id"],
+                matriz_concepto_id=e["matriz_concepto_id"], enlaces=self._enlaces, actividades=self._actividades, prototipo_nodos=self._prototipo_nodos,
+                desviaciones=self._desviaciones, detectada_en=detectada_en, matrices=self._matrices,
+            )
+
+    async def poner_en_trazo(
+        self, trazo_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, reemplazar: bool,
+        autor_id: UUID, detectada_en: datetime,
+    ) -> dict[str, Any]:
+        trazo = await self._repo.trazo(trazo_id)
+        if trazo is None:
+            raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
+        ficha, elementos = await self._ficha(artefacto_id)
+        forma = str(ficha["forma"])
+        este = _QUE_ES_LO_DIBUJADO.get(str(trazo["geometria"]), "Este trazo")
+        if trazo["que_es"]:
+            raise TrazoYaCuenta(f"{este} ya es {trazo['que_es']}: con un artefacto se contaría dos veces.")
+        if trazo["geometria"] != _GEOMETRIA_DE_LA_FORMA.get(forma):
+            raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[forma]}.")
+        if forma != "punto" and trazo["escala"] is None:
+            raise PlanoSinEscala("Este plano no tiene escala calibrada: calibra la escala antes de medir.")
+        enlaces = await self._repo.enlaces_del_trazo(trazo_id)
+        del_prototipo = next((e for e in enlaces if e["tipo_nodo"] == TipoNodoCuantificacion.PROTOTIPO_NODO.value), None)
+        if del_prototipo is not None:
+            raise TrazoYaCuenta(f"{este} ya da la cantidad del prototipo en «{del_prototipo['partida']}»: quítalo de ahí antes.")
+        if enlaces and not reemplazar:
+            raise TrazoYaCuenta(f"{este} ya cuenta en «{enlaces[0]['partida'] or 'una partida'}». Para ponerle el artefacto hay que quitarlo de ahí.")
+        datos = {
+            "artefacto_id": artefacto_id, "tipo": tipo_del_colocado(ficha["tipos"], tipo), "opciones": limpiar_opciones(opciones, elementos),
+            "espacio_id": espacio_id,
+        }
+        if espacio_id:
+            await self._exigir_espacios(trazo["obra_id"], [espacio_id])
+        puesto = await self._repo.colocado_en(trazo_id=trazo_id)
+        async with self._uow:
+            await self._dejar_de_contar(enlaces, detectada_en)
+            if not espacio_id:
+                datos["espacio_id"] = (await self._repo.espacios_de([trazo_id])).get(str(trazo_id))
+            colocado_id = await self._escribir(puesto, obra_id=trazo["obra_id"], cosa={"trazo_id": trazo_id}, datos=datos, autor_id=autor_id)
+            await self._tomas.de_la_obra(UUID(str(trazo["obra_id"])))
+            await self._uow.commit()
+        return (await self._como_quedaron([colocado_id]))[0]
+
+    async def poner_en_vano(
+        self, vano_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, autor_id: UUID
+    ) -> dict[str, Any]:
+        vano = await self._repo.vano(vano_id)
+        if vano is None:
+            raise TrazoNoEncontrado(f"La puerta o ventana {vano_id} no existe o no está en tu alcance.")
+        ficha, elementos = await self._ficha(artefacto_id)
+        if str(ficha["forma"]) != "vano":
+            raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[str(ficha['forma'])]}.")
+        datos = {
+            "artefacto_id": artefacto_id, "tipo": tipo_del_colocado(ficha["tipos"], tipo), "opciones": limpiar_opciones(opciones, elementos),
+            "espacio_id": espacio_id,
+        }
+        if espacio_id:
+            await self._exigir_espacios(vano["obra_id"], [espacio_id])
+        puesto = await self._repo.colocado_en(vano_id=vano_id)
+        async with self._uow:
+            colocado_id = await self._escribir(puesto, obra_id=vano["obra_id"], cosa={"vano_id": vano_id}, datos=datos, autor_id=autor_id)
+            await self._tomas.de_la_obra(UUID(str(vano["obra_id"])))
+            await self._uow.commit()
+        return (await self._como_quedaron([colocado_id]))[0]
+
+    async def quitar(self, *, trazo_id: UUID | None = None, vano_id: UUID | None = None) -> None:
+        """Quita el artefacto; lo dibujado se queda."""
+        puesto = await self._repo.colocado_en(trazo_id=trazo_id, vano_id=vano_id)
+        if puesto is None:
+            raise ArtefactoNoEncontrado("Ahí no hay ningún artefacto.")
+        async with self._uow:
+            await self._repo.quitar(puesto["id"])
+            await self._tomas.de_la_obra(UUID(str(puesto["obra_id"])))
+            await self._uow.commit()
+
+    async def cambiar(self, colocado_id: UUID, cambios: Mapping[str, Any]) -> dict[str, Any]:
+        """Tipo, espacio y elementos de uno. Lo que no viene en ``cambios`` se conserva; las opciones se reemplazan completas."""
+        puesto = await self._repo.colocado_en(colocado_id=colocado_id)
+        ficha = await self._repo.obtener(puesto["artefacto_id"]) if puesto is not None else None
+        if puesto is None or ficha is None:
+            raise ArtefactoNoEncontrado("Ese artefacto ya no está puesto o no está en tu alcance.")
+        elementos = elementos_del_artefacto((await self._repo.elementos_de([ficha["id"]])).get(str(ficha["id"]), []))
+        espacio = cambios.get("espacio_id", puesto["espacio_id"])
+        if "espacio_id" in cambios and espacio:
+            await self._exigir_espacios(puesto["obra_id"], [espacio])
+        async with self._uow:
+            await self._repo.cambiar_colocado(
+                colocado_id, artefacto_id=puesto["artefacto_id"], tipo=tipo_del_colocado(ficha["tipos"], cambios.get("tipo") or puesto["tipo"]),
+                espacio_id=espacio,
+                opciones=limpiar_opciones(cambios["opciones"], elementos) if cambios.get("opciones") is not None else puesto["opciones"],
+            )
+            await self._tomas.de_la_obra(UUID(str(puesto["obra_id"])))
+            await self._uow.commit()
+        return (await self._como_quedaron([colocado_id]))[0]
+
+    async def actualizar_version(self, obra_id: UUID, raiz_id: UUID) -> dict[str, Any]:
+        """Pasa lo puesto con versiones viejas a la autorizada y dice cuántos. Lo que la persona cambió en cada uno se conserva si el elemento sigue."""
+        versiones = await self._repo.versiones(raiz_id)
+        if not versiones:
+            raise ArtefactoNoEncontrado("El artefacto no existe o está fuera de tu alcance.")
+        destino = autorizacion_del_artefacto(versiones)["se_traza_con_id"]
+        if destino is None:
+            raise ErrorDeArtefactoGeneral("Todavía no hay una versión validada y con clave.")
+        ficha, elementos = await self._ficha(destino)
+        por_uid = {e.uid: e for e in elementos}
+        claves_de_tipo = {t["clave"] for t in ficha["tipos"]}
+        viejos = await self._repo.colocados_de_versiones_viejas(obra_id, raiz_id, destino)
+        if viejos:
+            async with self._uow:
+                for c in viejos:
+                    opciones = {}
+                    for uid, cambios in (c["opciones"] or {}).items():
+                        elemento = por_uid.get(uid)
+                        if elemento is None:
+                            continue
+                        validos = {str(x.concepto_id) for x in elemento.conceptos}
+                        opciones[uid] = {k: v for k, v in cambios.items() if k != "concepto_id" or v in validos}
+                    tipo = c["tipo"] if c["tipo"] in claves_de_tipo else None
+                    await self._repo.cambiar_colocado(
+                        c["id"], artefacto_id=destino, tipo=tipo_del_colocado(ficha["tipos"], tipo), espacio_id=c["espacio_id"],
+                        opciones=limpiar_opciones(opciones, elementos),
+                    )
+                await self._tomas.de_la_obra(obra_id)
+                await self._uow.commit()
+        return {"actualizados": len(viejos), "version": next(v["version"] for v in versiones if str(v["id"]) == str(destino))}

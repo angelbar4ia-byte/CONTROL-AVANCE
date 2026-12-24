@@ -1,0 +1,447 @@
+"""Endpoints del artefacto general (A2): su ficha y versiones, armarlo desde una rama del presupuesto y ponerlo en el plano.
+
+**Costos y Control de obra editan; solo Control de obra valida y fija la clave** (como en el muro). Controladores delgados: las reglas viven en el dominio y en
+el caso de uso.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Response, status
+from pydantic import BaseModel, Field
+
+from obractrl.adapters.api.casos_uso import (
+    ColocarArtefactosDep,
+    GestionarArtefactosDep,
+)
+from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
+from obractrl.adapters.api.v1.catalogos import (
+    CONSULTA_CPU_Y_COSTOS,
+    ROLES_QUE_VEN_PRECIOS,
+)
+from obractrl.adapters.api.v1.cuantificacion import ROLES_QUE_TRAZAN
+from obractrl.domain.shared.diccionario import FuenteTrazo, Rol
+
+router = APIRouter(tags=["artefactos"])
+
+ROLES_QUE_EDITAN = (Rol.CONTROL_OBRA, Rol.COSTOS)
+ROLES_QUE_VALIDAN = (Rol.CONTROL_OBRA,)
+_NO_ENCONTRADO: dict[int | str, dict[str, Any]] = {404: {"description": "No existe o está fuera de tu alcance."}}
+_NO_CABE: dict[int | str, dict[str, Any]] = {
+    **_NO_ENCONTRADO,
+    422: {"description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."},
+}
+
+Forma = Literal["punto", "linea", "area", "vano"]
+Regla = Literal["por_pieza", "por_metro", "por_m2", "por_metro_de_perimetro", "por_metro_de_ancho", "uno_cada"]
+Servicio = Literal["hidraulica", "sanitaria", "gas", "electrica"]
+LugarDelElemento = Literal["su_nivel", "donde_arranca"]
+
+
+# -- La ficha --------------------------------------------------------------------------------------------------------------------------------------
+
+
+class TipoDeArtefacto(BaseModel):
+    clave: str = Field(min_length=1, max_length=40)
+    nombre: str = Field(min_length=1, max_length=60)
+
+
+class ConceptoEquivalentePeticion(BaseModel):
+    concepto_id: UUID
+    etiqueta: str | None = Field(default=None, max_length=60)
+
+
+class ElementoPeticion(BaseModel):
+    uid: str | None = Field(default=None, max_length=40, description="Se conserva entre versiones; vacío en un elemento nuevo.")
+    nombre: str | None = Field(default=None, max_length=80, description="Sin él, el del primer concepto.")
+    servicio: Servicio | None = None
+    regla: Regla
+    cantidad: Decimal = Field(gt=0, le=Decimal(100000), description="En la unidad del concepto.")
+    cada_m: Decimal | None = Field(default=None, gt=0, le=Decimal(1000))
+    con_extremos: bool = False
+    lados: Literal[3, 4] | None = None
+    lugar: LugarDelElemento = "su_nivel"
+    va: bool = Field(default=True, description="¿Viene puesto?")
+    tipos: list[str] | None = Field(default=None, description="En qué tipos va; vacío: en todos.")
+    conceptos: list[ConceptoEquivalentePeticion] = Field(min_length=1, max_length=20, description="Los equivalentes, en orden.")
+
+
+class ArtefactoPeticion(BaseModel):
+    nombre: str = Field(min_length=1, max_length=80)
+    forma: Forma
+    clave: str | None = Field(default=None, max_length=40)
+    clave_propuesta: str | None = Field(default=None, max_length=40)
+    unidad_id: UUID | None = None
+    familia_id: UUID | None = None
+    rama: str | None = Field(default=None, max_length=160, description="El capítulo del presupuesto donde caen sus conceptos.")
+    simbolo: str | None = Field(default=None, max_length=6)
+    tipos: list[TipoDeArtefacto] = Field(default_factory=list, max_length=20)
+    elementos: list[ElementoPeticion] = Field(default_factory=list, max_length=60)
+
+
+class ConceptoEquivalente(BaseModel):
+    concepto_id: UUID
+    etiqueta: str | None
+    clave: str
+    descripcion: str
+    unidad: str | None
+    activo: bool
+
+
+class Elemento(BaseModel):
+    uid: str
+    nombre: str
+    servicio: Servicio | None
+    regla: Regla
+    cantidad: Decimal
+    cada_m: Decimal | None
+    con_extremos: bool
+    lados: int | None
+    lugar: LugarDelElemento
+    va: bool
+    tipos: list[str] | None
+    conceptos: list[ConceptoEquivalente]
+
+
+class Autorizacion(BaseModel):
+    autorizado: bool
+    se_traza_con_id: UUID | None
+    se_traza_con_version: int | None
+    en_revision: bool
+    falta: list[str]
+    aviso: str | None
+
+
+class Artefacto(BaseModel):
+    id: UUID
+    raiz_id: UUID
+    version: int
+    vigente: bool
+    nombre: str
+    forma: Forma
+    clave: str | None
+    clave_propuesta: str | None
+    unidad_id: UUID | None
+    unidad: str | None
+    familia_id: UUID | None
+    familia: str | None
+    rama: str | None
+    simbolo: str | None
+    tipos: list[TipoDeArtefacto]
+    validacion: Literal["por_validar", "validada"]
+    propuso_nombre: str | None
+    validada_por_nombre: str | None
+    validada_en: datetime | None
+    colocados: int = Field(description="Cuántos puestos en planos usan esta versión.")
+    elementos: list[Elemento]
+    autorizacion: Autorizacion
+
+
+class ArtefactoGuardado(Artefacto):
+    version_nueva: bool = Field(default=False, description="Se editó uno validado: nació una versión por validar.")
+
+
+class RevisionDeArtefacto(BaseModel):
+    artefacto_id: UUID
+    validacion: Literal["por_validar", "validada"]
+    bloqueos: list[str]
+    avisos: list[str]
+
+
+class ValidacionDeArtefactoPeticion(BaseModel):
+    aceptar_avisos: bool = False
+
+
+class ElementoCosteado(BaseModel):
+    uid: str
+    nombre: str
+    concepto_id: UUID
+    clave: str
+    descripcion: str
+    unidad: str
+    va: bool = Field(description="Falso: no viene puesto o es de otro tipo; no entra al costo.")
+    cantidad: Decimal = Field(description="Por unidad del artefacto.")
+    precio: Decimal | None
+    origen_precio: str | None
+    importe: Decimal | None
+    partida: str | None
+    texto: str | None = Field(description="Por qué no cuenta en el presupuesto de la obra.")
+
+
+class CostoDeArtefacto(BaseModel):
+    artefacto_id: UUID
+    por: str
+    costo: Decimal | None = Field(description="Por unidad, con lo que sí tiene precio.")
+    completo: bool
+    sin_precio: list[str]
+    avisos: list[str]
+    elementos: list[ElementoCosteado]
+
+
+class ConceptoEnLaHoja(BaseModel):
+    uid: str
+    nombre: str
+    concepto_id: UUID
+    clave: str
+    descripcion: str
+    unidad: str
+    cuenta: bool
+    partida: str | None
+    texto: str | None
+
+
+class AlcanceDeArtefactoGeneral(BaseModel):
+    artefacto_id: UUID
+    plano_id: UUID
+    conceptos: list[ConceptoEnLaHoja]
+
+
+class RamaParaArtefacto(BaseModel):
+    rama_id: UUID
+    nombre: str
+    ruta: list[str]
+    conceptos: int
+    importe: Decimal | None
+
+
+class DesdeRamaPeticion(BaseModel):
+    rama_id: UUID
+    nombre: str | None = Field(default=None, max_length=74)
+
+
+# -- Lo colocado -----------------------------------------------------------------------------------------------------------------------------------
+
+
+class OpcionDeElemento(BaseModel):
+    va: bool | None = None
+    concepto_id: UUID | None = None
+
+
+class InstanciaPeticion(BaseModel):
+    geometria_wkt: str = Field(max_length=20000)
+    tipo: str | None = Field(default=None, max_length=40)
+    espacio_id: UUID | None = None
+    opciones: dict[str, OpcionDeElemento] | None = None
+
+
+class ColocarArtefactosPeticion(BaseModel):
+    artefacto_id: UUID
+    version_plano: int = Field(ge=1)
+    fuente: FuenteTrazo = FuenteTrazo.PDF
+    instancias: list[InstanciaPeticion] = Field(min_length=1, max_length=200)
+
+
+class ArtefactoEnVanoPeticion(BaseModel):
+    artefacto_id: UUID
+    tipo: str | None = Field(default=None, max_length=40)
+    espacio_id: UUID | None = None
+    opciones: dict[str, OpcionDeElemento] | None = None
+
+
+class ArtefactoEnTrazoPeticion(ArtefactoEnVanoPeticion):
+    reemplazar: bool = Field(default=False, description="Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro).")
+
+
+class CambioDeColocadoPeticion(BaseModel):
+    tipo: str | None = Field(default=None, max_length=40)
+    espacio_id: UUID | None = None
+    opciones: dict[str, OpcionDeElemento] | None = Field(default=None, description="Se reemplazan completas.")
+
+
+class ArtefactoColocado(BaseModel):
+    id: UUID
+    trazo_id: UUID | None
+    vano_id: UUID | None
+    en_trazo: UUID = Field(description="El trazo donde está (el suyo o el del muro de su puerta o ventana).")
+    plano_id: UUID
+    artefacto_id: UUID
+    raiz_id: UUID
+    version: int
+    nombre: str
+    forma: Forma
+    simbolo: str | None
+    tipo: str | None
+    espacio_id: UUID | None
+    opciones: dict[str, OpcionDeElemento]
+    version_para_actualizar: int | None
+
+
+class ActualizacionDeColocados(BaseModel):
+    actualizados: int
+    version: int
+
+
+def _opciones(opciones: dict[str, OpcionDeElemento] | None) -> dict[str, Any] | None:
+    return None if opciones is None else {uid: o.model_dump(mode="json", exclude_none=True) for uid, o in opciones.items()}
+
+
+# -- Rutas -----------------------------------------------------------------------------------------------------------------------------------------
+
+
+@router.get("/artefactos", response_model=list[Artefacto], summary="Los artefactos generales vigentes")
+async def listar_artefactos(caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.listar()
+
+
+@router.get(
+    "/artefactos/costos", response_model=list[CostoDeArtefacto], dependencies=[CONSULTA_CPU_Y_COSTOS], summary="Cuánto cuesta cada artefacto y dónde cae",
+)
+async def costos_de_los_artefactos(caso_uso: GestionarArtefactosDep, obra_id: UUID | None = None) -> Any:
+    return await caso_uso.costos(obra_id)
+
+
+@router.post(
+    "/artefactos", response_model=ArtefactoGuardado, status_code=status.HTTP_201_CREATED, dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    summary="Crear un artefacto general",
+)
+async def crear_artefacto(peticion: ArtefactoPeticion, ctx: ContextoActual, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.crear(peticion.model_dump(), autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+@router.get("/artefactos/{artefacto_id}", response_model=Artefacto, responses=_NO_ENCONTRADO, summary="Un artefacto general")
+async def ver_artefacto(artefacto_id: UUID, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.obtener(artefacto_id)
+
+
+@router.put(
+    "/artefactos/{artefacto_id}", response_model=ArtefactoGuardado, responses=_NO_CABE, dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    summary="Cambiar un artefacto (si estaba validado, nace una versión nueva)",
+)
+async def cambiar_artefacto(artefacto_id: UUID, peticion: ArtefactoPeticion, ctx: ContextoActual, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.actualizar(artefacto_id, peticion.model_dump(exclude_unset=True), autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+@router.delete(
+    "/artefactos/{artefacto_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_CABE, dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    summary="Borrar un artefacto que no esté puesto en ningún plano",
+)
+async def borrar_artefacto(artefacto_id: UUID, ctx: ContextoActual, caso_uso: GestionarArtefactosDep) -> Response:
+    await caso_uso.eliminar(artefacto_id, rol=ctx.rol)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/artefactos/{artefacto_id}/versiones", response_model=list[Artefacto], responses=_NO_ENCONTRADO, summary="Las versiones de un artefacto")
+async def versiones_del_artefacto(artefacto_id: UUID, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.versiones(artefacto_id)
+
+
+@router.get("/artefactos/{artefacto_id}/revision", response_model=RevisionDeArtefacto, responses=_NO_ENCONTRADO, summary="Qué revisar antes de validar")
+async def revisar_artefacto(artefacto_id: UUID, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.revisar(artefacto_id)
+
+
+@router.post(
+    "/artefactos/{artefacto_id}/validacion", response_model=RevisionDeArtefacto, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_VALIDAN))], summary="Validar un artefacto",
+)
+async def validar_artefacto(
+    artefacto_id: UUID, peticion: ValidacionDeArtefactoPeticion, ctx: ContextoActual, caso_uso: GestionarArtefactosDep
+) -> Any:
+    return await caso_uso.validar(artefacto_id, usuario_id=ctx.usuario_id, rol=ctx.rol, aceptar_avisos=peticion.aceptar_avisos)
+
+
+@router.get(
+    "/artefactos/{artefacto_id}/alcance", response_model=AlcanceDeArtefactoGeneral, responses=_NO_ENCONTRADO,
+    summary="Qué conceptos cuenta en una hoja y en qué partida",
+)
+async def alcance_del_artefacto_general(artefacto_id: UUID, plano_id: UUID, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.alcance(artefacto_id, plano_id)
+
+
+@router.get(
+    "/obras/{obra_id}/ramas-para-artefacto", response_model=list[RamaParaArtefacto], responses=_NO_ENCONTRADO,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))], summary="Las ramas del presupuesto que pueden ser un artefacto",
+)
+async def ramas_para_artefacto(obra_id: UUID, ctx: ContextoActual, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.ramas_para_artefacto(obra_id, con_importes=ctx.rol in {r.value for r in ROLES_QUE_VEN_PRECIOS})
+
+
+@router.post(
+    "/obras/{obra_id}/artefactos-desde-rama", response_model=ArtefactoGuardado, status_code=status.HTTP_201_CREATED, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))], summary="Armar un artefacto desde una rama del presupuesto",
+)
+async def artefacto_desde_rama(obra_id: UUID, peticion: DesdeRamaPeticion, ctx: ContextoActual, caso_uso: GestionarArtefactosDep) -> Any:
+    return await caso_uso.desde_rama(obra_id, peticion.rama_id, nombre=peticion.nombre, autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+@router.get(
+    "/planos/{plano_id}/artefactos", response_model=list[ArtefactoColocado], responses=_NO_ENCONTRADO, summary="Los artefactos puestos en un plano"
+)
+async def artefactos_del_plano(plano_id: UUID, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.del_plano(plano_id)
+
+
+@router.post(
+    "/planos/{plano_id}/artefactos", response_model=list[ArtefactoColocado], status_code=status.HTTP_201_CREATED, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Colocar uno o varios: entran todos o ninguno",
+)
+async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
+    instancias = [{**i.model_dump(exclude={"opciones"}), "opciones": _opciones(i.opciones)} for i in peticion.instancias]
+    return await caso_uso.colocar(
+        plano_id, peticion.artefacto_id, version_plano=peticion.version_plano, fuente=peticion.fuente.value, instancias=instancias,
+        autor_id=ctx.usuario_id,
+    )
+
+
+@router.put(
+    "/trazos/{trazo_id}/artefacto", response_model=ArtefactoColocado, dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={**_NO_CABE, 409: {"description": "El trazo ya es otra cosa o ya cuenta en una partida."}},
+    summary="Poner o cambiar el artefacto de un trazo",
+)
+async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.poner_en_trazo(
+        trazo_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
+        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, detectada_en=datetime.now(UTC),
+    )
+
+
+@router.delete(
+    "/trazos/{trazo_id}/artefacto", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_ENCONTRADO,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Quitar el artefacto de un trazo",
+)
+async def quitar_artefacto_del_trazo(trazo_id: UUID, caso_uso: ColocarArtefactosDep) -> Response:
+    await caso_uso.quitar(trazo_id=trazo_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/vanos/{vano_id}/artefacto", response_model=ArtefactoColocado, responses=_NO_CABE, dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    summary="Poner o cambiar el artefacto de una puerta o ventana",
+)
+async def poner_artefacto_en_vano(vano_id: UUID, peticion: ArtefactoEnVanoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.poner_en_vano(
+        vano_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
+        autor_id=ctx.usuario_id,
+    )
+
+
+@router.delete(
+    "/vanos/{vano_id}/artefacto", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_ENCONTRADO,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Quitar el artefacto de una puerta o ventana",
+)
+async def quitar_artefacto_del_vano(vano_id: UUID, caso_uso: ColocarArtefactosDep) -> Response:
+    await caso_uso.quitar(vano_id=vano_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put(
+    "/artefactos-colocados/{colocado_id}", response_model=ArtefactoColocado, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Tipo, espacio y elementos de uno",
+)
+async def cambiar_artefacto_colocado(colocado_id: UUID, peticion: CambioDeColocadoPeticion, caso_uso: ColocarArtefactosDep) -> Any:
+    cambios = peticion.model_dump(exclude_unset=True, exclude={"opciones"})
+    if peticion.opciones is not None:
+        cambios["opciones"] = _opciones(peticion.opciones)
+    return await caso_uso.cambiar(colocado_id, cambios)
+
+
+@router.post(
+    "/obras/{obra_id}/artefactos/{raiz_id}/actualizar", response_model=ActualizacionDeColocados, responses=_NO_CABE,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Pasar lo puesto a la versión autorizada",
+)
+async def actualizar_artefactos_colocados(obra_id: UUID, raiz_id: UUID, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.actualizar_version(obra_id, raiz_id)

@@ -15,6 +15,9 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application.casos_uso.aportes_de_artefactos import (
+    aportes_de_artefactos,
+)
 from obractrl.application.casos_uso.castillos_de_la_red import (
     HojaParaApoyos,
     apoyos_del_tramo,
@@ -208,7 +211,10 @@ class SincronizarTomas:
         carpinteria: Any | None = None,
         acabados: Any | None = None,
         capas_de_muro: Any | None = None,
+        artefactos: Any | None = None,
     ) -> None:
+        # Los artefactos generales colocados (0231): sus conceptos, cada uno en su partida.
+        self._artefactos = artefactos
         # Las capas de acabado de los muros (0224): sus m² por cara, en la partida de cada concepto.
         self._capas_de_muro = capas_de_muro
         # Con las zonas de losa (0143), lo que paga la matriz de cada espacio se escribe en la partida de ese espacio.
@@ -284,9 +290,10 @@ class SincronizarTomas:
                 elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
                 vinculos = await self._elementos.de_todos_los_elementos()
                 return await self._tomas_de_elementos_colocados(obra_id, elementos, vinculos, solo=(cosa_id, suyos))
+            suyos_de_artefacto = await self._tomas_de_artefactos(obra_id, solo=cosa_id)
             vanos = await self._tomas_de_vanos(obra_id, solo=cosa_id)
-            if vanos:
-                return vanos
+            if vanos or suyos_de_artefacto:
+                return [*vanos, *suyos_de_artefacto]
             for fuente in (self._acabados, self._carpinteria):
                 if fuente is not None and (aportes := list(await fuente.aportes_de_la_obra(obra_id, solo=cosa_id))):
                     return aportes
@@ -313,6 +320,7 @@ class SincronizarTomas:
         aportes.extend([
             *await self._tomas_de_castillos_colocados(obra_id, plantilla_de, omisiones), *await self._tomas_de_castillos_de_la_red(obra_id, plantilla_de, omisiones),
             *await self._tomas_de_plantillas(obra_id, muros, omisiones), *await self._tomas_de_vanos(obra_id),
+            *await self._tomas_de_artefactos(obra_id),
         ])
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._cadenas_de_desplante, self._carpinteria, self._acabados, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
@@ -518,6 +526,11 @@ class SincronizarTomas:
                 )
         return salida
 
+    async def _tomas_de_artefactos(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
+        if self._artefactos is None or self._parametrico is None:
+            return []
+        return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, solo=solo)
+
     async def _tomas_de_castillos_de_la_red(
         self, obra_id: UUID, plantilla_de: dict[Any, Any], omisiones: list[Omision] | None = None
     ) -> list[Aporte]:
@@ -679,11 +692,23 @@ class SincronizarTomas:
             await self.de_la_obra(obra)
         return obra
 
+    async def del_trazo_con_artefacto(self, trazo_id: UUID) -> None:
+        """Rehace la obra si el trazo lleva un artefacto: su largo o su área cambiaron (dentro de la transacción de quien llama)."""
+        if self._artefactos is not None and (puesto := await self._artefactos.colocado_en(trazo_id=trazo_id)) is not None:
+            await self.de_la_obra(UUID(str(puesto["obra_id"])))
+
+    async def del_plano_con_artefactos(self, plano_id: UUID) -> None:
+        """Lo mismo para todo un plano: se le cambió la escala."""
+        if self._artefactos is not None and (puestos := await self._artefactos.colocados(plano_id=plano_id)):
+            await self.de_la_obra(UUID(str(puestos[0]["obra_id"])))
+
     async def obra_si_es_elemento(self, trazo_id: UUID) -> UUID | None:
         """La obra del trazo, si lo que toma depende de él: un elemento, un muro con plantilla o un tramo de la red (aunque no tenga artefacto, lleva los castillos de la regla de
         la hoja y esos suman). Es lo que se rehace al trazarlo, moverlo, cambiarle la altura o borrarlo. Un muro suelto sin plantilla no lleva castillos: `None`."""
         trazo = await self._elementos.trazo_de(trazo_id)
-        if trazo is None or (trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id") and not trazo.get("es_tramo")):
+        if trazo is None or (
+            trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id") and not trazo.get("es_tramo") and not trazo.get("con_artefacto")
+        ):
             return None
         return await self._elementos.obra_del_trazo(trazo_id)
 

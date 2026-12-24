@@ -370,7 +370,8 @@ class RepositorioElementosParametricosSQL:
     async def trazo_de(self, trazo_id: UUID) -> dict[str, Any] | None:
         fila = (
             await self._sesion.execute(
-                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id, exists (select 1 from muro_tramo mt where mt.trazo_id = trazo.id) as es_tramo from trazo where id = :id"),
+                text("select id, elemento_parametrico_id, lados_cimbra, actividad_guia_id, concepto_guia_id, to_jsonb(trazo)->>'muro_plantilla_id' as muro_plantilla_id, exists (select 1 from muro_tramo mt where mt.trazo_id = trazo.id) as es_tramo, "
+                     "exists (select 1 from artefacto_colocado ac left join vano v on v.id = ac.vano_id where ac.trazo_id = trazo.id or v.trazo_id = trazo.id) as con_artefacto from trazo where id = :id"),
                 {"id": str(trazo_id)},
             )
         ).mappings().first()

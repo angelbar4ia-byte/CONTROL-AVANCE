@@ -81,7 +81,8 @@ create table if not exists artefacto_elemento (
   constraint ck_artefacto_elemento_nombre check (length(btrim(nombre)) between 1 and 80),
   constraint ck_artefacto_elemento_servicio check (servicio is null or servicio in ('hidraulica', 'sanitaria', 'gas', 'electrica')),
   constraint ck_artefacto_elemento_regla check (regla in ('por_pieza', 'por_metro', 'por_m2', 'por_metro_de_perimetro', 'por_metro_de_ancho', 'uno_cada')),
-  constraint ck_artefacto_elemento_cantidad check (cantidad > 0),
+  constraint ck_artefacto_elemento_cantidad check (cantidad > 0 and (regla <> 'uno_cada' or cantidad = trunc(cantidad))),
+  constraint ck_artefacto_elemento_extremos check (not con_extremos or regla = 'uno_cada'),
   constraint ck_artefacto_elemento_cada check ((regla = 'uno_cada') = (cada_m is not null) and (cada_m is null or cada_m > 0)),
   constraint ck_artefacto_elemento_lados check (lados is null or lados in (3, 4)),
   constraint ck_artefacto_elemento_lugar check (lugar in ('su_nivel', 'donde_arranca'))
@@ -106,13 +107,14 @@ create table if not exists artefacto_colocado (
   obra_id      uuid not null references obra(id) on delete cascade,
   trazo_id     uuid references trazo(id) on delete cascade,
   vano_id      uuid references vano(id) on delete cascade,
-  artefacto_id uuid not null references artefacto(id) on delete restrict,
+  artefacto_id uuid not null,
   tipo         text,
   espacio_id   uuid references espacio(id) on delete set null,
   opciones     jsonb not null default '{}'::jsonb,
   autor_id     uuid references usuario(id) on delete set null,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
+  constraint fk_artefacto_colocado foreign key (org_id, artefacto_id) references artefacto (org_id, id) on delete restrict,
   constraint ck_artefacto_colocado_donde check (num_nonnulls(trazo_id, vano_id) = 1),
   constraint ck_artefacto_colocado_opciones check (jsonb_typeof(opciones) = 'object')
 );
@@ -191,7 +193,7 @@ create trigger trg_artefacto_validacion before insert or update of validacion on
 
 -- No se cuenta dos veces ----------------------------------------------------------------------------------------------------------------------
 
--- Lo que ya lleva artefacto no puede además medirse con un enlace, ni volverse elemento o muro.
+-- Lo que ya lleva artefacto no puede además medirse con un enlace, ni volverse otra cosa: elemento, muro, losa, domo, salida, recorrido, cimiento…
 create or replace function app.exigir_trazo_sin_artefacto() returns trigger
 language plpgsql security invoker set search_path = public, pg_temp as $$
 declare
@@ -202,11 +204,16 @@ begin
       return new;
     end if;
     v_trazo := new.trazo_id;
-  else
-    if new.elemento_parametrico_id is null and new.muro_plantilla_id is null then
+  elsif tg_table_name = 'trazo' then
+    if num_nonnulls(new.elemento_parametrico_id, new.muro_plantilla_id, new.grosor_m, new.losa_zona_id, new.domo_id) = 0 then
       return new;
     end if;
     v_trazo := new.id;
+  else
+    v_trazo := (to_jsonb(new) ->> 'trazo_id')::uuid;
+    if tg_table_name = 'relleno_bajada' and not exists (select 1 from artefacto_colocado c where c.trazo_id = v_trazo) then
+      v_trazo := (to_jsonb(new) ->> 'linea_trazo_id')::uuid;
+    end if;
   end if;
   if exists (select 1 from artefacto_colocado c where c.trazo_id = v_trazo) then
     raise exception 'Ese trazo lleva un artefacto: quítaselo antes de medirlo de otra forma (artefacto_en_el_trazo).' using errcode = 'check_violation';
@@ -218,8 +225,20 @@ drop trigger if exists trg_enlace_sin_artefacto on enlace_cuantificacion;
 create trigger trg_enlace_sin_artefacto before insert or update of vigente, trazo_id on enlace_cuantificacion
   for each row execute function app.exigir_trazo_sin_artefacto();
 drop trigger if exists trg_trazo_sin_artefacto on trazo;
-create trigger trg_trazo_sin_artefacto before update of elemento_parametrico_id, muro_plantilla_id on trazo
+create trigger trg_trazo_sin_artefacto before update of elemento_parametrico_id, muro_plantilla_id, grosor_m, losa_zona_id, domo_id on trazo
   for each row execute function app.exigir_trazo_sin_artefacto();
+do $$
+declare
+  t text;
+begin
+  foreach t in array array['muro_tramo', 'instalacion_electrica_zona', 'instalacion_gas_zona', 'instalacion_hidrosanitaria_zona', 'muro_concreto_zona',
+                           'cimiento_zona', 'zapata_corrida_zona', 'relleno_zona', 'relleno_bajada', 'escalera_zona', 'escalera_descanso', 'losa_elemento',
+                           'origen_de_instalacion'] loop
+    execute format('drop trigger if exists %I on %I', 'trg_' || t || '_sin_artefacto', t);
+    execute format('create trigger %I before insert or update of %s on %I for each row execute function app.exigir_trazo_sin_artefacto()',
+                   'trg_' || t || '_sin_artefacto', case when t = 'relleno_bajada' then 'trazo_id, linea_trazo_id' else 'trazo_id' end, t);
+  end loop;
+end $$;
 
 -- RLS ------------------------------------------------------------------------------------------------------------------------------------------
 

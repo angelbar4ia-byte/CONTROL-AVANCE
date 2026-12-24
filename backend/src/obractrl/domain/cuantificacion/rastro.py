@@ -113,7 +113,9 @@ _PLURALES = {
 
 
 def cuantas(n: int, cosa: str) -> str:
-    """«5 puertas», «1 pieza»: cuántas cosas comparten un problema (lo desconocido es un vano)."""
+    """«5 puertas», «1 pieza», «2 × «Asador»»: cuántas cosas comparten un problema (lo desconocido es un vano; entre comillas, un artefacto)."""
+    if cosa.startswith("«"):
+        return f"{n} × {cosa}"
     return f"{n} {_PLURALES.get(cosa, ('vano', 'vanos'))[n != 1]}"
 
 
