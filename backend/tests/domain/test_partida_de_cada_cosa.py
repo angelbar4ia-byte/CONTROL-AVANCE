@@ -21,8 +21,10 @@ from obractrl.domain.cuantificacion.partidas_de_obra import (
     Partida,
     PartidasDeLaObra,
     destino_del_concepto,
+    grado_de_la_variante,
     opciones_distinguibles,
     sin_partida_de,
+    variante_preferida,
 )
 from obractrl.domain.cuantificacion.plan_de_escritura import (
     ActividadDestino,
@@ -242,3 +244,15 @@ def test_la_descripcion_del_concepto_no_cuenta_como_rama() -> None:
     assert destino_del_concepto(_obra(unica), CONCEPTO, Lugar(numero_de_planta=2)).partida == unica
     a, b = _partida("K1 - 3.00 ACERO", "OTRA", "PB"), _partida("K1", "LOSA 4.20", "PB")
     assert not destino_del_concepto(_obra(a, b), CONCEPTO, EN_PB).cuenta
+
+
+def test_una_variante_con_partida_en_su_lugar_gana_a_la_que_solo_cuenta_por_ser_la_unica() -> None:
+    nivel_pb, otro = uuid4(), uuid4()
+    lugar = Lugar(nivel_de_planta=nivel_pb, nombres_de_planta=("CIM", "CIMENTACION"), numero_de_planta=1)
+    en_otra_losa = destino_del_concepto(_obra(_partida("X", "SAN LOSA ENTREPISO 4.20", nivel=otro)), CONCEPTO, lugar)
+    en_su_lugar = destino_del_concepto(_obra(_partida("X", "INSTALACIONES SANITARIAS CIM", nivel=otro)), CONCEPTO, lugar)
+    sin_partida = destino_del_concepto(_obra(), CONCEPTO, lugar)
+    assert [grado_de_la_variante(d) for d in (en_su_lugar, en_otra_losa, sin_partida, None)] == [1, 2, 3, 3]
+    assert variante_preferida({"a": en_otra_losa, "b": en_su_lugar}) == "b"
+    assert variante_preferida({"a": sin_partida, "b": en_otra_losa}) == "b"
+    assert variante_preferida({"a": sin_partida, "b": sin_partida}) is None

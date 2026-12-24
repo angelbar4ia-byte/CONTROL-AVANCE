@@ -30,7 +30,9 @@ from obractrl.domain.cuantificacion.partidas_de_obra import (
     SinPartida,
     destino_del_concepto,
     destino_en_varias_losas,
+    grado_de_la_variante,
     sin_partida_de,
+    variante_preferida,
 )
 
 __all__ = ["LugaresDeLaObra", "con_su_partida"]
@@ -214,12 +216,13 @@ async def _destinos_de_las_variantes(
 async def variante_del_presupuesto(
     parametrico: Any | None, obra_id: UUID, zona_id: Any, variantes: Sequence[tuple[str, str]], *, espacio_id: Any = None
 ) -> str | None:
-    """La primera variante del catálogo que tiene partida donde va la salida; `None` si ninguna (se queda la de siempre) o si no hay de dónde escoger."""
+    """La variante con partida donde va la salida y, si ninguna, la que cuenta en otro lado; `None` si ninguna cuenta (se queda la de siempre) o si no hay
+    de dónde escoger."""
     if parametrico is None or len(variantes) < 2:
         return None
     lugares = await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)
     destinos = await _destinos_de_las_variantes(parametrico, lugares, zona_id, espacio_id, [c for c, _ in variantes], {})
-    return next((clave for clave, destino in destinos.items() if destino.cuenta), None)
+    return variante_preferida(destinos)
 
 
 async def lugares_para_las_variantes(
@@ -234,8 +237,8 @@ async def lugares_para_las_variantes(
 async def avisos_de_variante(
     parametrico: Any | None, lugares: LugaresDeLaObra | None, zona_id: Any, salidas: Sequence[tuple[str, Sequence[tuple[str, str]], Any]]
 ) -> list[str]:
-    """De cada salida ``(variante guardada, variantes de su aparato, espacio)``: si la suya no tiene partida donde va y otra sí, se dice cuál. Las salidas
-    iguales se revisan una sola vez."""
+    """De cada salida ``(variante guardada, variantes de su aparato, espacio)``: si otra de su aparato le queda mejor (`grado_de_la_variante`), se dice cuál.
+    La guardada no se cambia. Las salidas iguales se revisan una sola vez."""
     if parametrico is None or lugares is None:
         return []
     avisos: dict[str, None] = {}
@@ -245,9 +248,8 @@ async def avisos_de_variante(
         if len(variantes) < 2:
             continue
         destinos = await _destinos_de_las_variantes(parametrico, lugares, zona_id, espacio, [c for c, _ in variantes], conceptos)
-        suyo = destinos.get(guardada)
-        otra = next((c for c, d in destinos.items() if c != guardada and d.cuenta), None)
-        if otra is None or (suyo is not None and suyo.cuenta):
+        otra = variante_preferida(destinos)
+        if otra is None or grado_de_la_variante(destinos[otra]) >= grado_de_la_variante(destinos.get(guardada)):
             continue
         etiquetas = dict(variantes)
         destino = destinos[otra]

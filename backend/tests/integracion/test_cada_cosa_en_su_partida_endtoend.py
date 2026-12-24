@@ -278,3 +278,19 @@ async def test_la_variante_se_busca_en_el_espacio_de_la_salida(
         201,
     )
     assert creada["variante"] == "IEC-01011"
+
+
+async def test_la_variante_con_partida_en_su_losa_gana_a_la_unica_de_otra(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    """La regadera: la primera variante solo está en el entrepiso 4.20 y otra en cimentación. En planta baja la tubería va en cimentación."""
+    casa = await _casa(control, escenario, presupuesto)
+    await casa.arbol((
+        ("PLANTA BAJA", ("INSTALACIONES SANITARIAS PB", "SAN LOSA ENTREPISO 4.20"), "ISN-01053", "sal"),
+        ("CIMENTACION", ("INSTALACIONES SANITARIAS CIM",), "ISN-01050", "sal"),
+    ))
+    for nivel, hoja, variante in ((1, "pb", "ISN-01050"), (3, "pa", "ISN-01053")):
+        trazo = (await ok(await control.post(f"{API}/planos/{casa.hoja[hoja]}/trazos", json={"version_plano": 1, "fuente": "pdf", "geometria_wkt": "POINT(2 -2)", "enlaces": []}), 201))["trazo_id"]
+        cuerpo = {"elemento_clave": "SAL-SAN", "aparato": "regadera", "trazo_id": trazo}
+        creada = await ok(await control.post(f"{API}/zonas-de-losa/{casa.nivel[nivel]}/instalaciones-hidrosanitarias", json=cuerpo), 201)
+        assert creada["variante"] == variante

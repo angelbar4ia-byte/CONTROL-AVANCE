@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence, Set
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from uuid import UUID
@@ -33,6 +33,7 @@ __all__ = [
     "SinPartida",
     "destino_del_concepto",
     "destino_en_varias_losas",
+    "grado_de_la_variante",
     "opciones_distinguibles",
     "partida_en_capa",
     "partida_en_rama",
@@ -42,6 +43,7 @@ __all__ = [
     "texto_de_duda",
     "texto_de_falta",
     "texto_de_varias",
+    "variante_preferida",
 ]
 
 
@@ -198,6 +200,8 @@ class Destino:
     actividad: ActividadSinNodo | None = None
     opciones: tuple[Partida, ...] = ()
     varias: tuple[ActividadSinNodo, ...] = ()
+    en_su_lugar: bool = field(default=False, compare=False)
+    """Si donde cuenta es su lugar (la guía, lo elegido, la rama de su espacio o de su losa, o su planta) y no la única partida de la obra en otro lado."""
 
     @property
     def cuenta(self) -> bool:
@@ -294,7 +298,7 @@ def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | N
         p
         for p in generales
         if (lugar.cara != "interior" or not _nombra_la_fachada(p))
-        and ((lugar.nivel_de_planta is not None and p.nivel_id == lugar.nivel_de_planta) or _nombra_la_planta(p, lugar.nombres_de_planta))
+        and _es_de_su_planta(p, lugar)
     ]
     if de_la_planta:
         hallada = _desempatar(de_la_planta, lugar)
@@ -302,6 +306,32 @@ def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | N
             return hallada, []
     # Las opciones son solo aquellas entre las que está la duda.
     return None, next((duda for duda in (de_fachada, de_la_planta) if len(duda) >= 2), generales)
+
+
+def _es_de_su_planta(p: Partida, lugar: Lugar) -> bool:
+    return (lugar.nivel_de_planta is not None and p.nivel_id == lugar.nivel_de_planta) or _nombra_la_planta(p, lugar.nombres_de_planta)
+
+
+def _esta_en_su_lugar(p: Partida, lugar: Lugar, elegida: UUID | None) -> bool:
+    return (
+        p.id == elegida
+        or (lugar.espacio_id is not None and p.espacio_id == lugar.espacio_id)
+        or (lugar.rama_de_losa is not None and lugar.rama_de_losa in p.ruta)
+        or _es_de_su_planta(p, lugar)
+    )
+
+
+def grado_de_la_variante(destino: Destino | None) -> int:
+    """Qué tan bien le queda a una salida una variante de su aparato: 1 tiene partida en su lugar, 2 cuenta en otro lado (la única de la obra), 3 no cuenta."""
+    if destino is None or not destino.cuenta:
+        return 3
+    return 1 if destino.en_su_lugar else 2
+
+
+def variante_preferida(destinos: Mapping[str, Destino]) -> str | None:
+    """La de mejor grado y, entre iguales, la primera del catálogo (``destinos`` viene en ese orden); ``None`` si ninguna cuenta."""
+    mejor = min(destinos, key=lambda clave: grado_de_la_variante(destinos[clave]), default=None)
+    return mejor if mejor is not None and destinos[mejor].cuenta else None
 
 
 def destino_del_concepto(obra: PartidasDeLaObra, concepto_id: UUID, lugar: Lugar) -> Destino:
@@ -313,20 +343,21 @@ def destino_del_concepto(obra: PartidasDeLaObra, concepto_id: UUID, lugar: Lugar
             if nodo_guia is None:
                 suelta = next((a for a in obra.sin_nodo if a.id == lugar.guia), None)
                 if suelta is not None:
-                    return Destino(actividad=suelta)
+                    return Destino(actividad=suelta, en_su_lugar=True)
             else:
                 guiada = next((p for p in obra.partidas if p.id == nodo_guia), None)
                 if guiada is not None:
-                    return Destino(partida=guiada)
+                    return Destino(partida=guiada, en_su_lugar=True)
     posibles = partidas_posibles(
         obra.partidas, concepto_id, nodos_con_actividad=obra.nodos_con_actividad, sin_nodo=obra.sin_nodo, nivel_id=lugar.nivel_de_planta
     )
     if not posibles.nodos:
-        return Destino(actividad=posibles.actividad, varias=posibles.varias)
+        suelta = posibles.actividad
+        return Destino(actividad=suelta, varias=posibles.varias, en_su_lugar=suelta is not None and suelta.nivel_id is not None and suelta.nivel_id == lugar.nivel_de_planta)
     fachada = lugar.cara == "fachada"
     elegida = obra.elegidas.get((str(concepto_id), None if fachada else lugar.planta_id, fachada))
     partida, opciones = partida_entre(posibles.nodos, lugar, elegida)
-    return Destino(partida=partida, opciones=tuple(opciones))
+    return Destino(partida=partida, opciones=tuple(opciones), en_su_lugar=partida is not None and _esta_en_su_lugar(partida, lugar, elegida))
 
 
 def destino_en_varias_losas(obra: PartidasDeLaObra, concepto_id: UUID, lugares: Sequence[Lugar]) -> Destino:
@@ -334,7 +365,7 @@ def destino_en_varias_losas(obra: PartidasDeLaObra, concepto_id: UUID, lugares: 
     destinos = [destino_del_concepto(obra, concepto_id, lugar) for lugar in lugares]
     primero = destinos[0]
     if all(d == primero for d in destinos) or (primero.cuenta and all(d.partida == primero.partida and d.actividad == primero.actividad for d in destinos)):
-        return primero
+        return replace(primero, en_su_lugar=all(d.en_su_lugar for d in destinos))
     opciones = {p.id: p for d in destinos for p in ((d.partida,) if d.partida is not None else d.opciones)}
     varias = {a.id: a for d in destinos for a in d.varias}
     return Destino(opciones=tuple(opciones.values()), varias=() if opciones else tuple(varias.values()))
