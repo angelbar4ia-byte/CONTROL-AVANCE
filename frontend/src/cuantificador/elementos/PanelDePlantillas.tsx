@@ -93,9 +93,9 @@ export function PanelDePlantillas({ elegida, onElegir, puedeCrear, obraId }: Pro
           }}
         />
       )}
-      <input type="search" aria-label="Buscar artefacto" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ minHeight: 44 }} />
+      <input className="input artefacto-campo" type="search" aria-label="Buscar artefacto" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} />
       {familias.length > 0 && (
-        <select aria-label="Filtrar por familia" value={familia} onChange={(e) => setFamilia(e.target.value)} style={{ minHeight: 44 }}>
+        <select className="select artefacto-campo" aria-label="Filtrar por familia" value={familia} onChange={(e) => setFamilia(e.target.value)}>
           <option value="">Todas las familias</option>
           {familias.map((f) => (
             <option key={f}>{f}</option>

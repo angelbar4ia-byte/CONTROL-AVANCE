@@ -376,7 +376,12 @@ class GestionarArtefactos:
             preparados.append((a, unidades, filas))
         fichas: dict[str, dict[str, Any]] = {}
         partidas: dict[str, list[PartidaConPrecio]] = {}
+        # Lo que el presupuesto de la obra trae en cada partida, para decir si lo del artefacto es lo mismo.
+        presupuestado: dict[tuple[str, str], Decimal] = {}
         for f in await self._precios.precios_de_conceptos(obra_id, sorted(claves)):
+            if f["hay_partida"] and f["presupuestado"] is not None:
+                llave = (f["clave"], str(f["nodo_id"]))
+                presupuestado[llave] = presupuestado.get(llave, Decimal(0)) + Decimal(str(f["presupuestado"]))
             fichas[f["clave"]] = f
             if f["hay_partida"]:
                 partidas.setdefault(f["clave"], []).append(PartidaConPrecio(f["precio_de_obra"], f["numero_de_nivel"], f["nodo_id"]))
@@ -403,6 +408,10 @@ class GestionarArtefactos:
                         "importe": None if precio is None else (r.cantidad * Decimal(str(precio)) / unidades).quantize(_CENT, ROUND_HALF_UP),
                         "partida": _ruta(destino) if destino is not None and destino.cuenta else None,
                         "texto": sin.texto if sin is not None else None,
+                        "partida_id": nodo if destino is not None and destino.cuenta else None,
+                        "presupuestado": (
+                            p.quantize(_CENT, ROUND_HALF_UP) if destino is not None and destino.cuenta and (p := presupuestado.get((clave, str(nodo)))) is not None else None
+                        ),
                     }
                 )
             costo = costear(a_costear, unidades)

@@ -191,3 +191,33 @@ export const costoDelElemento = (costos: readonly ElementoCosteado[], uid: strin
 /** El nombre corto con que se ve en el plano: su símbolo o las primeras letras. */
 export const rotuloEnElPlano = (nombre: string, simbolo: string | null | undefined): string =>
   simbolo?.trim() || (nombre.length > 10 ? `${nombre.slice(0, 9).trim()}…` : nombre);
+
+/**
+ * Lo que da una unidad del artefacto contra lo que el presupuesto trae en esas mismas partidas. `diferencia` en pesos (positivo: el artefacto da más);
+ * solo es `igual` si todo lo que lleva tiene partida e importe y la suma es la misma al centavo.
+ */
+export function contraElPresupuesto(elementos: readonly ElementoCosteado[]): { readonly presupuesto: number; readonly diferencia: number; readonly igual: boolean } | null {
+  const puestos = elementos.filter((e) => e.va);
+  const partidas = new Map<string, number>();
+  for (const e of puestos) if (e.partida_id && e.presupuestado != null) partidas.set(`${e.clave}|${e.partida_id}`, Number(e.presupuestado));
+  if (partidas.size === 0) return null;
+  const presupuesto = [...partidas.values()].reduce((s, n) => s + n, 0);
+  const suma = puestos.reduce((s, e) => s + (e.partida_id ? Number(e.importe ?? 0) : 0), 0);
+  const completos = puestos.every((e) => e.partida_id && e.presupuestado != null && e.importe != null);
+  const diferencia = Math.round((suma - presupuesto) * 100) / 100;
+  return { presupuesto, diferencia, igual: completos && diferencia === 0 };
+}
+
+/** «Cada una» para lo que va por pieza; en lo demás, la unidad en que se cuesta. */
+export const cadaQue = (por: string): string => (por === 'por pieza' ? 'Cada una' : `${por.charAt(0).toUpperCase()}${por.slice(1)}`);
+
+/** Lo que de un elemento no es lo normal: se ve sin abrir «Más». */
+export function loQueNoEsNormal(e: ElementoDelBorrador, tipos: Borrador['tipos']): string[] {
+  const salida: string[] = [];
+  if (!e.va) salida.push('no viene puesto');
+  if (e.lugar === 'donde_arranca') salida.push('en la losa donde se para');
+  if (e.tipos !== null && tipos.length > 0) salida.push(`solo en ${tipos.filter((t) => e.tipos?.includes(t.clave)).map((t) => t.nombre).join(', ') || 'ningún tipo'}`);
+  if (e.conceptos.length > 1) salida.push(e.conceptos.length === 2 ? '1 equivalente' : `${e.conceptos.length - 1} equivalentes`);
+  if (e.regla === 'uno_cada' && e.con_extremos) salida.push('con los extremos');
+  return salida;
+}

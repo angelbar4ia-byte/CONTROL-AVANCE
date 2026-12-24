@@ -67,6 +67,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
         <label className="text-sm">
           Tipo
           <select
+            className="select"
             value={colocado.tipo ?? ''}
             disabled={!puedeEditar || ocupado}
             onChange={(e) => void hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { tipo: e.target.value } }), 'Tipo cambiado.')}
@@ -95,6 +96,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
               </label>
               {e.conceptos.length > 1 && (
                 <select
+                  className="select"
                   aria-label={`Equivalente de ${e.nombre}`}
                   value={opciones[e.uid]?.concepto_id ?? ''}
                   disabled={!puedeEditar || ocupado || !va}

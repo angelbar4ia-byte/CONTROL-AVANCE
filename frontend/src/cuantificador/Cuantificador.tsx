@@ -60,6 +60,7 @@ import {
 } from '@/api/generado/mediciones/mediciones';
 import { getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey } from '@/api/generado/partes/partes';
 import type {
+  FuenteTrazo,
   Artefacto,
   CuadrillaRespuesta,
   ElementoRespuesta,
@@ -1268,9 +1269,21 @@ export function EspacioDeTrazo({
     void queryClient.invalidateQueries({ predicate: (q) => /muro\/capas|\/actualizar/.test(JSON.stringify(q.queryKey)) });
   }
   /** Vuelve a registrar un trazo con el mismo cuerpo; el viejo `id` pasa a apuntar al nuevo. */
-  async function recrear(original: string, planoId: string, data: TrazoPeticion) {
-    const r = await registrarTrazo.mutateAsync({ planoId, data });
-    alias.current.set(vigente(original), r.trazo_id);
+  async function recrear(original: string, crear: () => Promise<string>) {
+    const nuevo = await crear();
+    alias.current.set(vigente(original), nuevo);
+  }
+
+  /**
+   * Cómo volver a crear un trazo que se va a borrar. Uno de artefacto se vuelve a **colocar** (un trazo desnudo ya no contaría nada); los demás se
+   * registran con lo que tenían.
+   */
+  function comoRecrear(feature: (typeof features)[number], wkt: string, planoId: string): () => Promise<string> {
+    const puesto = colocacion.colocados.find((c) => c.trazo_id === feature.id);
+    const p = feature.properties;
+    if (puesto) return colocacion.recolocar(planoId, puesto, wkt, p.version_plano, p.fuente as FuenteTrazo);
+    const data = datosParaRecrear(feature, wkt);
+    return async () => (await registrarTrazo.mutateAsync({ planoId, data })).trazo_id;
   }
   async function deshacerUltimo() {
     if (trabajandoHistorial) return;
@@ -1365,10 +1378,10 @@ export function EspacioDeTrazo({
       // enlaces vigentes, su grosor y su forma. La aprobación no vuelve: el trazo recreado es nuevo.
       const wkt = feature ? geojsonAWkt(feature.geometry) : null;
       if (feature && wkt) {
-        const data = datosParaRecrear(feature, wkt);
+        const crear = comoRecrear(feature, wkt, planoDelTrazo);
         historial.registrar({
           etiqueta: 'trazo borrado',
-          deshacer: () => recrear(id, planoDelTrazo, data),
+          deshacer: () => recrear(id, crear),
           rehacer: async () => {
             await eliminar.mutateAsync({ trazoId: vigente(id) });
           },
@@ -1376,6 +1389,7 @@ export function EspacioDeTrazo({
         refrescarHistorial();
       }
       setSeleccion(null);
+      colocacion.refrescar();
       const total = r.recalculos[0]?.cantidad_total;
       setAviso(
         total === undefined
@@ -1470,21 +1484,26 @@ export function EspacioDeTrazo({
             )
           : null;
     if (wkt === null) return;
-    const data = datosParaRecrear(piezaElegida, wkt);
     const planoId = planoElegido;
+    const puesto = colocacion.colocados.find((c) => c.trazo_id === piezaElegida.id);
     try {
-      const r = await registrarTrazo.mutateAsync({ planoId, data });
+      let crear: () => Promise<string>;
+      if (puesto) crear = await colocacion.copiaDe(planoId, puesto, wkt, piezaElegida.properties.version_plano);
+      else {
+        const data = datosParaRecrear(piezaElegida, wkt);
+        crear = async () => (await registrarTrazo.mutateAsync({ planoId, data })).trazo_id;
+      }
+      let nuevoId = await crear();
       copias.current += 1;
-      let nuevoId = r.trazo_id;
       historial.registrar({
         etiqueta: 'copia de la pieza',
         deshacer: async () => {
           await eliminar.mutateAsync({ trazoId: vigente(nuevoId) });
         },
         rehacer: async () => {
-          const otra = await registrarTrazo.mutateAsync({ planoId, data });
-          alias.current.set(vigente(nuevoId), otra.trazo_id);
-          nuevoId = otra.trazo_id;
+          const otra = await crear();
+          alias.current.set(vigente(nuevoId), otra);
+          nuevoId = otra;
         },
       });
       refrescarHistorial();
@@ -1802,10 +1821,7 @@ export function EspacioDeTrazo({
         await eliminar.mutateAsync({ trazoId: vigente(original) });
         colocacion.descontar();
       },
-      rehacer: async () => {
-        const nuevo = await colocacion.colocar(wkt, version, activo);
-        if (nuevo?.trazo_id) alias.current.set(vigente(original), nuevo.trazo_id);
-      },
+      rehacer: () => recrear(original, colocacion.recolocar(planoElegido, hecho, wkt, version, 'pdf')),
     });
     refrescarHistorial();
     invalidarTrazos();
@@ -2124,7 +2140,13 @@ export function EspacioDeTrazo({
   /** Elegir un vano (clic con Seleccionar o desde su menú): su detalle reemplaza al del trazo. */
   function elegirVano(id: string | null) {
     if (id !== null && colocacion.activo?.forma === 'vano') {
-      void colocacion.ponerEnVano(id).then((puesto) => puesto && setAviso('Artefacto puesto en la puerta o ventana.'));
+      const nombre = colocacion.activo.nombre;
+      void colocacion.ponerEnVano(id).then((hecho) => {
+        if (!hecho) return;
+        historial.registrar({ etiqueta: `${nombre} puesto en la puerta o ventana`, ...hecho });
+        refrescarHistorial();
+        setAviso('Artefacto puesto en la puerta o ventana.');
+      });
       return;
     }
     setVanoElegidoId(id);
@@ -2158,14 +2180,15 @@ export function EspacioDeTrazo({
   async function borrarVarios(ids: readonly string[]) {
     if (!window.confirm(`¿Borrar ${ids.length} trazos con sus enlaces y huecos? Las cantidades se recalculan; se puede deshacer.`)) return;
     const planoDelTrazo = planoElegido;
-    const hechos: { id: string; data: TrazoPeticion }[] = [];
+    const hechos: { id: string; crear: () => Promise<string> }[] = [];
     let fallo: string | null = null;
     for (const id of ids) {
       const feature = features.find((f) => f.id === id);
       const wkt = feature ? geojsonAWkt(feature.geometry) : null;
       try {
+        const crear = feature && wkt ? comoRecrear(feature, wkt, planoDelTrazo) : null;
         await eliminar.mutateAsync({ trazoId: id });
-        if (feature && wkt) hechos.push({ id, data: datosParaRecrear(feature, wkt) });
+        if (crear) hechos.push({ id, crear });
       } catch (err) {
         fallo = err instanceof Error ? err.message : 'error';
         break;
@@ -2175,7 +2198,7 @@ export function EspacioDeTrazo({
       historial.registrar({
         etiqueta: `${hechos.length} trazos borrados`,
         deshacer: async () => {
-          for (const h of hechos) await recrear(h.id, planoDelTrazo, h.data);
+          for (const h of hechos) await recrear(h.id, h.crear);
         },
         rehacer: async () => {
           for (const h of hechos) await eliminar.mutateAsync({ trazoId: vigente(h.id) });
@@ -2184,6 +2207,7 @@ export function EspacioDeTrazo({
       refrescarHistorial();
     }
     setSeleccion(null);
+    colocacion.refrescar();
     setAviso(fallo ? `Se borraron ${hechos.length} de ${ids.length}; el resto falló: ${fallo}` : `${hechos.length} trazos borrados.`);
     invalidarTrazos();
   }
@@ -2807,7 +2831,7 @@ export function EspacioDeTrazo({
       deshacer: async () => {
         await eliminar.mutateAsync({ trazoId: vigente(original) });
       },
-      rehacer: () => recrear(original, solicitud.planoId, solicitud.data),
+      rehacer: () => recrear(original, async () => (await registrarTrazo.mutateAsync(solicitud)).trazo_id),
     });
     refrescarHistorial();
     setGuardando(false);
@@ -3710,6 +3734,7 @@ export function EspacioDeTrazo({
             onUbicar={ubicarTrazo}
             catalogo={
               <ArtefactosDelPresupuesto
+                obraId={obraId}
                 elegida={muroNuevo.plantillaId ?? null}
                 planoId={planoElegido}
                 onElegir={elegirArtefacto}

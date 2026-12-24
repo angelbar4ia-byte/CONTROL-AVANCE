@@ -10,6 +10,8 @@ import type { ElementoCosteadoOrigenPrecio } from "./elementoCosteadoOrigenPreci
 import type { ElementoCosteadoImporte } from "./elementoCosteadoImporte";
 import type { ElementoCosteadoPartida } from "./elementoCosteadoPartida";
 import type { ElementoCosteadoTexto } from "./elementoCosteadoTexto";
+import type { ElementoCosteadoPartidaId } from "./elementoCosteadoPartidaId";
+import type { ElementoCosteadoPresupuestado } from "./elementoCosteadoPresupuestado";
 
 export interface ElementoCosteado {
   uid: string;
@@ -31,4 +33,7 @@ export interface ElementoCosteado {
   partida: ElementoCosteadoPartida;
   /** Por qué no cuenta en el presupuesto de la obra. */
   texto: ElementoCosteadoTexto;
+  partida_id?: ElementoCosteadoPartidaId;
+  /** El importe que el presupuesto de la obra trae en esa partida. */
+  presupuestado?: ElementoCosteadoPresupuestado;
 }

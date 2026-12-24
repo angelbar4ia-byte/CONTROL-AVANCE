@@ -497,3 +497,12 @@ async def test_al_deshacer_un_borrado_vuelve_la_version_que_tenia(control: httpx
     sin_validar = await ok(await control.put(f"{API}/artefactos/{v2['id']}", json={**cambiado, "nombre": "Asador nuevo"}))
     r = await control.post(f"{API}/planos/{obra.plano}/artefactos", json={**cuerpo, "artefacto_id": sin_validar["id"], "restaurar": True})
     assert r.status_code == 422, r.text
+
+
+async def test_el_costo_dice_lo_que_el_presupuesto_trae_en_cada_partida(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    a = await obra.artefacto("Asador")
+    costos = await ok(await control.get(f"{API}/artefactos/costos?obra_id={escenario.obra_id}"))
+    elementos = next(c for c in costos if c["artefacto_id"] == a["id"])["elementos"]
+    por_partida = {e["partida_id"]: Decimal(e["presupuestado"]) for e in elementos}
+    assert sum(por_partida.values()) == sum(Decimal(e["importe"]) for e in elementos) == _importe(CONJUNTOS["Asador"])

@@ -170,6 +170,8 @@ class ElementoCosteado(BaseModel):
     importe: Decimal | None
     partida: str | None
     texto: str | None = Field(description="Por qué no cuenta en el presupuesto de la obra.")
+    partida_id: UUID | None = None
+    presupuestado: Decimal | None = Field(default=None, description="El importe que el presupuesto de la obra trae en esa partida.")
 
 
 class CostoDeArtefacto(BaseModel):

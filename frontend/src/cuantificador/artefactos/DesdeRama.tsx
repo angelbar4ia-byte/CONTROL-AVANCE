@@ -26,9 +26,9 @@ export function DesdeRama({ obraId, onCreado, onCerrar }: Props) {
   return (
     <Sheet titulo="Desde una rama del presupuesto" subtitulo="Ramas de 2 a 25 conceptos" onCerrar={onCerrar}>
       <div className="sheet__body" style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
-        <label className="text-sm">
+        <label className="text-sm" style={{ display: 'grid', gap: 4 }}>
           Buscar la rama
-          <input autoFocus value={q} aria-label="Buscar la rama" onChange={(e) => setQ(e.target.value)} />
+          <input className="input artefacto-campo" autoFocus value={q} aria-label="Buscar la rama" onChange={(e) => setQ(e.target.value)} />
         </label>
         {crear.error && <ErrorBanner mensaje={crear.error.message} />}
         {ramas.isError && <ErrorBanner mensaje="No se pudieron cargar las ramas del presupuesto." />}

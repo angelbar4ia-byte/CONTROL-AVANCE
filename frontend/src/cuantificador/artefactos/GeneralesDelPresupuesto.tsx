@@ -1,60 +1,69 @@
-/** Los artefactos que no son muro, en «Presupuesto»: elegir uno deja listo su trazo (punto, línea, área o puerta y ventana). */
+/** Un artefacto general en la lista de «Presupuesto», junto a los de muro: elegir uno deja listo su trazo (punto, línea, área o puerta y ventana). */
 
-import { useListarArtefactosApiV1ArtefactosGet } from '@/api/generado/artefactos/artefactos';
-import type { Artefacto } from '@/api/generado/modelo';
+import type { Artefacto, CostoDeArtefacto } from '@/api/generado/modelo';
+import { fmtMXN } from '@/lib/formato';
 
 import { GENERAL, NOMBRE_DE_LA_FORMA } from './reglas';
 
 interface Props {
-  readonly elegido: string | null;
+  readonly artefacto: Artefacto;
+  readonly costo: CostoDeArtefacto | undefined;
+  readonly elegido: boolean;
   readonly onElegir: (artefacto: Artefacto) => void;
   readonly onAbrir?: (seleccion: string) => void;
 }
 
-export function GeneralesDelPresupuesto({ elegido, onElegir, onAbrir }: Props) {
-  const consulta = useListarArtefactosApiV1ArtefactosGet();
-  const lista = consulta.data ?? [];
-  if (consulta.isError)
-    return (
-      <p className="text-sm" role="alert">
-        No se pudieron cargar los demás artefactos.
-      </p>
-    );
-  if (lista.length === 0) return null;
+export function RenglonGeneral({ artefacto: a, costo, elegido, onElegir, onAbrir }: Props) {
+  const trazable = a.autorizacion.autorizado;
   return (
-    <ul aria-label="Otros artefactos" style={{ listStyle: 'none', margin: '8px 0 0', padding: 0, display: 'grid', gap: 4 }}>
-      {lista.map((a) => {
-        const trazable = a.autorizacion.autorizado;
-        const activo = elegido === a.id;
-        return (
-          <li key={a.id} data-testid="artefacto-general-en-presupuesto" data-clave={a.clave ?? ''}>
-            <button
-              type="button"
-              className={activo ? 'chip is-active artefacto-en-lista' : 'chip artefacto-en-lista'}
-              style={{ width: '100%', display: 'grid', textAlign: 'left', height: 'auto', borderRadius: 10, whiteSpace: 'normal' }}
-              aria-pressed={activo}
-              disabled={!trazable}
-              aria-label={trazable ? `Trazar con el artefacto ${a.nombre}` : `El artefacto ${a.nombre} no se puede trazar todavía`}
-              onClick={() => onElegir(a)}
-            >
-              <span>{a.nombre}</span>
-              <span className="text-mute text-xs">
-                {a.clave ?? 'Sin clave'} · {NOMBRE_DE_LA_FORMA[a.forma]} · v{a.autorizacion.se_traza_con_version ?? a.version}
-              </span>
-            </button>
-            {!trazable && (
-              <span className="text-xs" style={{ display: 'block' }}>
-                {a.autorizacion.aviso}
+    <tr
+      data-testid="artefacto-general-en-presupuesto"
+      data-clave={a.clave ?? ''}
+      data-autorizado={trazable}
+      className={elegido ? 'is-active' : undefined}
+      style={trazable ? undefined : { opacity: 0.6 }}
+    >
+      <td className={a.clave ? undefined : 'text-mute'}>{a.clave ?? '—'}</td>
+      <td>
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm artefacto-en-lista"
+          style={{ display: 'block', width: '100%', minWidth: 0, textAlign: 'left', height: 'auto', padding: 0, whiteSpace: 'normal' }}
+          aria-pressed={elegido}
+          disabled={!trazable}
+          aria-label={trazable ? `Trazar con el artefacto ${a.nombre}` : `El artefacto ${a.nombre} no se puede trazar todavía`}
+          onClick={() => onElegir(a)}
+        >
+          {a.nombre}
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }}>
+            <span className="text-mute text-xs">v{a.autorizacion.se_traza_con_version ?? a.version}</span>
+            <span className={trazable ? 'badge badge--ok' : 'badge badge--warn'}>{trazable ? 'autorizado' : 'sin autorizar'}</span>
+          </span>
+        </button>
+        <span className="text-mute text-xs">{NOMBRE_DE_LA_FORMA[a.forma]}</span>
+        {!trazable && (
+          <span className="text-xs mct__aviso" style={{ display: 'block' }}>
+            {a.autorizacion.aviso}
+          </span>
+        )}
+        {!trazable && onAbrir && (
+          <button type="button" className="btn btn--ghost btn--sm artefacto-campo" onClick={() => onAbrir(`${GENERAL}${a.id}`)}>
+            Abrir el artefacto
+          </button>
+        )}
+        {costo && (
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', marginTop: 2 }} data-testid="costo-del-artefacto">
+            <span className="text-xs">{costo.costo != null ? `${fmtMXN(costo.costo)} ${costo.por.split(' (')[0]}` : 'Sin costo'}</span>
+            {!costo.completo && (
+              <span className="badge badge--warn" title={[...costo.sin_precio, ...costo.avisos].join(' ')}>
+                Incompleto
               </span>
             )}
-            {!trazable && onAbrir && (
-              <button type="button" className="btn btn--ghost btn--sm" style={{ minHeight: 44 }} onClick={() => onAbrir(`${GENERAL}${a.id}`)}>
-                Abrir el artefacto
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+          </span>
+        )}
+      </td>
+      <td className={a.unidad ? undefined : 'text-mute'}>{a.unidad ?? '—'}</td>
+      <td className={a.familia ? 'text-xs' : 'text-mute text-xs'}>{a.familia ?? '—'}</td>
+    </tr>
   );
 }

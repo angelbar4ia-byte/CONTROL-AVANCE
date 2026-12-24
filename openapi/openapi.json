@@ -69306,6 +69306,31 @@
             ],
             "title": "Texto",
             "description": "Por qué no cuenta en el presupuesto de la obra."
+          },
+          "partida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Id"
+          },
+          "presupuestado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presupuestado",
+            "description": "El importe que el presupuesto de la obra trae en esa partida."
           }
         },
         "type": "object",
