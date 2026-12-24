@@ -91,3 +91,5 @@ class Omision:
     cantidad: Decimal | None = None
     unidad: str | None = None
     origen_id: UUID | None = None
+    agrupa: bool = False
+    """El mismo problema en muchos muros se dice en UNA fila («31 muros»), no una por muro."""

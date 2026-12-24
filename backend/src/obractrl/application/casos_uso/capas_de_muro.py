@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,7 @@ from obractrl.application.casos_uso.cuantificar import (
     TrazoNoEncontrado,
 )
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
+from obractrl.application.casos_uso.medir_capas import MedidorDeCapas, MuroMedido, Renglon
 from obractrl.application.puertos.capas_de_muro import RepositorioCapasDeMuro
 from obractrl.domain.cuantificacion.capas_de_acabado import (
     CARAS_DE_CAPA,
@@ -28,6 +30,7 @@ from obractrl.domain.cuantificacion.capas_de_acabado import (
     normalizar_lista_de_capas,
 )
 from obractrl.domain.cuantificacion.capas_de_muro import caras_por_ubicacion
+from obractrl.domain.cuantificacion.rastro import MotivoSinSumar
 from obractrl.domain.cuantificacion.semilla_de_capas import semilla_de_capas
 from obractrl.domain.shared.diccionario import Rol, TipoNodoCuantificacion
 
@@ -138,8 +141,9 @@ class GestionarCapasDeAcabado:
 class CapasDelMuro:
     """Las capas de cada lado de un muro y su ajuste a mano."""
 
-    def __init__(self, *, repo: RepositorioCapasDeMuro, plantillas: Any, enlaces: Any, tomas: Any, uow: Any) -> None:
+    def __init__(self, *, repo: RepositorioCapasDeMuro, medidor: MedidorDeCapas, plantillas: Any, enlaces: Any, tomas: Any, uow: Any) -> None:
         self._repo = repo
+        self._medidor = medidor
         self._plantillas = plantillas
         self._enlaces = enlaces
         self._tomas = tomas
@@ -158,44 +162,63 @@ class CapasDelMuro:
             return None
         return await self._plantillas.obtener(muro["muro_plantilla_id"])
 
+    async def _medido(self, muro: Mapping[str, Any], trazo_id: UUID) -> MuroMedido | None:
+        medidos = await self._medidor.muros(UUID(str(muro["obra_id"])), trazo_id)
+        return medidos[0] if medidos else None
+
     async def ver(self, trazo_id: UUID) -> dict[str, Any]:
         muro = await self._muro(trazo_id)
         plantilla = await self._plantilla(muro)
         ajustes = muro["muro_capas"] or {}
-        por_ubicacion = caras_por_ubicacion(plantilla["ubicacion"], plantilla["partes"] or []) if plantilla else {}
-        del_artefacto = (plantilla or {}).get("capas") or {}
+        medido = await self._medido(muro, trazo_id) if plantilla else None
         lados = []
         for lado in LADOS_DE_MURO:
             ajuste = ajustes.get(lado) or {}
-            cara = ajuste.get("cara") or por_ubicacion.get(lado)
-            capas = ajuste.get("capas")
-            if capas is None:
-                capas = del_artefacto.get(cara or "interior") or []
+            m = medido.lados.get(lado) if medido else None
+            propios = [r for r in medido.renglones if r.lado == lado] if medido else []
+            capas = m.capas if m else list(ajuste.get("capas") or [])
+            cara = m.cara if m else ajuste.get("cara")
             lados.append(
                 {
-                    "lado": lado, "cara": cara, "cara_elegida": ajuste.get("cara"), "capas_elegidas": ajuste.get("capas") is not None,
-                    "capas": capas, "da_a": [], "renglones": await self._renglones(capas, cara),
+                    "lado": lado, "cara": cara, "cara_elegida": ajuste.get("cara"), "capas_elegidas": m.capas_elegidas if m else ajuste.get("capas") is not None,
+                    "capas": capas, "da_a": m.da_a if m else [], "renglones": await self._renglones(capas, cara, propios),
                 }
             )
-        avisos = [] if plantilla else ["El muro no tiene artefacto: elige uno para ponerle acabados."]
+        if medido:
+            avisos = medido.avisos
+        else:
+            avisos = ["El muro no tiene artefacto: elige uno para ponerle acabados."]
         return {
             "trazo_id": trazo_id, "plantilla_id": muro["muro_plantilla_id"], "plantilla": plantilla["nombre"] if plantilla else None,
             "lados": lados, "avisos": avisos,
         }
 
-    async def _renglones(self, capas: list[Mapping[str, Any]], cara: str | None) -> list[dict[str, Any]]:
+    async def _renglones(self, capas: list[Mapping[str, Any]], cara: str | None, medidos: list[Renglon]) -> list[dict[str, Any]]:
+        """Lo que mide cada concepto en este lado y, de las capas del lado, los conceptos a cuya banda el muro no llega."""
+        salida = [
+            {
+                "uid": r.uid, "nombre": r.nombre, "dibujo": r.dibujo, "cara": r.cara, "concepto_id": r.concepto_id, "clave": r.clave,
+                "descripcion": r.descripcion, "unidad": r.unidad, "desde_m": r.desde_m, "hasta_m": r.hasta_m, "m2": r.m2,
+                "partida_id": r.partida.id if r.partida else None, "partida": r.partida.nombre if r.partida else None, "cuenta": r.cuenta,
+                "motivo": r.texto,
+            }
+            for r in medidos
+        ]
+        vistos = {(r.uid, str(r.concepto_id), r.desde_m) for r in medidos}
         fichas = await self._repo.conceptos_por_id([str(x["concepto_id"]) for c in capas for x in c["conceptos"]])
-        return [
+        salida += [
             {
                 "uid": c["uid"], "nombre": c["nombre"], "dibujo": c["dibujo"], "cara": cara, "concepto_id": x["concepto_id"], "clave": x["clave"],
                 "descripcion": (fichas.get(str(x["concepto_id"])) or {}).get("descripcion") or "",
                 "unidad": (fichas.get(str(x["concepto_id"])) or {}).get("unidad"),
-                "desde_m": x["desde_m"], "hasta_m": x["hasta_m"], "m2": None, "partida_id": None, "partida": None, "cuenta": False,
-                "motivo": None,
+                "desde_m": x["desde_m"], "hasta_m": x["hasta_m"], "m2": Decimal(0), "partida_id": None, "partida": None, "cuenta": False,
+                "motivo": "En este muro no hay m² en esa banda.",
             }
             for c in capas
             for x in c["conceptos"]
+            if (c["uid"], str(x["concepto_id"]), Decimal(str(x["desde_m"]))) not in vistos
         ]
+        return salida
 
     async def _exigir_gobierno(self, trazo_id: UUID, rol: Rol) -> None:
         nodos = await self._enlaces.nodos_vigentes_de_trazo(trazo_id)
@@ -223,10 +246,14 @@ class CapasDelMuro:
         cambios = dict(cambios)
         actual = muro["muro_capas"] or {}
         if cambios.get("capas") is not None:
-            cara = (
-                cambios.get("cara", (actual.get(lado) or {}).get("cara"))
-                or caras_por_ubicacion(plantilla["ubicacion"], plantilla["partes"] or []).get(lado, "interior")
-            )
+            # La cara para la que se eligen: la fijada a mano o la que da la geometría en la base del lado (no la de la ubicación del artefacto).
+            cara = cambios.get("cara", (actual.get(lado) or {}).get("cara"))
+            if cara is None:
+                medido = await self._medido(muro, trazo_id)
+                cara = (medido.lados[lado].cara_de_la_geometria if medido and lado in medido.lados else None) or caras_por_ubicacion(
+                    plantilla["ubicacion"], plantilla["partes"] or []
+                ).get(lado, "interior")
+            cambios["para"] = cara
             catalogo, claves = await _catalogo_y_claves(self._repo, list(cambios["capas"]))
             cambios["capas"] = normalizar_lista_de_capas(cambios["capas"], cara=cara, catalogo=catalogo, claves=claves)
         await self._guardar(trazo_id, ajuste_de_lado(actual, lado=lado, cambios=cambios))
@@ -244,8 +271,9 @@ class CapasDelMuro:
 class PartidasDeCapa:
     """La partida elegida a mano cuando un concepto de una capa cabe en varias: una vez por obra."""
 
-    def __init__(self, *, repo: RepositorioCapasDeMuro, parametrico: Any, tomas: Any, uow: Any) -> None:
+    def __init__(self, *, repo: RepositorioCapasDeMuro, medidor: MedidorDeCapas, parametrico: Any, tomas: Any, uow: Any) -> None:
         self._repo = repo
+        self._medidor = medidor
         self._parametrico = parametrico
         self._tomas = tomas
         self._uow = uow
@@ -256,7 +284,34 @@ class PartidasDeCapa:
 
     async def ver(self, obra_id: UUID) -> dict[str, Any]:
         await self._exigir_obra(obra_id)
-        return {"obra_id": obra_id, "elegidas": await self._repo.partidas_elegidas(obra_id), "por_elegir": []}
+        return {"obra_id": obra_id, "elegidas": await self._repo.partidas_elegidas(obra_id), "por_elegir": await self._por_elegir(obra_id)}
+
+    async def _por_elegir(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Los conceptos que caben en varias partidas, por planta (la fachada aparte), con sus m² y cuántos muros los esperan."""
+        renglones: list[Renglon] = []
+        await self._medidor.aportes_de_la_obra(obra_id, renglones=renglones)
+        plantas = await self._repo.plantas(obra_id)
+        grupos: dict[tuple[str, str | None, bool], list[Renglon]] = {}
+        for r in renglones:
+            if r.motivo is MotivoSinSumar.ELIGE_SU_PARTIDA:
+                fachada = r.cara == "fachada"
+                grupos.setdefault((str(r.concepto_id), None if fachada else r.planta_id, fachada), []).append(r)
+        salida = []
+        for (_, planta_id, fachada), lista in sorted(grupos.items(), key=lambda g: (g[1][0].clave, g[0][2], str(g[0][1]))):
+            planta = plantas.get(planta_id or "") or {}
+            opciones = {str(o.id): o for r in lista for o in r.opciones}
+            salida.append(
+                {
+                    "concepto_id": lista[0].concepto_id, "clave": lista[0].clave, "descripcion": lista[0].descripcion, "planta_id": planta_id,
+                    "planta": planta.get("descripcion"), "fachada": fachada, "m2": sum((r.m2 for r in lista), Decimal(0)),
+                    "muros": len({r.trazo_id for r in lista}),
+                    "opciones": [
+                        {"nodo_id": o.id, "nombre": o.nombre, "ruta": list(reversed(o.ruta_nombres[1:]))}
+                        for o in sorted(opciones.values(), key=lambda o: (o.ruta_nombres[::-1], str(o.id)))
+                    ],
+                }
+            )
+        return salida
 
     async def elegir(
         self, obra_id: UUID, *, concepto_id: UUID, planta_id: UUID | None, fachada: bool, nodo_id: UUID | None, autor_id: UUID

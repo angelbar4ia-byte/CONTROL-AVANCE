@@ -156,6 +156,83 @@ class RepositorioCapasDeMuroSQL:
             ids=[str(i) for i in plantillas],
         )
 
+    # ── Lo que se lee para medir ─────────────────────────────────────────────────────────────────
+
+    async def muros_con_capas(self, obra_id: UUID, trazo_id: UUID | None = None) -> list[dict[str, Any]]:
+        """Los muros de la obra cuyo artefacto trae capas (o que tienen capas puestas a mano), con lo que decide qué miden. Con ``trazo_id``, ese muro
+        aunque no traiga capas."""
+        filas = await self._filas(
+            """
+            select t.id as trazo_id, t.plano_id, p.nivel_de_obra_id as planta_id, p.escala_m_por_unidad as escala, t.version_plano,
+                   ST_AsGeoJSON(t.geometria, 9, 0) as geojson, t.grosor_m, t.alineacion, t.muro_altura_m, t.muro_partes, t.muro_capas,
+                   t.muro_plantilla_id as plantilla_id, mp.nombre as plantilla, mp.capas, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
+                   mp.partes as partes_de_plantilla, mt.espacio_izq_id, mt.espacio_der_id, mt.trazo_id is not null as en_la_red,
+                   (select e.conversion from enlace_cuantificacion e
+                     where e.trazo_id = t.id and e.vigente and e.conversion is not null and e.conversion->>'modo' in ('area', 'vol')
+                     order by e.created_at, e.id limit 1) as conversion
+              from trazo t
+              join plano p on p.id = t.plano_id
+              join muro_plantilla mp on mp.id = t.muro_plantilla_id
+              left join muro_tramo mt on mt.trazo_id = t.id
+             where p.obra_id = :o and geometrytype(t.geometria) = 'LINESTRING' and t.grosor_m is not null and t.hueco_de is null
+               and not t.propuesta and t.revestimiento_de is null
+               and (cast(:t as uuid) is null and (mp.capas is not null or t.muro_capas is not null) or t.id = cast(:t as uuid))
+             order by t.created_at, t.id
+            """,
+            o=str(obra_id),
+            t=str(trazo_id) if trazo_id else None,
+        )
+        for f in filas:
+            for k in ("geojson", "muro_partes", "muro_capas", "capas", "partes_de_plantilla", "conversion"):
+                f[k] = _json(f[k])
+        return filas
+
+    async def red_de_los_planos(self, planos: Sequence[UUID]) -> list[dict[str, Any]]:
+        """Todos los tramos de la red de esas hojas (con o sin capas: todos cortan las caras)."""
+        filas = await self._filas(
+            """
+            select t.id as trazo_id, t.plano_id, t.version_plano, t.grosor_m, t.alineacion, ST_AsGeoJSON(t.geometria, 9, 0) as geojson
+              from muro_tramo mt
+              join trazo t on t.id = mt.trazo_id and t.hueco_de is null and not t.propuesta
+             where t.plano_id = any(cast(:p as uuid[]))
+             order by t.id
+            """,
+            p=[str(i) for i in planos],
+        )
+        for f in filas:
+            f["geojson"] = _json(f["geojson"])
+        return filas
+
+    async def vanos_de_los_muros(self, trazos: Sequence[UUID]) -> list[dict[str, Any]]:
+        return await self._filas(
+            "select trazo_id, tipo, ancho_m, alto_m, antepecho_m, posicion_m, piezas from vano where trazo_id = any(cast(:t as uuid[])) order by created_at, id",
+            t=[str(i) for i in trazos],
+        )
+
+    async def revestimientos_de_los_muros(self, trazos: Sequence[UUID]) -> list[dict[str, Any]]:
+        filas = await self._filas(
+            """
+            select t.id as trazo_id, t.revestimiento_de as muro_id, t.revestimiento_cara as cara, ST_AsGeoJSON(t.geometria, 9, 0) as geojson,
+                   coalesce(t.muro_altura_m, (select (e.conversion->>'alt')::numeric from enlace_cuantificacion e
+                             where e.trazo_id = t.id and e.vigente and e.conversion->>'modo' in ('area', 'vol') and nullif(e.conversion->>'alt', '') is not null
+                             order by e.created_at, e.id limit 1)) as altura_m
+              from trazo t
+             where t.revestimiento_de = any(cast(:t as uuid[])) and not t.propuesta and geometrytype(t.geometria) = 'LINESTRING'
+             order by t.created_at, t.id
+            """,
+            t=[str(i) for i in trazos],
+        )
+        for f in filas:
+            f["geojson"] = _json(f["geojson"])
+        return filas
+
+    async def plantas(self, obra_id: UUID) -> dict[str, dict[str, Any]]:
+        filas = await self._filas(
+            "select d.id, d.nivel_id, n.clave, n.descripcion from nivel_de_obra d join nivel n on n.id = d.nivel_id where d.obra_id = :o",
+            o=str(obra_id),
+        )
+        return {str(f["id"]): f for f in filas}
+
     # ── Partidas elegidas ────────────────────────────────────────────────────────────────────────
 
     async def obra_existe(self, obra_id: UUID) -> bool:
