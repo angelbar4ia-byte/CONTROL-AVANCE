@@ -47,6 +47,11 @@ _ENCABEZADOS: tuple[tuple[str, frozenset[str]], ...] = (
 )
 _SUMA = re.compile(r"(sub\W?total|(gran )?total(es)?|sumas?|importe|monto|i\W?v\W?a|son)\b")
 _NOTA = re.compile(r"(notas?|observaciones)\b")
+_ENLACE = "al|con|de|del|el|en|la|las|lo|los|para|por|que|sin|su|sus|un|una|y"
+_QUEDA_A_MEDIAS = re.compile(rf"([,;(]|\b({_ENLACE}))$")
+_SIGUE = re.compile(rf"({_ENLACE})\s|incl(uye)?\b")
+_EN_MINUSCULA = re.compile(r"(?!([a-z]\d*|[ivx]+)[).-])[a-záéíóúüñ]")
+"""«mortero 1:4» o «f'c = 250», pero no el inciso de «a) Preliminares»."""
 
 
 class CatalogoIlegible(ErrorDeHoja):
@@ -129,6 +134,7 @@ def leer_catalogo(filas: Sequence[tuple[int, Sequence[object]]]) -> CatalogoDelC
     if columnas is None:
         raise CatalogoIlegible("No se encontraron los encabezados: hace falta un renglón que diga Descripción (o Concepto), Unidad y Cantidad.")
     leidos, fuera = _separar(filas[inicio + 1 :], columnas)
+    leidos = _unir(leidos)
     if not any(x.tipo is TipoRenglon.PARTIDA for x in leidos):
         leidos = _por_columna(leidos)
     # Las firmas y los avisos del final parecen partidas, pero ya no llevan nada debajo.
@@ -207,6 +213,38 @@ def _separar(filas: Sequence[tuple[int, Sequence[object]]], columnas: dict[str, 
     return leidos, fuera
 
 
+def _sigue_la_frase(antes: str, despues: str) -> bool:
+    """La de arriba quedó a medias o la de abajo no empieza una. El nombre de una partida no se escribe así."""
+    return bool(
+        _QUEDA_A_MEDIAS.search(normalizar(antes))
+        or _SIGUE.match(normalizar(despues))
+        or (_EN_MINUSCULA.match(despues) and not antes[0].islower())
+    )
+
+
+def _unir(leidos: Sequence[_Leido]) -> list[_Leido]:
+    """Al pasar un PDF a Excel, una descripción queda partida en varias filas y solo una trae la unidad: es un solo renglón."""
+    salida: list[_Leido] = []
+    ultima = 0
+    for x, siguiente in zip(leidos, [*leidos[1:], None], strict=True):
+        previo = salida[-1] if salida else None
+        une = False
+        if previo is not None and x.fila == ultima + 1 and not x.clave and not x.grupo:
+            if x.tipo is TipoRenglon.PARTIDA:
+                une = _sigue_la_frase(previo.texto, x.texto)
+            elif previo.tipo is TipoRenglon.PARTIDA and _QUEDA_A_MEDIAS.search(normalizar(previo.texto)):
+                # Con otro concepto sin clave debajo, lo de arriba es el principio que comparten: «Tubería de PVC de», «100 mm», «150 mm».
+                une = siguiente is None or siguiente.tipo is TipoRenglon.PARTIDA or siguiente.clave != "" or siguiente.fila != x.fila + 1
+        if previo is not None and une:
+            previo.texto = f"{previo.texto} {x.texto}"
+            if x.tipo is TipoRenglon.CONCEPTO:
+                previo.tipo, previo.unidad, previo.cantidad = x.tipo, x.unidad, x.cantidad
+        else:
+            salida.append(x)
+        ultima = x.fila
+    return salida
+
+
 def _por_columna(conceptos: list[_Leido]) -> list[_Leido]:
     """Un catálogo sin renglones de partida puede traerla en una columna, repetida en cada concepto o solo en el primero."""
     grupos = [x.grupo for x in conceptos if x.grupo]
@@ -226,8 +264,8 @@ def _por_columna(conceptos: list[_Leido]) -> list[_Leido]:
 
 
 def _cuelga_de(hija: str, madre: str) -> bool:
-    """«1.2» cuelga de «1» y «A01» de «A», pero «10» no cuelga de «1» ni «II» de «I»."""
-    hija, madre = (normalizar(x).rstrip(".-) ") for x in (hija, madre))
+    """«1.2» cuelga de «1» o de «1.0» y «A01» de «A», pero «10» no cuelga de «1» ni «II» de «I»."""
+    hija, madre = (re.sub(r"(\.0+)+$", "", normalizar(x).rstrip(".-) ")) for x in (hija, madre))
     if not madre or hija == madre or not hija.startswith(madre):
         return False
     resto = hija[len(madre) :]
@@ -260,6 +298,15 @@ def _padres(leidos: Sequence[_Leido]) -> list[int | None]:
                 while abiertas and not leidos[abiertas[-1]].clave:
                     abiertas.pop()
             del abiertas[PROFUNDIDAD_MAXIMA - 1 :]
+        elif x.clave:
+            # El concepto «1.2» después de la partida «1.1» es de «1». Si no cuelga de ninguna, los conceptos llevan su propia numeración.
+            for k in range(len(abiertas) - 1, -1, -1):
+                clave = leidos[abiertas[k]].clave
+                if not clave:
+                    break
+                if _cuelga_de(x.clave, clave):
+                    del abiertas[k + 1 :]
+                    break
         padres.append(abiertas[-1] if abiertas else None)
         if x.tipo is TipoRenglon.PARTIDA:
             abiertas.append(i)

@@ -84,12 +84,56 @@ def test_las_partidas_se_acomodan_por_su_clave() -> None:
     [
         (("1", "1.1", "1.10", "2", "10"), (0, 1, 1, 0, 0)), (("I", "II", "III"), (0, 0, 0)), (("A)", "A.1)", "B)"), (0, 1, 0)),
         (("PRE", "PRE-01", "CIM"), (0, 1, 0)), (("1.-", "1.1.-", "1.1.1.-", "2.-"), (0, 1, 2, 0)), (("CIM-01", "CIM-0101", "CIM-02"), (0, 1, 0)),
+        (("1.0", "1.1", "1.2", "2.0", "10.0"), (0, 1, 1, 0, 0)), (("1.00", "1.01", "2.00"), (0, 1, 0)),
     ],
 )
 def test_como_se_numeran_las_partidas(claves: tuple[str, ...], niveles: tuple[int, ...]) -> None:
     filas = [f for i, k in enumerate(claves) for f in ((k, f"Partida {i}", None, None), (None, "Algo", "m2", 1))]
     c = _leer(("Clave", "Descripción", "Unidad", "Cantidad"), *filas)
     assert tuple(r.nivel for r in c.renglones if r.tipo.value == "partida") == niveles
+
+
+def test_un_concepto_puede_ir_despues_de_las_subpartidas() -> None:
+    encabezados = ("Clave", "Descripción", "Unidad", "Cantidad")
+    por_clave = _leer(encabezados, ("1", "ALBAÑILERÍA", None, None), ("1.1", "Muros", None, None), ("1.1.1", "Muro", "m2", 1), ("1.2", "Limpieza", "m2", 1))
+    assert [t for _, t, _, _ in _arbol(por_clave)] == ["ALBAÑILERÍA", "  Muros", "    Muro", "  Limpieza"]
+    # Con su propia numeración no hay cómo saberlo: se quedan en la última.
+    propia = _leer(encabezados, ("1", "ALBAÑILERÍA", None, None), ("1.1", "Muros", None, None), (1, "Muro", "m2", 1), (2, "Limpieza", "m2", 1))
+    assert [t for _, t, _, _ in _arbol(propia)] == ["ALBAÑILERÍA", "  Muros", "    Muro", "    Limpieza"]
+
+
+def test_una_descripcion_partida_en_varias_filas_es_de_un_solo_concepto() -> None:
+    c = _leer(
+        ("Clave", "Descripción", "Unidad", "Cantidad"),
+        ("1", "CIMENTACIÓN", None, None),
+        ("1.1", "EXCAVACIÓN A MANO, INCLUYE AFINE DE", "m3", 12), (None, "TALUDES Y FONDO, ACARREO A 20 M Y TODO LO", None, None), (None, "NECESARIO.", None, None),
+        ("1.2", "Plantilla de concreto", "m2", 30), (None, "f'c = 100 kg/cm2", None, None), (None, "Incl. curado", None, None),
+        # La unidad puede quedar en la última.
+        ("1.3", "Zapata corrida de concreto, armada con", None, None), (None, "varilla del número 3", "m3", 4),
+    )
+    assert _arbol(c) == [
+        ("1", "CIMENTACIÓN", None, None),
+        ("1.1", "  EXCAVACIÓN A MANO, INCLUYE AFINE DE TALUDES Y FONDO, ACARREO A 20 M Y TODO LO NECESARIO.", "m3", D(12)),
+        ("1.2", "  Plantilla de concreto f'c = 100 kg/cm2 Incl. curado", "m2", D(30)),
+        ("1.3", "  Zapata corrida de concreto, armada con varilla del número 3", "m3", D(4)),
+    ]
+    assert c.fuera == ()
+
+
+def test_lo_que_no_sigue_la_frase_es_una_partida() -> None:
+    c = _leer(
+        ("Descripción", "Unidad", "Cantidad"),
+        ("a) Preliminares", None, None), ("Trazo", "m2", 1), ("b) Cimentación", None, None), ("Zapata", "m3", 1), ("iv.- Exteriores", None, None), ("Banca", "pza", 1),
+        # Con una fila en blanco en medio ya es otra cosa.
+        (None,), ("con acabados", None, None), ("Pintura", "m2", 1),
+    )
+    assert [t for _, t, _, _ in _arbol(c)] == ["a) Preliminares", "  Trazo", "b) Cimentación", "  Zapata", "iv.- Exteriores", "  Banca", "con acabados", "  Pintura"]
+    # El principio que comparten varios conceptos.
+    tubos = _leer(
+        ("Clave", "Descripción", "Unidad", "Cantidad"),
+        ("1.1", "Tubería de PVC de", None, None), (None, "100 mm", "m", 5), (None, "150 mm", "m", 3), ("1.2", "Registro", "pza", 2),
+    )
+    assert [t for _, t, _, _ in _arbol(tubos)][:3] == ["Tubería de PVC de", "  100 mm", "  150 mm"]
 
 
 def test_sin_claves_dos_partidas_seguidas_van_una_dentro_de_otra() -> None:
