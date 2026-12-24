@@ -81,14 +81,18 @@ export function PaletaDeInstalaciones({ elegido, juegoElegido, onElegir, onElegi
             {carga.existentes > 0 && ` · ${carga.existentes} ya estaban`}
           </p>
           {carga.omitidos.length > 0 && (
-            <ul>
-              {carga.omitidos.map((o) => (
-                <li key={`${o.mueble}-${o.elemento ?? ''}`}>
-                  {o.mueble}
-                  {o.elemento ? ` · ${o.elemento}` : ''}: {o.motivo}
-                </li>
-              ))}
-            </ul>
+            // La lista puede ser larga (un catálogo a medias): plegada, para no empujar la paleta.
+            <details>
+              <summary>{carga.omitidos.length === 1 ? '1 cosa no entró' : `${carga.omitidos.length} cosas no entraron`}: ver por qué</summary>
+              <ul>
+                {carga.omitidos.map((o) => (
+                  <li key={`${o.mueble}-${o.elemento ?? ''}`}>
+                    {o.mueble}
+                    {o.elemento ? ` · ${o.elemento}` : ''}: {o.motivo}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
       )}

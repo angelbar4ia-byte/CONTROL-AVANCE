@@ -4499,6 +4499,7 @@ export function EspacioDeTrazo({
               <div className="estacion__paneles">
                 {!modoSolicitud &&
                   colocacion.activo === null &&
+                  colocacion.juego === null &&
                   (herramienta === 'linea' ||
                   herramienta === 'muro' ||
                   herramienta === 'polilinea' ||
@@ -4708,7 +4709,8 @@ export function EspacioDeTrazo({
                     estado: 'propuesta' as const, trazoId: String(i),
                   })),
                 ]}
-                onMoverMarca={(trazoId, dx, dy) => void moverTrazos([trazoId], dx, dy)}
+                // Arrastrar la marca de uno de los elegidos los mueve todos juntos (encerrar el baño y arrastrarlo).
+                onMoverMarca={(trazoId, dx, dy) => void moverTrazos(idsElegidos.includes(trazoId) ? idsElegidos : [trazoId], dx, dy)}
                 onQuitarPropuesta={(clave) => setPropuestos((p) => (p ? { ...p, puntos: p.puntos.filter((_, i) => String(i) !== clave) } : p))}
                 cotas={cotas}
                 guiasDeRelleno={guiasVisibles}
