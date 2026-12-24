@@ -153,6 +153,9 @@ from obractrl.adapters.api.v1.rellenos import router as router_rellenos
 from obractrl.adapters.api.v1.reportes import router as router_reportes
 from obractrl.adapters.api.v1.reprogramaciones import router as router_reprogramaciones
 from obractrl.adapters.api.v1.revisiones import router as router_revisiones
+from obractrl.adapters.api.v1.salidas_en_otra_partida import (
+    router as router_salidas_en_otra_partida,
+)
 from obractrl.adapters.api.v1.semilla_de_confinado import (
     router as router_semilla_de_confinado,
 )
@@ -234,6 +237,7 @@ api_v1.include_router(router_zapatas_corridas)
 api_v1.include_router(router_instalaciones_hidrosanitarias)
 api_v1.include_router(router_instalaciones_de_gas)
 api_v1.include_router(router_instalaciones_autotrazadas)
+api_v1.include_router(router_salidas_en_otra_partida)
 api_v1.include_router(router_alineacion_de_hojas)
 api_v1.include_router(router_instalaciones_electricas)
 api_v1.include_router(router_bastones)

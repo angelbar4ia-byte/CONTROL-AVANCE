@@ -143,6 +143,7 @@ from obractrl.domain.catalogos.reglas import ErrorDeCatalogo
 from obractrl.domain.cierres.obra import ErrorDeCierreDeObra
 from obractrl.domain.cierres.reglas import ErrorDeCierre
 from obractrl.domain.cuantificacion.clasificacion_de_elementos import ElementoDuplicado
+from obractrl.domain.cuantificacion.dejar_de_contar import EnlaceDePrototipo
 from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
     ConfirmacionDeNivelRequerida,
 )
@@ -1643,6 +1644,11 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
     async def _confirmar_baja_de_nivel(request: Request, exc: ConfirmacionDeNivelRequerida) -> JSONResponse:
         # 409: quitar el nivel pierde algo (muros o niveles encima); la pantalla ofrece «Quitar igual» solo con esta respuesta.
         return _problema(request, status=409, tipo="confirmar-baja-de-nivel", titulo="Quitar el nivel necesita confirmación", detalle=str(exc))
+
+    @app.exception_handler(EnlaceDePrototipo)
+    async def _enlace_de_prototipo(request: Request, exc: EnlaceDePrototipo) -> JSONResponse:
+        # 409: el dato es válido, pero choca con lo que el trazo ya alimenta en el prototipo (D1).
+        return _problema(request, status=409, tipo="enlace-de-prototipo", titulo="El trazo cuenta en el prototipo", detalle=str(exc))
 
     @app.exception_handler(ErrorDeCuantificacion)
     async def _cuantificacion(
