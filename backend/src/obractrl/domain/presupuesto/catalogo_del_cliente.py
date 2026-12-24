@@ -1,4 +1,4 @@
-"""El catálogo de conceptos que manda un cliente, leído de su Excel (0231).
+"""El catálogo de conceptos que manda un cliente, leído de su Excel (0232).
 
 Cada cliente lo escribe a su manera: títulos arriba, partidas sin cantidad, subtotales en medio, firmas al final. Se busca el renglón
 de encabezados y, de ahí hacia abajo, se separa lo que es partida, lo que es concepto y lo que no entra. Lo que no entra se dice con su

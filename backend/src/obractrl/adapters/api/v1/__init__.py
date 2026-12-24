@@ -16,6 +16,7 @@ from obractrl.adapters.api.v1.alineacion_de_hojas import (
 )
 from obractrl.adapters.api.v1.arbol import router as router_arbol
 from obractrl.adapters.api.v1.arbol_de_obra import router as router_arbol_de_obra
+from obractrl.adapters.api.v1.artefactos import router as router_artefactos
 from obractrl.adapters.api.v1.autorizacion_de_elementos import (
     router as router_autorizacion_de_elementos,
 )
@@ -238,6 +239,7 @@ api_v1.include_router(router_alineacion_de_hojas)
 api_v1.include_router(router_instalaciones_electricas)
 api_v1.include_router(router_bastones)
 api_v1.include_router(router_plantillas_de_muro)
+api_v1.include_router(router_artefactos)
 api_v1.include_router(router_capas_de_muro)
 api_v1.include_router(router_catalogo_guia)
 api_v1.include_router(router_catalogos_de_artefacto)

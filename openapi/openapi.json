@@ -26540,6 +26540,1021 @@
         }
       }
     },
+    "/api/v1/artefactos": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Los artefactos generales vigentes",
+        "operationId": "listar_artefactos_api_v1_artefactos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Artefacto"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Artefactos Api V1 Artefactos Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Crear un artefacto general",
+        "operationId": "crear_artefacto_api_v1_artefactos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtefactoPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactoGuardado"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/artefactos/costos": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Cuánto cuesta cada artefacto y dónde cae",
+        "operationId": "costos_de_los_artefactos_api_v1_artefactos_costos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CostoDeArtefacto"
+                  },
+                  "title": "Response Costos De Los Artefactos Api V1 Artefactos Costos Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artefactos/{artefacto_id}": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Un artefacto general",
+        "operationId": "ver_artefacto_api_v1_artefactos__artefacto_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Artefacto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Cambiar un artefacto (si estaba validado, nace una versión nueva)",
+        "operationId": "cambiar_artefacto_api_v1_artefactos__artefacto_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtefactoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactoGuardado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Borrar un artefacto que no esté puesto en ningún plano",
+        "operationId": "borrar_artefacto_api_v1_artefactos__artefacto_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/artefactos/{artefacto_id}/versiones": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Las versiones de un artefacto",
+        "operationId": "versiones_del_artefacto_api_v1_artefactos__artefacto_id__versiones_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Artefacto"
+                  },
+                  "title": "Response Versiones Del Artefacto Api V1 Artefactos  Artefacto Id  Versiones Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artefactos/{artefacto_id}/revision": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Qué revisar antes de validar",
+        "operationId": "revisar_artefacto_api_v1_artefactos__artefacto_id__revision_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionDeArtefacto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artefactos/{artefacto_id}/validacion": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Validar un artefacto",
+        "operationId": "validar_artefacto_api_v1_artefactos__artefacto_id__validacion_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidacionDeArtefactoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionDeArtefacto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/artefactos/{artefacto_id}/alcance": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Qué conceptos cuenta en una hoja y en qué partida",
+        "operationId": "alcance_del_artefacto_general_api_v1_artefactos__artefacto_id__alcance_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "artefacto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Artefacto Id"
+            }
+          },
+          {
+            "name": "plano_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlcanceDeArtefactoGeneral"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/ramas-para-artefacto": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Las ramas del presupuesto que pueden ser un artefacto",
+        "operationId": "ramas_para_artefacto_api_v1_obras__obra_id__ramas_para_artefacto_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RamaParaArtefacto"
+                  },
+                  "title": "Response Ramas Para Artefacto Api V1 Obras  Obra Id  Ramas Para Artefacto Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/artefactos-desde-rama": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Armar un artefacto desde una rama del presupuesto",
+        "operationId": "artefacto_desde_rama_api_v1_obras__obra_id__artefactos_desde_rama_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesdeRamaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactoGuardado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/planos/{plano_id}/artefactos": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Los artefactos puestos en un plano",
+        "operationId": "artefactos_del_plano_api_v1_planos__plano_id__artefactos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtefactoColocado"
+                  },
+                  "title": "Response Artefactos Del Plano Api V1 Planos  Plano Id  Artefactos Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Colocar uno o varios: entran todos o ninguno",
+        "operationId": "colocar_artefactos_api_v1_planos__plano_id__artefactos_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "plano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Plano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColocarArtefactosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtefactoColocado"
+                  },
+                  "title": "Response Colocar Artefactos Api V1 Planos  Plano Id  Artefactos Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/trazos/{trazo_id}/artefacto": {
+      "put": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Poner o cambiar el artefacto de un trazo",
+        "operationId": "poner_artefacto_en_trazo_api_v1_trazos__trazo_id__artefacto_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtefactoEnTrazoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactoColocado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          },
+          "409": {
+            "description": "El trazo ya es otra cosa o ya cuenta en una partida."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Quitar el artefacto de un trazo",
+        "operationId": "quitar_artefacto_del_trazo_api_v1_trazos__trazo_id__artefacto_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "trazo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Trazo Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/vanos/{vano_id}/artefacto": {
+      "put": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Poner o cambiar el artefacto de una puerta o ventana",
+        "operationId": "poner_artefacto_en_vano_api_v1_vanos__vano_id__artefacto_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vano Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtefactoEnVanoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactoColocado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Quitar el artefacto de una puerta o ventana",
+        "operationId": "quitar_artefacto_del_vano_api_v1_vanos__vano_id__artefacto_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vano_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vano Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artefactos-colocados/{colocado_id}": {
+      "put": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Tipo, espacio y elementos de uno",
+        "operationId": "cambiar_artefacto_colocado_api_v1_artefactos_colocados__colocado_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "colocado_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Colocado Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambioDeColocadoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactoColocado"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/artefactos/{raiz_id}/actualizar": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Pasar lo puesto a la versión autorizada",
+        "operationId": "actualizar_artefactos_colocados_api_v1_obras__obra_id__artefactos__raiz_id__actualizar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "raiz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Raiz Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActualizacionDeColocados"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
     "/api/v1/capas-de-acabado": {
       "get": {
         "tags": [
@@ -40819,6 +41834,24 @@
         "title": "ActividadRespuesta",
         "description": "Una actividad de la obra (§11.2 `GET /obras/{id}/actividades`)."
       },
+      "ActualizacionDeColocados": {
+        "properties": {
+          "actualizados": {
+            "type": "integer",
+            "title": "Actualizados"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "actualizados",
+          "version"
+        ],
+        "title": "ActualizacionDeColocados"
+      },
       "ActualizacionDeLaHoja": {
         "properties": {
           "plano_id": {
@@ -41548,6 +42581,34 @@
           "pregunta"
         ],
         "title": "AlambreDelBaston"
+      },
+      "AlcanceDeArtefactoGeneral": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoEnLaHoja"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "plano_id",
+          "conceptos"
+        ],
+        "title": "AlcanceDeArtefactoGeneral"
       },
       "AlcanceDelArtefacto": {
         "properties": {
@@ -43217,6 +44278,373 @@
         ],
         "title": "ArranqueRespuesta"
       },
+      "Artefacto": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "vigente": {
+            "type": "boolean",
+            "title": "Vigente"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "punto",
+              "linea",
+              "area",
+              "vano"
+            ],
+            "title": "Forma"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta"
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id"
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia"
+          },
+          "rama": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rama"
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "tipos": {
+            "items": {
+              "$ref": "#/components/schemas/TipoDeArtefacto"
+            },
+            "type": "array",
+            "title": "Tipos"
+          },
+          "validacion": {
+            "type": "string",
+            "enum": [
+              "por_validar",
+              "validada"
+            ],
+            "title": "Validacion"
+          },
+          "propuso_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuso Nombre"
+          },
+          "validada_por_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validada Por Nombre"
+          },
+          "validada_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validada En"
+          },
+          "colocados": {
+            "type": "integer",
+            "title": "Colocados",
+            "description": "Cuántos puestos en planos usan esta versión."
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoDeArtefacto"
+            },
+            "type": "array",
+            "title": "Elementos"
+          },
+          "autorizacion": {
+            "$ref": "#/components/schemas/AutorizacionDeArtefacto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "raiz_id",
+          "version",
+          "vigente",
+          "nombre",
+          "forma",
+          "clave",
+          "clave_propuesta",
+          "unidad_id",
+          "unidad",
+          "familia_id",
+          "familia",
+          "rama",
+          "simbolo",
+          "tipos",
+          "validacion",
+          "propuso_nombre",
+          "validada_por_nombre",
+          "validada_en",
+          "colocados",
+          "elementos",
+          "autorizacion"
+        ],
+        "title": "Artefacto"
+      },
+      "ArtefactoColocado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "trazo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trazo Id"
+          },
+          "vano_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vano Id"
+          },
+          "en_trazo": {
+            "type": "string",
+            "format": "uuid",
+            "title": "En Trazo",
+            "description": "El trazo donde está (el suyo o el del muro de su puerta o ventana)."
+          },
+          "plano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Plano Id"
+          },
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "punto",
+              "linea",
+              "area",
+              "vano"
+            ],
+            "title": "Forma"
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "opciones": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OpcionDeElemento"
+            },
+            "type": "object",
+            "title": "Opciones"
+          },
+          "version_para_actualizar": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Para Actualizar"
+          },
+          "ya_contados": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Ya Contados",
+            "description": "Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "trazo_id",
+          "vano_id",
+          "en_trazo",
+          "plano_id",
+          "artefacto_id",
+          "raiz_id",
+          "version",
+          "nombre",
+          "forma",
+          "simbolo",
+          "tipo",
+          "espacio_id",
+          "opciones",
+          "version_para_actualizar"
+        ],
+        "title": "ArtefactoColocado"
+      },
       "ArtefactoDeLaFila": {
         "properties": {
           "raiz_id": {
@@ -43379,6 +44807,465 @@
           "avisos"
         ],
         "title": "ArtefactoDelRastro"
+      },
+      "ArtefactoEnTrazoPeticion": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "opciones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/OpcionDeElemento"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opciones"
+          },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
+          },
+          "reemplazar": {
+            "type": "boolean",
+            "title": "Reemplazar",
+            "description": "Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro).",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id"
+        ],
+        "title": "ArtefactoEnTrazoPeticion"
+      },
+      "ArtefactoEnVanoPeticion": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "opciones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/OpcionDeElemento"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opciones"
+          },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id"
+        ],
+        "title": "ArtefactoEnVanoPeticion"
+      },
+      "ArtefactoGuardado": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "vigente": {
+            "type": "boolean",
+            "title": "Vigente"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "punto",
+              "linea",
+              "area",
+              "vano"
+            ],
+            "title": "Forma"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta"
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id"
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia"
+          },
+          "rama": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rama"
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "tipos": {
+            "items": {
+              "$ref": "#/components/schemas/TipoDeArtefacto"
+            },
+            "type": "array",
+            "title": "Tipos"
+          },
+          "validacion": {
+            "type": "string",
+            "enum": [
+              "por_validar",
+              "validada"
+            ],
+            "title": "Validacion"
+          },
+          "propuso_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuso Nombre"
+          },
+          "validada_por_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validada Por Nombre"
+          },
+          "validada_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validada En"
+          },
+          "colocados": {
+            "type": "integer",
+            "title": "Colocados",
+            "description": "Cuántos puestos en planos usan esta versión."
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoDeArtefacto"
+            },
+            "type": "array",
+            "title": "Elementos"
+          },
+          "autorizacion": {
+            "$ref": "#/components/schemas/AutorizacionDeArtefacto"
+          },
+          "version_nueva": {
+            "type": "boolean",
+            "title": "Version Nueva",
+            "description": "Se editó uno validado: nació una versión por validar.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "raiz_id",
+          "version",
+          "vigente",
+          "nombre",
+          "forma",
+          "clave",
+          "clave_propuesta",
+          "unidad_id",
+          "unidad",
+          "familia_id",
+          "familia",
+          "rama",
+          "simbolo",
+          "tipos",
+          "validacion",
+          "propuso_nombre",
+          "validada_por_nombre",
+          "validada_en",
+          "colocados",
+          "elementos",
+          "autorizacion"
+        ],
+        "title": "ArtefactoGuardado"
+      },
+      "ArtefactoPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "forma": {
+            "type": "string",
+            "enum": [
+              "punto",
+              "linea",
+              "area",
+              "vano"
+            ],
+            "title": "Forma"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "clave_propuesta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave Propuesta"
+          },
+          "unidad_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad Id"
+          },
+          "familia_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia Id"
+          },
+          "rama": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rama",
+            "description": "El capítulo del presupuesto donde caen sus conceptos."
+          },
+          "simbolo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simbolo"
+          },
+          "tipos": {
+            "items": {
+              "$ref": "#/components/schemas/TipoDeArtefacto"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Tipos"
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoDeArtefactoPeticion"
+            },
+            "type": "array",
+            "maxItems": 60,
+            "title": "Elementos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "forma"
+        ],
+        "title": "ArtefactoPeticion"
       },
       "AsignacionCreada": {
         "properties": {
@@ -43694,6 +45581,69 @@
         "type": "object",
         "title": "AsignarFrentePeticion",
         "description": "El trato de un frente en una obra.\n\nLos tres campos se escriben aunque vengan nulos: vaciar el contratista\n—\"ya no sé quién lo lleva\"— es un cambio tan válido como ponerlo."
+      },
+      "AutorizacionDeArtefacto": {
+        "properties": {
+          "autorizado": {
+            "type": "boolean",
+            "title": "Autorizado"
+          },
+          "se_traza_con_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Id"
+          },
+          "se_traza_con_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Version"
+          },
+          "en_revision": {
+            "type": "boolean",
+            "title": "En Revision"
+          },
+          "falta": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Falta"
+          },
+          "aviso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso"
+          }
+        },
+        "type": "object",
+        "required": [
+          "autorizado",
+          "se_traza_con_id",
+          "se_traza_con_version",
+          "en_revision",
+          "falta",
+          "aviso"
+        ],
+        "title": "AutorizacionDeArtefacto"
       },
       "AutorizacionDeLaPropuesta": {
         "properties": {
@@ -48285,6 +50235,51 @@
           "recalculos"
         ],
         "title": "CambioDeCastillosRespuesta"
+      },
+      "CambioDeColocadoPeticion": {
+        "properties": {
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "opciones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/OpcionDeElemento"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opciones",
+            "description": "Se reemplazan completas."
+          }
+        },
+        "type": "object",
+        "title": "CambioDeColocadoPeticion"
       },
       "CambioDeCotizacionRespuesta": {
         "properties": {
@@ -52971,6 +54966,46 @@
         ],
         "title": "ColocacionDelMuroRespuesta"
       },
+      "ColocarArtefactosPeticion": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "version_plano": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version Plano"
+          },
+          "fuente": {
+            "$ref": "#/components/schemas/FuenteTrazo",
+            "default": "pdf"
+          },
+          "instancias": {
+            "items": {
+              "$ref": "#/components/schemas/InstanciaPeticion"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Instancias"
+          },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Deshacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "version_plano",
+          "instancias"
+        ],
+        "title": "ColocarArtefactosPeticion"
+      },
       "ComparacionDeCotizacionesRespuesta": {
         "properties": {
           "antes": {
@@ -56662,6 +58697,153 @@
         ],
         "title": "ConceptoElegido"
       },
+      "ConceptoEnLaHoja": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cuenta": {
+            "type": "boolean",
+            "title": "Cuenta"
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida"
+          },
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "unidad",
+          "cuenta",
+          "partida",
+          "texto"
+        ],
+        "title": "ConceptoEnLaHoja"
+      },
+      "ConceptoEquivalente": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "etiqueta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etiqueta"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "etiqueta",
+          "clave",
+          "descripcion",
+          "unidad",
+          "activo"
+        ],
+        "title": "ConceptoEquivalente"
+      },
+      "ConceptoEquivalentePeticion": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "etiqueta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etiqueta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id"
+        ],
+        "title": "ConceptoEquivalentePeticion"
+      },
       "ConceptoGlobalRespuesta": {
         "properties": {
           "concepto_id": {
@@ -59843,6 +62025,68 @@
           "excede_maximo"
         ],
         "title": "CorteDelBaston"
+      },
+      "CostoDeArtefacto": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "por": {
+            "type": "string",
+            "title": "Por"
+          },
+          "costo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo",
+            "description": "Por unidad, con lo que sí tiene precio."
+          },
+          "completo": {
+            "type": "boolean",
+            "title": "Completo"
+          },
+          "sin_precio": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sin Precio"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          },
+          "elementos": {
+            "items": {
+              "$ref": "#/components/schemas/ElementoCosteado"
+            },
+            "type": "array",
+            "title": "Elementos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "por",
+          "costo",
+          "completo",
+          "sin_precio",
+          "avisos",
+          "elementos"
+        ],
+        "title": "CostoDeArtefacto"
       },
       "CostoDeInsumoRespuesta": {
         "properties": {
@@ -64589,6 +66833,32 @@
         ],
         "title": "DescripcionDelConceptoPeticion"
       },
+      "DesdeRamaPeticion": {
+        "properties": {
+          "rama_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Rama Id"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 74
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rama_id"
+        ],
+        "title": "DesdeRamaPeticion"
+      },
       "DesfaseDePartesPeticion": {
         "properties": {
           "aviso_dias": {
@@ -68042,6 +70312,426 @@
           "conceptos"
         ],
         "title": "ElementoColocadoRespuesta"
+      },
+      "ElementoCosteado": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "va": {
+            "type": "boolean",
+            "title": "Va",
+            "description": "Falso: no viene puesto o es de otro tipo; no entra al costo."
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad",
+            "description": "Por unidad del artefacto."
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio"
+          },
+          "origen_precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen Precio"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida"
+          },
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto",
+            "description": "Por qué no cuenta en el presupuesto de la obra."
+          },
+          "partida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida Id"
+          },
+          "presupuestado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presupuestado",
+            "description": "El importe que el presupuesto de la obra trae en esa partida."
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "unidad",
+          "va",
+          "cantidad",
+          "precio",
+          "origen_precio",
+          "importe",
+          "partida",
+          "texto"
+        ],
+        "title": "ElementoCosteado"
+      },
+      "ElementoDeArtefacto": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "electrica",
+                  "hidraulica",
+                  "sanitaria",
+                  "gas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "regla": {
+            "type": "string",
+            "enum": [
+              "por_pieza",
+              "por_metro",
+              "por_m2",
+              "por_metro_de_perimetro",
+              "por_metro_de_ancho",
+              "uno_cada"
+            ],
+            "title": "Regla"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "cada_m": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada M"
+          },
+          "con_extremos": {
+            "type": "boolean",
+            "title": "Con Extremos"
+          },
+          "lados": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lados"
+          },
+          "lugar": {
+            "type": "string",
+            "enum": [
+              "su_nivel",
+              "donde_arranca"
+            ],
+            "title": "Lugar"
+          },
+          "va": {
+            "type": "boolean",
+            "title": "Va"
+          },
+          "tipos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipos"
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoEquivalente"
+            },
+            "type": "array",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "servicio",
+          "regla",
+          "cantidad",
+          "cada_m",
+          "con_extremos",
+          "lados",
+          "lugar",
+          "va",
+          "tipos",
+          "conceptos"
+        ],
+        "title": "ElementoDeArtefacto"
+      },
+      "ElementoDeArtefactoPeticion": {
+        "properties": {
+          "uid": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uid",
+            "description": "Se conserva entre versiones; vacío en un elemento nuevo."
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre",
+            "description": "Sin él, el del primer concepto."
+          },
+          "servicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "electrica",
+                  "hidraulica",
+                  "sanitaria",
+                  "gas"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Servicio"
+          },
+          "regla": {
+            "type": "string",
+            "enum": [
+              "por_pieza",
+              "por_metro",
+              "por_m2",
+              "por_metro_de_perimetro",
+              "por_metro_de_ancho",
+              "uno_cada"
+            ],
+            "title": "Regla"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Cantidad",
+            "description": "En la unidad del concepto."
+          },
+          "cada_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada M"
+          },
+          "con_extremos": {
+            "type": "boolean",
+            "title": "Con Extremos",
+            "default": false
+          },
+          "lados": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "enum": [
+                  3,
+                  4
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lados"
+          },
+          "lugar": {
+            "type": "string",
+            "enum": [
+              "su_nivel",
+              "donde_arranca"
+            ],
+            "title": "Lugar",
+            "default": "su_nivel"
+          },
+          "va": {
+            "type": "boolean",
+            "title": "Va",
+            "description": "¿Viene puesto?",
+            "default": true
+          },
+          "tipos": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipos",
+            "description": "En qué tipos va; vacío: en todos."
+          },
+          "conceptos": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoEquivalentePeticion"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Conceptos",
+            "description": "Los equivalentes, en orden."
+          }
+        },
+        "type": "object",
+        "required": [
+          "regla",
+          "cantidad",
+          "conceptos"
+        ],
+        "title": "ElementoDeArtefactoPeticion"
       },
       "ElementoDeBiblioteca": {
         "properties": {
@@ -78940,6 +81630,58 @@
         "title": "InstanciaEnsambleRespuesta",
         "description": "Un nodo del árbol de un prototipo que este ensamble generó (skill §6).\n\nEs lo que se le pasa a `POST /ensambles/{id}/generar` como\n`prototipo_nodo_id` para regenerarlo."
       },
+      "InstanciaPeticion": {
+        "properties": {
+          "geometria_wkt": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Geometria Wkt"
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "opciones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/OpcionDeElemento"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "geometria_wkt"
+        ],
+        "title": "InstanciaPeticion"
+      },
       "InstanciarProgramaPeticion": {
         "properties": {
           "fecha_corte": {
@@ -88874,6 +91616,35 @@
         ],
         "title": "OpcionDeCatalogo"
       },
+      "OpcionDeElemento": {
+        "properties": {
+          "va": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Va"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          }
+        },
+        "type": "object",
+        "title": "OpcionDeElemento"
+      },
       "OpcionDePartidaDeCapa": {
         "properties": {
           "nodo_id": {
@@ -96724,6 +99495,51 @@
         "type": "object",
         "title": "PuntoDivisoriaPeticion"
       },
+      "RamaParaArtefacto": {
+        "properties": {
+          "rama_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Rama Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "ruta": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ruta"
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rama_id",
+          "nombre",
+          "ruta",
+          "conceptos",
+          "importe"
+        ],
+        "title": "RamaParaArtefacto"
+      },
       "RampaDeLaEscalera": {
         "properties": {
           "numero": {
@@ -102676,6 +105492,45 @@
         ],
         "title": "RevestimientoRespuesta"
       },
+      "RevisionDeArtefacto": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "validacion": {
+            "type": "string",
+            "enum": [
+              "por_validar",
+              "validada"
+            ],
+            "title": "Validacion"
+          },
+          "bloqueos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bloqueos"
+          },
+          "avisos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Avisos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "validacion",
+          "bloqueos",
+          "avisos"
+        ],
+        "title": "RevisionDeArtefacto"
+      },
       "RevisionDeCatalogoRespuesta": {
         "properties": {
           "hojas": {
@@ -105189,6 +108044,28 @@
           "etapa"
         ],
         "title": "TipoDeAmpliacion"
+      },
+      "TipoDeArtefacto": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "TipoDeArtefacto"
       },
       "TipoDeCambio": {
         "type": "string",
@@ -109393,6 +112270,17 @@
         ],
         "title": "UsuarioRespuesta",
         "description": "Una persona del equipo, como la ve la pantalla de Equipo (§5.1)."
+      },
+      "ValidacionDeArtefactoPeticion": {
+        "properties": {
+          "aceptar_avisos": {
+            "type": "boolean",
+            "title": "Aceptar Avisos",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ValidacionDeArtefactoPeticion"
       },
       "ValidarCierreDeFrentePeticion": {
         "properties": {

@@ -20,6 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from starlette.exceptions import HTTPException as ExcepcionHTTP
 
 from obractrl import __version__
@@ -42,6 +43,7 @@ from obractrl.adapters.export.pdf import MotorDePdfNoDisponible
 from obractrl.adapters.repos.calendario_sql import CalendarioNoConfigurado
 from obractrl.adapters.repos.cargas_sql import ReversaEnConflicto, TablaNoRevertible
 from obractrl.adapters.repos.procesos_sql import ProcesoNoEncontrado
+from obractrl.application.casos_uso.artefactos_generales import TrazoYaCuenta
 from obractrl.application.casos_uso.calcular_cpu import ConceptoNoEncontrado
 from obractrl.application.casos_uso.capturar_avance import (
     ActividadBloqueada,
@@ -1684,6 +1686,21 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             tipo="enlace-no-encontrado",
             titulo="Enlace de cuantificación no encontrado",
             detalle=str(exc),
+        )
+
+    @app.exception_handler(TrazoYaCuenta)
+    async def _trazo_ya_cuenta(request: Request, exc: TrazoYaCuenta) -> JSONResponse:
+        # 409: ponerle un artefacto (o medirlo de otra forma) lo contaría dos veces.
+        return _problema(request, status=409, tipo="trazo-ya-cuenta", titulo="Ese trazo ya cuenta por otro lado", detalle=str(exc))
+
+    @app.exception_handler(IntegrityError)
+    async def _trazo_con_artefacto(request: Request, exc: IntegrityError) -> JSONResponse:
+        # La base no deja que un trazo con artefacto se vuelva además otra cosa (0231). Lo demás sigue como error interno.
+        if "artefacto_en_el_trazo" not in str(exc.orig):
+            raise exc
+        return _problema(
+            request, status=409, tipo="trazo-ya-cuenta", titulo="Ese trazo ya cuenta por otro lado",
+            detalle="Ese trazo lleva un artefacto: quítaselo antes de medirlo de otra forma.",
         )
 
     @app.exception_handler(MedicionNoEncontrada)

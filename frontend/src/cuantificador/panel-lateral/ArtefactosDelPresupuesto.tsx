@@ -5,15 +5,20 @@
  * La clave la captura quien crea el artefacto: uno sin clave se dice «Sin clave», no se inventa.
  */
 
+import { useState } from 'react';
+
 import {
   useAlcanceDelArtefactoApiV1MuroPlantillasPlantillaIdAlcanceGet,
   useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet,
   useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet,
   useListarPlantillasApiV1MuroPlantillasGet,
 } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
-import type { ConceptoDelAlcance, CostoDePlantillaDeMuro, PlantillaDeMuro } from '@/api/generado/modelo';
+import { useCostosDeLosArtefactosApiV1ArtefactosCostosGet, useListarArtefactosApiV1ArtefactosGet } from '@/api/generado/artefactos/artefactos';
+import type { Artefacto, ConceptoDelAlcance, CostoDePlantillaDeMuro, PlantillaDeMuro } from '@/api/generado/modelo';
 import { useSesion } from '@/app/sesion';
 import { fmtMXN, fmtNum } from '@/lib/formato';
+
+import { RenglonGeneral } from '../artefactos/GeneralesDelPresupuesto';
 
 import { faltantesDelCosto } from '../elementos/ComposicionDelArtefacto';
 import { avisoDeAutorizacion, sePuedeTrazar, versionParaTrazar } from '../autorizacionDelArtefacto';
@@ -26,6 +31,10 @@ interface Props {
   readonly onAbrir?: (plantillaId: string) => void;
   /** La hoja de plano donde se traza: de ella sale el nivel que identifica el artefacto. */
   readonly planoId: string;
+  /** El artefacto general con el que se está trazando, y al elegir otro. */
+  readonly generalElegido?: string | null;
+  readonly obraId?: string;
+  readonly onElegirGeneral?: (artefacto: Artefacto) => void;
 }
 
 /** El costo por m² de un artefacto, en la segunda línea de su renglón (el panel es angosto: no lleva columna). */
@@ -114,7 +123,9 @@ function AlcanceDelArtefacto({ plantillaId, planoId }: { readonly plantillaId: s
   );
 }
 
-export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }: Props) {
+/** Una sola lista con los dos tipos de artefacto (muro y general), por nombre, con su costo por unidad y una búsqueda. */
+export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId, generalElegido = null, onElegirGeneral, obraId = '' }: Props) {
+  const [busca, setBusca] = useState('');
   const consulta = useListarPlantillasApiV1MuroPlantillasGet();
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
   const { sesion } = useSesion();
@@ -123,6 +134,11 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }
   const costos = useCostosDeLasPlantillasApiV1MuroPlantillasCostosGet(planoId === '' ? undefined : { plano_id: planoId }, {
     query: { enabled: vePrecios, refetchOnMount: 'always' },
   });
+  const generales = useListarArtefactosApiV1ArtefactosGet({ query: { enabled: onElegirGeneral !== undefined } });
+  const costosGenerales = useCostosDeLosArtefactosApiV1ArtefactosCostosGet(
+    { obra_id: obraId || null },
+    { query: { enabled: vePrecios && onElegirGeneral !== undefined, refetchOnMount: 'always' } },
+  );
   if (consulta.isLoading) return <p className="text-mute text-sm">Cargando los artefactos…</p>;
   if (consulta.isError)
     return (
@@ -131,10 +147,24 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }
       </p>
     );
   const plantillas = consulta.data ?? [];
-  if (plantillas.length === 0) return <p className="text-mute text-sm">Aún no hay artefactos.</p>;
+  const otros = onElegirGeneral ? (generales.data ?? []) : [];
+  if (plantillas.length === 0 && otros.length === 0) return <p className="text-mute text-sm">Aún no hay artefactos.</p>;
+  const buscado = busca.trim().toLocaleLowerCase('es');
+  const coincide = (...textos: (string | null | undefined)[]) => buscado === '' || textos.some((t) => t?.toLocaleLowerCase('es').includes(buscado));
+  const filas = [
+    ...plantillas.filter((p) => coincide(p.nombre, p.clave, p.familia)).map((p) => ({ nombre: p.nombre, muro: p, general: null })),
+    ...otros.filter((a) => coincide(a.nombre, a.clave, a.familia)).map((a) => ({ nombre: a.nombre, muro: null, general: a })),
+  ].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const elegidaVigente = elegida !== null && plantillas.some((p) => versionParaTrazar(p).id === elegida || p.id === elegida);
   return (
     <>
+      <input className="input artefacto-campo" type="search" aria-label="Buscar en los artefactos" placeholder="Buscar artefacto…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      {generales.isError && (
+        <p className="text-sm" role="alert">
+          No se pudieron cargar los demás artefactos.
+        </p>
+      )}
+      {filas.length === 0 && <p className="text-mute text-sm">Ningún artefacto coincide.</p>}
       <table className="tabla-artefactos" aria-label="Artefactos" data-testid="listado-de-artefactos">
         <thead>
           <tr>
@@ -145,7 +175,13 @@ export function ArtefactosDelPresupuesto({ elegida, onElegir, onAbrir, planoId }
           </tr>
         </thead>
         <tbody>
-          {plantillas.map((p) => {
+          {filas.map(({ muro: p, general }) => {
+            if (general) {
+              const costo = vePrecios ? costosGenerales.data?.find((c) => c.artefacto_id === general.id) : undefined;
+              return (
+                <RenglonGeneral key={general.id} artefacto={general} costo={costo} elegido={generalElegido === general.id} onElegir={onElegirGeneral!} onAbrir={onAbrir} />
+              );
+            }
             const trazable = sePuedeTrazar(p);
             const con = versionParaTrazar(p);
             const aviso = avisoDeAutorizacion(p);

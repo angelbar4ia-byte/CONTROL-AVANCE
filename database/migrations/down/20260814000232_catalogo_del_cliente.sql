@@ -1,4 +1,4 @@
--- Baja de 0231: se pierde cómo escribió el cliente cada renglón; los que ya se ligaron quedan con el texto de nuestro catálogo.
+-- Baja de 0232: se pierde cómo escribió el cliente cada renglón; los que ya se ligaron quedan con el texto de nuestro catálogo.
 drop trigger if exists tr_hoja_renglon_cambia_de_concepto on hoja_renglon;
 drop function if exists app.solicitudes_al_cambiar_de_concepto();
 drop index if exists ix_hoja_renglon_ligado;

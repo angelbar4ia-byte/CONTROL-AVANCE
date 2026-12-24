@@ -1,4 +1,4 @@
-"""Empezar un presupuesto con el catálogo de conceptos que mandó el cliente (0231).
+"""Empezar un presupuesto con el catálogo de conceptos que mandó el cliente (0232).
 
 Son dos pasos: revisar, que no guarda nada, y crear con lo que una persona eligió para cada concepto. Lo que no se ligó entra como fuera
 de catálogo y sin precio, para pedirlo. Los precios del archivo no se leen: los nuestros salen del catálogo.

@@ -260,7 +260,8 @@ class RepositorioParametricoSQL:
                       select t.id, t.plano_id, p.obra_id, p.nivel_de_obra_id, t.muro_nivel_id, t.muro_etapa_id, t.actividad_guia_id, t.nivel_piso_techo_id,
                              case when t.grosor_m is null then ST_MakeValid(app.geometria_efectiva(t.id, t.geometria)) end as geom
                         from hojas p join trazo t on t.plano_id = p.id
-                       where t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null)
+                       where t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null
+                              or exists (select 1 from artefacto_colocado ac where ac.trazo_id = t.id))
                          and (cast(:c as uuid) is null or t.id = cast(:c as uuid) or t.id in (select v.trazo_id from vano v where v.id = cast(:c as uuid))
                               or t.id in (select d.losa_trazo_id from domo d where d.id = cast(:c as uuid)))
                     ), cubiertos as materialized (

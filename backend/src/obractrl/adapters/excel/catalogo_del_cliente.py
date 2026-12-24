@@ -1,4 +1,4 @@
-"""El Excel donde un cliente manda su catálogo de conceptos (0231).
+"""El Excel donde un cliente manda su catálogo de conceptos (0232).
 
 No es una plantilla nuestra: puede traer varias hojas, títulos y formato hasta la última columna. Se toman las celdas tal cual; qué es
 cada una lo decide `domain.presupuesto.catalogo_del_cliente`.

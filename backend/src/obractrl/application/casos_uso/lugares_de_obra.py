@@ -157,6 +157,11 @@ class LugaresDeLaObra:
         """La regla para lo que se calcula en una zona: ``(concepto, clave, espacio)``."""
         return lambda concepto_id, clave, espacio_id: self.resolver(concepto_id, clave, self.de_zona(zona_id, espacio_id=espacio_id, rama=rama))
 
+    def de_hoja(self, planta_id: Any) -> Lugar:
+        """Lo que todavía no se traza en una hoja: su planta y, si solo tiene un nivel de piso a techo, ese."""
+        nivel, _ = nivel_del_elemento(cubiertos=[], de_su_planta=self._de_planta.get(str(planta_id), []))
+        return self._lugar(planta_id=planta_id, nivel=nivel)
+
     def de_domo(self, losa_trazo_id: Any, *, espacio_id: Any = None) -> Lugar:
         t = self._trazos.get(str(losa_trazo_id)) or {}
         return self.de_trazo(losa_trazo_id, espacio_id=espacio_id) if t else self._lugar(espacio_id=espacio_id)
@@ -181,9 +186,12 @@ class LugaresDeLaObra:
             return [replace(lugar, nivel_de_planta=nivel_cim, nombres_de_planta=("CIM", "CIMENTACION", "CIMENTACIÓN"), altura_m=None)]
         return [replace(lugar, nivel_de_planta=None, nombres_de_planta=(), altura_m=None)]
 
-    def resolver(self, concepto_id: UUID, clave: str, lugar: Lugar, *, es_acero: bool = False) -> tuple[Destino, SinPartida | None]:
-        """Con ``es_acero`` (el concepto que de un elemento solo toma acero, estribos y alambre), y en las tuberías de las salidas, se busca donde se para."""
-        if es_acero or clave in CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE:
+    def resolver(
+        self, concepto_id: UUID, clave: str, lugar: Lugar, *, es_acero: bool = False, arranca: bool | None = None
+    ) -> tuple[Destino, SinPartida | None]:
+        """Con ``es_acero`` (el concepto que de un elemento solo toma acero, estribos y alambre), y en las tuberías de las salidas, se busca donde se para.
+        ``arranca`` lo dice quien ya lo sabe (el elemento de un artefacto) y manda sobre lo anterior."""
+        if (es_acero or clave in CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE) if arranca is None else arranca:
             destino = destino_en_varias_losas(self.obra, concepto_id, self._donde_se_para(lugar))
         else:
             destino = destino_del_concepto(self.obra, concepto_id, lugar)

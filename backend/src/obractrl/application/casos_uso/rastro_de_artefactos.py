@@ -507,13 +507,13 @@ _MOTIVOS = {
 _ORIGEN = {
     FuenteDeAporte.ELEMENTO: "elemento", FuenteDeAporte.ZONA: "zona", FuenteDeAporte.ESPACIO: "espacio", FuenteDeAporte.VANO: "vano",
     FuenteDeAporte.CANCEL_DE_BANO: "cancel_de_bano", FuenteDeAporte.DOMO: "domo", FuenteDeAporte.ACABADO: "acabado",
-    FuenteDeAporte.TRAZO_SIMPLE: "trazo", FuenteDeAporte.MEDICION: "medicion", FuenteDeAporte.CAPA: "capa",
+    FuenteDeAporte.TRAZO_SIMPLE: "trazo", FuenteDeAporte.MEDICION: "medicion", FuenteDeAporte.CAPA: "capa", FuenteDeAporte.ARTEFACTO: "artefacto",
 }
 
 _NOMBRE_DE_FUENTE = {
     FuenteDeAporte.ELEMENTO: "Elemento", FuenteDeAporte.ZONA: "Zona", FuenteDeAporte.ESPACIO: "Espacio", FuenteDeAporte.VANO: "Vano",
     FuenteDeAporte.CANCEL_DE_BANO: "Cancel de baño", FuenteDeAporte.DOMO: "Domo", FuenteDeAporte.ACABADO: "Acabado",
-    FuenteDeAporte.TRAZO_SIMPLE: "Trazo", FuenteDeAporte.MEDICION: "Medición", FuenteDeAporte.CAPA: "Capa de acabado",
+    FuenteDeAporte.TRAZO_SIMPLE: "Trazo", FuenteDeAporte.MEDICION: "Medición", FuenteDeAporte.CAPA: "Capa de acabado", FuenteDeAporte.ARTEFACTO: "Artefacto",
 }
 
 

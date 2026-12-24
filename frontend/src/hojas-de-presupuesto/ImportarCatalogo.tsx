@@ -1,5 +1,5 @@
 /**
- * Empezar un presupuesto con el catálogo de conceptos que mandó el cliente (0231).
+ * Empezar un presupuesto con el catálogo de conceptos que mandó el cliente (0232).
  *
  * Se sube su Excel y se revisa a qué concepto nuestro corresponde cada uno: lo idéntico se liga solo y lo parecido lo decide una
  * persona. Nada se guarda hasta crear el presupuesto.

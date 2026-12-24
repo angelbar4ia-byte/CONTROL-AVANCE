@@ -42,6 +42,9 @@ from obractrl.adapters.repos.alineacion_de_hojas_sql import (
 from obractrl.adapters.repos.ampliacion_de_obra_sql import RepositorioAmpliacionesSQL
 from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
 from obractrl.adapters.repos.arbol_sql import RepositorioArbolSQL
+from obractrl.adapters.repos.artefactos_generales_sql import (
+    RepositorioArtefactosGeneralesSQL,
+)
 from obractrl.adapters.repos.asignaciones_sql import RepositorioAsignacionesSQL
 from obractrl.adapters.repos.calendario_sql import RepositorioCalendarioSQL
 from obractrl.adapters.repos.cambio_de_unidad_sql import RepositorioCambioDeUnidadSQL
@@ -228,6 +231,10 @@ from obractrl.application.casos_uso.aplicar_zona_al_muro import AplicarZonaAlMur
 from obractrl.application.casos_uso.apu_desde_elemento import ActualizarApuDesdeElemento
 from obractrl.application.casos_uso.arbol import ArmarArbol
 from obractrl.application.casos_uso.arbol_de_obra import ArbolDeObra
+from obractrl.application.casos_uso.artefactos_generales import (
+    ColocarArtefactos,
+    GestionarArtefactos,
+)
 from obractrl.application.casos_uso.autorizacion_de_elementos import (
     AutorizarElementos,
 )
@@ -1198,6 +1205,7 @@ def obtener_agregar_hueco(sesion: SesionRLS, ctx: ContextoActual) -> AgregarHuec
         desviaciones=RepositorioDesviacionesSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1221,6 +1229,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
     return SincronizarTomas(
         elementos=elementos if elementos is not None else RepositorioElementosParametricosSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
+        artefactos=RepositorioArtefactosGeneralesSQL(sesion),
         enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
         actividades=RepositorioActividadesSQL(sesion),
         prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
@@ -1344,6 +1353,7 @@ def obtener_quitar_hueco(sesion: SesionRLS, ctx: ContextoActual) -> QuitarHueco:
         desviaciones=RepositorioDesviacionesSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1356,6 +1366,7 @@ def obtener_calibrar_escala(sesion: SesionRLS, ctx: ContextoActual) -> CalibrarE
         desviaciones=RepositorioDesviacionesSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
     )
 
 
@@ -1399,6 +1410,26 @@ def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantill
         red=_red_de_muros(sesion, None),
         capas=RepositorioCapasDeMuroSQL(sesion),
     )
+
+
+def obtener_gestionar_artefactos(sesion: SesionRLS) -> GestionarArtefactos:
+    return GestionarArtefactos(
+        artefactos=RepositorioArtefactosGeneralesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), catalogos=obtener_catalogos_de_artefacto(sesion),
+        parametrico=RepositorioParametricoSQL(sesion), precios=RepositorioPlantillasDeMuroSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
+    )
+
+
+def obtener_colocar_artefactos(sesion: SesionRLS) -> ColocarArtefactos:
+    return ColocarArtefactos(
+        artefactos=RepositorioArtefactosGeneralesSQL(sesion), trazos=RepositorioTrazosSQL(sesion), enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        actividades=RepositorioActividadesSQL(sesion), prototipo_nodos=RepositorioPrototipoNodoSQL(sesion),
+        desviaciones=RepositorioDesviacionesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
+        matrices=RepositorioMatricesSQL(sesion),
+    )
+
+
+GestionarArtefactosDep = Annotated[GestionarArtefactos, Depends(obtener_gestionar_artefactos)]
+ColocarArtefactosDep = Annotated[ColocarArtefactos, Depends(obtener_colocar_artefactos)]
 
 
 def obtener_gestionar_capas_de_acabado(sesion: SesionRLS) -> GestionarCapasDeAcabado:

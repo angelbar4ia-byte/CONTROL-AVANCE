@@ -1,4 +1,4 @@
-"""A qué concepto del catálogo corresponde cada renglón de un cliente (0231).
+"""A qué concepto del catálogo corresponde cada renglón de un cliente (0232).
 
 Se liga solo lo que no deja duda: lo que ya se ligó antes con ese mismo texto, la misma clave con el mismo texto y la descripción
 idéntica. Lo que nada más se parece se sugiere y lo decide una persona: una losa de 10 cm y una de 12 se parecen mucho y no valen lo mismo.

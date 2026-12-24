@@ -11,7 +11,7 @@ import { areaLocal, factorDePendiente, longitudLocal, partesDe, type GeometriaGe
 
 export interface EtiquetaDeMedida {
   /** `punto`: una pieza contada con la herramienta Punto, con su número. Los vértices de un trazo no se cuentan. */
-  readonly tipo: 'punto' | 'area' | 'hueco' | 'longitud';
+  readonly tipo: 'punto' | 'area' | 'hueco' | 'longitud' | 'artefacto';
   readonly punto: Punto;
   readonly texto: string;
   /** Qué se mide: «EST-10101 LOSA ENTREPISO 3.00 · MOE-10001 MO LOSA MACIZA · RECAMARA 1». Se escribe sobre la medida. */

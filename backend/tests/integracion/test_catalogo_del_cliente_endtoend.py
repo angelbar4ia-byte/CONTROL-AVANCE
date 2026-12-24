@@ -1,4 +1,4 @@
-"""El catálogo que manda un cliente en Excel, de la revisión a la cotización con sus palabras, contra Postgres real (0231)."""
+"""El catálogo que manda un cliente en Excel, de la revisión a la cotización con sus palabras, contra Postgres real (0232)."""
 
 from __future__ import annotations
 

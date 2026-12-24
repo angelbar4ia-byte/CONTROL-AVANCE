@@ -27,7 +27,7 @@ class RepositorioCatalogosDeArtefactoSQL:
             await self._sesion.execute(
                 text(
                     "select u.id, u.clave, u.nombre, u.created_at, "
-                    "(select count(*) from muro_plantilla p where p.unidad_id = u.id and p.vigente) as artefactos "
+                    "(select count(*) from muro_plantilla p where p.unidad_id = u.id and p.vigente) + (select count(*) from artefacto a where a.unidad_id = u.id and a.vigente) as artefactos "
                     "from artefacto_unidad u order by lower(u.clave)"
                 )
             )
@@ -39,7 +39,7 @@ class RepositorioCatalogosDeArtefactoSQL:
             await self._sesion.execute(
                 text(
                     "select f.id, f.nombre, f.created_at, "
-                    "(select count(*) from muro_plantilla p where p.familia_id = f.id and p.vigente) as artefactos "
+                    "(select count(*) from muro_plantilla p where p.familia_id = f.id and p.vigente) + (select count(*) from artefacto a where a.familia_id = f.id and a.vigente) as artefactos "
                     "from artefacto_familia f order by lower(f.nombre)"
                 )
             )
@@ -51,7 +51,7 @@ class RepositorioCatalogosDeArtefactoSQL:
             await self._sesion.execute(
                 text(
                     "select u.id, u.clave, u.nombre, u.created_at, "
-                    "(select count(*) from muro_plantilla p where p.unidad_id = u.id and p.vigente) as artefactos "
+                    "(select count(*) from muro_plantilla p where p.unidad_id = u.id and p.vigente) + (select count(*) from artefacto a where a.unidad_id = u.id and a.vigente) as artefactos "
                     "from artefacto_unidad u where u.id = :i"
                 ),
                 {"i": str(unidad_id)},
@@ -64,7 +64,7 @@ class RepositorioCatalogosDeArtefactoSQL:
             await self._sesion.execute(
                 text(
                     "select f.id, f.nombre, f.created_at, "
-                    "(select count(*) from muro_plantilla p where p.familia_id = f.id and p.vigente) as artefactos "
+                    "(select count(*) from muro_plantilla p where p.familia_id = f.id and p.vigente) + (select count(*) from artefacto a where a.familia_id = f.id and a.vigente) as artefactos "
                     "from artefacto_familia f where f.id = :i"
                 ),
                 {"i": str(familia_id)},
