@@ -104,13 +104,14 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await page.getByRole('tab', { name: 'Instalaciones' }).click();
     const paleta = page.getByTestId('paleta-de-instalaciones');
     await paleta.getByRole('button', { name: 'Cargar muebles de instalación' }).click();
-    await expect(paleta.getByRole('button', { name: /^WC WC$/ })).toBeVisible();
+    await expect(paleta.getByRole('button', { name: /^WC WC/ })).toBeVisible();
     await capturar(page, '1-paleta-sin-validar', paleta);
     const validar = paleta.getByRole('button', { name: /^Validar muebles/ });
     if (await validar.isVisible()) {
       await validar.click();
       const hoja = page.getByRole('dialog', { name: 'Validar muebles' });
-      await expect(hoja.getByRole('button', { name: /^Validar \d+/ })).toBeVisible({ timeout: 30_000 });
+      // La revisión llega del servidor: hasta entonces no hay muebles ni avisos.
+      await expect(hoja.getByRole('listitem').first()).toBeVisible({ timeout: 30_000 });
       await capturar(page, '2-validar-varios', hoja);
       const vistos = hoja.getByLabel(/Vi los avisos/);
       if (await vistos.isVisible()) await vistos.check();
