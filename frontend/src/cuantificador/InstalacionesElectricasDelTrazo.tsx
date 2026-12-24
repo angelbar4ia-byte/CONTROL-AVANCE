@@ -14,6 +14,7 @@ import {
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 
 import { avisoDelAutotrazo, refrescarAutotrazo } from './salidas/autotrazo';
+import { avisoDeLoQueDejo } from './salidas/unaSolaVez';
 import { refrescarInstalacionesElectricas } from './InstalacionesElectricasDeLaZona';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -57,7 +58,7 @@ export function SalidaElectricaDelPunto(p: Props) {
       });
       refrescarInstalacionesElectricas();
       refrescarAutotrazo();
-      p.onCambio(`Salida de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDelAutotrazo(nueva.autotrazo)}`);
+      p.onCambio(`Salida de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDeLoQueDejo(nueva.dejo_de_contar, 'El punto')}${avisoDelAutotrazo(nueva.autotrazo)}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar el punto como salida eléctrica.'));
     }
@@ -147,7 +148,7 @@ export function RecorridoElectricoDeLaLinea(p: Props) {
       return;
     }
     try {
-      await agregar.mutateAsync({
+      const nueva = await agregar.mutateAsync({
         zonaId: zona.id,
         data: {
           elemento_clave: elemento,
@@ -158,7 +159,7 @@ export function RecorridoElectricoDeLaLinea(p: Props) {
         },
       });
       refrescarInstalacionesElectricas();
-      p.onCambio(`Recorrido de ${elemento === 'REC-DUC' ? 'ducto' : 'cableado'} agregado a «${zona.nombre}» con la longitud de esta línea.`);
+      p.onCambio(`Recorrido de ${elemento === 'REC-DUC' ? 'ducto' : 'cableado'} agregado a «${zona.nombre}» con la longitud de esta línea.${avisoDeLoQueDejo(nueva.dejo_de_contar, 'La línea')}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar la línea como recorrido eléctrico.'));
     }

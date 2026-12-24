@@ -306,6 +306,7 @@ import {
 import { PantallaDeElementos } from './elementos/PantallaDeElementos';
 import { PantallaParametrica } from './elementos/PantallaParametrica';
 import { resumenDePantalla, type TrazoParaResumen } from './resumen';
+import { confirmarSiYaEsSalida } from './salidas/unaSolaVez';
 import { ReemplazarEnlace } from './ReemplazarEnlace';
 import { Visor, type NotaVisible, type Seleccion, type TrazoVisible } from './Visor';
 import {
@@ -3493,9 +3494,16 @@ export function EspacioDeTrazo({
               trazo={seleccionado}
               mediciones={listaDeMediciones}
               ocupado={meterEnMedicion.isPending}
-              onCambiar={(medicionId) =>
+              onCambiar={async (medicionId) => {
+                // Entrar a una medición que alimenta conceptos es enlazarlo: si ya es salida, se pregunta antes.
+                if (
+                  medicionId &&
+                  asignacionesEfectivas(listaDeMediciones, medicionId) > 0 &&
+                  !(await confirmarSiYaEsSalida(planoElegido, (s) => s.trazo_id === seleccionado.id))
+                )
+                  return;
                 meterEnMedicion.mutate(
-                  { trazoId: seleccionado.id, data: { medicion_id: medicionId } },
+                  { trazoId: seleccionado.id as string, data: { medicion_id: medicionId } },
                   {
                     onSuccess: () => {
                       setAviso(medicionId ? 'Trazo metido en la medición.' : 'Trazo fuera de su medición: ya no suma por ella.');
@@ -3503,8 +3511,8 @@ export function EspacioDeTrazo({
                     },
                     onError: (err) => setAviso(err.message),
                   },
-                )
-              }
+                );
+              }}
             />
             <MarcasDeUnidadDelTrazo trazoId={seleccionado.id as string} />
             <ElementoDelTrazo
@@ -5260,6 +5268,7 @@ export function EspacioDeTrazo({
 
       {enlaceAReemplazar && seleccionado && (
         <ReemplazarEnlace
+          planoId={planoElegido}
           enlace={enlaceAReemplazar}
           candidatos={features.filter((f) => f.id !== seleccionado.id)}
           nombreDelNodo={nombreDeNodo(enlaceAReemplazar.tipo_nodo, enlaceAReemplazar.nodo_id)}

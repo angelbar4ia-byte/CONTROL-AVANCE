@@ -25,6 +25,7 @@ import { OpcionesDeMatriz } from './MatricesDeActividad';
 import { UNIDAD_DEL_PESO } from './PanelDeElementos';
 import { tipoDeMedicion } from './tipos';
 import {
+  idsDeRama,
   arbolDeMediciones,
   coloresDeMediciones,
   MEDIDAS_ASIGNABLES,
@@ -32,6 +33,7 @@ import {
   type NodoDeMedicion,
   type TipoDeMedicionSombra,
 } from './mediciones';
+import { confirmarSiYaEsSalida } from './salidas/unaSolaVez';
 
 interface Props {
   readonly planoId: string;
@@ -373,6 +375,8 @@ export function PanelDeMediciones({
         )}
         {asignando === m.id && (
           <FormularioDeAsignacion
+            planoId={planoId}
+            rama={idsDeRama(mediciones, m.id)}
             medicion={m}
             actividades={actividades}
             conceptoEnFoco={conceptoEnFoco}
@@ -491,6 +495,8 @@ export function PanelDeMediciones({
 }
 
 function FormularioDeAsignacion({
+  planoId,
+  rama,
   medicion,
   actividades,
   conceptoEnFoco,
@@ -498,6 +504,9 @@ function FormularioDeAsignacion({
   onListo,
   onError,
 }: {
+  readonly planoId: string;
+  /** La medición y sus submediciones: los trazos que la asignación va a enlazar. */
+  readonly rama: ReadonlySet<string>;
   readonly medicion: MedicionRespuesta;
   readonly actividades: readonly ActividadRespuesta[];
   readonly conceptoEnFoco?: string;
@@ -521,6 +530,7 @@ function FormularioDeAsignacion({
   async function alEnviar(e: FormEvent) {
     e.preventDefault();
     if (actividadId === '') return;
+    if (!(await confirmarSiYaEsSalida(planoId, (s) => !!s.medicion_id && rama.has(s.medicion_id)))) return;
     try {
       const r = await asignar.mutateAsync({
         medicionId: medicion.id,
