@@ -19,7 +19,11 @@ from obractrl.domain.cuantificacion.capas_de_muro import (
 )
 from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 from obractrl.domain.cuantificacion.recintos import Segmento, caras_a_pano
-from obractrl.domain.cuantificacion.zonas_de_losa import LosaEnPlano, ZonaDeLosa, resolver_muro
+from obractrl.domain.cuantificacion.zonas_de_losa import (
+    LosaEnPlano,
+    ZonaDeLosa,
+    resolver_muro,
+)
 
 
 def _d(v: object) -> Decimal:
@@ -43,7 +47,7 @@ def test_el_lado_a_es_el_mismo_en_los_tramos_de_losa_y_en_las_caras_a_paño(dire
     assert a1 == pytest.approx(3.9) and b1 == pytest.approx(4.1)
 
     # Una losa solo del lado izquierdo del sentido de dibujo es la del lado A.
-    losa = LosaEnPlano(id="l", zona_id="z", poligonos=((tuple([punto(0, 0.05), punto(4, 0.05), punto(4, 2), punto(0, 2)]),),))
+    losa = LosaEnPlano(id="l", zona_id="z", poligonos=(((punto(0, 0.05), punto(4, 0.05), punto(4, 2), punto(0, 2)),),))
     tramos = resolver_muro(
         [punto(0, 0), punto(4, 0)], zonas=[ZonaDeLosa(id="z", nombre="z", altura_libre_m=_d(3), espesor_m=None)], losas=[losa],
         altura_base_m=_d(3), grosor_m=0.2,

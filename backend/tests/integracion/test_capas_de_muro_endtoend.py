@@ -10,7 +10,10 @@ import pytest
 
 from tests.integracion.casa_de_capas import API, Casa, ok, partida
 from tests.integracion.conftest import Escenario
-from tests.integracion.test_primer_artefacto_muro_endtoend import control, presupuesto  # noqa: F401
+from tests.integracion.test_primer_artefacto_muro_endtoend import (  # noqa: F401
+    control,
+    presupuesto,
+)
 from tests.integracion.test_rastro_de_artefactos_endtoend import _sql
 
 TRES = ["Repello", "Fina", "Pintura Titan"]

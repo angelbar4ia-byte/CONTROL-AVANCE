@@ -11,7 +11,10 @@ import pytest
 from tests.integracion.casa_de_capas import API, MUROS, Casa, ok, partida
 from tests.integracion.conftest import Escenario, autorizar_artefacto
 from tests.integracion.test_capas_de_muro_endtoend import BASE, PA, PB, TRES, _casa
-from tests.integracion.test_primer_artefacto_muro_endtoend import control, presupuesto  # noqa: F401
+from tests.integracion.test_primer_artefacto_muro_endtoend import (  # noqa: F401
+    control,
+    presupuesto,
+)
 from tests.integracion.test_rastro_de_artefactos_endtoend import _rastro, _sincronizar
 
 
@@ -65,11 +68,11 @@ async def test_la_lista_a_mano_de_un_lado_que_cambia_de_cara_deja_de_aplicar_y_a
     assert await casa.cantidades() != antes
 
 
-async def test_partir_un_muro_u_ordenarlos_distinto_no_cambia_nada(
+async def test_partir_un_muro_ordenarlos_distinto_o_dibujarlos_al_reves_no_cambia_nada(
     control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
 ) -> None:
     casa = await _casa(control, escenario, presupuesto)
-    await casa.levantar(orden=tuple(reversed(range(len(MUROS)))))
+    await casa.levantar(orden=tuple(reversed(range(len(MUROS)))), al_reves=True)
     assert await casa.cantidades() == pytest.approx(BASE, abs=0.011)
     await ok(await control.post(f"{API}/red-de-muros/tramos/{casa.muros[('pb', 0)]}/partir", json={"distancia_m": "4"}))
     await ok(await control.post(f"{API}/red-de-muros/tramos/{casa.muros[('pa', 4)]}/partir", json={"distancia_m": "3.3"}))

@@ -9,8 +9,15 @@ from typing import Any
 import httpx
 
 from tests.integracion.conftest import Escenario
-from tests.integracion.test_primer_artefacto_muro_endtoend import SEMILLA, _plantilla_confinada
-from tests.integracion.test_rastro_de_artefactos_endtoend import _rastro, _sincronizar, _sql
+from tests.integracion.test_primer_artefacto_muro_endtoend import (
+    SEMILLA,
+    _plantilla_confinada,
+)
+from tests.integracion.test_rastro_de_artefactos_endtoend import (
+    _rastro,
+    _sincronizar,
+    _sql,
+)
 
 API = "/api/v1"
 CONCEPTOS_DE_ACABADO = (
@@ -143,10 +150,12 @@ class Casa:
             cuerpo["nivel_piso_techo_id"] = self.nivel[nivel]
         return str((await ok(await self.c.post(f"{API}/planos/{self.hoja[k]}/red-de-muros/tramos", json=cuerpo), 201))["trazo_id"])
 
-    async def levantar(self, *, orden: tuple[int, ...] | None = None) -> None:
+    async def levantar(self, *, orden: tuple[int, ...] | None = None, al_reves: bool = False) -> None:
         for k, bajo, alto in (("pb", 1, 2), ("pa", 3, 4)):
             for i in orden or range(len(MUROS)):
                 a, b, cual = MUROS[i]
+                if al_reves:
+                    a, b = b, a
                 self.muros[(k, i)] = await self.muro(k, a, b, nivel=bajo if cual == "bajo" else alto)
 
     async def cantidades(self) -> dict[tuple[str, str], float]:
