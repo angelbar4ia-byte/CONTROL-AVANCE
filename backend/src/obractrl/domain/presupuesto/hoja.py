@@ -15,6 +15,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from uuid import UUID
 
+from obractrl.domain.presupuesto.correspondencia import Unidades
+
 __all__ = [
     "PROFUNDIDAD_MAXIMA",
     "ErrorDeHoja",
@@ -178,9 +180,9 @@ def validar_destino(renglones: Sequence[Renglon], destino: UUID | None, *, mueve
         raise ErrorDeHoja(f"Las partidas llegan a {PROFUNDIDAD_MAXIMA} niveles.")
 
 
-def validar_unidad(del_renglon: str | None, del_concepto: str | None) -> None:
+def validar_unidad(del_renglon: str | None, del_concepto: str | None, unidades: Unidades) -> None:
     """La cantidad ya está medida en la unidad del renglón: un concepto en otra unidad daría otro importe."""
-    if (del_renglon or "").strip().casefold() != (del_concepto or "").strip().casefold():
+    if unidades.llave(del_renglon) != unidades.llave(del_concepto):
         raise ErrorDeHoja(
             f"El renglón está en {del_renglon or 'ninguna unidad'} y el concepto en {del_concepto or 'ninguna unidad'}. "
             "Elige un concepto con la misma unidad."

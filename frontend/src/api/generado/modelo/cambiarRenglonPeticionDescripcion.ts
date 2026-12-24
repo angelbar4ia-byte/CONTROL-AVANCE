@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * La de un concepto del catálogo no se cambia, salvo que haya llegado en la lista de un cliente: entonces es la que él lee.
+ */
 export type CambiarRenglonPeticionDescripcion = string | null;

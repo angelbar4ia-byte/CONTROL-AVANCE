@@ -37,8 +37,12 @@ class RepositorioHojas(Protocol):
         """Precio y versión del catálogo a los renglones que tienen uno distinto. Devuelve cuántos cambiaron."""
         ...
 
-    async def concepto(self, concepto_id: UUID) -> dict[str, Any] | None:
-        """Clave, descripción, unidad y precio vigente."""
+    async def conceptos(self, ids: list[UUID]) -> dict[UUID, dict[str, Any]]:
+        """Clave, descripción, unidad y precio vigente de los que están activos."""
+        ...
+
+    async def ligados(self) -> list[dict[str, Any]]:
+        """Lo que han escrito los clientes y el concepto con que se ligó, primero lo más reciente (0231)."""
         ...
 
     async def version_activa(self, version_id: UUID, concepto_id: UUID) -> bool: ...

@@ -47,7 +47,7 @@ _CABEN = 25
 class _LectorDePrecios(Protocol):
     async def solicitudes(self, estado: str | None) -> list[dict[str, Any]]: ...
 
-    async def concepto(self, concepto_id: UUID) -> dict[str, Any] | None: ...
+    async def conceptos(self, ids: list[UUID]) -> dict[UUID, dict[str, Any]]: ...
 
     async def tomar_por_avisar(self) -> list[dict[str, Any]]: ...
 
@@ -93,7 +93,7 @@ class NotificarPrecios:
         )
 
     async def devuelto(self, evento: PrecioDevuelto) -> bool:
-        concepto = await self._precios.concepto(evento.concepto_id)
+        concepto = (await self._precios.conceptos([evento.concepto_id])).get(evento.concepto_id)
         if evento.propuesta_por is None or concepto is None:
             return False
         return await self._avisar(

@@ -28,7 +28,7 @@ _COLUMNAS_HOJA = {
 }
 _COLUMNAS_RENGLON = {
     "parent_id", "orden", "concepto_id", "clave", "descripcion", "unidad", "cantidad",
-    "version_id", "version_fija", "precio_unitario", "precio_destajo",
+    "version_id", "version_fija", "precio_unitario", "precio_destajo", "clave_cliente", "descripcion_cliente", "unidad_cliente",
 }
 _COLUMNAS_SOLICITUD = {"concepto_id", "estado", "respuesta", "resuelta_por", "resuelta_en"}
 
@@ -82,7 +82,8 @@ class RepositorioHojasSQL:
 
     _HOJA = f"""
         select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivada_en, h.updated_at, h.created_at, u.nombre as creada_por,
-               {", ".join(f"h.{c}" for c in _SOBRECOSTO)}, h.minimo_autorizado_pct, h.minimo_autorizado_en, m.nombre as minimo_autorizado_por
+               {", ".join(f"h.{c}" for c in _SOBRECOSTO)}, h.minimo_autorizado_pct, h.minimo_autorizado_en, m.nombre as minimo_autorizado_por,
+               (select g.nombre from organizacion g where g.id = h.org_id) as organizacion
           from hoja_presupuesto h left join usuario u on u.id = h.creada_por left join usuario m on m.id = h.minimo_autorizado_por
     """
 
@@ -105,6 +106,7 @@ class RepositorioHojasSQL:
         return await self._filas(
             f"""
             select r.id, r.hoja_id, r.parent_id, r.tipo, r.orden, r.concepto_id, r.clave, r.descripcion, r.unidad, r.cantidad,
+                   r.clave_cliente, r.descripcion_cliente, r.unidad_cliente,
                    r.version_id, r.version_fija, propia.version, r.precio_unitario, r.precio_destajo,
                    hoy.id as catalogo_version_id, hoy.version as catalogo_version, hoy.pu as catalogo_precio,
                    case when s.estado = 'pendiente' then s.id end as solicitud_id,
@@ -153,9 +155,10 @@ class RepositorioHojasSQL:
             text(
                 """
                 insert into hoja_renglon (id, org_id, hoja_id, parent_id, tipo, orden, concepto_id, clave, descripcion, unidad, cantidad,
-                                          version_id, version_fija, precio_unitario, precio_destajo)
+                                          version_id, version_fija, precio_unitario, precio_destajo, clave_cliente, descripcion_cliente,
+                                          unidad_cliente)
                 values (:id, app.current_org_id(), :hoja_id, :parent_id, :tipo, :orden, :concepto_id, :clave, :descripcion, :unidad, :cantidad,
-                        :version_id, :version_fija, :precio_unitario, :precio_destajo)
+                        :version_id, :version_fija, :precio_unitario, :precio_destajo, :clave_cliente, :descripcion_cliente, :unidad_cliente)
                 """
             ),
             [
@@ -163,7 +166,10 @@ class RepositorioHojasSQL:
                     "hoja_id": str(hoja_id),
                     **{
                         c: _valor(f.get(c))
-                        for c in ("parent_id", "concepto_id", "clave", "unidad", "cantidad", "version_id", "precio_unitario", "precio_destajo")
+                        for c in (
+                            "parent_id", "concepto_id", "clave", "unidad", "cantidad", "version_id", "precio_unitario", "precio_destajo",
+                            "clave_cliente", "descripcion_cliente", "unidad_cliente",
+                        )
                     },
                     "id": str(f.get("id") or uuid4()),
                     "tipo": str(f["tipo"]),
@@ -201,16 +207,28 @@ class RepositorioHojasSQL:
 
     # --- Catálogo ---------------------------------------------------------------------------------------------
 
-    async def concepto(self, concepto_id: UUID) -> dict[str, Any] | None:
-        return await self._una(
+    async def conceptos(self, ids: list[UUID]) -> dict[UUID, dict[str, Any]]:
+        filas = await self._filas(
             """
             select c.id, c.clave, c.descripcion, u.clave as unidad, k.precio_unitario as precio
               from concepto c
               left join unidad u on u.id = c.unidad_id
               left join cpu k on k.concepto_id = c.id and k.vigente and k.variante is null
-             where c.id = :id and c.estatus = 'activo'
+             where c.id = any(cast(:ids as uuid[])) and c.estatus = 'activo'
             """,
-            id=concepto_id,
+            ids=[str(x) for x in ids],
+        )
+        return {f["id"]: f for f in filas}
+
+    async def ligados(self) -> list[dict[str, Any]]:
+        return await self._filas(
+            """
+            select descripcion_cliente as descripcion, unidad_cliente as unidad, concepto_id
+              from hoja_renglon
+             where descripcion_cliente is not null and concepto_id is not null
+             group by 1, 2, 3
+             order by max(updated_at) desc
+            """
         )
 
     async def version_activa(self, version_id: UUID, concepto_id: UUID) -> bool:

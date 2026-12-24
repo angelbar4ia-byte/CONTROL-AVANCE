@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-__all__ = ["medidas_que_caben", "son_la_misma_unidad", "tipo_de_unidad", "unidad_normalizada"]
+__all__ = ["medidas_que_caben", "son_la_misma_unidad", "tipo_de_unidad", "unidad_comparable", "unidad_normalizada"]
 
 _AREA = {"m2", "mt2", "mts2", "metro2", "metros2", "metrocuadrado", "metroscuadrados"}
 _LINEAL = {
@@ -59,14 +59,19 @@ def unidad_normalizada(unidad: str | None) -> str:
     return _normalizar(unidad or "")
 
 
-_EQUIVALENTES = (frozenset({"m", "ml"}), frozenset({"pza", "sal", "salida", "salidas"}))
+_EQUIVALENTES = {"ml": "m", "sal": "pza", "salida": "pza", "salidas": "pza"}
 """Lo que en obra es lo mismo al sumar y al escribir: el metro y el metro lineal (D-661), y la pieza y la salida de una instalación."""
+
+
+def unidad_comparable(unidad: str | None) -> str:
+    """La misma para dos unidades que `son_la_misma_unidad`: sirve de llave."""
+    normalizada = unidad_normalizada(unidad)
+    return _EQUIVALENTES.get(normalizada, normalizada)
 
 
 def son_la_misma_unidad(a: str | None, b: str | None) -> bool:
     """Iguales una vez normalizadas («m²» = «m2», «M2.» = «m2») o del mismo par de equivalentes. Nada más se junta: pieza y metro, m² y m, y «act», siguen aparte."""
-    na, nb = unidad_normalizada(a), unidad_normalizada(b)
-    return na == nb or any(na in grupo and nb in grupo for grupo in _EQUIVALENTES)
+    return unidad_comparable(a) == unidad_comparable(b)
 
 
 def tipo_de_unidad(unidad: str | None) -> str | None:

@@ -6,6 +6,7 @@ capturan. Lo que falta se pide y lo resuelven Costos y Control de obra.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -13,17 +14,46 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field, StringConstraints
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
+from pydantic import BaseModel, Field, Json, StringConstraints
 
+from obractrl.adapters.api.archivos import (
+    RESPUESTAS_DE_ARCHIVO,
+    Formato,
+    entregar_archivo,
+    leer_con_tope,
+)
 from obractrl.adapters.api.casos_uso import AVISA_PRECIOS, bus_de_precios
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
+from obractrl.adapters.excel.catalogo_del_cliente import (
+    LibroDelCliente,
+    leer_libro_del_cliente,
+)
+from obractrl.adapters.export.analisis_de_precios import (
+    analisis_a_pdf,
+    analisis_a_xlsx,
+)
 from obractrl.adapters.repos.conceptos_sql import RepositorioConceptosSQL
 from obractrl.adapters.repos.configuracion_sql import RepositorioConfiguracionSQL
 from obractrl.adapters.repos.hojas_de_presupuesto_sql import RepositorioHojasSQL
 from obractrl.adapters.repos.presupuestos_sql import RepositorioPresupuestosSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
+from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
 from obractrl.adapters.repos.version_concepto_sql import RepositorioVersionesConceptoSQL
+from obractrl.application.casos_uso.analisis_de_precios import AnalizarPrecios
+from obractrl.application.casos_uso.catalogo_del_cliente import (
+    ImportarCatalogoDelCliente,
+)
 from obractrl.application.casos_uso.hojas_de_presupuesto import (
     ConsultarHojas,
     EditarHoja,
@@ -34,6 +64,7 @@ from obractrl.application.casos_uso.hojas_de_presupuesto import (
     SobrecostoMinimo,
     SolicitarPrecio,
 )
+from obractrl.domain.presupuesto.correspondencia import Razon
 from obractrl.domain.presupuesto.cotizacion_de_hoja import EstadoDeCotizacion
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja, TipoRenglon
 from obractrl.domain.presupuesto.sobrecosto import (
@@ -57,6 +88,9 @@ _RESPUESTAS: dict[int | str, dict[str, Any]] = {
 }
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+Descripcion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32_767)]
+"""Lo que cabe en una celda de Excel: los clientes escriben ahí toda la especificación."""
+Unidad = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Cantidad = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=6)]
 
 
@@ -117,6 +151,11 @@ class RenglonDeHojaRespuesta(BaseModel):
     clave: str | None = None
     descripcion: str
     unidad: str | None = None
+    clave_cliente: str | None = None
+    descripcion_cliente: str | None = Field(
+        default=None, description="Como lo escribió el cliente en su catálogo; con sus palabras se le cotiza. Nula: el renglón no llegó en uno."
+    )
+    unidad_cliente: str | None = None
     cantidad: Decimal | None = None
     version_id: UUID | None = None
     version: int | None = None
@@ -282,17 +321,53 @@ class AgregarRenglonPeticion(BaseModel):
     tipo: TipoRenglon
     parent_id: UUID | None = None
     concepto_id: UUID | None = None
-    descripcion: Texto | None = None
-    unidad: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] | None = None
+    descripcion: Descripcion | None = None
+    unidad: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
     cantidad: Cantidad | None = None
 
 
 class CambiarRenglonPeticion(BaseModel):
     parent_id: UUID | None = Field(default=None, description="Mandarlo nulo lo saca a la raíz; no mandarlo lo deja donde está.")
-    descripcion: Texto | None = None
-    unidad: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)] | None = None
+    concepto_id: UUID | None = Field(
+        default=None,
+        description="Otro concepto del catálogo en la misma unidad, con su precio. Nulo saca del catálogo uno que llegó en la lista de un cliente.",
+    )
+    descripcion: Descripcion | None = Field(
+        default=None, description="La de un concepto del catálogo no se cambia, salvo que haya llegado en la lista de un cliente: entonces es la que él lee."
+    )
+    unidad: Unidad | None = None
     cantidad: Cantidad | None = None
     version_id: UUID | None = None
+
+
+class RenglonDelClienteRespuesta(BaseModel):
+    fila: int = Field(description="La del Excel.")
+    tipo: TipoRenglon
+    nivel: int
+    clave: str | None = None
+    descripcion: str
+    unidad: str | None = None
+    cantidad: Decimal | None = Field(default=None, description="Nula en un concepto: el archivo no la trae y entra en cero.")
+    unidades: list[str] = Field(description="Las del catálogo que son la misma. Vacía en un concepto: no la tenemos y no se puede ligar.")
+    concepto_id: UUID | None = Field(default=None, description="El que se liga solo. Nulo: lo decide una persona.")
+    razon: Razon | None = Field(default=None, description="Por qué se ligó solo.")
+    sugerencias: list[UUID] = Field(description="Los que se parecen, del más al menos.")
+
+
+class FilaFueraRespuesta(BaseModel):
+    fila: int
+    texto: str
+    motivo: str
+    es_error: bool = Field(description="Era un concepto y no se pudo leer. Falso: una suma, una nota o una partida vacía.")
+
+
+class RevisionDeCatalogoRespuesta(BaseModel):
+    hojas: list[str] = Field(description="Las del Excel.")
+    hoja: str = Field(description="La que se leyó.")
+    encabezados: int = Field(description="La fila donde se encontraron.")
+    trae_precios: bool = Field(description="El archivo trae precios o importes; no se toman.")
+    renglones: list[RenglonDelClienteRespuesta]
+    fuera: list[FilaFueraRespuesta] = Field(description="Las filas que no entran y por qué.")
 
 
 class MoverPeticion(BaseModel):
@@ -361,17 +436,32 @@ def _minimo(sesion: SesionRLS) -> SobrecostoMinimo:
 
 def _editar(sesion: SesionRLS) -> EditarHoja:
     return EditarHoja(
-        hojas=RepositorioHojasSQL(sesion), presupuestos=RepositorioPresupuestosSQL(sesion), config=RepositorioConfiguracionSQL(sesion),
-        uow=UnidadDeTrabajoSQL(sesion),
+        hojas=RepositorioHojasSQL(sesion), unidades=RepositorioUnidadesSQL(sesion), presupuestos=RepositorioPresupuestosSQL(sesion),
+        config=RepositorioConfiguracionSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def _importar(sesion: SesionRLS) -> ImportarCatalogoDelCliente:
+    return ImportarCatalogoDelCliente(
+        editar=_editar(sesion), hojas=RepositorioHojasSQL(sesion), catalogo=RepositorioVersionesConceptoSQL(sesion),
+        unidades=RepositorioUnidadesSQL(sesion),
     )
 
 
 def _solicitar(sesion: SesionRLS, ctx: ContextoActual) -> SolicitarPrecio:
-    return SolicitarPrecio(hojas=RepositorioHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), eventos=bus_de_precios(sesion, ctx))
+    return SolicitarPrecio(
+        hojas=RepositorioHojasSQL(sesion), unidades=RepositorioUnidadesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), eventos=bus_de_precios(sesion, ctx)
+    )
 
 
 def _explotar(sesion: SesionRLS) -> ExplotarHoja:
     return ExplotarHoja(
+        hojas=RepositorioHojasSQL(sesion), versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion)
+    )
+
+
+def _analizar(sesion: SesionRLS) -> AnalizarPrecios:
+    return AnalizarPrecios(
         hojas=RepositorioHojasSQL(sesion), versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion)
     )
 
@@ -385,6 +475,7 @@ def _simular(sesion: SesionRLS) -> SimularHoja:
 
 ConsultarDep = Annotated[ConsultarHojas, Depends(_consultar)]
 EditarDep = Annotated[EditarHoja, Depends(_editar)]
+ImportarDep = Annotated[ImportarCatalogoDelCliente, Depends(_importar)]
 SolicitarDep = Annotated[SolicitarPrecio, Depends(_solicitar)]
 MinimoDep = Annotated[SobrecostoMinimo, Depends(_minimo)]
 
@@ -430,6 +521,55 @@ async def crear_hoja(peticion: CrearHojaPeticion, contexto: ContextoActual, caso
         return CreadoRespuesta(id=await caso_uso.crear(**peticion.model_dump(), usuario_id=contexto.usuario_id))
 
 
+_IMPORTACION: dict[int | str, dict[str, Any]] = {
+    413: {"description": "El archivo pesa más de lo permitido."}, 422: {"description": "El archivo no se puede leer como un catálogo."},
+}
+
+
+async def _libro(archivo: UploadFile, hoja: str | None) -> LibroDelCliente:
+    return await asyncio.to_thread(leer_libro_del_cliente, await leer_con_tope(archivo), hoja or None)
+
+
+@router.post(
+    "/hojas-de-presupuesto/importacion/vista-previa", response_model=RevisionDeCatalogoRespuesta,
+    summary="Revisar el catálogo que mandó un cliente", dependencies=[ARMA], responses=_IMPORTACION,
+)
+async def revisar_catalogo_del_cliente(
+    archivo: Annotated[UploadFile, File(description="Un `.xlsx` con descripción, unidad y cantidad.")], caso_uso: ImportarDep,
+    hoja: Annotated[str | None, Form(description="La hoja del Excel. Sin ella, la primera con encabezados.")] = None,
+) -> dict[str, Any]:
+    """Qué trae y a qué concepto del catálogo corresponde cada renglón. No guarda nada."""
+    libro = await _libro(archivo, hoja)
+    with _errores():
+        return {"hojas": libro.hojas, "hoja": libro.hoja, **await caso_uso.revisar(libro.filas)}
+
+
+@router.post(
+    "/hojas-de-presupuesto/importacion", response_model=CreadoRespuesta, status_code=status.HTTP_201_CREATED,
+    summary="Crear una hoja con el catálogo que mandó un cliente", dependencies=[ARMA], responses=_IMPORTACION,
+)
+async def crear_hoja_del_catalogo_del_cliente(
+    archivo: Annotated[UploadFile, File(description="El mismo que se revisó.")],
+    hoja: Annotated[str, Form()],
+    nombre: Annotated[Texto, Form()],
+    elegidos: Annotated[
+        Json[dict[int, UUID | None]], Form(description="Por la fila de cada concepto, el nuestro o nulo si no está en el catálogo. Van todos.")
+    ],
+    contexto: ContextoActual,
+    caso_uso: ImportarDep,
+    cliente: Annotated[str | None, Form(max_length=500)] = None,
+) -> CreadoRespuesta:
+    """Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo."""
+    libro = await _libro(archivo, hoja)
+    with _errores():
+        return CreadoRespuesta(
+            id=await caso_uso.crear(
+                libro.filas, elegidos, archivo=(archivo.filename or "sin nombre")[:200], nombre=nombre, cliente=(cliente or "").strip() or None,
+                usuario_id=contexto.usuario_id,
+            )
+        )
+
+
 @router.get(
     "/hojas-de-presupuesto/{hoja_id}", response_model=HojaRespuesta, summary="Una hoja con sus renglones", dependencies=[CONSULTA],
     responses={404: _RESPUESTAS[404]},
@@ -472,6 +612,24 @@ async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, contexto
 async def explosion_de_hoja(hoja_id: UUID, caso_uso: Annotated[ExplotarHoja, Depends(_explotar)]) -> dict[str, Any]:
     with _errores():
         return await caso_uso.ejecutar(hoja_id)
+
+
+@router.get(
+    "/hojas-de-presupuesto/{hoja_id}/analisis", summary="El análisis de sus precios unitarios en PDF o Excel", dependencies=[CONSULTA],
+    response_class=Response, responses={**RESPUESTAS_DE_ARCHIVO, 404: _RESPUESTAS[404], 422: {"description": "Ningún precio tiene matriz."}},
+)
+async def analisis_de_hoja(
+    hoja_id: UUID,
+    caso_uso: Annotated[AnalizarPrecios, Depends(_analizar)],
+    formato: Annotated[Formato, Query()] = "pdf",
+    hasta: Annotated[Literal["costo", "venta"], Query(description="`costo`: sin indirectos, financiamiento, utilidad ni cargos.")] = "venta",
+    renglon_id: Annotated[UUID | None, Query(description="Solo el precio de ese renglón.")] = None,
+) -> Response:
+    """Una tarjeta por precio y, al final, las de sus auxiliares y los conceptos que no se pueden analizar. Lleva costos: no es la cotización."""
+    with _errores():
+        analisis = await caso_uso.de_hoja(hoja_id, hasta_la_venta=hasta == "venta", renglon_id=renglon_id)
+    armar = analisis_a_pdf if formato == "pdf" else analisis_a_xlsx
+    return await entregar_archivo(lambda: armar(analisis), nombre=analisis.nombre, formato=formato)
 
 
 @router.post(

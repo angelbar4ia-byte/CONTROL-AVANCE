@@ -14,14 +14,25 @@ from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
+from obractrl.adapters.api.archivos import (
+    RESPUESTAS_DE_ARCHIVO,
+    Formato,
+    entregar_archivo,
+)
 from obractrl.adapters.api.casos_uso import AVISA_PRECIOS, bus_de_precios
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
+from obractrl.adapters.export.analisis_de_precios import (
+    analisis_a_pdf,
+    analisis_a_xlsx,
+)
 from obractrl.adapters.repos.conceptos_sql import RepositorioConceptosSQL
+from obractrl.adapters.repos.hojas_de_presupuesto_sql import RepositorioHojasSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.version_concepto_sql import RepositorioVersionesConceptoSQL
+from obractrl.application.casos_uso.analisis_de_precios import AnalizarPrecios
 from obractrl.application.casos_uso.calcular_cpu import ConceptoNoEncontrado
 from obractrl.application.casos_uso.catalogo_global import (
     ComandoPrepararPrecio,
@@ -176,6 +187,12 @@ def _consultar(sesion: SesionRLS) -> ConsultarCatalogoGlobal:
     return ConsultarCatalogoGlobal(versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion))
 
 
+def _analizar(sesion: SesionRLS) -> AnalizarPrecios:
+    return AnalizarPrecios(
+        hojas=RepositorioHojasSQL(sesion), versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion)
+    )
+
+
 def _preparar(sesion: SesionRLS, ctx: ContextoActual) -> PrepararPrecio:
     return PrepararPrecio(
         versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
@@ -213,6 +230,20 @@ async def ver_concepto_del_catalogo_global(concepto_id: UUID, caso_uso: Consulta
     with _errores():
         detalle = await caso_uso.detalle(concepto_id)
     return {**detalle, "versiones": [{**v, "cambios": [asdict(c) for c in v["cambios"]]} for v in detalle["versiones"]]}
+
+
+@router.get(
+    "/catalogo-global/versiones/{version_id}/analisis", summary="El análisis de su precio en PDF o Excel, a costo directo",
+    dependencies=[CONSULTA], response_class=Response,
+    responses={**RESPUESTAS_DE_ARCHIVO, 404: _RESPUESTAS[404], 422: {"description": "La versión no tiene precio o matriz."}},
+)
+async def analisis_de_version(
+    version_id: UUID, caso_uso: Annotated[AnalizarPrecios, Depends(_analizar)], formato: Annotated[Formato, Query()] = "pdf"
+) -> Response:
+    with _errores():
+        analisis = await caso_uso.de_version(version_id)
+    armar = analisis_a_pdf if formato == "pdf" else analisis_a_xlsx
+    return await entregar_archivo(lambda: armar(analisis), nombre=analisis.nombre, formato=formato)
 
 
 @router.post(

@@ -6,23 +6,31 @@ se guardaron al emitirla.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape
 from io import BytesIO
 from typing import Any
 
 from openpyxl import Workbook  # type: ignore[import-untyped, unused-ignore]
-from openpyxl.styles import Alignment, Font  # type: ignore[import-untyped, unused-ignore]
+from openpyxl.styles import Font  # type: ignore[import-untyped, unused-ignore]
 
-from obractrl.adapters.export.pdf import MotorDePdfNoDisponible
+from obractrl.adapters.export.formato import (
+    FORMATO_CANTIDAD,
+    FORMATO_MXN,
+    cantidad,
+    dia_en_mexico,
+    escribir,
+    fecha,
+    html_a_pdf,
+    mxn,
+    pct,
+)
 
 __all__ = ["cotizacion_a_html", "cotizacion_a_pdf", "cotizacion_a_xlsx"]
 
-_MXN = '"$"#,##0.00'
 _ESTILOS = """
 @page { size: Letter; margin: 16mm 14mm 18mm;
-        @bottom-right { content: "Página " counter(page) " de " counter(pages); font-size: 7.5pt; color: #666; } }
+        @bottom-right { content: "Página " counter(page) " de " counter(pages); font: 7.5pt "Helvetica", "DejaVu Sans", sans-serif; color: #666; } }
 body { font-family: "Helvetica", "DejaVu Sans", sans-serif; font-size: 9pt; color: #1a1a1a; }
 h1 { font-size: 17pt; margin: 0; }
 .org { font-size: 11pt; font-weight: bold; }
@@ -46,49 +54,22 @@ table.lineas { width: 100%; border-collapse: collapse; }
 """
 
 
-def _mxn(valor: Decimal | None) -> str:
-    return "" if valor is None else f"${valor:,.2f}"
-
-
-def _cantidad(valor: Decimal | None) -> str:
-    """Hasta seis decimales, sin ceros de relleno."""
-    if valor is None:
-        return ""
-    entero, _, decimales = f"{valor:,.6f}".partition(".")
-    decimales = decimales.rstrip("0")
-    return f"{entero}.{decimales}" if decimales else entero
-
-
-def _pct(valor: Decimal) -> str:
-    return f"{valor.normalize():f} %"
-
-
-def _fecha(valor: date) -> str:
-    return f"{valor:%d/%m/%Y}"
-
-
-def _dia_de(c: dict[str, Any]) -> date:
-    emitida = c["creada_en"]
-    assert isinstance(emitida, datetime)
-    return emitida.astimezone(timezone(timedelta(hours=-6))).date()
-
-
 def _renglones(c: dict[str, Any], *, solo_partidas: bool) -> list[dict[str, Any]]:
     """Por partidas: las de primer nivel, y los conceptos que van sueltos en la raíz para que sume."""
     return [r for r in c["renglones"] if not solo_partidas or r["nivel"] == 0]
 
 
 def _datos(c: dict[str, Any]) -> list[tuple[str, str]]:
-    datos = [("Cliente", c["cliente"]), ("Proyecto", c["nombre"]), ("Fecha", _fecha(_dia_de(c)))]
+    datos = [("Cliente", c["cliente"]), ("Proyecto", c["nombre"]), ("Fecha", fecha(dia_en_mexico(c["creada_en"])))]
     if c["vence_en"] is not None:
-        datos.append(("Válida hasta", _fecha(c["vence_en"])))
+        datos.append(("Válida hasta", fecha(c["vence_en"])))
     return datos
 
 
 def _totales(c: dict[str, Any]) -> list[tuple[str, Decimal]]:
     if c["iva_pct"] is None:
         return [("Total más IVA", c["total"])]
-    return [("Subtotal", c["subtotal"]), (f"IVA {_pct(c['iva_pct'])}", c["iva"]), ("Total", c["total"])]
+    return [("Subtotal", c["subtotal"]), (f"IVA {pct(c['iva_pct'])}", c["iva"]), ("Total", c["total"])]
 
 
 def cotizacion_a_html(c: dict[str, Any], *, solo_partidas: bool = False) -> str:
@@ -97,20 +78,20 @@ def cotizacion_a_html(c: dict[str, Any], *, solo_partidas: bool = False) -> str:
     filas = []
     for r in _renglones(c, solo_partidas=solo_partidas):
         partida = r["tipo"] == "partida"
-        clave = "" if partida or not r["clave"] else f'<div class="clave">{escape(r["clave"])}</div>'
+        clave = f'<div class="clave">{escape(r["clave"])}</div>' if r["clave"] else ""
         medidas = (
             ""
             if solo_partidas
-            else f'<td>{escape(r["unidad"] or "")}</td><td class="num">{_cantidad(r["cantidad"])}</td><td class="num">{_mxn(r["precio_unitario"])}</td>'
+            else f'<td>{escape(r["unidad"] or "")}</td><td class="num">{cantidad(r["cantidad"])}</td><td class="num">{mxn(r["precio_unitario"])}</td>'
         )
         filas.append(
             f'<tr class="{"partida" if partida and not solo_partidas else "concepto"}"><td>{escape(r["numero"])}</td>'
-            f'<td>{escape(r["descripcion"])}{clave}</td>{medidas}<td class="num">{_mxn(r["importe"])}</td></tr>'
+            f'<td>{escape(r["descripcion"])}{clave}</td>{medidas}<td class="num">{mxn(r["importe"])}</td></tr>'
         )
     columnas = "" if solo_partidas else '<th>Unidad</th><th class="num">Cantidad</th><th class="num">Precio unitario</th>'
     totales = _totales(c)
     pie = "".join(
-        f'<tr class="{"total" if i == len(totales) - 1 else "parcial"}"><td>{escape(k)}</td><td class="num">{_mxn(v)}</td></tr>'
+        f'<tr class="{"total" if i == len(totales) - 1 else "parcial"}"><td>{escape(k)}</td><td class="num">{mxn(v)}</td></tr>'
         for i, (k, v) in enumerate(totales)
     )
     condiciones = f'<div class="condiciones"><strong>Condiciones</strong><p>{escape(c["condiciones"])}</p></div>' if c["condiciones"] else ""
@@ -124,11 +105,7 @@ def cotizacion_a_html(c: dict[str, Any], *, solo_partidas: bool = False) -> str:
 
 
 def cotizacion_a_pdf(c: dict[str, Any], *, solo_partidas: bool = False) -> bytes:
-    try:
-        from weasyprint import HTML  # noqa: PLC0415 — ver `export/pdf.py`
-    except Exception as exc:  # noqa: BLE001 — cffi levanta OSError, no ImportError
-        raise MotorDePdfNoDisponible(f"El servidor no puede generar PDF: faltan las bibliotecas de WeasyPrint ({type(exc).__name__}).") from exc
-    return bytes(HTML(string=cotizacion_a_html(c, solo_partidas=solo_partidas)).write_pdf())
+    return html_a_pdf(cotizacion_a_html(c, solo_partidas=solo_partidas))
 
 
 def cotizacion_a_xlsx(c: dict[str, Any], *, solo_partidas: bool = False) -> bytes:
@@ -138,49 +115,39 @@ def cotizacion_a_xlsx(c: dict[str, Any], *, solo_partidas: bool = False) -> byte
     hoja.title = c["folio"]
     negrita = Font(bold=True)
 
-    def escribir(fila: int, columna: int, valor: Any, *, fuente: Font | None = None, formato: str | None = None) -> None:
-        celda = hoja.cell(row=fila, column=columna, value=valor)
-        if isinstance(valor, str):
-            # Lo que alguien tecleó es texto aunque empiece con «=».
-            celda.data_type = "s"
-            celda.alignment = Alignment(wrap_text=columna == 2 and fila > 6, vertical="top")
-        if fuente is not None:
-            celda.font = fuente
-        if formato is not None:
-            celda.number_format = formato
-
-    escribir(1, 1, c["organizacion"] or "", fuente=negrita)
-    escribir(2, 1, f"Cotización {c['folio']}", fuente=Font(bold=True, size=14))
+    escribir(hoja, 1, 1, c["organizacion"] or "", fuente=negrita)
+    escribir(hoja, 2, 1, f"Cotización {c['folio']}", fuente=Font(bold=True, size=14))
     fila = 3
     for k, v in _datos(c):
-        escribir(fila, 1, k)
-        escribir(fila, 2, v)
+        escribir(hoja, fila, 1, k)
+        escribir(hoja, fila, 2, v)
         fila += 1
     encabezados = ["Nº", "Concepto", "Importe"] if solo_partidas else ["Nº", "Concepto", "Clave", "Unidad", "Cantidad", "Precio unitario", "Importe"]
     ultima = len(encabezados)
     fila += 1
     for i, titulo in enumerate(encabezados, start=1):
-        escribir(fila, i, titulo, fuente=negrita)
+        escribir(hoja, fila, i, titulo, fuente=negrita)
     hoja.freeze_panes = hoja.cell(row=fila + 1, column=1)
     for r in _renglones(c, solo_partidas=solo_partidas):
         fila += 1
         fuente = negrita if r["tipo"] == "partida" and not solo_partidas else None
-        escribir(fila, 1, r["numero"], fuente=fuente)
-        escribir(fila, 2, r["descripcion"], fuente=fuente)
+        escribir(hoja, fila, 1, r["numero"], fuente=fuente)
+        escribir(hoja, fila, 2, r["descripcion"], fuente=fuente, en_varias_lineas=True)
+        if not solo_partidas:
+            escribir(hoja, fila, 3, r["clave"] or "", fuente=fuente)
         if not solo_partidas and r["tipo"] == "concepto":
-            escribir(fila, 3, r["clave"] or "")
-            escribir(fila, 4, r["unidad"] or "")
-            escribir(fila, 5, r["cantidad"], formato="#,##0.00####")
-            escribir(fila, 6, r["precio_unitario"], formato=_MXN)
-        escribir(fila, ultima, r["importe"], fuente=fuente, formato=_MXN)
+            escribir(hoja, fila, 4, r["unidad"] or "")
+            escribir(hoja, fila, 5, r["cantidad"], formato=FORMATO_CANTIDAD)
+            escribir(hoja, fila, 6, r["precio_unitario"], formato=FORMATO_MXN)
+        escribir(hoja, fila, ultima, r["importe"], fuente=fuente, formato=FORMATO_MXN)
     fila += 1
     for k, valor in _totales(c):
         fila += 1
-        escribir(fila, ultima - 1, k, fuente=negrita)
-        escribir(fila, ultima, valor, fuente=negrita, formato=_MXN)
+        escribir(hoja, fila, ultima - 1, k, fuente=negrita)
+        escribir(hoja, fila, ultima, valor, fuente=negrita, formato=FORMATO_MXN)
     if c["condiciones"]:
-        escribir(fila + 2, 1, "Condiciones", fuente=negrita)
-        escribir(fila + 3, 2, c["condiciones"])
+        escribir(hoja, fila + 2, 1, "Condiciones", fuente=negrita)
+        escribir(hoja, fila + 3, 2, c["condiciones"], en_varias_lineas=True)
     for letra, ancho in zip("ABCDEFG", (12, 60, 18, 16, 14, 18, 18), strict=True):
         hoja.column_dimensions[letra].width = ancho
     salida = BytesIO()
