@@ -1,4 +1,4 @@
-"""SQL de los muebles de instalación (0232): qué recorrido salió de qué elemento de qué mueble puesto, los juegos y lo que hace falta para acomodarlos."""
+"""SQL de los muebles de instalación (0233): qué recorrido salió de qué elemento de qué mueble puesto, los juegos y lo que hace falta para acomodarlos."""
 
 from __future__ import annotations
 

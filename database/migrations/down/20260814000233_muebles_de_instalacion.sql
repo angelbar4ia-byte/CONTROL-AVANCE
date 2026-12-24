@@ -1,4 +1,4 @@
--- Baja de 0232 · los muebles de instalación completos. Se pierden los juegos y qué recorrido salió de qué mueble; los recorridos ya trazados se quedan.
+-- Baja de 0233 · los muebles de instalación completos. Se pierden los juegos y qué recorrido salió de qué mueble; los recorridos ya trazados se quedan.
 do $$
 declare
   t text;

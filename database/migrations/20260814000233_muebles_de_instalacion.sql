@@ -1,4 +1,4 @@
--- 0232 · Los muebles de instalación completos (I1): un punto pone agua, drenaje, gas, eléctrica y el aparato.
+-- 0233 · Los muebles de instalación completos (I1): un punto pone agua, drenaje, gas, eléctrica y el aparato.
 --
 --  * `recorrido_de_artefacto`: qué recorrido salió de qué elemento de qué mueble puesto. Las conexiones de salida a recorrido de cada instalación no cambian.
 --  * `juego_de_muebles` y sus piezas: varios muebles que se ponen de un clic, con su acomodo.
@@ -122,7 +122,7 @@ declare
     'superintendente_usuario', 'prototipo_nodo',
     -- tier 1
     'cluster', 'prototipo', 'control_proyecto', 'contratista_frente',
-    -- 0232: el artefacto general va antes que sus conceptos (sus elementos se van en cascada); los juegos, antes que él.
+    -- 0233: el artefacto general va antes que sus conceptos (sus elementos se van en cascada); los juegos, antes que él.
     'juego_de_muebles', 'artefacto',
     'cuadrilla', 'concepto', 'etapa_constructiva', 'grupo_funcional',
     'pendiente', 'carga_snapshot',

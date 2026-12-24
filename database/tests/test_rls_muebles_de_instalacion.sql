@@ -1,4 +1,4 @@
--- 0232 · Los recorridos automáticos los escribe quien puede poner el mueble; las salidas, los recorridos a mano y pasar uno a mano siguen siendo de Control de obra.
+-- 0233 · Los recorridos automáticos los escribe quien puede poner el mueble; las salidas, los recorridos a mano y pasar uno a mano siguen siendo de Control de obra.
 \set ON_ERROR_STOP on
 begin;
 
