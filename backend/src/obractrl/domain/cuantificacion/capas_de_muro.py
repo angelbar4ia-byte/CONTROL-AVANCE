@@ -187,8 +187,14 @@ def _del_lado(
     base = tramo.base_m
     inclinado = tramo.alto_fin_m is not None
     comun = partial(Pedazo, lado=lado, s0=s0, s1=s1, base_m=base)
+    abajo = propio.piso_de_abajo_m if propio.piso_de_abajo_m is not None else base
+    if propio.vacio and niveles.get(propio.nivel_id or "") is not None:
+        # El vacío cae sobre una losa conocida: solo el primer pedazo se mide desde el piso de abajo; de su techo arriba, como sin vacío.
+        sin_vacio = replace(tramo, a=replace(tramo.a, vacio=False), b=replace(tramo.b, vacio=False))
+        pedazos = _del_lado(lado, sin_vacio, s0, s1, tope0, tope1, niveles, planta_hoja)
+        return [replace(p, piso_m=abajo, planta_id=planta_hoja) if i == 0 else p for i, p in enumerate(pedazos)]
     if propio.vacio:
-        piso = propio.piso_de_abajo_m if propio.piso_de_abajo_m is not None else base
+        piso = abajo
         return [comun(cara="interior", planta_id=planta_hoja, piso_m=piso, z0=base, tope0=tope0, tope1=tope1)]
     nivel = niveles.get(propio.nivel_id or "")
     if nivel is None:
@@ -395,10 +401,9 @@ def partida_de_capa(
     generales = [p for p in todas if p.espacio_id is None]
     if len(generales) == 1:
         return generales[0], []
-    if fachada:
-        de_fachada = [p for p in generales if _nombra_la_fachada(p)]
-        if len(de_fachada) == 1:
-            return de_fachada[0], []
+    de_fachada = [p for p in generales if _nombra_la_fachada(p)] if fachada else []
+    if len(de_fachada) == 1:
+        return de_fachada[0], []
     de_la_planta = [
         p
         for p in generales
@@ -407,4 +412,5 @@ def partida_de_capa(
     ]
     if len(de_la_planta) == 1:
         return de_la_planta[0], []
-    return None, generales
+    # Las candidatas son solo aquellas entre las que está la duda.
+    return None, next((duda for duda in (de_fachada, de_la_planta) if len(duda) >= 2), generales)

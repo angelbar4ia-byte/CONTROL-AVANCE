@@ -117,7 +117,7 @@ async def test_la_partida_a_elegir_se_elige_una_vez_por_obra(
     assert "elige_su_partida" in claves, ficha
     ruta = f"{API}/obras/{escenario.obra_id}/partidas-de-capa"
     pendiente = (await ok(await control.get(ruta)))["por_elegir"]
-    assert len(pendiente) == 1 and len(pendiente[0]["opciones"]) == 3 and pendiente[0]["fachada"] is False, pendiente
+    assert len(pendiente) == 1 and len(pendiente[0]["opciones"]) == 2 and pendiente[0]["fachada"] is False, pendiente
     nodo = next(o["nodo_id"] for o in pendiente[0]["opciones"] if o["nombre"].startswith("ACA-01010 ACABADOS"))
     cuerpo = {"concepto_id": pendiente[0]["concepto_id"], "planta_id": pendiente[0]["planta_id"], "fachada": False, "nodo_id": nodo}
     assert (await ok(await control.put(ruta, json=cuerpo)))["por_elegir"] == []

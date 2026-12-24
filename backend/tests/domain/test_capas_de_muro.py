@@ -100,5 +100,10 @@ def test_la_partida_de_una_capa_sale_del_espacio_de_la_fachada_o_de_la_planta_y_
     assert partida_de_capa(todas, c, elegida=pa.id, nombres_de_planta=["PB"])[0] == pa
     sin, candidatas = partida_de_capa(todas, c, nombres_de_planta=["SOTANO"], nivel_de_planta=nivel)
     assert sin is None and len(candidatas) == 3
+    # La duda es solo entre las de la planta, o entre las de fachada.
+    pb2 = _partida(c, "Repello", "ACABADOS PB", "Planta baja")
+    assert partida_de_capa([*todas, pb2], c, nombres_de_planta=["PB"]) == (None, sorted([pb, pb2], key=lambda p: (p.orden, p.nombre, str(p.id))))
+    otra = _partida(c, "Repello", "YESOS FACHADA", "Planta alta")
+    assert len(partida_de_capa([*todas, otra], c, fachada=True, nombres_de_planta=["SOTANO"])[1]) == 2
     assert partida_de_capa([pa], c, nombres_de_planta=["PB"])[0] == pa  # la única del concepto
     assert partida_de_capa(todas, uuid4()) == (None, [])

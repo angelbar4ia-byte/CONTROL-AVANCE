@@ -224,3 +224,64 @@ async def test_el_costo_del_artefacto_suma_sus_capas_por_cara(control: httpx.Asy
 
     costos = {x["plantilla_id"]: x for x in (await ok(await control.get(f"{API}/muro-plantillas/costos", params={"plano_id": casa.hoja["pb"]})))["plantillas"]}
     assert float(costos[casa.plantilla]["total"]) > float(costos[sin_capas]["total"])
+
+
+@pytest.mark.parametrize(
+    "vacio, baja, sube",
+    [
+        ("POLYGON((11 -5, 13 -5, 13 -1, 11 -1, 11 -5))", 232.175, 12.00),  # sobre el nivel 4
+        ("POLYGON((7 -5, 9 -5, 9 -1, 7 -1, 7 -5))", 231.335, 12.84),  # sobre el nivel 3, pegado al muro entre 3 y 4
+    ],
+)
+async def test_un_vacio_junto_a_un_desnivel_mide_desde_la_planta_de_abajo_y_no_toca_lo_de_arriba(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], vacio: str, baja: float, sube: float
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    await casa.levantar()
+    zona = await ok(await control.post(f"{API}/planos/{casa.hoja['pa']}/zonas-de-losa", json={"nombre": "Cubo", "sin_losa": True}), 201)
+    await casa.losa("pa", zona["id"], vacio)
+    medido = await casa.cantidades()
+    assert medido[("ALB-01010", PA)] == pytest.approx(baja, abs=0.011)
+    assert medido[("ALB-01012", PA)] == pytest.approx(sube, abs=0.011)
+    assert medido[("ACA-03025", "PINTURA PA")] == pytest.approx(244.175, abs=0.011)
+    assert medido[("ALB-01212", AZ)] == pytest.approx(189.478, abs=0.011)
+
+
+async def test_un_muro_suelto_en_el_cuarto_con_capas_de_un_lado_cuenta_el_otro_una_vez(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    casa.plantilla = await casa.artefacto("Sin acabados", [], [])
+    await casa.levantar()
+    suelto = await casa.muro("pb", (2, -3), (6, -3), nivel=1)
+    bano = next(t for t in await ok(await control.get(f"{API}/tipos-de-espacio")) if t["clave"] == "bano")
+    cuerpo = {k: bano[k] for k in ("nombre", "muro_cara_interior", "muro_cara_exterior", "piso", "plafon", "altura_libre_m")}
+    await ok(await control.put(f"{API}/tipos-de-espacio/{bano['id']}", json=cuerpo | {"muro_concepto_id": casa.ids["ACA-05010"]}))
+    recintos = (await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/recintos")))["recintos"]
+    sur = next(r for r in recintos if r["centroide"][0] < 9 and r["centroide"][1] > -5)
+    await ok(await control.post(f"{API}/planos/{casa.hoja['pb']}/recintos/confirmar", json={"firma": sur["firma"], "nombre": "Baño", "tipo": "bano"}), 201)
+
+    async def del_cuarto() -> float:
+        lineas = await ok(await control.get(f"{API}/obras/{escenario.obra_id}/acabados-de-espacio"))
+        return float(next(x for x in lineas if x["acabado"] == "muro")["cantidad"])
+
+    sin_capas = await del_cuarto()
+    repello = {"capa_id": casa.capas["Repello"]}
+    await ok(await control.put(f"{API}/trazos/{suelto}/muro/capas", json={"lado": "a", "capas": [repello]}))
+    assert await del_cuarto() == pytest.approx(sin_capas - 4 * 3, abs=0.011)
+
+
+async def test_un_cuarto_cerrado_sin_losa_se_mide_como_fachada_y_se_avisa(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    losas = await ok(await control.get(f"{API}/planos/{casa.hoja['pb']}/trazos"))
+    derecha = max((f for f in losas["features"] if f["geometry"]["type"] == "Polygon"), key=lambda f: max(x for x, _ in f["geometry"]["coordinates"][0]))
+    assert (await control.delete(f"{API}/trazos/{derecha['properties']['trazo_id']}")).status_code in (200, 204)
+    await casa.levantar()
+    ficha = await ok(await control.get(f"{API}/trazos/{casa.muros[('pb', 2)]}/muro/capas"))  # el muro oriente del cuarto sin losa
+    destinos = {d["nombre"] for x in ficha["lados"] for d in x["da_a"]}
+    assert destinos == {"la calle", "un espacio cerrado sin losa"}, ficha
+    assert any("cerrado sin losa" in a for a in ficha["avisos"]), ficha["avisos"]
+    con_losa = await ok(await control.get(f"{API}/trazos/{casa.muros[('pb', 5)]}/muro/capas"))
+    assert con_losa["avisos"] == []
