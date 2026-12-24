@@ -200,4 +200,83 @@ test.describe('Cuantificador · alineación de dos hojas del mismo nivel', () =>
     const g = await llamarApi<{ features: { id: string; geometry: { coordinates: number[][] } }[] }>(request, 'control', 'GET', `/planos/${plano.id}/trazos`);
     expect(g.features.find((f) => f.id === rec.trazo_id)!.geometry.coordinates).toHaveLength(3);
   });
+
+  test('los planos no se mueven mientras el cuadro está abierto: ni al marcar o quitar puntos, ni con el resultado, un rechazo o un error', async ({ page, request }) => {
+    const { obra, actividad, plano } = await preparar(request, 'AQ');
+    await page.setViewportSize({ width: 1400, height: 1000 });
+    await entrarComo(page, 'control');
+    await page.goto(`/cuantificador?obra=${obra.id}&plano=${plano.id}&actividad=${actividad.id}`);
+    await page.getByRole('tab', { name: /^Espacios/ }).click();
+    const modal = page.getByTestId('alinear-hojas');
+    const hoja = modal.getByTestId('alinear-hoja');
+    const base = modal.getByTestId('alinear-base');
+    const visorBase = base.locator('svg.visor');
+    const resultado = modal.getByTestId('alinear-resultado');
+    const movidos: string[] = [];
+
+    // Con poca altura el cuerpo del cuadro se desplaza; en teléfono, además, las hojas quedan una debajo de la otra.
+    for (const [width, height] of [[1400, 1000], [1280, 720], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.getByTestId('alineacion-de-la-hoja').getByTestId('alinear-abrir').click();
+      for (const visor of [hoja.locator('svg.visor'), visorBase]) await expect(visor).toHaveAttribute('data-encuadre', 'listo');
+      await expect.poll(() => modal.evaluate((el) => el.getAnimations().length)).toBe(0);
+
+      const cajas = async () => [(await hoja.locator('svg.visor').boundingBox())!, (await visorBase.boundingBox())!];
+      /** Hace un paso y compara las cajas de los dos planos justo antes y justo después. */
+      const sinMover = async (nombre: string, paso: () => Promise<unknown>) => {
+        const antes = await cajas();
+        await paso();
+        const despues = await cajas();
+        despues.forEach((c, i) => {
+          const a = antes[i]!;
+          const d = [c.x - a.x, c.y - a.y, c.width - a.width, c.height - a.height];
+          if (d.some((v) => Math.abs(v) > 0.5)) {
+            movidos.push(`${width}×${height} · ${nombre} · ${i === 0 ? 'esta hoja' : 'hoja base'}: x ${d[0]!.toFixed(1)}, y ${d[1]!.toFixed(1)}, ancho ${d[2]!.toFixed(1)}`);
+          }
+        });
+      };
+      const quitar = (cual: Locator) => cual.getByRole('button', { name: 'Quitar los puntos' }).dispatchEvent('click');
+      const marcarBase = async (etiqueta: string, x2: number, llegada: () => Promise<unknown>) => {
+        await visorBase.scrollIntoViewIfNeeded();
+        await sinMover(`${etiqueta}: primer punto`, () => clicEnElPlano(page, visorBase, 0, 0));
+        await sinMover(`${etiqueta}: segundo punto`, () => clicEnElPlano(page, visorBase, x2, 0));
+        await sinMover(`${etiqueta}: llega la respuesta`, llegada);
+      };
+      /** Quita los puntos de la base con el cuerpo desplazado hasta el final (lo peor: si el contenido se encoge, el navegador recorta el desplazamiento). */
+      const quitarAlFinal = async (etiqueta: string) => {
+        await modal.locator('.sheet__body').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+        await sinMover(`${etiqueta}: quitar los puntos`, () => quitar(base));
+        await sinMover(`${etiqueta}: se borra el resultado`, () => expect(resultado).toContainText('Marca dos puntos en cada hoja'));
+      };
+
+      await sinMover('abrir «Teclear las coordenadas» de esta hoja', () => hoja.locator('summary').dispatchEvent('click'));
+      const [a1, a2] = [aLaHoja(0, 0), aLaHoja(1000, 0)];
+      const campo = hoja.getByLabel(/^Coordenadas de los dos puntos/);
+      await campo.fill(`${a1[0]} ${a1[1]}; ${a2[0]} ${a2[1]}`);
+      await sinMover('usar las coordenadas', () => hoja.getByRole('button', { name: /^Usar las coordenadas/ }).dispatchEvent('click'));
+      await sinMover('abrir «Teclear las coordenadas» de la hoja base', () => base.locator('summary').dispatchEvent('click'));
+
+      await marcarBase('rechazo', 400, () => expect(resultado.getByRole('alert').first()).toContainText('no es coherente'));
+      await quitarAlFinal('tras el rechazo');
+      await marcarBase('resultado bueno', 1000, () => expect(modal.getByTestId('alinear-aceptable')).toBeVisible());
+      await quitarAlFinal('tras el resultado bueno');
+
+      const ruta = `**/planos/${plano.id}/alineacion`;
+      await page.route(ruta, (r) =>
+        r.request().method() === 'POST'
+          ? r.fulfill({ status: 500, contentType: 'application/problem+json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ title: 'Error', status: 500, detail: 'No se pudo calcular la alineación.' }) })
+          : r.fallback(),
+      );
+      await marcarBase('error', 1000, () => expect(modal.getByRole('alert')).toBeVisible());
+      await page.unroute(ruta);
+      await quitarAlFinal('tras el error');
+      await marcarBase('después del error', 1000, () => expect(modal.getByTestId('alinear-aceptable')).toBeVisible());
+      await sinMover('quitar los puntos de esta hoja', () => quitar(hoja));
+      await sinMover('se borra el resultado', () => expect(resultado).toContainText('Marca dos puntos en cada hoja'));
+
+      await modal.getByRole('button', { name: 'Cerrar' }).click();
+      await expect(modal).toHaveCount(0);
+    }
+    expect(movidos).toEqual([]);
+  });
 });
