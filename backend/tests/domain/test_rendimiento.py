@@ -13,7 +13,10 @@ import pytest
 
 from obractrl.domain.presupuesto.rendimiento import (
     UMBRAL_DESVIACION,
+    desviacion_al_avance,
     desviacion_de,
+    rendimiento_diario,
+    umbral_en_porcentaje,
 )
 
 
@@ -105,3 +108,57 @@ class TestNoRevienta:
         """Incluido el presupuesto negativo, que no debería existir pero llega
         de una carga de Excel y no puede tumbar la pantalla."""
         assert desviacion(presupuestado, ejecutado).clasificacion
+
+
+def al_avance(presupuestado: str, avance: str, ejecutado: str):
+    return desviacion_al_avance(
+        importe_presupuestado=Decimal(presupuestado),
+        importe_al_avance=Decimal(avance),
+        importe_ejecutado=Decimal(ejecutado),
+    )
+
+
+class TestContraElPresupuestoDeSuAvance:
+    def test_a_la_mitad_y_como_se_presupuesto_no_se_desvia(self) -> None:
+        resultado = al_avance("320000", "160000", "160000")
+        assert resultado.importe == Decimal(0)
+        assert resultado.clasificacion == "dentro_de_rango"
+
+    def test_el_volumen_de_mas_es_sobrecosto_aunque_no_llegue_al_total(self) -> None:
+        resultado = al_avance("320000", "160000", "192000")
+        assert resultado.porcentaje == Decimal(20)
+        assert resultado.clasificacion == "sobre_costo"
+
+    def test_sin_empezar_no_es_una_desviacion(self) -> None:
+        resultado = al_avance("320000", "0", "0")
+        assert resultado.importe == Decimal(0)
+        assert resultado.porcentaje is None
+        assert resultado.clasificacion == "no_ejecutado"
+
+    def test_solo_extras_ejecutados(self) -> None:
+        resultado = al_avance("320000", "0", "5000")
+        assert resultado.importe == Decimal(5000)
+        assert resultado.clasificacion == "sin_presupuesto"
+
+    def test_con_avance_y_sin_precio_no_es_un_ahorro(self) -> None:
+        resultado = al_avance("320000", "160000", "0")
+        assert resultado.clasificacion == "sin_precio"
+        assert resultado.porcentaje is None
+
+    def test_sin_presupuesto_todo_es_extra(self) -> None:
+        assert al_avance("0", "0", "5000").clasificacion == "sin_presupuesto"
+
+
+@pytest.mark.parametrize(
+    ("configurado", "porcentaje"),
+    [(None, "5"), ("0.05", "5"), ("0.1", "10"), ("8", "8"), ("0", "0"), ("-1", "5")],
+)
+def test_el_umbral_de_la_organizacion_en_porcentaje(configurado: str | None, porcentaje: str) -> None:
+    valor = Decimal(configurado) if configurado is not None else None
+    assert umbral_en_porcentaje(valor) == Decimal(porcentaje)
+
+
+def test_el_rendimiento_de_la_cuadrilla_es_por_jornada() -> None:
+    assert rendimiento_diario(cantidad=Decimal(120), dias=10) == Decimal(12)
+    assert rendimiento_diario(cantidad=Decimal(120), dias=0) is None
+    assert rendimiento_diario(cantidad=Decimal(0), dias=3) is None

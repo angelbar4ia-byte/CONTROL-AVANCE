@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · Acabados del muro por capas (migración 0221)
+-- ObraCtrl · Acabados del muro por capas (migración 0224)
 --
 -- Lo que se prueba:
 --   1. Costos y Control de obra dan de alta capas con sus conceptos y eligen partidas de su obra; los demás roles solo leen.

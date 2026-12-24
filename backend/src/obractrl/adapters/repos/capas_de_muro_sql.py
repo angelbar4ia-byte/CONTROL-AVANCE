@@ -1,4 +1,4 @@
-"""SQL de las capas de acabado (migración 0221): el catálogo, el ajuste de un muro y las partidas elegidas a mano. RLS por organización."""
+"""SQL de las capas de acabado (migración 0224): el catálogo, el ajuste de un muro y las partidas elegidas a mano. RLS por organización."""
 
 from __future__ import annotations
 

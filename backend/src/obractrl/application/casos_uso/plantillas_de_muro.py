@@ -135,7 +135,7 @@ class GestionarPlantillasDeMuro:
         self._plantillas = plantillas
         # La red de muros: los castillos de un tramo salen de su artefacto, así que al elegirlo, cambiarlo o quitarlo se rehacen (D-661).
         self._red = red
-        # El catálogo de capas de acabado (0221): de ahí se copia lo que el artefacto no trae completo.
+        # El catálogo de capas de acabado (0224): de ahí se copia lo que el artefacto no trae completo.
         self._capas = capas
         self._elementos = elementos
         self._conceptos = conceptos

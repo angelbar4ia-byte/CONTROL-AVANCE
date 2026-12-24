@@ -206,7 +206,7 @@ class SincronizarTomas:
         acabados: Any | None = None,
         capas_de_muro: Any | None = None,
     ) -> None:
-        # Las capas de acabado de los muros (0221): sus m² por cara, en la partida de cada concepto.
+        # Las capas de acabado de los muros (0224): sus m² por cara, en la partida de cada concepto.
         self._capas_de_muro = capas_de_muro
         # Con las zonas de losa (0143), lo que paga la matriz de cada espacio se escribe en la partida de ese espacio.
         self._losas = losas

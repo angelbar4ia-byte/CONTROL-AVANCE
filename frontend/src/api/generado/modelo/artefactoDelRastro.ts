@@ -26,7 +26,7 @@ export interface ArtefactoDelRastro {
   importe: ArtefactoDelRastroImporte;
   conceptos: ConceptoDelRastro[];
   muros: MuroDelRastro[];
-  /** Los acabados por capas que suman sus muros (0221). */
+  /** Los acabados por capas que suman sus muros (0224). */
   capas?: CapaDelRastro[];
   avisos: string[];
 }

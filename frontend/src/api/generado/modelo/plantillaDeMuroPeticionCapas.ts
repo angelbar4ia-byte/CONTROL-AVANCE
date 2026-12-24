@@ -8,6 +8,6 @@
 import type { CapasDelArtefactoPeticion } from "./capasDelArtefactoPeticion";
 
 /**
- * Las capas de acabado de cada cara (0221). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía.
+ * Las capas de acabado de cada cara (0224). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía.
  */
 export type PlantillaDeMuroPeticionCapas = CapasDelArtefactoPeticion | null;

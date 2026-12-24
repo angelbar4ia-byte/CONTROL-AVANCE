@@ -1,4 +1,4 @@
-"""Lo que miden las capas de acabado de los muros de una obra (0221, A1e). **Solo lee.**
+"""Lo que miden las capas de acabado de los muros de una obra (0224, A1e). **Solo lee.**
 
 Junta lo que cada hoja sabe (la red de muros, las losas y sus vacíos, los niveles, los vanos, los revestimientos y el azulejo de los espacios) y se lo
 da a las reglas puras de `domain.cuantificacion.capas_de_muro`. De aquí salen los aportes (fuente ``capa``), lo que se queda sin sumar y lo que dice

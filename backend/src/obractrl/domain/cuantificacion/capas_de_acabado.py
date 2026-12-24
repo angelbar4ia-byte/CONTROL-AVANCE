@@ -1,4 +1,4 @@
-"""Las capas de acabado de un muro como datos: el catálogo, la copia que lleva cada cara de un artefacto y el ajuste a mano de un muro (0221, A1e).
+"""Las capas de acabado de un muro como datos: el catálogo, la copia que lleva cada cara de un artefacto y el ajuste a mano de un muro (0224, A1e).
 
 Un artefacto lleva en cada cara (``interior`` y ``fachada``) una pila de capas. Cada capa trae sus conceptos del presupuesto por banda de altura
 (``desde_m`` a ``hasta_m``; sin ``hasta_m`` no tiene tope) y es una **copia**: cambiar el catálogo no cambia lo guardado. Lo que mide cada capa en

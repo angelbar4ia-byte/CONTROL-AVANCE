@@ -1,4 +1,4 @@
-"""Acabados del muro por capas (0221) contra Postgres real: el catálogo y su semilla, las capas del artefacto y del muro, las partidas elegidas y la
+"""Acabados del muro por capas (0224) contra Postgres real: el catálogo y su semilla, las capas del artefacto y del muro, las partidas elegidas y la
 actualización de los muros de una hoja."""
 
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)

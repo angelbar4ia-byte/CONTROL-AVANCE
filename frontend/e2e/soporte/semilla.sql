@@ -11,7 +11,7 @@
 -- Usuarios (la contraseña es E2E_PASSWORD; la auth falsa no distingue):
 --   res@e2e.mx residente · sup@e2e.mx supervisor · ctrl@e2e.mx control_obra
 --   si@e2e.mx super_intendente
---   cos@e2e.mx costos
+--   cos@e2e.mx costos · pro@e2e.mx proyectos
 -- ============================================================
 \set ON_ERROR_STOP on
 
@@ -34,7 +34,8 @@ insert into usuario (org_id, nombre, email, rol) values
   (:org_id, 'Sara Supervisora', 'sup@e2e.mx',  'supervisor'),
   (:org_id, 'Carlos Control',   'ctrl@e2e.mx', 'control_obra'),
   (:org_id, 'Silvia Superintendente', 'si@e2e.mx', 'super_intendente'),
-  (:org_id, 'Carmen Costos', 'cos@e2e.mx', 'costos');
+  (:org_id, 'Carmen Costos', 'cos@e2e.mx', 'costos'),
+  (:org_id, 'Pablo Proyectos', 'pro@e2e.mx', 'proyectos');
 
 select id as res_id  from usuario where org_id = :org_id and email = 'res@e2e.mx'  \gset
 select id as sup_id  from usuario where org_id = :org_id and email = 'sup@e2e.mx'  \gset
@@ -207,6 +208,50 @@ select :org_id, k.id, 'insumo', i.id,
 from concepto k, insumo i
 where k.org_id = :org_id and k.clave = 'E2E-ICP'
   and i.org_id = :org_id and i.clave in ('ICP-CEM', 'ICP-ARE', 'ICP-OFI');
+
+-- Catálogo global (0223): un concepto con precio y matriz que ningún otro spec toca. 12 × 20 + 0.5 × 300 = 390, de eso 150 a destajo.
+insert into insumo (org_id, tipo, clave, descripcion, unidad_id, costo_base) values
+  (:org_id, 'material',  'CGI-BLO', 'Block del catálogo global', :'unidad_m2', 20),
+  (:org_id, 'mano_obra', 'CGI-OFI', 'Oficial del catálogo global', :'unidad_m2', 300);
+insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id) values
+  (:org_id, 'concepto', 'E2E-CGL', 'Muro del catálogo global', :'unidad_m2', :'fam_obra');
+insert into cpu (org_id, concepto_id, version, precio_unitario, precio_destajo, vigente)
+select :org_id, id, 1, 390, 150, true from concepto where org_id = :org_id and clave = 'E2E-CGL';
+insert into explosion (org_id, concepto_id, tipo_hijo, insumo_id, categoria, cantidad, orden)
+select :org_id, k.id, 'insumo', i.id,
+       (case i.clave when 'CGI-OFI' then 'destajo' else 'material' end)::categoria_explosion,
+       case i.clave when 'CGI-OFI' then 0.5 else 12 end, case i.clave when 'CGI-OFI' then 1 else 0 end
+from concepto k, insumo i
+where k.org_id = :org_id and k.clave = 'E2E-CGL' and i.org_id = :org_id and i.clave in ('CGI-BLO', 'CGI-OFI');
+
+-- «Presupuesto de obras» (0221): una obra terminada con 20 % más volumen que su presupuesto, que arrancó con la versión 1 cuando el prototipo
+-- ya va en la 2, y con el mismo concepto en dos niveles. Prototipo propio y sin residente: ningún otro spec la toca. Sin `plantas`: con ellas
+-- se ofrecería como catálogo base de las obras nuevas (`q-escenario-nuevo`).
+insert into prototipo (org_id, proyecto_id, clave, nombre)
+values (:org_id, :'proyecto_id', 'CAS-PRE-E2E', 'Casa E2E de presupuesto') returning id as proto_pre \gset
+insert into nivel (org_id, clave, descripcion, orden) values (:org_id, 'PRE-PA', 'Planta alta de presupuesto', 90) returning id as nivel_pre \gset
+insert into prototipo_nodo (org_id, prototipo_id, tipo, nombre, clave, etapa_id, orden)
+values (:org_id, :'proto_pre', 'etapa', 'Cimentación', 'N-ETA', :'etapa_id', 1) returning id as pre_etapa \gset
+insert into prototipo_nodo (org_id, prototipo_id, parent_id, tipo, nombre, clave, nivel_id, orden) values
+  (:org_id, :'proto_pre', :'pre_etapa', 'nivel', 'Planta baja', 'N-PB', :'nivel_id', 1),
+  (:org_id, :'proto_pre', :'pre_etapa', 'nivel', 'Planta alta', 'N-PA', :'nivel_pre', 2);
+insert into prototipo_nodo (org_id, prototipo_id, parent_id, tipo, nombre, clave, concepto_id, cantidad, orden)
+select :org_id, :'proto_pre', n.id, 'concepto', c.descripcion, 'N-' || c.clave, c.id, 50, 1
+from prototipo_nodo n, concepto c
+where n.prototipo_id = :'proto_pre' and n.tipo = 'nivel' and c.org_id = :org_id and c.clave = 'E2E-EXC';
+insert into presupuesto (org_id, prototipo_id, version, vigente, monto_total) values
+  (:org_id, :'proto_pre', 1, false, 12000), (:org_id, :'proto_pre', 2, true, 14400);
+insert into partida_presupuesto (org_id, presupuesto_id, concepto_id, prototipo_nodo_id, cantidad, precio_unitario, importe)
+select :org_id, p.id, n.concepto_id, n.id, 40 + 10 * p.version, 120, (40 + 10 * p.version) * 120
+from presupuesto p join prototipo_nodo n on n.prototipo_id = p.prototipo_id and n.tipo = 'concepto'
+where p.prototipo_id = :'proto_pre';
+insert into obra (org_id, cluster_id, prototipo_id, clave, presupuesto_id)
+select :org_id, :'cluster_id', :'proto_pre', 'OBRA-PRESUPUESTO', p.id from presupuesto p where p.prototipo_id = :'proto_pre' and p.version = 1
+returning id as obra_pre \gset
+insert into actividad (org_id, obra_id, concepto_id, prototipo_nodo_id, descripcion, cant_base, cant_programada, precio_unitario, precio_destajo, modo_pago, nivel_id, etapa_id)
+select :org_id, :'obra_pre', n.concepto_id, n.id, n.nombre, 60, 60, 120, 90, 'destajo', padre.nivel_id, :'etapa_id'
+from prototipo_nodo n join prototipo_nodo padre on padre.id = n.parent_id where n.prototipo_id = :'proto_pre' and n.tipo = 'concepto';
+insert into registro_avance (org_id, actividad_id, delta_ejecutado) select :org_id, id, 60 from actividad where obra_id = :'obra_pre';
 
 commit;
 

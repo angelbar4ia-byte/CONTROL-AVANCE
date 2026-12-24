@@ -1,4 +1,4 @@
-"""Las reglas puras de lo que miden las capas de acabado de un muro (0221, A1e)."""
+"""Las reglas puras de lo que miden las capas de acabado de un muro (0224, A1e)."""
 
 from __future__ import annotations
 

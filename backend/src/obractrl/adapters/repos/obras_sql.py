@@ -354,6 +354,11 @@ class RepositorioObrasSQL:
             text("delete from programa_obra where obra_id = :obra_id"),
             {"obra_id": str(obra_id)},
         )
+        # Al volver a generarse toma el presupuesto que esté vigente entonces (0221).
+        await self._sesion.execute(
+            text("update obra set presupuesto_id = null where id = :obra_id"),
+            {"obra_id": str(obra_id)},
+        )
         return int(borradas)
 
     async def precios_vigentes(self, concepto_ids: list[UUID]) -> dict[str, dict[str, Any]]:
@@ -461,7 +466,21 @@ class RepositorioObrasSQL:
         obra recién generada saldría en semana natural aunque su plantilla
         dijera otra cosa, y no se corregiría hasta el primer `POST
         /obras/{id}/programa`.
+
+        En el mismo paso la obra toma el presupuesto vigente como su referencia
+        (0221): las versiones que se carguen después no la cambian hacia atrás.
         """
+        await self._sesion.execute(
+            text(
+                """
+                update obra o set presupuesto_id = p.id
+                  from presupuesto p join prototipo pr on pr.id = p.prototipo_id
+                 where o.id = :obra_id and p.prototipo_id = o.prototipo_id
+                   and p.vigente and not pr.de_una_obra
+                """
+            ),
+            {"obra_id": str(obra_id)},
+        )
         return (
             await self._sesion.execute(
                 text(

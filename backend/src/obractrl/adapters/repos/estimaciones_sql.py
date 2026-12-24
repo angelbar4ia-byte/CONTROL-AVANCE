@@ -301,21 +301,18 @@ class RepositorioEstimacionesSQL:
         return [dict(fila) for fila in filas]
 
     async def presupuesto_base_de(self, obra_id: UUID) -> Decimal | None:
-        """El presupuesto vigente del prototipo del que nació esta obra (§7.4).
+        """El presupuesto contra el que se compara esta obra (§7.4).
 
-        `presupuesto` cuelga de `prototipo`, no de `obra` —es el costo de la
-        plantilla, no de la casa construida—, así que se llega por
-        `obra.prototipo_id`. `None` si el prototipo no tiene una versión
+        `presupuesto` cuelga de `prototipo`, no de `obra`: cuál versión le toca
+        lo decide `app.presupuesto_de_obra` (0221). `None` si el prototipo no tiene una versión
         vigente: pasa en un prototipo que nunca cargó presupuesto, y devolver
         cero mentiría diciendo que cuesta cero en vez de "no se sabe".
         """
         return await self._sesion.scalar(
             text(
                 """
-                select p.monto_total
-                  from obra o
-                  join presupuesto p on p.prototipo_id = o.prototipo_id and p.vigente
-                 where o.id = cast(:obra_id as uuid)
+                select p.monto_total from presupuesto p
+                 where p.id = app.presupuesto_de_obra(cast(:obra_id as uuid))
                 """
             ),
             {"obra_id": str(obra_id)},

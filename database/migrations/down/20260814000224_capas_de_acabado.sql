@@ -1,4 +1,4 @@
--- down · 0221 · Acabados del muro por capas
+-- down · 0224 · Acabados del muro por capas
 alter table trazo drop constraint if exists ck_trazo_muro_capas, drop column if exists muro_capas;
 alter table muro_plantilla drop constraint if exists ck_muro_plantilla_capas, drop column if exists capas;
 comment on column muro_plantilla.acabado is null;

@@ -235,7 +235,7 @@ class ActualizarApuDesdeElemento:
         )
         if rol == "control_obra":
             async with self._uow:
-                await self._aplicar(fila, plan.cambios, p)
+                await self._aplicar(elemento_id, fila, plan.cambios, p)
                 numero = siguiente_version(await self._versiones.autorizadas(raiz, fila_id))
                 revision = await self._versiones.registrar(
                     elemento_id=elemento_id, raiz_id=raiz, fila_id=fila_id, clase="apu", estado="autorizada", version=numero,
@@ -264,13 +264,13 @@ class ActualizarApuDesdeElemento:
             raise ErrorDeElementoParametrico("El concepto de esta propuesta ya no está en el catálogo.")
         p = await self._planear(elemento, fila)
         async with self._uow:
-            await self._aplicar(fila, cambios, p)
+            await self._aplicar(revision["elemento_id"], fila, cambios, p)
             numero = siguiente_version(await self._versiones.autorizadas(revision["raiz_id"], revision["fila_id"]))
             await self._versiones.decidir(revision["id"], estado="autorizada", version=numero, decidio_id=usuario_id, decidio_rol=rol)
             await self._uow.commit()
         return numero
 
-    async def _aplicar(self, fila: dict[str, Any], cambios: list[CambioDeApu], p: dict[str, Any]) -> None:
+    async def _aplicar(self, elemento_id: UUID, fila: dict[str, Any], cambios: list[CambioDeApu], p: dict[str, Any]) -> None:
         """Cambia los renglones directos del APU y publica la versión nueva del CPU con el precio resultante."""
         concepto_id: UUID = fila["concepto_id"]
         clave = str(fila["clave"])
@@ -323,6 +323,7 @@ class ActualizarApuDesdeElemento:
                 "rendimiento": 0, "costo_unitario": costo, "importe": (cantidad * costo).quantize(Decimal("0.0001")), "orden": orden,
             }
 
+        await self._conceptos.guardar_matriz_vigente(concepto_id)
         orden = max((int(r["orden"] or 0) for r in renglones), default=0) + 1
         adjuntas = [r for r in renglones if cpu is not None and r["cpu_id"] == cpu["id"]]
         vivas = [r for r in renglones if r["cpu_id"] is None]
@@ -340,6 +341,8 @@ class ActualizarApuDesdeElemento:
         cpu_id = await self._conceptos.publicar_version_cpu(
             concepto_id, version=nueva.version, precio_unitario=nueva.precio.total.monto, precio_destajo=nueva.precio.destajo.monto,
             variante=None, retirar=list(retiradas),
+            # Es el precio de los parámetros de hoy del elemento: atiende la versión que quedó con el precio heredado.
+            version_concepto_id=await self._conceptos.version_sin_precio(concepto_id, elemento_id),
         )
         if adjuntas:
             # La versión nueva lleva su propia copia de la composición: la anterior queda como estaba, en el histórico.

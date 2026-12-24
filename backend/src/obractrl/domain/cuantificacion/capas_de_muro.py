@@ -1,4 +1,4 @@
-"""Qué mide cada capa de acabado en un muro (0221, A1e): a qué da cada pedazo de cara, sus bandas de altura, lo que se le quita y su partida.
+"""Qué mide cada capa de acabado en un muro (0224, A1e): a qué da cada pedazo de cara, sus bandas de altura, lo que se le quita y su partida.
 
 **Las caras.** Cada lado de un muro (``a``: a la izquierda del sentido de dibujo; ``b``: a la derecha) corre a paño por los intervalos que da la red
 (`recintos.caras_a_pano`, en metros sobre el eje) y sube desde la base del muro hasta su altura. Ese rectángulo (un trapecio bajo una losa

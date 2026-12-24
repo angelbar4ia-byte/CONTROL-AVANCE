@@ -80,7 +80,7 @@ class ArtefactoDelRastro(BaseModel):
     importe: Decimal | None
     conceptos: list[ConceptoDelRastro]
     muros: list[MuroDelRastro]
-    capas: list[CapaDelRastro] = Field(default_factory=list, description="Los acabados por capas que suman sus muros (0221).")
+    capas: list[CapaDelRastro] = Field(default_factory=list, description="Los acabados por capas que suman sus muros (0224).")
     avisos: list[str]
 
 

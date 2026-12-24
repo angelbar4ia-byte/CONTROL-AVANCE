@@ -59,11 +59,11 @@ insert into version_concepto (org_id, concepto_id, version, pu, huella, elemento
 select pg_temp.esperar('control de obra da de alta una versión por parámetro', count(*), 1)
   from version_concepto where version = 2 and elemento_id = 'e1000000-0000-0000-0000-000000000001' and parametros->>'seccion_b_cm' = '20';
 
--- 1b · Costos también (propone y, sobre un elemento pendiente, aplica)
+-- 1b · Costos también, con su precio por actualizar: activarla es de Control de obra (0223)
 select pg_temp.como('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000001', 'costos');
-insert into version_concepto (org_id, concepto_id, version, pu, huella, elemento_id, parametros, motivo) values
+insert into version_concepto (org_id, concepto_id, version, pu, huella, elemento_id, parametros, motivo, estado) values
   ('11111111-1111-1111-1111-111111111111', 'c1000000-0000-0000-0000-000000000001', 3, 100.00, 'h3',
-   'e1000000-0000-0000-0000-000000000001', '{"seccion_b_cm": 25}', 'seccion_b_cm: 20 → 25');
+   'e1000000-0000-0000-0000-000000000001', '{"seccion_b_cm": 25}', 'seccion_b_cm: 20 → 25', 'precio_por_actualizar');
 select pg_temp.esperar('costos da de alta una versión por parámetro', count(*), 1) from version_concepto where version = 3;
 
 -- 2 · Lo ya creado se congela: ni el PU ni los parámetros cambian

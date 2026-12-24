@@ -71,6 +71,8 @@ import Torre from '@/torre/Torre';
 import ExtraCatalogo from '@/extras/ExtraCatalogo';
 import Revisiones from '@/revisiones/Revisiones';
 import CierresDeObra from '@/cierresObra/CierresDeObra';
+import CatalogoGlobal from '@/catalogo-global/CatalogoGlobal';
+import { rutaInicial } from '@/shell/navegacion';
 import Presupuesto from '@/presupuesto/Presupuesto';
 import Procesos from '@/procesos/Procesos';
 import Bitacora from '@/bitacora/Bitacora';
@@ -111,12 +113,11 @@ function Rutas() {
         }
       >
         {/* La ruta inicial depende del rol (§5.1): el Residente entra a sus
-            obras; los otros tres a la Torre de control, que es la primera
-            entrada de su sidebar. */}
+            obras, Proyectos al catálogo y los demás a la Torre de control. */}
         <Route
           index
           element={
-            <Navigate to={sesion.rol === 'residente' ? '/obras' : '/torre'} replace />
+            <Navigate to={rutaInicial(sesion.rol)} replace />
           }
         />
         {/* Torre de control: una sola implementación montada para los tres
@@ -139,6 +140,9 @@ function Rutas() {
         <Route path="/presupuesto" element={<Presupuesto />} />
         <Route path="/config/presupuesto" element={<Presupuesto />} />
         <Route path="/rendimientos" element={<Presupuesto />} />
+        {/* Cada concepto con sus versiones, su matriz y su precio (0223): Costos prepara, Control de obra
+            autoriza, Super intendente y Proyectos consultan. */}
+        <Route path="/catalogo-global" element={<CatalogoGlobal />} />
         {/* Las features se registran aquí conforme se implementan. */}
         {/* Proyecto → Cluster → Obra: una sola pantalla montada en la ruta
             que cada rol trae en su sidebar (§5.1, §5.3) — "Mis obras" y

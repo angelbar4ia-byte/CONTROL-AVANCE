@@ -70,7 +70,7 @@ class UsuarioRespuesta(BaseModel):
     nombre: str
     email: str
     rol: str = Field(
-        description="residente | supervisor | control_obra | super_intendente"
+        description="residente | supervisor | control_obra | super_intendente | costos | proyectos"
     )
     cedula: str | None = None
     telefono: str | None = None

@@ -1,4 +1,4 @@
-"""Las capas de acabado como datos (0221): la copia del catálogo, las bandas y que en una cara nada se cobre dos veces."""
+"""Las capas de acabado como datos (0224): la copia del catálogo, las bandas y que en una cara nada se cobre dos veces."""
 
 from __future__ import annotations
 

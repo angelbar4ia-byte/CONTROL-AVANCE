@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { navegacionDe, rutaPermitida, type Rol } from '@/shell/navegacion';
+import { navegacionDe, rutaInicial, rutaPermitida, type Rol } from '@/shell/navegacion';
 import { colorAvance, fmtFecha, fmtMXN, fmtNum, fmtPct, fmtSemana } from '@/lib/formato';
 
 const ROLES: readonly Rol[] = [
@@ -97,6 +97,15 @@ describe('navegación por rol (§5.1)', () => {
       navegacionDe(rol).some((s) => s.items.some((i) => i.a === '/cierres-obra')),
     );
     expect(conCierreObra).toEqual(['super_intendente']);
+  });
+
+  it('el catálogo global lo ven quienes arman presupuesto; Proyectos entra ahí y no ve obras', () => {
+    const todos: readonly Rol[] = [...ROLES, 'costos', 'proyectos'];
+    const conCatalogo = todos.filter((rol) => rutaPermitida(rol, '/catalogo-global'));
+    expect(conCatalogo).toEqual(['control_obra', 'super_intendente', 'costos', 'proyectos']);
+    expect(rutaPermitida('proyectos', '/obras')).toBe(false);
+    expect(rutaInicial('proyectos')).toBe('/catalogo-global');
+    for (const rol of ROLES) expect(rutaPermitida(rol, rutaInicial(rol))).toBe(true);
   });
 
   it('rutaPermitida acepta subrutas del módulo', () => {

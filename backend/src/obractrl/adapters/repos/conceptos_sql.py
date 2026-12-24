@@ -95,6 +95,20 @@ _COLUMNAS_EXPLOSION = """
     categoria, cantidad, rendimiento, costo_unitario, importe, orden
 """
 
+MATRIZ_EN_JSON = """
+    (select jsonb_agg(jsonb_build_object(
+                'viva', e.cpu_id is null, 'tipo_hijo', e.tipo_hijo, 'insumo_id', e.insumo_id, 'concepto_hijo_id', e.concepto_hijo_id,
+                'categoria', e.categoria, 'cantidad', e.cantidad, 'rendimiento', e.rendimiento, 'costo_unitario', e.costo_unitario,
+                'importe', e.importe, 'orden', e.orden, 'formula', e.formula,
+                'costo', coalesce(nullif(e.costo_unitario, 0), nullif(i.costo_base_actualizado, 0), nullif(i.costo_base, 0),
+                                  (select h.precio_unitario from cpu h
+                                    where h.concepto_id = e.concepto_hijo_id and h.vigente and h.variante is null))
+             ) order by e.orden, e.id)
+       from explosion e left join insumo i on i.id = e.insumo_id
+      where e.concepto_id = v.concepto_id and (e.cpu_id is null or e.cpu_id = v.cpu_id))
+"""
+"""La matriz de la versión `v` con todo lo necesario para volver a ponerla en vigor. `costo` es el que se usó, para mostrarla."""
+
 _PROFUNDIDAD_MAXIMA = 32
 """Espeja `domain.catalogos.apu._PROFUNDIDAD_MAXIMA`.
 
@@ -534,10 +548,25 @@ class RepositorioConceptosSQL:
         `concepto_id` sin filtrar versión, así que dejar las filas viejas al
         publicar una versión nueva duplicaría el consumo teórico (§7.7).
         Lo borrado queda en el snapshot del lote y la reversa lo repone
-        (§10.8).
+        (§10.8), y la versión vigente guarda la suya para el catálogo global.
         """
+        await self.guardar_matriz_vigente(concepto_id)
         await self._sesion.execute(
             text("delete from explosion where concepto_id = :id"),
+            {"id": str(concepto_id)},
+        )
+
+    async def guardar_matriz_vigente(self, concepto_id: UUID) -> None:
+        """Copia la matriz de hoy a la versión principal del concepto (0223), antes de que otra la sustituya."""
+        await self._sesion.execute(
+            text(
+                f"""
+                update version_concepto v
+                   set matriz = coalesce({MATRIZ_EN_JSON}, '[]'::jsonb)
+                  from cpu k
+                 where k.id = v.cpu_id and k.vigente and k.variante is null and v.concepto_id = :id
+                """
+            ),
             {"id": str(concepto_id)},
         )
 
@@ -628,8 +657,11 @@ class RepositorioConceptosSQL:
         precio_destajo: Decimal,
         variante: str | None,
         retirar: list[int],
+        version_concepto_id: UUID | None = None,
     ) -> UUID:
         """Retira las versiones indicadas e inserta la nueva como vigente.
+
+        `version_concepto_id` es la versión del catálogo global a la que pertenece el precio; sin ella, la base crea una (0223).
 
         El orden importa y por eso las dos escrituras van juntas:
         `uq_cpu_vigente` es un índice único parcial —no diferible—, así que
@@ -655,7 +687,7 @@ class RepositorioConceptosSQL:
                 },
             )
 
-        return (
+        cpu_id: UUID = (
             await self._sesion.execute(
                 text(
                     """
@@ -668,7 +700,7 @@ class RepositorioConceptosSQL:
                             -- Decimal puede viajar como entero y perder los
                             -- decimales en silencio.
                             cast(:precio_unitario as numeric),
-                            cast(:precio_destajo as numeric), true)
+                            cast(:precio_destajo as numeric), :vigente)
                     returning id
                     """
                 ),
@@ -678,9 +710,29 @@ class RepositorioConceptosSQL:
                     "variante": variante,
                     "precio_unitario": precio_unitario,
                     "precio_destajo": precio_destajo,
+                    "vigente": version_concepto_id is None,
                 },
             )
         ).scalar_one()
+        if version_concepto_id is not None:
+            # Primero se liga y después entra en vigor: el disparador de `cpu` encuentra la versión y la activa.
+            await self._sesion.execute(
+                text("update version_concepto set cpu_id = :k where id = :v"), {"k": str(cpu_id), "v": str(version_concepto_id)}
+            )
+            await self._sesion.execute(text("update cpu set vigente = true where id = :k"), {"k": str(cpu_id)})
+        return cpu_id
+
+    async def version_sin_precio(self, concepto_id: UUID, elemento_id: UUID) -> UUID | None:
+        """La versión que dejó el último cambio de parámetros del elemento y todavía no tiene su precio (0223)."""
+        return (
+            await self._sesion.execute(
+                text(
+                    "select id from version_concepto where concepto_id = :c and elemento_id = :e and estado = 'precio_por_actualizar' "
+                    "order by version desc limit 1"
+                ),
+                {"c": str(concepto_id), "e": str(elemento_id)},
+            )
+        ).scalar_one_or_none()
 
     async def eliminar_version_cpu(
         self, concepto_id: UUID, *, version: int, variante: str | None = None

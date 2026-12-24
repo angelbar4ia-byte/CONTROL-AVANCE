@@ -15,7 +15,7 @@ export interface UsuarioRespuesta {
   id: string;
   nombre: string;
   email: string;
-  /** residente | supervisor | control_obra | super_intendente */
+  /** residente | supervisor | control_obra | super_intendente | costos | proyectos */
   rol: string;
   cedula?: UsuarioRespuestaCedula;
   telefono?: UsuarioRespuestaTelefono;

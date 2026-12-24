@@ -9,6 +9,8 @@ import type { RendimientoPorConceptoRespuestaConceptoId } from "./rendimientoPor
 import type { RendimientoPorConceptoRespuestaConceptoClave } from "./rendimientoPorConceptoRespuestaConceptoClave";
 import type { RendimientoPorConceptoRespuestaConceptoDescripcion } from "./rendimientoPorConceptoRespuestaConceptoDescripcion";
 import type { RendimientoPorConceptoRespuestaUnidadClave } from "./rendimientoPorConceptoRespuestaUnidadClave";
+import type { RendimientoPorConceptoRespuestaDestajoPresupuestado } from "./rendimientoPorConceptoRespuestaDestajoPresupuestado";
+import type { RendimientoPorConceptoRespuestaDestajoAlAvance } from "./rendimientoPorConceptoRespuestaDestajoAlAvance";
 import type { RendimientoPorConceptoRespuestaDesviacionPct } from "./rendimientoPorConceptoRespuestaDesviacionPct";
 
 /**
@@ -23,18 +25,30 @@ export interface RendimientoPorConceptoRespuesta {
   cantidad_presupuestada: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   importe_presupuestado: string;
+  /**
+   * Lo que el presupuesto preveía para el avance que lleva el concepto.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  importe_al_avance: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   cantidad_ejecutada: string;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
-  importe_ejecutado: string;
   /**
-   * Ejecutado menos presupuestado. Positivo es gastar de más.
+   * Al precio total, el mismo del presupuesto.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  importe_ejecutado: string;
+  /** Actividades con avance y sin precio: no suman a lo ejecutado. */
+  sin_precio?: number;
+  destajo_presupuestado?: RendimientoPorConceptoRespuestaDestajoPresupuestado;
+  destajo_al_avance?: RendimientoPorConceptoRespuestaDestajoAlAvance;
+  /**
+   * Ejecutado menos lo presupuestado para ese avance. Positivo es gastar de más.
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   desviacion_importe: string;
-  /** `null` cuando no había presupuesto: dividir entre cero no da infinito, da que la pregunta no aplica. */
+  /** `null` cuando no hay presupuesto o avance contra el cual comparar: dividir entre cero no da infinito, da que la pregunta no aplica. */
   desviacion_pct?: RendimientoPorConceptoRespuestaDesviacionPct;
-  /** sin_presupuesto | no_ejecutado | sobre_costo | bajo_costo | dentro_de_rango. `no_ejecutado` no es un ahorro: es trabajo que no se hizo. */
+  /** sin_presupuesto | no_ejecutado | sobre_costo | bajo_costo | dentro_de_rango | sin_precio. `no_ejecutado` no es un ahorro: es trabajo que no se ha hecho. */
   clasificacion: string;
   /** Incluye alta extra-catálogo (§11.2). */
   extra?: boolean;

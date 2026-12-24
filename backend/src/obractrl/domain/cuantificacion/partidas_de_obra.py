@@ -40,7 +40,7 @@ class Partida:
     ruta: tuple[UUID, ...] = ()
     """Los nodos del camino de la partida, de ella hasta la raíz (0214): sirve para saber si está dentro de una rama, como la losa donde arranca un nivel."""
     ruta_nombres: tuple[str, ...] = ()
-    """Los nombres de ese mismo camino (0221): la partida de una capa de acabado se reconoce por la planta o la fachada que nombra."""
+    """Los nombres de ese mismo camino (0224): la partida de una capa de acabado se reconoce por la planta o la fachada que nombra."""
 
 
 def partida_en_capa(partidas: Sequence[Partida], concepto_id: UUID, ctx: Contexto) -> Partida | None:

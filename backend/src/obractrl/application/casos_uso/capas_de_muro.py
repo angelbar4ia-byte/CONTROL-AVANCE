@@ -1,4 +1,4 @@
-"""Las capas de acabado (0221, A1e): el catálogo y su semilla, el ajuste a mano de las caras de un muro y las partidas elegidas cuando hay duda.
+"""Las capas de acabado (0224, A1e): el catálogo y su semilla, el ajuste a mano de las caras de un muro y las partidas elegidas cuando hay duda.
 
 El catálogo y las partidas los escriben Costos y Control de obra; la cara de un muro, quien traza. Lo que cada capa mide lo decide
 ``domain.cuantificacion.capas_de_muro`` y entra a la obra por los aportes.

@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0221 · Acabados del muro por capas (A1e, parte C1)
+-- ObraCtrl · 0224 · Acabados del muro por capas (A1e, parte C1)
 --
 -- Un artefacto de muro lleva en cada cara una pila de capas intercambiables (repello, fina, pintura, piedra…). Cada capa trae sus conceptos del
 -- presupuesto por banda de altura (0–3.00 y +3.00).
@@ -73,9 +73,9 @@ alter table trazo add column if not exists muro_capas jsonb;
 alter table trazo drop constraint if exists ck_trazo_muro_capas;
 alter table trazo add constraint ck_trazo_muro_capas check (muro_capas is null or jsonb_typeof(muro_capas) = 'object');
 
-comment on column muro_plantilla.capas is 'Capas de acabado por cara (0221): copia del catálogo. NULL = el artefacto no lleva acabados.';
-comment on column muro_plantilla.acabado is 'En desuso desde 0221 (el acabado va por capas). Se conserva.';
-comment on column trazo.muro_capas is 'Ajuste a mano de las capas de un muro, por lado a/b (0221). NULL = lo del artefacto.';
+comment on column muro_plantilla.capas is 'Capas de acabado por cara (0224): copia del catálogo. NULL = el artefacto no lleva acabados.';
+comment on column muro_plantilla.acabado is 'En desuso desde 0224 (el acabado va por capas). Se conserva.';
+comment on column trazo.muro_capas is 'Ajuste a mano de las capas de un muro, por lado a/b (0224). NULL = lo del artefacto.';
 
 -- RLS ------------------------------------------------------------------------------------------------------------------------------------------
 

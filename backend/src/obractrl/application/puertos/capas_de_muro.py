@@ -1,4 +1,4 @@
-"""Lo que las capas de acabado (0221) piden a la base."""
+"""Lo que las capas de acabado (0224) piden a la base."""
 
 from __future__ import annotations
 

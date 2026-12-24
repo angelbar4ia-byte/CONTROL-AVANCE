@@ -32,6 +32,7 @@ from obractrl.adapters.api.v1.carpinteria import router as router_carpinteria
 from obractrl.adapters.api.v1.castillos_de_la_red import (
     router as router_castillos_de_la_red,
 )
+from obractrl.adapters.api.v1.catalogo_global import router as router_catalogo_global
 from obractrl.adapters.api.v1.catalogo_guia import router as router_catalogo_guia
 from obractrl.adapters.api.v1.catalogos import router as router_catalogos
 from obractrl.adapters.api.v1.catalogos_de_artefacto import (
@@ -174,6 +175,7 @@ api_v1.include_router(router_usuarios)
 api_v1.include_router(router_torre)
 api_v1.include_router(router_proyectos)
 api_v1.include_router(router_catalogos)
+api_v1.include_router(router_catalogo_global)
 api_v1.include_router(router_rastro_de_artefactos)
 api_v1.include_router(router_ensambles)
 api_v1.include_router(router_obras)

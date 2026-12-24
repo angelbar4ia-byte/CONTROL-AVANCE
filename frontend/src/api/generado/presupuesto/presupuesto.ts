@@ -5,24 +5,30 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
   InfiniteData,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
   UseInfiniteQueryOptions,
   UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
 import type {
+  CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  ComparacionDeVersionesRespuesta,
+  ElegirPresupuestoPeticion,
   HTTPValidationError,
   PresupuestoDeObrasApiV1PresupuestosObrasGetParams,
   PresupuestoRespuesta,
@@ -30,6 +36,8 @@ import type {
   RendimientoPorCuadrillaRespuesta,
   RendimientosDeObraApiV1ObrasObraIdRendimientosGetParams,
   ResumenDeObraRespuesta,
+  UmbralPeticion,
+  UmbralRespuesta,
   VersionRespuesta,
 } from ".././modelo";
 
@@ -38,11 +46,10 @@ import { peticion } from "../../cliente";
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * El presupuesto del **prototipo** que la obra instancia (§7.3).
+ * La versión del presupuesto contra la que se compara la obra (§7.3).
 
-Una obra no tiene presupuesto propio: lo tiene el modelo de vivienda, y
-todas las obras que lo instancian comparten el mismo.
- * @summary Presupuesto vigente de la obra
+Es la que estaba vigente cuando se generó, no la más nueva del prototipo.
+ * @summary Presupuesto de la obra
  */
 export const presupuestoDeObraApiV1ObrasObraIdPresupuestoGet = (
   obraId: string,
@@ -223,7 +230,7 @@ export function usePresupuestoDeObraApiV1ObrasObraIdPresupuestoGetInfinite<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Presupuesto vigente de la obra
+ * @summary Presupuesto de la obra
  */
 
 export function usePresupuestoDeObraApiV1ObrasObraIdPresupuestoGetInfinite<
@@ -415,7 +422,7 @@ export function usePresupuestoDeObraApiV1ObrasObraIdPresupuestoGet<
   queryKey: DataTag<QueryKey, TData, TError>;
 };
 /**
- * @summary Presupuesto vigente de la obra
+ * @summary Presupuesto de la obra
  */
 
 export function usePresupuestoDeObraApiV1ObrasObraIdPresupuestoGet<
@@ -457,6 +464,119 @@ export function usePresupuestoDeObraApiV1ObrasObraIdPresupuestoGet<
   return query;
 }
 
+/**
+ * La obra conserva la versión con la que se generó; esto la cambia a mano (0221).
+ * @summary Elegir contra qué versión del presupuesto se compara la obra
+ */
+export const elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut = (
+  obraId: string,
+  elegirPresupuestoPeticion: ElegirPresupuestoPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<void>(
+    {
+      url: `/api/v1/obras/${obraId}/presupuesto`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: elegirPresupuestoPeticion,
+    },
+    options,
+  );
+};
+
+export const getElegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPutMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut>
+      >,
+      TError,
+      { obraId: string; data: ElegirPresupuestoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut>
+    >,
+    TError,
+    { obraId: string; data: ElegirPresupuestoPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut>
+      >,
+      { obraId: string; data: ElegirPresupuestoPeticion }
+    > = (props) => {
+      const { obraId, data } = props ?? {};
+
+      return elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut(
+        obraId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ElegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut>
+    >
+  >;
+export type ElegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPutMutationBody =
+  ElegirPresupuestoPeticion;
+export type ElegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPutMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Elegir contra qué versión del presupuesto se compara la obra
+ */
+export const useElegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut>
+      >,
+      TError,
+      { obraId: string; data: ElegirPresupuestoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof elegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPut>
+  >,
+  TError,
+  { obraId: string; data: ElegirPresupuestoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getElegirPresupuestoDeObraApiV1ObrasObraIdPresupuestoPutMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
 /**
  * El mismo presupuesto que `GET /obras/{id}/presupuesto`, pero sin pasar
 por una obra — para pantallas que ya están paradas sobre el prototipo
@@ -2844,3 +2964,1130 @@ export function usePresupuestoDeObrasApiV1PresupuestosObrasGet<
 
   return query;
 }
+
+/**
+ * @summary Qué cambió entre dos versiones del presupuesto
+ */
+export const cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet = (
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ComparacionDeVersionesRespuesta>(
+    {
+      url: `/api/v1/presupuestos/${presupuestoId}/cambios`,
+      method: "GET",
+      params,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfiniteQueryKey =
+  (
+    presupuestoId?: string,
+    params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/presupuestos/${presupuestoId}/cambios`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetQueryKey =
+  (
+    presupuestoId?: string,
+    params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  ) => {
+    return [
+      `/api/v1/presupuestos/${presupuestoId}/cambios`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    presupuestoId: string,
+    params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfiniteQueryKey(
+        presupuestoId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+        >
+      >
+    > = ({ signal }) =>
+      cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet(
+        presupuestoId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!presupuestoId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >
+  >;
+export type CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params:
+    | undefined
+    | CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué cambió entre dos versiones del presupuesto
+ */
+
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetInfiniteQueryOptions(
+      presupuestoId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    presupuestoId: string,
+    params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetQueryKey(
+        presupuestoId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+        >
+      >
+    > = ({ signal }) =>
+      cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet(
+        presupuestoId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!presupuestoId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+      >
+    >
+  >;
+export type CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetQueryError =
+  void | HTTPValidationError;
+
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet<
+  TData = Awaited<
+    ReturnType<typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params:
+    | undefined
+    | CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet<
+  TData = Awaited<
+    ReturnType<typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet<
+  TData = Awaited<
+    ReturnType<typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué cambió entre dos versiones del presupuesto
+ */
+
+export function useCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet<
+  TData = Awaited<
+    ReturnType<typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  presupuestoId: string,
+  params?: CambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCambiosDeVersionApiV1PresupuestosPresupuestoIdCambiosGetQueryOptions(
+      presupuestoId,
+      params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Desde qué porcentaje se marca una desviación
+ */
+export const verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<UmbralRespuesta>(
+    {
+      url: `/api/v1/configuracion/umbral-de-desviacion`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfiniteQueryKey =
+  () => {
+    return ["infinite", `/api/v1/configuracion/umbral-de-desviacion`] as const;
+  };
+
+export const getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetQueryKey =
+  () => {
+    return [`/api/v1/configuracion/umbral-de-desviacion`] as const;
+  };
+
+export const getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+        >
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+        >
+      >
+    > = ({ signal }) =>
+      verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >
+  >;
+export type VerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfiniteQueryError =
+  unknown;
+
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Desde qué porcentaje se marca una desviación
+ */
+
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+        >
+      >
+    > = ({ signal }) =>
+      verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+      >
+    >
+  >;
+export type VerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetQueryError =
+  unknown;
+
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Desde qué porcentaje se marca una desviación
+ */
+
+export function useVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionGetQueryOptions(
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Cambiar el umbral de desviación de la organización
+ */
+export const fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut = (
+  umbralPeticion: UmbralPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<UmbralRespuesta>(
+    {
+      url: `/api/v1/configuracion/umbral-de-desviacion`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: umbralPeticion,
+    },
+    options,
+  );
+};
+
+export const getFijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPutMutationOptions =
+  <TError = HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut
+        >
+      >,
+      TError,
+      { data: UmbralPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut
+      >
+    >,
+    TError,
+    { data: UmbralPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut
+        >
+      >,
+      { data: UmbralPeticion }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type FijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut
+      >
+    >
+  >;
+export type FijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPutMutationBody =
+  UmbralPeticion;
+export type FijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPutMutationError =
+  HTTPValidationError;
+
+/**
+ * @summary Cambiar el umbral de desviación de la organización
+ */
+export const useFijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut =
+  <TError = HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut
+          >
+        >,
+        TError,
+        { data: UmbralPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof fijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPut
+      >
+    >,
+    TError,
+    { data: UmbralPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getFijarUmbralDeDesviacionApiV1ConfiguracionUmbralDeDesviacionPutMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };

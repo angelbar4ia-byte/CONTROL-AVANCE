@@ -90,7 +90,7 @@ class CaraDeMuro:
     vanos: tuple[Vano, ...] = ()
     error: str | None = None
     con_capas: bool = False
-    """Los acabados por capas del muro (0221) ya miden esta cara: el acabado `muro` del tipo de espacio no la cuenta."""
+    """Los acabados por capas del muro (0224) ya miden esta cara: el acabado `muro` del tipo de espacio no la cuenta."""
 
 
 AVISO_CON_CAPAS = "las caras cuyo muro tiene acabados por capas no cuentan aquí: las miden sus capas."

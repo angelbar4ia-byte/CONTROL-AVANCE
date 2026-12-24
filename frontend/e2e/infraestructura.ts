@@ -49,6 +49,7 @@ export const ROLES = {
   control: process.env.E2E_USUARIO_CONTROL ?? '',
   superIntendente: process.env.E2E_USUARIO_SUPER_INTENDENTE ?? '',
   costos: process.env.E2E_USUARIO_COSTOS ?? '',
+  proyectos: process.env.E2E_USUARIO_PROYECTOS ?? '',
 } as const;
 
 export type Rol = keyof typeof ROLES;
@@ -67,6 +68,7 @@ const variablesFaltantes = [
   ['E2E_USUARIO_CONTROL', ROLES.control],
   ['E2E_USUARIO_SUPER_INTENDENTE', ROLES.superIntendente],
   ['E2E_USUARIO_COSTOS', ROLES.costos],
+  ['E2E_USUARIO_PROYECTOS', ROLES.proyectos],
 ]
   .filter(([, valor]) => !valor)
   .map(([nombre]) => nombre);

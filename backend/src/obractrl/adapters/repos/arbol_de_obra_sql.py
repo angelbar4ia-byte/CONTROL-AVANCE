@@ -42,7 +42,7 @@ class RepositorioArbolDeObraSQL:
     # --- el clon ---------------------------------------------------------------------------------------------
 
     async def clonar(
-        self, prototipo_id: UUID, clave: str, version_id: UUID | None = None
+        self, prototipo_id: UUID, clave: str, version_id: UUID | None = None, *, obra_id: UUID | None = None
     ) -> tuple[UUID, dict[UUID, UUID]]:
         """Un prototipo de un solo uso con el mismo árbol (cantidades incluidas) y el presupuesto vigente como versión 1.
 
@@ -116,10 +116,14 @@ class RepositorioArbolDeObraSQL:
                 mapa[n] = UUID(str(nid))
                 de_origen[f["origen_id"]] = mapa[n]
                 pendientes.discard(n)
-        # El presupuesto vigente pasa como la versión 1 del clon, ya confirmada y activa.
+        # El presupuesto de la obra (su versión de referencia, 0221) pasa como la versión 1 del clon, ya confirmada y activa.
         vigente = (
             await s.execute(
-                text("select id, monto_total from presupuesto where prototipo_id = :id and vigente"), {"id": str(prototipo_id)}
+                text(
+                    "select id, monto_total from presupuesto where id = coalesce(app.presupuesto_de_obra(cast(:o as uuid)), "
+                    "(select id from presupuesto where prototipo_id = :id and vigente))"
+                ),
+                {"id": str(prototipo_id), "o": str(obra_id) if obra_id else None},
             )
         ).mappings().first()
         if vigente is not None:

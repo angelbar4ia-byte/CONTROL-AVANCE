@@ -141,11 +141,11 @@ class PlantillaDeMuroPeticion(BaseModel):
     partes: list[ParteDeAlturaDePlantilla] = Field(default_factory=list, max_length=20)
     elementos: list[ElementoDePlantilla] = Field(default_factory=list, max_length=40)
     acabado: dict[str, dict[str, bool]] | None = Field(
-        default=None, deprecated=True, description="En desuso (0221): el acabado va en `capas`. Sí/No por capa y cara; lo que falta toma el defecto."
+        default=None, deprecated=True, description="En desuso (0224): el acabado va en `capas`. Sí/No por capa y cara; lo que falta toma el defecto."
     )
     capas: CapasDelArtefactoPeticion | None = Field(
         default=None,
-        description="Las capas de acabado de cada cara (0221). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía.",
+        description="Las capas de acabado de cada cara (0224). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía.",
     )
     prototipo: str | None = Field(
         default=None, max_length=40,
@@ -894,7 +894,7 @@ class ComposicionDelArtefacto(BaseModel):
     area_m2: Decimal
     mamposteria: MamposteriaDeComposicion
     elementos: list[ElementoDeComposicion]
-    capas: list[CapaDeComposicion] = Field(default_factory=list, description="Los acabados por capas en el muro de muestra (0221).")
+    capas: list[CapaDeComposicion] = Field(default_factory=list, description="Los acabados por capas en el muro de muestra (0224).")
     avisos: list[str]
     costo: CostoDelArtefactoRespuesta | None = Field(default=None, description="Lo que cuesta; `null` para quien no puede ver precios.")
 

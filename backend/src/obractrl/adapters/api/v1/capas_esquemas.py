@@ -1,4 +1,4 @@
-"""Los esquemas de una capa de acabado que comparten el catálogo, el artefacto y el muro (0221)."""
+"""Los esquemas de una capa de acabado que comparten el catálogo, el artefacto y el muro (0224)."""
 
 from __future__ import annotations
 

@@ -10,6 +10,10 @@ import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaConceptoClave } fr
 import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaConceptoDescripcion } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaConceptoDescripcion";
 import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaUnidadClave } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaUnidadClave";
 import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaPrototipoNodoId } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaPrototipoNodoId";
+import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaNivel } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaNivel";
+import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaNivelOrden } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaNivelOrden";
+import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaEtapa } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaEtapa";
+import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuestaEtapaOrden } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuestaEtapaOrden";
 
 export interface ObractrlAdaptersApiV1PresupuestoPartidaRespuesta {
   id: string;
@@ -25,4 +29,8 @@ export interface ObractrlAdaptersApiV1PresupuestoPartidaRespuesta {
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   importe: string;
   orden: number;
+  nivel?: ObractrlAdaptersApiV1PresupuestoPartidaRespuestaNivel;
+  nivel_orden?: ObractrlAdaptersApiV1PresupuestoPartidaRespuestaNivelOrden;
+  etapa?: ObractrlAdaptersApiV1PresupuestoPartidaRespuestaEtapa;
+  etapa_orden?: ObractrlAdaptersApiV1PresupuestoPartidaRespuestaEtapaOrden;
 }

@@ -1,4 +1,4 @@
-"""Acabados del muro por capas (0221, A1e): el catálogo de capas y su semilla, las capas de cada lado de un muro, las partidas elegidas cuando hay
+"""Acabados del muro por capas (0224, A1e): el catálogo de capas y su semilla, las capas de cada lado de un muro, las partidas elegidas cuando hay
 duda y la actualización de los muros de una hoja. Controladores delgados: las reglas viven en el dominio.
 """
 

@@ -15,4 +15,5 @@ export const Rol = {
   control_obra: "control_obra",
   super_intendente: "super_intendente",
   costos: "costos",
+  proyectos: "proyectos",
 } as const;

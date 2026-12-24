@@ -133,7 +133,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         self, *, elementos: Any, parametrico: Any, plantillas: Any | None = None, aplicar: Any | None = None, capas: Any | None = None, **deps: Any
     ) -> None:
         super().__init__(elementos=elementos, **deps)
-        # El catálogo de capas de acabado (0221) y los muros de una hoja.
+        # El catálogo de capas de acabado (0224) y los muros de una hoja.
         self._capas = capas
         # Para medir un muro con la altura del nivel al que se pasa (0214).
         self._aplicar = aplicar
@@ -360,7 +360,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         }
 
     async def _capas_de_muestra(self, datos: dict[str, Any], *, largo_m: Decimal, altura_m: Decimal) -> list[dict[str, Any]]:
-        """Los acabados por capas en el muro de muestra (0221): cada lado lleva la lista de la cara que le da la ubicación del artefacto, y cada
+        """Los acabados por capas en el muro de muestra (0224): cada lado lleva la lista de la cara que le da la ubicación del artefacto, y cada
         concepto los m² de su banda que caben en la altura. Sin losas ni vanos: es una muestra."""
         por_cara = datos.get("capas")
         if not por_cara:
@@ -813,7 +813,7 @@ class ColocarElementosDeMuro(GestionarVanos):
             ubicacion=hacia["ubicacion"], plantilla_id=hacia["id"],
         )
 
-    # ── Los muros de una hoja a la versión vigente de su artefacto (0221) ──────────────────────────
+    # ── Los muros de una hoja a la versión vigente de su artefacto (0224) ──────────────────────────
 
     async def _por_actualizar(self, plano_id: UUID, plantilla_id: UUID) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
         """La versión a la que se actualiza (la última autorizada), las versiones del artefacto y los muros de la hoja con una anterior."""

@@ -21,7 +21,7 @@ export interface ComposicionDelArtefacto {
   area_m2: string;
   mamposteria: MamposteriaDeComposicion;
   elementos: ElementoDeComposicion[];
-  /** Los acabados por capas en el muro de muestra (0221). */
+  /** Los acabados por capas en el muro de muestra (0224). */
   capas?: CapaDeComposicion[];
   avisos: string[];
   /** Lo que cuesta; `null` para quien no puede ver precios. */
