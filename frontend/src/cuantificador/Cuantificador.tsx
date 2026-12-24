@@ -37,6 +37,7 @@ import {
   useRegistrarTrazoApiV1PlanosPlanoIdTrazosPost,
   useTraerTrazoApiV1TrazosTrazoIdTraerPost,
   useEliminarTrazoApiV1TrazosTrazoIdDelete,
+  useEliminarTrazosApiV1TrazosEliminarPost,
   useTransformarTrazosApiV1TrazosTransformarPost,
   useColocarVanoApiV1TrazosTrazoIdVanosPost,
   useVerMuroApiV1TrazosTrazoIdMuroGet,
@@ -296,6 +297,7 @@ import { marcasDeArtefactos } from './artefactos/marcas';
 import { esGeneral, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto, rotuloEnElPlano } from './artefactos/reglas';
 import { useColocacion } from './artefactos/useColocacion';
 import { GuardarComoJuego } from './artefactos/GuardarComoJuego';
+import { guardarPorPartes, POR_LLAMADA, sinLoPuesto } from './artefactos/propuestas';
 import { PonerMueble } from './artefactos/PonerMueble';
 import { PaletaDeInstalaciones } from './artefactos/PaletaDeInstalaciones';
 import { PropuestosDeMueble } from './artefactos/PropuestosDeMueble';
@@ -1130,6 +1132,7 @@ export function EspacioDeTrazo({
 
   const agregarHueco = useAgregarHuecoApiV1TrazosTrazoIdHuecosPost<ErrorApi>();
   const eliminar = useEliminarTrazoApiV1TrazosTrazoIdDelete<ErrorApi>();
+  const eliminarVarios = useEliminarTrazosApiV1TrazosEliminarPost<ErrorApi>();
   const registrarTrazo = useRegistrarTrazoApiV1PlanosPlanoIdTrazosPost<ErrorApi>();
   const trazarTramo = useTrazarTramoApiV1PlanosPlanoIdRedDeMurosTramosPost<ErrorApi>();
   const moverNodoDeRed = useMoverNodoApiV1RedDeMurosNodosNodoIdPatch<ErrorApi>();
@@ -1427,9 +1430,9 @@ export function EspacioDeTrazo({
   /** Mueve el trazo elegido `dx`, `dy` (unidades del plano); se deshace con el desplazamiento opuesto. */
   async function moverTrazos(ids: readonly string[], dx: number, dy: number) {
     if ((dx === 0 && dy === 0) || ids.length === 0) return;
-    const vigentes = () => ids.map(vigente);
     try {
-      await transformar.mutateAsync({ data: { trazo_ids: [...ids], dx, dy } });
+      const r = await transformar.mutateAsync({ data: { trazo_ids: [...ids], dx, dy } });
+      const vigentes = paraDeshacer(ids, r.trazos);
       historial.registrar({
         etiqueta: ids.length === 1 ? 'trazo movido' : `${ids.length} trazos movidos`,
         deshacer: async () => {
@@ -1447,16 +1450,23 @@ export function EspacioDeTrazo({
     }
   }
 
+  /** Lo que de verdad se movió: deshacer y rehacer no nombran las líneas que se rehacen solas, que pueden haber cambiado o dejado de existir. */
+  function paraDeshacer(ids: readonly string[], respuesta: readonly { trazo_id: string; rehecho?: boolean }[]): () => string[] {
+    const rehechos = new Set(respuesta.filter((t) => t.rehecho).map((t) => t.trazo_id));
+    const movidos = ids.filter((id) => !rehechos.has(id));
+    return () => movidos.map(vigente);
+  }
+
   /** Gira el trazo elegido `grados` (los del servidor) sobre su centro; el pivote devuelto permite deshacerlo exacto. */
   async function girarTrazo(ids: readonly string[], grados: number) {
     if (grados === 0 || ids.length === 0) return;
     // Varios trazos giran **juntos**, sobre el centro del conjunto; uno solo, sobre su propio centro.
     const juntos = ids.length > 1 ? centroDeLosTrazos(ids) : null;
-    const vigentes = () => ids.map(vigente);
     try {
       const r = await transformar.mutateAsync({
         data: { trazo_ids: [...ids], grados, ...(juntos ? { pivote: juntos } : {}) },
       });
+      const vigentes = paraDeshacer(ids, r.trazos);
       const pivote = juntos ?? r.trazos[0]?.pivote ?? null;
       historial.registrar({
         etiqueta: ids.length === 1 ? 'trazo girado' : `${ids.length} trazos girados`,
@@ -1831,9 +1841,20 @@ export function EspacioDeTrazo({
     setAviso('Haz clic dentro del cuarto.');
   }
 
+  /** Borra varios trazos en una sola transacción y un solo recálculo (de 200 en 200). */
+  async function borrarJuntos(ids: readonly string[]) {
+    const conSuMueble: string[] = [];
+    for (let i = 0; i < ids.length; i += POR_LLAMADA) {
+      const r = await eliminarVarios.mutateAsync({ data: { trazo_ids: ids.slice(i, i + POR_LLAMADA) } });
+      conSuMueble.push(...r.con_su_mueble);
+    }
+    colocacion.refrescar();
+    return conSuMueble;
+  }
+
   /** Borra juntos los trazos de lo que se puso de una vez. */
   async function borrarPuestos(ids: readonly string[]) {
-    for (const id of ids) await eliminar.mutateAsync({ trazoId: vigente(id) });
+    await borrarJuntos(ids.map(vigente));
   }
 
   function ponerJuego(punto: Punto, version: number) {
@@ -1862,40 +1883,42 @@ export function EspacioDeTrazo({
   }
 
   function proponerMuebles(mueble: Artefacto, tipo: string, centros: readonly Punto[], radio: number) {
-    // Los que caen sobre un mueble ya puesto no se proponen.
-    const puestos = marcasDeArtefactos(colocacion.colocados, features, vanosVisibles);
-    const libres = centros.filter((c) => !puestos.some((p) => Math.hypot(p.punto[0] - c[0], p.punto[1] - c[1]) <= radio));
+    const puestos = colocacion.colocados.flatMap((c) =>
+      marcasDeArtefactos([c], features, vanosVisibles).map((m) => ({ punto: m.punto, nombre: c.nombre, esElMismo: c.raiz_id === mueble.raiz_id })),
+    );
+    const { libres, aviso } = sinLoPuesto(centros, puestos, radio);
     setPropuestos({ mueble, tipo, puntos: libres });
-    const ya = centros.length - libres.length;
-    setAviso(ya > 0 ? `${ya === 1 ? '1 ya tenía su mueble puesto y no se propone' : `${ya} ya tenían su mueble puesto y no se proponen`}.` : null);
+    setAviso(aviso);
   }
 
   async function aceptarPropuestos() {
     if (!propuestos || !plano) return;
     const { mueble, tipo, puntos } = propuestos;
     const [planoDestino, version] = [planoElegido, plano.version];
-    const wkts = puntos.map((p) => aWkt('punto', [p]));
-    const poner = async () => {
-      const ids: string[] = [];
-      for (let i = 0; i < wkts.length; i += 200) ids.push(...(await colocacion.colocarVarios(planoDestino, mueble, wkts.slice(i, i + 200), version, tipo)));
-      return ids;
-    };
+    const poner = (cuales: readonly Punto[]) =>
+      guardarPorPartes(cuales, (parte) => colocacion.colocarVarios(planoDestino, mueble, parte.map((p) => aWkt('punto', [p])), version, tipo));
     setAceptando(true);
     try {
-      const ids = await poner();
-      historial.registrar({
-        etiqueta: `${ids.length} de ${mueble.nombre} puestos`,
-        deshacer: () => borrarPuestos(ids),
-        rehacer: async () => {
-          (await poner()).forEach((nuevo, i) => alias.current.set(vigente(ids[i]!), nuevo));
-        },
-      });
-      refrescarHistorial();
-      invalidarTrazos();
-      setPropuestos(null);
-      setAviso(`${ids.length} de «${mueble.nombre}» puestos.`);
-    } catch (e) {
-      setAviso(e instanceof Error ? e.message : 'No se pudieron poner.');
+      const { ids, avisos, guardadas, error } = await poner(puntos);
+      const guardados = puntos.slice(0, guardadas);
+      if (ids.length > 0) {
+        historial.registrar({
+          etiqueta: `${ids.length} de ${mueble.nombre} puestos`,
+          deshacer: () => borrarPuestos(ids),
+          rehacer: async () => {
+            const otra = await poner(guardados);
+            otra.ids.forEach((nuevo, i) => alias.current.set(vigente(ids[i]!), nuevo));
+            if (otra.error) throw otra.error;
+          },
+        });
+        refrescarHistorial();
+        invalidarTrazos();
+      }
+      // Lo que se guardó sale de los propuestos, aunque lo demás falle: aceptar otra vez no lo duplica.
+      setPropuestos(guardadas < puntos.length ? { mueble, tipo, puntos: puntos.slice(guardadas) } : null);
+      const hecho = `${ids.length} de «${mueble.nombre}» puestos.`;
+      const fallo = error ? `Faltan ${puntos.length - guardadas}: ${error instanceof Error ? error.message : 'no se pudieron poner.'}` : null;
+      setAviso([hecho, fallo, ...avisos].filter(Boolean).join(' '));
     } finally {
       setAceptando(false);
     }
@@ -2279,19 +2302,22 @@ export function EspacioDeTrazo({
   async function borrarVarios(ids: readonly string[]) {
     if (!window.confirm(`¿Borrar ${ids.length} trazos con sus enlaces y huecos? Las cantidades se recalculan; se puede deshacer.`)) return;
     const planoDelTrazo = planoElegido;
-    const hechos: { id: string; crear: () => Promise<string> }[] = [];
-    let fallo: string | null = null;
-    for (const id of ids) {
+    // Con lo que tenía cada uno se puede volver a crear; se arma antes de borrar.
+    const porRecrear = ids.flatMap((id) => {
       const feature = features.find((f) => f.id === id);
       const wkt = feature ? geojsonAWkt(feature.geometry) : null;
-      try {
-        const crear = feature && wkt ? comoRecrear(feature, wkt, planoDelTrazo) : null;
-        await eliminar.mutateAsync({ trazoId: id });
-        if (crear) hechos.push({ id, crear });
-      } catch (err) {
-        fallo = err instanceof Error ? err.message : 'error';
-        break;
-      }
+      return feature && wkt ? [{ id, crear: comoRecrear(feature, wkt, planoDelTrazo) }] : [];
+    });
+    let hechos: typeof porRecrear = [];
+    let borrados = 0;
+    let fallo: string | null = null;
+    try {
+      // Las líneas que se van con su mueble vuelven con él: no se recrean aparte.
+      const conSuMueble = new Set(await borrarJuntos(ids));
+      hechos = porRecrear.filter((h) => !conSuMueble.has(h.id));
+      borrados = ids.length;
+    } catch (err) {
+      fallo = err instanceof Error ? err.message : 'error';
     }
     if (hechos.length > 0) {
       historial.registrar({
@@ -2300,14 +2326,14 @@ export function EspacioDeTrazo({
           for (const h of hechos) await recrear(h.id, h.crear);
         },
         rehacer: async () => {
-          for (const h of hechos) await eliminar.mutateAsync({ trazoId: vigente(h.id) });
+          await borrarJuntos(hechos.map((h) => vigente(h.id)));
         },
       });
       refrescarHistorial();
     }
     setSeleccion(null);
     colocacion.refrescar();
-    setAviso(fallo ? `Se borraron ${hechos.length} de ${ids.length}; el resto falló: ${fallo}` : `${hechos.length} trazos borrados.`);
+    setAviso(fallo ? `No se borró ninguno: ${fallo}` : `${borrados} trazos borrados.`);
     invalidarTrazos();
   }
 

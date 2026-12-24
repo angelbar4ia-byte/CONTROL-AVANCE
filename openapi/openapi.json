@@ -13983,6 +13983,59 @@
         }
       }
     },
+    "/api/v1/trazos/eliminar": {
+      "post": {
+        "tags": [
+          "cuantificacion"
+        ],
+        "summary": "Borrar varios trazos de una vez: todos o ninguno",
+        "description": "Con las mismas reglas que borrar uno por uno, pero cada nodo y cada obra se recalculan una sola vez.",
+        "operationId": "eliminar_trazos_api_v1_trazos_eliminar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EliminarTrazosPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrazosEliminadosRespuesta"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Alguno no se puede borrar con este rol; no se borró ninguno."
+          },
+          "404": {
+            "description": "Alguno no existe o está fuera de tu alcance; no se borró ninguno."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/trazos/transformar": {
       "post": {
         "tags": [
@@ -72396,6 +72449,25 @@
         ],
         "title": "EliminarObraPeticion"
       },
+      "EliminarTrazosPeticion": {
+        "properties": {
+          "trazo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Trazo Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trazo_ids"
+        ],
+        "title": "EliminarTrazosPeticion"
+      },
       "EncabezadoDeBorradorRespuesta": {
         "properties": {
           "id": {
@@ -112023,6 +112095,12 @@
             ],
             "title": "Pivote",
             "description": "El centro usado al girar; sirve para deshacer el giro."
+          },
+          "rehecho": {
+            "type": "boolean",
+            "title": "Rehecho",
+            "description": "No se movió: es un recorrido automático que se rehízo desde su punto. Al deshacer o rehacer no se manda: sigue a su punto.",
+            "default": false
           }
         },
         "type": "object",
@@ -112077,6 +112155,41 @@
         ],
         "title": "TrazosDePlanoRespuesta",
         "description": "`FeatureCollection` de GeoJSON con los trazos de un plano."
+      },
+      "TrazosEliminadosRespuesta": {
+        "properties": {
+          "eliminados": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Eliminados"
+          },
+          "con_su_mueble": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Con Su Mueble",
+            "description": "Líneas de recorrido que se fueron con su mueble: al deshacer no se vuelven a crear, salen con él."
+          },
+          "recalculos": {
+            "items": {
+              "$ref": "#/components/schemas/ResultadoRecalculoRespuesta"
+            },
+            "type": "array",
+            "title": "Recalculos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "eliminados",
+          "con_su_mueble",
+          "recalculos"
+        ],
+        "title": "TrazosEliminadosRespuesta"
       },
       "TuboDeLaSalida": {
         "properties": {

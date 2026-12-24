@@ -653,3 +653,63 @@ async def test_el_giro_del_simbolo_se_conserva_y_cambiarlo_no_rehace_la_obra(
     juego = await ok(await control.post(f"{API}/juegos", json={"nombre": "Girado", "colocado_ids": [wc["id"]]}), 201)
     puesto = await ok(await control.post(f"{API}/planos/{obra.plano}/juegos", json={"juego_id": juego["id"], "version_plano": 1, "geometria_wkt": "POINT(8 8)"}), 201)
     assert [c["giro_grados"] for c in puesto["colocados"]] == [180]
+
+
+async def test_borrar_varios_de_una_vez_es_todo_o_nada_y_recalcula_una_sola_vez(
+    control: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC", "SAL-CON")
+    await obra.origen("hidraulica", "POINT(0 0)")
+    await obra.origen("sanitaria", "POINT(20 0)")
+    puestos = await obra.colocar("MUE-WC", *[f"POINT({i} 5)" for i in range(1, 11)])
+    trazos = [x["trazo_id"] for x in puestos]
+    lineas = await obra.lineas()
+    antes = (await obra.medido(), lineas)
+    # Con las mismas reglas que uno por uno: un residente no borra lo ajeno, y si uno falla no se borra ninguno.
+    r = await residente.post(f"{API}/trazos/eliminar", json={"trazo_ids": trazos})
+    assert r.status_code == 403, r.text
+    r = await control.post(f"{API}/trazos/eliminar", json={"trazo_ids": [*trazos, str(uuid.uuid4())]})
+    assert r.status_code == 404, r.text
+    assert (await obra.medido(), await obra.lineas()) == antes
+
+    consultas: list[str] = []
+
+    def anota(_c: Any, _cu: Any, sql: str, *_: Any) -> None:
+        consultas.append(sql)
+
+    event.listen(Engine, "before_cursor_execute", anota)
+    try:
+        assert (await control.delete(f"{API}/trazos/{trazos[0]}")).status_code == 200
+        una = len(consultas)
+        consultas.clear()
+        # Con sus líneas en la selección, como al encerrar el baño.
+        pedidos = [*trazos[1:], *(await obra.lineas())]
+        r = await ok(await control.post(f"{API}/trazos/eliminar", json={"trazo_ids": pedidos}))
+        nueve = len(consultas)
+    finally:
+        event.remove(Engine, "before_cursor_execute", anota)
+    assert sorted(r["eliminados"]) == sorted(trazos[1:]) and sorted([*r["eliminados"], *r["con_su_mueble"]]) == sorted(pedidos)
+    assert await obra.medido() == {} and await obra.lineas() == set()
+    assert nueve < 4 * una, (una, nueve)
+
+
+async def test_deshacer_un_movimiento_no_nombra_las_lineas_que_se_rehacen(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC")
+    await obra.origen("hidraulica", "POINT(10 0)")
+    await obra.origen("sanitaria", "POINT(0 10)")
+    [wc] = await obra.colocar("MUE-WC", "POINT(2 3)")
+    pedidos = [wc["trazo_id"], *await _trazados(obra)]
+    # El mueble cae sobre el origen de agua: esa línea se quita.
+    r = await ok(await control.post(f"{API}/trazos/transformar", json={"trazo_ids": pedidos, "dx": "8", "dy": "-3"}))
+    assert len(await obra.lineas()) == 1
+    movidos = [x["trazo_id"] for x in r["trazos"] if not x["rehecho"]]
+    assert movidos == [wc["trazo_id"]] and len(r["trazos"]) == 3
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": movidos, "dx": "-8", "dy": "3"})
+    assert r.status_code == 200, r.text
+    assert sorted([(await _linea(t))[0] for t in await _trazados(obra)]) == [(2, 3), (2, 3)]

@@ -170,8 +170,10 @@ export function useColocacion(planoId: string, onAviso: (aviso: string) => void)
     };
   }
 
-  /** Muchos de un mismo mueble en una sola llamada (buscar los iguales): hasta 200. Devuelve sus trazos. */
-  async function colocarVarios(planoDestino: string, con: Artefacto, puntos: readonly string[], versionPlano: number, conTipo: string): Promise<string[]> {
+  /** Muchos de un mismo mueble en una sola llamada (buscar los iguales): hasta 200. Devuelve sus trazos y lo que no trajo recorrido. */
+  async function colocarVarios(
+    planoDestino: string, con: Artefacto, puntos: readonly string[], versionPlano: number, conTipo: string,
+  ): Promise<{ ids: string[]; avisos: string[] }> {
     const hechos = await colocarLlamada.mutateAsync({
       planoId: planoDestino,
       data: {
@@ -181,7 +183,7 @@ export function useColocacion(planoId: string, onAviso: (aviso: string) => void)
       },
     });
     refrescar();
-    return hechos.flatMap((h) => (h.trazo_id ? [h.trazo_id] : []));
+    return { ids: hechos.flatMap((h) => (h.trazo_id ? [h.trazo_id] : [])), avisos: hechos.flatMap((h) => (h.aviso_de_recorrido ? [h.aviso_de_recorrido] : [])) };
   }
 
   /** Un juego entero, acomodado por el servidor dentro del cuarto del punto. */

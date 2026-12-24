@@ -34,6 +34,7 @@ import type {
   ConversionAplicadaRespuesta,
   ConversionDelEnlaceRespuesta,
   ConversionPeticion,
+  EliminarTrazosPeticion,
   EscalaPeticion,
   EscalaRespuesta,
   FusionPeticion,
@@ -67,6 +68,7 @@ import type {
   TrazoRespuesta,
   TrazoTraidoRespuesta,
   TrazosDePlanoRespuesta,
+  TrazosEliminadosRespuesta,
   UnionPeticion,
   UnionesDelMuroRespuesta,
   VanoAnchoPeticion,
@@ -1656,6 +1658,101 @@ export const useEliminarTrazoApiV1TrazosTrazoIdDelete = <
 > => {
   const mutationOptions =
     getEliminarTrazoApiV1TrazosTrazoIdDeleteMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Con las mismas reglas que borrar uno por uno, pero cada nodo y cada obra se recalculan una sola vez.
+ * @summary Borrar varios trazos de una vez: todos o ninguno
+ */
+export const eliminarTrazosApiV1TrazosEliminarPost = (
+  eliminarTrazosPeticion: EliminarTrazosPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<TrazosEliminadosRespuesta>(
+    {
+      url: `/api/v1/trazos/eliminar`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: eliminarTrazosPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getEliminarTrazosApiV1TrazosEliminarPostMutationOptions = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof eliminarTrazosApiV1TrazosEliminarPost>>,
+    TError,
+    { data: EliminarTrazosPeticion },
+    TContext
+  >;
+  request?: SecondParameter<typeof peticion>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof eliminarTrazosApiV1TrazosEliminarPost>>,
+  TError,
+  { data: EliminarTrazosPeticion },
+  TContext
+> => {
+  const mutationKey = ["eliminarTrazosApiV1TrazosEliminarPost"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof eliminarTrazosApiV1TrazosEliminarPost>>,
+    { data: EliminarTrazosPeticion }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return eliminarTrazosApiV1TrazosEliminarPost(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EliminarTrazosApiV1TrazosEliminarPostMutationResult = NonNullable<
+  Awaited<ReturnType<typeof eliminarTrazosApiV1TrazosEliminarPost>>
+>;
+export type EliminarTrazosApiV1TrazosEliminarPostMutationBody =
+  EliminarTrazosPeticion;
+export type EliminarTrazosApiV1TrazosEliminarPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Borrar varios trazos de una vez: todos o ninguno
+ */
+export const useEliminarTrazosApiV1TrazosEliminarPost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof eliminarTrazosApiV1TrazosEliminarPost>>,
+      TError,
+      { data: EliminarTrazosPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof eliminarTrazosApiV1TrazosEliminarPost>>,
+  TError,
+  { data: EliminarTrazosPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getEliminarTrazosApiV1TrazosEliminarPostMutationOptions(options);
 
   return useMutation(mutationOptions, queryClient);
 };

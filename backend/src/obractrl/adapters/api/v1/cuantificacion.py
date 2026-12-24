@@ -303,6 +303,16 @@ class TrazoEliminadoRespuesta(BaseModel):
     recalculos: list[ResultadoRecalculoRespuesta]
 
 
+class EliminarTrazosPeticion(BaseModel):
+    trazo_ids: list[UUID] = Field(min_length=1, max_length=200)
+
+
+class TrazosEliminadosRespuesta(BaseModel):
+    eliminados: list[UUID]
+    con_su_mueble: list[UUID] = Field(description="Líneas de recorrido que se fueron con su mueble: al deshacer no se vuelven a crear, salen con él.")
+    recalculos: list[ResultadoRecalculoRespuesta]
+
+
 class TransformarTrazosPeticion(BaseModel):
     """Mover `(dx, dy)` o girar `grados`: una cosa o la otra.
 
@@ -333,6 +343,10 @@ class TrazoTransformadoRespuesta(BaseModel):
     trazo_id: UUID
     pivote: tuple[Decimal, Decimal] | None = Field(
         default=None, description="El centro usado al girar; sirve para deshacer el giro."
+    )
+    rehecho: bool = Field(
+        default=False,
+        description="No se movió: es un recorrido automático que se rehízo desde su punto. Al deshacer o rehacer no se manda: sigue a su punto.",
     )
 
 
@@ -569,6 +583,25 @@ async def eliminar_trazo(
 
 
 @router.post(
+    "/trazos/eliminar",
+    response_model=TrazosEliminadosRespuesta,
+    summary="Borrar varios trazos de una vez: todos o ninguno",
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))],
+    responses={
+        403: {"description": "Alguno no se puede borrar con este rol; no se borró ninguno."},
+        404: {"description": "Alguno no existe o está fuera de tu alcance; no se borró ninguno."},
+    },
+)
+async def eliminar_trazos(peticion: EliminarTrazosPeticion, ctx: ContextoActual, caso_uso: EliminarTrazoDep) -> TrazosEliminadosRespuesta:
+    """Con las mismas reglas que borrar uno por uno, pero cada nodo y cada obra se recalculan una sola vez."""
+    r = await caso_uso.ejecutar_varios(peticion.trazo_ids, usuario_id=ctx.usuario_id, rol=Rol(ctx.rol), detectada_en=datetime.now(UTC))
+    return TrazosEliminadosRespuesta(
+        eliminados=list(r.eliminados), con_su_mueble=list(r.con_su_mueble),
+        recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos],
+    )
+
+
+@router.post(
     "/trazos/transformar",
     response_model=TransformarTrazosRespuesta,
     summary="Mover o girar trazos, con sus huecos",
@@ -600,7 +633,7 @@ async def transformar_trazos(
         )
     )
     return TransformarTrazosRespuesta(
-        trazos=[TrazoTransformadoRespuesta(trazo_id=t.trazo_id, pivote=t.pivote) for t in resultado]
+        trazos=[TrazoTransformadoRespuesta(trazo_id=t.trazo_id, pivote=t.pivote, rehecho=t.rehecho) for t in resultado]
     )
 
 

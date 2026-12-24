@@ -11,4 +11,6 @@ export interface TrazoTransformadoRespuesta {
   trazo_id: string;
   /** El centro usado al girar; sirve para deshacer el giro. */
   pivote?: TrazoTransformadoRespuestaPivote;
+  /** No se movió: es un recorrido automático que se rehízo desde su punto. Al deshacer o rehacer no se manda: sigue a su punto. */
+  rehecho?: boolean;
 }
