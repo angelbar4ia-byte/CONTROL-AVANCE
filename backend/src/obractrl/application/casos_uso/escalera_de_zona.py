@@ -30,6 +30,7 @@ from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -442,7 +443,7 @@ class GestionarEscaleras:
             calculadas.append(item)
 
         validas = [c["calculo"] for c in calculadas if c["calculo"] is not None]
-        por_espacio = await self._por_espacio(obra_id, _juntar_por_espacio(validas))
+        por_espacio = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas))
         return {
             "zona": {
                 "id": zona["id"], "plano_id": plano_id, "nombre": zona["nombre"], "nivel": zona["nivel"], "cota_piso_m": float(zona["cota_piso_m"]),
@@ -455,7 +456,7 @@ class GestionarEscaleras:
             "advertencias": _advertencias_de_la_zona(filas, calculadas),
         }
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _por_espacio(self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Anota, por espacio, en qué partida del árbol se mide cada concepto de la escalera (o por qué no cuenta). Sin el Paramétrico no hay árbol que consultar y
         los conceptos quedan sin resolución."""
         nombres: dict[UUID, str] = {}
@@ -474,7 +475,8 @@ class GestionarEscaleras:
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        regla = (await LugaresDeLaObra.de(self._parametrico, obra_id)).regla_de_zona(zona_id)
+        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
 
     async def _conciliar(self, r: dict[str, Any]) -> dict[str, Any]:
         """La escalera contra la composición real de EST-01510 del catálogo vigente, **por escalón de 1.20 m** (auxiliares expandidos hasta los insumos). Se compara lo

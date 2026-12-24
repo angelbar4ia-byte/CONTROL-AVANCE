@@ -20,6 +20,8 @@ from obractrl.application.casos_uso.cuantificar import (
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
 from obractrl.application.casos_uso.medir_capas import MedidorDeCapas, MuroMedido, Renglon
 from obractrl.application.puertos.capas_de_muro import RepositorioCapasDeMuro
+from obractrl.domain.cuantificacion.acabados_de_espacio import es_m2
+from obractrl.domain.cuantificacion.aportes import Aporte, FuenteDeAporte
 from obractrl.domain.cuantificacion.capas_de_acabado import (
     CARAS_DE_CAPA,
     LADOS_DE_MURO,
@@ -30,7 +32,11 @@ from obractrl.domain.cuantificacion.capas_de_acabado import (
     normalizar_lista_de_capas,
 )
 from obractrl.domain.cuantificacion.capas_de_muro import caras_por_ubicacion
-from obractrl.domain.cuantificacion.rastro import MotivoSinSumar
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    MotivoSinPartida,
+    opciones_distinguibles,
+)
+from obractrl.domain.cuantificacion.rastro import MotivoSinSumar, cuantas
 from obractrl.domain.cuantificacion.semilla_de_capas import semilla_de_capas
 from obractrl.domain.shared.diccionario import Rol, TipoNodoCuantificacion
 
@@ -269,7 +275,7 @@ class CapasDelMuro:
 
 
 class PartidasDeCapa:
-    """La partida elegida a mano cuando un concepto de una capa cabe en varias: una vez por obra."""
+    """La partida elegida a mano cuando un concepto (de una capa, o de lo que se cuenta en el plano) cabe en varias: una vez por obra."""
 
     def __init__(self, *, repo: RepositorioCapasDeMuro, medidor: MedidorDeCapas, parametrico: Any, tomas: Any, uow: Any) -> None:
         self._repo = repo
@@ -293,30 +299,47 @@ class PartidasDeCapa:
         return {str(a["prototipo_nodo_id"]) for a in await self._repo.actividades_de_la_obra(obra_id) if a["prototipo_nodo_id"] is not None}
 
     async def _por_elegir(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Los conceptos que caben en varias partidas, por planta (la fachada aparte), con sus m² y cuántos muros los esperan."""
+        """Los conceptos que caben en varias partidas, por planta (la fachada aparte): lo que esperan las capas de los muros y, igual, las puertas, piezas,
+        acabados y zonas en duda (A1f). Es la misma cuenta con que se escriben las cantidades."""
         renglones: list[Renglon] = []
-        await self._medidor.aportes_de_la_obra(obra_id, renglones=renglones)
+        aportes = await self._tomas.aportes_de_la_obra(obra_id, capas=renglones)
         plantas = await self._repo.plantas(obra_id)
-        grupos: dict[tuple[str, str | None, bool], list[Renglon]] = {}
+        de_capas: dict[tuple[str, str | None, bool], list[Renglon]] = {}
         for r in renglones:
             if r.motivo is MotivoSinSumar.ELIGE_SU_PARTIDA:
                 fachada = r.cara == "fachada"
-                grupos.setdefault((str(r.concepto_id), None if fachada else r.planta_id, fachada), []).append(r)
+                de_capas.setdefault((str(r.concepto_id), None if fachada else r.planta_id, fachada), []).append(r)
+        de_cosas: dict[tuple[str, str | None, bool], list[Aporte]] = {}
+        for a in aportes:
+            sin = a.sin_partida
+            if a.fuente is not FuenteDeAporte.CAPA and sin is not None and sin.motivo is MotivoSinPartida.ELIGE and a.cantidad > 0:
+                de_cosas.setdefault((str(a.concepto_id), sin.planta_id, False), []).append(a)
+        llaves = sorted({*de_capas, *de_cosas}, key=str)
+        fichas = await self._repo.conceptos_por_id([llave[0] for llave in llaves]) if llaves else {}
         salida = []
-        for (_, planta_id, fachada), lista in sorted(grupos.items(), key=lambda g: (g[1][0].clave, g[0][2], str(g[0][1]))):
+        for llave in llaves:
+            concepto_id, planta_id, fachada = llave
+            muros, cosas = de_capas.get(llave, []), de_cosas.get(llave, [])
+            ficha = fichas.get(concepto_id) or {}
             planta = plantas.get(planta_id or "") or {}
-            opciones = {str(o.id): o for r in lista for o in r.opciones}
+            opciones = {o.id: o for r in muros for o in r.opciones}
+            opciones.update({o.id: o for a in cosas if a.sin_partida is not None for o in a.sin_partida.opciones})
+            m2 = sum((r.m2 for r in muros), Decimal(0)) + sum((a.cantidad for a in cosas if es_m2(a.unidad)), Decimal(0))
+            unidad = "m²" if muros else cosas[0].unidad
+            partes = [cuantas(len({r.trazo_id for r in muros}), "muro")] if muros else []
+            partes += [cuantas(len({x for a in cosas if a.cosa == c for x in a.cosas}), c) for c in sorted({str(a.cosa) for a in cosas})]
             salida.append(
                 {
-                    "concepto_id": lista[0].concepto_id, "clave": lista[0].clave, "descripcion": lista[0].descripcion, "planta_id": planta_id,
-                    "planta": planta.get("descripcion"), "fachada": fachada, "m2": sum((r.m2 for r in lista), Decimal(0)),
-                    "muros": len({r.trazo_id for r in lista}),
+                    "concepto_id": UUID(concepto_id), "clave": str(ficha.get("clave") or ""), "descripcion": str(ficha.get("descripcion") or ""),
+                    "planta_id": planta_id, "planta": planta.get("descripcion"), "fachada": fachada, "m2": m2.quantize(Decimal("0.001")),
+                    "muros": len({r.trazo_id for r in muros}), "que": ", ".join(partes), "unidad": unidad,
+                    "cantidad": (sum((r.m2 for r in muros), Decimal(0)) + sum((a.cantidad for a in cosas if a.unidad == unidad or (muros and es_m2(a.unidad))), Decimal(0))).quantize(Decimal("0.001")),
                     "opciones": [
-                        {"nodo_id": o.id, "nombre": o.nombre, "ruta": list(reversed(o.ruta_nombres[1:]))}
-                        for o in sorted(opciones.values(), key=lambda o: (o.ruta_nombres[::-1], str(o.id)))
+                        {"nodo_id": o.id, "nombre": nombre, "ruta": ruta} for o, ruta, nombre in opciones_distinguibles(list(opciones.values()))
                     ],
                 }
             )
+        salida.sort(key=lambda x: (x["clave"], x["fachada"], str(x["planta_id"])))
         return salida
 
     async def elegir(

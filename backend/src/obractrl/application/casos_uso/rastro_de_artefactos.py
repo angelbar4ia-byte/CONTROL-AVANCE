@@ -31,6 +31,7 @@ from obractrl.domain.cuantificacion.rastro import (
     TITULOS,
     MotivoSinSumar,
     Omision,
+    cuantas,
     que_hacer,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -359,7 +360,10 @@ class RastroDeArtefactos:
         conceptos: dict[UUID, dict[str, Any]],
     ) -> list[dict[str, Any]]:
         de_la_escritura = [o for o in omitidos if o.aporte.cantidad > 0]
-        sueltos = {o.aporte.trazo_id for o in de_la_escritura if o.aporte.trazo_id} - set(muros)
+        # Lo que comparte problema (A1f: puertas, piezas, acabados sin partida o con duda) va en UNA fila por concepto y planta: se junta aparte.
+        por_cosa = [o for o in de_la_escritura if o.aporte.sin_partida is not None and o.aporte.cosa is not None]
+        de_la_escritura = [o for o in de_la_escritura if o.aporte.sin_partida is None or o.aporte.cosa is None]
+        sueltos = {o.aporte.trazo_id for o in (*de_la_escritura, *por_cosa) if o.aporte.trazo_id} - set(muros)
         hojas = await self._rastro.hojas_de_los_trazos(sueltos)
         nombres = await self._rastro.nombres_de_origenes(
             {o.aporte.origen_id for o in de_la_escritura if o.aporte.origen_id and o.aporte.plantilla_id is None}
@@ -423,6 +427,30 @@ class RastroDeArtefactos:
                 lambda o=o, base=base, parte=parte, concepto=concepto, motivo=motivo, a=a: renglon(motivo, base, parte, concepto, a.unidad, _texto(o)),
             )
 
+        juntas: dict[tuple[Any, ...], list[Omitido]] = {}
+        for o in por_cosa:
+            a, sin = o.aporte, o.aporte.sin_partida
+            assert sin is not None
+            juntas.setdefault((_MOTIVOS[o.motivo], a.concepto_id, sin.planta_id, a.unidad, a.cosa, sin.texto), []).append(o)
+        for llave, grupo in juntas.items():
+            motivo, concepto_id, _, unidad, cosa, texto = llave
+            a, sin = grupo[0].aporte, grupo[0].aporte.sin_partida
+            assert sin is not None
+            cosas = {x for o in grupo for x in o.aporte.cosas}
+            planos = {hojas[o.aporte.trazo_id] for o in grupo if o.aporte.trazo_id in hojas}
+            plano_id, hoja = next(iter(planos)) if len(planos) == 1 else (None, None)
+            fila = renglon(
+                motivo,
+                {
+                    "origen": _ORIGEN[a.fuente], "origen_id": a.origen_id, "nombre": cuantas(len(cosas), cosa), "trazo_id": a.trazo_id, "plano_id": plano_id,
+                    "hoja": hoja, "nivel": sin.planta, "artefacto": None,
+                },
+                _NOMBRE_DE_FUENTE[a.fuente], ficha(concepto_id, a.concepto_clave), unidad, texto,
+            )
+            if motivo is MotivoSinSumar.FALTA_PARTIDA:
+                fila["que_hacer"] = "Ponlo con «Elegir del catálogo»."
+            filas[llave] = {**fila, "cantidad": sum((o.aporte.cantidad for o in grupo), _CERO).quantize(_SEIS)}
+
         for llave, trazos in de_varios.items():
             fila = filas[llave]
             fila["muros"] = len(trazos)
@@ -475,6 +503,8 @@ _MOTIVOS = {
     MotivoDeEscritura.NINGUNA_PARTIDA: MotivoSinSumar.NINGUNA_PARTIDA,
     MotivoDeEscritura.LO_MEDIDO_MANDA: MotivoSinSumar.LO_MEDIDO_MANDA,
     MotivoDeEscritura.UNIDAD_DISTINTA: MotivoSinSumar.UNIDAD_DISTINTA,
+    MotivoDeEscritura.ELIGE_SU_PARTIDA: MotivoSinSumar.ELIGE_SU_PARTIDA,
+    MotivoDeEscritura.FALTA_PARTIDA: MotivoSinSumar.FALTA_PARTIDA,
 }
 
 _ORIGEN = {
@@ -492,6 +522,8 @@ _NOMBRE_DE_FUENTE = {
 
 def _texto(o: Omitido) -> str:
     """La omisión de la escritura, dicha con sus datos (cuáles partidas, en qué unidad)."""
+    if o.aporte.sin_partida is not None and o.motivo in (MotivoDeEscritura.ELIGE_SU_PARTIDA, MotivoDeEscritura.FALTA_PARTIDA, MotivoDeEscritura.VARIAS_PARTIDAS):
+        return o.aporte.sin_partida.texto
     if o.motivo is MotivoDeEscritura.VARIAS_PARTIDAS:
         return f"Puede contar en {_lista(sorted(o.candidatas))}: no se escribe en ninguna."
     if o.motivo is MotivoDeEscritura.NINGUNA_PARTIDA:

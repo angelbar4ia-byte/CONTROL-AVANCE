@@ -14,7 +14,7 @@ from uuid import UUID
 
 from obractrl.application.casos_uso.cuantificar import altura_del_muro
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
-from obractrl.application.casos_uso.parametrico import _a_partida
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.puertos.acabados_de_espacio import RepositorioAcabadosDeEspacio
 from obractrl.domain.cuantificacion.acabados_de_espacio import (
     CaraDeMuro,
@@ -24,7 +24,7 @@ from obractrl.domain.cuantificacion.acabados_de_espacio import (
     lineas_de_acabado,
 )
 from obractrl.domain.cuantificacion.aportes import Aporte, aporte_de_acabado
-from obractrl.domain.cuantificacion.partidas_de_obra import Contexto, partida_en_capa
+from obractrl.domain.cuantificacion.partidas_de_obra import MotivoSinPartida
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 
 __all__ = ["GestionarAcabadosDeEspacio", "MedidorDeAcabados", "TomasDeAcabados"]
@@ -108,7 +108,7 @@ class MedidorDeAcabados:
             return []
         pedidos = {UUID(str(e["id"])): e for e in con_acabados if e["tipo_efectivo"]["muro"] is not None or e["tipo_efectivo"]["azulejo"] is not None}
         caras = await self._caras(obra_id, pedidos) if pedidos else {}
-        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)] if self._parametrico is not None else []
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
         salida: list[dict[str, Any]] = []
         for e in con_acabados:
             espacio_id = UUID(str(e["id"]))
@@ -117,22 +117,31 @@ class MedidorDeAcabados:
                 subzonas=subzonas.get(espacio_id, []), caras=caras.get(espacio_id, []),
             )
             for ln in lineas:
-                salida.append(self._resolver(ln, e, partidas))
+                salida.append(self._resolver(ln, e, lugares))
         return salida
 
     @staticmethod
-    def _resolver(ln: LineaDeAcabado, espacio: dict[str, Any], partidas: list[Any]) -> dict[str, Any]:
-        partida = partida_en_capa(partidas, ln.concepto_id, Contexto(espacio_id=ln.espacio_id)) if ln.concepto_id is not None else None
+    def _resolver(ln: LineaDeAcabado, espacio: dict[str, Any], lugares: LugaresDeLaObra) -> dict[str, Any]:
         estado, aviso = ln.estado, ln.aviso
-        if estado == "cuenta" and partida is None:
-            estado = "falta_partida"
-            aviso = f"{ln.rotulo} de {espacio['nombre']}: el concepto {ln.concepto_clave} no está en el árbol de la obra en este espacio: agrégalo al árbol; mientras tanto no cuenta."
+        partida = actividad = sin = None
+        if ln.concepto_id is not None:
+            cara = "interior" if ln.acabado.value in ("muro", "azulejo") else None
+            destino, sin = lugares.resolver(ln.concepto_id, str(ln.concepto_clave or ""), lugares.de_espacio(ln.espacio_id, cara=cara))
+            partida, actividad = destino.partida, destino.actividad
+        if estado != "cuenta":
+            sin = None
+        elif sin is not None:
+            estado = "elige_su_partida" if sin.motivo is MotivoSinPartida.ELIGE else "falta_partida"
+            aviso = sin.texto
+            sin = replace(sin, retenido=True)
         return {
             "espacio_id": ln.espacio_id, "espacio_nombre": espacio["nombre"], "nivel_id": espacio["nivel_id"], "acabado": ln.acabado.value, "rotulo": ln.rotulo,
             "origen_id": ln.origen_id, "concepto_id": ln.concepto_id, "concepto_clave": ln.concepto_clave, "cantidad": ln.cantidad, "unidad": ln.unidad,
             "estado": estado, "cuenta": estado == "cuenta", "aviso": aviso,
             "partida_id": partida.id if estado == "cuenta" and partida is not None else None,
-            "partida_nombre": partida.nombre if estado == "cuenta" and partida is not None else None,
+            "partida_nombre": (partida.nombre if partida is not None else actividad.nombre if actividad is not None else None) if estado == "cuenta" else None,
+            "actividad_id": actividad.id if estado == "cuenta" and actividad is not None else None,
+            "sin_partida": sin,
         }
 
 
@@ -145,14 +154,15 @@ class TomasDeAcabados:
     async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
         salida: list[Aporte] = []
         for ln in await self._medidor.lineas(obra_id):
-            if not ln["cuenta"]:
+            if not ln["cuenta"] and ln["sin_partida"] is None:
                 continue
-            salida.append(
-                aporte_de_acabado(
+            aporte = aporte_de_acabado(
                     origen_id=UUID(str(ln["origen_id"])), espacio_id=UUID(str(ln["espacio_id"])), concepto_id=UUID(str(ln["concepto_id"])), concepto_clave=ln["concepto_clave"],
                     cantidad=ln["cantidad"], partida_id=ln["partida_id"], nombre=f"{ln['rotulo']} de {ln['espacio_nombre']}",
                     nivel_id=UUID(str(ln["nivel_id"])) if ln["nivel_id"] else None,
                 )
+            salida.append(
+                replace(aporte, actividad_id=ln["actividad_id"], sin_partida=ln["sin_partida"], cosa="acabado", cosas=(UUID(str(ln["espacio_id"])),))
             )
         return salida
 

@@ -10,7 +10,12 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.capas_de_muro_sql import RepositorioCapasDeMuroSQL
 from obractrl.adapters.repos.memoria_de_lectura import recordada
+from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import (
+    RepositorioNivelesDePisoATechoSQL,
+    niveles_de_la_obra,
+)
 
 __all__ = ["RepositorioParametricoSQL"]
 
@@ -210,6 +215,76 @@ class RepositorioParametricoSQL:
             )
         ).mappings().all()
         return [dict(f) for f in filas]
+
+    @recordada
+    async def lugares(self, obra_id: UUID) -> dict[str, Any]:
+        """Lo que se lee una vez por obra para saber en qué partida cuenta cada cosa (A1f): las actividades, lo elegido a mano, las plantas, los niveles y, de cada
+        elemento colocado y cada espacio, su planta y las losas que lo cubren."""
+        capas = RepositorioCapasDeMuroSQL(self._sesion)
+        trazos = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select t.id, coalesce((select d.id from nivel_de_obra d where d.obra_id = p.obra_id and d.nivel_id = t.muro_nivel_id order by d.id limit 1),
+                                          p.nivel_de_obra_id) as planta_id,
+                           coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id, t.actividad_guia_id as guia, t.nivel_piso_techo_id as elegido,
+                           coalesce((
+                             select jsonb_agg(jsonb_build_object('zona_id', c.zona_id, 'peso', c.peso))
+                               from (
+                                 select tl.losa_zona_id as zona_id,
+                                        sum(case ST_Dimension(g.geom) when 0 then 1 when 1 then ST_Length(ST_Intersection(g.geom, l.geom))
+                                                 else ST_Area(ST_Intersection(g.geom, l.geom)) end) as peso
+                                   from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                                  cross join lateral (select ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom) l
+                                  where tl.plano_id = t.plano_id and tl.hueco_de is null and ST_Intersects(l.geom, g.geom)
+                                  group by tl.losa_zona_id
+                               ) c
+                           ), '[]'::jsonb) as cubiertos
+                      from trazo t
+                      join plano p on p.id = t.plano_id
+                     cross join lateral (select ST_MakeValid(app.geometria_efectiva(t.id, t.geometria)) as geom) g
+                      left join lateral (
+                        select coalesce(a.etapa_id, pn.etapa_id) as etapa_id
+                          from enlace_cuantificacion e
+                          left join actividad a on a.id = e.actividad_id
+                          left join prototipo_nodo pn on pn.id = e.prototipo_nodo_id
+                         where e.trazo_id = t.id and e.vigente and coalesce(a.etapa_id, pn.etapa_id) is not null
+                         order by e.created_at, e.id limit 1
+                      ) x on true
+                     where p.obra_id = :o and t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null)
+                    """
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        espacios = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select e.id, coalesce(p.nivel_de_obra_id, (select d.id from nivel_de_obra d where d.obra_id = e.obra_id and d.nivel_id = e.nivel_id order by d.id limit 1)) as planta_id,
+                           (select tl.losa_zona_id
+                              from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                             cross join lateral (select ST_Area(ST_Intersection(ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)),
+                                                                                ST_MakeValid(coalesce(e.geometria_pano, e.geometria_ejes)))) as area) a
+                             where tl.plano_id = e.plano_id and tl.hueco_de is null and a.area > 0
+                             group by tl.losa_zona_id order by sum(a.area) desc, tl.losa_zona_id limit 1) as zona_id
+                      from espacio e
+                      left join plano p on p.id = e.plano_id
+                     where e.obra_id = :o
+                    """
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        return {
+            "actividades": await capas.actividades_de_la_obra(obra_id),
+            "elegidas": await capas.partidas_elegidas(obra_id),
+            "plantas": await capas.plantas(obra_id),
+            "niveles": await niveles_de_la_obra(self._sesion, obra_id),
+            "muros": await RepositorioNivelesDePisoATechoSQL(self._sesion).muros_de_la_obra(obra_id),
+            "trazos": [dict(f) for f in trazos],
+            "espacios": [dict(f) for f in espacios],
+        }
 
     @recordada
     async def capas(self, obra_id: UUID) -> dict[str, list[dict[str, Any]]]:

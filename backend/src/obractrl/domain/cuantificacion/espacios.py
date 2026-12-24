@@ -17,14 +17,18 @@ espacio, D-566) todavía no se manda a un «área» propia; el muro se reparte e
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import replace
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, TypeVar
 from uuid import UUID
 
 from obractrl.domain.cuantificacion.partidas_de_obra import (
     Contexto,
+    Destino,
+    MotivoSinPartida,
     Partida,
+    SinPartida,
     partida_en_capa,
     partida_en_rama,
 )
@@ -154,11 +158,15 @@ def resolver_matriz_por_espacio(
     concepto_id_de: Mapping[str, UUID],
     nombres: Mapping[UUID, str] | None = None,
     rama_id: UUID | None = None,
+    regla: Callable[[UUID, str, UUID | None], tuple[Destino, SinPartida | None]] | None = None,
 ) -> list[dict[str, Any]]:
     """En qué partida del árbol se mide cada concepto de la matriz de una zona de losa, por espacio.
 
     `rama_id` (0214) es la partida de la losa del nivel de la zona: lo que no cae en la partida de un espacio (sin espacio, o sin partida en él) se mide en la de esa rama **si el concepto
     está ahí**; sin rama, o sin el concepto en ella, queda como siempre.
+
+    Con `regla` (A1f) la partida la decide la regla única de `partidas_de_obra` con el lugar de la zona: también lo que no tiene espacio cuenta en su partida, y
+    lo que está en duda o no tiene partida trae en `sin_partida` por qué. Sin ella (las cadenas de desplante) queda como siempre.
 
     `grupos` es `por_espacio` de la matriz (cada grupo: `espacio_id` o `None`, y sus `conceptos` con la clave y la cantidad). Cada concepto recibe una
     `resolucion` con el `estado` y, si cuenta, la partida:
@@ -181,15 +189,28 @@ def resolver_matriz_por_espacio(
             clave = c["concepto"]["clave"]
             cantidad = Decimal(str(c["cantidad"]))
             concepto_id = concepto_id_de.get(clave)
-            partida = partida_en_capa(partidas, concepto_id, Contexto(espacio_id=espacio_id)) if concepto_id is not None else None
+            destino, sin = (None, None)
+            if regla is not None and concepto_id is not None:
+                destino, sin = regla(concepto_id, clave, espacio_id)
+            if regla is not None:
+                partida = destino.partida if destino is not None else None
+            else:
+                partida = partida_en_capa(partidas, concepto_id, Contexto(espacio_id=espacio_id)) if concepto_id is not None else None
+            actividad = destino.actividad if destino is not None else None
             de_la_rama = False
-            if concepto_id is not None and rama_id is not None and (partida is None or espacio_id is None):
+            if regla is None and concepto_id is not None and rama_id is not None and (partida is None or espacio_id is None):
                 # Lo que no cae en un espacio se mide en la partida de la losa del nivel, si el concepto está en esa rama; si no, queda como siempre.
                 en_rama = partida_en_rama(partidas, concepto_id, rama_id, espacio_id)
                 if en_rama is not None and (partida is None or espacio_id is None):
                     partida, de_la_rama = en_rama, True
+            en_duda = sin is not None and sin.motivo is not MotivoSinPartida.FALTA
             if cantidad <= 0:
-                estado, aviso = "sin_cantidad", None
+                estado, aviso, sin = "sin_cantidad", None, None
+            elif regla is not None and en_duda:
+                # Sin espacio el estado sigue diciendo eso; el aviso trae la duda, y tampoco cuenta hasta elegir.
+                estado, aviso = "sin_espacio" if espacio_id is None else "elige_su_partida", sin.texto
+            elif regla is not None and (partida is not None or actividad is not None):
+                estado, aviso = "cuenta", None
             elif espacio_id is None and not de_la_rama:
                 estado = "sin_espacio"
                 aviso = (
@@ -206,7 +227,10 @@ def resolver_matriz_por_espacio(
                 )
             elif partida is None:
                 estado = "falta_partida"
-                aviso = f"El concepto {clave} no está en el árbol de la obra en este espacio: agrégalo al árbol; mientras tanto no cuenta."
+                if sin is not None:
+                    aviso, sin = sin.texto, replace(sin, retenido=True)
+                else:
+                    aviso = f"El concepto {clave} no está en el árbol de la obra en este espacio: agrégalo al árbol; mientras tanto no cuenta."
             else:
                 estado, aviso = "cuenta", None
             conceptos.append(
@@ -217,8 +241,11 @@ def resolver_matriz_por_espacio(
                         "cuenta": estado == "cuenta",
                         "aviso": aviso,
                         "concepto_id": concepto_id,
+                        "concepto_clave": clave,
                         "partida_id": partida.id if estado == "cuenta" and partida is not None else None,
-                        "partida_nombre": partida.nombre if estado == "cuenta" and partida is not None else None,
+                        "partida_nombre": (partida.nombre if partida is not None else actividad.nombre if actividad is not None else None) if estado == "cuenta" else None,
+                        "actividad_id": actividad.id if estado == "cuenta" and actividad is not None else None,
+                        "sin_partida": sin,
                     },
                 }
             )

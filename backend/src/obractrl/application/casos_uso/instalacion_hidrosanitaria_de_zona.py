@@ -22,6 +22,7 @@ from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -324,7 +325,7 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
-        por_espacio = await self._por_espacio(obra_id, _juntar_por_espacio(validas))
+        por_espacio = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas))
         return {
             "zona": {"id": zona["id"], "plano_id": zona["plano_id"], "nombre": zona["nombre"], "nivel": zona["nivel"], "cota_piso_m": float(zona["cota_piso_m"])},
             "escala_definida": escala_definida,
@@ -334,7 +335,7 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
             "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]],
         }
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _por_espacio(self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
         nombres: dict[UUID, str] = {}
         partidas: list[Partida] = []
         concepto_id_de: dict[str, UUID] = {}
@@ -351,7 +352,8 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        regla = (await LugaresDeLaObra.de(self._parametrico, obra_id)).regla_de_zona(zona_id)
+        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
 
     async def proponer_conceptos(self, zona_id: UUID, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Propone los conceptos nuevos por ml de los diámetros que los recorridos de la zona usan. Idempotente: lo ya propuesto o autorizado se omite."""

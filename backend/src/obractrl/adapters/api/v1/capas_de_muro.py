@@ -263,6 +263,9 @@ class PartidaDeCapaPorElegir(BaseModel):
     m2: Decimal
     muros: int
     opciones: list[OpcionDePartidaDeCapa]
+    que: str | None = Field(default=None, description="Qué lo espera: «3 muros», «5 puertas».")
+    cantidad: Decimal | None = None
+    unidad: str | None = None
 
 
 class PartidasDeCapaDeLaObra(BaseModel):

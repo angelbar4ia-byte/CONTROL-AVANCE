@@ -19,7 +19,6 @@ Las distancias van en metros y las cotas sobre el piso terminado de PB. Funcione
 from __future__ import annotations
 
 import math
-import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -29,7 +28,11 @@ from uuid import UUID
 
 from obractrl.domain.cuantificacion.capas_de_acabado import LADOS_DE_MURO
 from obractrl.domain.cuantificacion.muro_ubicacion import caras_de_ubicacion
-from obractrl.domain.cuantificacion.partidas_de_obra import Partida
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    Lugar,
+    Partida,
+    partida_entre,
+)
 
 __all__ = [
     "Hueco",
@@ -384,20 +387,6 @@ def area_de_la_banda(p: Pedazo, huecos: Sequence[Hueco], *, desde_m: float = 0.0
 # ── La partida ─────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def _llano(texto: str) -> str:
-    sin = "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
-    return " ".join(sin.upper().split())
-
-
-def _nombra_la_fachada(p: Partida) -> bool:
-    return any("FACHADA" in _llano(n).split() or "FACHADAS" in _llano(n).split() for n in p.ruta_nombres)
-
-
-def _nombra_la_planta(p: Partida, nombres: Sequence[str]) -> bool:
-    llanos = [_llano(n) for n in nombres if n]
-    return any(ruta == n or ruta.endswith(f" {n}") for ruta in map(_llano, p.ruta_nombres) for n in llanos)
-
-
 def partida_de_capa(
     partidas: Sequence[Partida],
     concepto_id: UUID,
@@ -408,31 +397,9 @@ def partida_de_capa(
     nombres_de_planta: Sequence[str] = (),
     nivel_de_planta: UUID | None = None,
 ) -> tuple[Partida | None, list[Partida]]:
-    """``(partida, candidatas)`` de un concepto de capa, en este orden: la elegida a mano → la del espacio → la única del concepto → en fachada, la
-    única cuya rama nombra la fachada → la única cuya rama nombra la planta (su capítulo, o un ancestro que termina en su clave o nombre; una rama
-    de fachada no cuenta para interiores). Sin partida y con candidatas, hay que elegirla; sin ninguna de las dos, el concepto no está en el árbol."""
-    todas = sorted((p for p in partidas if p.concepto_id == concepto_id), key=lambda p: (p.orden, p.nombre, str(p.id)))
-    if elegida is not None:
-        hallada = next((p for p in todas if p.id == elegida), None)
-        if hallada is not None:
-            return hallada, []
-    if espacio_id is not None:
-        del_espacio = next((p for p in todas if p.espacio_id == espacio_id), None)
-        if del_espacio is not None:
-            return del_espacio, []
-    generales = [p for p in todas if p.espacio_id is None]
-    if len(generales) == 1:
-        return generales[0], []
-    de_fachada = [p for p in generales if _nombra_la_fachada(p)] if fachada else []
-    if len(de_fachada) == 1:
-        return de_fachada[0], []
-    de_la_planta = [
-        p
-        for p in generales
-        if (fachada or not _nombra_la_fachada(p))
-        and ((nivel_de_planta is not None and p.nivel_id == nivel_de_planta) or _nombra_la_planta(p, nombres_de_planta))
-    ]
-    if len(de_la_planta) == 1:
-        return de_la_planta[0], []
-    # Las candidatas son solo aquellas entre las que está la duda.
-    return None, next((duda for duda in (de_fachada, de_la_planta) if len(duda) >= 2), generales)
+    """``(partida, candidatas)`` de un concepto de capa: la regla de `partida_entre` para una cara de muro. Sin partida y con candidatas, hay que elegirla; sin
+    ninguna de las dos, el concepto no está en el árbol."""
+    lugar = Lugar(
+        espacio_id=espacio_id, cara="fachada" if fachada else "interior", nombres_de_planta=tuple(nombres_de_planta), nivel_de_planta=nivel_de_planta,
+    )
+    return partida_entre([p for p in partidas if p.concepto_id == concepto_id], lugar, elegida)

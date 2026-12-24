@@ -23,6 +23,7 @@ from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.casos_uso.matriz_de_losa import CONSERVAR_ESPACIO
 from obractrl.application.casos_uso.propuestas_de_losa import (
     GestionarPropuestasDeLosa,
@@ -434,7 +435,7 @@ class GestionarRellenos:
                 c["propuesta"] = await self._propuestas.estado_de(clave) if c["concepto"]["provisional"] else None
             calculados.append(r)
 
-        por_espacio = await self._por_espacio(obra_id, _juntar_por_espacio(calculados))
+        por_espacio = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(calculados))
         return {
             "zona": {
                 "id": zona["id"], "plano_id": plano_id, "nombre": zona["nombre"], "nivel": zona["nivel"], "espesor_m": espesor_de_la_zona,
@@ -447,7 +448,7 @@ class GestionarRellenos:
             "advertencias": _advertencias_de_la_zona(filas, poligonos),
         }
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _por_espacio(self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Anota, por espacio, en qué partida del árbol se mide cada concepto del relleno (o por qué no cuenta). Sin el Paramétrico no hay árbol que
         consultar y los conceptos quedan sin resolución."""
         nombres: dict[UUID, str] = {}
@@ -466,7 +467,8 @@ class GestionarRellenos:
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        regla = (await LugaresDeLaObra.de(self._parametrico, obra_id)).regla_de_zona(zona_id)
+        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
 
     async def _conciliar(self, r: dict[str, Any]) -> dict[str, Any]:
         """El relleno de azotea contra la composición real de ALB-03014 del catálogo vigente, **por m²** (auxiliares expandidos hasta los insumos). Se

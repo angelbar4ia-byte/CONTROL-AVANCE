@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from obractrl.application.casos_uso.parametrico import _a_partida
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra, con_su_partida
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
     FuenteDeAporte,
@@ -22,7 +22,6 @@ from obractrl.domain.cuantificacion.carpinteria import (
     es_unidad_de_m2,
     longitud_de_linea_m,
 )
-from obractrl.domain.cuantificacion.partidas_de_obra import Contexto, partida_en_capa
 from obractrl.domain.cuantificacion.vanos_en_tramo import unidad_de_pieza
 
 __all__ = ["TomasDeCarpinteria"]
@@ -46,7 +45,7 @@ class TomasDeCarpinteria:
             piezas.append((FuenteDeAporte.DOMO, d, area_de_pieza_m2(Decimal(str(d["ancho_m"])), Decimal(str(d["largo_m"]))), f"El domo {d['clave']}"))
         if not piezas:
             return []
-        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)]
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
         salida: list[Aporte] = []
         for fuente, f, m2, nombre in piezas:
             concepto_ok = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))
@@ -57,14 +56,11 @@ class TomasDeCarpinteria:
             subcontrato_id = UUID(str(f["subcontrato_id"])) if subcontrato_ok else None
             espacio = UUID(str(f["espacio_id"])) if f.get("espacio_id") else None
             nivel = UUID(str(f["nivel_id"])) if f.get("nivel_id") else None
-            ctx = Contexto(nivel, None, espacio)
-            partida = partida_en_capa(partidas, concepto_id, ctx) if concepto_id is not None else None
-            partida_sub = partida_en_capa(partidas, subcontrato_id, ctx) if subcontrato_id is not None else None
-            salida.extend(
-                aportes_de_pieza(
-                    fuente=fuente, origen_id=UUID(str(f["id"])), nombre=nombre, concepto_id=concepto_id, concepto_clave=str(f["concepto_clave"]) if concepto_ok else None, piezas=1,
-                    subcontrato_id=subcontrato_id, subcontrato_clave=str(f["subcontrato_clave"]) if subcontrato_ok else None, m2=m2,
-                    partida_id=partida.id if partida is not None else None, partida_de_subcontrato_id=partida_sub.id if partida_sub is not None else None, espacio_id=espacio, nivel_id=nivel,
-                )
+            es_domo = fuente is FuenteDeAporte.DOMO
+            lugar = lugares.de_domo(f.get("losa_trazo_id"), espacio_id=espacio) if es_domo else lugares.de_espacio(espacio)
+            piezas_de = aportes_de_pieza(
+                fuente=fuente, origen_id=UUID(str(f["id"])), nombre=nombre, concepto_id=concepto_id, concepto_clave=str(f["concepto_clave"]) if concepto_ok else None, piezas=1,
+                subcontrato_id=subcontrato_id, subcontrato_clave=str(f["subcontrato_clave"]) if subcontrato_ok else None, m2=m2, espacio_id=espacio, nivel_id=nivel,
             )
+            salida.extend(con_su_partida(lugares, lugar, piezas_de, "domo" if es_domo else "cancel", UUID(str(f["id"]))))
         return salida
