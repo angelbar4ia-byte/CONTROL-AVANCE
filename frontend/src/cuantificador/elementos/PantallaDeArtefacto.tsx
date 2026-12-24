@@ -196,7 +196,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
         <div className="empty">
           <div className="empty-title">Artefacto</div>
           <div className="empty-sub">
-            Elige una plantilla de muro en el panel, o crea una nueva: qué elementos lleva cada muro y con qué conceptos se paga.
+            Elige un artefacto en el panel, o crea uno nuevo: qué elementos lleva y con qué conceptos se paga.
           </div>
         </div>
       </section>

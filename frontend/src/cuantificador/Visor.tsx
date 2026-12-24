@@ -1182,7 +1182,14 @@ export function Visor({
       {etiquetas.length > 0 && (
         <g className="visor__etiquetas" data-testid="etiquetas" fontSize={11 * px}>
           {etiquetas.map((e, i) =>
-            e.tipo === 'punto' ? (
+            e.tipo === 'artefacto' ? (
+              <g key={i} className="visor__artefacto" data-testid="marca-de-artefacto">
+                <circle cx={e.punto[0]} cy={e.punto[1]} r={5 * px} vectorEffect="non-scaling-stroke" />
+                <text x={e.punto[0]} y={e.punto[1] - 13 * px} textAnchor="middle" fontSize={11 * px} style={{ strokeWidth: 3 * px }} transform={T.contragiro(e.punto[0], e.punto[1])}>
+                  {e.texto}
+                </text>
+              </g>
+            ) : e.tipo === 'punto' ? (
               <g key={i} className="visor__vertice" data-testid="punto-numerado">
                 <circle cx={e.punto[0]} cy={e.punto[1]} r={7 * px} />
                 <text x={e.punto[0]} y={e.punto[1]} textAnchor="middle" dominantBaseline="central" fontSize={9 * px} transform={T.contragiro(e.punto[0], e.punto[1])}>

@@ -92,7 +92,7 @@ test.describe('Cuantificador · drivers conectados', () => {
     // --- 4. La vista previa de la plantilla reparte con la separación de la obra -------------------------------------------
     await pestanas.getByRole('tab', { name: /^Artefacto/ }).click();
     const artefacto = page.getByRole('region', { name: 'Artefacto', exact: true });
-    await page.getByRole('button', { name: '+ Nueva plantilla' }).click();
+    await page.getByRole('group', { name: 'Nuevo artefacto' }).getByRole('button', { name: 'Muro', exact: true }).click();
     await artefacto.getByRole('group', { name: 'Tipo de muro de la plantilla' }).getByRole('button', { name: /confinado/i }).click();
     await artefacto.getByLabel('Agregar un elemento a la plantilla').selectOption(castillo);
     // Tramo de 6 m con la separación de la obra (2 m): 0, 2, 4 y 6 m.

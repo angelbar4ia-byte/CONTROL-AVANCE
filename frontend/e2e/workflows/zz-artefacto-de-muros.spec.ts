@@ -56,7 +56,7 @@ test.describe('Cuantificador · Artefacto de muros', () => {
     const area = page.getByRole('region', { name: 'Artefacto', exact: true });
 
     // --- 1. Una plantilla nueva: tipo con cadena, partes de altura y los elementos ----------------------------------------
-    await page.getByRole('button', { name: '+ Nueva plantilla' }).click();
+    await page.getByRole('group', { name: 'Nuevo artefacto' }).getByRole('button', { name: 'Muro', exact: true }).click();
     await area.getByLabel('Nombre de la plantilla').fill(nombre);
     await expect(area.getByRole('group', { name: 'Tipo de muro de la plantilla' }).getByRole('button', { name: 'Muro con cadena' })).toHaveAttribute('aria-pressed', 'true');
     await area.getByRole('button', { name: '+ Parte de altura' }).click();

@@ -176,6 +176,8 @@ class Lugar:
     """Los niveles del catálogo de la cimentación y de lo que está arriba de la planta baja en esa obra."""
     nivel_de_la_cosa: str | None = None
     """El nivel de piso a techo (D-662) de la cosa: con él se sabe dónde arranca su muro."""
+    rama: str | None = None
+    """La rama que escribió quien hizo el artefacto (A2): sus conceptos van ahí si la obra la tiene."""
 
 
 @dataclass(frozen=True)
@@ -271,7 +273,7 @@ def _desempatar(candidatas: list[Partida], lugar: Lugar) -> Partida | None:
 
 
 def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | None = None) -> tuple[Partida | None, list[Partida]]:
-    """``(partida, opciones)`` entre las partidas de UN concepto, en este orden: la elegida a mano → las de la rama de su espacio y, después, las de la rama de su
+    """``(partida, opciones)`` entre las partidas de UN concepto, en este orden: la elegida a mano → las de la rama de su artefacto → las de la rama de su espacio y, después, las de la rama de su
     losa → la única de la obra (aunque su rama nombre otra planta, salvo entre cimentación y lo que no está encima de ella) → en fachada, la única cuya rama nombra
     la fachada → las de su planta (mismo nivel del catálogo o su rama la nombra). Entre varias de un mismo paso desempatan la etapa y la altura de su nivel. Con duda
     no se elige: se regresan las opciones. Nunca la primera."""
@@ -280,6 +282,15 @@ def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | N
         hallada = next((p for p in todas if p.id == elegida), None)
         if hallada is not None:
             return hallada, []
+    de_su_rama = [p for p in todas if _en_la_rama(p, lugar.rama)]
+    if de_su_rama:  # la escribió una persona: no pasa por la salvedad de cimentación
+        if len(de_su_rama) == 1:
+            return de_su_rama[0], []
+        de_su_planta = [p for p in de_su_rama if _es_de_su_planta(p, lugar)]
+        suyas = de_su_planta or de_su_rama
+        # La altura de un nivel solo dice algo dentro de su planta: la de arriba puede medir lo mismo que la losa de abajo.
+        hallada = _desempatar(suyas, lugar if de_su_planta else replace(lugar, altura_m=None))
+        return (hallada, []) if hallada is not None else (None, suyas)
     generales = [p for p in todas if p.espacio_id is None]
     de_la_rama = [p for p in todas if lugar.espacio_id is not None and p.espacio_id == lugar.espacio_id]
     if not de_la_rama and lugar.rama_de_losa is not None:
@@ -308,6 +319,11 @@ def partida_entre(candidatas: Sequence[Partida], lugar: Lugar, elegida: UUID | N
     return None, next((duda for duda in (de_fachada, de_la_planta) if len(duda) >= 2), generales)
 
 
+def _en_la_rama(p: Partida, rama: str | None) -> bool:
+    """La partida cuelga de un capítulo que se llama así (el nombre completo, sin contar el suyo)."""
+    return bool(rama) and _llano(rama or "") in {_llano(n) for n in _ramas(p)}
+
+
 def _es_de_su_planta(p: Partida, lugar: Lugar) -> bool:
     return (lugar.nivel_de_planta is not None and p.nivel_id == lugar.nivel_de_planta) or _nombra_la_planta(p, lugar.nombres_de_planta)
 
@@ -315,6 +331,7 @@ def _es_de_su_planta(p: Partida, lugar: Lugar) -> bool:
 def _esta_en_su_lugar(p: Partida, lugar: Lugar, elegida: UUID | None) -> bool:
     return (
         p.id == elegida
+        or _en_la_rama(p, lugar.rama)
         or (lugar.espacio_id is not None and p.espacio_id == lugar.espacio_id)
         or (lugar.rama_de_losa is not None and lugar.rama_de_losa in p.ruta)
         or _es_de_su_planta(p, lugar)

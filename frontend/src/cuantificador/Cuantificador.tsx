@@ -60,6 +60,8 @@ import {
 } from '@/api/generado/mediciones/mediciones';
 import { getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey } from '@/api/generado/partes/partes';
 import type {
+  FuenteTrazo,
+  Artefacto,
   CuadrillaRespuesta,
   ElementoRespuesta,
   MedicionRespuesta,
@@ -286,6 +288,11 @@ import {
 import { TIPOS_DE_VANO, claveSiguiente, llevaAntepecho, type DatosDeVano } from './vanos';
 import { alternarEnSeleccion, trazosElegidos } from './seleccion';
 import { PanelVolumen } from './PanelVolumen';
+import { ColocadoElegido } from './artefactos/ColocadoElegido';
+import { EditorDeArtefacto } from './artefactos/EditorDeArtefacto';
+import { marcasDeArtefactos } from './artefactos/marcas';
+import { esGeneral, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto } from './artefactos/reglas';
+import { useColocacion } from './artefactos/useColocacion';
 import { PantallaDeArtefacto } from './elementos/PantallaDeArtefacto';
 import { ZonaDeLosaDelTrazo } from './ZonasDeLosa';
 import { useTrazarDivisoriaApiV1PlanosPlanoIdLineasDivisoriasPost } from '@/api/generado/recintos/recintos';
@@ -627,6 +634,8 @@ export function EspacioDeTrazo({
   const [reemplazando, setReemplazando] = useState<string | null>(null);
   const [calibrando, setCalibrando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  /** El artefacto general con el que se traza y los puestos en la hoja (A2). */
+  const colocacion = useColocacion(planoElegido, setAviso);
   const [elegidos, setElegidos] = useState<ReadonlySet<string>>(
     () => new Set(useMemoriaDelCuantificador.getState().elegidosPorObra[obraId] ?? []),
   );
@@ -1260,9 +1269,21 @@ export function EspacioDeTrazo({
     void queryClient.invalidateQueries({ predicate: (q) => /muro\/capas|\/actualizar/.test(JSON.stringify(q.queryKey)) });
   }
   /** Vuelve a registrar un trazo con el mismo cuerpo; el viejo `id` pasa a apuntar al nuevo. */
-  async function recrear(original: string, planoId: string, data: TrazoPeticion) {
-    const r = await registrarTrazo.mutateAsync({ planoId, data });
-    alias.current.set(vigente(original), r.trazo_id);
+  async function recrear(original: string, crear: () => Promise<string>) {
+    const nuevo = await crear();
+    alias.current.set(vigente(original), nuevo);
+  }
+
+  /**
+   * Cómo volver a crear un trazo que se va a borrar. Uno de artefacto se vuelve a **colocar** (un trazo desnudo ya no contaría nada); los demás se
+   * registran con lo que tenían.
+   */
+  function comoRecrear(feature: (typeof features)[number], wkt: string, planoId: string): () => Promise<string> {
+    const puesto = colocacion.colocados.find((c) => c.trazo_id === feature.id);
+    const p = feature.properties;
+    if (puesto) return colocacion.recolocar(planoId, puesto, wkt, p.version_plano, p.fuente as FuenteTrazo);
+    const data = datosParaRecrear(feature, wkt);
+    return async () => (await registrarTrazo.mutateAsync({ planoId, data })).trazo_id;
   }
   async function deshacerUltimo() {
     if (trabajandoHistorial) return;
@@ -1273,6 +1294,7 @@ export function EspacioDeTrazo({
         setSeleccion(null);
         setAviso(`Deshecho: ${a.etiqueta}.`);
         invalidarTrazos();
+        colocacion.refrescar();
       }
     } catch (err) {
       setAviso(`No se pudo deshacer: ${err instanceof Error ? err.message : 'error'}`);
@@ -1290,6 +1312,7 @@ export function EspacioDeTrazo({
         setSeleccion(null);
         setAviso(`Rehecho: ${a.etiqueta}.`);
         invalidarTrazos();
+        colocacion.refrescar();
       }
     } catch (err) {
       setAviso(`No se pudo rehacer: ${err instanceof Error ? err.message : 'error'}`);
@@ -1355,10 +1378,10 @@ export function EspacioDeTrazo({
       // enlaces vigentes, su grosor y su forma. La aprobación no vuelve: el trazo recreado es nuevo.
       const wkt = feature ? geojsonAWkt(feature.geometry) : null;
       if (feature && wkt) {
-        const data = datosParaRecrear(feature, wkt);
+        const crear = comoRecrear(feature, wkt, planoDelTrazo);
         historial.registrar({
           etiqueta: 'trazo borrado',
-          deshacer: () => recrear(id, planoDelTrazo, data),
+          deshacer: () => recrear(id, crear),
           rehacer: async () => {
             await eliminar.mutateAsync({ trazoId: vigente(id) });
           },
@@ -1366,6 +1389,7 @@ export function EspacioDeTrazo({
         refrescarHistorial();
       }
       setSeleccion(null);
+      colocacion.refrescar();
       const total = r.recalculos[0]?.cantidad_total;
       setAviso(
         total === undefined
@@ -1460,21 +1484,26 @@ export function EspacioDeTrazo({
             )
           : null;
     if (wkt === null) return;
-    const data = datosParaRecrear(piezaElegida, wkt);
     const planoId = planoElegido;
+    const puesto = colocacion.colocados.find((c) => c.trazo_id === piezaElegida.id);
     try {
-      const r = await registrarTrazo.mutateAsync({ planoId, data });
+      let crear: () => Promise<string>;
+      if (puesto) crear = await colocacion.copiaDe(planoId, puesto, wkt, piezaElegida.properties.version_plano);
+      else {
+        const data = datosParaRecrear(piezaElegida, wkt);
+        crear = async () => (await registrarTrazo.mutateAsync({ planoId, data })).trazo_id;
+      }
+      let nuevoId = await crear();
       copias.current += 1;
-      let nuevoId = r.trazo_id;
       historial.registrar({
         etiqueta: 'copia de la pieza',
         deshacer: async () => {
           await eliminar.mutateAsync({ trazoId: vigente(nuevoId) });
         },
         rehacer: async () => {
-          const otra = await registrarTrazo.mutateAsync({ planoId, data });
-          alias.current.set(vigente(nuevoId), otra.trazo_id);
-          nuevoId = otra.trazo_id;
+          const otra = await crear();
+          alias.current.set(vigente(nuevoId), otra);
+          nuevoId = otra;
         },
       });
       refrescarHistorial();
@@ -1761,12 +1790,42 @@ export function EspacioDeTrazo({
    */
   function elegirArtefacto(p: PlantillaDeMuro) {
     const hojaConNivel = nivelDeLaHoja !== null;
+    colocacion.elegir(null);
     setMuroNuevo({ ...muroNuevo, plantillaId: p.id, tipo: p.tipo, nivelId: hojaConNivel ? null : muroNuevo.nivelId });
     if (grosorM === null) setGrosorM(GROSOR_DE_MURO_POR_DEFECTO_M);
     if (herramienta !== 'linea' && herramienta !== 'muro') cambiarHerramienta('linea');
     setAviso(
       `Trazando con el artefacto ${p.clave ? `${p.clave} · ` : ''}${p.nombre}${hojaConNivel ? ` en ${nivelDeLaHoja}` : ''}: traza en el plano.`,
     );
+  }
+
+  /** Elegir un artefacto general (A2) deja lista la herramienta de su forma: cada trazo lo pone, sin ventana. */
+  function elegirGeneral(a: Artefacto) {
+    cambiarHerramienta(HERRAMIENTA_DE_LA_FORMA[a.forma]);
+    setMuroNuevo({ ...muroNuevo, plantillaId: null });
+    setGrosorM(null);
+    colocacion.elegir(a);
+    setAviso(a.forma === 'vano' ? 'Haz clic en una puerta o ventana ya puesta.' : 'Traza en el plano.');
+  }
+
+  /** Un trazo con su artefacto: se guarda de una vez y entra al historial para deshacerlo. */
+  async function colocarArtefacto(wkt: string, version: number) {
+    const activo = colocacion.activo;
+    if (!activo) return;
+    const hecho = await colocacion.colocar(wkt, version);
+    if (!hecho?.trazo_id) return;
+    const original = hecho.trazo_id;
+    historial.registrar({
+      etiqueta: `${activo.nombre} puesto`,
+      deshacer: async () => {
+        await eliminar.mutateAsync({ trazoId: vigente(original) });
+        colocacion.descontar();
+      },
+      rehacer: () => recrear(original, colocacion.recolocar(planoElegido, hecho, wkt, version, 'pdf')),
+    });
+    refrescarHistorial();
+    invalidarTrazos();
+    setAviso(`${activo.nombre} colocado.`);
   }
 
   /** El cancel de baño (fase 2.6): dos clics, los extremos de la línea; el ancho es su largo por la escala y el alto el del tipo (o el propio). Solo dentro de un baño. */
@@ -1966,6 +2025,9 @@ export function EspacioDeTrazo({
     vanos: vanosConsulta.data ?? [],
   });
   const vanoElegido = (vanosConsulta.data ?? []).find((v) => v.id === vanoElegidoId) ?? null;
+  const colocadoDelTrazo = colocacion.colocados.find((c) => c.trazo_id !== null && c.trazo_id === seleccionado?.id) ?? null;
+  const colocadoDelVano = colocacion.colocados.find((c) => c.vano_id !== null && c.vano_id === vanoElegidoId) ?? null;
+  const puedeTrazarArtefactos = ['residente', 'supervisor', 'control_obra', 'super_intendente', 'costos'].includes(sesion?.rol ?? '');
   const conceptosDeCatalogo = useListarConceptosApiV1ConceptosGet(undefined, { query: { enabled: vanoElegido !== null, staleTime: 60_000 } });
   const murosDelVano = useVerMuroApiV1TrazosTrazoIdMuroGet(vanoElegido?.trazo_id ?? '', {
     query: { enabled: vanoElegido !== null, retry: false },
@@ -2077,6 +2139,16 @@ export function EspacioDeTrazo({
 
   /** Elegir un vano (clic con Seleccionar o desde su menú): su detalle reemplaza al del trazo. */
   function elegirVano(id: string | null) {
+    if (id !== null && colocacion.activo?.forma === 'vano') {
+      const nombre = colocacion.activo.nombre;
+      void colocacion.ponerEnVano(id).then((hecho) => {
+        if (!hecho) return;
+        historial.registrar({ etiqueta: `${nombre} puesto en la puerta o ventana`, ...hecho });
+        refrescarHistorial();
+        setAviso('Artefacto puesto en la puerta o ventana.');
+      });
+      return;
+    }
     setVanoElegidoId(id);
     if (id !== null) {
       setSeleccion(null);
@@ -2108,14 +2180,15 @@ export function EspacioDeTrazo({
   async function borrarVarios(ids: readonly string[]) {
     if (!window.confirm(`¿Borrar ${ids.length} trazos con sus enlaces y huecos? Las cantidades se recalculan; se puede deshacer.`)) return;
     const planoDelTrazo = planoElegido;
-    const hechos: { id: string; data: TrazoPeticion }[] = [];
+    const hechos: { id: string; crear: () => Promise<string> }[] = [];
     let fallo: string | null = null;
     for (const id of ids) {
       const feature = features.find((f) => f.id === id);
       const wkt = feature ? geojsonAWkt(feature.geometry) : null;
       try {
+        const crear = feature && wkt ? comoRecrear(feature, wkt, planoDelTrazo) : null;
         await eliminar.mutateAsync({ trazoId: id });
-        if (feature && wkt) hechos.push({ id, data: datosParaRecrear(feature, wkt) });
+        if (crear) hechos.push({ id, crear });
       } catch (err) {
         fallo = err instanceof Error ? err.message : 'error';
         break;
@@ -2125,7 +2198,7 @@ export function EspacioDeTrazo({
       historial.registrar({
         etiqueta: `${hechos.length} trazos borrados`,
         deshacer: async () => {
-          for (const h of hechos) await recrear(h.id, planoDelTrazo, h.data);
+          for (const h of hechos) await recrear(h.id, h.crear);
         },
         rehacer: async () => {
           for (const h of hechos) await eliminar.mutateAsync({ trazoId: vigente(h.id) });
@@ -2134,6 +2207,7 @@ export function EspacioDeTrazo({
       refrescarHistorial();
     }
     setSeleccion(null);
+    colocacion.refrescar();
     setAviso(fallo ? `Se borraron ${hechos.length} de ${ids.length}; el resto falló: ${fallo}` : `${hechos.length} trazos borrados.`);
     invalidarTrazos();
   }
@@ -2266,7 +2340,7 @@ export function EspacioDeTrazo({
     }
     if (!forma) return;
     if (forma === 'punto') {
-      if (formaPunto !== null) {
+      if (formaPunto !== null && colocacion.activo === null) {
         // Un punto con forma: el polígono de la forma, centrado donde se hizo clic.
         cerrarTrazo('poligono', poligonoDeForma(p, formaPunto, unidadesPorMetro), formaPunto);
       } else {
@@ -2368,6 +2442,11 @@ export function EspacioDeTrazo({
     if (sinEscala && (tipo !== 'punto' || conForma !== null)) {
       setAviso(AVISO_SIN_ESCALA);
       limpiarDibujo();
+      return;
+    }
+    if (colocacion.activo && plano && GEOMETRIA_DE_LA_FORMA[colocacion.activo.forma] === tipo && conForma === null) {
+      limpiarDibujo();
+      void colocarArtefacto(aWkt(tipo, puntos), plano.version);
       return;
     }
     const abrirCajon = () => {
@@ -2652,6 +2731,31 @@ export function EspacioDeTrazo({
     }
   }
 
+  function terminarArtefacto() {
+    colocacion.elegir(null);
+    cambiarHerramienta('seleccionar');
+  }
+  // Esc termina de trazar con el artefacto (con un trazo a medias, primero lo descarta el atajo de dibujo); otra herramienta también.
+  // Se registra una sola vez mientras hay artefacto: si se volviera a registrar en cada render, el atajo de dibujo (que pinta antes) lo quitaría a media tecla.
+  const alEsc = useRef(() => {});
+  alEsc.current = () => {
+    if (borrador.length === 0) terminarArtefacto();
+  };
+  const trazandoArtefacto = colocacion.activo !== null;
+  useEffect(() => {
+    if (!trazandoArtefacto) return;
+    const cerrar = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') alEsc.current();
+    };
+    window.addEventListener('keydown', cerrar);
+    return () => window.removeEventListener('keydown', cerrar);
+  }, [trazandoArtefacto]);
+  useEffect(() => {
+    if (colocacion.activo && !herramientaDeArtefacto(colocacion.activo.forma, herramienta)) colocacion.elegir(null);
+    // Solo cuando cambia la herramienta: al elegir el artefacto ya se puso la suya.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [herramienta]);
+
   // Un vano elegido se suelta con Esc, al cambiar de herramienta (salvo Seleccionar) o de plano.
   useEffect(() => {
     if (vanoElegidoId === null) return;
@@ -2727,7 +2831,7 @@ export function EspacioDeTrazo({
       deshacer: async () => {
         await eliminar.mutateAsync({ trazoId: vigente(original) });
       },
-      rehacer: () => recrear(original, solicitud.planoId, solicitud.data),
+      rehacer: () => recrear(original, async () => (await registrarTrazo.mutateAsync(solicitud)).trazo_id),
     });
     refrescarHistorial();
     setGuardando(false);
@@ -3070,7 +3174,7 @@ export function EspacioDeTrazo({
       ? bandaDeLinea(previa.puntos, grosorUsado * unidadesPorMetro, alineacion)
       : [];
   const fantasma = (() => {
-    if (forma === 'punto' && formaPunto !== null && cursor !== null) {
+    if (forma === 'punto' && formaPunto !== null && cursor !== null && colocacion.activo === null) {
       return poligonoDeForma(cursor, formaPunto, unidadesPorMetro);
     }
     // Copiar en lote: el contorno de la pieza elegida, siguiendo al cursor.
@@ -3295,6 +3399,10 @@ export function EspacioDeTrazo({
           )}
           </>
         ) : vanoElegido ? (
+          <>
+          {colocadoDelVano && (
+            <ColocadoElegido obraId={obraId} colocado={colocadoDelVano} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
+          )}
           <VanoElegido
             obraId={obraId}
             vano={vanoElegido}
@@ -3313,6 +3421,7 @@ export function EspacioDeTrazo({
               void accionesDeVano.quitar(vanoElegido);
             }}
           />
+          </>
         ) : pestana === 'trabajos' && trabajoElegido && puedeVerTrabajos ? (
           <EditorDeTrabajo
             elegido={trabajoElegido}
@@ -3349,6 +3458,9 @@ export function EspacioDeTrazo({
             )}
             <div className="text-mute text-xs">Una nota no suma cantidad.</div>
           </>
+        ) : colocadoDelTrazo && idsElegidos.length <= 1 ? (
+          // Un trazo de artefacto solo dice del artefacto: no admite elemento, medición ni enlaces (A2).
+          <ColocadoElegido obraId={obraId} colocado={colocadoDelTrazo} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
         ) : seleccionado ? (
           <>
             {idsElegidos.length > 1 && (
@@ -3622,9 +3734,12 @@ export function EspacioDeTrazo({
             onUbicar={ubicarTrazo}
             catalogo={
               <ArtefactosDelPresupuesto
+                obraId={obraId}
                 elegida={muroNuevo.plantillaId ?? null}
                 planoId={planoElegido}
                 onElegir={elegirArtefacto}
+                generalElegido={colocacion.activo?.id ?? null}
+                onElegirGeneral={elegirGeneral}
                 onAbrir={(id) => {
                   setPlantillaDeMuro(id);
                   setPestana('artefacto');
@@ -3734,6 +3849,7 @@ export function EspacioDeTrazo({
                 plantillaElegida={plantillaDeMuro}
                 onElegirPlantilla={setPlantillaDeMuro}
                 puedeCrearPlantillas={sesion?.rol === 'control_obra' || sesion?.rol === 'costos'}
+                obraId={obraId}
               />
             );
           case 'elementos':
@@ -4174,7 +4290,12 @@ export function EspacioDeTrazo({
               </div>
             )}
             {pestana === 'elementos' && <PantallaDeElementos clave={elementoDeBiblioteca} rol={sesion?.rol} obraId={obraId} />}
-            {pestana === 'artefacto' && <PantallaDeArtefacto plantillaId={plantillaDeMuro} onElegir={setPlantillaDeMuro} obraId={obraId} />}
+            {pestana === 'artefacto' &&
+              (esGeneral(plantillaDeMuro) ? (
+                <EditorDeArtefacto seleccion={plantillaDeMuro as string} obraId={obraId} onElegir={setPlantillaDeMuro} />
+              ) : (
+                <PantallaDeArtefacto plantillaId={plantillaDeMuro} onElegir={setPlantillaDeMuro} obraId={obraId} />
+              ))}
             {pestana === 'parametrico' && (
               <PantallaParametrica
                 obraId={obraId}
@@ -4210,6 +4331,7 @@ export function EspacioDeTrazo({
 
               <div className="estacion__paneles">
                 {!modoSolicitud &&
+                  colocacion.activo === null &&
                   (herramienta === 'linea' ||
                   herramienta === 'muro' ||
                   herramienta === 'polilinea' ||
@@ -4408,7 +4530,7 @@ export function EspacioDeTrazo({
                 huecoEnCurso={huecoEnCurso}
                 bandaEnCurso={bandaEnCurso}
                 fantasma={fantasma}
-                etiquetas={etiquetasConZonas}
+                etiquetas={[...etiquetasConZonas, ...marcasDeArtefactos(colocacion.colocados, features, vanosVisibles)]}
                 cotas={cotas}
                 guiasDeRelleno={guiasVisibles}
                 bajadasDeRelleno={bajadasVisibles}
@@ -4457,6 +4579,16 @@ export function EspacioDeTrazo({
                     urlDelPdf={archivo.data.url}
                     onAplicada={(r: EscalaRespuesta) => trasCalibrar(r, 'aplicada')}
                   />
+                )}
+                {colocacion.activo && (
+                  <div className="badge badge--info row" data-testid="trazando-con" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', height: 'auto', maxWidth: '100%' }}>
+                    <span>
+                      Trazando con «{colocacion.activo.nombre}» · {colocacion.puestos === 1 ? '1 puesto' : `${colocacion.puestos} puestos`} · Esc para terminar
+                    </span>
+                    <button type="button" className="btn btn--sm" style={{ minHeight: 44 }} onClick={() => terminarArtefacto()}>
+                      Terminar
+                    </button>
+                  </div>
                 )}
                 {aviso && (
                   <div className="text-sm" role="status">
@@ -4712,7 +4844,7 @@ export function EspacioDeTrazo({
                   {PASOS_DE_LA_FORMA[forma as HerramientaDeDibujo]} · clic {borrador.length + 1} de {clicsDeLaForma} · Esc descarta
                 </span>
               )}
-              {forma === 'punto' && formaPunto !== null && (
+              {forma === 'punto' && formaPunto !== null && colocacion.activo === null && (
                 <span className="text-mute text-xs">
                   Clic para estampar: {formaPunto.nombre ?? NOMBRE_DE_FORMA[formaPunto.tipo]} {formaPunto.anchoM} ×{' '}
                   {formaPunto.altoM} m

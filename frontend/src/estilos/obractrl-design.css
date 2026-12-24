@@ -3471,3 +3471,62 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .donde-cuenta__aviso { color: var(--c-text-soft); }
 .artefactos-renglones .partida-opciones__boton, .donde-cuenta .partida-opciones__boton { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; min-height: 32px; padding: 4px 8px; white-space: normal; text-align: left; }
 @media (max-width: 640px) { .artefactos-renglones .partida-opciones__boton, .donde-cuenta .partida-opciones__boton { min-height: 44px; } }
+
+/* El artefacto general (A2): editor, lista y panel del colocado. */
+.artefacto-general { padding: 16px; display: grid; gap: 12px; align-content: start; overflow: auto; min-width: 0; container-type: inline-size; }
+.artefacto-general > * { max-width: 1040px; min-width: 0; }
+.artefacto-general fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.artefacto-general .artefacto-general__ficha { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+.artefacto-general__ficha label { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-muted); }
+.artefacto-general__nombre { grid-column: span 2; }
+.artefacto-general__estado { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.artefacto-general__avisos { margin: 0; padding-left: 18px; color: var(--c-danger); }
+.artefacto-general h3 { margin: 0 0 4px; font-size: 1rem; }
+.artefacto-general__lleva, .artefacto-general__cae { display: grid; gap: 8px; justify-items: start; }
+.artefacto-general__tabla { width: 100%; justify-self: stretch; }
+.artefacto-general__tabla td { vertical-align: top; padding-block: 4px; white-space: normal; overflow-wrap: anywhere; }
+.artefacto-general__tabla .is-num { white-space: nowrap; }
+.artefacto-general__que { width: 46%; }
+.artefacto-general__detalle { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.artefacto-general .artefacto-general__cuanto { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.artefacto-general .artefacto-general__numero { width: 76px; }
+.artefacto-general .artefacto-general__regla { width: auto; max-width: 100%; }
+.artefacto-general__mas td { background: var(--c-panel); }
+.artefacto-general__linea { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: var(--fs-sm); }
+.artefacto-general__clave { display: inline-flex; align-items: center; }
+.artefacto-general__casilla { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; font-size: var(--fs-sm); }
+.artefacto-general__total { justify-self: stretch; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: flex-end; margin: 0; padding: 8px 0; border-top: 1px solid var(--c-line); }
+.artefacto-general__total span:first-child { margin-right: auto; }
+.artefacto-general__total strong { font-size: 1.6rem; font-family: var(--f-mono); }
+.artefacto-general .artefacto-general__tipos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.artefacto-general .artefacto-general__tipo { width: 160px; }
+.artefacto-general__titulo { justify-self: stretch; display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; align-items: baseline; }
+.artefacto-general__desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.artefacto-general__no-suma { color: var(--c-danger); }
+.artefacto-general__opciones { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.artefacto-general__opcion { width: 100%; height: auto; display: grid; gap: 4px; text-align: left; justify-items: start; white-space: normal; }
+.artefacto-general__nuevo { display: flex; flex-wrap: wrap; gap: 6px; }
+@container (max-width: 760px) {
+  .artefacto-general__tabla thead { display: none; }
+  .artefacto-general__tabla, .artefacto-general__tabla tbody, .artefacto-general__tabla tr, .artefacto-general__tabla td { display: block; width: auto; }
+  .artefacto-general__tabla tr { border: 1px solid var(--c-line); border-radius: var(--r-md); margin-bottom: 8px; }
+  .artefacto-general__tabla td { border: 0; }
+  .artefacto-general__tabla td[data-l] { display: flex; gap: 8px; justify-content: space-between; align-items: center; text-align: right; white-space: normal; }
+  .artefacto-general__tabla td[data-l]::before { content: attr(data-l); color: var(--c-text-muted); font-size: var(--fs-sm); text-align: left; flex: none; }
+  .artefacto-general__nombre { grid-column: 1 / -1; }
+}
+/* En pantalla angosta o táctil los controles de los artefactos miden 44 px; en escritorio, como el resto. */
+@media (max-width: 760px), (pointer: coarse) {
+  .artefacto-general .input, .artefacto-general .select, .artefacto-general .btn, .artefacto-general .chip, .artefacto-campo,
+  .artefacto-general__nuevo .btn, .artefacto-colocado .btn, .artefacto-colocado .select, .artefacto-general__opcion, .artefacto-en-lista { min-height: 44px; height: auto; }
+  .artefacto-general .btn, .artefacto-general .chip { min-width: 44px; }
+  .artefacto-general__casilla { min-height: 44px; }
+}
+.artefacto-colocado { display: grid; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.artefacto-colocado ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.artefacto-colocado li { display: grid; gap: 4px; }
+.artefacto-colocado .mono { white-space: nowrap; }
+.artefacto-colocado select { max-width: 100%; }
+.visor__artefacto { pointer-events: none; }
+.visor__artefacto circle { fill: var(--c-accent); stroke: var(--c-panel); }
+.visor__artefacto text { fill: var(--c-text); stroke: var(--c-surface); paint-order: stroke; stroke-linejoin: round; font-weight: 700; }

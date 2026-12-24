@@ -1249,6 +1249,7 @@ class CalibrarEscalaDePlano:
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
         matrices: RepositorioMatrices | None = None,
+        tomas: Any | None = None,
     ) -> None:
         self._planos = planos
         self._enlaces = enlaces
@@ -1257,6 +1258,8 @@ class CalibrarEscalaDePlano:
         self._desviaciones = desviaciones
         self._uow = uow
         self._matrices = matrices
+        # Lo que un artefacto colocado mide (su largo, su área) cambia con esto: se rehace (0231).
+        self._tomas = tomas
 
     async def ejecutar(
         self, cmd: ComandoCalibrarEscala, *, detectada_en: datetime
@@ -1307,6 +1310,8 @@ class CalibrarEscalaDePlano:
                     for n in nodos
                 ]
             )
+            if self._tomas is not None:
+                await self._tomas.del_plano_con_artefactos(cmd.plano_id)
             await self._uow.commit()
 
         return EscalaCalibrada(escala_m_por_unidad=escala, recalculos=recalculos)
@@ -1384,6 +1389,7 @@ class AgregarHuecoATrazo:
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
         matrices: RepositorioMatrices | None = None,
+        tomas: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
@@ -1392,6 +1398,8 @@ class AgregarHuecoATrazo:
         self._desviaciones = desviaciones
         self._uow = uow
         self._matrices = matrices
+        # Lo que un artefacto colocado mide (su largo, su área) cambia con esto: se rehace (0231).
+        self._tomas = tomas
 
     async def ejecutar(
         self, cmd: ComandoAgregarHueco, *, detectada_en: datetime
@@ -1438,6 +1446,8 @@ class AgregarHuecoATrazo:
                     for n in nodos
                 ]
             )
+            if self._tomas is not None:
+                await self._tomas.del_trazo_con_artefacto(cmd.trazo_id)
             await self._uow.commit()
 
         return HuecoAgregado(hueco_id=hueco_id, recalculos=recalculos)
@@ -2289,6 +2299,7 @@ class QuitarHueco:
         desviaciones: RepositorioDesviaciones,
         uow: UnidadDeTrabajo,
         matrices: RepositorioMatrices | None = None,
+        tomas: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
@@ -2297,6 +2308,8 @@ class QuitarHueco:
         self._desviaciones = desviaciones
         self._uow = uow
         self._matrices = matrices
+        # Lo que un artefacto colocado mide (su largo, su área) cambia con esto: se rehace (0231).
+        self._tomas = tomas
 
     async def ejecutar(
         self, *, trazo_id: UUID, hueco_id: UUID, usuario_id: UUID, rol: Rol, detectada_en: datetime
@@ -2341,6 +2354,8 @@ class QuitarHueco:
                     for n in nodos
                 ]
             )
+            if self._tomas is not None:
+                await self._tomas.del_trazo_con_artefacto(trazo_id)
             await self._uow.commit()
         return TrazoEliminado(trazo_id=trazo_id, recalculos=recalculos)
 
