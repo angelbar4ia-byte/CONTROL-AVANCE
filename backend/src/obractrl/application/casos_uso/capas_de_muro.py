@@ -20,6 +20,7 @@ from obractrl.application.casos_uso.cuantificar import (
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
 from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.casos_uso.medir_capas import MedidorDeCapas, MuroMedido, Renglon
+from obractrl.application.lecturas_recordadas import recordando_lecturas
 from obractrl.application.puertos.capas_de_muro import RepositorioCapasDeMuro
 from obractrl.domain.cuantificacion.acabados_de_espacio import es_m2
 from obractrl.domain.cuantificacion.aportes import Aporte, FuenteDeAporte
@@ -37,7 +38,8 @@ from obractrl.domain.cuantificacion.partidas_de_obra import (
     MotivoSinPartida,
     opciones_distinguibles,
 )
-from obractrl.domain.cuantificacion.rastro import MotivoSinSumar, cuantas
+from obractrl.domain.cuantificacion.plan_de_escritura import MotivoDeEscritura
+from obractrl.domain.cuantificacion.rastro import MotivoSinSumar, cuantas, lista_de
 from obractrl.domain.cuantificacion.semilla_de_capas import semilla_de_capas
 from obractrl.domain.shared.diccionario import Rol, TipoNodoCuantificacion
 
@@ -347,8 +349,12 @@ class PartidasDeCapa:
         """En qué partida cuenta cada concepto de una cosa del plano (una pieza, una puerta, un espacio), o por qué no. Sale de la misma cuenta con que se escriben
         las cantidades; no dice cuánto, porque lo de varias cosas iguales se suma junto."""
         await self._exigir_obra(obra_id)
-        aportes = [a for a in await self._tomas.aportes_de_la_obra(obra_id) if cosa_id in a.cosas and a.cantidad > 0]
-        obra = (await LugaresDeLaObra.de(self._parametrico, obra_id)).obra
+        with recordando_lecturas(self._parametrico):
+            aportes = [a for a in await self._tomas.aportes_de_una_cosa(obra_id, cosa_id) if cosa_id in a.cosas and a.cantidad > 0]
+            obra = (await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=cosa_id)).obra
+            # Un concepto sin partida propia puede ser matriz de otra: se dice lo mismo que «Sin sumar».
+            de_matriz = [a for a in aportes if a.sin_partida is not None and not a.sin_partida.retenido]
+            plan = await self._tomas.plan_de_una_cosa(obra_id, de_matriz) if de_matriz else None
         partidas = {p.id: p for p in obra.partidas}
         sueltas = {a.id: a for a in obra.sin_nodo}
         fichas = await self._repo.conceptos_por_id([str(a.concepto_id) for a in aportes]) if aportes else {}
@@ -360,12 +366,25 @@ class PartidasDeCapa:
             if sin is None and partida is None and suelta is None:
                 continue  # no tiene destino propio (una matriz interna, o la actividad general de su concepto)
             ficha = fichas.get(str(a.concepto_id)) or {}
-            donde = None
-            if sin is None:
+            donde, texto = None, sin.texto if sin is not None else None
+            if plan is not None and sin is not None and not sin.retenido:
+                fuera = next((o for o in plan.omitidos if o.aporte.concepto_id == a.concepto_id), None)
+                if fuera is None:  # entra en la matriz de una actividad
+                    suya = next(
+                        (e.actividad_id for p in plan.actividades for e in p.escrituras if e.concepto_id == a.concepto_id), None
+                    )
+                    nodo = obra.actividades.get(suya, (None, None))[1] if suya is not None else None
+                    de_quien = partidas[nodo].nombre if nodo in partidas else sueltas[suya].nombre if suya in sueltas else None
+                    donde = f"la matriz de {de_quien}" if de_quien else "la matriz de otra actividad"
+                    sin = None
+                    texto = None
+                elif fuera.motivo is MotivoDeEscritura.VARIAS_PARTIDAS:
+                    texto = f"Puede contar en {lista_de(sorted(fuera.candidatas))}: no se escribe en ninguna."
+            if sin is None and donde is None:
                 donde = " › ".join(reversed(partida.ruta_nombres)) if partida is not None else (suelta.nombre if suelta is not None else None)
             renglones[(str(a.concepto_id), donde, sin)] = {
                 "concepto_id": a.concepto_id, "clave": str(ficha.get("clave") or a.concepto_clave or ""), "descripcion": str(ficha.get("descripcion") or ""),
-                "cuenta": sin is None, "partida": donde, "texto": sin.texto if sin is not None else None,
+                "cuenta": sin is None, "partida": donde, "texto": texto,
                 "planta_id": sin.planta_id if sin is not None else None,
                 "opciones": [
                     {"nodo_id": o.id, "nombre": nombre, "ruta": ruta}

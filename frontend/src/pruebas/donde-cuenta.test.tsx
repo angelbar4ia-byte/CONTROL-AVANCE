@@ -7,13 +7,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const m = vi.hoisted(() => ({
   rol: 'control_obra',
-  renglones: [] as unknown[],
+  renglones: [] as unknown[] | undefined,
   porElegir: [] as unknown[],
   elegir: vi.fn(),
+  falla: false,
+  refetch: vi.fn(),
 }));
 
 vi.mock('@/api/generado/acabados-del-muro-por-capas/acabados-del-muro-por-capas', () => ({
-  useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet: () => ({ data: { renglones: m.renglones }, refetch: vi.fn() }),
+  useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet: () => ({ data: m.renglones ? { renglones: m.renglones } : undefined, isError: m.falla, refetch: m.refetch }),
   usePartidasDeCapaApiV1ObrasObraIdPartidasDeCapaGet: () => ({ data: { por_elegir: m.porElegir, elegidas: [] } }),
   useElegirPartidaDeCapaApiV1ObrasObraIdPartidasDeCapaPut: () => ({ mutateAsync: m.elegir, isPending: false }),
   getPartidasDeCapaApiV1ObrasObraIdPartidasDeCapaGetQueryKey: () => ['partidas-de-capa'],
@@ -36,6 +38,7 @@ beforeEach(() => {
   m.rol = 'control_obra';
   m.renglones = [CUENTA, EN_DUDA];
   m.porElegir = [POR_ELEGIR];
+  m.falla = false;
   m.elegir.mockReset().mockResolvedValue({ por_elegir: [], elegidas: [] });
 });
 
@@ -53,6 +56,16 @@ describe('Dónde cuenta', () => {
     render(<DondeCuenta obraId="o1" cosaId="v1" />);
     expect(screen.getByText('La eligen Costos o Control de obra.')).toBeTruthy();
     expect((screen.getByRole('button', { name: /TERRAZA/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('no se queda callado mientras busca ni si falla', () => {
+    m.renglones = undefined;
+    const { container, rerender } = render(<DondeCuenta obraId="o1" cosaId="v1" />);
+    expect(container.textContent).toBe('Buscando dónde cuenta…');
+    m.falla = true;
+    rerender(<DondeCuenta obraId="o1" cosaId="v1" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(m.refetch).toHaveBeenCalled();
   });
 
   it('sin nada que contar, dice lo que se le pida o nada', () => {

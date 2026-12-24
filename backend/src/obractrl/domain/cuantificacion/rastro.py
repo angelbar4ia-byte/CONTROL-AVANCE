@@ -15,6 +15,7 @@ __all__ = [
     "MotivoSinSumar",
     "Omision",
     "cuantas",
+    "lista_de",
     "que_hacer",
 ]
 
@@ -114,3 +115,8 @@ _PLURALES = {
 def cuantas(n: int, cosa: str) -> str:
     """«5 puertas», «1 pieza»: cuántas cosas comparten un problema (lo desconocido es un vano)."""
     return f"{n} {_PLURALES.get(cosa, ('vano', 'vanos'))[n != 1]}"
+
+
+def lista_de(nombres: list[str]) -> str:
+    """«A», «A y B», «A, B y C»."""
+    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]

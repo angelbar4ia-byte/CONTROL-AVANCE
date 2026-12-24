@@ -32,7 +32,7 @@ class TomasDeCarpinteria:
         self._repo = carpinteria
         self._parametrico = parametrico
 
-    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+    async def aportes_de_la_obra(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         if self._parametrico is None:
             return []
         piezas: list[tuple[FuenteDeAporte, dict[str, Any], Decimal, str]] = []
@@ -43,9 +43,11 @@ class TomasDeCarpinteria:
             piezas.append((FuenteDeAporte.CANCEL_DE_BANO, c, area_de_pieza_m2(ancho, Decimal(str(c["alto_m"]))), f"El cancel de baño {c['clave']}"))
         for d in await self._repo.domos_de_la_obra(obra_id):
             piezas.append((FuenteDeAporte.DOMO, d, area_de_pieza_m2(Decimal(str(d["ancho_m"])), Decimal(str(d["largo_m"]))), f"El domo {d['clave']}"))
+        if solo is not None:
+            piezas = [x for x in piezas if str(x[1]["id"]) == str(solo)]
         if not piezas:
             return []
-        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=solo)
         salida: list[Aporte] = []
         for fuente, f, m2, nombre in piezas:
             concepto_ok = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))

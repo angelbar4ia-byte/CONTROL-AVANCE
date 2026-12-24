@@ -284,8 +284,8 @@ async def test_los_castillos_del_muro_en_el_desnivel_suben_lo_que_sube_el_muro(
 
 
 async def test_el_concreto_de_cada_losa_va_a_la_partida_de_su_nivel(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
-    """Dos losas del mismo nivel de planta con el mismo concepto y sin espacios: sin partida de nivel hay dos actividades que lo reciben y no se suma (queda ambiguo). Con la partida de
-    cada nivel (su rama del árbol), cada losa paga en la suya."""
+    """Dos losas del mismo nivel de planta con el mismo concepto y sin espacios: cada una paga en la partida cuya rama nombra su altura (A1f) y, con la partida de
+    cada nivel (su rama del árbol), igual."""
     org, proto, obra = str(escenario.org_id), str(escenario.prototipo_id), str(escenario.obra_id)
     unidad = (await _sql("select id from unidad where org_id = :o and clave = 'm2'", o=org))[0]["id"]
     concepto = str(uuid.uuid4())
@@ -322,9 +322,7 @@ async def test_el_concreto_de_cada_losa_va_a_la_partida_de_su_nivel(control: htt
         nodo = next((n for n in estado if n["nodo_id"] == actividad), None)
         return float(nodo["cantidad_medida"]) if nodo and nodo["cantidad_medida"] is not None else None
 
-    assert (await medido(actividades["3.00"]), await medido(actividades["4.20"])) == (None, None) or all(
-        v in (None, 0.0) for v in (await medido(actividades["3.00"]), await medido(actividades["4.20"]))
-    )
+    assert (await medido(actividades["3.00"]), await medido(actividades["4.20"])) == (20.0, 15.0)
     for nivel, clave in ((n1, "3.00"), (n2, "4.20")):
         assert (await control.put(f"{API}/niveles-de-piso-a-techo/{nivel['id']}", json={"nodo_id": ramas[clave]})).status_code == 200
     await _sincronizar(control, escenario)

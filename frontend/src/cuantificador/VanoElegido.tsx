@@ -8,13 +8,12 @@ import { useEffect, useState } from 'react';
 
 import type { VanoEnPlanoRespuesta } from '@/api/generado/modelo';
 
+import { DondeCuenta } from './DondeCuenta';
 import type { CambioDeHoja } from './accionesDeVano';
 import { TIPOS_DE_VANO, descuentoDelVano, llevaAntepecho, type TipoDeVano } from './vanos';
 
 /** Aperturas de la hoja que se ofrecen (D-632). */
 export const APERTURAS_DE_HOJA = [0, 45, 90, 135] as const;
-
-import { DondeCuenta } from './DondeCuenta';
 
 interface Props {
   readonly obraId?: string;
@@ -161,7 +160,7 @@ export function VanoElegido({ obraId, vano, colocadoEn, caras, puedeEditar, onPi
                   ))}
                 </datalist>
               </label>
-              {obraId && <DondeCuenta obraId={obraId} cosaId={vano.id} version={`${vano.concepto?.clave ?? ''}:${vano.piezas}`} />}
+              {obraId && <DondeCuenta obraId={obraId} cosaId={vano.id} />}
               <label className="opciones__campo" htmlFor="vano-jambas">
                 <span>Castillos en las jambas</span>
                 <select

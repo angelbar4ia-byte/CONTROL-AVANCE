@@ -14,9 +14,8 @@ import {
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { queryClient } from '@/app/queryClient';
 
-import { ladosDeCimbra, tiposParaGeometria, type TipoParametrico } from './parametricos';
-
 import { DondeCuenta } from './DondeCuenta';
+import { ladosDeCimbra, tiposParaGeometria, type TipoParametrico } from './parametricos';
 
 interface Props {
   readonly obraId?: string;
@@ -80,7 +79,7 @@ export function ElementoDelTrazo({ obraId, planoId, trazoId, geometria, onCambio
           Concepto: <span className="mono">{conceptoGuia.clave}</span>
         </span>
       )}
-      {elegido && obraId && <DondeCuenta obraId={obraId} cosaId={trazoId} version={`${elegido.id}:${actual?.lados_cimbra ?? ''}:${poner.isPending}`} />}
+      {elegido && obraId && <DondeCuenta obraId={obraId} cosaId={trazoId} />}
       {elegido && onVerElemento && (
         <button type="button" className="btn btn--sm" onClick={() => onVerElemento(elegido.id)}>
           Ver el elemento

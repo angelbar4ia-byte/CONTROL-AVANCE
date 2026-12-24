@@ -45,14 +45,17 @@ class MedidorDeAcabados:
         self._trazos = trazos
         self._parametrico = parametrico
 
-    async def _caras(self, obra_id: UUID, pedidos: dict[UUID, dict[str, Any]]) -> dict[UUID, list[CaraDeMuro]]:
+    async def _caras(self, obra_id: UUID, pedidos: dict[UUID, dict[str, Any]], *, solo_sus_muros: bool = False) -> dict[UUID, list[CaraDeMuro]]:
         """Las caras de tramo que dan a cada espacio de `pedidos` (los que tienen concepto de muro o de azulejo), medidas a paño."""
         caras: dict[UUID, list[CaraDeMuro]] = {e: [] for e in pedidos}
         tramos = await self._repo.tramos_con_caras(obra_id)
         # Las caras que ya miden las capas de su muro (lado `a` es la izquierda del sentido del trazo).
         con_capas: set[tuple[UUID, str]] = set()
         if self._capas_de_muro is not None and tramos:
-            for muro in await self._capas_de_muro.muros(obra_id):
+            suyos = None
+            if solo_sus_muros:
+                suyos = {str(t["trazo_id"]) for t in tramos if any(t[c] is not None and UUID(str(t[c])) in pedidos for c in ("espacio_izq_id", "espacio_der_id"))}
+            for muro in await self._capas_de_muro.muros(obra_id, de_trazos=suyos):
                 con_capas.update((muro.trazo_id, {"a": "izq", "b": "der"}[lado]) for lado, medido in muro.lados.items() if medido.capas)
         for t in tramos:
             trazo_id = UUID(str(t["trazo_id"]))
@@ -99,16 +102,19 @@ class MedidorDeAcabados:
         )
         return CaraDeMuro(trazo_id, largo, altura, vanos)
 
-    async def lineas(self, obra_id: UUID) -> list[dict[str, Any]]:
-        """Todas las líneas de acabado de la obra, cada una con su partida del árbol y si cuenta. Una línea que no cuenta trae su aviso."""
-        espacios = await self._repo.espacios(obra_id)
+    async def lineas(self, obra_id: UUID, solo: UUID | None = None) -> list[dict[str, Any]]:
+        """Todas las líneas de acabado de la obra (o solo las del espacio ``solo``), cada una con su partida del árbol y si cuenta. Una línea que no cuenta trae
+        su aviso."""
+        espacios = [e for e in await self._repo.espacios(obra_id) if solo is None or str(e["id"]) == str(solo)]
+        if not espacios:
+            return []
         subzonas = await self._repo.subzonas(obra_id)
         con_acabados = [e for e in espacios if _con_acabados(e, subzonas.get(UUID(str(e["id"])), []))]
         if not con_acabados:
             return []
         pedidos = {UUID(str(e["id"])): e for e in con_acabados if e["tipo_efectivo"]["muro"] is not None or e["tipo_efectivo"]["azulejo"] is not None}
-        caras = await self._caras(obra_id, pedidos) if pedidos else {}
-        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
+        caras = await self._caras(obra_id, pedidos, solo_sus_muros=solo is not None) if pedidos else {}
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=solo)
         salida: list[dict[str, Any]] = []
         for e in con_acabados:
             espacio_id = UUID(str(e["id"]))
@@ -151,9 +157,9 @@ class TomasDeAcabados:
     def __init__(self, *, medidor: MedidorDeAcabados) -> None:
         self._medidor = medidor
 
-    async def aportes_de_la_obra(self, obra_id: UUID) -> list[Aporte]:
+    async def aportes_de_la_obra(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         salida: list[Aporte] = []
-        for ln in await self._medidor.lineas(obra_id):
+        for ln in await self._medidor.lineas(obra_id, solo=solo):
             if not ln["cuenta"] and ln["sin_partida"] is None:
                 continue
             aporte = aporte_de_acabado(

@@ -22,12 +22,11 @@ import {
 } from '@/api/generado/espacios/espacios';
 import type { Espacio } from '@/api/generado/modelo';
 
+import { DondeCuenta } from './DondeCuenta';
 import { NOMBRE_DE_LA_HERENCIA, herenciaDe } from './herenciaDeEspacios';
 import { repartoTecleado, textoDelReparto } from './espacios';
 import { nombreDelTipo, opcionesDeTipo } from './tiposDeEspacio';
 import { useTiposDeEspacio } from './useTiposDeEspacio';
-
-import { DondeCuenta } from './DondeCuenta';
 
 function mensaje(err: unknown, defecto: string): string {
   return err instanceof Error ? err.message : defecto;

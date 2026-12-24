@@ -32,6 +32,7 @@ from obractrl.domain.cuantificacion.rastro import (
     MotivoSinSumar,
     Omision,
     cuantas,
+    lista_de,
     que_hacer,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -46,10 +47,6 @@ _SEIS = Decimal("0.000001")
 
 def _uuid(valor: Any) -> UUID | None:
     return UUID(str(valor)) if valor else None
-
-
-def _lista(nombres: list[str]) -> str:
-    return nombres[0] if len(nombres) == 1 else ", ".join(nombres[:-1]) + " y " + nombres[-1]
 
 
 @dataclass
@@ -310,7 +307,7 @@ class RastroDeArtefactos:
                 continue
             otros = sorted(r for r in de_la_hoja.get(t, set()) if r.upper() not in {p.upper() for p in pide})
             if otros:
-                llave = (_lista(pide), _lista(otros))
+                llave = (lista_de(pide), lista_de(otros))
                 cuenta = distintos.setdefault(llave, [0, 0])
                 cuenta[0] += 1
                 if not all(o in a_mano.get(t, set()) for o in otros):
@@ -361,8 +358,8 @@ class RastroDeArtefactos:
     ) -> list[dict[str, Any]]:
         de_la_escritura = [o for o in omitidos if o.aporte.cantidad > 0]
         # Lo que comparte problema (A1f: puertas, piezas, acabados sin partida o con duda) va en UNA fila por concepto y planta: se junta aparte.
-        por_cosa = [o for o in de_la_escritura if o.aporte.sin_partida is not None and o.aporte.cosa is not None]
-        de_la_escritura = [o for o in de_la_escritura if o.aporte.sin_partida is None or o.aporte.cosa is None]
+        por_cosa = [o for o in de_la_escritura if _lo_dice_la_regla(o) and o.aporte.cosa is not None]
+        de_la_escritura = [o for o in de_la_escritura if not _lo_dice_la_regla(o) or o.aporte.cosa is None]
         sueltos = {o.aporte.trazo_id for o in (*de_la_escritura, *por_cosa) if o.aporte.trazo_id} - set(muros)
         hojas = await self._rastro.hojas_de_los_trazos(sueltos)
         nombres = await self._rastro.nombres_de_origenes(
@@ -520,12 +517,17 @@ _NOMBRE_DE_FUENTE = {
 }
 
 
+def _lo_dice_la_regla(o: Omitido) -> bool:
+    """Si quedó fuera por lo que la regla de su partida ya sabía. Lo que falta como partida pero es matriz de varias actividades es otro problema (lo dice la escritura)."""
+    return o.aporte.sin_partida is not None and o.motivo.value == o.aporte.sin_partida.motivo.value
+
+
 def _texto(o: Omitido) -> str:
     """La omisión de la escritura, dicha con sus datos (cuáles partidas, en qué unidad)."""
-    if o.aporte.sin_partida is not None and o.motivo in (MotivoDeEscritura.ELIGE_SU_PARTIDA, MotivoDeEscritura.FALTA_PARTIDA, MotivoDeEscritura.VARIAS_PARTIDAS):
+    if o.aporte.sin_partida is not None and _lo_dice_la_regla(o):
         return o.aporte.sin_partida.texto
     if o.motivo is MotivoDeEscritura.VARIAS_PARTIDAS:
-        return f"Puede contar en {_lista(sorted(o.candidatas))}: no se escribe en ninguna."
+        return f"Puede contar en {lista_de(sorted(o.candidatas))}: no se escribe en ninguna."
     if o.motivo is MotivoDeEscritura.NINGUNA_PARTIDA:
         return "Ninguna partida del presupuesto lo recibe donde se trazó."
     if o.motivo is MotivoDeEscritura.LO_MEDIDO_MANDA:

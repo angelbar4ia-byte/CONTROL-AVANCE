@@ -38,7 +38,6 @@ export function useElegirPartida(obraId: string) {
       void queryClient.invalidateQueries({ queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId) });
       // Por prefijo: alcanza también la consulta de «Revisar y enviar».
       void queryClient.invalidateQueries({ queryKey: getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey(obraId) });
-      void queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).includes('/donde-cuenta/') });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cambiar la partida.');
     }

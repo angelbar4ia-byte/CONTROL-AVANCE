@@ -3,6 +3,7 @@
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import httpx
@@ -10,6 +11,7 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
+from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from obractrl.domain.cuantificacion.donde_se_paran_las_salidas import (
     CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE,
 )
@@ -294,3 +296,57 @@ async def test_la_variante_con_partida_en_su_losa_gana_a_la_unica_de_otra(
         cuerpo = {"elemento_clave": "SAL-SAN", "aparato": "regadera", "trazo_id": trazo}
         creada = await ok(await control.post(f"{API}/zonas-de-losa/{casa.nivel[nivel]}/instalaciones-hidrosanitarias", json=cuerpo), 201)
         assert creada["variante"] == variante
+
+
+async def test_donde_cuenta_una_cosa_dice_lo_mismo_que_la_cuenta_completa(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    todo = await _todo(casa)
+    (suelta,) = await casa.pieza("pb", "IEC-01210", (1, -3))
+    cosas = [suelta, todo["puertas"][0], todo["puertas"][-1], todo["ventanas"][0], todo["espacios"]["pb"], todo["espacios"]["pa"]]
+
+    async def preguntar() -> list[Any]:
+        return [await ok(await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{x}")) for x in cosas]
+
+    solo_lo_suyo = await preguntar()
+    assert all(r["renglones"] for r in solo_lo_suyo)
+
+    async def la_obra_completa(self: SincronizarTomas, obra_id: uuid.UUID, cosa_id: uuid.UUID) -> list[Any]:
+        return await self.aportes_de_la_obra(obra_id)
+
+    monkeypatch.setattr(SincronizarTomas, "aportes_de_una_cosa", la_obra_completa)
+    assert await preguntar() == solo_lo_suyo
+
+
+async def test_donde_cuenta_hace_las_mismas_consultas_con_una_cosa_que_con_veinte(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    espacio = (await casa.bano(plantas=("pb",)))["pb"]
+    (pieza,) = await casa.pieza("pb", "IEC-01010", (1, -1))
+    puerta = await casa.vano("pb", 2, "puerta", "CAR-02020", "0.5", ancho="0.3")
+    consultas = [0]
+
+    def anota(*_: Any) -> None:
+        consultas[0] += 1
+
+    async def medir() -> list[int]:
+        salida = []
+        for cosa in (pieza, puerta, espacio):
+            event.listen(Engine, "before_cursor_execute", anota)
+            try:
+                consultas[0] = 0
+                assert (await ok(await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{cosa}")))["renglones"]
+                salida.append(consultas[0])
+            finally:
+                event.remove(Engine, "before_cursor_execute", anota)
+        return salida
+
+    antes = await medir()
+    await casa.pieza("pb", "IEC-01010", *((1 + i * 0.1, -3) for i in range(19)))
+    for i in range(19):
+        await casa.vano("pb", 2, "puerta", "CAR-02020", f"{1 + i * 0.4:.1f}", ancho="0.3")
+        await ok(await control.post(f"{API}/obras/{escenario.obra_id}/espacios", json={"nombre": f"Cuarto {i}", "tipo": "bano"}), 201)
+    assert await medir() == antes
+    print("\nconsultas (pieza, puerta, espacio):", antes)

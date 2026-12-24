@@ -330,7 +330,7 @@ function FilaDeLaInstalacionElectrica({
                 ))}
               </select>
             </label>
-            {(aparatoDeFicha?.variantes.length ?? 0) > 1 && (
+            {(aparatoDeFicha?.variantes.length ?? 0) > (fila ? 0 : 1) && (
               <label className="mct__campo">
                 Ducto
                 <select className="input" aria-label={`Variante de ${nombre}`} disabled={!puedeEditar} value={variante || (fila ? (aparatoDeFicha?.variantes[0]?.clave ?? '') : '')} onChange={(x) => setVariante(x.target.value)}>

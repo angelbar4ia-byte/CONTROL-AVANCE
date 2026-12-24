@@ -274,6 +274,27 @@ class SincronizarTomas:
         with recordando_lecturas(self._elementos):
             return await self._aportes_de_la_obra(obra_id, omisiones, capas)
 
+    async def aportes_de_una_cosa(self, obra_id: UUID, cosa_id: UUID) -> list[Aporte]:
+        """Los aportes de una sola cosa del plano (una pieza, tramo o área trazada; una puerta o ventana; un espacio; un cancel o domo): solo se lee y se calcula su
+        fuente, con su lugar. Es lo mismo que saldría de `aportes_de_la_obra` para ella, sin las cantidades que se suman con las de otras."""
+        with recordando_lecturas(self._elementos):
+            suyos = [t for t in await self._elementos.trazos_de_la_obra(obra_id) if str(t["id"]) == str(cosa_id)]
+            if suyos:
+                elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
+                vinculos = await self._elementos.de_todos_los_elementos()
+                return await self._tomas_de_elementos_colocados(obra_id, elementos, vinculos, solo=(cosa_id, suyos))
+            vanos = await self._tomas_de_vanos(obra_id, solo=cosa_id)
+            if vanos:
+                return vanos
+            for fuente in (self._acabados, self._carpinteria):
+                if fuente is not None and (aportes := await fuente.aportes_de_la_obra(obra_id, solo=cosa_id)):
+                    return aportes
+            return []
+
+    async def plan_de_una_cosa(self, obra_id: UUID, aportes: list[Aporte]) -> Any:
+        """Cómo se escribirían esos aportes: lo que no tiene partida propia puede entrar en la matriz de otra actividad."""
+        return await self._matrices.planear_aportes(obra_id, aportes, await self._partidas_de_espacio(obra_id))
+
     async def _aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None, capas: list[Any] | None = None) -> list[Aporte]:
         """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
@@ -300,15 +321,16 @@ class SincronizarTomas:
         return aportes
 
     async def _tomas_de_elementos_colocados(
-        self, obra_id: UUID, elementos: dict[Any, dict[str, Any]], vinculos: list[dict[str, Any]]
+        self, obra_id: UUID, elementos: dict[Any, dict[str, Any]], vinculos: list[dict[str, Any]],
+        solo: tuple[UUID, list[dict[str, Any]]] | None = None,
     ) -> list[Aporte]:
         """Lo que toman los conceptos de los elementos colocados en el plano. Cada trazo dice dónde está y la regla dice en qué partida cuenta cada concepto
-        (A1f); se suman juntos los que comparten nivel, espacio y partida."""
-        trazos = await self._elementos.trazos_de_la_obra(obra_id)
+        (A1f); se suman juntos los que comparten nivel, espacio y partida. Con ``solo`` (la cosa y sus trazos) se mira solo esa."""
+        cosa, trazos = solo if solo is not None else (None, await self._elementos.trazos_de_la_obra(obra_id))
         colocados = {str(t["elemento_parametrico_id"]) for t in trazos} & {str(v["elemento_id"]) for v in vinculos}
         if not colocados:
             return []
-        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=cosa)
         grupos: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
         for vinculo in vinculos:
             concepto_id = UUID(str(vinculo["concepto_id"]))
@@ -461,16 +483,16 @@ class SincronizarTomas:
                 )
         return await self._aportes_de_instancias(obra_id, grupos, omisiones)
 
-    async def _tomas_de_vanos(self, obra_id: UUID) -> list[Aporte]:
+    async def _tomas_de_vanos(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         """Lo que toman los conceptos por pieza de las puertas y ventanas colocadas sobre los tramos de la red (fase 2.3): cada vano aporta sus piezas, en pza, al concepto de su tipo
         (o al suyo, si lo cambió), en la partida de su espacio o de su nivel. Es el MISMO camino de los demás aportes: nada se escribe aquí. Un vano sin concepto o con un concepto que no
         se mide en pza no cuenta (la pantalla de vanos dice por qué)."""
         if self._parametrico is None or self._trazos is None:
             return []
-        filas = await self._trazos.vanos_de_la_obra(obra_id)
+        filas = [f for f in await self._trazos.vanos_de_la_obra(obra_id) if solo is None or str(f["vano_id"]) == str(solo)]
         if not filas:
             return []
-        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=solo)
         salida: list[Aporte] = []
         for f in filas:
             concepto_ok = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))

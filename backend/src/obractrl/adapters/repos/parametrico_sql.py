@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from obractrl.adapters.repos.capas_de_muro_sql import RepositorioCapasDeMuroSQL
 from obractrl.adapters.repos.memoria_de_lectura import (
     recordada,
+    recordar_lecturas,
     una_vez_sin_copia,
 )
 from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import (
@@ -26,6 +28,10 @@ __all__ = ["RepositorioParametricoSQL"]
 class RepositorioParametricoSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Mientras dura el bloque, las lecturas marcadas con `recordada` se hacen una vez (solo para cálculos que no escriben)."""
+        return recordar_lecturas(self._sesion)
 
     # --- la obra --------------------------------------------------------------------------------------------------------
 
@@ -235,9 +241,9 @@ class RepositorioParametricoSQL:
         }
 
     @recordada
-    async def lugares(self, obra_id: UUID) -> dict[str, Any]:
+    async def lugares(self, obra_id: UUID, cosa_id: UUID | None = None) -> dict[str, Any]:
         """Lo de `lugares_de_zona` y, de cada elemento colocado y cada espacio, su planta y las losas que lo cubren: lo que se lee una vez por obra para saber
-        en qué partida cuenta cada cosa trazada."""
+        en qué partida cuenta cada cosa trazada. Con ``cosa_id``, de los trazos y espacios solo los de esa cosa."""
         trazos = (
             await self._sesion.execute(
                 text(
@@ -269,9 +275,11 @@ class RepositorioParametricoSQL:
                          order by e.created_at, e.id limit 1
                       ) x on true
                      where p.obra_id = :o and t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null)
+                       and (cast(:c as uuid) is null or t.id = cast(:c as uuid) or t.id in (select v.trazo_id from vano v where v.id = cast(:c as uuid))
+                            or t.id in (select d.losa_trazo_id from domo d where d.id = cast(:c as uuid)))
                     """
                 ),
-                {"o": str(obra_id)},
+                {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
             )
         ).mappings().all()
         espacios = (
@@ -287,10 +295,10 @@ class RepositorioParametricoSQL:
                              group by tl.losa_zona_id order by sum(a.area) desc, tl.losa_zona_id limit 1) as zona_id
                       from espacio e
                       left join plano p on p.id = e.plano_id
-                     where e.obra_id = :o
+                     where e.obra_id = :o and (cast(:c as uuid) is null or e.id = cast(:c as uuid))
                     """
                 ),
-                {"o": str(obra_id)},
+                {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
             )
         ).mappings().all()
         return {

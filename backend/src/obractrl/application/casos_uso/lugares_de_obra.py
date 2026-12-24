@@ -60,21 +60,24 @@ class LugaresDeLaObra:
         self._nivel_de_muro = nivel_de_cada_muro(list(self.niveles.values()), self._muros.values()) if self._muros else {}
 
     @classmethod
-    async def de(cls, parametrico: Any | None, obra_id: UUID, *, solo_zonas: bool = False) -> LugaresDeLaObra:
+    async def de(cls, parametrico: Any | None, obra_id: UUID, *, solo_zonas: bool = False, cosa: UUID | None = None) -> LugaresDeLaObra:
+        """Con ``cosa`` solo se lee dónde está ella (su trazo, el muro de su puerta o su espacio): el lugar de lo demás no se sabe."""
         if parametrico is None:
             return cls(PartidasDeLaObra())
+        if cosa is not None:
+            return await cls._armar(parametrico, obra_id, False, cosa)
         armados = getattr(parametrico, "lugares_armados", None)
         if armados is None:
             return await cls._armar(parametrico, obra_id, solo_zonas)
         return await armados(obra_id, lambda: cls._armar(parametrico, obra_id, solo_zonas), solo_zonas=solo_zonas)
 
     @classmethod
-    async def _armar(cls, parametrico: Any, obra_id: UUID, solo_zonas: bool) -> LugaresDeLaObra:
+    async def _armar(cls, parametrico: Any, obra_id: UUID, solo_zonas: bool, cosa: UUID | None = None) -> LugaresDeLaObra:
         partidas = tuple(_a_partida(f) for f in await parametrico.partidas(obra_id))
         leer = getattr(parametrico, "lugares_de_zona" if solo_zonas else "lugares", None)
         if leer is None:  # un doble de pruebas sin más que el árbol: todas sus partidas tienen actividad
             return cls(PartidasDeLaObra(partidas=partidas, nodos_con_actividad=frozenset(p.id for p in partidas)))
-        datos = await leer(obra_id)
+        datos = await (leer(obra_id) if cosa is None else leer(obra_id, cosa))
         con_actividad, sin_nodo, actividades = set(), [], {}
         for f in datos["actividades"]:
             concepto = _uuid(f["concepto_id"])
