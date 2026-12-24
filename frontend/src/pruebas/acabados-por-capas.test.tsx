@@ -59,6 +59,7 @@ vi.mock('@/api/generado/cuantificacion/cuantificacion', () => ({
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn(), setQueryData: vi.fn() } }));
 vi.mock('@/app/sesion', () => ({ useSesion: () => ({ sesion: { rol: m.rol } }) }));
 
+import { queryClient } from '@/app/queryClient';
 import { ActualizarLaHoja } from '@/cuantificador/ActualizarLaHoja';
 import { CapasDelMuro } from '@/cuantificador/CapasDelMuro';
 import { capasDe, m2PorMetro, peticionDeCapas, primeraQueFalta, SIN_CAPAS } from '@/cuantificador/elementos/capas';
@@ -67,6 +68,9 @@ import { CatalogoDeCapas } from '@/cuantificador/elementos/CatalogoDeCapas';
 import { borradorVacio, cambio, peticionDe } from '@/cuantificador/elementos/plantillaDeMuro';
 import { caraDelMuro } from '@/cuantificador/formas';
 import { ElegirPartidaDeCapa, PartidasElegidas } from '@/cuantificador/panel-lateral/ElegirPartidaDeCapa';
+
+/** «Partes: N suben» y «Revisar y enviar» usan esta consulta: se invalida por su prefijo. */
+const DIFERENCIAS_DE_PARTES = { queryKey: ['/api/v1/obras/o/partes/diferencias'] };
 
 const concepto = (cara: 'interior' | 'fachada', clave: string, desde = '0', hasta: string | null = null) => ({
   cara, clave, concepto_id: `id-${clave}`, desde_m: desde, hasta_m: hasta, descripcion: `Concepto ${clave}`, unidad: 'm2',
@@ -101,6 +105,7 @@ beforeEach(() => {
   m.hoja = undefined;
   m.partidas = undefined;
   m.buscados = [];
+  vi.mocked(queryClient.invalidateQueries).mockClear();
   for (const f of [m.semilla, m.crear, m.cambiar, m.ajustar, m.volver, m.actualizar, m.elegir]) f.mockReset();
 });
 
@@ -394,6 +399,7 @@ describe('Presupuesto › Elige su partida', () => {
     expect(fila).toHaveTextContent('PLANTA BAJA › CHIMENEA');
     fireEvent.click(within(fila).getByRole('button', { name: /CHIMENEA/ }));
     await waitFor(() => expect(m.elegir).toHaveBeenCalledWith({ obraId: 'o', data: { concepto_id: 'k', planta_id: 'pb', fachada: false, nodo_id: 'n2' } }));
+    await waitFor(() => expect(queryClient.invalidateQueries).toHaveBeenCalledWith(DIFERENCIAS_DE_PARTES));
   });
 
   const elegida = { concepto_id: 'k', clave: 'ALB-01010', planta_id: 'pb', fachada: false, nodo_id: 'n2', partida: 'REPELLADO DE CHIMENEA' };
@@ -405,6 +411,7 @@ describe('Presupuesto › Elige su partida', () => {
     expect(screen.getByRole('list', { name: 'Partidas elegidas' })).toHaveTextContent('ALB-01010 · Planta baja → REPELLADO DE CHIMENEA');
     fireEvent.click(screen.getByRole('button', { name: 'Quitar la partida de ALB-01010 en Planta baja' }));
     await waitFor(() => expect(m.elegir).toHaveBeenCalledWith({ obraId: 'o', data: { concepto_id: 'k', planta_id: 'pb', fachada: false, nodo_id: null } }));
+    await waitFor(() => expect(queryClient.invalidateQueries).toHaveBeenCalledWith(DIFERENCIAS_DE_PARTES));
     unmount();
     m.rol = 'residente';
     const { container } = render(<PartidasElegidas obraId="o" />);

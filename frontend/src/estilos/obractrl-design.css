@@ -3201,6 +3201,7 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .mct__tabla .n { text-align: right; font-variant-numeric: tabular-nums; }
 .mct__tabla tr.is-fila td { font-weight: 600; background: var(--c-accent-soft); }
 .mct__aviso { color: oklch(45% 0.13 75); margin: 0; }
+html[data-theme="oscuro"] .mct__aviso { color: var(--c-warn); }
 .mct__error { color: var(--c-danger); margin: 0; }
 .mct__advertencias { margin: 0; padding: 8px 8px 8px 24px; font-size: var(--fs-sm); border-radius: 8px; background: var(--c-warn-soft); }
 .mct__pendientes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm); }

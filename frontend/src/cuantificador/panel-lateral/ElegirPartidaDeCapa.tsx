@@ -13,6 +13,7 @@ import {
 } from '@/api/generado/acabados-del-muro-por-capas/acabados-del-muro-por-capas';
 import { getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey, getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryKey } from '@/api/generado/cuantificacion/cuantificacion';
 import { useNivelesDeLaObraApiV1ObrasObraIdNivelesGet } from '@/api/generado/niveles-de-obra/niveles-de-obra';
+import { getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey } from '@/api/generado/partes/partes';
 import type { PartidaDeCapaPorElegir } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 import { useSesion } from '@/app/sesion';
@@ -36,6 +37,8 @@ function usePartidasDeCapa(obraId: string) {
       queryClient.setQueryData(getPartidasDeCapaApiV1ObrasObraIdPartidasDeCapaGetQueryKey(obraId), r);
       void queryClient.invalidateQueries({ queryKey: getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryKey(obraId) });
       void queryClient.invalidateQueries({ queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId) });
+      // Por prefijo: alcanza también la consulta de «Revisar y enviar».
+      void queryClient.invalidateQueries({ queryKey: getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey(obraId) });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cambiar la partida.');
     }

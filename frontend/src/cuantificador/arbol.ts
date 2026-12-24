@@ -103,7 +103,8 @@ export function arbolDeCuantificacion(
       base: a.cant_base,
       medida: nodo ? nodo.cantidad_medida : null,
       diferencia: nodo ? (nodo.diferencia ?? null) : null,
-      medido: (nodo?.enlaces_vigentes ?? 0) > 0,
+      // Lo que pone un artefacto (castillos, cadenas, vanos y acabados) suma sin enlace: también está medido.
+      medido: (nodo?.enlaces_vigentes ?? 0) > 0 || Number(nodo?.cantidad_medida ?? 0) > 0,
       porRevisar: nodo?.trazos_por_revisar ?? 0,
     });
   }

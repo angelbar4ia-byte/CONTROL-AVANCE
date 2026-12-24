@@ -58,6 +58,7 @@ import {
   useListarElementosApiV1ElementosGet,
   useListarMedicionesApiV1PlanosPlanoIdMedicionesGet,
 } from '@/api/generado/mediciones/mediciones';
+import { getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey } from '@/api/generado/partes/partes';
 import type {
   CuadrillaRespuesta,
   ElementoRespuesta,
@@ -1244,6 +1245,8 @@ export function EspacioDeTrazo({
     void queryClient.invalidateQueries({
       queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId),
     });
+    // «Partes: N suben» compara lo medido contra la base.
+    void queryClient.invalidateQueries({ queryKey: getDiferenciasDePartesApiV1ObrasObraIdPartesDiferenciasGetQueryKey(obraId) });
     void queryClient.invalidateQueries({
       queryKey: getListarPlanosApiV1ObrasObraIdPlanosGetQueryKey(obraId),
     });

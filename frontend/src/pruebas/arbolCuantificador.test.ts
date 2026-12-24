@@ -56,8 +56,17 @@ describe('el árbol del cuantificador', () => {
     expect([zapata.medido, zapata.medida]).toEqual([false, null]);
   });
 
+  it('lo que suma sin enlaces (lo que pone un artefacto) cuenta como medido; sin enlaces ni cantidad, no', () => {
+    const hojas = (estado: ReturnType<typeof medido>) =>
+      arbolDeCuantificacion(ACTIVIDADES, [estado]).flatMap((n) => n.etapas).flatMap((e) => e.hojas).filter((h) => h.medido);
+    expect(hojas(medido('a3', '2627', '1', 0))).toHaveLength(1); // cantidad, sin enlaces
+    expect(hojas(medido('a3', '12', '10', 1))).toHaveLength(1); // con enlaces
+    expect(hojas(medido('a3', '0', '10', 1))).toHaveLength(1); // medido en el plano, aunque dé cero
+    expect(hojas(medido('a3', '0', '10', 0))).toHaveLength(0); // nada
+  });
+
   it('un enlace reemplazado ya no cuenta como medido', () => {
-    const arbol = arbolDeCuantificacion(ACTIVIDADES, [medido('a3', '12', '10', 0)]);
+    const arbol = arbolDeCuantificacion(ACTIVIDADES, [medido('a3', '0', '10', 0)]);
     expect(arbol.flatMap((n) => n.etapas).flatMap((e) => e.hojas).filter((h) => h.medido)).toHaveLength(0);
   });
 });

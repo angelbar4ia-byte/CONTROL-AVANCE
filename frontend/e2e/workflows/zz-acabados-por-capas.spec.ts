@@ -21,6 +21,8 @@ const CONCEPTOS = [
   'ACA-30010', 'ACA-30011', 'ACA-30012', 'ACA-30031', 'ACA-30032', 'ACA-20012', 'ACA-05010', 'ACA-02050', 'ACA-10010',
 ] as const;
 const CON_M2 = /\d+\.\d{2} m²/;
+/** La cantidad como la escribe el árbol, con separador de miles. */
+const CON_M2_SIN_UNIDAD = /^[\d,]+\.\d{2}$/;
 
 /**
  * Liga la partida a su nodo del árbol, como nacen las de una obra generada (`POST /actividades` no la liga y sin eso no se puede elegir en cuál
@@ -219,12 +221,22 @@ test.describe('Cuantificador · acabados del muro por capas', () => {
     await expect(porElegir).toHaveCount(1);
     await expect(porElegir).toContainText('2 muros');
     await expect(porElegir).toContainText('CHIMENEA PB');
+    // En el árbol, lo que pone el artefacto ya cuenta como medido; el repello espera su partida.
+    const enElArbol = page
+      .getByTestId('fila-del-concepto')
+      .filter({ has: page.getByRole('button', { name: 'ALB-01010 · ALBAÑILERÍAS PB ALB-01010', exact: true }) })
+      .locator('.arbol__cantidad');
+    const resumenDePartes = page.getByTestId('partes-del-presupuesto');
+    await expect(enElArbol).toHaveText('Sin medir');
+    await expect(resumenDePartes).toContainText('3 suben');
     await capturar(page, '5-elige-su-partida', porElegir);
     await porElegir.getByRole('button', { name: /ALBAÑILERÍAS PB/ }).click();
     await expect(porElegir).toHaveCount(0);
     const elegidas = page.getByRole('list', { name: 'Partidas elegidas' });
     await expect(elegidas).toContainText('ALB-01010');
     await expect(vistas.getByRole('tab', { name: 'Sin sumar (0)' })).toBeVisible();
+    await expect(enElArbol).toHaveText(CON_M2_SIN_UNIDAD);
+    await expect(resumenDePartes).toContainText('4 suben');
     await capturar(page, '6-partidas-elegidas', elegidas);
     const artefacto = page.getByTestId('artefacto-en-la-obra').filter({ hasText: e.nombre });
     const repello = artefacto.locator('[data-capa="Repello"][data-concepto="ALB-01010"]');
@@ -238,6 +250,8 @@ test.describe('Cuantificador · acabados del muro por capas', () => {
     await elegidas.getByRole('button', { name: /^Quitar la partida de ALB-01010/ }).click();
     await expect(porElegir).toHaveCount(1);
     await expect(elegidas).toHaveCount(0);
+    await expect(resumenDePartes).toContainText('3 suben');
+    await expect(enElArbol).toHaveText('Sin medir');
     await porElegir.getByRole('button', { name: /ALBAÑILERÍAS PB/ }).click();
     await expect(porElegir).toHaveCount(0);
 
