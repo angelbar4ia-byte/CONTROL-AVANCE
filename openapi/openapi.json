@@ -4704,6 +4704,324 @@
         }
       }
     },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/cotizaciones": {
+      "get": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Lo que se ha cotizado de una hoja",
+        "operationId": "listar_cotizaciones_de_hoja_api_v1_hojas_de_presupuesto__hoja_id__cotizaciones_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CotizacionDeHojaRespuesta"
+                  },
+                  "title": "Response Listar Cotizaciones De Hoja Api V1 Hojas De Presupuesto  Hoja Id  Cotizaciones Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Emitir una cotización con lo que hoy tiene la hoja",
+        "description": "Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta.",
+        "operationId": "cotizar_hoja_api_v1_hojas_de_presupuesto__hoja_id__cotizaciones_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CotizarHojaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CotizacionCreadaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "La cotización ya tiene respuesta, fue reemplazada o ya nació su obra."
+          },
+          "422": {
+            "description": "Le falta algo a la hoja o la cotización venció."
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/archivo": {
+      "get": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "La cotización en PDF o Excel, para el cliente",
+        "operationId": "archivo_de_cotizacion_api_v1_cotizaciones_de_hoja__cotizacion_id__archivo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx"
+              ],
+              "type": "string",
+              "default": "pdf",
+              "title": "Formato"
+            }
+          },
+          {
+            "name": "detalle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "conceptos",
+                "partidas"
+              ],
+              "type": "string",
+              "description": "`partidas`: solo el importe de cada partida principal.",
+              "default": "conceptos",
+              "title": "Detalle"
+            },
+            "description": "`partidas`: solo el importe de cada partida principal."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo.",
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "503": {
+            "description": "El servidor no tiene con qué generar PDF."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/respuesta": {
+      "post": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Registrar lo que respondió el cliente",
+        "operationId": "responder_cotizacion_de_hoja_api_v1_cotizaciones_de_hoja__cotizacion_id__respuesta_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponderCotizacionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "La cotización ya tiene respuesta, fue reemplazada o ya nació su obra."
+          },
+          "422": {
+            "description": "Le falta algo a la hoja o la cotización venció."
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/obra": {
+      "post": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Crear la obra de una cotización aceptada",
+        "description": "Nace con su propio árbol y su presupuesto a costo directo, y se generan sus actividades. Si no se pueden generar, dice por qué.",
+        "operationId": "crear_obra_de_cotizacion_api_v1_cotizaciones_de_hoja__cotizacion_id__obra_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Clave única por operación (un UUID sirve). Si se repite, la mutación no se vuelve a ejecutar y la API responde 409. Opcional: sin ella la petición pasa igual, sin protección."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObraDeCotizacionPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObraDeCotizacionRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "La cotización ya tiene respuesta, fue reemplazada o ya nació su obra."
+          },
+          "422": {
+            "description": "Le falta algo a la hoja o la cotización venció."
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/artefactos/rastro": {
       "get": {
         "tags": [
@@ -41800,7 +42118,8 @@
                   "catalogo_base",
                   "ingenieria",
                   "desde_cero",
-                  "prototipo_nuevo"
+                  "prototipo_nuevo",
+                  "cotizacion"
                 ]
               },
               {
@@ -59022,6 +59341,199 @@
         ],
         "title": "CotasDelCimiento"
       },
+      "CotizacionCreadaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "CotizacionCreadaRespuesta"
+      },
+      "CotizacionDeHojaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "folio": {
+            "type": "string",
+            "title": "Folio"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "cliente": {
+            "type": "string",
+            "title": "Cliente"
+          },
+          "condiciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condiciones"
+          },
+          "vence_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vence En",
+            "description": "Último día en que vale. Nulo: sin vigencia."
+          },
+          "vencida": {
+            "type": "boolean",
+            "title": "Vencida"
+          },
+          "costo_directo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Directo"
+          },
+          "subtotal": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Subtotal"
+          },
+          "iva_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iva Pct",
+            "description": "Nulo: se cotizó «más IVA»."
+          },
+          "iva": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iva"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeCotizacion"
+          },
+          "respuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respuesta"
+          },
+          "creada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creada Por"
+          },
+          "creada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creada En"
+          },
+          "respondida_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respondida Por"
+          },
+          "respondida_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respondida En"
+          },
+          "obra_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Id"
+          },
+          "obra_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obra Clave"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folio",
+          "nombre",
+          "cliente",
+          "vencida",
+          "costo_directo",
+          "subtotal",
+          "total",
+          "estado",
+          "creada_en"
+        ],
+        "title": "CotizacionDeHojaRespuesta"
+      },
       "CotizacionPeticion": {
         "properties": {
           "metodo_precio": {
@@ -59260,6 +59772,68 @@
           "creada_en"
         ],
         "title": "CotizacionRespuesta"
+      },
+      "CotizarHojaPeticion": {
+        "properties": {
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente",
+            "description": "Sin él, el de la hoja."
+          },
+          "vigencia_dias": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vigencia Dias"
+          },
+          "iva_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,6}0*$)\\d{0,3}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iva Pct",
+            "description": "Nulo: «más IVA»."
+          },
+          "condiciones": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condiciones"
+          }
+        },
+        "type": "object",
+        "title": "CotizarHojaPeticion"
       },
       "CreadoRespuesta": {
         "properties": {
@@ -69609,6 +70183,16 @@
         "title": "EspecialidadRespuesta",
         "description": "Un oficio del catálogo: ESTRUCTURA, ACABADOS, CARPINTERIA…\n\nEl segundo eje del trabajo. El **frente** dice qué clase de contratista se\ncontrata —OBRA, INSTALACIONES— y cuelga de la etapa; la **especialidad**\ndice qué oficio hace falta y cuelga del concepto. Hacen falta los dos: un\nfrente entero es demasiado grueso para contratar, porque en la obra real\nOBRA concentra el 90% de las jornadas."
       },
+      "EstadoDeCotizacion": {
+        "type": "string",
+        "enum": [
+          "enviada",
+          "aceptada",
+          "rechazada",
+          "reemplazada"
+        ],
+        "title": "EstadoDeCotizacion"
+      },
       "EstadoDeObraRespuesta": {
         "properties": {
           "obra_id": {
@@ -74390,6 +74974,17 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total Venta",
             "description": "A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio."
+          },
+          "ultima_cotizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UltimaCotizacionRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo en la lista. Nulo: no se ha cotizado."
           },
           "venta": {
             "$ref": "#/components/schemas/VentaRespuesta"
@@ -85991,6 +86586,90 @@
         ],
         "title": "ObraCreadaRespuesta",
         "description": "La obra recién creada y lo que se hizo por ella: sus partidas se generan solas (D-626)."
+      },
+      "ObraDeCotizacionPeticion": {
+        "properties": {
+          "cluster_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Cluster Id"
+          },
+          "clave": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Clave"
+          },
+          "plantas": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plantas"
+          },
+          "residente_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Residente Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cluster_id",
+          "clave"
+        ],
+        "title": "ObraDeCotizacionPeticion"
+      },
+      "ObraDeCotizacionRespuesta": {
+        "properties": {
+          "obra_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Obra Id"
+          },
+          "partidas_sin_lugar": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Partidas Sin Lugar",
+            "description": "Las que no se llaman como ningún nivel ni etapa del catálogo: solo agrupan."
+          },
+          "actividades_generadas": {
+            "type": "integer",
+            "title": "Actividades Generadas"
+          },
+          "motivo_sin_generar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Sin Generar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "obra_id",
+          "partidas_sin_lugar",
+          "actividades_generadas"
+        ],
+        "title": "ObraDeCotizacionRespuesta"
       },
       "ObraDeLaVersion": {
         "properties": {
@@ -99144,6 +99823,35 @@
         ],
         "title": "ResolverSolicitudPeticion"
       },
+      "ResponderCotizacionPeticion": {
+        "properties": {
+          "respuesta": {
+            "type": "string",
+            "enum": [
+              "aceptada",
+              "rechazada"
+            ],
+            "title": "Respuesta"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "respuesta"
+        ],
+        "title": "ResponderCotizacionPeticion"
+      },
       "RespuestaDelClientePeticion": {
         "properties": {
           "aceptada": {
@@ -99821,6 +100529,17 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total Venta",
             "description": "A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio."
+          },
+          "ultima_cotizacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UltimaCotizacionRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Solo en la lista. Nulo: no se ha cotizado."
           }
         },
         "type": "object",
@@ -106201,6 +106920,28 @@
           "actividad_id"
         ],
         "title": "UbicacionRespuesta"
+      },
+      "UltimaCotizacionRespuesta": {
+        "properties": {
+          "folio": {
+            "type": "string",
+            "title": "Folio"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeCotizacion"
+          },
+          "vencida": {
+            "type": "boolean",
+            "title": "Vencida"
+          }
+        },
+        "type": "object",
+        "required": [
+          "folio",
+          "estado",
+          "vencida"
+        ],
+        "title": "UltimaCotizacionRespuesta"
       },
       "UmbralPeticion": {
         "properties": {

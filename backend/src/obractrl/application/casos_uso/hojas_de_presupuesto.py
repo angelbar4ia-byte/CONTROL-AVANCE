@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -25,6 +25,7 @@ from obractrl.application.puertos.repositorios import (
 from obractrl.application.puertos.versiones_de_concepto import RepositorioCatalogoGlobal
 from obractrl.domain.catalogos.apu import Componente
 from obractrl.domain.partes.cotizacion import FACTOR_POR_DEFECTO
+from obractrl.domain.presupuesto.cotizacion_de_hoja import EstadoDeCotizacion, vencida
 from obractrl.domain.presupuesto.explosion import RenglonAExplotar, explotar_hoja
 from obractrl.domain.presupuesto.hoja import (
     ErrorDeHoja,
@@ -45,7 +46,7 @@ from obractrl.domain.presupuesto.sobrecosto import (
 )
 from obractrl.domain.shared.diccionario import CategoriaExplosion, TipoHijoExplosion
 
-__all__ = ["ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SolicitarPrecio"]
+__all__ = ["ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SolicitarPrecio", "hoy", "renglon_de_dominio", "sobrecosto_de"]
 
 
 class HojaNoEncontrada(LookupError):
@@ -56,14 +57,19 @@ class PrecioYaDisponible(ErrorDeHoja):
     """No hay nada que pedir o que resolver."""
 
 
-def _renglon(f: dict[str, Any]) -> Renglon:
+def hoy() -> date:
+    """El día en México central (sin horario de verano): la vigencia termina con el día del cliente, no con el del servidor."""
+    return datetime.now(timezone(timedelta(hours=-6))).date()
+
+
+def renglon_de_dominio(f: dict[str, Any]) -> Renglon:
     return Renglon(
         id=f["id"], parent_id=f["parent_id"], tipo=TipoRenglon(f["tipo"]), orden=f["orden"], cantidad=f["cantidad"],
         precio=f["precio_unitario"], precio_de_catalogo=f["catalogo_precio"],
     )
 
 
-def _sobrecosto(h: dict[str, Any]) -> Sobrecosto:
+def sobrecosto_de(h: dict[str, Any]) -> Sobrecosto:
     return Sobrecosto(
         modo=ModoDeSobrecosto(h["sobrecosto_modo"]), factor=h["factor"], ajusta=ConceptoDeSobrecosto(h["ajusta"]),
         capturados={c: h[f"pct_{c}"] for c in CONCEPTOS if h[f"pct_{c}"] is not None},
@@ -84,16 +90,29 @@ class ConsultarHojas:
     async def listar(self) -> list[dict[str, Any]]:
         por_hoja: dict[UUID, list[Renglon]] = defaultdict(list)
         for f in await self._hojas.renglones(None):
-            por_hoja[f["hoja_id"]].append(_renglon(f))
-        return [{**h, **asdict(calcular_hoja(por_hoja[h["id"]], _sobrecosto(h).precio)[1])} for h in await self._hojas.listar()]
+            por_hoja[f["hoja_id"]].append(renglon_de_dominio(f))
+        dia = hoy()
+        return [
+            {
+                **h,
+                **asdict(calcular_hoja(por_hoja[h["id"]], sobrecosto_de(h).precio)[1]),
+                "ultima_cotizacion": h["cotizacion_folio"]
+                and {
+                    "folio": h["cotizacion_folio"],
+                    "estado": h["cotizacion_estado"],
+                    "vencida": vencida(EstadoDeCotizacion(h["cotizacion_estado"]), h["cotizacion_vence_en"], hoy=dia),
+                },
+            }
+            for h in await self._hojas.listar()
+        ]
 
     async def detalle(self, hoja_id: UUID) -> dict[str, Any]:
         hoja = await self._hojas.obtener(hoja_id)
         if hoja is None:
             raise HojaNoEncontrada(f"No existe la hoja {hoja_id} o está fuera de tu alcance.")
         filas = {f["id"]: f for f in await self._hojas.renglones(hoja_id)}
-        sobrecosto = _sobrecosto(hoja)
-        calculados, resumen = calcular_hoja([_renglon(f) for f in filas.values()], sobrecosto.precio)
+        sobrecosto = sobrecosto_de(hoja)
+        calculados, resumen = calcular_hoja([renglon_de_dominio(f) for f in filas.values()], sobrecosto.precio)
         venta = {
             "modo": sobrecosto.modo, "factor": hoja["factor"], "ajusta": sobrecosto.ajusta,
             **asdict(desglosar(sobrecosto, costo=resumen.total, venta=resumen.total_venta)),
@@ -235,9 +254,9 @@ class EditarHoja(_SobreUnaHoja):
         filas = {f["id"]: f for f in await self._hojas.renglones(hoja_id)}
         nuevos = {viejo: uuid4() for viejo in filas}
         # En el orden en que se leen: cada partida entra antes que lo que lleva dentro.
-        en_orden = [filas[c.id] for c in calcular_hoja([_renglon(f) for f in filas.values()])[0]]
+        en_orden = [filas[c.id] for c in calcular_hoja([renglon_de_dominio(f) for f in filas.values()])[0]]
         copias = [{**f, "id": nuevos[f["id"]], "parent_id": nuevos.get(f["parent_id"])} for f in en_orden]
-        return f"Copia de {hoja['folio']}", copias, _columnas(_sobrecosto(hoja))
+        return f"Copia de {hoja['folio']}", copias, _columnas(sobrecosto_de(hoja))
 
     async def fijar_sobrecosto(self, hoja_id: UUID, sobrecosto: Sobrecosto) -> None:
         async with self._uow:
@@ -264,7 +283,7 @@ class EditarHoja(_SobreUnaHoja):
         async with self._uow:
             await self._abierta(hoja_id)
             filas, _ = await self._renglones(hoja_id)
-            validar_destino([_renglon(f) for f in filas], parent_id, es_partida=tipo is TipoRenglon.PARTIDA)
+            validar_destino([renglon_de_dominio(f) for f in filas], parent_id, es_partida=tipo is TipoRenglon.PARTIDA)
             fila: dict[str, Any] = {
                 "id": uuid4(), "tipo": tipo, "parent_id": parent_id, "descripcion": descripcion, "unidad": unidad,
                 "orden": max((f["orden"] for f in filas if f["parent_id"] == parent_id), default=-1) + 1,
@@ -293,7 +312,7 @@ class EditarHoja(_SobreUnaHoja):
             es_partida = fila["tipo"] == TipoRenglon.PARTIDA
             if "parent_id" in cambios and cambios["parent_id"] != fila["parent_id"]:
                 destino = cambios["parent_id"]
-                validar_destino([_renglon(f) for f in filas], destino, mueve=renglon_id, es_partida=es_partida)
+                validar_destino([renglon_de_dominio(f) for f in filas], destino, mueve=renglon_id, es_partida=es_partida)
                 nuevos |= {"parent_id": destino, "orden": max((f["orden"] for f in filas if f["parent_id"] == destino), default=-1) + 1}
             if cambios.get("cantidad") is not None:
                 if es_partida:
