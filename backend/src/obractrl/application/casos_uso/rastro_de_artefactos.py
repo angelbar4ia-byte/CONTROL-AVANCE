@@ -329,17 +329,19 @@ class RastroDeArtefactos:
     @staticmethod
     def _capas_por_artefacto(muros: dict[Any, dict[str, Any]], escritos: list[Aporte], renglones: list[Any]) -> dict[UUID, list[dict[str, Any]]]:
         """Las capas que suman en los muros de cada artefacto: cada capa, cara, concepto y partida con sus m² (solo lo que sí se escribió)."""
-        suman = {(a.trazo_id, a.elemento_uid, a.concepto_id, a.partida_id) for a in escritos}
-        filas: dict[Any, dict[tuple[str, str, UUID, UUID], dict[str, Any]]] = {}
+        suman = {(a.trazo_id, a.elemento_uid, a.concepto_id, a.partida_id, a.actividad_id) for a in escritos}
+        filas: dict[Any, dict[tuple[str, str, UUID, UUID], dict[str, Any]]] = {}  # la última llave: el nodo o la actividad sin nodo
         for r in renglones:
-            if not r.cuenta or r.partida is None or (r.trazo_id, f"capa:{r.lado}:{r.uid}", r.concepto_id, r.partida.id) not in suman:
+            donde = r.donde
+            nodo_id, actividad_id = (r.partida.id, None) if r.partida else (None, r.actividad.id if r.actividad else None)
+            if not r.cuenta or donde is None or (r.trazo_id, f"capa:{r.lado}:{r.uid}", r.concepto_id, nodo_id, actividad_id) not in suman:
                 continue
             raiz = _uuid(muros[r.trazo_id]["plantilla_raiz_id"])
             fila = filas.setdefault(raiz, {}).setdefault(
-                (r.nombre, r.cara, r.concepto_id, r.partida.id),
+                (r.nombre, r.cara, r.concepto_id, donde.id),
                 {
-                    "nombre": r.nombre, "cara": r.cara, "concepto_id": r.concepto_id, "clave": r.clave, "m2": _CERO, "partida_id": r.partida.id,
-                    "partida": r.partida.nombre,
+                    "nombre": r.nombre, "cara": r.cara, "concepto_id": r.concepto_id, "clave": r.clave, "m2": _CERO, "partida_id": nodo_id,
+                    "partida": donde.nombre,
                 },
             )
             fila["m2"] += r.m2

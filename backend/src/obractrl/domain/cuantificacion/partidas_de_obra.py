@@ -9,11 +9,11 @@ Funciones puras, sin base de datos.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass
 from uuid import UUID
 
-__all__ = ["Contexto", "Partida", "partida_en_capa", "partida_en_rama"]
+__all__ = ["ActividadSinNodo", "Contexto", "Partida", "PartidasPosibles", "partida_en_capa", "partida_en_rama", "partidas_posibles"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,3 +67,49 @@ def partida_en_rama(partidas: Sequence[Partida], concepto_id: UUID, rama_id: UUI
     la rama de una losa cuelga del nivel de abajo. Con espacio, gana la de ese espacio y, si no hay, la general; con varias, la de menor orden."""
     candidatas = [p for p in partidas if p.concepto_id == concepto_id and rama_id in p.ruta and (p.espacio_id is None or p.espacio_id == espacio_id)]
     return min(candidatas, key=lambda p: (0 if espacio_id is not None and p.espacio_id == espacio_id else 1, p.orden, p.nombre), default=None)
+
+
+@dataclass(frozen=True, slots=True)
+class ActividadSinNodo:
+    """Una actividad de la obra que no cuelga de ningún nodo del árbol (el concepto puesto con «Elegir del catálogo»)."""
+
+    id: UUID
+    concepto_id: UUID
+    nivel_id: UUID | None
+    nombre: str
+    nivel: str | None = None
+    """Cómo se llama su nivel, para distinguirla en un aviso."""
+
+
+@dataclass(frozen=True, slots=True)
+class PartidasPosibles:
+    """Dónde puede contar un concepto en la obra. Solo uno de los tres primeros viene lleno; si ninguno, ninguna actividad lo puede recibir."""
+
+    nodos: tuple[Partida, ...] = ()
+    """Los nodos del árbol que tienen al menos una actividad: entre ellos se elige."""
+    actividad: ActividadSinNodo | None = None
+    """Sin nodos con actividad: la actividad sin nodo en que cuenta."""
+    varias: tuple[ActividadSinNodo, ...] = ()
+    """Sin nodos con actividad: varias actividades sin nodo y ninguna es la única del nivel."""
+
+
+def partidas_posibles(
+    partidas: Sequence[Partida],
+    concepto_id: UUID,
+    *,
+    nodos_con_actividad: Set[UUID],
+    sin_nodo: Sequence[ActividadSinNodo],
+    nivel_id: UUID | None = None,
+) -> PartidasPosibles:
+    """Las partidas posibles de un concepto, en este orden: **los nodos del árbol con al menos una actividad** (un nodo sin actividad se ignora en todo)
+    y, si ninguno tiene, **las actividades sin nodo** del concepto: la única que haya o, con varias, la única cuyo nivel sea `nivel_id` (donde se mide)."""
+    nodos = tuple(p for p in partidas if p.concepto_id == concepto_id and p.id in nodos_con_actividad)
+    if nodos:
+        return PartidasPosibles(nodos=nodos)
+    sueltas = tuple(a for a in sin_nodo if a.concepto_id == concepto_id)
+    if len(sueltas) == 1:
+        return PartidasPosibles(actividad=sueltas[0])
+    del_nivel = [a for a in sueltas if nivel_id is not None and a.nivel_id == nivel_id]
+    if len(del_nivel) == 1:
+        return PartidasPosibles(actividad=del_nivel[0])
+    return PartidasPosibles(varias=sueltas)

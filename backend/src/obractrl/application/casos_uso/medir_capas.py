@@ -39,7 +39,11 @@ from obractrl.domain.cuantificacion.niveles_de_piso_a_techo import (
     clave_corta_de_planta,
     nivel_de_cada_muro,
 )
-from obractrl.domain.cuantificacion.partidas_de_obra import Partida
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    ActividadSinNodo,
+    Partida,
+    partidas_posibles,
+)
 from obractrl.domain.cuantificacion.rastro import MotivoSinSumar, Omision
 from obractrl.domain.cuantificacion.recintos import Segmento, caras_a_pano
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
@@ -86,13 +90,19 @@ class Renglon:
     planta_id: str | None
     espacio_id: UUID | None
     partida: Partida | None
+    actividad: ActividadSinNodo | None = None
+    """La actividad sin nodo del árbol en que cuenta, cuando ningún nodo del concepto tiene actividad."""
     opciones: tuple[Partida, ...] = ()
     motivo: MotivoSinSumar | None = None
     texto: str | None = None
 
     @property
+    def donde(self) -> Partida | ActividadSinNodo | None:
+        return self.partida or self.actividad
+
+    @property
     def cuenta(self) -> bool:
-        return self.motivo is None and self.partida is not None and self.m2 > 0
+        return self.motivo is None and self.donde is not None and self.m2 > 0
 
 
 @dataclass
@@ -123,6 +133,8 @@ class _Obra:
     niveles: dict[str, NivelDePisoATecho]
     plantas: dict[str, dict[str, Any]]
     partidas: list[Partida]
+    nodos_con_actividad: set[UUID]
+    sin_nodo: list[ActividadSinNodo]
     elegidas: dict[tuple[str, str | None, bool], UUID]
     conceptos: dict[str, dict[str, Any]]
     espacios: dict[str, dict[str, Any]]
@@ -170,11 +182,12 @@ class MedidorDeCapas:
             if renglones is not None:
                 renglones.extend(muro.renglones)
             for r in muro.renglones:
-                if r.cuenta and r.partida is not None:
+                if r.cuenta:
                     aportes.append(
                         Aporte(
-                            fuente=FuenteDeAporte.CAPA, concepto_id=r.concepto_id, cantidad=r.m2, unidad="m²", partida_id=r.partida.id, origen_id=r.trazo_id,
-                            espacio_id=r.partida.espacio_id, nivel_id=r.partida.nivel_id, origen_nombre=r.nombre, concepto_clave=r.clave,
+                            fuente=FuenteDeAporte.CAPA, concepto_id=r.concepto_id, cantidad=r.m2, unidad="m²", partida_id=r.partida.id if r.partida else None,
+                            actividad_id=r.actividad.id if r.actividad else None, origen_id=r.trazo_id,
+                            espacio_id=r.partida.espacio_id if r.partida else None, nivel_id=r.donde.nivel_id if r.donde else None, origen_nombre=r.nombre, concepto_clave=r.clave,
                             trazo_id=r.trazo_id, plantilla_id=r.plantilla_id, elemento_uid=f"capa:{r.lado}:{r.uid}",
                         )
                     )
@@ -225,7 +238,14 @@ class MedidorDeCapas:
                 )
             )
         con_espacio = any(f["en_la_red"] for f in filas)
+        actividades = await self._repo.actividades_de_la_obra(obra_id)
         return _Obra(
+            nodos_con_actividad={a["prototipo_nodo_id"] for a in actividades if a["prototipo_nodo_id"] is not None},
+            sin_nodo=[
+                ActividadSinNodo(a["id"], a["concepto_id"], a["nivel_id"], a["nombre"], a["nivel"])
+                for a in actividades
+                if a["prototipo_nodo_id"] is None and a["concepto_id"] is not None
+            ],
             niveles={n.id: n for n in niveles if n.id is not None},
             plantas=await self._repo.plantas(obra_id),
             partidas=[_a_partida(f) for f in await self._parametrico.partidas(obra_id)],
@@ -503,17 +523,31 @@ class MedidorDeCapas:
             fachada = cara == "fachada"
             planta = obra.plantas.get(planta_id or "") or {}
             nombres = [clave_corta_de_planta(str(planta.get("clave") or ""), str(planta.get("descripcion") or "")), str(planta.get("descripcion") or ""), str(planta.get("clave") or "")]
-            partida, opciones = partida_de_capa(
-                obra.partidas, UUID(concepto_id), elegida=obra.elegidas.get((concepto_id, None if fachada else planta_id, fachada)),
-                espacio_id=UUID(espacio) if espacio else None, fachada=fachada, nombres_de_planta=nombres,
-                nivel_de_planta=UUID(str(planta["nivel_id"])) if planta.get("nivel_id") else None,
+            nivel_de_planta = UUID(str(planta["nivel_id"])) if planta.get("nivel_id") else None
+            posibles = partidas_posibles(
+                obra.partidas, UUID(concepto_id), nodos_con_actividad=obra.nodos_con_actividad, sin_nodo=obra.sin_nodo, nivel_id=nivel_de_planta
             )
+            partida, actividad = None, posibles.actividad
+            opciones: list[Partida] = []
+            if actividad is None and not posibles.varias:
+                # Sin nodos con actividad ni actividades sin nodo, se toma el nodo que tocaría (nunca se pregunta): «Ninguna partida lo recibe».
+                partida, opciones = partida_de_capa(
+                    posibles.nodos or obra.partidas, UUID(concepto_id),
+                    elegida=obra.elegidas.get((concepto_id, None if fachada else planta_id, fachada)) if posibles.nodos else None,
+                    espacio_id=UUID(espacio) if espacio else None, fachada=fachada, nombres_de_planta=nombres, nivel_de_planta=nivel_de_planta,
+                )
+                if partida is None and opciones and not posibles.nodos:
+                    partida, opciones = opciones[0], []
             unidad = ficha.get("unidad")
             motivo, texto = None, None
             if not es_m2(unidad):
                 motivo = MotivoSinSumar.CAPA_EN_OTRA_UNIDAD
                 texto = f"{clave} se mide en {unidad or 'una unidad sin definir'}, no en m²: no cuenta."
-                partida = None
+                partida, actividad = None, None
+            elif posibles.varias:
+                motivo = MotivoSinSumar.VARIAS_PARTIDAS
+                lista = " o ".join(sorted(f"{a.nombre} ({a.nivel or 'sin nivel'})" for a in posibles.varias))
+                texto = f"{clave} puede contar en {lista}: no se escribe en ninguna."
             elif partida is None and opciones:
                 motivo = MotivoSinSumar.ELIGE_SU_PARTIDA
                 donde = "la fachada" if fachada else (nombres[1] or nombres[0] or "su planta")
@@ -523,14 +557,14 @@ class MedidorDeCapas:
                 else:
                     lista = ", ".join(sorted(r for r, _ in rutas))
                 texto = f"{clave} en {donde} puede ir en: {lista}."
-            elif partida is None:
+            elif partida is None and actividad is None:
                 motivo = MotivoSinSumar.FALTA_PARTIDA
-                texto = f"{clave} no está en el árbol de la obra: agrégalo; mientras tanto no cuenta."
+                texto = f"{clave} no está en el presupuesto de la obra: ponlo con «Elegir del catálogo»; mientras tanto no cuenta."
             medido.renglones.append(
                 Renglon(
                     trazo_id=medido.trazo_id, plantilla_id=medido.plantilla_id, lado=lado, uid=uid, nombre=str(capa["nombre"]), dibujo=str(capa.get("dibujo") or "otro"),
                     cara=cara, concepto_id=UUID(concepto_id), clave=clave, descripcion=str(ficha.get("descripcion") or ""), unidad=unidad, desde_m=desde,
-                    hasta_m=hasta, m2=_m2(area), planta_id=planta_id, espacio_id=UUID(espacio) if espacio else None, partida=partida, opciones=tuple(opciones),
+                    hasta_m=hasta, m2=_m2(area), planta_id=planta_id, espacio_id=UUID(espacio) if espacio else None, partida=partida, actividad=actividad, opciones=tuple(opciones),
                     motivo=motivo, texto=texto,
                 )
             )

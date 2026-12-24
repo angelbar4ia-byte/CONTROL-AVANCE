@@ -3,6 +3,7 @@
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 import httpx
@@ -15,7 +16,11 @@ from tests.integracion.test_primer_artefacto_muro_endtoend import (  # noqa: F40
     control,
     presupuesto,
 )
-from tests.integracion.test_rastro_de_artefactos_endtoend import _rastro, _sincronizar
+from tests.integracion.test_rastro_de_artefactos_endtoend import (
+    _rastro,
+    _sincronizar,
+    _sql,
+)
 
 
 async def _ficha(casa: Casa, muro: str) -> dict[str, Any]:
@@ -124,3 +129,59 @@ async def test_la_partida_a_elegir_se_elige_una_vez_por_obra(
     await _sincronizar(control, escenario)
     medido = await casa.cantidades()
     assert medido[("ACA-01010", "ACABADOS PB")] == pytest.approx(246.60, abs=0.011), otra
+
+
+async def test_un_concepto_puesto_del_catalogo_recibe_su_capa(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    org = str(escenario.org_id)
+    unidad = (await _sql("select id from unidad where org_id = :o and clave = 'm2'", o=org))[0]["id"]
+    concepto = str(uuid.uuid4())
+    await _sql("insert into concepto (id, org_id, clave, descripcion, unidad_id) values (:i, :o, 'ACA-99001', 'Pasta decorativa', :u)", i=concepto, o=org, u=str(unidad))
+    pasta = await ok(await control.post(f"{API}/capas-de-acabado", json={
+        "nombre": "Pasta", "dibujo": "otro", "sigue_bajo_azulejo": False, "orden": 99, "activa": True,
+        "conceptos": [{"cara": "interior", "concepto_id": concepto, "desde_m": 0, "hasta_m": None}],
+    }), 201)
+    casa.capas["Pasta"] = pasta["id"]
+    artefacto = await casa.artefacto("Tabique con pasta", ["Pasta"], [])
+    muro = await casa.muro("pb", (3, -7.5), (5, -7.5), nivel=1, plantilla=artefacto)
+
+    renglones = [r for x in (await _ficha(casa, muro))["lados"] for r in x["renglones"]]
+    assert {(r["motivo_clave"], r["motivo"]) for r in renglones} == {
+        ("falta_partida", "ACA-99001 no está en el presupuesto de la obra: ponlo con «Elegir del catálogo»; mientras tanto no cuenta.")
+    }
+
+    puesto = await ok(await control.post(f"{API}/obras/{escenario.obra_id}/cuantificador/conceptos/{concepto}/actividad"))
+    await _sincronizar(control, escenario)
+    renglones = [r for x in (await _ficha(casa, muro))["lados"] for r in x["renglones"]]
+    assert [(r["cuenta"], r["motivo_clave"], r["partida_id"], r["partida"]) for r in renglones] == [(True, None, None, "Pasta decorativa")] * 2
+    medidas = {n["nodo_id"]: n["cantidad_medida"] for n in await ok(await control.get(f"{API}/obras/{escenario.obra_id}/cuantificacion"))}
+    assert float(medidas[puesto["actividad_id"]]) == pytest.approx(12.00, abs=0.011)
+    rastro = await _rastro(control, escenario)
+    assert [c["partida"] for a in rastro["artefactos"] for c in a["capas"] if c["clave"] == "ACA-99001"] == ["Pasta decorativa"]
+    assert [f for f in rastro["sin_sumar"] if "ACA-99001" in str(f)] == []
+
+
+async def test_un_nodo_repetido_sin_actividad_no_cuenta_para_nada(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    await casa.levantar()
+    antes = await casa.cantidades()
+    org, proto = str(escenario.org_id), str(escenario.prototipo_id)
+    capitulo = (await _sql("select id from prototipo_nodo where prototipo_id = :p and tipo = 'nivel' and nivel_id = :n", p=proto, n=presupuesto["nivel"][1]))[0]["id"]
+    rama, nodo = str(uuid.uuid4()), str(uuid.uuid4())
+    await _sql(
+        "insert into prototipo_nodo (id, org_id, prototipo_id, parent_id, tipo, nombre, clave, orden) values (:i, :o, :p, :pa, 'agrupador', 'CHIMENEA PB', 'AG-99', 99)",
+        i=rama, o=org, p=proto, pa=str(capitulo),
+    )
+    await _sql(
+        "insert into prototipo_nodo (id, org_id, prototipo_id, parent_id, tipo, nombre, clave, concepto_id, orden) values (:i, :o, :p, :pa, 'concepto', 'Repello', 'ALB-01010', :c, 1)",
+        i=nodo, o=org, p=proto, pa=rama, c=casa.ids["ALB-01010"],
+    )
+    assert await casa.cantidades() == pytest.approx(antes, abs=0.011)
+    ruta = f"{API}/obras/{escenario.obra_id}/partidas-de-capa"
+    assert (await ok(await control.get(ruta)))["por_elegir"] == []
+    mal = await control.put(ruta, json={"concepto_id": casa.ids["ALB-01010"], "planta_id": casa.planta["pb"], "fachada": False, "nodo_id": nodo})
+    assert mal.status_code == 422 and "todavía no existe en la obra" in mal.text, mal.text

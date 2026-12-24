@@ -259,7 +259,7 @@ def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unid
 
 
 Cubeta = tuple[str, UUID | None, UUID]
-"""Dónde cae un aporte dentro del reparto: `(partida | enrutada | nivel | sin, partida o nivel, concepto)`."""
+"""Dónde cae un aporte dentro del reparto: `(partida | enrutada | actividad | nivel | sin, partida, actividad o nivel, concepto)`."""
 
 
 @dataclass
@@ -279,6 +279,8 @@ class Reparto:
     enrutadas: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     por_nivel: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
     sin_contexto: dict[UUID, Toma] = field(default_factory=dict)
+    por_actividad: dict[UUID, dict[UUID, Toma]] = field(default_factory=dict)
+    """Actividad → concepto → toma, de un aporte que ya dice en qué actividad cuenta (una actividad sin nodo del árbol)."""
     de: dict[Cubeta, list[Aporte]] = field(default_factory=dict, compare=False)
     """De qué aportes se compone cada toma (rastro)."""
     sustituidos: list[tuple[Cubeta, Aporte]] = field(default_factory=list, compare=False)
@@ -301,6 +303,8 @@ def repartir_aportes(
     1. Con **partida en un espacio**: se escribe solo en ESA partida (R2): dos espacios con el mismo concepto no se cuentan el uno en el otro.
     2. Con **otra partida** (su nivel y etapa) que tiene actividades: se enruta a ella (R3), sea de un muro con plantilla o de una zona.
     3. Sin partida, o con una partida **sin actividades**, pero con **nivel**: solo las actividades de ese nivel.
+    Antes que todo: un aporte que ya trae su **actividad** se escribe solo en ella.
+
     4. Sin nada de eso: solo si el concepto tiene una única actividad (ver `toma_para_actividad`); con varias es ambiguo y no cuenta.
 
     `partidas_con_actividad` son los nodos del árbol de los que cuelga alguna actividad de la obra (el respaldo de la fase 0.4 escribía lo que caía en una partida sin
@@ -310,7 +314,9 @@ def repartir_aportes(
         if a.concepto_id is None or a.unidad is None:
             continue
         cubeta: Cubeta
-        if a.partida_id is not None and _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
+        if a.actividad_id is not None:
+            destino, cubeta = reparto.por_actividad.setdefault(a.actividad_id, {}), ("actividad", a.actividad_id, a.concepto_id)
+        elif a.partida_id is not None and _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
             if a.partida_id in partidas_de_espacio:
                 destino, cubeta = reparto.por_partida[a.partida_id], ("partida", a.partida_id, a.concepto_id)
             else:
@@ -375,7 +381,7 @@ def avisos_de_tomas_ambiguas(
     vistos: set[tuple[UUID | None, UUID]] = set()
     avisos: list[AvisoDeToma] = []
     for a in aportes:
-        if a.concepto_id is None or a.unidad is None or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
+        if a.concepto_id is None or a.unidad is None or a.actividad_id is not None or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
             continue
         if a.nivel_id is None:
             if a.concepto_id not in ambiguos:
@@ -418,7 +424,8 @@ def toma_para_actividad(
 
 
 def componentes_de_la_toma(
-    reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID, *, nivel_id: UUID | None = None, unica: bool = True, unica_en_nivel: bool = True
+    reparto: Reparto, nodo_id: UUID | None, concepto_id: UUID, *, nivel_id: UUID | None = None, unica: bool = True, unica_en_nivel: bool = True,
+    actividad_id: UUID | None = None,
 ) -> tuple[Toma | None, list[Cubeta], list[Cubeta]]:
     """`toma_para_actividad` con su rastro: `(toma, cubetas que la componen, cubetas que quedaron fuera por venir en otra unidad)`."""
     propias = reparto.por_partida.get(nodo_id) if nodo_id is not None else None
@@ -436,6 +443,8 @@ def componentes_de_la_toma(
             (("partida", nodo_id, concepto_id), (propias or {}).get(concepto_id)),
             (("enrutada", nodo_id, concepto_id), enrutada.get(concepto_id)),
         ]
+    if actividad_id is not None:
+        de_lo_suyo.append((("actividad", actividad_id, concepto_id), reparto.por_actividad.get(actividad_id, {}).get(concepto_id)))
     fuera: list[Cubeta] = []
     general, de_general = _juntar(lo_general, fuera)
     de_la_partida, de_partida = _juntar(de_lo_suyo, fuera)

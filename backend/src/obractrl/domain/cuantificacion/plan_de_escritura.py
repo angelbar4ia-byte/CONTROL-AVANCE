@@ -155,7 +155,7 @@ def planear_escritura(
         ):
             toma, usadas, fuera = componentes_de_la_toma(
                 reparto, d.nodo_id, concepto_id, nivel_id=d.nivel_id, unica=concepto_id not in ambiguos,
-                unica_en_nivel=d.nivel_id is None or (d.nivel_id, concepto_id) not in ambiguos_de_nivel,
+                unica_en_nivel=d.nivel_id is None or (d.nivel_id, concepto_id) not in ambiguos_de_nivel, actividad_id=d.actividad_id,
             )
             for cubeta in fuera:
                 fuera_por_unidad[cubeta] = toma[1] if toma is not None else unidad
@@ -222,6 +222,8 @@ def _por_que_no_entra(
     def alcanza(d: ActividadDestino) -> bool:
         if tipo in ("partida", "enrutada"):
             return d.nodo_id == donde
+        if tipo == "actividad":
+            return d.actividad_id == donde
         if d.nodo_id is not None and d.nodo_id in reparto.por_partida:
             return False
         return tipo == "sin" or d.nivel_id == donde

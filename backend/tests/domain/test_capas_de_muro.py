@@ -7,6 +7,12 @@ from uuid import uuid4
 
 import pytest
 
+from obractrl.domain.cuantificacion.aportes import (
+    Aporte,
+    FuenteDeAporte,
+    LoMedido,
+    avisos_de_tomas_ambiguas,
+)
 from obractrl.domain.cuantificacion.capas_de_muro import (
     Hueco,
     LadoDelTramo,
@@ -17,7 +23,15 @@ from obractrl.domain.cuantificacion.capas_de_muro import (
     partida_de_capa,
     pedazos_del_muro,
 )
-from obractrl.domain.cuantificacion.partidas_de_obra import Partida
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    ActividadSinNodo,
+    Partida,
+    partidas_posibles,
+)
+from obractrl.domain.cuantificacion.plan_de_escritura import (
+    ActividadDestino,
+    planear_escritura,
+)
 from obractrl.domain.cuantificacion.recintos import Segmento, caras_a_pano
 from obractrl.domain.cuantificacion.zonas_de_losa import (
     LosaEnPlano,
@@ -171,3 +185,46 @@ def test_un_lado_sin_punto_de_nivel_propio_arranca_en_la_base_aunque_mida_con_la
     sin_punto = LadoDelTramo(suelo_m=-0.3, piso_de_abajo_m=0.0)
     (p, _) = pedazos_del_muro([TramoDelMuro(0, 4, 0, 3, sin_punto, sin_punto)], {"a": [(0, 4)], "b": [(0, 4)]}, _NIVELES)
     assert p.z0 == 0 and area_de_la_banda(p, [], hasta_m=3.0) == pytest.approx(4 * 2.7)
+
+
+def _suelta(concepto, nivel=None, nombre="Pasta") -> ActividadSinNodo:
+    return ActividadSinNodo(uuid4(), concepto, nivel, nombre)
+
+
+def test_entre_los_nodos_del_arbol_solo_estan_los_que_tienen_actividad() -> None:
+    c, nivel = uuid4(), uuid4()
+    con, sin = _partida(c, "Repello", "PB", nivel=nivel), _partida(c, "Repello", "CHIMENEA PB", nivel=nivel)
+    posibles = partidas_posibles([con, sin], c, nodos_con_actividad={con.id}, sin_nodo=[_suelta(c)], nivel_id=nivel)
+    assert (posibles.nodos, posibles.actividad, posibles.varias) == ((con,), None, ())
+    assert partida_de_capa(posibles.nodos, c, elegida=sin.id, nombres_de_planta=["PB"]) == (con, [])
+
+
+def test_sin_nodo_con_actividad_cuenta_en_la_unica_actividad_sin_nodo() -> None:
+    c, nivel = uuid4(), uuid4()
+    nodo, suelta = _partida(c, "Repello", "PB"), _suelta(c)
+    posibles = partidas_posibles([nodo], c, nodos_con_actividad=set(), sin_nodo=[suelta, _suelta(uuid4())], nivel_id=nivel)
+    assert (posibles.nodos, posibles.actividad, posibles.varias) == ((), suelta, ())
+
+
+def test_con_varias_actividades_sin_nodo_cuenta_en_la_unica_de_su_nivel_o_en_ninguna() -> None:
+    c, pb, pa = uuid4(), uuid4(), uuid4()
+    sueltas = [_suelta(c), _suelta(c, pb), _suelta(c, pa)]
+    assert partidas_posibles([], c, nodos_con_actividad=set(), sin_nodo=sueltas, nivel_id=pa).actividad == sueltas[2]
+    for nivel, lista in ((uuid4(), sueltas), (None, sueltas), (pb, [*sueltas, _suelta(c, pb)])):
+        posibles = partidas_posibles([], c, nodos_con_actividad=set(), sin_nodo=lista, nivel_id=nivel)
+        assert (posibles.actividad, posibles.varias) == (None, tuple(lista))
+
+
+def test_sin_actividad_en_ningun_lado_no_hay_donde_contar() -> None:
+    c = uuid4()
+    posibles = partidas_posibles([_partida(c, "Repello", "PB")], c, nodos_con_actividad=set(), sin_nodo=[])
+    assert (posibles.nodos, posibles.actividad, posibles.varias) == ((), None, ())
+
+
+def test_un_aporte_con_actividad_se_escribe_solo_en_ella() -> None:
+    c, pb = uuid4(), uuid4()
+    una, otra = (ActividadDestino(uuid4(), None, nivel, c, "m²") for nivel in (pb, None))
+    aporte = Aporte(FuenteDeAporte.CAPA, c, Decimal("12"), "m²", actividad_id=una.actividad_id)
+    plan = planear_escritura([aporte], set(), [una, otra], LoMedido())
+    assert [(e.actividad_id, e.cantidad) for p in plan.actividades for e in p.escrituras] == [(una.actividad_id, Decimal("12"))]
+    assert plan.omitidos == () and avisos_de_tomas_ambiguas([aporte], set(), {}) == []

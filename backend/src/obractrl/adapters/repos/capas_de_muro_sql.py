@@ -238,6 +238,21 @@ class RepositorioCapasDeMuroSQL:
     async def obra_existe(self, obra_id: UUID) -> bool:
         return bool(await self._filas("select 1 from obra where id = :o", o=str(obra_id)))
 
+    async def actividades_de_la_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
+        """Las actividades de la obra con su nodo del árbol (si lo tienen): dicen en qué partidas puede contar una capa."""
+        return await self._filas(
+            """
+            select a.id, a.prototipo_nodo_id, a.concepto_id, a.nivel_id, coalesce(a.descripcion, c.descripcion, c.clave, '') as nombre,
+                   n.descripcion as nivel
+              from actividad a
+              left join concepto c on c.id = a.concepto_id
+              left join nivel n on n.id = a.nivel_id
+             where a.obra_id = :o
+             order by a.created_at, a.id
+            """,
+            o=str(obra_id),
+        )
+
     async def partidas_elegidas(self, obra_id: UUID) -> list[dict[str, Any]]:
         return await self._filas(
             """

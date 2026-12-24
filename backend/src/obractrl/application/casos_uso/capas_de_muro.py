@@ -199,7 +199,7 @@ class CapasDelMuro:
             {
                 "uid": r.uid, "nombre": r.nombre, "dibujo": r.dibujo, "cara": r.cara, "concepto_id": r.concepto_id, "clave": r.clave,
                 "descripcion": r.descripcion, "unidad": r.unidad, "desde_m": r.desde_m, "hasta_m": r.hasta_m, "m2": r.m2,
-                "partida_id": r.partida.id if r.partida else None, "partida": r.partida.nombre if r.partida else None, "cuenta": r.cuenta,
+                "partida_id": r.partida.id if r.partida else None, "partida": r.donde.nombre if r.donde else None, "cuenta": r.cuenta,
                 "motivo": r.texto, "motivo_clave": r.motivo,
             }
             for r in medidos
@@ -284,7 +284,13 @@ class PartidasDeCapa:
 
     async def ver(self, obra_id: UUID) -> dict[str, Any]:
         await self._exigir_obra(obra_id)
-        return {"obra_id": obra_id, "elegidas": await self._repo.partidas_elegidas(obra_id), "por_elegir": await self._por_elegir(obra_id)}
+        # Una elección hacia un nodo sin actividad cuenta como no hecha.
+        con_actividad = await self._nodos_con_actividad(obra_id)
+        elegidas = [e for e in await self._repo.partidas_elegidas(obra_id) if str(e["nodo_id"]) in con_actividad]
+        return {"obra_id": obra_id, "elegidas": elegidas, "por_elegir": await self._por_elegir(obra_id)}
+
+    async def _nodos_con_actividad(self, obra_id: UUID) -> set[str]:
+        return {str(a["prototipo_nodo_id"]) for a in await self._repo.actividades_de_la_obra(obra_id) if a["prototipo_nodo_id"] is not None}
 
     async def _por_elegir(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Los conceptos que caben en varias partidas, por planta (la fachada aparte), con sus m² y cuántos muros los esperan."""
@@ -324,6 +330,8 @@ class PartidasDeCapa:
             partidas = await self._parametrico.partidas(obra_id)
             if not any(str(p["id"]) == str(nodo_id) and str(p["concepto_id"]) == str(concepto_id) for p in partidas):
                 raise ErrorDeCapa("Esa partida no es de ese concepto en el presupuesto de la obra.")
+            if str(nodo_id) not in await self._nodos_con_actividad(obra_id):
+                raise ErrorDeCapa("Esa partida todavía no existe en la obra: su nodo del árbol no tiene actividad.")
         async with self._uow:
             await self._repo.elegir_partida(
                 obra_id, concepto_id=concepto_id, planta_id=planta_id, fachada=fachada, nodo_id=nodo_id, autor_id=autor_id
