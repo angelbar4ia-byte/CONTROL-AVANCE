@@ -31,6 +31,8 @@ interface Props {
   readonly onAbrirArtefacto?: (plantillaId: string) => void;
   /** El lado que se está mirando, para marcarlo en el plano; `null` = ninguno. */
   readonly onMarcar?: (lado: LadoDeMuro | null) => void;
+  /** Abre «Presupuesto › Artefactos › Sin sumar», donde se elige la partida de un renglón en duda. */
+  readonly onElegirPartida?: () => void;
 }
 
 const NOMBRE_DE_CARA: Readonly<Record<CaraDeCapa, string>> = { interior: 'Interior', fachada: 'Fachada' };
@@ -53,7 +55,10 @@ function porCapa(renglones: readonly RenglonDeCapaDelMuro[]): RenglonDeCapaDelMu
   return [...grupos.values()];
 }
 
-export function CapasDelMuro({ trazoId, onCambio, onAbrirArtefacto, onMarcar }: Props) {
+/** El servidor manda también las bandas a las que el muro no llega (cero m²): no se muestran. */
+const conM2 = (renglones: readonly RenglonDeCapaDelMuro[]) => renglones.filter((r) => r.m2 == null || Number(r.m2) > 0);
+
+export function CapasDelMuro({ trazoId, onCambio, onAbrirArtefacto, onMarcar, onElegirPartida }: Props) {
   const consulta = useCapasDelMuroApiV1TrazosTrazoIdMuroCapasGet(trazoId, { query: { refetchOnMount: 'always' } });
   const catalogo = useListarCapasApiV1CapasDeAcabadoGet();
   const ajustar = useAjustarCapasDelMuroApiV1TrazosTrazoIdMuroCapasPut<ErrorApi>();
@@ -129,6 +134,7 @@ export function CapasDelMuro({ trazoId, onCambio, onAbrirArtefacto, onMarcar }: 
           ocupado={ocupado}
           error={error?.lado === l.lado ? error.mensaje : null}
           onVer={() => ver(l.lado)}
+          onElegirPartida={onElegirPartida}
           onEditar={() => {
             setError(null);
             ver(l.lado);
@@ -155,6 +161,7 @@ function Tarjeta({
   onCapas,
   onCara,
   onVolver,
+  onElegirPartida,
 }: {
   readonly lado: LadoDelMuroConCapas;
   readonly catalogo: readonly CapaDeAcabado[];
@@ -167,6 +174,7 @@ function Tarjeta({
   readonly onCapas: (capas: CapaElegida[]) => void;
   readonly onCara: (cara: CaraDeCapa) => void;
   readonly onVolver: () => void;
+  readonly onElegirPartida?: () => void;
 }) {
   const titulo = tituloDeLado(l);
   const nombre = titulo.charAt(0).toLowerCase() + titulo.slice(1);
@@ -204,14 +212,21 @@ function Tarjeta({
                 {g[0]!.nombre}
                 {conDosCaras && g[0]!.cara ? ` (${NOMBRE_DE_CARA[g[0]!.cara].toLowerCase()})` : ''}
               </span>
-              {g.map((r) => (
+              {conM2(g).map((r) => (
                 <span key={r.concepto_id + r.desde_m} className="capas-muro__renglon" data-concepto={r.clave}>
                   <span className="mono">{r.clave}</span>
                   <span>{r.m2 == null ? 'Sin medir todavía' : `${fmtNum(r.m2)} m²`}</span>
                   {r.partida && <span className="text-mute">{r.partida}</span>}
-                  {!r.cuenta && r.motivo && <span className="mct__aviso">No cuenta: {r.motivo}</span>}
+                  {r.motivo_clave === 'elige_su_partida' && onElegirPartida ? (
+                    <button type="button" className="btn btn--sm" aria-label={`Elige su partida de ${r.clave}`} onClick={onElegirPartida}>
+                      Elige su partida
+                    </button>
+                  ) : (
+                    !r.cuenta && r.motivo && <span className="mct__aviso">No cuenta: {r.motivo}</span>
+                  )}
                 </span>
               ))}
+              {conM2(g).length === 0 && <span className="capas-muro__renglon">{fmtNum(0)} m²</span>}
             </li>
           ))}
         </ol>

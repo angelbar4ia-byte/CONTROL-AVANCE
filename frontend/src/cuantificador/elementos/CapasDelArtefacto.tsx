@@ -31,9 +31,13 @@ export function CapasDelArtefacto({ capas, ubicacion, editable, puedeEditarCatal
   const catalogo = useListarCapasApiV1CapasDeAcabadoGet();
   const [verCatalogo, setVerCatalogo] = useState(false);
   // La maqueta aprobada pone la fachada a la izquierda.
-  const columnas: readonly { cara: CaraDeCapa; titulo: string }[] = [
-    { cara: 'fachada', titulo: 'Fachada' },
-    { cara: 'interior', titulo: ubicacion === 'pretil' ? 'Hacia la azotea' : 'Interior' },
+  const pretil = ubicacion === 'pretil';
+  // Dónde se usa cada lista: la cara de un muro la decide el plano, no el artefacto.
+  const columnas: readonly { cara: CaraDeCapa; titulo: string; donde: string }[] = [
+    { cara: 'fachada', titulo: 'Fachada', donde: 'En las caras que dan a la calle.' },
+    pretil
+      ? { cara: 'interior', titulo: 'Hacia la azotea', donde: 'En la cara que da a la azotea.' }
+      : { cara: 'interior', titulo: 'Interior', donde: 'En las caras que dan a un cuarto.' },
   ];
 
   function detalle(cara: CaraDeCapa) {
@@ -43,7 +47,8 @@ export function CapasDelArtefacto({ capas, ubicacion, editable, puedeEditarCatal
       let texto: string;
       if (medida) texto = medida.map((m) => `${m.clave} ${fmtNum(m.m2)} m²`).join(' · ');
       else if (medidas.length === 0) texto = `${claves} · Sin medir todavía`;
-      else if (!medidas.some((m) => m.cara === cara)) texto = `${claves} · con esta ubicación no hay esta cara`;
+      // El muro de muestra no tiene esta cara: no hay nada que medir en ella.
+      else if (!medidas.some((m) => m.cara === cara)) texto = claves;
       else texto = `${claves} · Sin medir todavía`;
       return <span className="mono">{texto}</span>;
     };
@@ -69,9 +74,10 @@ export function CapasDelArtefacto({ capas, ubicacion, editable, puedeEditarCatal
         </p>
       )}
       <div className="capas__caras">
-        {columnas.map(({ cara, titulo }) => (
+        {columnas.map(({ cara, titulo, donde }) => (
           <section key={cara} className="capas__cara" aria-label={titulo} data-cara={cara}>
             <h4>{titulo}</h4>
+            <p className="text-mute text-xs">{donde}</p>
             <CorteDeCapas capas={capas[cara]} etiqueta={titulo.toLowerCase()} />
             <ListaDeCapas
               cara={cara}

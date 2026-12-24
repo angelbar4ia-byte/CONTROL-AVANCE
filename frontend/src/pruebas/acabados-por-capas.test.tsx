@@ -46,6 +46,9 @@ vi.mock('@/api/generado/acabados-del-muro-por-capas/acabados-del-muro-por-capas'
   usePartidasDeCapaApiV1ObrasObraIdPartidasDeCapaGet: () => ({ data: m.partidas }),
   useElegirPartidaDeCapaApiV1ObrasObraIdPartidasDeCapaPut: mutacion(m.elegir),
 }));
+vi.mock('@/api/generado/niveles-de-obra/niveles-de-obra', () => ({
+  useNivelesDeLaObraApiV1ObrasObraIdNivelesGet: () => ({ data: { niveles: [{ id: 'pb', descripcion: 'Planta baja' }] } }),
+}));
 vi.mock('@/api/generado/catalogo-guia/catalogo-guia', () => ({
   useBuscarConceptosApiV1CuantificadorCatalogoDeConceptosGet: () => ({ data: m.buscados, isSuccess: true }),
 }));
@@ -63,7 +66,7 @@ import { CapasDelArtefacto } from '@/cuantificador/elementos/CapasDelArtefacto';
 import { CatalogoDeCapas } from '@/cuantificador/elementos/CatalogoDeCapas';
 import { borradorVacio, cambio, peticionDe } from '@/cuantificador/elementos/plantillaDeMuro';
 import { caraDelMuro } from '@/cuantificador/formas';
-import { ElegirPartidaDeCapa } from '@/cuantificador/panel-lateral/ElegirPartidaDeCapa';
+import { ElegirPartidaDeCapa, PartidasElegidas } from '@/cuantificador/panel-lateral/ElegirPartidaDeCapa';
 
 const concepto = (cara: 'interior' | 'fachada', clave: string, desde = '0', hasta: string | null = null) => ({
   cara, clave, concepto_id: `id-${clave}`, desde_m: desde, hasta_m: hasta, descripcion: `Concepto ${clave}`, unidad: 'm2',
@@ -154,6 +157,15 @@ describe('Artefacto › Acabados', () => {
     expect(interior).toHaveTextContent('ALB-01010, ALB-01012 · Sin medir todavía');
     expect(screen.getByRole('region', { name: 'Fachada' })).toHaveTextContent('Sin acabados');
     expect(interior).not.toHaveTextContent('0.00 m²');
+  });
+
+  it('dice dónde se usa cada lista; en la cara que la muestra no mide, solo las claves', () => {
+    pintar({ capas: { interior: [guardada(REPELLO, 'interior', 'c1')], fachada: [guardada(FINA, 'fachada', 'c2')] }, medidas: [medida('a', 'c1', 'ALB-01010', '18')] });
+    expect(screen.getByRole('region', { name: 'Interior' })).toHaveTextContent('En las caras que dan a un cuarto.');
+    const fachada = screen.getByRole('region', { name: 'Fachada' });
+    expect(fachada).toHaveTextContent('En las caras que dan a la calle.');
+    expect(fachada).toHaveTextContent('ACA-20011');
+    expect(fachada).not.toHaveTextContent(/Sin medir|no hay esta cara/);
   });
 
   it('con lo medido dice los m² por metro de cada banda, y en pretil la columna es «Hacia la azotea»', () => {
@@ -262,6 +274,33 @@ describe('Panel del muro › Acabados', () => {
     expect(onMarcar).toHaveBeenLastCalledWith('a');
   });
 
+  it('no muestra las bandas a las que el muro no llega; una capa sin ninguna queda en cero', () => {
+    m.muro = muro([
+      lado({
+        capas: [guardada(REPELLO, 'interior', 'c1'), guardada(FINA, 'interior', 'c2')],
+        renglones: [
+          renglon({}),
+          renglon({ concepto_id: 'x', clave: 'ALB-01012', desde_m: '3', hasta_m: null, m2: '0', partida: null, cuenta: false, motivo: 'En este muro no hay m² en esa banda.' }),
+          renglon({ uid: 'c2', nombre: 'Fina', concepto_id: 'y', clave: 'ACA-01010', m2: '0', partida: null, cuenta: false, motivo: 'En este muro no hay m² en esa banda.' }),
+        ],
+      }),
+    ]);
+    render(<CapasDelMuro trazoId="t1" onCambio={vi.fn()} />);
+    const tarjeta = screen.getByRole('region', { name: 'Hacia Recámara 1' });
+    expect(tarjeta).not.toHaveTextContent('ALB-01012');
+    expect(tarjeta).not.toHaveTextContent('No cuenta');
+    expect(tarjeta.querySelector('[data-capa="Fina"]')).toHaveTextContent('Fina0.00 m²');
+  });
+
+  it('el renglón en duda ofrece ir a elegir su partida en vez de listar las rutas', () => {
+    m.muro = muro([lado({ renglones: [renglon({ cuenta: false, partida: null, motivo: 'ALB-01010 en Planta baja puede ir en: A, B.', motivo_clave: 'elige_su_partida' })] })]);
+    const ir = vi.fn();
+    render(<CapasDelMuro trazoId="t1" onCambio={vi.fn()} onElegirPartida={ir} />);
+    expect(screen.queryByText(/puede ir en/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Elige su partida de ALB-01010' }));
+    expect(ir).toHaveBeenCalled();
+  });
+
   it('cambia las capas de una cara, la vuelve fachada y vuelve al artefacto', async () => {
     m.muro = muro([lado({}), fachada]);
     m.ajustar.mockResolvedValue(muro([lado({}), fachada]));
@@ -355,6 +394,21 @@ describe('Presupuesto › Elige su partida', () => {
     expect(fila).toHaveTextContent('PLANTA BAJA › CHIMENEA');
     fireEvent.click(within(fila).getByRole('button', { name: /CHIMENEA/ }));
     await waitFor(() => expect(m.elegir).toHaveBeenCalledWith({ obraId: 'o', data: { concepto_id: 'k', planta_id: 'pb', fachada: false, nodo_id: 'n2' } }));
+  });
+
+  const elegida = { concepto_id: 'k', clave: 'ALB-01010', planta_id: 'pb', fachada: false, nodo_id: 'n2', partida: 'REPELLADO DE CHIMENEA' };
+
+  it('lo elegido se puede quitar; solo Costos y Control de obra lo ven', async () => {
+    m.partidas = { obra_id: 'o', elegidas: [elegida], por_elegir: [] };
+    m.elegir.mockResolvedValue({ obra_id: 'o', elegidas: [], por_elegir: [porElegir] });
+    const { unmount } = render(<PartidasElegidas obraId="o" />);
+    expect(screen.getByRole('list', { name: 'Partidas elegidas' })).toHaveTextContent('ALB-01010 · Planta baja → REPELLADO DE CHIMENEA');
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar la partida de ALB-01010 en Planta baja' }));
+    await waitFor(() => expect(m.elegir).toHaveBeenCalledWith({ obraId: 'o', data: { concepto_id: 'k', planta_id: 'pb', fachada: false, nodo_id: null } }));
+    unmount();
+    m.rol = 'residente';
+    const { container } = render(<PartidasElegidas obraId="o" />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('quien no es Costos ni Control de obra no elige; sin opciones quedan las filas de siempre', () => {

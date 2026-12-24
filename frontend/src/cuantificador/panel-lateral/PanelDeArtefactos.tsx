@@ -14,7 +14,7 @@ import {
 import type { ArtefactoDelRastro, FilaSinSumar, RastroDeArtefactosRespuesta } from '@/api/generado/modelo';
 import { fmtMXN, fmtNum } from '@/lib/formato';
 
-import { ElegirPartidaDeCapa } from './ElegirPartidaDeCapa';
+import { ElegirPartidaDeCapa, PartidasElegidas } from './ElegirPartidaDeCapa';
 import { agruparPorMotivo, type GrupoSinSumar } from './rastroDeArtefactos';
 
 export type VistaDeArtefactos = 'catalogo' | 'obra' | 'sin_sumar';
@@ -188,6 +188,9 @@ function Artefacto({
             </ul>
           )}
           {(a.capas?.length ?? 0) > 0 && (
+            <>
+            {/* Los mismos m² de arriba, repartidos por capa y cara: no se suman otra vez. */}
+            <p className="text-mute text-xs">Acabados por capa</p>
             <ul className="artefactos-renglones" aria-label={`Acabados que suma ${a.nombre}`}>
               {a.capas!.map((c) => (
                 <li key={`${c.cara}-${c.nombre}-${c.concepto_id}-${c.partida_id ?? ''}`} data-capa={c.nombre} data-concepto={c.clave}>
@@ -202,6 +205,7 @@ function Artefacto({
                 </li>
               ))}
             </ul>
+            </>
           )}
           <ul className="artefactos-muros" aria-label={`Muros de ${a.nombre}`}>
             {a.muros.map((m) => (
@@ -226,13 +230,19 @@ function Artefacto({
 }
 
 function SinSumar({ obraId, filas, onUbicar }: { readonly obraId: string; readonly filas: readonly FilaSinSumar[]; readonly onUbicar: Props['onUbicar'] }) {
-  if (filas.length === 0) return <p className="text-mute text-sm">Todo lo trazado está sumando.</p>;
+  if (filas.length === 0)
+    return (
+      <>
+        <p className="text-mute text-sm">Todo lo trazado está sumando.</p>
+        <PartidasElegidas obraId={obraId} />
+      </>
+    );
   const grupos = agruparPorMotivo(filas);
   return (
     <div className="sin-sumar">
       {grupos.map((g, i) => (
         // Con pocos renglones todo se ve de una vez; con muchos, solo el primer motivo abierto y los demás con su cuenta.
-        <details key={g.motivo} open={filas.length <= 8 || i === 0} data-motivo={g.motivo}>
+        <details key={g.motivo} open={filas.length <= 8 || i === 0 || g.motivo === 'elige_su_partida'} data-motivo={g.motivo}>
           <summary>
             <span>{g.titulo}</span>
             <span className="badge badge--warn">{g.filas.length}</span>
@@ -247,6 +257,7 @@ function SinSumar({ obraId, filas, onUbicar }: { readonly obraId: string; readon
           )}
         </details>
       ))}
+      <PartidasElegidas obraId={obraId} />
     </div>
   );
 }
@@ -261,7 +272,6 @@ function Filas({ grupo: g, onUbicar }: { readonly grupo: GrupoSinSumar; readonly
                     {f.nombre}
                     {f.hoja ? ` · ${f.hoja}` : ''}
                     {f.nivel ? ` · ${f.nivel}` : ''}
-                    {(f.muros ?? 1) > 1 ? ` · ${f.muros} muros` : ''}
                   </strong>
                   {f.cantidad !== null && (
                     <span>

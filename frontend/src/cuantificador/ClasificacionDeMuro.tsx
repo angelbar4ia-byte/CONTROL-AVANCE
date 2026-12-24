@@ -194,6 +194,7 @@ export function ClasificacionDelMuro({
   castillos,
   planoId,
   onMarcarCara,
+  onElegirPartida,
 }: {
   readonly trazoId: string;
   /** La obra del muro: con ella se ofrecen su nivel y su etapa (los del árbol de la obra) en lo que coloca la plantilla. */
@@ -210,6 +211,8 @@ export function ClasificacionDelMuro({
   readonly planoId?: string;
   /** La cara cuyas capas se están mirando, para marcarla en el plano; `null` = ninguna. */
   readonly onMarcarCara?: (lado: LadoDeMuro | null) => void;
+  /** Abre «Sin sumar», donde se elige la partida de un acabado en duda. */
+  readonly onElegirPartida?: () => void;
 }) {
   const consulta = useVerClasificacionDeMuroApiV1TrazosTrazoIdMuroClasificacionGet(trazoId);
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
@@ -359,7 +362,7 @@ export function ClasificacionDelMuro({
             </div>
           )}
           {plantillaId && (
-            <CapasDelMuro key={`${trazoId}:${plantillaId}`} trazoId={trazoId} onCambio={onCambio} onAbrirArtefacto={onAbrirArtefacto} onMarcar={onMarcarCara} />
+            <CapasDelMuro key={`${trazoId}:${plantillaId}`} trazoId={trazoId} onCambio={onCambio} onAbrirArtefacto={onAbrirArtefacto} onMarcar={onMarcarCara} onElegirPartida={onElegirPartida} />
           )}
           {castillosDeEsteMuro.length > 0 && (
             <p className="text-xs" data-testid="resumen-de-castillos-del-muro">

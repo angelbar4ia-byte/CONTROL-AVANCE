@@ -3449,6 +3449,11 @@ export function EspacioDeTrazo({
                 }}
                 planoId={plano?.id}
                 onMarcarCara={(lado) => setCaraMarcada(lado ? { trazoId: seleccionado.id as string, lado } : null)}
+                onElegirPartida={() => {
+                  setSeleccion(null);
+                  setPanelDeArtefactos((e) => ({ ...e, vista: 'sin_sumar' }));
+                  setPestana('presupuesto');
+                }}
               />
             )}
             {tramoElegidoDeLaRed && plano && (

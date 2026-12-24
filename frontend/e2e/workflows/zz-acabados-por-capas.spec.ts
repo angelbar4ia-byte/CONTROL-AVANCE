@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { autorizarArtefacto, cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
@@ -7,7 +9,8 @@ import { autorizarArtefacto, cajaEstable, entrarComo, expect, llamarApi, pulsarM
  *  1. Poner las capas de la casa → artefacto con capas en sus dos caras → autorizarlo.
  *  2. Trazar dos muros en esquina → ver los m² de cada cara, con su lado marcado en el plano.
  *  3. Cambiar una capa y una cara en un muro → «Volver al artefacto».
- *  4. Elegir la partida de un concepto que cabe en dos → verlo en «Presupuesto».
+ *  4. Elegir la partida de un concepto que cabe en dos → verlo en «Presupuesto» → quitarla y volver a elegirla.
+ *  5. Versión nueva del artefacto con otra capa → «Actualizar los N de esta hoja» → los m² de los dos muros cambian.
  *
  * Rango de alto de castillo reservado: 40.0 (sus muros son de tabique: no crea castillos).
  * Con `E2E_CAPTURAS=<carpeta>` guarda las pantallas en 1440, 720 y 390, en claro y oscuro.
@@ -18,6 +21,14 @@ const CONCEPTOS = [
   'ACA-30010', 'ACA-30011', 'ACA-30012', 'ACA-30031', 'ACA-30032', 'ACA-20012', 'ACA-05010', 'ACA-02050', 'ACA-10010',
 ] as const;
 const CON_M2 = /\d+\.\d{2} m²/;
+
+/**
+ * Liga la partida a su nodo del árbol, como nacen las de una obra generada (`POST /actividades` no la liga y sin eso no se puede elegir en cuál
+ * cuenta). Igual que la prueba de integración del servidor, va directo a la base, que aquí es la misma de la auth falsa.
+ */
+function ligarPartida(actividadId: string, nodoId: string): void {
+  execFileSync('psql', [process.env.DATABASE_URL!, '-v', 'ON_ERROR_STOP=1', '-qc', `update actividad set prototipo_nodo_id = '${nodoId}' where id = '${actividadId}'`]);
+}
 
 async function asegurarConcepto(request: APIRequestContext, clave: string, unidad: string): Promise<string> {
   const buscar = async () => (await llamarApi<{ id: string; clave: string }[]>(request, 'control', 'GET', '/conceptos')).find((c) => c.clave === clave)?.id;
@@ -58,11 +69,12 @@ async function prepararEscena(request: APIRequestContext) {
   const rama = async (nombre: string, claves: readonly string[]) => {
     const etapa = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/arbol/nodos`, { tipo: 'etapa', parent_id: nivelPB.id, nombre });
     for (const clave of claves) {
-      await llamarApi(request, 'control', 'POST', `/obras/${obra.id}/arbol/nodos`, { tipo: 'concepto', parent_id: etapa.id, concepto_id: ids.get(clave) });
-      await llamarApi(request, 'residente', 'POST', '/actividades', {
+      const nodo = await llamarApi<{ id: string }>(request, 'control', 'POST', `/obras/${obra.id}/arbol/nodos`, { tipo: 'concepto', parent_id: etapa.id, concepto_id: ids.get(clave) });
+      const actividad = await llamarApi<{ id: string }>(request, 'residente', 'POST', '/actividades', {
         obra_id: obra.id, descripcion: `${nombre} ${clave}`, orden_cambio: `OC-${sufijo}`, cant_base: '1', precio_unitario: '10', precio_destajo: '5',
         concepto_id: ids.get(clave), nivel_id: base!.nivel_id, etapa_id: base!.etapa_id,
       });
+      ligarPartida(actividad.id, nodo.id);
     }
   };
   // El repello cabe en dos ramas de la planta: es la duda que se resuelve a mano.
@@ -179,6 +191,8 @@ test.describe('Cuantificador · acabados del muro por capas', () => {
     await expect(marca).not.toHaveAttribute('points', enA!);
     await expect(a.locator('[data-concepto="ACA-01010"]')).toContainText(CON_M2);
     await expect(b.locator('[data-concepto="ACA-01010"]')).toContainText(CON_M2);
+    // La banda de arriba de 3.00 m no toca a estos muros: no sale.
+    await expect(delMuro.locator('[data-concepto="ALB-01012"]')).toHaveCount(0);
     await capturar(page, '3-muro', delMuro);
 
     // 3. Cambiar una capa y una cara de este muro, y volver al artefacto.
@@ -197,11 +211,10 @@ test.describe('Cuantificador · acabados del muro por capas', () => {
     await expect(a.locator('[data-capa="Pintura Titan"]')).toHaveCount(1);
     await expect(b.locator('[data-concepto="ALB-01210"]')).toHaveCount(0);
 
-    // 4. En «Presupuesto»: el repello cabe en dos partidas; se elige una vez y sale en el artefacto.
-    await page.reload();
-    await pestanas.getByRole('tab', { name: /^Presupuesto/ }).click();
+    // 4. El repello cabe en dos partidas: desde el muro se va a elegirla, una vez para toda la obra.
+    await a.getByRole('button', { name: 'Elige su partida de ALB-01010' }).click();
     const vistas = page.getByRole('tablist', { name: 'Vistas de los artefactos' });
-    await vistas.getByRole('tab', { name: /^Sin sumar/ }).click();
+    await expect(vistas.getByRole('tab', { name: /^Sin sumar/ })).toHaveAttribute('aria-selected', 'true');
     const porElegir = page.locator('[data-testid="partida-por-elegir"][data-concepto="ALB-01010"]');
     await expect(porElegir).toHaveCount(1);
     await expect(porElegir).toContainText('2 muros');
@@ -209,14 +222,56 @@ test.describe('Cuantificador · acabados del muro por capas', () => {
     await capturar(page, '5-elige-su-partida', porElegir);
     await porElegir.getByRole('button', { name: /ALBAÑILERÍAS PB/ }).click();
     await expect(porElegir).toHaveCount(0);
-    await vistas.getByRole('tab', { name: 'En la obra' }).click();
+    const elegidas = page.getByRole('list', { name: 'Partidas elegidas' });
+    await expect(elegidas).toContainText('ALB-01010');
+    await expect(vistas.getByRole('tab', { name: 'Sin sumar (0)' })).toBeVisible();
+    await capturar(page, '6-partidas-elegidas', elegidas);
     const artefacto = page.getByTestId('artefacto-en-la-obra').filter({ hasText: e.nombre });
-    await artefacto.getByRole('button', { name: new RegExp(e.nombre) }).click();
     const repello = artefacto.locator('[data-capa="Repello"][data-concepto="ALB-01010"]');
+    await vistas.getByRole('tab', { name: 'En la obra' }).click();
+    await artefacto.getByRole('button', { name: new RegExp(e.nombre) }).click();
     await expect(repello).toContainText('Interior');
     await expect(repello).toContainText(CON_M2);
-    await expect(repello).toContainText('ALB-01010');
-    await capturar(page, '6-en-la-obra', repello);
+    await capturar(page, '7-en-la-obra', repello);
+    // Quitar la elección la devuelve a las pendientes; se vuelve a elegir.
+    await vistas.getByRole('tab', { name: /^Sin sumar/ }).click();
+    await elegidas.getByRole('button', { name: /^Quitar la partida de ALB-01010/ }).click();
+    await expect(porElegir).toHaveCount(1);
+    await expect(elegidas).toHaveCount(0);
+    await porElegir.getByRole('button', { name: /ALBAÑILERÍAS PB/ }).click();
+    await expect(porElegir).toHaveCount(0);
+
+    // 5. Versión 2 del artefacto, con otra pintura: los muros de la hoja se actualizan de un clic.
+    const m2DeLosMuros = async (clave: string) => {
+      const salida: number[] = [];
+      for (const t of await trazos()) {
+        const muro = await llamarApi<{ lados: { renglones: { clave: string; m2: string | null }[] }[] }>(request, 'control', 'GET', `/trazos/${t.id}/muro/capas`);
+        salida.push(muro.lados.flatMap((l) => l.renglones).filter((r) => r.clave === clave).reduce((suma, r) => suma + Number(r.m2 ?? 0), 0));
+      }
+      return salida;
+    };
+    for (const m2 of await m2DeLosMuros('ACA-03025')) expect(m2).toBeGreaterThan(0);
+    expect(await m2DeLosMuros('ACA-30010')).toEqual([0, 0]);
+    await pestanas.getByRole('tab', { name: /^Artefacto/ }).click();
+    await page.getByRole('navigation', { name: 'Plantillas de muro' }).getByRole('button', { name: new RegExp(e.nombre) }).click();
+    await interior.getByRole('combobox', { name: 'Capa 3 de interior' }).selectOption({ label: 'Pintura Comex' });
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByText(/Nació la versión 2/)).toBeVisible();
+    const versiones = await llamarApi<{ id: string; nombre: string; version: number }[]>(request, 'control', 'GET', '/muro-plantillas');
+    await autorizarArtefacto(request, versiones.find((p) => p.nombre === e.nombre && p.version === 2)!.id);
+    await page.reload();
+    await pestanas.getByRole('tab', { name: /^Trazos/ }).click();
+    await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
+    await pulsarMarca(page, page.locator('.visor__trazo').first(), { fx: 0.4 });
+    await page.getByRole('button', { name: 'Actualizar los 2 de esta hoja' }).click();
+    const confirmar = page.getByRole('group', { name: 'Actualizar los muros de la hoja' });
+    await expect(confirmar).toContainText('Pintura Comex');
+    await capturar(page, '8-actualizar', confirmar);
+    await confirmar.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(page.getByTestId('version-nueva-de-plantilla')).toHaveCount(0);
+    for (const m2 of await m2DeLosMuros('ACA-30010')) expect(m2).toBeGreaterThan(0);
+    expect(await m2DeLosMuros('ACA-03025')).toEqual([0, 0]);
+    await expect(delMuro.locator('[data-capa="Pintura Comex"]')).toHaveCount(2);
   });
 });
 
