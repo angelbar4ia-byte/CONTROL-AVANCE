@@ -29,6 +29,10 @@ from obractrl.application.eventos import (
     CierreDeObraCompletado,
     EstimacionValidada,
     IncidenciaDetiene,
+    PrecioDevuelto,
+    PrecioPorAutorizar,
+    PreciosPedidos,
+    PreciosResueltos,
 )
 from obractrl.application.puertos.tiempo_real import Aviso
 from obractrl.infrastructure.config import Config
@@ -138,6 +142,18 @@ class TestTraduccion:
             "estimacion_validada",
             "cierre_de_obra_completado",
         ]
+
+    def test_los_precios_se_anuncian_sin_datos(self) -> None:
+        # El canal llega a toda la organización y no todos los roles consultan precios.
+        yo, concepto = uuid.uuid4(), uuid.uuid4()
+        eventos = [
+            PreciosPedidos(solicitudes=(uuid.uuid4(),), usuario_id=yo),
+            PreciosResueltos(usuario_id=yo),
+            PrecioPorAutorizar(concepto_id=concepto, usuario_id=yo),
+            PrecioDevuelto(concepto_id=concepto, propuesta_por=yo, nota="Falta el flete", usuario_id=yo),
+        ]
+        avisos = [aviso_de(e, org_id=ORG) for e in eventos]
+        assert [(a.tipo, dict(a.datos)) for a in avisos if a] == [("precios_del_catalogo", {})] * 4
 
     def test_un_evento_no_listado_no_se_anuncia(self) -> None:
         # Callar de más nunca filtró nada: el default es no publicar.

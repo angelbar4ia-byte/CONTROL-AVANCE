@@ -14,7 +14,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 
-from obractrl.adapters.api.casos_uso import GestionarCorreccionesDeCatalogoDep
+from obractrl.adapters.api.casos_uso import (
+    AVISA_PRECIOS,
+    GestionarCorreccionesDeCatalogoDep,
+)
 from obractrl.adapters.api.dependencias import ContextoActual, exigir_rol
 from obractrl.domain.shared.diccionario import Rol
 
@@ -113,7 +116,7 @@ async def proponer_correccion(
     "/correcciones-de-catalogo/{correccion_id}/autorizar",
     response_model=VersionDeLaCorreccion,
     summary="Autorizar la corrección: nace la versión siguiente del concepto (el catálogo no se edita)",
-    dependencies=[Depends(exigir_rol(*ROLES_QUE_AUTORIZAN))],
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_AUTORIZAN)), AVISA_PRECIOS],
     responses=_RESPUESTAS,
 )
 async def autorizar_correccion(correccion_id: UUID, ctx: ContextoActual, caso_uso: GestionarCorreccionesDeCatalogoDep) -> VersionDeLaCorreccion:

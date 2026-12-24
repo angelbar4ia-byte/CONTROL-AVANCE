@@ -40,8 +40,14 @@ import type {
   OrigenDeHojaRespuesta,
   PedirPrecioDeConceptoPeticion,
   PedirPrecioPeticion,
+  PreciosPedidosRespuesta,
   RechazarSolicitudPeticion,
   ResumenDeHojaRespuesta,
+  ResumenDePreciosRespuesta,
+  SimulacionRespuesta,
+  SimularPeticion,
+  SobrecostoMinimoCuerpoInput,
+  SobrecostoMinimoCuerpoOutput,
   SobrecostoPeticion,
   SolicitudDePrecioRespuesta,
   TomarPreciosPeticion,
@@ -840,6 +846,603 @@ export function useOrigenesDeHojaApiV1HojasDePresupuestoOrigenesGet<
 }
 
 /**
+ * @summary El sobrecosto mínimo de la organización
+ */
+export const verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<SobrecostoMinimoCuerpoOutput>(
+    {
+      url: `/api/v1/hojas-de-presupuesto/sobrecosto-minimo`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfiniteQueryKey =
+  () => {
+    return [
+      "infinite",
+      `/api/v1/hojas-de-presupuesto/sobrecosto-minimo`,
+    ] as const;
+  };
+
+export const getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetQueryKey =
+  () => {
+    return [`/api/v1/hojas-de-presupuesto/sobrecosto-minimo`] as const;
+  };
+
+export const getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+        >
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+        >
+      >
+    > = ({ signal }) =>
+      verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >
+  >;
+export type VerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfiniteQueryError =
+  unknown;
+
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El sobrecosto mínimo de la organización
+ */
+
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+        >
+      >
+    > = ({ signal }) =>
+      verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+      >
+    >
+  >;
+export type VerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetQueryError =
+  unknown;
+
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El sobrecosto mínimo de la organización
+ */
+
+export function useVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof verSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVerSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoGetQueryOptions(
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Por debajo de él solo Control de obra guarda un sobrecosto o emite una cotización. Lo ya cotizado no cambia.
+ * @summary Fijar o quitar el sobrecosto mínimo
+ */
+export const fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut = (
+  sobrecostoMinimoCuerpoInput: SobrecostoMinimoCuerpoInput,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<void>(
+    {
+      url: `/api/v1/hojas-de-presupuesto/sobrecosto-minimo`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: sobrecostoMinimoCuerpoInput,
+    },
+    options,
+  );
+};
+
+export const getFijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPutMutationOptions =
+  <TError = HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut
+        >
+      >,
+      TError,
+      { data: SobrecostoMinimoCuerpoInput },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut
+      >
+    >,
+    TError,
+    { data: SobrecostoMinimoCuerpoInput },
+    TContext
+  > => {
+    const mutationKey = [
+      "fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut
+        >
+      >,
+      { data: SobrecostoMinimoCuerpoInput }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type FijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut
+      >
+    >
+  >;
+export type FijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPutMutationBody =
+  SobrecostoMinimoCuerpoInput;
+export type FijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPutMutationError =
+  HTTPValidationError;
+
+/**
+ * @summary Fijar o quitar el sobrecosto mínimo
+ */
+export const useFijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut =
+  <TError = HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut
+          >
+        >,
+        TError,
+        { data: SobrecostoMinimoCuerpoInput },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof fijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut
+      >
+    >,
+    TError,
+    { data: SobrecostoMinimoCuerpoInput },
+    TContext
+  > => {
+    const mutationOptions =
+      getFijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPutMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
  * @summary Una hoja con sus renglones
  */
 export const verHojaApiV1HojasDePresupuestoHojaIdGet = (
@@ -1289,7 +1892,8 @@ export const useCambiarHojaApiV1HojasDePresupuestoHojaIdPatch = <
   return useMutation(mutationOptions, queryClient);
 };
 /**
- * Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había.
+ * Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había. Por debajo del mínimo solo lo
+guarda Control de obra, y con eso autoriza ese piso en esta hoja.
  * @summary Fijar el sobrecosto de la hoja
  */
 export const fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut = (
@@ -1912,6 +2516,127 @@ export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet<
   return query;
 }
 
+/**
+ * Solo calcula: la hoja y el catálogo se quedan como están.
+ * @summary ¿Qué pasa si cambian estos costos?
+ */
+export const simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost = (
+  hojaId: string,
+  simularPeticion: SimularPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<SimulacionRespuesta>(
+    {
+      url: `/api/v1/hojas-de-presupuesto/${hojaId}/simulacion`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: simularPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getSimularHojaApiV1HojasDePresupuestoHojaIdSimulacionPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost
+        >
+      >,
+      TError,
+      { hojaId: string; data: SimularPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost>
+    >,
+    TError,
+    { hojaId: string; data: SimularPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost
+        >
+      >,
+      { hojaId: string; data: SimularPeticion }
+    > = (props) => {
+      const { hojaId, data } = props ?? {};
+
+      return simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost(
+        hojaId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type SimularHojaApiV1HojasDePresupuestoHojaIdSimulacionPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost>
+    >
+  >;
+export type SimularHojaApiV1HojasDePresupuestoHojaIdSimulacionPostMutationBody =
+  SimularPeticion;
+export type SimularHojaApiV1HojasDePresupuestoHojaIdSimulacionPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary ¿Qué pasa si cambian estos costos?
+ */
+export const useSimularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost
+        >
+      >,
+      TError,
+      { hojaId: string; data: SimularPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof simularHojaApiV1HojasDePresupuestoHojaIdSimulacionPost>
+  >,
+  TError,
+  { hojaId: string; data: SimularPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getSimularHojaApiV1HojasDePresupuestoHojaIdSimulacionPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
 /**
  * Un concepto del catálogo entra con su precio principal. Uno que no está en el catálogo lleva descripción y unidad, sin precio.
  * @summary Agregar una partida o un concepto
@@ -2651,6 +3376,547 @@ export const usePedirPrecioDeRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglo
 
     return useMutation(mutationOptions, queryClient);
   };
+/**
+ * Los que nadie ha pedido, uno por concepto. No repite los que ya se rechazaron: esos se piden uno por uno.
+ * @summary Pedir de una vez los precios que faltan en la hoja
+ */
+export const pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost =
+  (
+    hojaId: string,
+    pedirPrecioPeticion: PedirPrecioPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<PreciosPedidosRespuesta>(
+      {
+        url: `/api/v1/hojas-de-presupuesto/${hojaId}/solicitudes-de-precio`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: pedirPrecioPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getPedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost
+        >
+      >,
+      TError,
+      { hojaId: string; data: PedirPrecioPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost
+      >
+    >,
+    TError,
+    { hojaId: string; data: PedirPrecioPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost
+        >
+      >,
+      { hojaId: string; data: PedirPrecioPeticion }
+    > = (props) => {
+      const { hojaId, data } = props ?? {};
+
+      return pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost(
+        hojaId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost
+      >
+    >
+  >;
+export type PedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPostMutationBody =
+  PedirPrecioPeticion;
+export type PedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPostMutationError =
+  void;
+
+/**
+ * @summary Pedir de una vez los precios que faltan en la hoja
+ */
+export const usePedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost
+          >
+        >,
+        TError,
+        { hojaId: string; data: PedirPrecioPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost
+      >
+    >,
+    TError,
+    { hojaId: string; data: PedirPrecioPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getPedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * @summary Cuántos precios esperan a alguien
+ */
+export const resumenDePreciosApiV1SolicitudesDePrecioResumenGet = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ResumenDePreciosRespuesta>(
+    { url: `/api/v1/solicitudes-de-precio/resumen`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfiniteQueryKey =
+  () => {
+    return ["infinite", `/api/v1/solicitudes-de-precio/resumen`] as const;
+  };
+
+export const getResumenDePreciosApiV1SolicitudesDePrecioResumenGetQueryKey =
+  () => {
+    return [`/api/v1/solicitudes-de-precio/resumen`] as const;
+  };
+
+export const getResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+      >
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfiniteQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+      >
+    > = ({ signal }) =>
+      resumenDePreciosApiV1SolicitudesDePrecioResumenGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >
+  >;
+export type ResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfiniteQueryError =
+  unknown;
+
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Cuántos precios esperan a alguien
+ */
+
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getResumenDePreciosApiV1SolicitudesDePrecioResumenGetInfiniteQueryOptions(
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getResumenDePreciosApiV1SolicitudesDePrecioResumenGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >,
+    TError = unknown,
+  >(options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getResumenDePreciosApiV1SolicitudesDePrecioResumenGetQueryKey();
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+      >
+    > = ({ signal }) =>
+      resumenDePreciosApiV1SolicitudesDePrecioResumenGet(
+        requestOptions,
+        signal,
+      );
+
+    return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+      Awaited<
+        ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ResumenDePreciosApiV1SolicitudesDePrecioResumenGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+    >
+  >;
+export type ResumenDePreciosApiV1SolicitudesDePrecioResumenGetQueryError =
+  unknown;
+
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGet<
+  TData = Awaited<
+    ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+  >,
+  TError = unknown,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGet<
+  TData = Awaited<
+    ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGet<
+  TData = Awaited<
+    ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Cuántos precios esperan a alguien
+ */
+
+export function useResumenDePreciosApiV1SolicitudesDePrecioResumenGet<
+  TData = Awaited<
+    ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+  >,
+  TError = unknown,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof resumenDePreciosApiV1SolicitudesDePrecioResumenGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getResumenDePreciosApiV1SolicitudesDePrecioResumenGetQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * @summary Los precios que se han pedido
  */

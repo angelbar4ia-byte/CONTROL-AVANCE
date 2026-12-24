@@ -302,3 +302,35 @@ class RepositorioInsumosSQL:
             )
         ).mappings().all()
         return [dict(fila) for fila in filas]
+
+    async def con_costo(self, insumo_id: UUID) -> dict[str, Any] | None:
+        """El insumo con el costo que rige: el que usa una matriz (0230)."""
+        fila = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select i.id, i.clave, i.descripcion, u.clave as unidad,
+                           app.costo_de_catalogo(i.costo_base_actualizado, i.costo_base) as costo
+                      from insumo i left join unidad u on u.id = i.unidad_id
+                     where i.id = :id
+                    """
+                ),
+                {"id": str(insumo_id)},
+            )
+        ).mappings().first()
+        return dict(fila) if fila is not None else None
+
+    async def costos_anotados(self, insumo_id: UUID) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select c.costo, c.origen, c.desde, u.nombre as usuario
+                      from insumo_costo c left join usuario u on u.id = c.usuario_id
+                     where c.insumo_id = :id order by c.desde
+                    """
+                ),
+                {"id": str(insumo_id)},
+            )
+        ).mappings().all()
+        return [dict(fila) for fila in filas]

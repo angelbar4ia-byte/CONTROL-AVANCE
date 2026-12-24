@@ -16,6 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, StringConstraints
 
+from obractrl.adapters.api.casos_uso import AVISA_PRECIOS, bus_de_precios
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.repos.conceptos_sql import RepositorioConceptosSQL
 from obractrl.adapters.repos.configuracion_sql import RepositorioConfiguracionSQL
@@ -29,6 +30,8 @@ from obractrl.application.casos_uso.hojas_de_presupuesto import (
     ExplotarHoja,
     HojaNoEncontrada,
     PrecioYaDisponible,
+    SimularHoja,
+    SobrecostoMinimo,
     SolicitarPrecio,
 )
 from obractrl.domain.presupuesto.cotizacion_de_hoja import EstadoDeCotizacion
@@ -100,6 +103,7 @@ class ResumenDeHojaRespuesta(BaseModel):
     por_actualizar: int = Field(description="Renglones cuyo precio ya es otro en el catálogo.")
     al_actualizar: Decimal = Field(description="El total con los precios de hoy del catálogo.")
     total_venta: Decimal = Field(description="A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio.")
+    bajo_el_minimo: bool = Field(description="Su sobrecosto queda por debajo del mínimo y Control de obra no lo ha autorizado.")
     ultima_cotizacion: UltimaCotizacionRespuesta | None = Field(default=None, description="Solo en la lista. Nulo: no se ha cotizado.")
 
 
@@ -127,6 +131,7 @@ class RenglonDeHojaRespuesta(BaseModel):
     catalogo_precio: Decimal | None = Field(default=None, description="El que tiene hoy el catálogo.")
     catalogo_version: int | None = None
     solicitud_id: UUID | None = Field(default=None, description="Su precio ya está pedido.")
+    rechazo: str | None = Field(default=None, description="Por qué se rechazó la última vez que se pidió su precio. Solo si sigue sin él.")
 
 
 class CargoRespuesta(BaseModel):
@@ -143,14 +148,22 @@ class VentaRespuesta(BaseModel):
     sobrecosto_pct: Decimal = Field(description="Sobre el costo directo: 42.8571 con factor 0.7.")
     cargos: list[CargoRespuesta] = Field(description="En el orden de la cascada. Vacío: el sobrecosto no se ha desglosado.")
     redondeo: Decimal
+    minimo_pct: Decimal | None = Field(
+        default=None, description="El que rige en esta hoja: el de la organización o hasta donde autorizó Control de obra. Nulo: sin mínimo."
+    )
+    minimo_de_la_organizacion_pct: Decimal | None = None
+    minimo_autorizado_por: str | None = None
+    minimo_autorizado_en: datetime | None = None
 
 
 class HojaRespuesta(ResumenDeHojaRespuesta):
     venta: VentaRespuesta
+    por_pedir: int = Field(description="Conceptos sin precio que nadie ha pedido.")
     renglones: list[RenglonDeHojaRespuesta]
 
 
 class InsumoDeHojaRespuesta(BaseModel):
+    insumo_id: UUID | None = Field(default=None, description="Nulo: ya no está en el catálogo.")
     clave: str
     descripcion: str | None = None
     unidad: str | None = None
@@ -178,6 +191,54 @@ class ExplosionDeHojaRespuesta(BaseModel):
     diferencia: Decimal = Field(description="Costo directo menos explosión: precios capturados, matrices internas que cambiaron y redondeo.")
 
 
+class CambioDeInsumoPeticion(BaseModel):
+    clave: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    pct: Annotated[Decimal, Field(ge=-99, le=1000, max_digits=6, decimal_places=2)] = Field(description="10: sube 10 %. −5: baja 5 %.")
+
+
+class SimularPeticion(BaseModel):
+    cambios: Annotated[list[CambioDeInsumoPeticion], Field(max_length=5000)] = []
+    costos_de_hoy: bool = Field(default=False, description="Parte del costo que hoy tiene el catálogo, no del que guardó cada matriz.")
+
+
+class InsumoSimuladoRespuesta(BaseModel):
+    insumo_id: UUID | None = None
+    clave: str
+    descripcion: str | None = None
+    unidad: str | None = None
+    cantidad: Decimal
+    costo_antes: Decimal
+    costo_ahora: Decimal
+    importe_antes: Decimal
+    importe_ahora: Decimal
+
+
+class ConceptoSimuladoRespuesta(BaseModel):
+    renglon_id: UUID
+    clave: str
+    descripcion: str
+    cantidad: Decimal
+    precio_antes: Decimal = Field(description="Costo directo por unidad.")
+    precio_ahora: Decimal
+    importe_antes: Decimal
+    importe_ahora: Decimal
+
+
+class SimulacionRespuesta(BaseModel):
+    costo_antes: Decimal
+    costo_ahora: Decimal
+    venta_antes: Decimal
+    venta_ahora: Decimal = Field(description="Con el mismo sobrecosto.")
+    sobrecosto_pct: Decimal
+    sobrecosto_sin_subir_pct: Decimal | None = Field(default=None, description="En cuánto queda si el precio de venta no se mueve.")
+    minimo_pct: Decimal | None = None
+    bajo_el_minimo: bool = Field(description="Sin subir el precio de venta, el sobrecosto quedaría por debajo del mínimo.")
+    insumos: list[InsumoSimuladoRespuesta] = Field(description="Los que cambian; primero el que más mueve.")
+    conceptos: list[ConceptoSimuladoRespuesta]
+    sin_desglose: list[SinDesgloseRespuesta] = Field(description="Con precio y sin matriz: se quedan como están.")
+    sin_costo_hoy: list[str] = Field(description="Insumos sin costo en el catálogo: se quedan con el de su matriz.")
+
+
 Porcentaje = Annotated[Decimal, Field(ge=0, le=1000, max_digits=8, decimal_places=4)]
 
 
@@ -189,6 +250,14 @@ class SobrecostoPeticion(BaseModel):
     financiamiento: Porcentaje | None = None
     utilidad: Porcentaje | None = None
     cargos: Porcentaje | None = None
+
+
+class SobrecostoMinimoCuerpo(BaseModel):
+    """Lo que se lee y lo que se manda."""
+
+    pct: Annotated[Decimal, Field(ge=0, le=1000, max_digits=6, decimal_places=2)] | None = Field(
+        description="Sobre el costo directo: 42.86 equivale al factor 0.7. Nulo: sin mínimo."
+    )
 
 
 class CreadoRespuesta(BaseModel):
@@ -246,6 +315,16 @@ class PedirPrecioDeConceptoPeticion(PedirPrecioPeticion):
     concepto_id: UUID
 
 
+class PreciosPedidosRespuesta(BaseModel):
+    pedidos: int
+
+
+class ResumenDePreciosRespuesta(BaseModel):
+    pedidos: int = Field(description="Solicitudes que nadie ha contestado.")
+    por_autorizar: int = Field(description="Versiones del catálogo que esperan a Control de obra.")
+    resueltos: int = Field(description="Los que pediste tú y ya tienen respuesta, pero su renglón sigue sin precio.")
+
+
 class LigarSolicitudPeticion(BaseModel):
     concepto_id: UUID
 
@@ -273,7 +352,11 @@ class SolicitudDePrecioRespuesta(BaseModel):
 
 
 def _consultar(sesion: SesionRLS) -> ConsultarHojas:
-    return ConsultarHojas(hojas=RepositorioHojasSQL(sesion))
+    return ConsultarHojas(hojas=RepositorioHojasSQL(sesion), config=RepositorioConfiguracionSQL(sesion))
+
+
+def _minimo(sesion: SesionRLS) -> SobrecostoMinimo:
+    return SobrecostoMinimo(config=RepositorioConfiguracionSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
 def _editar(sesion: SesionRLS) -> EditarHoja:
@@ -283,8 +366,8 @@ def _editar(sesion: SesionRLS) -> EditarHoja:
     )
 
 
-def _solicitar(sesion: SesionRLS) -> SolicitarPrecio:
-    return SolicitarPrecio(hojas=RepositorioHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+def _solicitar(sesion: SesionRLS, ctx: ContextoActual) -> SolicitarPrecio:
+    return SolicitarPrecio(hojas=RepositorioHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), eventos=bus_de_precios(sesion, ctx))
 
 
 def _explotar(sesion: SesionRLS) -> ExplotarHoja:
@@ -293,9 +376,17 @@ def _explotar(sesion: SesionRLS) -> ExplotarHoja:
     )
 
 
+def _simular(sesion: SesionRLS) -> SimularHoja:
+    return SimularHoja(
+        hojas=RepositorioHojasSQL(sesion), versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion),
+        config=RepositorioConfiguracionSQL(sesion),
+    )
+
+
 ConsultarDep = Annotated[ConsultarHojas, Depends(_consultar)]
 EditarDep = Annotated[EditarHoja, Depends(_editar)]
 SolicitarDep = Annotated[SolicitarPrecio, Depends(_solicitar)]
+MinimoDep = Annotated[SobrecostoMinimo, Depends(_minimo)]
 
 
 @router.get("/hojas-de-presupuesto", response_model=list[ResumenDeHojaRespuesta], summary="Los presupuestos para clientes", dependencies=[CONSULTA])
@@ -311,6 +402,23 @@ async def listar_hojas(caso_uso: ConsultarDep) -> list[dict[str, Any]]:
 )
 async def origenes_de_hoja(caso_uso: ConsultarDep) -> list[dict[str, Any]]:
     return await caso_uso.origenes()
+
+
+@router.get(
+    "/hojas-de-presupuesto/sobrecosto-minimo", response_model=SobrecostoMinimoCuerpo, summary="El sobrecosto mínimo de la organización",
+    dependencies=[CONSULTA],
+)
+async def ver_sobrecosto_minimo(caso_uso: MinimoDep) -> SobrecostoMinimoCuerpo:
+    return SobrecostoMinimoCuerpo(pct=await caso_uso.ver())
+
+
+@router.put(
+    "/hojas-de-presupuesto/sobrecosto-minimo", status_code=status.HTTP_204_NO_CONTENT, summary="Fijar o quitar el sobrecosto mínimo",
+    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA))],
+)
+async def fijar_sobrecosto_minimo(peticion: SobrecostoMinimoCuerpo, caso_uso: MinimoDep) -> None:
+    """Por debajo de él solo Control de obra guarda un sobrecosto o emite una cotización. Lo ya cotizado no cambia."""
+    await caso_uso.fijar(peticion.pct)
 
 
 @router.post(
@@ -347,11 +455,14 @@ async def cambiar_hoja(hoja_id: UUID, peticion: CambiarHojaPeticion, caso_uso: E
     "/hojas-de-presupuesto/{hoja_id}/sobrecosto", status_code=status.HTTP_204_NO_CONTENT, summary="Fijar el sobrecosto de la hoja",
     dependencies=[ARMA], responses=_RESPUESTAS,
 )
-async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, caso_uso: EditarDep) -> None:
-    """Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había."""
+async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, contexto: ContextoActual, caso_uso: EditarDep) -> None:
+    """Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había. Por debajo del mínimo solo lo
+    guarda Control de obra, y con eso autoriza ese piso en esta hoja."""
     capturados = {c: v for c in CONCEPTOS if (v := getattr(peticion, c)) is not None}
     with _errores():
-        await caso_uso.fijar_sobrecosto(hoja_id, Sobrecosto(peticion.modo, peticion.factor, peticion.ajusta, capturados))
+        await caso_uso.fijar_sobrecosto(
+            hoja_id, Sobrecosto(peticion.modo, peticion.factor, peticion.ajusta, capturados), rol=Rol(contexto.rol), usuario_id=contexto.usuario_id
+        )
 
 
 @router.get(
@@ -361,6 +472,16 @@ async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, caso_uso
 async def explosion_de_hoja(hoja_id: UUID, caso_uso: Annotated[ExplotarHoja, Depends(_explotar)]) -> dict[str, Any]:
     with _errores():
         return await caso_uso.ejecutar(hoja_id)
+
+
+@router.post(
+    "/hojas-de-presupuesto/{hoja_id}/simulacion", response_model=SimulacionRespuesta, summary="¿Qué pasa si cambian estos costos?",
+    dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+)
+async def simular_hoja(hoja_id: UUID, peticion: SimularPeticion, caso_uso: Annotated[SimularHoja, Depends(_simular)]) -> dict[str, Any]:
+    """Solo calcula: la hoja y el catálogo se quedan como están."""
+    with _errores():
+        return await caso_uso.ejecutar(hoja_id, {c.clave: c.pct for c in peticion.cambios}, costos_de_hoy=peticion.costos_de_hoy)
 
 
 @router.post(
@@ -421,6 +542,26 @@ async def pedir_precio_de_renglon(
         return CreadoRespuesta(id=await caso_uso.desde_renglon(hoja_id, renglon_id, usuario_id=contexto.usuario_id, nota=peticion.nota or None))
 
 
+@router.post(
+    "/hojas-de-presupuesto/{hoja_id}/solicitudes-de-precio", response_model=PreciosPedidosRespuesta, status_code=status.HTTP_201_CREATED,
+    summary="Pedir de una vez los precios que faltan en la hoja", dependencies=[ARMA], responses=_RESPUESTAS,
+)
+async def pedir_precios_que_faltan(
+    hoja_id: UUID, peticion: PedirPrecioPeticion, contexto: ContextoActual, caso_uso: SolicitarDep
+) -> PreciosPedidosRespuesta:
+    """Los que nadie ha pedido, uno por concepto. No repite los que ya se rechazaron: esos se piden uno por uno."""
+    with _errores():
+        return PreciosPedidosRespuesta(pedidos=await caso_uso.lo_que_falta(hoja_id, usuario_id=contexto.usuario_id, nota=peticion.nota or None))
+
+
+@router.get(
+    "/solicitudes-de-precio/resumen", response_model=ResumenDePreciosRespuesta, summary="Cuántos precios esperan a alguien",
+    dependencies=[CONSULTA],
+)
+async def resumen_de_precios(contexto: ContextoActual, caso_uso: SolicitarDep) -> dict[str, int]:
+    return await caso_uso.resumen(contexto.usuario_id)
+
+
 @router.get(
     "/solicitudes-de-precio", response_model=list[SolicitudDePrecioRespuesta], summary="Los precios que se han pedido", dependencies=[CONSULTA]
 )
@@ -443,7 +584,7 @@ async def pedir_precio_de_concepto(peticion: PedirPrecioDeConceptoPeticion, cont
 
 @router.post(
     "/solicitudes-de-precio/{solicitud_id}/ligar", status_code=status.HTTP_204_NO_CONTENT,
-    summary="Decir qué concepto del catálogo es lo que se pidió", dependencies=[RESUELVE], responses=_RESPUESTAS,
+    summary="Decir qué concepto del catálogo es lo que se pidió", dependencies=[RESUELVE, AVISA_PRECIOS], responses=_RESPUESTAS,
 )
 async def ligar_solicitud_de_precio(solicitud_id: UUID, peticion: LigarSolicitudPeticion, contexto: ContextoActual, caso_uso: SolicitarDep) -> None:
     with _errores():
@@ -452,7 +593,7 @@ async def ligar_solicitud_de_precio(solicitud_id: UUID, peticion: LigarSolicitud
 
 @router.post(
     "/solicitudes-de-precio/{solicitud_id}/rechazar", status_code=status.HTTP_204_NO_CONTENT,
-    summary="Rechazar una solicitud y decir por qué", dependencies=[RESUELVE], responses=_RESPUESTAS,
+    summary="Rechazar una solicitud y decir por qué", dependencies=[RESUELVE, AVISA_PRECIOS], responses=_RESPUESTAS,
 )
 async def rechazar_solicitud_de_precio(
     solicitud_id: UUID, peticion: RechazarSolicitudPeticion, contexto: ContextoActual, caso_uso: SolicitarDep

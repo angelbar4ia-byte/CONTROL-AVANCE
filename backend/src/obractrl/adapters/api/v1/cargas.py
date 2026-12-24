@@ -37,6 +37,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, BeforeValidator, Field
 
 from obractrl.adapters.api.casos_uso import (
+    AVISA_PRECIOS,
     AprobarPendientesEnLoteDep,
     ConsultarCargaDep,
     EliminarCargaDep,
@@ -250,7 +251,7 @@ async def _leer_con_tope(archivo: UploadFile) -> bytes:
     status_code=status.HTTP_201_CREATED,
     summary="Subir un archivo de carga (vista previa o commit)",
     # Costos prepara la ingeniería y también la sube (D-581), pero solo esa: lo demás es de Control.
-    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))],
+    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS)), AVISA_PRECIOS],
     responses={
         413: {"description": "El archivo excede el máximo permitido."},
         422: {"description": "El archivo no cumple el contrato del §10.6."},
@@ -474,7 +475,7 @@ async def bandeja_global(
     "/pendientes/{pendiente_id}/resolver",
     response_model=PendienteBandejaRespuesta,
     summary="Aprobar o rechazar un pendiente",
-    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA))],
+    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA)), AVISA_PRECIOS],
     responses={
         409: {
             "description": (
@@ -509,7 +510,7 @@ async def resolver_pendiente(
     "/pendientes/aprobar-lote",
     response_model=AprobarLoteRespuesta,
     summary="Aprobar varios pendientes a la vez",
-    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA))],
+    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA)), AVISA_PRECIOS],
     responses={422: {"description": "Hay que pedir una lista o «todos los no críticos», no las dos."}},
 )
 async def aprobar_pendientes_en_lote(
@@ -537,7 +538,7 @@ async def aprobar_pendientes_en_lote(
     "/cargas/{carga_id}/revertir",
     response_model=ReversaRespuesta,
     summary="Revertir una carga completa",
-    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA))],
+    dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA)), AVISA_PRECIOS],
     responses={
         404: {"description": "La carga no existe o está fuera de tu alcance."},
         409: {

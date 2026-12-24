@@ -14,7 +14,16 @@ from obractrl.domain.presupuesto.hoja import (
     calcular_hoja,
 )
 from obractrl.domain.presupuesto.sobrecosto import ConceptoDeSobrecosto as C
-from obractrl.domain.presupuesto.sobrecosto import ModoDeSobrecosto, Sobrecosto, desglosar
+from obractrl.domain.presupuesto.sobrecosto import (
+    ModoDeSobrecosto,
+    Sobrecosto,
+    SobrecostoBajoElMinimo,
+    bajo_el_minimo,
+    desglosar,
+    factor_inicial,
+    minimo_que_rige,
+    validar_minimo,
+)
 from obractrl.domain.shared.diccionario import CategoriaExplosion as Cat
 
 D = Decimal
@@ -64,6 +73,34 @@ def test_el_total_de_venta_es_la_suma_de_lo_que_lee_el_cliente() -> None:
     assert [(f.precio_venta, f.importe_venta) for f in filas] == [(None, D(286)), (D("1.43"), D(143)), (D("1.43"), D(143)), (None, None)]
     assert (resumen.total, resumen.total_venta) == (200, 286)
     assert desglosar(s, costo=D(200), venta=D(286)).redondeo == D("0.29")
+
+
+def test_el_minimo_se_compara_como_se_lee() -> None:
+    pct = Sobrecosto(ModoDeSobrecosto.FACTOR, D("0.7")).pct
+    assert pct == D("42.8571")
+    assert not bajo_el_minimo(pct, D("42.86")) and bajo_el_minimo(pct, D("42.87"))
+    # Sin mínimo no hay de dónde bajar; con mínimo 0, solo se cuida no vender a menos del costo, y eso no se puede capturar.
+    assert not bajo_el_minimo(D(0), None) and not bajo_el_minimo(D(0), D(0))
+
+
+def test_solo_control_de_obra_baja_del_minimo_y_lo_que_autoriza_es_un_piso() -> None:
+    with pytest.raises(SobrecostoBajoElMinimo, match=r"queda en 25.00 % y el mínimo es 30 %"):
+        validar_minimo(D(25), D(30), autoriza=False)
+    validar_minimo(D(25), D(30), autoriza=True)
+    autorizado = minimo_que_rige(D(30), D(25))
+    validar_minimo(D(25), autorizado, autoriza=False)
+    validar_minimo(D(28), autorizado, autoriza=False)
+    with pytest.raises(SobrecostoBajoElMinimo, match="mínimo es 25 %"):
+        validar_minimo(D("24.99"), autorizado, autoriza=False)
+    # Si después la organización baja o quita su mínimo, rige el más bajo; lo autorizado no obliga a nadie.
+    assert minimo_que_rige(D(20), D(25)) == 20 and minimo_que_rige(None, D(25)) is None and minimo_que_rige(D(30), None) == 30
+
+
+@pytest.mark.parametrize("minimo", ["0", "10", "33.33", "42.86", "42.87", "50", "77.77", "1000"])
+def test_una_hoja_nueva_empieza_cumpliendo_el_minimo(minimo: str) -> None:
+    factor = factor_inicial(D("0.7"), D(minimo))
+    assert not bajo_el_minimo(Sobrecosto(ModoDeSobrecosto.FACTOR, factor).pct, D(minimo))
+    assert (factor == D("0.7")) == (D(minimo) <= D("42.86"))
 
 
 def _c(clave: str, cantidad: str, costo: str | None = None, *, matriz: bool = False) -> Componente:

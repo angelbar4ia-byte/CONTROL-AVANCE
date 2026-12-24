@@ -26,6 +26,7 @@ from obractrl.adapters.export.cotizacion_de_hoja import (
 from obractrl.adapters.export.pdf import CONTENT_TYPE_PDF, MotorDePdfNoDisponible
 from obractrl.adapters.export.xlsx_insumos import CONTENT_TYPE_XLSX
 from obractrl.adapters.repos.clusters_sql import RepositorioClustersSQL
+from obractrl.adapters.repos.configuracion_sql import RepositorioConfiguracionSQL
 from obractrl.adapters.repos.cotizaciones_de_hoja_sql import (
     RepositorioCotizacionesDeHojaSQL,
 )
@@ -40,6 +41,7 @@ from obractrl.application.casos_uso.cotizaciones_de_hoja import (
     ObraDeCotizacion,
 )
 from obractrl.application.casos_uso.hojas_de_presupuesto import HojaNoEncontrada
+from obractrl.domain.presupuesto.comparacion import TipoDeCambio
 from obractrl.domain.presupuesto.cotizacion_de_hoja import (
     CotizacionYaResuelta,
     EstadoDeCotizacion,
@@ -94,6 +96,65 @@ class CotizacionDeHojaRespuesta(BaseModel):
     obra_clave: str | None = None
 
 
+class CotizacionComparableRespuesta(BaseModel):
+    id: UUID
+    folio: str
+    nombre: str
+    cliente: str
+    creada_en: datetime
+    estado: EstadoDeCotizacion
+    subtotal: Decimal
+    misma_hoja: bool = Field(description="Falso: es de otra hoja, para el mismo cliente.")
+
+
+class LadoDeComparacionRespuesta(BaseModel):
+    id: UUID
+    folio: str
+    nombre: str
+    cliente: str
+    creada_en: datetime
+    costo_directo: Decimal
+    sobrecosto_pct: Decimal | None = Field(default=None, description="El que se cobró de hecho: antes de IVA entre costo directo.")
+    subtotal: Decimal
+    iva_pct: Decimal | None = Field(default=None, description="Nulo: se cotizó «más IVA».")
+    iva: Decimal | None = None
+    total: Decimal
+
+
+class LineaComparadaRespuesta(BaseModel):
+    cantidad: Decimal
+    precio: Decimal = Field(description="De venta.")
+    importe: Decimal
+
+
+class CambioDeCotizacionRespuesta(BaseModel):
+    tipo: TipoDeCambio
+    partida: str | None = Field(default=None, description="La ruta de partidas. Nula: está en la raíz.")
+    clave: str | None = None
+    descripcion: str
+    descripcion_anterior: str | None = Field(default=None, description="Solo si el cliente leía otra cosa.")
+    unidad: str | None = None
+    antes: LineaComparadaRespuesta | None = None
+    ahora: LineaComparadaRespuesta | None = None
+    diferencia: Decimal
+    por_cantidad: Decimal
+    por_costo: Decimal
+    por_sobrecosto: Decimal
+
+
+class ComparacionDeCotizacionesRespuesta(BaseModel):
+    antes: LadoDeComparacionRespuesta = Field(description="La más antigua de las dos.")
+    ahora: LadoDeComparacionRespuesta
+    diferencia: Decimal = Field(description="Antes de IVA. Es la suma de los cinco motivos.")
+    agregado: Decimal
+    quitado: Decimal
+    por_cantidad: Decimal
+    por_costo: Decimal
+    por_sobrecosto: Decimal
+    iguales: int = Field(description="Conceptos que siguen con la misma cantidad y el mismo precio.")
+    cambios: list[CambioDeCotizacionRespuesta]
+
+
 class CotizarHojaPeticion(BaseModel):
     cliente: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = Field(default=None, description="Sin él, el de la hoja.")
     vigencia_dias: Annotated[int, Field(ge=1, le=365)] | None = None
@@ -125,7 +186,10 @@ class ObraDeCotizacionRespuesta(BaseModel):
 
 
 def _cotizaciones(sesion: SesionRLS) -> CotizacionesDeHoja:
-    return CotizacionesDeHoja(cotizaciones=RepositorioCotizacionesDeHojaSQL(sesion), hojas=RepositorioHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    return CotizacionesDeHoja(
+        cotizaciones=RepositorioCotizacionesDeHojaSQL(sesion), hojas=RepositorioHojasSQL(sesion), config=RepositorioConfiguracionSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
 
 
 def _obra(sesion: SesionRLS) -> ObraDeCotizacion:
@@ -152,10 +216,13 @@ async def listar_cotizaciones_de_hoja(hoja_id: UUID, caso_uso: CotizacionesDep) 
     summary="Emitir una cotización con lo que hoy tiene la hoja", dependencies=[ARMA], responses=_RESPUESTAS,
 )
 async def cotizar_hoja(hoja_id: UUID, peticion: CotizarHojaPeticion, contexto: ContextoActual, caso_uso: CotizacionesDep) -> CotizacionCreadaRespuesta:
-    """Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta."""
+    """Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta. Con un sobrecosto por
+    debajo del mínimo solo la emite Control de obra, o quien sea si Control de obra lo autorizó en la hoja."""
     with _errores():
         return CotizacionCreadaRespuesta(
-            id=await caso_uso.emitir(ComandoCotizarHoja(hoja_id=hoja_id, usuario_id=contexto.usuario_id, **peticion.model_dump()))
+            id=await caso_uso.emitir(
+                ComandoCotizarHoja(hoja_id=hoja_id, usuario_id=contexto.usuario_id, rol=Rol(contexto.rol), **peticion.model_dump())
+            )
         )
 
 
@@ -187,6 +254,26 @@ async def archivo_de_cotizacion(
         media_type=CONTENT_TYPE_PDF if formato == "pdf" else CONTENT_TYPE_XLSX,
         headers={"Content-Disposition": f'attachment; filename="{cotizacion["folio"]}.{formato}"'},
     )
+
+
+@router.get(
+    "/cotizaciones-de-hoja/{cotizacion_id}/comparables", response_model=list[CotizacionComparableRespuesta],
+    summary="Con cuáles se puede comparar: las de su hoja y las del mismo cliente", dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+)
+async def cotizaciones_comparables(cotizacion_id: UUID, caso_uso: CotizacionesDep) -> list[dict[str, Any]]:
+    with _errores():
+        return await caso_uso.comparables(cotizacion_id)
+
+
+@router.get(
+    "/cotizaciones-de-hoja/{cotizacion_id}/comparacion", response_model=ComparacionDeCotizacionesRespuesta,
+    summary="Qué cambió entre dos cotizaciones", dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+)
+async def comparar_cotizaciones(
+    cotizacion_id: UUID, con: Annotated[UUID, Query(description="La otra cotización. El orden no importa.")], caso_uso: CotizacionesDep
+) -> dict[str, Any]:
+    with _errores():
+        return await caso_uso.comparar(cotizacion_id, con)
 
 
 @router.post(

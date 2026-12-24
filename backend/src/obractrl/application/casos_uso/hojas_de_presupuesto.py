@@ -9,12 +9,13 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 from obractrl.application.casos_uso.calcular_cpu import componentes_por_clave
 from obractrl.application.casos_uso.cotizacion_al_cliente import CLAVE_FACTOR
+from obractrl.application.eventos import PreciosPedidos, PublicadorEventos
 from obractrl.application.puertos.hojas_de_presupuesto import RepositorioHojas
 from obractrl.application.puertos.repositorios import (
     RepositorioConceptos,
@@ -37,16 +38,28 @@ from obractrl.domain.presupuesto.hoja import (
     validar_destino,
     validar_unidad,
 )
+from obractrl.domain.presupuesto.simulacion import simular
 from obractrl.domain.presupuesto.sobrecosto import (
     CONCEPTOS,
     ConceptoDeSobrecosto,
     ModoDeSobrecosto,
     Sobrecosto,
+    bajo_el_minimo,
     desglosar,
+    factor_inicial,
+    minimo_que_rige,
+    validar_minimo,
 )
-from obractrl.domain.shared.diccionario import CategoriaExplosion, TipoHijoExplosion
+from obractrl.domain.shared.diccionario import CategoriaExplosion, Rol, TipoHijoExplosion
 
-__all__ = ["ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SolicitarPrecio", "hoy", "renglon_de_dominio", "sobrecosto_de"]
+__all__ = [
+    "CLAVE_MINIMO", "ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SimularHoja", "SobrecostoMinimo",
+    "SolicitarPrecio", "hoy",
+    "minimo_de_la_organizacion", "renglon_de_dominio", "sobrecosto_de",
+]
+
+CLAVE_MINIMO = "sobrecosto_minimo_pct"
+"""Configurable: el sobrecosto más bajo con que se cotiza, en porcentaje sobre el costo directo."""
 
 
 class HojaNoEncontrada(LookupError):
@@ -76,13 +89,45 @@ def sobrecosto_de(h: dict[str, Any]) -> Sobrecosto:
     )
 
 
+def _por_pedir(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Los renglones cuyo precio falta y nadie ha pedido, uno por concepto. Lo rechazado no se vuelve a pedir en bloque."""
+    pedir: dict[Any, dict[str, Any]] = {}
+    for f in filas:
+        falta = f["tipo"] == TipoRenglon.CONCEPTO and f["precio_unitario"] is None and f["catalogo_precio"] is None
+        if falta and f["solicitud_id"] is None and f["rechazo"] is None:
+            pedir.setdefault(f["concepto_id"] or f["id"], f)
+    return list(pedir.values())
+
+
 def _columnas(s: Sobrecosto) -> dict[str, Any]:
     return {"sobrecosto_modo": str(s.modo), "factor": s.factor, "ajusta": str(s.ajusta), **{f"pct_{c}": s.capturados.get(c) for c in CONCEPTOS}}
 
 
+async def minimo_de_la_organizacion(config: RepositorioConfiguracion) -> Decimal | None:
+    valor = await config.obtener(CLAVE_MINIMO)
+    return None if valor is None else Decimal(str(valor))
+
+
+class SobrecostoMinimo:
+    """Lo ve quien arma presupuestos; lo fija Control de obra."""
+
+    def __init__(self, *, config: RepositorioConfiguracion, uow: UnidadDeTrabajo) -> None:
+        self._config = config
+        self._uow = uow
+
+    async def ver(self) -> Decimal | None:
+        return await minimo_de_la_organizacion(self._config)
+
+    async def fijar(self, pct: Decimal | None) -> None:
+        async with self._uow:
+            await self._config.fijar(CLAVE_MINIMO, None if pct is None else float(pct))
+            await self._uow.commit()
+
+
 class ConsultarHojas:
-    def __init__(self, *, hojas: RepositorioHojas) -> None:
+    def __init__(self, *, hojas: RepositorioHojas, config: RepositorioConfiguracion) -> None:
         self._hojas = hojas
+        self._config = config
 
     async def origenes(self) -> list[dict[str, Any]]:
         return await self._hojas.origenes()
@@ -91,10 +136,11 @@ class ConsultarHojas:
         por_hoja: dict[UUID, list[Renglon]] = defaultdict(list)
         for f in await self._hojas.renglones(None):
             por_hoja[f["hoja_id"]].append(renglon_de_dominio(f))
-        dia = hoy()
+        dia, minimo = hoy(), await minimo_de_la_organizacion(self._config)
         return [
             {
                 **h,
+                "bajo_el_minimo": bajo_el_minimo(sobrecosto_de(h).pct, minimo_que_rige(minimo, h["minimo_autorizado_pct"])),
                 **asdict(calcular_hoja(por_hoja[h["id"]], sobrecosto_de(h).precio)[1]),
                 "ultima_cotizacion": h["cotizacion_folio"]
                 and {
@@ -113,24 +159,36 @@ class ConsultarHojas:
         filas = {f["id"]: f for f in await self._hojas.renglones(hoja_id)}
         sobrecosto = sobrecosto_de(hoja)
         calculados, resumen = calcular_hoja([renglon_de_dominio(f) for f in filas.values()], sobrecosto.precio)
+        minimo = await minimo_de_la_organizacion(self._config)
+        rige = minimo_que_rige(minimo, hoja["minimo_autorizado_pct"])
+        bajo = bajo_el_minimo(sobrecosto.pct, rige)
         venta = {
-            "modo": sobrecosto.modo, "factor": hoja["factor"], "ajusta": sobrecosto.ajusta,
+            "modo": sobrecosto.modo, "factor": hoja["factor"], "ajusta": sobrecosto.ajusta, "minimo_pct": rige, "minimo_de_la_organizacion_pct": minimo,
+            **{c: hoja[c] for c in ("minimo_autorizado_por", "minimo_autorizado_en")},
             **asdict(desglosar(sobrecosto, costo=resumen.total, venta=resumen.total_venta)),
         }
-        return {**hoja, **asdict(resumen), "venta": venta, "renglones": [{**filas[c.id], **asdict(c)} for c in calculados]}
+        return {
+            **hoja, **asdict(resumen), "bajo_el_minimo": bajo, "venta": venta, "por_pedir": len(_por_pedir(list(filas.values()))),
+            "renglones": [{**filas[c.id], **asdict(c)} for c in calculados],
+        }
 
 
-class ExplotarHoja:
-    """Los insumos que lleva la hoja, con la matriz de la versión con que se presupuestó cada renglón."""
+class _ConMatrices:
+    """Cada renglón con la matriz de la versión con que se presupuestó."""
 
     def __init__(self, *, hojas: RepositorioHojas, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos) -> None:
         self._hojas = hojas
         self._versiones = versiones
         self._conceptos = conceptos
 
-    async def ejecutar(self, hoja_id: UUID) -> dict[str, Any]:
-        if await self._hojas.obtener(hoja_id) is None:
+    async def _hoja(self, hoja_id: UUID) -> dict[str, Any]:
+        hoja = await self._hojas.obtener(hoja_id)
+        if hoja is None:
             raise HojaNoEncontrada(f"No existe la hoja {hoja_id} o está fuera de tu alcance.")
+        return hoja
+
+    async def _leer(self, hoja_id: UUID) -> tuple[list[tuple[UUID, RenglonAExplotar]], dict[str, list[Componente]], dict[str, Decimal]]:
+        """Los renglones, las matrices que van dentro de otras y el costo de catálogo de los insumos que no traen el suyo."""
         filas = [f for f in await self._hojas.renglones(hoja_id) if f["tipo"] == TipoRenglon.CONCEPTO]
         guardadas = await self._versiones.matrices_de(sorted({f["version_id"] for f in filas if f["version_id"] is not None}))
         directos = [r for m in guardadas.values() for r in m or []]
@@ -140,23 +198,22 @@ class ExplotarHoja:
             await self._conceptos.composicion_recursiva_de([UUID(x) for x in hijos]) if hijos else []
         )
         matrices = {v: tuple(self._componente(r, claves) for r in m or []) for v, m in guardadas.items()}
-        explosion = explotar_hoja(
-            [
+        renglones = [
+            (
+                f["id"],
                 RenglonAExplotar(
                     clave=f["clave"] or "", descripcion=f["descripcion"], cantidad=f["cantidad"] or Decimal(0), precio=f["precio_unitario"],
                     matriz=matrices.get(f["version_id"]),
-                )
-                for f in filas
-            ],
-            composiciones, costos,
-        )
-        catalogo = await self._versiones.hijos([i.clave for i in explosion.insumos], [])
-        return {
-            **asdict(explosion),
-            "insumos": [
-                {**asdict(i), **{k: catalogo.get(("insumo", i.clave), {}).get(k) for k in ("descripcion", "unidad")}} for i in explosion.insumos
-            ],
-        }
+                ),
+            )
+            for f in filas
+        ]
+        return renglones, composiciones, costos
+
+    @staticmethod
+    def _del_catalogo(insumo: dict[str, Any] | None) -> dict[str, Any]:
+        i = insumo or {}
+        return {"insumo_id": i.get("id"), "descripcion": i.get("descripcion"), "unidad": i.get("unidad")}
 
     @staticmethod
     def _componente(r: dict[str, Any], claves: dict[str, str]) -> Componente:
@@ -168,6 +225,53 @@ class ExplotarHoja:
             clave_insumo=clave if es_insumo else None, clave_concepto=None if es_insumo else clave,
             costo_unitario=costo if es_insumo and costo else None, orden=int(r.get("orden") or 0),
         )
+
+
+class ExplotarHoja(_ConMatrices):
+    """Los insumos que lleva la hoja."""
+
+    async def ejecutar(self, hoja_id: UUID) -> dict[str, Any]:
+        await self._hoja(hoja_id)
+        renglones, composiciones, costos = await self._leer(hoja_id)
+        explosion = explotar_hoja([r for _, r in renglones], composiciones, costos)
+        catalogo = await self._versiones.hijos([i.clave for i in explosion.insumos], [])
+        return {
+            **asdict(explosion),
+            "insumos": [{**asdict(i), **self._del_catalogo(catalogo.get(("insumo", i.clave)))} for i in explosion.insumos],
+        }
+
+
+class SimularHoja(_ConMatrices):
+    """Cuánto se movería la hoja con otros costos de insumo. No guarda nada."""
+
+    def __init__(
+        self, *, hojas: RepositorioHojas, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos, config: RepositorioConfiguracion
+    ) -> None:
+        super().__init__(hojas=hojas, versiones=versiones, conceptos=conceptos)
+        self._config = config
+
+    async def ejecutar(self, hoja_id: UUID, cambios_pct: dict[str, Decimal], *, costos_de_hoy: bool) -> dict[str, Any]:
+        """`cambios_pct`: clave del insumo → cuánto sube o baja. Con `costos_de_hoy` se parte del catálogo y no de la matriz guardada."""
+        hoja = await self._hoja(hoja_id)
+        renglones, composiciones, costos = await self._leer(hoja_id)
+        claves = {c.clave_insumo for m in (*(r.matriz or () for _, r in renglones), *composiciones.values()) for c in m if c.clave_insumo}
+        catalogo = await self._versiones.hijos(sorted(claves), [])
+        de_hoy = {c: Decimal(str(f["costo"])) for (_, c), f in catalogo.items() if f["costo"] is not None} if costos_de_hoy else {}
+
+        def _cambiar(clave: str, costo: Decimal) -> Decimal:
+            nuevo = de_hoy.get(clave, costo)
+            pct = cambios_pct.get(clave)
+            return nuevo if not pct else (nuevo * (1 + pct / 100)).quantize(Decimal("0.0001"), ROUND_HALF_UP)
+
+        sobrecosto = sobrecosto_de(hoja)
+        s = simular(renglones, composiciones, costos, cambiar=_cambiar, vender=sobrecosto.precio)
+        minimo = minimo_que_rige(await minimo_de_la_organizacion(self._config), hoja["minimo_autorizado_pct"])
+        return {
+            **asdict(s), "sobrecosto_pct": sobrecosto.pct, "minimo_pct": minimo,
+            "bajo_el_minimo": s.sobrecosto_sin_subir_pct is not None and bajo_el_minimo(s.sobrecosto_sin_subir_pct, minimo),
+            "sin_costo_hoy": sorted(claves - de_hoy.keys()) if costos_de_hoy else [],
+            "insumos": [{**asdict(i), **self._del_catalogo(catalogo.get(("insumo", i.clave)))} for i in s.insumos],
+        }
 
 
 class _SobreUnaHoja:
@@ -211,8 +315,9 @@ class EditarHoja(_SobreUnaHoja):
             raise ErrorDeHoja("Elige una sola cosa: las cantidades de un presupuesto o la copia de otra hoja.")
         origen: str | None = None
         filas: list[dict[str, Any]] = []
-        # Empieza con el factor con que la organización cotiza; una copia conserva el suyo.
-        sobrecosto: dict[str, Any] = {"factor": await self._config.decimal(CLAVE_FACTOR, FACTOR_POR_DEFECTO)}
+        # Empieza con el factor con que la organización cotiza; una copia conserva el suyo, pero no lo que se autorizó para la otra.
+        minimo = await minimo_de_la_organizacion(self._config)
+        sobrecosto: dict[str, Any] = {"factor": factor_inicial(await self._config.decimal(CLAVE_FACTOR, FACTOR_POR_DEFECTO), minimo)}
         if presupuesto_id is not None:
             origen, filas = await self._de_lo_cuantificado(presupuesto_id)
         elif copiar_de is not None:
@@ -258,10 +363,21 @@ class EditarHoja(_SobreUnaHoja):
         copias = [{**f, "id": nuevos[f["id"]], "parent_id": nuevos.get(f["parent_id"])} for f in en_orden]
         return f"Copia de {hoja['folio']}", copias, _columnas(sobrecosto_de(hoja))
 
-    async def fijar_sobrecosto(self, hoja_id: UUID, sobrecosto: Sobrecosto) -> None:
+    async def fijar_sobrecosto(self, hoja_id: UUID, sobrecosto: Sobrecosto, *, rol: Rol, usuario_id: UUID) -> None:
+        """Por debajo del mínimo solo lo guarda Control de obra: con eso autoriza ese piso para esta hoja."""
+        autoriza = rol is Rol.CONTROL_OBRA
         async with self._uow:
-            await self._abierta(hoja_id)
-            await self._hojas.cambiar(hoja_id, _columnas(sobrecosto))
+            hoja = await self._abierta(hoja_id)
+            minimo = await minimo_de_la_organizacion(self._config)
+            validar_minimo(sobrecosto.pct, minimo_que_rige(minimo, hoja["minimo_autorizado_pct"]), autoriza=autoriza)
+            cambios = _columnas(sobrecosto)
+            if autoriza:
+                baja = bajo_el_minimo(sobrecosto.pct, minimo)
+                cambios |= {
+                    "minimo_autorizado_pct": sobrecosto.pct.quantize(Decimal("0.01"), ROUND_HALF_UP) if baja else None,
+                    "minimo_autorizado_por": usuario_id if baja else None, "minimo_autorizado_en": datetime.now(UTC) if baja else None,
+                }
+            await self._hojas.cambiar(hoja_id, cambios)
             await self._hojas.tocar(hoja_id)
             await self._uow.commit()
 
@@ -369,8 +485,16 @@ class EditarHoja(_SobreUnaHoja):
 
 
 class SolicitarPrecio(_SobreUnaHoja):
+    def __init__(self, *, hojas: RepositorioHojas, uow: UnidadDeTrabajo, eventos: PublicadorEventos) -> None:
+        super().__init__(hojas=hojas, uow=uow)
+        self._eventos = eventos
+
     async def listar(self, estado: str | None) -> list[dict[str, Any]]:
         return await self._hojas.solicitudes(estado)
+
+    async def resumen(self, usuario_id: UUID) -> dict[str, int]:
+        """Lo que falta por atender, para el menú."""
+        return await self._hojas.resumen_de_precios(usuario_id)
 
     async def desde_renglon(self, hoja_id: UUID, renglon_id: UUID, *, usuario_id: UUID, nota: str | None) -> UUID:
         async with self._uow:
@@ -378,29 +502,51 @@ class SolicitarPrecio(_SobreUnaHoja):
             _, fila = await self._renglones(hoja_id, renglon_id)
             if fila["tipo"] == TipoRenglon.PARTIDA:
                 raise ErrorDeHoja("El precio se pide de un concepto, no de una partida.")
-            solicitud = await self._pedir(
-                concepto_id=fila["concepto_id"], renglon_id=renglon_id, hoja_id=hoja_id, descripcion=fila["descripcion"],
-                unidad=fila["unidad"], usuario_id=usuario_id, nota=nota,
-            )
+            solicitud, nueva = await self._pedir(self._de_la_fila(fila, hoja_id, usuario_id, nota))
             await self._uow.commit()
+        await self._anunciar([solicitud] if nueva else [], usuario_id)
         return solicitud
 
     async def de_un_concepto(self, concepto_id: UUID, *, usuario_id: UUID, nota: str | None) -> UUID:
         async with self._uow:
             concepto = await self._concepto(concepto_id)
-            solicitud = await self._pedir(
-                concepto_id=concepto_id, renglon_id=None, hoja_id=None, descripcion=concepto["descripcion"], unidad=concepto["unidad"],
-                usuario_id=usuario_id, nota=nota,
+            solicitud, nueva = await self._pedir(
+                {
+                    "concepto_id": concepto_id, "renglon_id": None, "hoja_id": None, "descripcion": concepto["descripcion"],
+                    "unidad": concepto["unidad"], "usuario_id": usuario_id, "nota": nota,
+                }
             )
             await self._uow.commit()
+        await self._anunciar([solicitud] if nueva else [], usuario_id)
         return solicitud
 
-    async def _pedir(self, **datos: Any) -> UUID:
+    async def lo_que_falta(self, hoja_id: UUID, *, usuario_id: UUID, nota: str | None) -> int:
+        """De una vez, los precios que la hoja no tiene y nadie ha pedido. Es un solo aviso."""
+        async with self._uow:
+            await self._abierta(hoja_id)
+            filas, _ = await self._renglones(hoja_id)
+            nuevas = [await self._hojas.crear_solicitud(self._de_la_fila(f, hoja_id, usuario_id, nota)) for f in _por_pedir(filas)]
+            await self._uow.commit()
+        await self._anunciar(nuevas, usuario_id)
+        return len(nuevas)
+
+    @staticmethod
+    def _de_la_fila(fila: dict[str, Any], hoja_id: UUID, usuario_id: UUID, nota: str | None) -> dict[str, Any]:
+        return {
+            "concepto_id": fila["concepto_id"], "renglon_id": fila["id"], "hoja_id": hoja_id, "descripcion": fila["descripcion"],
+            "unidad": fila["unidad"], "usuario_id": usuario_id, "nota": nota,
+        }
+
+    async def _pedir(self, datos: dict[str, Any]) -> tuple[UUID, bool]:
         """Si ya está pedido, es la misma solicitud: Costos no recibe dos veces lo mismo."""
         if datos["concepto_id"] is not None and ((await self._concepto(datos["concepto_id"]))["precio"] or 0) > 0:
             raise PrecioYaDisponible("Ese concepto ya tiene precio en el catálogo: actualiza los precios de la hoja.")
         previa = await self._hojas.solicitud_pendiente(concepto_id=datos["concepto_id"], renglon_id=datos["renglon_id"])
-        return previa or await self._hojas.crear_solicitud(datos)
+        return (previa, False) if previa else (await self._hojas.crear_solicitud(datos), True)
+
+    async def _anunciar(self, nuevas: list[UUID], usuario_id: UUID) -> None:
+        if nuevas:
+            await self._eventos.publicar(PreciosPedidos(tuple(nuevas), usuario_id))
 
     async def _pendiente(self, solicitud_id: UUID) -> dict[str, Any]:
         solicitud = await self._hojas.solicitud(solicitud_id, bloquear=True)

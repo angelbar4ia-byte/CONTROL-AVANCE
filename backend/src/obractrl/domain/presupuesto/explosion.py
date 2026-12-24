@@ -12,11 +12,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from obractrl.domain.catalogos.apu import Componente, ErrorDeAPU, explotar
+from obractrl.domain.catalogos.apu import (
+    Componente,
+    ErrorDeAPU,
+    LineaExplosion,
+    explotar,
+)
 from obractrl.domain.presupuesto.hoja import importe
 from obractrl.domain.shared.diccionario import CategoriaExplosion, TipoHijoExplosion
 
-__all__ = ["ExplosionDeHoja", "InsumoDeHoja", "RenglonAExplotar", "SinDesglose", "explotar_hoja"]
+__all__ = ["ExplosionDeHoja", "InsumoDeHoja", "RenglonAExplotar", "SinDesglose", "explotar_hoja", "insumos_de"]
 
 _CENTAVO = Decimal("0.01")
 
@@ -73,6 +78,23 @@ class _Acumulado:
     conceptos: set[str]
 
 
+def insumos_de(
+    r: RenglonAExplotar, composiciones: Mapping[str, Sequence[Componente]], costos: Mapping[str, Decimal]
+) -> list[LineaExplosion] | str:
+    """Los insumos que lleva una unidad del renglón o, si no se puede desglosar, por qué."""
+    if r.precio is None:
+        return "Sin precio"
+    if not r.matriz:
+        return "Precio sin matriz"
+    # La raíz es el renglón, no el concepto: dos renglones pueden llevar versiones distintas del mismo.
+    raiz = "\0"
+    try:
+        lineas = explotar(raiz, composiciones={**composiciones, raiz: r.matriz}, costos_insumo=costos).lineas
+    except ErrorDeAPU:
+        return "Su matriz se contiene a sí misma"
+    return [x for x in lineas if x.tipo_hijo is TipoHijoExplosion.INSUMO]
+
+
 def explotar_hoja(
     renglones: Sequence[RenglonAExplotar], composiciones: Mapping[str, Sequence[Componente]], costos: Mapping[str, Decimal]
 ) -> ExplosionDeHoja:
@@ -81,28 +103,15 @@ def explotar_hoja(
     sin_desglose: list[SinDesglose] = []
     directo = Decimal(0)
     aparte = Decimal(0)
-    for i, r in enumerate(renglones):
+    for r in renglones:
         valor = importe(r.cantidad, r.precio)
         directo += valor or Decimal(0)
-        motivo = None
-        if r.precio is None:
-            motivo = "Sin precio"
-        elif not r.matriz:
-            motivo = "Precio sin matriz"
-        else:
-            # La raíz es el renglón, no el concepto: dos renglones pueden llevar versiones distintas del mismo.
-            raiz = f"\0{i}"
-            try:
-                hojas = explotar(raiz, composiciones={**composiciones, raiz: r.matriz}, costos_insumo=costos).lineas
-            except ErrorDeAPU:
-                motivo = "Su matriz se contiene a sí misma"
-        if motivo is not None:
-            sin_desglose.append(SinDesglose(r.clave, r.descripcion, r.cantidad, valor, motivo))
+        lineas = insumos_de(r, composiciones, costos)
+        if isinstance(lineas, str):
+            sin_desglose.append(SinDesglose(r.clave, r.descripcion, r.cantidad, valor, lineas))
             aparte += valor or Decimal(0)
             continue
-        for x in hojas:
-            if x.tipo_hijo is not TipoHijoExplosion.INSUMO:
-                continue
+        for x in lineas:
             a = insumos.setdefault(x.referencia, _Acumulado(x.categoria, Decimal(0), Decimal(0), set(), set()))
             cantidad = x.cantidad * r.cantidad
             a.cantidad += cantidad

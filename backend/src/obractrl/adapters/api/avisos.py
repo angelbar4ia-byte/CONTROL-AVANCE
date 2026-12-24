@@ -34,6 +34,10 @@ from obractrl.application.eventos import (
     EstimacionValidada,
     IncidenciaDetiene,
     PartesCambiaronDeEstado,
+    PrecioDevuelto,
+    PrecioPorAutorizar,
+    PreciosPedidos,
+    PreciosResueltos,
     ReprogramacionAplicada,
     ReprogramacionObservada,
     SolicitudDeCambioEnviada,
@@ -117,6 +121,12 @@ def _solicitud_de_cambio(
     }
 
 
+def _precios(evento: PreciosPedidos | PrecioPorAutorizar | PrecioDevuelto | PreciosResueltos) -> tuple[str, dict[str, str]]:
+    # Pedido, por autorizar, devuelto o en vigor recargan lo mismo: el catálogo global, las solicitudes y las hojas. Sin conceptos ni
+    # nombres: el aviso llega también a quien no ve presupuestos.
+    return "precios_del_catalogo", {}
+
+
 TRADUCCIONES: dict[type, Callable[[Any], tuple[str, dict[str, str]]]] = {
     ActividadCerrada: _actividad_cerrada,
     IncidenciaDetiene: _incidencia_detiene,
@@ -127,6 +137,10 @@ TRADUCCIONES: dict[type, Callable[[Any], tuple[str, dict[str, str]]]] = {
     PartesCambiaronDeEstado: _partes_cambiaron,
     SolicitudDeCambioEnviada: _solicitud_de_cambio,
     SolicitudDeCambioResuelta: _solicitud_de_cambio,
+    PreciosPedidos: _precios,
+    PrecioPorAutorizar: _precios,
+    PrecioDevuelto: _precios,
+    PreciosResueltos: _precios,
 }
 """Los eventos del §11.1 que hoy existen (y el de D-533). Ver el encabezado sobre por
 qué esto es una tabla explícita."""

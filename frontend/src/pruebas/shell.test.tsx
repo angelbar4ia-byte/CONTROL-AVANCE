@@ -24,11 +24,12 @@ vi.mock('@/lib/tiempoReal', () => ({
 
 import { AppShell } from '@/shell/AppShell';
 import { TABS_MOVILES, navegacionDe, tabsDe } from '@/shell/navegacion';
-import type { Rol } from '@/shell/navegacion';
+import type { Pendientes, Rol } from '@/shell/navegacion';
 
 function montar(
   rol: Rol = 'control_obra',
   semana: { semana: number; anio: number } | null | undefined = { semana: 33, anio: 2026 },
+  pendientes?: Pendientes,
 ) {
   return render(
     <MemoryRouter initialEntries={['/torre']}>
@@ -40,6 +41,7 @@ function montar(
               usuario="Ana Ruiz"
               semana={semana}
               enLinea
+              pendientes={pendientes}
             />
           }
         >
@@ -89,6 +91,13 @@ describe('sidebar', () => {
     const activas = container.querySelectorAll('.sidebar__item.is-active');
     expect(activas.length).toBe(1);
     expect(activas[0]?.textContent).toContain('Torre de control');
+  });
+
+  it('cuenta lo que espera a la persona y dice qué es', () => {
+    montar('costos', undefined, { '/catalogo-global': { n: 3, que: '3 precios pedidos' } });
+    const entrada = screen.getByTitle('Catálogo global: 3 precios pedidos');
+    expect(entrada.querySelector('.sidebar__count--pendiente')?.textContent).toBe('3');
+    expect(document.querySelectorAll('.sidebar__count--pendiente').length).toBe(1);
   });
 
   it('cada rol ve su propio sidebar (§5.1)', () => {

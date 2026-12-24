@@ -73,6 +73,7 @@ const AFECTA: Readonly<Record<string, readonly string[]>> = {
     '/api/v1/insumos',
   ],
   cierre_de_obra_completado: ['/api/v1/torre', '/api/v1/cierres-obra', '/api/v1/obras'],
+  precios_del_catalogo: ['/api/v1/solicitudes-de-precio', '/api/v1/hojas-de-presupuesto', '/api/v1/catalogo-global'],
 };
 
 export interface Aviso {

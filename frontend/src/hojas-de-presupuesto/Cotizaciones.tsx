@@ -32,9 +32,10 @@ import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { Modal } from '@/lib/Modal';
 import { opcionesCluster } from '@/proyectos/AltaObra';
 import type { Rol as RolDeSesion } from '@/shell/navegacion';
-import { estadoDeCotizacion, impideCotizar, leerCotizacion, puedeArmar } from './reglas';
+import { Comparar } from './Comparar';
+import { estadoDeCotizacion, fmtPct, impideCotizar, leerCotizacion, puedeArmar } from './reglas';
 
-type Paso = { tipo: 'emitir' } | { tipo: 'aceptada' | 'rechazada' | 'obra'; cotizacion: CotizacionDeHojaRespuesta };
+type Paso = { tipo: 'emitir' } | { tipo: 'aceptada' | 'rechazada' | 'obra' | 'comparar'; cotizacion: CotizacionDeHojaRespuesta };
 
 export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; readonly rol: RolDeSesion }) {
   const queryClient = useQueryClient();
@@ -55,7 +56,7 @@ export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; read
   const lista = consulta.data ?? [];
   const arma = puedeArmar(rol);
   const aceptada = lista.some((c) => c.estado === 'aceptada');
-  const impedimento = impideCotizar(hoja, aceptada);
+  const impedimento = impideCotizar(hoja, aceptada, rol);
 
   return (
     <div className="col gap-12">
@@ -130,6 +131,9 @@ export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; read
                         <button type="button" className="btn btn--sm" disabled={bajar.isPending} aria-label={`Excel de ${c.folio}`} onClick={() => bajar.mutate({ id: c.id, formato: 'xlsx' })}>
                           Excel
                         </button>
+                        <button type="button" className="btn btn--sm" aria-label={`Comparar ${c.folio}`} onClick={() => setPaso({ tipo: 'comparar', cotizacion: c })}>
+                          Comparar
+                        </button>
                         {arma && c.estado === 'enviada' && (
                           <>
                             {!c.vencida && (
@@ -166,6 +170,7 @@ export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; read
       {(paso?.tipo === 'aceptada' || paso?.tipo === 'rechazada') && (
         <Responder cotizacion={paso.cotizacion} respuesta={paso.tipo} onHecho={() => terminar('Se registró la respuesta del cliente.')} onCerrar={() => setPaso(null)} />
       )}
+      {paso?.tipo === 'comparar' && <Comparar cotizacion={paso.cotizacion} onCerrar={() => setPaso(null)} />}
       {paso?.tipo === 'obra' && <CrearObra cotizacion={paso.cotizacion} onHecho={terminar} onCerrar={() => setPaso(null)} />}
     </div>
   );
@@ -195,6 +200,11 @@ function Emitir({ hoja, reemplaza, onHecho, onCerrar }: { readonly hoja: HojaRes
         {hoja.por_actualizar > 0 && (
           <p className="text-sm">
             <span className="badge badge--warn">{hoja.por_actualizar} con otro precio en el catálogo</span> Actualiza los precios antes, si quieres cotizar con los de hoy.
+          </p>
+        )}
+        {hoja.bajo_el_minimo && (
+          <p className="text-sm">
+            <span className="badge badge--danger">Bajo el mínimo</span> El sobrecosto es {fmtPct(hoja.venta.sobrecosto_pct)} y el mínimo, {fmtPct(hoja.venta.minimo_pct!)}.
           </p>
         )}
         {enCero > 0 && <p className="text-sm text-mute">{enCero === 1 ? 'Un concepto en cantidad 0 no sale' : `${enCero} conceptos en cantidad 0 no salen`} en la cotización.</p>}

@@ -12,6 +12,7 @@ router solo conoce el caso de uso (aplicación), no `adapters.repos`.
 from __future__ import annotations
 
 import inspect
+from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import datetime
 from decimal import Decimal
@@ -104,6 +105,7 @@ from obractrl.adapters.repos.frentes_sql import RepositorioFrentesSQL
 from obractrl.adapters.repos.generacion_ensamble_sql import (
     RepositorioGeneracionDePresupuestoSQL,
 )
+from obractrl.adapters.repos.hojas_de_presupuesto_sql import RepositorioHojasSQL
 from obractrl.adapters.repos.incidencias_sql import RepositorioIncidenciasSQL
 from obractrl.adapters.repos.ingenieria_de_solicitud_sql import (
     RepositorioIngenieriaDeSolicitudSQL,
@@ -516,6 +518,7 @@ from obractrl.application.casos_uso.notificar_estimacion import (
     NotificarEstimacionValidada,
 )
 from obractrl.application.casos_uso.notificar_partes import NotificarPartes
+from obractrl.application.casos_uso.notificar_precios import NotificarPrecios
 from obractrl.application.casos_uso.notificar_reprogramacion import (
     NotificarReprogramacion,
 )
@@ -598,6 +601,10 @@ from obractrl.application.eventos import (
     EstimacionValidada,
     IncidenciaDetiene,
     PartesCambiaronDeEstado,
+    PrecioDevuelto,
+    PrecioPorAutorizar,
+    PreciosPedidos,
+    PreciosResueltos,
     ReprogramacionAplicada,
     ReprogramacionObservada,
     SolicitudDeCambioEnviada,
@@ -612,6 +619,7 @@ from obractrl.infrastructure.notificaciones.resend import ClienteResend
 from obractrl.infrastructure.tiempo_real.canal import canal_de_avisos
 
 __all__ = [
+    "AVISA_PRECIOS",
     "AbrirCierreDeObraDep",
     "AbrirIncidenciaDep",
     "AceptarPropuestasDep",
@@ -2674,6 +2682,44 @@ def _bus_de_solicitud_de_cambio(sesion: SesionRLS, ctx: ContextoActual) -> BusEn
     bus.suscribir(SolicitudDeCambioEnviada, _enviada)
     bus.suscribir(SolicitudDeCambioResuelta, _resuelta)
     return suscribir_avisos(bus, ctx=ctx, canal=canal_de_avisos)
+
+
+def bus_de_precios(sesion: SesionRLS, ctx: ContextoActual) -> BusEnProceso:
+    """Precio pedido, por autorizar, devuelto y resuelto: a quién le toca y a quién le contesta (0228)."""
+    notificar = NotificarPrecios(
+        precios=RepositorioHojasSQL(sesion), usuarios=RepositorioUsuariosSQL(sesion), correo=ClienteResend(), push=ClienteExpoPush(),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+    async def _pedidos(evento: PreciosPedidos) -> None:
+        await notificar.pedidos(evento)
+
+    async def _por_autorizar(evento: PrecioPorAutorizar) -> None:
+        await notificar.por_autorizar(evento)
+
+    async def _devuelto(evento: PrecioDevuelto) -> None:
+        await notificar.devuelto(evento)
+
+    async def _resueltos(evento: PreciosResueltos) -> None:
+        await notificar.resueltos(evento)
+
+    # El aviso en vivo va primero: el cambio ya está escrito y no tiene por qué esperar al correo.
+    bus = suscribir_avisos(BusEnProceso(), ctx=ctx, canal=canal_de_avisos)
+    bus.suscribir(PreciosPedidos, _pedidos)
+    bus.suscribir(PrecioPorAutorizar, _por_autorizar)
+    bus.suscribir(PrecioDevuelto, _devuelto)
+    bus.suscribir(PreciosResueltos, _resueltos)
+    return bus
+
+
+async def _avisar_precios_resueltos(sesion: SesionRLS, ctx: ContextoActual) -> AsyncIterator[None]:
+    yield
+    await bus_de_precios(sesion, ctx).publicar(PreciosResueltos(ctx.usuario_id))
+
+
+AVISA_PRECIOS = Depends(_avisar_precios_resueltos)
+"""Para toda ruta que pueda poner un precio en vigor o contestar una solicitud: si termina bien, quien lo pidió se entera. Una ruta que
+lo olvide no pierde el aviso, solo lo retrasa: sale con la siguiente."""
 
 
 def obtener_solicitar_cambio_de_obra(
