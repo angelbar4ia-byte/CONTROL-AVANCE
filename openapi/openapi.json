@@ -26042,6 +26042,67 @@
         }
       }
     },
+    "/api/v1/obras/{obra_id}/donde-cuenta/{cosa_id}": {
+      "get": {
+        "tags": [
+          "acabados del muro por capas"
+        ],
+        "summary": "En qué partida cuenta una pieza, una puerta o un espacio, o por qué no",
+        "operationId": "donde_cuenta_api_v1_obras__obra_id__donde_cuenta__cosa_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          },
+          {
+            "name": "cosa_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cosa Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DondeCuentaLaCosa"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "La obra no existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/planos/{plano_id}/muro-plantillas/{plantilla_id}/actualizar": {
       "get": {
         "tags": [
@@ -64864,6 +64925,99 @@
           "area_m2"
         ],
         "title": "DomoRespuesta"
+      },
+      "DondeCuentaLaCosa": {
+        "properties": {
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/DondeCuentaUnConcepto"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "renglones"
+        ],
+        "title": "DondeCuentaLaCosa"
+      },
+      "DondeCuentaUnConcepto": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "cuenta": {
+            "type": "boolean",
+            "title": "Cuenta"
+          },
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida",
+            "description": "La rama del árbol y la partida donde cuenta."
+          },
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto",
+            "description": "Por qué no cuenta."
+          },
+          "planta_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planta Id"
+          },
+          "opciones": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionDePartidaDeCapa"
+            },
+            "type": "array",
+            "title": "Opciones",
+            "description": "Entre cuáles elegir, si está en duda."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "cuenta",
+          "partida",
+          "texto",
+          "planta_id",
+          "opciones"
+        ],
+        "title": "DondeCuentaUnConcepto"
       },
       "DrenDelMuro": {
         "properties": {

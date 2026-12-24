@@ -31,7 +31,11 @@ from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
     _juntar_por_espacio,
     _numero,
 )
-from obractrl.application.casos_uso.lugares_de_obra import regla_para_lo_calculado
+from obractrl.application.casos_uso.lugares_de_obra import (
+    avisos_de_variante,
+    regla_para_lo_calculado,
+    variante_del_presupuesto,
+)
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -57,6 +61,10 @@ from obractrl.domain.cuantificacion.instalacion_electrica import (
 from obractrl.domain.cuantificacion.partidas_de_obra import Partida
 
 __all__ = ["GestionarInstalacionesElectricas", "GestionarPropuestasDeInstalacionElectrica"]
+
+
+def _variantes(aparato: str | None) -> tuple[tuple[str, str], ...]:
+    return ele.APARATOS.get(aparato or "", {}).get("variantes", ())
 
 
 class GestionarPropuestasDeInstalacionElectrica(GestionarPropuestasDeLosa):
@@ -195,6 +203,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 raise ErrorDeInstalacionElectrica("Solo un recorrido se conecta a salidas: la salida no lleva salidas conectadas.")
             if any(x is not None for x in (tipo_de_ducto, diametro, calibre, conductores)) or subida_m:
                 raise ErrorDeInstalacionElectrica("El tipo de ducto, el diámetro, el calibre, los conductores y la subida son solo de los recorridos.")
+            if propio is None and variante is None:  # una salida nueva sin variante elegida toma la del presupuesto
+                variante = await variante_del_presupuesto(self._parametrico, obra_id, zona["id"], _variantes(aparato))
             p = ele.normalizar_salida(aparato or "", variante=variante, tipo=tipo, con_ranura=con_ranura, con_cableado=con_cableado, con_mecanismo=con_mecanismo)
             datos = {**p, **vacias, "subida_m": 0.0}
         else:
@@ -347,7 +357,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
             "totales": _totales(validas),
             "por_espacio": por_espacio,
             "precedencias": precedencias,
-            "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]] + [p["texto"] for p in precedencias],
+            "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]] + [p["texto"] for p in precedencias]
+            + await avisos_de_variante(
+                self._parametrico, obra_id, zona_id, [(f["variante"], _variantes(f["aparato"])) for f in filas if ele.es_salida(f["elemento_clave"]) and f.get("variante")]
+            ),
         }
 
     async def _por_espacio(self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:

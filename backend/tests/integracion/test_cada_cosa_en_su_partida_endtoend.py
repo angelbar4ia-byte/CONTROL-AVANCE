@@ -111,7 +111,7 @@ async def _salidas(control: httpx.AsyncClient, casa: CasaDePartidas, ruta: str, 
 @pytest.mark.parametrize(
     ("ruta", "salida"),
     [
-        ("instalaciones-electricas", {"elemento_clave": "SAL-ELE", "aparato": "contacto"}),
+        ("instalaciones-electricas", {"elemento_clave": "SAL-ELE", "aparato": "contacto", "variante": "IEC-01011"}),
         ("instalaciones-hidrosanitarias", {"elemento_clave": "SAL-HID", "aparato": "lavamanos"}),
         ("instalaciones-hidrosanitarias", {"elemento_clave": "SAL-SAN", "aparato": "lavamanos"}),
         ("instalaciones-de-gas", {"elemento_clave": "SAL-GAS", "aparato": "estufa"}),
@@ -194,3 +194,36 @@ async def test_el_acero_de_un_castillo_suelto_va_en_la_losa_donde_arranca(
     assert await casa.por_partida("EST-10010", "EST-02119") == {
         "LOSA CIMENTACIÓN|EST-10010": 1, "LOSA ENTREPISO - 3.00|EST-10010": 1, "ESTRUCTURA PB|EST-02119": 1, "ESTRUCTURA PA|EST-02119": 1,
     }
+
+
+async def test_una_salida_sin_variante_toma_la_del_presupuesto_y_la_que_no_tiene_partida_se_avisa(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    """El contacto trae ducto de 4 m (IEC-01011) y de 5 m (IEC-01010). La de 4 m solo está en cimentación, que sirve a la planta baja."""
+    casa = await _casa(control, escenario, presupuesto)
+    await casa.arbol((("CIMENTACION", ("INSTALACIONES CIM",), "IEC-01011", "sal"),))  # las de 5 m ya están en la casa, por losa
+    contacto = {"elemento_clave": "SAL-ELE", "aparato": "contacto"}
+    await _salidas(control, casa, "instalaciones-electricas", contacto, ((1, "pb", "POINT(2 -2)"), (3, "pa", "POINT(2 -3)")))
+    assert await casa.por_partida("IEC-01011", "IEC-01010") == {"INSTALACIONES CIM|IEC-01011": 1, "ELÉCTRICA LOSA ENTREPISO 3.00|IEC-01010": 1}
+    # La que la persona elige se respeta, y se le dice que otra sí tiene partida.
+    await _salidas(control, casa, "instalaciones-electricas", {**contacto, "variante": "IEC-01011"}, ((3, "pa", "POINT(3 -3)"),))
+    calculo = await ok(await control.get(f"{API}/zonas-de-losa/{casa.nivel[3]}/instalaciones-electricas/calculo"))
+    assert [a for a in calculo["advertencias"] if "cambia la variante" in a] == [
+        "IEC-01011, ducto de 4 m, no tiene partida aquí; en ELÉCTRICA LOSA ENTREPISO 3.00 está IEC-01010, ducto de 5 m: cambia la variante."
+    ]
+    assert await casa.por_partida("IEC-01011", "IEC-01010") == {"INSTALACIONES CIM|IEC-01011": 1, "ELÉCTRICA LOSA ENTREPISO 3.00|IEC-01010": 1}
+
+
+async def test_el_panel_dice_en_que_partida_cuenta_una_pieza_o_entre_cuales_hay_que_elegir(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    await casa.arbol((("PLANTA BAJA", ("INSTALACIONES PB", "LOSA INCLINADA"), "IEC-01260", "pza"), ("PLANTA BAJA", ("INSTALACIONES PB", "LOSA DE ARRIBA"), "IEC-01260", "pza")))
+    (duda,) = await casa.pieza("IEC-01260", "IEC-01260", (1, -1))
+    r = await ok(await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{duda}"))
+    (renglon,) = r["renglones"]
+    assert renglon["cuenta"] is False and renglon["planta_id"] and len(renglon["opciones"]) == 2
+    nodo = renglon["opciones"][0]["nodo_id"]
+    await ok(await control.put(f"{API}/obras/{escenario.obra_id}/partidas-de-capa", json={"concepto_id": renglon["concepto_id"], "planta_id": renglon["planta_id"], "fachada": False, "nodo_id": nodo}))
+    (renglon,) = (await ok(await control.get(f"{API}/obras/{escenario.obra_id}/donde-cuenta/{duda}")))["renglones"]
+    assert renglon["cuenta"] is True and renglon["partida"].endswith("IEC-01260") and renglon["opciones"] == []

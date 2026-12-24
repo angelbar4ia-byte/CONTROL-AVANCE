@@ -18,6 +18,7 @@ from obractrl.application.casos_uso.cuantificar import (
     TrazoNoEncontrado,
 )
 from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEncontrada
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.casos_uso.medir_capas import MedidorDeCapas, MuroMedido, Renglon
 from obractrl.application.puertos.capas_de_muro import RepositorioCapasDeMuro
 from obractrl.domain.cuantificacion.acabados_de_espacio import es_m2
@@ -341,6 +342,37 @@ class PartidasDeCapa:
             )
         salida.sort(key=lambda x: (x["clave"], x["fachada"], str(x["planta_id"])))
         return salida
+
+    async def donde_cuenta(self, obra_id: UUID, cosa_id: UUID) -> dict[str, Any]:
+        """En qué partida cuenta cada concepto de una cosa del plano (una pieza, una puerta, un espacio), o por qué no. Sale de la misma cuenta con que se escriben
+        las cantidades; no dice cuánto, porque lo de varias cosas iguales se suma junto."""
+        await self._exigir_obra(obra_id)
+        aportes = [a for a in await self._tomas.aportes_de_la_obra(obra_id) if cosa_id in a.cosas and a.cantidad > 0]
+        obra = (await LugaresDeLaObra.de(self._parametrico, obra_id)).obra
+        partidas = {p.id: p for p in obra.partidas}
+        sueltas = {a.id: a for a in obra.sin_nodo}
+        fichas = await self._repo.conceptos_por_id([str(a.concepto_id) for a in aportes]) if aportes else {}
+        renglones: dict[tuple[Any, ...], dict[str, Any]] = {}
+        for a in aportes:
+            sin = a.sin_partida
+            partida = partidas.get(a.partida_id) if a.partida_id is not None else None
+            suelta = sueltas.get(a.actividad_id) if a.actividad_id is not None else None
+            if sin is None and partida is None and suelta is None:
+                continue  # no tiene destino propio (una matriz interna, o la actividad general de su concepto)
+            ficha = fichas.get(str(a.concepto_id)) or {}
+            donde = None
+            if sin is None:
+                donde = " › ".join(reversed(partida.ruta_nombres)) if partida is not None else (suelta.nombre if suelta is not None else None)
+            renglones[(str(a.concepto_id), donde, sin)] = {
+                "concepto_id": a.concepto_id, "clave": str(ficha.get("clave") or a.concepto_clave or ""), "descripcion": str(ficha.get("descripcion") or ""),
+                "cuenta": sin is None, "partida": donde, "texto": sin.texto if sin is not None else None,
+                "planta_id": sin.planta_id if sin is not None else None,
+                "opciones": [
+                    {"nodo_id": o.id, "nombre": nombre, "ruta": ruta}
+                    for o, ruta, nombre in opciones_distinguibles(list(sin.opciones) if sin is not None and sin.motivo is MotivoSinPartida.ELIGE else [])
+                ],
+            }
+        return {"renglones": sorted(renglones.values(), key=lambda r: (r["clave"], str(r["partida"])))}
 
     async def elegir(
         self, obra_id: UUID, *, concepto_id: UUID, planta_id: UUID | None, fachada: bool, nodo_id: UUID | None, autor_id: UUID

@@ -195,6 +195,46 @@ async def regla_para_lo_calculado(
     return (await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)).regla_de_zona(zona_id, rama=rama)
 
 
+async def _destinos_de_las_variantes(parametrico: Any, obra_id: UUID, zona_id: Any, claves: Sequence[str]) -> list[tuple[str, Destino]]:
+    """En qué partida contaría cada variante de una salida de la zona, en el orden del catálogo. Las que no están en el catálogo de conceptos no salen."""
+    lugares = await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)
+    salida = []
+    for clave in claves:
+        concepto = await parametrico.concepto_por_clave(clave)
+        if concepto is not None:
+            salida.append((clave, lugares.resolver(UUID(str(concepto["id"])), clave, lugares.de_zona(zona_id))[0]))
+    return salida
+
+
+async def variante_del_presupuesto(parametrico: Any | None, obra_id: UUID, zona_id: Any, variantes: Sequence[tuple[str, str]]) -> str | None:
+    """La primera variante del catálogo que tiene partida donde va la salida; `None` si ninguna (se queda la de siempre) o si no hay de dónde escoger."""
+    if parametrico is None or len(variantes) < 2:
+        return None
+    destinos = await _destinos_de_las_variantes(parametrico, obra_id, zona_id, [c for c, _ in variantes])
+    return next((clave for clave, destino in destinos if destino.cuenta), None)
+
+
+async def avisos_de_variante(
+    parametrico: Any | None, obra_id: UUID, zona_id: Any, salidas: Sequence[tuple[str, Sequence[tuple[str, str]]]]
+) -> list[str]:
+    """De cada salida ``(variante guardada, variantes de su aparato)``: si la suya no tiene partida donde va y otra sí, se dice cuál."""
+    avisos: dict[str, None] = {}
+    for guardada, variantes in salidas:
+        if parametrico is None or len(variantes) < 2:
+            continue
+        destinos = dict(await _destinos_de_las_variantes(parametrico, obra_id, zona_id, [c for c, _ in variantes]))
+        suyo = destinos.get(guardada)
+        otra = next((c for c, d in destinos.items() if c != guardada and d.cuenta), None)
+        if otra is None or (suyo is not None and suyo.cuenta):
+            continue
+        etiquetas = dict(variantes)
+        destino = destinos[otra]
+        ruta = destino.partida.ruta_nombres if destino.partida is not None else ()
+        donde = f"en {ruta[1]}" if len(ruta) > 1 else "en el presupuesto"
+        avisos[f"{guardada}, {etiquetas.get(guardada, '')}, no tiene partida aquí; {donde} está {otra}, {etiquetas[otra]}: cambia la variante."] = None
+    return list(avisos)
+
+
 def con_su_partida(lugares: LugaresDeLaObra, lugar: Lugar, piezas: Sequence[Aporte], cosa: str, cosa_id: UUID) -> list[Aporte]:
     """Los aportes de una pieza (su concepto por pieza y sus m² de subcontrato), cada uno en la partida que le toca. Los m² sin partida propia se van después
     con los de la pieza (`acompana_a`)."""
