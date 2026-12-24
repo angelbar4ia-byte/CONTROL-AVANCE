@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
@@ -135,6 +135,9 @@ COLUMNAS_DEL_CONCEPTO_DEL_VANO_SQL = """
   cs.id as subcontrato_id, cs.clave as subcontrato_clave, cs.descripcion as subcontrato_descripcion, us.clave as subcontrato_unidad,
   (cs.id is null and vv.propuesta_subcontrato_clave is not null) as subcontrato_propuesto
 """
+
+ESCALA_DE_CANTIDAD_MEDIDA = Decimal("0.000001")
+"""La escala de `actividad_matriz.cantidad_medida`, `numeric(18,6)` (0085): la base redondea a ella lo que recibe."""
 
 _VANOS_DISPONIBLES = False
 """Se vuelve `True` cuando la tabla `vano` (0103) ya existe y no se vuelve a preguntar."""
@@ -2110,20 +2113,73 @@ class RepositorioMatricesSQL:
         """
         if not await _hay_columna(self._sesion, "actividad_matriz", "origen"):
             return []
-        a_recalcular: list[UUID] = []
-        for plan in (await self.planear_aportes(obra_id, aportes, partidas_de_espacio)).actividades:
-            for e in plan.escrituras:
-                await self.fijar_cantidad(actividad_id=e.actividad_id, concepto_id=e.concepto_id, cantidad=e.cantidad, origen="elemento")
+        planes = (await self.planear_aportes(obra_id, aportes, partidas_de_espacio)).actividades
+        if not planes:
+            return []
+        escrito, con_matriz_que_cuenta = await self._lo_escrito(obra_id)
+
+        # Lo que el plan deja en cada (actividad, matriz): `None` es sin fila. Lo de origen `elemento` que el plan no conserva también se queda sin fila.
+        queda: dict[tuple[UUID, UUID], Decimal | None] = {
+            (e.actividad_id, e.concepto_id): e.cantidad for plan in planes for e in plan.escrituras
+        }
+        en_el_plan = {plan.actividad_id for plan in planes}
+        for llave, (_, origen) in escrito.items():
+            if llave[0] in en_el_plan and origen == "elemento":
+                queda.setdefault(llave, None)
+
+        borrar = [llave for llave, cantidad in queda.items() if cantidad is None and llave in escrito]
+        poner = [
+            (llave, cantidad)
+            for llave, cantidad in queda.items()
+            if cantidad is not None and escrito.get(llave) != (cantidad.quantize(ESCALA_DE_CANTIDAD_MEDIDA, rounding=ROUND_HALF_UP), "elemento")
+        ]
+        if borrar:
             await self._sesion.execute(
                 text(
-                    "delete from actividad_matriz where actividad_id = :a and origen = 'elemento' "
-                    "and not (concepto_id::text = any(cast(:k as text[])))"
+                    "delete from actividad_matriz m using unnest(cast(:actividades as uuid[]), cast(:conceptos as uuid[])) as n(actividad_id, concepto_id) "
+                    "where m.actividad_id = n.actividad_id and m.concepto_id = n.concepto_id"
                 ),
-                {"a": str(plan.actividad_id), "k": plan.conservadas},
+                {"actividades": [str(a) for a, _ in borrar], "conceptos": [str(c) for _, c in borrar]},
             )
-            if await self.la_que_cuenta(plan.actividad_id) is not None:
-                a_recalcular.append(plan.actividad_id)
-        return a_recalcular
+        if poner:
+            await self._sesion.execute(
+                text(
+                    """
+                    insert into actividad_matriz (org_id, obra_id, actividad_id, concepto_id, cantidad_medida, origen)
+                    select a.org_id, a.obra_id, a.id, n.concepto_id, n.cantidad, 'elemento'
+                      from unnest(cast(:actividades as uuid[]), cast(:conceptos as uuid[]), cast(:cantidades as numeric[])) as n(actividad_id, concepto_id, cantidad)
+                      join actividad a on a.id = n.actividad_id
+                    on conflict (actividad_id, concepto_id) do update
+                       set cantidad_medida = excluded.cantidad_medida, actualizada_en = now(), origen = excluded.origen
+                    """
+                ),
+                {
+                    "actividades": [str(a) for (a, _), _ in poner],
+                    "conceptos": [str(c) for (_, c), _ in poner],
+                    "cantidades": [cantidad for _, cantidad in poner],
+                },
+            )
+        return [plan.actividad_id for plan in planes if plan.actividad_id in con_matriz_que_cuenta]
+
+    async def _lo_escrito(self, obra_id: UUID) -> tuple[dict[tuple[UUID, UUID], tuple[Decimal, str]], set[UUID]]:
+        """Lo que la obra ya tiene, en una consulta: `{(actividad, matriz): (cantidad, origen)}` y las actividades con matriz que cuenta (D-636)."""
+        cuenta = "a.matriz_cuenta_id" if await _hay_columna(self._sesion, "actividad", "matriz_cuenta_id") else "cast(null as uuid)"
+        filas = (
+            await self._sesion.execute(
+                text(
+                    f"select a.id as actividad_id, {cuenta} as cuenta_id, m.concepto_id, m.cantidad_medida, m.origen "
+                    "from actividad a left join actividad_matriz m on m.actividad_id = a.id "
+                    f"where a.obra_id = :o and a.concepto_id is not null and (m.id is not null or {cuenta} is not null)"
+                ),
+                {"o": str(obra_id)},
+            )
+        ).mappings().all()
+        escrito = {
+            (UUID(str(f["actividad_id"])), UUID(str(f["concepto_id"]))): (f["cantidad_medida"], f["origen"])
+            for f in filas
+            if f["concepto_id"] is not None
+        }
+        return escrito, {UUID(str(f["actividad_id"])) for f in filas if f["cuenta_id"] is not None}
 
     async def planear_aportes(self, obra_id: UUID, aportes: Sequence[Aporte], partidas_de_espacio: set[UUID]) -> PlanDeEscritura:
         """El plan de escritura de los aportes en la obra: solo lee."""
