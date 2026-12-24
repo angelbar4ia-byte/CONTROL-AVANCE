@@ -306,10 +306,17 @@ class GestionarElementosParametricos:
             decision = decidir_version(
                 existentes, antes=antes, despues=despues, pu_inicial=await self._versiones_de_concepto.pu_del_cpu_vigente(concepto_id)
             )
+            if decision.completar is not None:
+                await self._versiones_de_concepto.anotar_parametros(
+                    decision.completar["id"], elemento_id=elemento_id, huella=decision.completar["huella"],
+                    parametros=decision.completar["parametros"], motivo=decision.completar["motivo"],
+                )
+            # El elemento tiene un solo juego de parámetros a la vez: el cambio anterior que siguiera sin precio ya no se construye.
+            await self._versiones_de_concepto.retirar_sin_precio(concepto_id, elemento_id=elemento_id)
             for v in decision.nuevas:
                 await self._versiones_de_concepto.crear(
                     {
-                        "concepto_id": concepto_id, "version": v["version"], "huella": v["huella"], "pu": v["pu"],
+                        "estado": v["estado"], "concepto_id": concepto_id, "version": v["version"], "huella": v["huella"], "pu": v["pu"],
                         "elemento_id": elemento_id, "parametros": v["parametros"], "motivo": v["motivo"],
                     }
                 )
@@ -321,6 +328,7 @@ class GestionarElementosParametricos:
         return [
             {k: v for k, v in f.items() if k not in {"pu", "huella", "concepto_id", "id"}}
             for f in await self._versiones_de_concepto.listar(concepto_id)
+            if f["huella"] is not None  # las que solo cambiaron el precio no son de un parámetro: están en el catálogo global
         ]
 
     async def cambiar(

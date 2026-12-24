@@ -11,7 +11,7 @@
 -- Usuarios (la contraseña es E2E_PASSWORD; la auth falsa no distingue):
 --   res@e2e.mx residente · sup@e2e.mx supervisor · ctrl@e2e.mx control_obra
 --   si@e2e.mx super_intendente
---   cos@e2e.mx costos
+--   cos@e2e.mx costos · pro@e2e.mx proyectos
 -- ============================================================
 \set ON_ERROR_STOP on
 
@@ -34,7 +34,8 @@ insert into usuario (org_id, nombre, email, rol) values
   (:org_id, 'Sara Supervisora', 'sup@e2e.mx',  'supervisor'),
   (:org_id, 'Carlos Control',   'ctrl@e2e.mx', 'control_obra'),
   (:org_id, 'Silvia Superintendente', 'si@e2e.mx', 'super_intendente'),
-  (:org_id, 'Carmen Costos', 'cos@e2e.mx', 'costos');
+  (:org_id, 'Carmen Costos', 'cos@e2e.mx', 'costos'),
+  (:org_id, 'Pablo Proyectos', 'pro@e2e.mx', 'proyectos');
 
 select id as res_id  from usuario where org_id = :org_id and email = 'res@e2e.mx'  \gset
 select id as sup_id  from usuario where org_id = :org_id and email = 'sup@e2e.mx'  \gset
@@ -207,6 +208,21 @@ select :org_id, k.id, 'insumo', i.id,
 from concepto k, insumo i
 where k.org_id = :org_id and k.clave = 'E2E-ICP'
   and i.org_id = :org_id and i.clave in ('ICP-CEM', 'ICP-ARE', 'ICP-OFI');
+
+-- Catálogo global (0223): un concepto con precio y matriz que ningún otro spec toca. 12 × 20 + 0.5 × 300 = 390, de eso 150 a destajo.
+insert into insumo (org_id, tipo, clave, descripcion, unidad_id, costo_base) values
+  (:org_id, 'material',  'CGI-BLO', 'Block del catálogo global', :'unidad_m2', 20),
+  (:org_id, 'mano_obra', 'CGI-OFI', 'Oficial del catálogo global', :'unidad_m2', 300);
+insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id) values
+  (:org_id, 'concepto', 'E2E-CGL', 'Muro del catálogo global', :'unidad_m2', :'fam_obra');
+insert into cpu (org_id, concepto_id, version, precio_unitario, precio_destajo, vigente)
+select :org_id, id, 1, 390, 150, true from concepto where org_id = :org_id and clave = 'E2E-CGL';
+insert into explosion (org_id, concepto_id, tipo_hijo, insumo_id, categoria, cantidad, orden)
+select :org_id, k.id, 'insumo', i.id,
+       (case i.clave when 'CGI-OFI' then 'destajo' else 'material' end)::categoria_explosion,
+       case i.clave when 'CGI-OFI' then 0.5 else 12 end, case i.clave when 'CGI-OFI' then 1 else 0 end
+from concepto k, insumo i
+where k.org_id = :org_id and k.clave = 'E2E-CGL' and i.org_id = :org_id and i.clave in ('CGI-BLO', 'CGI-OFI');
 
 -- «Presupuesto de obras» (0221): una obra terminada con 20 % más volumen que su presupuesto, que arrancó con la versión 1 cuando el prototipo
 -- ya va en la 2, y con el mismo concepto en dos niveles. Prototipo propio y sin residente: ningún otro spec la toca. Sin `plantas`: con ellas

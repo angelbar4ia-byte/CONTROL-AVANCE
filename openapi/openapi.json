@@ -3533,6 +3533,316 @@
         }
       }
     },
+    "/api/v1/catalogo-global": {
+      "get": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Cada concepto con su versión principal",
+        "operationId": "listar_catalogo_global_api_v1_catalogo_global_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConceptoGlobalRespuesta"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Catalogo Global Api V1 Catalogo Global Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/catalogo-global/{concepto_id}": {
+      "get": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Las versiones de un concepto, con su matriz y su precio",
+        "operationId": "ver_concepto_del_catalogo_global_api_v1_catalogo_global__concepto_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "concepto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concepto Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptoConVersionesRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalogo-global/{concepto_id}/versiones": {
+      "post": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Preparar el precio de una versión",
+        "description": "Si esos parámetros ya tienen una versión en preparación, la actualiza; si no, crea la siguiente.",
+        "operationId": "preparar_precio_api_v1_catalogo_global__concepto_id__versiones_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "concepto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concepto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepararPrecioPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionPreparadaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El estado de la versión no admite ese paso, o su matriz cambió."
+          },
+          "422": {
+            "description": "Falta un precio, un insumo no está en el catálogo o la matriz es inválida."
+          }
+        }
+      }
+    },
+    "/api/v1/catalogo-global/versiones/{version_id}/autorizar": {
+      "post": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Autorizar el precio: la versión queda activa y es la principal",
+        "operationId": "autorizar_version_api_v1_catalogo_global_versiones__version_id__autorizar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El estado de la versión no admite ese paso, o su matriz cambió."
+          },
+          "422": {
+            "description": "Falta un precio, un insumo no está en el catálogo o la matriz es inválida."
+          }
+        }
+      }
+    },
+    "/api/v1/catalogo-global/versiones/{version_id}/devolver": {
+      "post": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Devolver el precio a Costos con una nota",
+        "operationId": "devolver_version_api_v1_catalogo_global_versiones__version_id__devolver_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevolverPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El estado de la versión no admite ese paso, o su matriz cambió."
+          },
+          "422": {
+            "description": "Falta un precio, un insumo no está en el catálogo o la matriz es inválida."
+          }
+        }
+      }
+    },
+    "/api/v1/catalogo-global/versiones/{version_id}/principal": {
+      "post": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Usar una versión activa como la principal",
+        "description": "La toman los presupuestos y las obras que se generen después. Las obras ya generadas conservan su precio.",
+        "operationId": "usar_version_como_principal_api_v1_catalogo_global_versiones__version_id__principal_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El estado de la versión no admite ese paso, o su matriz cambió."
+          },
+          "422": {
+            "description": "Falta un precio, un insumo no está en el catálogo o la matriz es inválida."
+          }
+        }
+      }
+    },
+    "/api/v1/catalogo-global/versiones/{version_id}/retirar": {
+      "post": {
+        "tags": [
+          "catalogo-global"
+        ],
+        "summary": "Retirar una versión que ya no se usa",
+        "operationId": "retirar_version_api_v1_catalogo_global_versiones__version_id__retirar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El estado de la versión no admite ese paso, o su matriz cambió."
+          },
+          "422": {
+            "description": "Falta un precio, un insumo no está en el catálogo o la matriz es inválida."
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/artefactos/rastro": {
       "get": {
         "tags": [
@@ -45734,6 +46044,73 @@
         ],
         "title": "CambioDeRedRespuesta"
       },
+      "CambioDeRenglonRespuesta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "accion": {
+            "type": "string",
+            "title": "Accion",
+            "description": "agregado | quitado | cambiado"
+          },
+          "cantidad_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Antes"
+          },
+          "cantidad_despues": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad Despues"
+          },
+          "costo_antes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Antes"
+          },
+          "costo_despues": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Despues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "accion"
+        ],
+        "title": "CambioDeRenglonRespuesta"
+      },
       "CambioDeUnidadPeticion": {
         "properties": {
           "unidad_id": {
@@ -49442,6 +49819,75 @@
         ],
         "title": "ConceptoComparado"
       },
+      "ConceptoConVersionesRespuesta": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "calculado_hoy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calculado Hoy",
+            "description": "Lo que daría la matriz de la principal con los costos de catálogo de hoy. Nulo: no tiene matriz."
+          },
+          "composicion_sin_precio": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonRespuesta"
+            },
+            "type": "array",
+            "title": "Composicion Sin Precio",
+            "description": "La matriz que ya tiene un concepto sin precio; de ella parte el primero."
+          },
+          "versiones": {
+            "items": {
+              "$ref": "#/components/schemas/VersionDelCatalogoRespuesta"
+            },
+            "type": "array",
+            "title": "Versiones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "tipo",
+          "versiones"
+        ],
+        "title": "ConceptoConVersionesRespuesta"
+      },
       "ConceptoConciliado": {
         "properties": {
           "concepto_clave": {
@@ -52179,6 +52625,152 @@
           "nivel_desde"
         ],
         "title": "ConceptoElegido"
+      },
+      "ConceptoGlobalRespuesta": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "familia": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Familia"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "La versión principal; nula si el concepto no tiene precio autorizado."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Costo directo de la versión principal. Nulo: sin precio."
+          },
+          "precio_destajo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Destajo"
+          },
+          "precio_desde": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Desde",
+            "description": "Desde cuándo rige ese precio."
+          },
+          "elemento_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Clave"
+          },
+          "activas": {
+            "type": "integer",
+            "title": "Activas",
+            "description": "Versiones activas a la vez, una por juego de parámetros."
+          },
+          "borradores": {
+            "type": "integer",
+            "title": "Borradores"
+          },
+          "por_autorizar": {
+            "type": "integer",
+            "title": "Por Autorizar"
+          },
+          "por_actualizar": {
+            "type": "integer",
+            "title": "Por Actualizar",
+            "description": "Versiones cuyo precio es heredado: cambió un parámetro y nadie lo ha revisado."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id",
+          "clave",
+          "descripcion",
+          "tipo",
+          "activas",
+          "borradores",
+          "por_autorizar",
+          "por_actualizar"
+        ],
+        "title": "ConceptoGlobalRespuesta"
       },
       "ConceptoNuevoDeLaFicha": {
         "properties": {
@@ -60060,6 +60652,21 @@
         ],
         "title": "DesviacionRespuesta"
       },
+      "DevolverPeticion": {
+        "properties": {
+          "nota": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nota"
+        ],
+        "title": "DevolverPeticion"
+      },
       "DiccionarioRespuesta": {
         "properties": {
           "esquema_version": {
@@ -66298,6 +66905,17 @@
         ],
         "title": "EstadoDeParte",
         "description": "Es el enum de Postgres `estado_parte`."
+      },
+      "EstadoDeVersion": {
+        "type": "string",
+        "enum": [
+          "precio_por_actualizar",
+          "borrador",
+          "por_autorizar",
+          "activa",
+          "retirada"
+        ],
+        "title": "EstadoDeVersion"
       },
       "EstadoRenglonGenerado": {
         "type": "string",
@@ -85707,7 +86325,7 @@
           "rol": {
             "type": "string",
             "title": "Rol",
-            "description": "residente | supervisor | control_obra | super_intendente"
+            "description": "residente | supervisor | control_obra | super_intendente | costos | proyectos"
           },
           "org_id": {
             "type": "string",
@@ -88104,6 +88722,89 @@
         ],
         "title": "PrecioUnitarioRespuesta",
         "description": "CPU con su desglose de destajo (§7.3, §11.1)."
+      },
+      "PrepararPrecioPeticion": {
+        "properties": {
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id",
+            "description": "De qué versión es el precio; sin ella, de la principal."
+          },
+          "renglones": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RenglonPeticion"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renglones",
+            "description": "La matriz completa; nulo deja la que tiene."
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Precio capturado a mano, junto con `precio_destajo`."
+          },
+          "precio_destajo": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Destajo"
+          },
+          "motivo": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Motivo"
+          },
+          "enviar": {
+            "type": "boolean",
+            "title": "Enviar",
+            "description": "Falso deja un borrador. Verdadero lo manda a autorizar; si lo prepara Control de obra, entra en vigor."
+          }
+        },
+        "type": "object",
+        "required": [
+          "motivo",
+          "enviar"
+        ],
+        "title": "PrepararPrecioPeticion"
       },
       "PresignedPeticion": {
         "properties": {
@@ -93146,6 +93847,58 @@
         ],
         "title": "RenglonGeneradoRespuesta"
       },
+      "RenglonPeticion": {
+        "properties": {
+          "tipo_hijo": {
+            "$ref": "#/components/schemas/TipoHijoExplosion"
+          },
+          "clave": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Clave"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/CategoriaExplosion"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "costo_unitario": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Unitario",
+            "description": "Solo para insumos; nulo toma el costo de catálogo. El de una matriz siempre se calcula."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo_hijo",
+          "clave",
+          "categoria",
+          "cantidad"
+        ],
+        "title": "RenglonPeticion"
+      },
       "RenglonPorEstimarRespuesta": {
         "properties": {
           "cierre_id": {
@@ -93229,6 +93982,94 @@
           "rezagado"
         ],
         "title": "RenglonPorEstimarRespuesta"
+      },
+      "RenglonRespuesta": {
+        "properties": {
+          "tipo_hijo": {
+            "$ref": "#/components/schemas/TipoHijoExplosion"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "categoria": {
+            "type": "string",
+            "title": "Categoria"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "costo_unitario": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Unitario",
+            "description": "El costo con que se armó esta versión. Nulo: sin precio."
+          },
+          "costo_de_catalogo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo De Catalogo",
+            "description": "El costo del insumo en el catálogo, hoy."
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo_hijo",
+          "clave",
+          "categoria",
+          "cantidad"
+        ],
+        "title": "RenglonRespuesta"
       },
       "RenombrarPeticion": {
         "properties": {
@@ -95478,7 +96319,8 @@
           "supervisor",
           "control_obra",
           "super_intendente",
-          "costos"
+          "costos",
+          "proyectos"
         ],
         "title": "Rol"
       },
@@ -101230,7 +102072,7 @@
           "rol": {
             "type": "string",
             "title": "Rol",
-            "description": "residente | supervisor | control_obra | super_intendente"
+            "description": "residente | supervisor | control_obra | super_intendente | costos | proyectos"
           },
           "cedula": {
             "anyOf": [
@@ -103842,6 +104684,200 @@
         ],
         "title": "VersionDelArtefacto"
       },
+      "VersionDelCatalogoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeVersion"
+          },
+          "es_principal": {
+            "type": "boolean",
+            "title": "Es Principal",
+            "description": "La que toman los presupuestos y las obras nuevas."
+          },
+          "vigente_desde": {
+            "type": "string",
+            "format": "date",
+            "title": "Vigente Desde"
+          },
+          "precio_unitario": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Precio Unitario"
+          },
+          "precio_destajo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Destajo"
+          },
+          "elemento_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Id"
+          },
+          "elemento_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento Clave"
+          },
+          "parametros": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parametros"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Qué parámetro cambió."
+          },
+          "motivo_precio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Precio",
+            "description": "Por qué cambió el precio."
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota",
+            "description": "Por qué se devolvió."
+          },
+          "propuesta_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuesta Por"
+          },
+          "propuesta_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Propuesta En"
+          },
+          "autorizada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autorizada Por"
+          },
+          "autorizada_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autorizada En"
+          },
+          "renglones": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RenglonRespuesta"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renglones",
+            "description": "Su matriz. Nulo: esa versión no guardó la suya."
+          },
+          "cambios": {
+            "items": {
+              "$ref": "#/components/schemas/CambioDeRenglonRespuesta"
+            },
+            "type": "array",
+            "title": "Cambios",
+            "description": "Qué cambia su matriz contra la de la principal."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "estado",
+          "es_principal",
+          "vigente_desde",
+          "precio_unitario",
+          "cambios"
+        ],
+        "title": "VersionDelCatalogoRespuesta"
+      },
       "VersionDelPresupuestoRespuesta": {
         "properties": {
           "id": {
@@ -103935,6 +104971,20 @@
           "tipo"
         ],
         "title": "VersionNuevaPeticion"
+      },
+      "VersionPreparadaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "VersionPreparadaRespuesta"
       },
       "VersionPropuestaDelConcepto": {
         "properties": {

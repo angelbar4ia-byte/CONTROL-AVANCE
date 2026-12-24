@@ -36,6 +36,7 @@ const ROLES: readonly Rol[] = [
   'control_obra',
   'super_intendente',
   'costos',
+  'proyectos',
 ];
 
 function esRol(valor: unknown): valor is Rol {

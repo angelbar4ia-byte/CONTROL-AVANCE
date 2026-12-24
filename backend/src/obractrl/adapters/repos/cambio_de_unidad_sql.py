@@ -217,13 +217,7 @@ class RepositorioCambioDeUnidadSQL:
                 ),
                 {"n": str(nuevo), "cpu": str(nuevo_cpu), "viejo": str(cpu["id"]), "d": divisor},
             )
-            await sesion.execute(
-                text(
-                    "insert into version_concepto (org_id, concepto_id, version, pu) "
-                    "values (app.current_org_id(), :n, 1, round(cast(:pu as numeric) / cast(:d as numeric), 4))"
-                ),
-                {"n": str(nuevo), "pu": cpu["precio_unitario"], "d": divisor},
-            )
+            # Su versión en el catálogo global la crea la base al entrar en vigor el precio (0223).
         return nuevo
 
     # --- los enlaces de los trazos ----------------------------------------------------------------------------

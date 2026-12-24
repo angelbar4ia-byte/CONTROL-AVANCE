@@ -63,6 +63,7 @@ const ENCABEZADO: Record<Rol, { readonly eyebrow: string; readonly titulo: strin
   control_obra: { eyebrow: 'Configuración', titulo: 'Creador de obra' },
   super_intendente: { eyebrow: 'Control general', titulo: 'Avance de proyecto' },
   costos: { eyebrow: 'Presupuesto', titulo: 'Obras' },
+  proyectos: { eyebrow: 'Presupuesto', titulo: 'Obras' },
 };
 
 const ESTATUS: readonly EstatusObra[] = [

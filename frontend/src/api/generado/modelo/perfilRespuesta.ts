@@ -14,7 +14,7 @@ export interface PerfilRespuesta {
   id: string;
   nombre: string;
   email: string;
-  /** residente | supervisor | control_obra | super_intendente */
+  /** residente | supervisor | control_obra | super_intendente | costos | proyectos */
   rol: string;
   org_id: string;
   org_nombre: string;

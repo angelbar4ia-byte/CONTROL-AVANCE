@@ -185,7 +185,7 @@ async def test_costos_pone_y_quita_matrices_con_su_rol_real(
 async def test_el_costo_se_ve_desactualizado_y_se_publica_una_version_nueva(
     escenario: Escenario, catalogo: dict, control: httpx.AsyncClient, costos: httpx.AsyncClient
 ) -> None:
-    """Agregar una matriz con receta propia cambia el costo calculado; Costos publica la versión."""
+    """Agregar una matriz con receta propia cambia el costo calculado; Costos lo ve y Control de obra publica la versión."""
     engine = create_async_engine(DATABASE_URL_ADMIN)
     org = str(escenario.org_id)
     insumo = uuid.uuid4()
@@ -204,7 +204,8 @@ async def test_el_costo_se_ve_desactualizado_y_se_publica_una_version_nueva(
     await engine.dispose()
 
     url_cpu = f"/api/v1/conceptos/{catalogo['padre']}/cpu"
-    primero = await costos.post(url_cpu, json={})
+    assert (await costos.post(url_cpu, json={})).status_code == 403  # Costos lo manda por el catálogo global (0223)
+    primero = await control.post(url_cpu, json={})
     assert primero.status_code == 201, primero.text
     antes = (await costos.get(url_cpu)).json()
     assert antes["calculado"]["total"] == antes["vigente"]["precio"]["total"]
@@ -219,7 +220,7 @@ async def test_el_costo_se_ve_desactualizado_y_se_publica_una_version_nueva(
     assert float(despues["calculado"]["total"]) == float(antes["calculado"]["total"]) + 15
     assert despues["calculado"]["total"] != despues["vigente"]["precio"]["total"]
 
-    publicada = await costos.post(url_cpu, json={})
+    publicada = await control.post(url_cpu, json={})
     assert publicada.status_code == 201, publicada.text
     assert publicada.json()["version"]["version"] == 2
     final = (await costos.get(url_cpu)).json()

@@ -1330,6 +1330,7 @@ class RepositorioConceptos(Protocol):
         precio_destajo: Decimal,
         variante: str | None,
         retirar: list[int],
+        version_concepto_id: UUID | None = None,
     ) -> UUID:
         """Inserta la versión nueva como vigente y retira las de ``retirar``.
 
@@ -1339,6 +1340,14 @@ class RepositorioConceptos(Protocol):
         restricción. Quién retira a quién ya lo decidió el dominio
         (`apu.publicar_version`).
         """
+        ...
+
+    async def guardar_matriz_vigente(self, concepto_id: UUID) -> None:
+        """La versión principal del catálogo global conserva su matriz antes de que otra la sustituya (0223)."""
+        ...
+
+    async def version_sin_precio(self, concepto_id: UUID, elemento_id: UUID) -> UUID | None:
+        """La versión del concepto que espera el precio de los parámetros nuevos del elemento (0223)."""
         ...
 
     async def eliminar_version_cpu(

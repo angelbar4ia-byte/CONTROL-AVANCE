@@ -14,6 +14,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Blocks,
   Boxes,
+  BookOpen,
   Building2,
   CalendarClock,
   ClipboardCheck,
@@ -41,7 +42,7 @@ import {
   Users,
 } from 'lucide-react';
 
-export type Rol = 'residente' | 'supervisor' | 'control_obra' | 'super_intendente' | 'costos';
+export type Rol = 'residente' | 'supervisor' | 'control_obra' | 'super_intendente' | 'costos' | 'proyectos';
 
 export interface ItemNav {
   /** Ruta de React Router. */
@@ -64,6 +65,7 @@ export const NOMBRE_ROL: Record<Rol, string> = {
   control_obra: 'Control de obra',
   super_intendente: 'Super intendente de obra',
   costos: 'Costos',
+  proyectos: 'Proyectos',
 };
 
 /** Alcance del rol, tal como lo impone RLS (§4). Se muestra como contexto. */
@@ -73,6 +75,7 @@ export const ALCANCE_ROL: Record<Rol, string> = {
   control_obra: 'Proyectos asignados',
   super_intendente: 'Todos los proyectos',
   costos: 'Todas las obras, sin privilegios de Control',
+  proyectos: 'El catálogo de precios, sin obras',
 };
 
 const RESIDENTE: readonly SeccionNav[] = [
@@ -217,6 +220,8 @@ const CONTROL_OBRA: readonly SeccionNav[] = [
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
       { a: '/config/creador-obra', etiqueta: 'Creador de obra', icono: Building2 },
       { a: '/config/prototipos', etiqueta: 'Prototipos', icono: Layers },
+      // Los precios con sus versiones (0223). Los catálogos de abajo son sus insumos, unidades y altas.
+      { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen },
       { a: '/config/catalogos', etiqueta: 'Catálogos', icono: FolderTree },
       { a: '/config/ensambles', etiqueta: 'Ensambles', icono: Blocks },
       { a: '/config/cargas', etiqueta: 'Cargas de datos', icono: Upload },
@@ -264,6 +269,7 @@ const SUPER_INTENDENTE: readonly SeccionNav[] = [
     titulo: 'Presupuesto',
     items: [
       { a: '/presupuesto', etiqueta: 'Presupuesto de obras', icono: FileSpreadsheet },
+      { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen, soloLectura: true },
       { a: '/rendimientos', etiqueta: 'Rendimientos de obra', icono: LineChart },
       { a: '/materiales-semana', etiqueta: 'Materiales de la semana', icono: Truck },
       { a: '/insumos-programados', etiqueta: 'Insumos programados', icono: Boxes },
@@ -300,6 +306,8 @@ const COSTOS: readonly SeccionNav[] = [
       { a: '/partes', etiqueta: 'Partes', icono: Layers },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
+      // Costos prepara los precios; los autoriza Control de obra (0223)
+      { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen },
       // Entrega de lo autorizado por solicitudes de cambio al ERP externo (S6, D-660)
       { a: '/entrega-al-erp', etiqueta: 'Entrega al ERP', icono: FileText },
       // Precio por m² pactado de la obra (S5): referencia de las ampliaciones
@@ -308,8 +316,17 @@ const COSTOS: readonly SeccionNav[] = [
   },
 ];
 
+/** Proyectos (0222): arma presupuestos y cotizaciones para el cliente. Consulta precios, no los fija, y no ve obras. */
+const PROYECTOS: readonly SeccionNav[] = [
+  {
+    titulo: 'Presupuesto',
+    items: [{ a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen, soloLectura: true }],
+  },
+];
+
 const POR_ROL: Record<Rol, readonly SeccionNav[]> = {
   costos: COSTOS,
+  proyectos: PROYECTOS,
   residente: RESIDENTE,
   supervisor: SUPERVISOR,
   control_obra: CONTROL_OBRA,
@@ -319,6 +336,12 @@ const POR_ROL: Record<Rol, readonly SeccionNav[]> = {
 /** Secciones del sidebar para un rol (§5.1). */
 export function navegacionDe(rol: Rol): readonly SeccionNav[] {
   return POR_ROL[rol];
+}
+
+/** A dónde entra cada rol. Proyectos no ve obras: la Torre le saldría vacía. */
+export function rutaInicial(rol: Rol): string {
+  if (rol === 'residente') return '/obras';
+  return rol === 'proyectos' ? '/catalogo-global' : '/torre';
 }
 
 /**
