@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ResumenDeObraRespuestaPrototipoClave } from "./resumenDeObraRespuestaPrototipoClave";
+import type { ResumenDeObraRespuestaPresupuestoVersion } from "./resumenDeObraRespuestaPresupuestoVersion";
+import type { ResumenDeObraRespuestaDestajoPresupuestado } from "./resumenDeObraRespuestaDestajoPresupuestado";
+import type { ResumenDeObraRespuestaDestajoAlAvance } from "./resumenDeObraRespuestaDestajoAlAvance";
 import type { ResumenDeObraRespuestaDesviacionPct } from "./resumenDeObraRespuestaDesviacionPct";
 
 /**
@@ -23,10 +26,32 @@ export interface ResumenDeObraRespuesta {
   cluster_clave: string;
   proyecto_clave: string;
   proyecto_id: string;
+  tiene_presupuesto?: boolean;
+  presupuesto_version?: ResumenDeObraRespuestaPresupuestoVersion;
+  /** Falso: su prototipo ya tiene una versión más nueva. */
+  presupuesto_vigente?: boolean;
+  arbol_propio?: boolean;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   monto_presupuestado: string;
-  /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
+  /**
+   * Lo que el presupuesto preveía para el avance que lleva.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  monto_al_avance: string;
+  /**
+   * Al precio total, el mismo del presupuesto.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
   monto_ejecutado: string;
+  actividades_sin_precio?: number;
+  /** `null`: ninguna actividad a destajo que comparar. */
+  destajo_presupuestado?: ResumenDeObraRespuestaDestajoPresupuestado;
+  destajo_al_avance?: ResumenDeObraRespuestaDestajoAlAvance;
+  /**
+   * Suma de las estimaciones de destajo ya validadas.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  destajo_validado?: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   desviacion_importe: string;
   desviacion_pct?: ResumenDeObraRespuestaDesviacionPct;

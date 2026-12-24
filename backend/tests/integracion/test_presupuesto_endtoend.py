@@ -15,9 +15,21 @@ from __future__ import annotations
 import uuid
 from decimal import Decimal
 
+import pytest
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from obractrl.adapters.api.v1.presupuesto import (
+    ElegirPresupuestoPeticion,
+    UmbralPeticion,
+    cambios_de_version,
+    elegir_presupuesto_de_obra,
+    fijar_umbral_de_desviacion,
+    presupuesto_de_obras,
+)
+from obractrl.adapters.repos.arbol_de_obra_sql import RepositorioArbolDeObraSQL
+from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
 from obractrl.adapters.repos.presupuestos_sql import RepositorioPresupuestosSQL
 from obractrl.infrastructure.db.sesion import ContextoSesion, sesion_con_rls
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
@@ -153,6 +165,144 @@ async def _sembrar_presupuesto(escenario: Escenario) -> dict[str, uuid.UUID]:
     return ids
 
 
+async def _sql(consulta: str, **parametros: object) -> None:
+    admin = create_async_engine(DATABASE_URL_ADMIN)
+    async with admin.begin() as conn:
+        await conn.execute(text(consulta), {k: str(v) for k, v in parametros.items()})
+    await admin.dispose()
+
+
+async def _obra_con_una_actividad(escenario: Escenario, *, ejecutada: int, base: int = 1000) -> dict[str, uuid.UUID]:
+    """1000 unidades a $320 en el presupuesto; la actividad cobra $240 de destajo."""
+    ids = {"concepto": uuid.uuid4(), "v1": uuid.uuid4(), "actividad": uuid.uuid4()}
+    await _sql(
+        "insert into concepto (id, org_id, clave, descripcion, tipo) values (:c, :o, :k, 'Muro', 'concepto')",
+        c=ids["concepto"], o=escenario.org_id, k=f"MURO-{uuid.uuid4().hex[:6]}",
+    )
+    await _version(escenario, ids["v1"], 1, ids["concepto"], 320)
+    await _sql(
+        "insert into actividad (id, org_id, obra_id, concepto_id, descripcion, cant_base, cant_programada, "
+        "precio_unitario, precio_destajo) values (:a, :o, :b, :c, 'Muro', cast(cast(:q as text) as numeric), "
+        "cast(cast(:q as text) as numeric), 320, 240)",
+        a=ids["actividad"], o=escenario.org_id, b=escenario.obra_id, c=ids["concepto"], q=base,
+    )
+    if ejecutada:
+        await _sql(
+            "insert into registro_avance (org_id, actividad_id, delta_ejecutado, usuario_id) "
+            "values (:o, :a, cast(cast(:d as text) as numeric), :u)",
+            o=escenario.org_id, a=ids["actividad"], d=ejecutada, u=escenario.residente_id,
+        )
+    return ids
+
+
+async def _version(escenario: Escenario, id_: uuid.UUID, version: int, concepto: uuid.UUID, precio: int) -> None:
+    await _sql("update presupuesto set vigente = false where prototipo_id = :p", p=escenario.prototipo_id)
+    await _sql(
+        "insert into presupuesto (id, org_id, prototipo_id, version, vigente, monto_total) "
+        "values (:i, :o, :p, cast(cast(:v as text) as int), true, 1000 * cast(cast(:pu as text) as numeric))",
+        i=id_, o=escenario.org_id, p=escenario.prototipo_id, v=version, pu=precio,
+    )
+    await _sql(
+        "insert into partida_presupuesto (org_id, presupuesto_id, concepto_id, cantidad, precio_unitario, importe) "
+        "values (:o, :i, :c, 1000, cast(cast(:pu as text) as numeric), 1000 * cast(cast(:pu as text) as numeric))",
+        o=escenario.org_id, i=id_, c=concepto, pu=precio,
+    )
+
+
+async def _obra(contexto: ContextoSesion, escenario: Escenario, umbral: Decimal | None = None) -> dict:
+    async with sesion_con_rls(contexto) as sesion:
+        filas = await presupuesto_de_obras(sesion, umbral=umbral)
+    return next(f for f in filas if f["obra_id"] == escenario.obra_id)
+
+
+class TestComparativoAlAvance:
+    @pytest.mark.parametrize(
+        ("ejecutada", "base", "al_avance", "clasificacion"),
+        [
+            (0, 1000, 0, "no_ejecutado"),
+            (500, 1000, 160_000, "dentro_de_rango"),
+            (1000, 1000, 320_000, "dentro_de_rango"),
+            # Medida con 20 % más volumen del presupuestado: se nota desde la mitad.
+            (600, 1200, 160_000, "sobre_costo"),
+            (1200, 1200, 320_000, "sobre_costo"),
+        ],
+    )
+    async def test_se_compara_con_lo_previsto_para_su_avance(
+        self, escenario: Escenario, contexto_control: ContextoSesion,
+        ejecutada: int, base: int, al_avance: int, clasificacion: str,
+    ) -> None:
+        await _obra_con_una_actividad(escenario, ejecutada=ejecutada, base=base)
+        obra = await _obra(contexto_control, escenario)
+        assert obra["monto_al_avance"] == Decimal(al_avance)
+        assert obra["clasificacion"] == clasificacion
+        # Aparte, el destajo: 1000 × $240, y lo que toca según el avance.
+        assert obra["destajo_presupuestado"] == Decimal(240_000)
+        assert obra["destajo_al_avance"] == Decimal(al_avance) * Decimal("0.75")
+
+    async def test_el_umbral_es_el_de_la_organizacion(
+        self, escenario: Escenario, contexto_control: ContextoSesion
+    ) -> None:
+        await _obra_con_una_actividad(escenario, ejecutada=1200, base=1200)
+        async with sesion_con_rls(contexto_control) as sesion:
+            fijado = await fijar_umbral_de_desviacion(UmbralPeticion(umbral_pct=Decimal(25)), sesion)
+        assert fijado.umbral_pct == Decimal(25)
+        assert (await _obra(contexto_control, escenario))["clasificacion"] == "dentro_de_rango"
+        assert (await _obra(contexto_control, escenario, Decimal(5)))["clasificacion"] == "sobre_costo"
+
+    async def test_sin_presupuesto_lo_dice(
+        self, escenario: Escenario, contexto_control: ContextoSesion
+    ) -> None:
+        assert (await _obra(contexto_control, escenario))["tiene_presupuesto"] is False
+
+
+class TestVersionDeReferencia:
+    async def test_una_version_nueva_no_cambia_la_obra_que_ya_arranco(
+        self, escenario: Escenario, contexto_control: ContextoSesion
+    ) -> None:
+        ids = await _obra_con_una_actividad(escenario, ejecutada=1000)
+        async with sesion_con_rls(contexto_control) as sesion:
+            await RepositorioObrasSQL(sesion).instanciar_programa(escenario.obra_id)
+            await sesion.commit()
+        v2 = uuid.uuid4()
+        await _version(escenario, v2, 2, ids["concepto"], 640)
+
+        obra = await _obra(contexto_control, escenario)
+        assert obra["monto_presupuestado"] == Decimal(320_000)
+        assert (obra["presupuesto_version"], obra["presupuesto_vigente"]) == (1, False)
+
+        # Control de obra la pasa a la nueva, a mano.
+        async with sesion_con_rls(contexto_control) as sesion:
+            await elegir_presupuesto_de_obra(escenario.obra_id, ElegirPresupuestoPeticion(presupuesto_id=v2), sesion)
+        obra = await _obra(contexto_control, escenario)
+        assert obra["monto_presupuestado"] == Decimal(640_000)
+        assert obra["presupuesto_vigente"] is True
+
+        async with sesion_con_rls(contexto_control) as sesion:
+            comparacion = await cambios_de_version(v2, sesion)
+        assert comparacion["version_base"] == 1
+        assert [c["tipo"] for c in comparacion["cambios"]] == ["precio"]
+
+        # Y si toma árbol propio, se lleva la versión de la obra y no la vigente del prototipo.
+        await _sql("update obra set presupuesto_id = :v where id = :o", v=ids["v1"], o=escenario.obra_id)
+        async with sesion_con_rls(contexto_control) as sesion:
+            clon, _ = await RepositorioArbolDeObraSQL(sesion).clonar(
+                escenario.prototipo_id, f"CLON-{uuid.uuid4().hex[:6]}", obra_id=escenario.obra_id
+            )
+            copia = await RepositorioPresupuestosSQL(sesion).vigente_de_prototipo(clon)
+        assert copia is not None
+        assert copia["monto_total"] == Decimal(320_000)
+
+    async def test_no_acepta_una_version_de_otro_prototipo(
+        self, escenario: Escenario, contexto_control: ContextoSesion
+    ) -> None:
+        async with sesion_con_rls(contexto_control) as sesion:
+            with pytest.raises(HTTPException) as error:
+                await elegir_presupuesto_de_obra(
+                    escenario.obra_id, ElegirPresupuestoPeticion(presupuesto_id=uuid.uuid4()), sesion
+                )
+        assert error.value.status_code == 409
+
+
 class TestPresupuesto:
     async def test_la_obra_llega_a_su_presupuesto_por_el_prototipo(
         self, escenario: Escenario, contexto_control: ContextoSesion
@@ -251,11 +401,11 @@ class TestRendimientoPorConcepto:
         assert extra["importe_ejecutado"] == Decimal("20000.0000")
         assert extra["extra"] is True
 
-    async def test_el_destajo_se_valua_con_su_precio(
+    async def test_el_destajo_se_compara_al_precio_total(
         self, escenario: Escenario, contexto_control: ContextoSesion
     ) -> None:
-        """El modo de pago decide qué precio vale (§7.3): valuar un destajo con
-        el precio unitario daría un importe que nadie va a pagar."""
+        """El presupuesto va a precio total (§7.3): valuar lo ejecutado con el destajo, que es solo
+        una porción, haría que toda obra pareciera un ahorro."""
         admin = create_async_engine(DATABASE_URL_ADMIN)
         actividad = uuid.uuid4()
         async with admin.begin() as conn:
@@ -265,7 +415,7 @@ class TestRendimientoPorConcepto:
                     "cant_base, cant_programada, modo_pago, precio_unitario, "
                     "precio_destajo) "
                     "values (:id, :org, :obra, 'A destajo', 10, 10, 'destajo', "
-                    "9999, 500)"
+                    "900, 500)"
                 ),
                 {
                     "id": str(actividad),
@@ -292,8 +442,8 @@ class TestRendimientoPorConcepto:
             )
 
         sin_concepto = next(f for f in filas if f["concepto_id"] is None)
-        # 10 × 500 del destajo, no 10 × 9999 del unitario.
-        assert sin_concepto["importe_ejecutado"] == Decimal("5000.0000")
+        # 10 × 900 del precio total, no 10 × 500 del destajo.
+        assert sin_concepto["importe_ejecutado"] == Decimal("9000.0000")
 
 
 class TestRendimientoPorCuadrilla:
@@ -312,6 +462,37 @@ class TestRendimientoPorCuadrilla:
         assert filas[0]["rendimiento_esperado"] == Decimal("12.000000")
         # El extra no tiene cuadrilla: no debe inventarse una fila para él.
         assert filas[0]["actividades"] == 1
+        # Sin unidad en común no hay jornada que comparar.
+        assert filas[0]["dias_con_avance"] == 0
+
+    async def test_el_rendimiento_es_por_jornada_y_en_su_unidad(
+        self, escenario: Escenario, contexto_control: ContextoSesion
+    ) -> None:
+        """Dos días de avance en m² y uno en otra unidad: solo cuentan los dos primeros."""
+        ids = await _sembrar_presupuesto(escenario)
+        unidad = uuid.uuid4()
+        await _sql(
+            "insert into unidad (id, org_id, clave, nombre) values (:u, :o, 'm2-r', 'm²')",
+            u=unidad, o=escenario.org_id,
+        )
+        await _sql("update cuadrilla set unidad_id = :u where id = :c", u=unidad, c=ids["cuadrilla"])
+        await _sql("update concepto set unidad_id = :u where id = :c", u=unidad, c=ids["concepto_excav"])
+        await _sql(
+            "update actividad set cuadrilla_id = :c where id = :a", c=ids["cuadrilla"], a=ids["actividad_extra"]
+        )
+        await _sql("update actividad set cant_base = 200, cant_programada = 200 where id = :a", a=ids["actividad_excav"])
+        await _sql(
+            "insert into registro_avance (org_id, actividad_id, delta_ejecutado, usuario_id, fecha) "
+            "values (:o, :a, 20, :u, current_date - 1)",
+            o=escenario.org_id, a=ids["actividad_excav"], u=escenario.residente_id,
+        )
+
+        async with sesion_con_rls(contexto_control) as sesion:
+            (fila,) = await RepositorioPresupuestosSQL(sesion).rendimiento_por_cuadrilla(escenario.obra_id)
+
+        assert fila["dias_con_avance"] == 2
+        assert fila["cantidad_en_su_unidad"] == Decimal(150)
+        assert fila["unidad_clave"] == "m2-r"
 
 
 class TestResumenPorObra:
@@ -328,6 +509,9 @@ class TestResumenPorObra:
         # 130 000 de excavación + 20 000 del extra.
         assert obra["monto_ejecutado"] == Decimal("150000.0000")
         assert obra["proyecto_clave"]
+        # Solo la excavación avanzó (completa): lo previsto para ese avance son sus 100 000.
+        assert obra["monto_al_avance"] == Decimal(100000)
+        assert obra["tiene_presupuesto"] is True
 
     async def test_el_alcance_lo_impone_rls(
         self, escenario: Escenario, contexto_ajeno: ContextoSesion

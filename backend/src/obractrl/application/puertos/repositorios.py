@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from datetime import date
 from decimal import Decimal
+from types import TracebackType
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -508,6 +509,12 @@ class RepositorioPresupuestos(Protocol):
 
     async def presupuesto_de_obra(self, obra_id: UUID) -> dict | None: ...
 
+    async def fijar_presupuesto_de_obra(self, obra_id: UUID, presupuesto_id: UUID) -> bool: ...
+
+    async def version(self, presupuesto_id: UUID) -> dict | None: ...
+
+    async def version_anterior(self, prototipo_id: UUID, version: int) -> dict | None: ...
+
     async def partidas(self, presupuesto_id: UUID) -> list[dict]: ...
 
     async def otros_prototipos_con_partida_vigente(
@@ -889,6 +896,8 @@ class RepositorioConfiguracion(Protocol):
         self, clave: str, default: Decimal, *, ambito_id: UUID | None = None
     ) -> Decimal: ...
 
+    async def fijar(self, clave: str, valor: object) -> None: ...
+
 
 @runtime_checkable
 class RepositorioOrganizacion(Protocol):
@@ -946,7 +955,12 @@ class UnidadDeTrabajo(Protocol):
 
     async def __aenter__(self) -> UnidadDeTrabajo: ...
 
-    async def __aexit__(self, *exc_info: object) -> None: ...
+    async def __aexit__(
+        self,
+        tipo_exc: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None: ...
 
     async def commit(self) -> None: ...
 

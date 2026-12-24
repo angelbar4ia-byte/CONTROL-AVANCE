@@ -9,7 +9,7 @@ import type { PresupuestoRespuestaPrototipoNombre } from "./presupuestoRespuesta
 import type { ObractrlAdaptersApiV1PresupuestoPartidaRespuesta } from "./obractrlAdaptersApiV1PresupuestoPartidaRespuesta";
 
 /**
- * El presupuesto vigente del prototipo que la obra instancia (§7.3).
+ * El presupuesto de un prototipo, o la versión contra la que se compara una obra (§7.3).
  */
 export interface PresupuestoRespuesta {
   id: string;
@@ -17,6 +17,10 @@ export interface PresupuestoRespuesta {
   prototipo_clave: string;
   prototipo_nombre?: PresupuestoRespuestaPrototipoNombre;
   version: number;
+  /** Falso: el prototipo ya tiene una versión más nueva. */
+  vigente?: boolean;
+  /** La obra tiene su propio árbol: su versión se activa en el cuantificador. */
+  arbol_propio?: boolean;
   origen: string;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   monto_total: string;

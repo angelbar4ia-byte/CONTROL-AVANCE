@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Al precio al que se le paga.
+ */
 export type RendimientoPorCuadrillaRespuestaImporteEjecutado = string | null;

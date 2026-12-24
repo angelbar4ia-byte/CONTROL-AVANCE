@@ -25,7 +25,10 @@ __all__ = [
     "UMBRAL_DESVIACION",
     "Desviacion",
     "clasificar",
+    "desviacion_al_avance",
     "desviacion_de",
+    "rendimiento_diario",
+    "umbral_en_porcentaje",
 ]
 
 UMBRAL_DESVIACION = Decimal("5")
@@ -58,7 +61,7 @@ class Desviacion:
     da que la pregunta no aplica."""
     clasificacion: str
     """`sin_presupuesto` · `no_ejecutado` · `sobre_costo` · `bajo_costo` ·
-    `dentro_de_rango`."""
+    `dentro_de_rango` · `sin_precio` (solo `desviacion_al_avance`)."""
 
     @property
     def relevante(self) -> bool:
@@ -114,3 +117,57 @@ def clasificar(
     if abs(porcentaje) < umbral or abs(diferencia) < MONTO_IRRELEVANTE:
         return "dentro_de_rango"
     return "sobre_costo" if diferencia > 0 else "bajo_costo"
+
+
+def desviacion_al_avance(
+    *,
+    importe_presupuestado: Decimal,
+    importe_al_avance: Decimal,
+    importe_ejecutado: Decimal,
+    umbral: Decimal = UMBRAL_DESVIACION,
+) -> Desviacion:
+    """Lo ejecutado contra lo que el presupuesto preveía **para ese avance** (§5.1).
+
+    Contra el presupuesto completo, toda obra en proceso parece barata: a la mitad lleva la mitad
+    del gasto. Los tres importes van a precio unitario total; el destajo es solo una porción de él.
+
+    ``importe_al_avance`` es lo presupuestado de cada concepto por el avance de sus actividades.
+    Los extras no cuentan como avance: suman a lo ejecutado y por eso se ven como gasto de más.
+    """
+    if importe_presupuestado == 0:
+        return desviacion_de(
+            importe_presupuestado=importe_presupuestado,
+            importe_ejecutado=importe_ejecutado,
+            umbral=umbral,
+        )
+    if importe_al_avance == 0:
+        # Sin avance no hay desviación que medir; lo que ya se ejecutó es solo de extras.
+        return Desviacion(
+            importe=importe_ejecutado,
+            porcentaje=None,
+            clasificacion="no_ejecutado" if importe_ejecutado == 0 else "sin_presupuesto",
+        )
+    if importe_ejecutado == 0:
+        # Hay avance pero no vale nada: a las actividades les falta el precio, no es un ahorro.
+        return Desviacion(importe=Decimal(0), porcentaje=None, clasificacion="sin_precio")
+    return desviacion_de(
+        importe_presupuestado=importe_al_avance, importe_ejecutado=importe_ejecutado, umbral=umbral
+    )
+
+
+def umbral_en_porcentaje(configurado: Decimal | None) -> Decimal:
+    """El umbral de la organización, en porcentaje (§3.6).
+
+    `configuracion` lo guarda como fracción (`0.05`), igual que la tasa de IVA. Un valor mayor que
+    uno solo puede ser un porcentaje: 500 % de tolerancia no es un umbral.
+    """
+    if configurado is None or configurado < 0:
+        return UMBRAL_DESVIACION
+    return configurado * 100 if configurado <= 1 else configurado
+
+
+def rendimiento_diario(*, cantidad: Decimal, dias: int) -> Decimal | None:
+    """Lo que la cuadrilla produjo por jornada, comparable con su rendimiento de catálogo (§7.6)."""
+    if dias <= 0 or cantidad <= 0:
+        return None
+    return (cantidad / dias).quantize(Decimal("0.0001"))
