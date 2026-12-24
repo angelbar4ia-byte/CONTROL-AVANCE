@@ -243,6 +243,8 @@ interface Props {
   readonly guiasDeRelleno?: readonly GuiaDeRellenoVisible[];
   /** Las bajadas pluviales de esos rellenos, marcadas sobre su punto. */
   readonly bajadasDeRelleno?: readonly BajadaDeRellenoVisible[];
+  /** La cara de un muro que se está mirando en el panel (sus acabados): se marca con una línea gruesa del color de acento. */
+  readonly caraMarcada?: readonly Punto[] | null;
 }
 
 /** Una guía del relleno dinámico de azotea: la línea de pendiente (hacia la bajada) o un hilo de nivel (maestra punteada, espesor constante). Unidades del plano. */
@@ -282,6 +284,7 @@ interface Gesto {
 }
 
 export function Visor({
+  caraMarcada = null,
   empalme = [],
   empalmeDesfase = [0, 0],
   empalmeElegidoId = null,
@@ -886,6 +889,15 @@ export function Visor({
           </g>
         );
       })}
+
+      {caraMarcada && caraMarcada.length > 1 && (
+        <polyline
+          className="visor__cara-marcada"
+          data-testid="cara-marcada"
+          points={caraMarcada.map((p) => `${p[0]},${p[1]}`).join(' ')}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
 
       <g className="visor__vanos" data-testid="vanos">
         {vanos.map((v) => {

@@ -30,6 +30,7 @@ from obractrl.domain.cuantificacion.cadenas_del_muro import (
     POSICION_INTERMEDIA,
     POSICION_SOBRE_VANO,
 )
+from obractrl.domain.cuantificacion.capas_de_acabado import normalizar_capas_del_artefacto
 from obractrl.domain.cuantificacion.clasificacion_de_elementos import (
     CATEGORIAS,
     POSICIONES_DE_MURO,
@@ -361,6 +362,7 @@ def normalizar_plantilla(entrada: Mapping[str, Any], elementos: Mapping[str, Inf
         "partes": partes,
         "elementos": instancias,
         "acabado": acabado_normalizado(entrada.get("acabado")),
+        "capas": normalizar_capas_del_artefacto(entrada.get("capas")),
         "prototipo": prototipo,
         "planta": planta,
         "notas": notas,
@@ -457,7 +459,7 @@ def exigir_que_se_pueda_trazar(plantilla_id: Any, versiones: Sequence[Mapping[st
 # --- Cambios y versiones ----------------------------------------------------------------------------------------------
 
 _CAMPOS_QUE_CUENTAN = (
-    "nombre", "tipo", "material", "ubicacion", "altura_m", "partes", "elementos", "acabado", "prototipo", "planta", "notas", "por_confirmar",
+    "nombre", "tipo", "material", "ubicacion", "altura_m", "partes", "elementos", "acabado", "capas", "prototipo", "planta", "notas", "por_confirmar",
 )
 
 
@@ -478,7 +480,7 @@ def _plano(v: Any) -> Any:
 
 def cambia_la_plantilla(antes: Mapping[str, Any], despues: Mapping[str, Any]) -> bool:
     """¿La plantilla nueva es distinta de la guardada? Solo cuentan el nombre, el tipo, el material, la ubicación, la altura, las
-    partes, los elementos, el acabado, el prototipo y la planta, las notas y si los datos están por confirmar."""
+    partes, los elementos, el acabado, las capas, el prototipo y la planta, las notas y si los datos están por confirmar."""
     return any(_plano(antes.get(c)) != _plano(despues.get(c)) for c in _CAMPOS_QUE_CUENTAN)
 
 

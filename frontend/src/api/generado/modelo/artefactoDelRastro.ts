@@ -10,6 +10,7 @@ import type { VersionDelArtefacto } from "./versionDelArtefacto";
 import type { ArtefactoDelRastroImporte } from "./artefactoDelRastroImporte";
 import type { ConceptoDelRastro } from "./conceptoDelRastro";
 import type { MuroDelRastro } from "./muroDelRastro";
+import type { CapaDelRastro } from "./capaDelRastro";
 
 export interface ArtefactoDelRastro {
   raiz_id: string;
@@ -25,5 +26,7 @@ export interface ArtefactoDelRastro {
   importe: ArtefactoDelRastroImporte;
   conceptos: ConceptoDelRastro[];
   muros: MuroDelRastro[];
+  /** Los acabados por capas que suman sus muros (0224). */
+  capas?: CapaDelRastro[];
   avisos: string[];
 }

@@ -4,7 +4,7 @@
  * Reúne el estado que antes estaba suelto en `Cuantificador.tsx`:
  *
  *  - `herramienta`: la herramienta de la barra (seleccionar, línea, polígono, vano…).
- *  - `muroNuevo`: el tipo, el acabado y la plantilla con que nace el siguiente muro.
+ *  - `muroNuevo`: el tipo y la plantilla con que nace el siguiente muro.
  *  - `opcionesVano`: las opciones con que se coloca el siguiente vano.
  *  - Los tres modos de «colocar»: un revestimiento (`revestimientoPorColocar`), un elemento paramétrico
  *    (`elementoPorColocar`) y una zona de losa o su punto de nivel (`zonaPorColocar`). Cada uno marca lo que se
@@ -21,15 +21,14 @@
 import { useEffect, useState } from 'react';
 
 import { OPCIONES_DE_VANO_INICIALES, type OpcionesDelVano } from './OpcionesDeVano';
-import { acabadoPorDefecto, type Acabado, type TipoDeMuro } from './ClasificacionDeMuro';
+import type { TipoDeMuro } from './ClasificacionDeMuro';
 import type { RevestimientoPorColocar } from './RevestimientosDelMuro';
 import type { PorColocar } from './ZonasDeLosa';
 import type { Herramienta } from './geometria';
 
-/** El tipo de muro y el acabado con que nace el siguiente muro (F-22): el trazo se guarda ya clasificado. */
+/** El tipo de muro con que nace el siguiente muro (F-22): el trazo se guarda ya clasificado. */
 export interface MuroNuevo {
   readonly tipo: TipoDeMuro | null;
-  readonly acabado: Acabado;
   readonly plantillaId?: string | null;
   readonly nivelId?: string | null;
   readonly etapaId?: string | null;
@@ -59,7 +58,7 @@ export function modoDeColocacion(estado: {
   return null;
 }
 
-export const MURO_NUEVO_INICIAL: MuroNuevo = { tipo: null, acabado: acabadoPorDefecto() };
+export const MURO_NUEVO_INICIAL: MuroNuevo = { tipo: null };
 
 /** Esc suelta lo que se esperaba colocar. */
 function useSoltarConEsc(hayAlgo: boolean, soltar: () => void) {

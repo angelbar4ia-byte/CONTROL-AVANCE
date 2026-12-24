@@ -25,4 +25,7 @@ export const MotivoSinSumar = {
   ninguna_partida: "ninguna_partida",
   lo_medido_manda: "lo_medido_manda",
   unidad_distinta: "unidad_distinta",
+  elige_su_partida: "elige_su_partida",
+  capa_sin_concepto: "capa_sin_concepto",
+  capa_en_otra_unidad: "capa_en_otra_unidad",
 } as const;

@@ -35,4 +35,6 @@ export interface FilaSinSumar {
   que_hacer: string;
   /** Para ubicarlo en el plano; `null` si no es un trazo. */
   trazo_id: FilaSinSumarTrazoId;
+  /** Cuántos muros tienen este mismo problema; la fila es una sola y suma sus cantidades. */
+  muros?: number;
 }

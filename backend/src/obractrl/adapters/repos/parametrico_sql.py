@@ -192,13 +192,13 @@ class RepositorioParametricoSQL:
                         left join espacio_nodo en on en.prototipo_nodo_id = n.id and en.obra_id = o.id
                        where o.id = :o
                     ), subida as (
-                      select id as hoja, parent_id, nivel_id, etapa_id, espacio_id, array[id] as ruta from nodos where tipo = 'concepto'
+                      select id as hoja, parent_id, nivel_id, etapa_id, espacio_id, array[id] as ruta, array[nombre::text] as ruta_nombres from nodos where tipo = 'concepto'
                       union all
                       select s.hoja, p.parent_id, coalesce(s.nivel_id, p.nivel_id), coalesce(s.etapa_id, p.etapa_id),
-                             coalesce(s.espacio_id, p.espacio_id), s.ruta || p.id
+                             coalesce(s.espacio_id, p.espacio_id), s.ruta || p.id, s.ruta_nombres || p.nombre::text
                         from subida s join nodos p on p.id = s.parent_id
                     )
-                    select h.id, h.concepto_id, h.nombre, h.orden, s.nivel_id, s.etapa_id, s.espacio_id, s.ruta,
+                    select h.id, h.concepto_id, h.nombre, h.orden, s.nivel_id, s.etapa_id, s.espacio_id, s.ruta, s.ruta_nombres,
                            c.clave as concepto_clave, c.descripcion as concepto_descripcion
                       from nodos h join subida s on s.hoja = h.id and s.parent_id is null
                       join concepto c on c.id = h.concepto_id

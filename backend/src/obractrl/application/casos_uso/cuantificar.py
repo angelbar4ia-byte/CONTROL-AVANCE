@@ -1568,6 +1568,49 @@ class GestionarVanos(AgregarHuecoATrazo):
             await self._uow.commit()
         return VanoCambiado(vano_id=vano_id, recalculos=recalculos)
 
+    async def _cambiar_varios(self, trazos: list[UUID], rol: Rol, detectada_en: datetime, accion: Any) -> None:
+        """Como `_cambiar`, para varios muros de una misma hoja: una sola transacción, los castillos de la hoja se rehacen una vez y la toma de la
+        obra también."""
+        nodos: list[dict[str, Any]] = []
+        for trazo_id in trazos:
+            nodos += await self._enlaces.nodos_vigentes_de_trazo(trazo_id)
+        if any(n["tipo_nodo"] == TipoNodoCuantificacion.PROTOTIPO_NODO.value for n in nodos) and rol not in _ROLES_QUE_TOCAN_PROTOTIPO:
+            permitidos = ", ".join(r.value for r in _ROLES_QUE_TOCAN_PROTOTIPO)
+            raise GobiernoDeCuantificacionInvalido(
+                f"Estas líneas alimentan la cantidad de un prototipo_nodo: cambiarlas la cambia, y eso exige {permitidos}; "
+                f"el rol {rol.value!r} no puede."
+            )
+        async with self._uow:
+            await accion()
+            tramo = None
+            for t in trazos:
+                if await self._es_tramo(t):
+                    tramo = t
+                    break
+            if tramo is not None:
+                assert self._red is not None  # `_es_tramo` solo dice que sí cuando hay red
+                vecinos = [t for t in await self._red.rehacer_castillos_del_tramo(tramo) if t not in trazos]
+                if vecinos:
+                    await self._red.exigir_gobierno_de_vecinos(vecinos, rol)
+                    for t in vecinos:
+                        nodos += await self._enlaces.nodos_vigentes_de_trazo(t)
+            distintos = {(n["tipo_nodo"], n["actividad_id"], n["prototipo_nodo_id"], n.get("matriz_concepto_id")): n for n in nodos}
+            for n in distintos.values():
+                await _recalcular_nodo(
+                    tipo_nodo=TipoNodoCuantificacion(str(n["tipo_nodo"])),
+                    actividad_id=n["actividad_id"],
+                    prototipo_nodo_id=n["prototipo_nodo_id"],
+                    matriz_concepto_id=n.get("matriz_concepto_id"),
+                    enlaces=self._enlaces,
+                    actividades=self._actividades,
+                    prototipo_nodos=self._prototipo_nodos,
+                    desviaciones=self._desviaciones,
+                    detectada_en=detectada_en,
+                    matrices=self._matrices,
+                )
+            await self._rehacer_tomas(tramo or trazos[0])
+            await self._uow.commit()
+
     async def agregar(self, cmd: ComandoAgregarVano, *, detectada_en: datetime) -> VanoCambiado:
         if await self._trazos.obtener(cmd.trazo_id) is None:
             raise TrazoNoEncontrado(f"El trazo {cmd.trazo_id} no existe o no está en tu alcance.")

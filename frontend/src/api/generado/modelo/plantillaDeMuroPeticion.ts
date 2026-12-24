@@ -17,6 +17,7 @@ import type { PlantillaDeMuroPeticionAlturaM } from "./plantillaDeMuroPeticionAl
 import type { ParteDeAlturaDePlantillaInput } from "./parteDeAlturaDePlantillaInput";
 import type { ElementoDePlantillaInput } from "./elementoDePlantillaInput";
 import type { PlantillaDeMuroPeticionAcabado } from "./plantillaDeMuroPeticionAcabado";
+import type { PlantillaDeMuroPeticionCapas } from "./plantillaDeMuroPeticionCapas";
 import type { PlantillaDeMuroPeticionPrototipo } from "./plantillaDeMuroPeticionPrototipo";
 import type { PlantillaDeMuroPeticionPlanta } from "./plantillaDeMuroPeticionPlanta";
 import type { PlantillaDeMuroPeticionNotas } from "./plantillaDeMuroPeticionNotas";
@@ -49,8 +50,13 @@ export interface PlantillaDeMuroPeticion {
   partes?: ParteDeAlturaDePlantillaInput[];
   /** @maxItems 40 */
   elementos?: ElementoDePlantillaInput[];
-  /** Sí/No por capa y cara; lo que falta toma el defecto. */
+  /**
+   * En desuso (0224): el acabado va en `capas`. Sí/No por capa y cara; lo que falta toma el defecto.
+   * @deprecated
+   */
   acabado?: PlantillaDeMuroPeticionAcabado;
+  /** Las capas de acabado de cada cara (0224). `null` = sin acabados. Si no se menciona al cambiar una plantilla, conserva las que tenía. */
+  capas?: PlantillaDeMuroPeticionCapas;
   /** Solo muro confinado: el prototipo de la plantilla (oro_401, zafiro_1…) o `global_1` / `global_2`; `null` = ninguno. */
   prototipo?: PlantillaDeMuroPeticionPrototipo;
   /** PB o PA del prototipo; la plantilla global no lleva planta. */

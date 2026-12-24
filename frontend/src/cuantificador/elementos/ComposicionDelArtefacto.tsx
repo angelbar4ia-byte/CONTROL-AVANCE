@@ -29,6 +29,13 @@ interface Props {
   readonly borrador: Borrador;
   readonly muestra: MuestraDeMuro;
   readonly obraId?: string;
+  /** Lo que el servidor respondió (o rechazó), para quien muestra parte de ello junto a lo que se edita. */
+  readonly onMedicion?: (medicion: MedicionDeMuestra) => void;
+}
+
+export interface MedicionDeMuestra {
+  readonly composicion: ComposicionDelArtefacto | null;
+  readonly error: string | null;
 }
 
 const RANURA: Readonly<Record<string, string>> = { acero: 'acero', colado: 'colado y cimbra', completo: 'completo' };
@@ -77,7 +84,19 @@ function aNumero(t: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Props) {
+/** Los acabados de la muestra por cara y concepto, sumando sus lados: las filas que hacen que el total cuadre. */
+function acabadosPorCara(capas: ComposicionDelArtefacto['capas'] = []) {
+  const filas = new Map<string, NonNullable<ComposicionDelArtefacto['capas']>[number]>();
+  const suma = (a: string | null | undefined, b: string | null | undefined) => (a == null || b == null ? null : String(Number(a) + Number(b)));
+  for (const c of capas) {
+    const llave = `${c.cara}:${c.uid}:${c.concepto_clave}`;
+    const ya = filas.get(llave);
+    filas.set(llave, ya ? { ...ya, cantidad: String(Number(ya.cantidad) + Number(c.cantidad)), importe: suma(ya.importe, c.importe) } : c);
+  }
+  return [...filas.values()];
+}
+
+export function ComposicionDelArtefacto({ borrador, muestra, obraId = '', onMedicion }: Props) {
   const componer = useComponer<ErrorApi>();
   const [composicion, setComposicion] = useState<ComposicionDelArtefacto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,6 +139,10 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
     }, 250);
     return () => clearTimeout(espera);
   }, [peticion, mutateAsync]);
+
+  useEffect(() => {
+    onMedicion?.({ composicion, error });
+  }, [composicion, error, onMedicion]);
 
   const motivo = peticion.motivo ?? null;
   const m = composicion?.mamposteria;
@@ -226,6 +249,27 @@ export function ComposicionDelArtefacto({ borrador, muestra, obraId = '' }: Prop
                 </tbody>
               );
             })}
+            {acabadosPorCara(composicion.capas).length > 0 && (
+              <tbody data-fila="acabados">
+                {acabadosPorCara(composicion.capas).map((c) => (
+                  <tr key={`${c.cara}-${c.uid}-${c.concepto_clave}`}>
+                    <td>
+                      <strong>{c.nombre}</strong>
+                      <div className="text-mute text-xs">{c.cara === 'fachada' ? 'Fachada' : 'Interior'}</div>
+                    </td>
+                    <td className="text-xs" data-concepto={c.concepto_clave}>
+                      <span className="mono">{c.concepto_clave}</span>
+                      {c.descripcion ? ` · ${c.descripcion}` : ''}
+                    </td>
+                    <td className="n">
+                      {fmtNum(c.cantidad)} {c.unidad}
+                    </td>
+                    {costo && <CeldasDePrecio de={c} />}
+                    {!costo && <td />}
+                  </tr>
+                ))}
+              </tbody>
+            )}
             {costo && (
               <tfoot>
                 <tr data-testid="total-del-costo">

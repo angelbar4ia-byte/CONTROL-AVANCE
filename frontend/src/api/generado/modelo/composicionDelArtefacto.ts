@@ -8,6 +8,7 @@
 import type { ComposicionDelArtefactoNivel } from "./composicionDelArtefactoNivel";
 import type { MamposteriaDeComposicion } from "./mamposteriaDeComposicion";
 import type { ElementoDeComposicion } from "./elementoDeComposicion";
+import type { CapaDeComposicion } from "./capaDeComposicion";
 import type { ComposicionDelArtefactoCosto } from "./composicionDelArtefactoCosto";
 
 export interface ComposicionDelArtefacto {
@@ -20,6 +21,8 @@ export interface ComposicionDelArtefacto {
   area_m2: string;
   mamposteria: MamposteriaDeComposicion;
   elementos: ElementoDeComposicion[];
+  /** Los acabados por capas en el muro de muestra (0224). */
+  capas?: CapaDeComposicion[];
   avisos: string[];
   /** Lo que cuesta; `null` para quien no puede ver precios. */
   costo?: ComposicionDelArtefactoCosto;

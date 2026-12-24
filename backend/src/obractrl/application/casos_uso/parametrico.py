@@ -287,7 +287,7 @@ class GestionarDrivers:
 def _a_partida(f: dict[str, Any]) -> Partida:
     return Partida(
         id=f["id"], concepto_id=f["concepto_id"], nivel_id=f["nivel_id"], etapa_id=f["etapa_id"], nombre=f["nombre"], orden=f["orden"],
-        espacio_id=f.get("espacio_id"), ruta=tuple(f["ruta"]) if f.get("ruta") else (),
+        espacio_id=f.get("espacio_id"), ruta=tuple(f["ruta"]) if f.get("ruta") else (), ruta_nombres=tuple(f.get("ruta_nombres") or ()),
     )
 
 

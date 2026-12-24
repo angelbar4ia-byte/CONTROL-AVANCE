@@ -28,6 +28,9 @@ class MotivoSinSumar(StrEnum):
     NINGUNA_PARTIDA = "ninguna_partida"
     LO_MEDIDO_MANDA = "lo_medido_manda"
     UNIDAD_DISTINTA = "unidad_distinta"
+    ELIGE_SU_PARTIDA = "elige_su_partida"
+    CAPA_SIN_CONCEPTO = "capa_sin_concepto"
+    CAPA_EN_OTRA_UNIDAD = "capa_en_otra_unidad"
 
 
 TITULOS: dict[MotivoSinSumar, str] = {
@@ -45,10 +48,16 @@ TITULOS: dict[MotivoSinSumar, str] = {
     MotivoSinSumar.NINGUNA_PARTIDA: "Ninguna partida lo recibe",
     MotivoSinSumar.LO_MEDIDO_MANDA: "La partida ya se mide con trazos propios",
     MotivoSinSumar.UNIDAD_DISTINTA: "Unidad distinta",
+    MotivoSinSumar.ELIGE_SU_PARTIDA: "Elige su partida",
+    MotivoSinSumar.CAPA_SIN_CONCEPTO: "Capa sin concepto para esa altura",
+    MotivoSinSumar.CAPA_EN_OTRA_UNIDAD: "El concepto de la capa no es de m²",
 }
 
 _QUE_HACER: dict[MotivoSinSumar, str] = {
-    MotivoSinSumar.FALTA_PARTIDA: "Agrega el concepto al presupuesto de la obra en ese nivel (el acero de un castillo, en la losa donde arranca su nivel).",
+    MotivoSinSumar.FALTA_PARTIDA: (
+        "Agrega el concepto al presupuesto de la obra: un acabado, con «Elegir del catálogo»; un castillo o una cadena, en su nivel "
+        "(su acero, en la losa donde arranca)."
+    ),
     MotivoSinSumar.CONCEPTO_EN_SOLICITUD: "Espera a que Control de obra autorice el concepto.",
     MotivoSinSumar.UNIDAD_NO_ADMITIDA: "Revisa el concepto del elemento: un castillo se cuenta en pza o ml y una cadena en ml.",
     MotivoSinSumar.SIN_CONCEPTO: "Pon al elemento el concepto que aplica en ese nivel y ubicación, o solicítalo.",
@@ -58,10 +67,13 @@ _QUE_HACER: dict[MotivoSinSumar, str] = {
     MotivoSinSumar.MAMPOSTERIA_SIN_CONCEPTO: "Solicita el concepto de esa mampostería o enlaza el muro a mano.",
     MotivoSinSumar.MAMPOSTERIA_SIN_PARTIDA: "Agrega el concepto al presupuesto de la obra en ese nivel y vuelve a elegir el artefacto en el muro.",
     MotivoSinSumar.MURO_SIN_NIVEL: "Fija el nivel del muro y vuelve a elegir el artefacto.",
-    MotivoSinSumar.VARIAS_PARTIDAS: "Asígnale nivel o espacio para que se sepa en cuál partida cuenta.",
+    MotivoSinSumar.VARIAS_PARTIDAS: "Asígnale nivel o espacio, o deja una sola partida de ese concepto, para que se sepa en cuál cuenta.",
     MotivoSinSumar.NINGUNA_PARTIDA: "Agrega el concepto al presupuesto de la obra donde se trazó.",
     MotivoSinSumar.LO_MEDIDO_MANDA: "Nada que hacer si los trazos propios ya la cubren; si no, quita esos enlaces.",
     MotivoSinSumar.UNIDAD_DISTINTA: "Pide a Control de obra que la partida y el elemento usen la misma unidad.",
+    MotivoSinSumar.ELIGE_SU_PARTIDA: "Di en cuál partida cuenta: se elige una vez por obra.",
+    MotivoSinSumar.CAPA_SIN_CONCEPTO: "Pon a la capa un concepto para esa altura.",
+    MotivoSinSumar.CAPA_EN_OTRA_UNIDAD: "Cambia el concepto de la capa por uno de m².",
 }
 
 
@@ -82,3 +94,5 @@ class Omision:
     cantidad: Decimal | None = None
     unidad: str | None = None
     origen_id: UUID | None = None
+    agrupa: bool = False
+    """El mismo problema en muchos muros se dice en UNA fila («31 muros»), no una por muro."""
