@@ -241,7 +241,7 @@ class RepositorioArtefactosGeneralesSQL:
 
     # -- Lo colocado ------------------------------------------------------------------------------------------------------------------------------
 
-    async def medidos(self, obra_id: UUID, cosa_id: UUID | None = None) -> list[dict[str, Any]]:
+    async def medidos(self, obra_id: UUID, cosa_id: UUID | None = None, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:
         """Lo colocado en la obra (o en una sola cosa: su trazo o su puerta) con lo que mide, en una consulta. La geometría de cada trazo se calcula una vez."""
         return await self._filas(
             """
@@ -251,6 +251,7 @@ class RepositorioArtefactosGeneralesSQL:
                 from artefacto_colocado ac left join vano v on v.id = ac.vano_id
                where ac.obra_id = :o and (cast(:c as uuid) is null or ac.trazo_id = cast(:c as uuid) or ac.vano_id = cast(:c as uuid)
                                           or ac.id = cast(:c as uuid))
+                 and (cast(:i as uuid[]) is null or ac.id = any(cast(:i as uuid[])))
             ), medidas as materialized (
               select t.id, app.geometria_efectiva(t.id, t.geometria) as g, p.escala_m_por_unidad as e, coalesce(t.pendiente_pct, 0) / 100 as s
                 from trazo t join plano p on p.id = t.plano_id
@@ -261,7 +262,7 @@ class RepositorioArtefactosGeneralesSQL:
               from cosas c join medidas m on m.id = c.en_trazo
              order by c.artefacto_id, c.id
             """,
-            o=str(obra_id), c=str(cosa_id) if cosa_id else None,
+            o=str(obra_id), c=str(cosa_id) if cosa_id else None, i=_ids(ids) if ids is not None else None,
         )
 
     async def colocados(self, *, obra_id: UUID | None = None, plano_id: UUID | None = None, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:

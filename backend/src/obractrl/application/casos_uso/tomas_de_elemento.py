@@ -9,6 +9,7 @@ actividad se rehace con ella.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -532,11 +533,12 @@ class SincronizarTomas:
             return []
         return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, solo=solo)
 
-    async def elementos_que_ya_cuenta_su_puerta(self, obra_id: UUID) -> dict[str, dict[str, str]]:
-        """Por colocado y elemento, lo que un artefacto puesto en una puerta o ventana no suma porque ella ya lo cuenta. Solo lee."""
+    async def elementos_que_ya_cuenta_su_puerta(self, obra_id: UUID, colocados: Sequence[Any]) -> dict[str, dict[str, str]]:
+        """Por colocado y elemento, lo que no suma porque su puerta o ventana ya lo cuenta. ``colocados``: solo los que están sobre una; los demás nunca lo
+        necesitan. Solo lee."""
         ya: dict[str, dict[str, str]] = {}
         if self._artefactos is not None and self._parametrico is not None:
-            await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ya_contados=ya)
+            await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ids=colocados, ya_contados=ya)
         return ya
 
     async def _tomas_de_castillos_de_la_red(

@@ -94,18 +94,19 @@ def destino_del_elemento(
 
 
 async def aportes_de_artefactos(
-    artefactos: Any, parametrico: Any, obra_id: UUID, *, trazos: Any | None = None, solo: UUID | None = None, ya_contados: dict[str, dict[str, str]] | None = None
+    artefactos: Any, parametrico: Any, obra_id: UUID, *, trazos: Any | None = None, solo: UUID | None = None, ids: Sequence[Any] | None = None,
+    ya_contados: dict[str, dict[str, str]] | None = None,
 ) -> list[Aporte]:
     """Un aporte por elemento y destino de lo colocado en la obra (con ``solo``, de una sola cosa: su trazo o su puerta).
 
     En una puerta o ventana no suma el elemento cuyo concepto ella ya cuenta; en ``ya_contados`` queda, por colocado y elemento, cómo decirlo."""
-    colocados = await artefactos.medidos(obra_id, solo)
+    colocados = await artefactos.medidos(obra_id, solo, ids)
     if not colocados:
         return []
-    ids = sorted({str(c["artefacto_id"]) for c in colocados})
-    fichas = {str(a["id"]): a for a in await artefactos.por_ids(ids)}
-    guardados = await artefactos.elementos_de(ids)
-    elementos = {i: elementos_del_artefacto(guardados.get(i, [])) for i in ids}
+    usados = sorted({str(c["artefacto_id"]) for c in colocados})
+    fichas = {str(a["id"]): a for a in await artefactos.por_ids(usados)}
+    guardados = await artefactos.elementos_de(usados)
+    elementos = {i: elementos_del_artefacto(guardados.get(i, [])) for i in usados}
     lugares = await LugaresDeLaObra.de(parametrico, obra_id, cosa=solo)
     puertas: dict[str, tuple[str, set[UUID]]] = {}
     if trazos is not None and any(c["vano_id"] is not None for c in colocados):

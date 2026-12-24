@@ -536,8 +536,12 @@ class ColocarArtefactos:
         for v in await self._repo.todas_las_versiones():
             versiones.setdefault(v["raiz_id"], []).append(v)
         ya: dict[str, dict[str, str]] = {}
-        for obra in {c["obra_id"] for c in colocados if c["vano_id"] is not None}:
-            ya.update(await self._tomas.elementos_que_ya_cuenta_su_puerta(UUID(str(obra))))
+        en_vanos: dict[str, list[Any]] = {}
+        for c in colocados:
+            if c["vano_id"] is not None:
+                en_vanos.setdefault(str(c["obra_id"]), []).append(c["id"])
+        for obra, ids in en_vanos.items():
+            ya.update(await self._tomas.elementos_que_ya_cuenta_su_puerta(UUID(obra), ids))
         salida = []
         for c in colocados:
             ficha = fichas[c["artefacto_id"]]
