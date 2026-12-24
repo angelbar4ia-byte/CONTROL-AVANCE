@@ -34,9 +34,9 @@ __all__ = [
     "TramoDelMuro",
     "area_de_la_banda",
     "capas_que_aplican",
-    "intervalos_frente_a",
     "cara_en_la_base",
     "caras_por_ubicacion",
+    "intervalos_frente_a",
     "partida_de_capa",
     "pedazos_del_muro",
 ]

@@ -198,3 +198,26 @@ async def test_el_muro_del_tipo_de_espacio_deja_de_contar_en_las_caras_con_capas
     lineas = {x["acabado"]: x for x in await ok(await control.get(f"{API}/obras/{escenario.obra_id}/acabados-de-espacio"))}
     assert float(lineas["muro"]["cantidad"]) == 0 and "capas" in lineas["muro"]["aviso"]
     assert float(lineas["azulejo"]["cantidad"]) > 0
+
+
+async def test_el_costo_del_artefacto_suma_sus_capas_por_cara(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    sin_capas = await casa.artefacto("Sin acabados", [], [])
+
+    async def capas(ubicacion: str) -> set[tuple[str, str, str, float, float]]:
+        ident = await casa.artefacto(f"Costo {ubicacion}", TRES, TRES, ubicacion=ubicacion, altura_m="3")
+        guardada = next(x for x in await ok(await control.get(f"{API}/muro-plantillas")) if x["id"] == ident)
+        cuerpo = {k: v for k, v in guardada.items() if k in ("nombre", "tipo", "material", "ubicacion", "altura_m", "partes", "elementos", "capas")}
+        r = await ok(await control.post(f"{API}/muro-artefacto/composicion", json={"plantilla": cuerpo, "largo_m": "6", "nivel": 1, "obra_id": str(escenario.obra_id)}))
+        return {(x["lado"], x["cara"], x["concepto_clave"], float(x["cantidad"]), float(x["precio"] or 0)) for x in r["capas"]}
+
+    # Interior: las dos caras interiores; 6 × 3 m, con el yeso cortado en 2.40 donde la capa lo trae por bandas.
+    interior = await capas("interior")
+    assert {(x[0], x[1]) for x in interior} == {("a", "interior"), ("b", "interior")}
+    assert ("a", "interior", "ALB-01010", 18.0, 10.0) in interior
+    assert {(x[0], x[1]) for x in await capas("barda")} == {("a", "fachada"), ("b", "fachada")}
+    pretil = await capas("pretil")
+    assert {(x[0], x[1]) for x in pretil} == {("a", "interior"), ("b", "fachada")}
+
+    costos = {x["plantilla_id"]: x for x in (await ok(await control.get(f"{API}/muro-plantillas/costos", params={"plano_id": casa.hoja["pb"]})))["plantillas"]}
+    assert float(costos[casa.plantilla]["total"]) > float(costos[sin_capas]["total"])

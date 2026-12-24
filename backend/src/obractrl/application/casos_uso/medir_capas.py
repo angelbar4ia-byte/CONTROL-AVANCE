@@ -29,8 +29,8 @@ from obractrl.domain.cuantificacion.capas_de_muro import (
     area_de_la_banda,
     capas_que_aplican,
     cara_en_la_base,
-    intervalos_frente_a,
     caras_por_ubicacion,
+    intervalos_frente_a,
     partida_de_capa,
     pedazos_del_muro,
 )
