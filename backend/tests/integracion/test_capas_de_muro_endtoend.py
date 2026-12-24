@@ -285,3 +285,22 @@ async def test_un_cuarto_cerrado_sin_losa_se_mide_como_fachada_y_se_avisa(
     assert any("cerrado sin losa" in a for a in ficha["avisos"]), ficha["avisos"]
     con_losa = await ok(await control.get(f"{API}/trazos/{casa.muros[('pb', 5)]}/muro/capas"))
     assert con_losa["avisos"] == []
+
+
+async def test_la_fachada_de_planta_baja_arranca_en_la_banqueta_de_cada_lado(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    casa = await _casa(control, escenario, presupuesto)
+    muro = await casa.muro("pb", (20, 0), (24, 0), nivel=1)  # suelto, fuera de las losas
+    for y, cota in ((-1, "-0.3"), (1, "0.2")):
+        cuerpo = {"version_plano": 1, "fuente": "pdf", "geometria_wkt": f"POINT(22 {y})", "enlaces": []}
+        punto = (await control.post(f"{API}/planos/{casa.hoja['pb']}/trazos", json=cuerpo)).json()["trazo_id"]
+        await ok(await control.put(f"{API}/trazos/{punto}/nivel-exterior", json={"cota_m": cota}))
+    ficha = await ok(await control.get(f"{API}/trazos/{muro}/muro/capas"))
+    m2 = {}
+    for lado in ficha["lados"]:
+        for r in lado["renglones"]:
+            if r["clave"] in ("ALB-01210", "ALB-01212"):
+                m2[(lado["lado"], r["clave"])] = float(r["m2"])
+    # La cara A (arriba en el plano, y < 0) tiene la banqueta a −0.30; la B, el terreno a +0.20.
+    assert m2 == pytest.approx({("a", "ALB-01210"): 12.0, ("a", "ALB-01212"): 1.2, ("b", "ALB-01210"): 11.2, ("b", "ALB-01212"): 0.0}, abs=0.011), ficha

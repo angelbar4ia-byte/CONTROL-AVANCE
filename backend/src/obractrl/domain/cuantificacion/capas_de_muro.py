@@ -75,6 +75,8 @@ class LadoDelTramo:
     """Con vacío: el piso de la planta de abajo, desde donde se mide su banda."""
     suelo_m: float = 0.0
     """La calle de ese lado: la cota del punto de nivel exterior o 0.00."""
+    suelo_propio: bool = False
+    """``suelo_m`` es el del punto de nivel exterior de ESTE lado (si no, es el del otro lado o 0.00)."""
     canto_m: float = 0.0
     """El espesor de la losa que cubre este lado: lo que la cara de fuera del otro lado sube de más."""
     techo_m: float | None = None
@@ -216,7 +218,10 @@ def _del_lado(
     if nivel is None:
         # La cara de fuera sube con el canto de la losa que el muro alcanza.
         canto = otro.canto_m if llega else 0.0
-        return [comun(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=base, tope0=tope0 + canto, tope1=tope1 + canto)]
+        # En la planta más baja (sin niveles de otra planta debajo), un lado con su propio punto de nivel arranca en él, esté más abajo o más
+        # arriba del piso (como «Fachada por bandas», D-656); sin punto propio, en la base del muro.
+        z0 = propio.suelo_m if propio.suelo_propio and abs(abajo - base) <= _AL_TECHO_M else base
+        return [comun(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=z0, tope0=tope0 + canto, tope1=tope1 + canto)]
     if inclinado:
         return [comun(cara="interior", planta_id=nivel.planta_id, piso_m=nivel.piso_m, z0=base, tope0=tope0, tope1=tope1, nivel_id=nivel.id)]
     salida: list[Pedazo] = []
@@ -309,7 +314,7 @@ def cara_en_la_base(pedazos: Sequence[Pedazo], lado: str) -> str | None:
     """La cara que un lado tiene en su base: la que ocupa más largo al pie del muro."""
     largos: dict[str, float] = {}
     for p in pedazos:
-        if p.lado == lado and p.z0 <= p.base_m + _EPS:
+        if p.lado == lado and p.z0 <= max(p.base_m, p.piso_m) + _EPS:  # con el terreno arriba, la cara empieza en la calle
             largos[p.cara] = largos.get(p.cara, 0.0) + p.s1 - p.s0
     return max(sorted(largos), key=lambda c: largos[c], default=None)
 

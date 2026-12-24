@@ -153,3 +153,21 @@ def test_en_un_vacio_se_ve_el_canto_de_la_losa_sobre_la_que_arranca_el_muro() ->
 
 def test_en_un_vacio_un_muro_cuya_base_no_es_esa_losa_empieza_en_su_base() -> None:
     assert _vacio_en(4.45, 1.8, "3") == [("interior", "3", 4.45, 6.25)]
+
+
+@pytest.mark.parametrize("suelo, abajo_de_3, arriba_de_3", [(-0.3, 12.0, 1.2), (0.2, 11.2, 0.0)])
+def test_en_la_planta_mas_baja_la_fachada_arranca_en_la_calle(suelo: float, abajo_de_3: float, arriba_de_3: float) -> None:
+    calle = LadoDelTramo(suelo_m=suelo, suelo_propio=True, piso_de_abajo_m=0.0)
+    (p, _) = pedazos_del_muro([TramoDelMuro(0, 4, 0, 3, calle, calle)], {"a": [(0, 4)], "b": [(0, 4)]}, _NIVELES)
+    assert area_de_la_banda(p, [], hasta_m=3.0) == pytest.approx(abajo_de_3)
+    assert area_de_la_banda(p, [], desde_m=3.0) == pytest.approx(arriba_de_3)
+    # En planta alta (hay piso de otra planta debajo) la cara sigue arrancando en la base del muro.
+    alta = LadoDelTramo(suelo_m=suelo, suelo_propio=True, piso_de_abajo_m=0.0)
+    (q, _) = pedazos_del_muro([TramoDelMuro(0, 4, 3.25, 3, alta, alta)], {"a": [(0, 4)], "b": [(0, 4)]}, _NIVELES)
+    assert q.z0 == 3.25
+
+
+def test_un_lado_sin_punto_de_nivel_propio_arranca_en_la_base_aunque_mida_con_la_calle_del_otro() -> None:
+    sin_punto = LadoDelTramo(suelo_m=-0.3, piso_de_abajo_m=0.0)
+    (p, _) = pedazos_del_muro([TramoDelMuro(0, 4, 0, 3, sin_punto, sin_punto)], {"a": [(0, 4)], "b": [(0, 4)]}, _NIVELES)
+    assert p.z0 == 0 and area_de_la_banda(p, [], hasta_m=3.0) == pytest.approx(4 * 2.7)

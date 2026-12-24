@@ -370,6 +370,7 @@ class MedidorDeCapas:
                     vacio=vacio is not None and vacio.origen == "losa",
                     piso_de_abajo_m=abajo,
                     suelo_m=next((s for s in (suelos if lado == "a" else suelos[::-1]) if s is not None), 0.0),
+                    suelo_propio=x.nivel_exterior_m is not None,
                     canto_m=float(x.espesor_m) if cubierto and x.espesor_m is not None else 0.0,
                     techo_m=float(x.cota_inferior_m) if cubierto and x.cota_inferior_m is not None else None,
                 )
@@ -558,7 +559,7 @@ class MedidorDeCapas:
                 else:
                     nombre = str(planta.get("descripcion") or "interior")
             nombres = [nombre]
-            if p.cara == "fachada" and p.z0 <= p.base_m + _EPS:
+            if p.cara == "fachada" and p.z0 <= max(p.base_m, p.piso_m) + _EPS:
                 # Un lado sin losa (no un vacío dibujado) que da a un ciclo cerrado de muros: puede ser un patio o un cuarto al que le falta su losa.
                 t = self._tramo_en(tramos, (p.s0 + p.s1) / 2)
                 propio = t.a if lado == "a" else t.b
@@ -645,5 +646,6 @@ class MedidorDeCapas:
 
 def _con_nivel(lado: LadoDelTramo, nivel_id: str) -> LadoDelTramo:
     return LadoDelTramo(
-        nivel_id=nivel_id, vacio=lado.vacio, piso_de_abajo_m=lado.piso_de_abajo_m, suelo_m=lado.suelo_m, canto_m=lado.canto_m, techo_m=lado.techo_m
+        nivel_id=nivel_id, vacio=lado.vacio, piso_de_abajo_m=lado.piso_de_abajo_m, suelo_m=lado.suelo_m, suelo_propio=lado.suelo_propio, canto_m=lado.canto_m,
+        techo_m=lado.techo_m
     )
