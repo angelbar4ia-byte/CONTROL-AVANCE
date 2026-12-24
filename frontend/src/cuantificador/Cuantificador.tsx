@@ -23,7 +23,7 @@
 import { useEspaciosDeLaObra } from './EspaciosDeLaObra';
 import { PanelLeft, PanelRight, Upload } from 'lucide-react';
 import { useIsMutating, useQueries } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
@@ -136,6 +136,7 @@ import { arbolDeCuantificacion, trazosDeConceptos } from './arbol';
 import { Modal } from '@/lib/Modal';
 import { BarraDeFunciones, BarraDeTrazo, type ClaveDeInterruptor, type Interruptor } from './BarraDeHerramientas';
 import { CuadroDeDatos } from './CuadroDeDatos';
+import { crearColaDeTramos } from './colaDeTramos';
 import { crearHistorial } from './historial';
 import { BotonDeAyudas } from './AyudasDeDibujo';
 import {
@@ -1153,12 +1154,15 @@ export function EspacioDeTrazo({
   );
   /** El castillo elegido en la planta: sobre él se cambia el tipo, se mueve, se elimina o se restaura. */
   const [castilloElegido, setCastilloElegido] = useState<string | null>(null);
-  /** Trazar muro: el último nodo (o el punto) desde donde sigue el siguiente tramo; `null` = aún no hay primer clic. */
-  const [muroEnCurso, setMuroEnCurso] = useState<{ readonly nodoId: string | null; readonly punto: Punto } | null>(null);
+  /** Trazar muro: la cadena de puntos clicados y la fila de tramos por guardar (`colaDeTramos`). */
+  const [colaDeMuros] = useState(crearColaDeTramos);
+  const muros = useSyncExternalStore(colaDeMuros.suscribir, colaDeMuros.estado);
   /** Trazar muro tiene dos modos: trazar tramos o mover un nodo (dos clics: el nodo y su destino). */
   const [modoDeMuro, setModoDeMuro] = useState<'trazar' | 'mover' | 'divisoria' | 'partir' | 'castillo'>('trazar');
   const [nodoPorMover, setNodoPorMover] = useState<string | null>(null);
   const [divisoriaDesde, setDivisoriaDesde] = useState<{ nodo_id: string } | { x: number; y: number } | null>(null);
+  /** Trazando tramos de muro: lo que se ve en curso y a lo que se alinea sale de la fila, no del borrador. */
+  const trazandoLaRed = herramienta === 'muro' && modoDeMuro === 'trazar';
   const quitarHueco = useQuitarHuecoApiV1TrazosTrazoIdHuecosHuecoIdDelete<ErrorApi>();
   const transformar = useTransformarTrazosApiV1TrazosTransformarPost<ErrorApi>();
   const colocarVano = useColocarVanoApiV1TrazosTrazoIdVanosPost<ErrorApi>();
@@ -1499,8 +1503,11 @@ export function EspacioDeTrazo({
     );
   }
 
+  // Otra herramienta u otra hoja terminan la cadena, lleguen por donde lleguen; lo ya clicado se sigue guardando.
+  useEffect(() => () => colaDeMuros.cortar(), [colaDeMuros, herramienta, planoElegido]);
+
   function limpiarDibujo() {
-    setMuroEnCurso(null);
+    colaDeMuros.cortar();
     setNodoPorMover(null);
     setDivisoriaDesde(null);
     setBorrador([]);
@@ -1661,15 +1668,8 @@ export function EspacioDeTrazo({
       setAviso('Trazar muro: elige el grosor del muro activo en el panel de opciones. Esc termina.');
       return;
     }
-    const punto: Punto = cerca ? [cerca.x, cerca.y] : p;
-    const extremo = cerca ? { nodo_id: cerca.id } : { x: p[0], y: p[1] };
-    if (muroEnCurso === null) {
-      setMuroEnCurso({ nodoId: cerca?.id ?? null, punto });
-      setBorrador([punto]);
-      return;
-    }
-    const origen = muroEnCurso.nodoId !== null ? { nodo_id: muroEnCurso.nodoId } : { x: muroEnCurso.punto[0], y: muroEnCurso.punto[1] };
-    const conGrosor = true;
+    // Lo que sigue se toma ahora, con el clic: el tramo puede mandarse después, cuando ya se haya elegido otra cosa.
+    const hoja = plano;
     const medida = tipoDelConcepto === 'area' || tipoDelConcepto === 'lineal' ? ('longitud' as const) : null;
     const enlaces =
       conceptoEnFoco && medida && !medicionActiva
@@ -1683,32 +1683,42 @@ export function EspacioDeTrazo({
             },
           ]
         : [];
-    try {
-      const r = await trazarTramo.mutateAsync({
-        planoId: plano.id,
-        data: {
-          version_plano: plano.version,
-          desde: origen,
-          hasta: extremo,
-          grosor_m: String(grosorUsado),
-          alineacion,
-          enlaces,
-          ...(conGrosor && muroNuevo.plantillaId ? { muro_plantilla_id: muroNuevo.plantillaId } : {}),
-          ...(muroNuevo.plantillaId && muroNuevo.nivelId ? { muro_nivel_id: muroNuevo.nivelId } : {}),
-          ...(muroNuevo.plantillaId && muroNuevo.etapaId ? { muro_etapa_id: muroNuevo.etapaId } : {}),
-          ...(conGrosor && nivelDeTrazo?.id ? { nivel_piso_techo_id: nivelDeTrazo.id } : {}),
-        },
-      });
-      if (muroNuevo.tipo) {
-        await clasificarMuro.mutateAsync({ trazoId: r.trazo_id, data: { tipo: muroNuevo.tipo } });
-      }
-      setMuroEnCurso({ nodoId: r.nodo_fin_id, punto });
-      setBorrador([punto]);
-      refrescarLaRed();
-      setAviso(`Tramo trazado (${fmtNum(r.recalculos[0]?.cantidad_total)} medidos). Sigue con el siguiente nodo; Esc termina.`);
-    } catch (err) {
-      setAviso(`No se pudo trazar el tramo: ${err instanceof Error ? err.message : 'error'}`);
-    }
+    const datos = {
+      version_plano: hoja.version,
+      grosor_m: String(grosorUsado),
+      alineacion,
+      enlaces,
+      ...(muroNuevo.plantillaId ? { muro_plantilla_id: muroNuevo.plantillaId } : {}),
+      ...(muroNuevo.plantillaId && muroNuevo.nivelId ? { muro_nivel_id: muroNuevo.nivelId } : {}),
+      ...(muroNuevo.plantillaId && muroNuevo.etapaId ? { muro_etapa_id: muroNuevo.etapaId } : {}),
+      ...(nivelDeTrazo?.id ? { nivel_piso_techo_id: nivelDeTrazo.id } : {}),
+    };
+    const tipoDeMuro = muroNuevo.tipo;
+    colaDeMuros.clic({
+      hoja: hoja.id,
+      punto: p,
+      tolerancia,
+      nodo: cerca ? { id: cerca.id, punto: [cerca.x, cerca.y] } : null,
+      guardar: async (desde, hasta, sigueEnLaCadena) => {
+        const r = await trazarTramo.mutateAsync({ planoId: hoja.id, data: { ...datos, desde, hasta } });
+        let sinTipo = '';
+        if (tipoDeMuro) {
+          // El tramo ya está guardado: si no se le pone el tipo, se dice y la fila sigue.
+          await clasificarMuro.mutateAsync({ trazoId: r.trazo_id, data: { tipo: tipoDeMuro } }).catch((err: unknown) => {
+            sinTipo = ` No se le puso el tipo de muro: ${err instanceof Error ? err.message : 'error'}`;
+          });
+        }
+        refrescarLaRed();
+        const sigue = sigueEnLaCadena() ? ' Sigue con el siguiente nodo; Esc termina.' : '';
+        setAviso(`Tramo trazado (${fmtNum(r.recalculos[0]?.cantidad_total)} medidos).${sigue}${sinTipo}`);
+        return { nodoIniId: r.nodo_ini_id, nodoFinId: r.nodo_fin_id };
+      },
+      alFallar: ({ causa, sinGuardar }) => {
+        const cuantos = sinGuardar === 1 ? 'No se guardó 1 tramo.' : `No se guardaron ${sinGuardar} tramos.`;
+        setAviso(`No se pudo trazar el tramo: ${causa instanceof Error ? causa.message : 'error'} ${cuantos}`);
+        refrescarLaRed();
+      },
+    });
   }
 
   function cambiarHerramienta(nueva: Herramienta) {
@@ -2560,6 +2570,10 @@ export function EspacioDeTrazo({
   }
 
   function quitarUltimoClic() {
+    if (trazandoLaRed) {
+      colaDeMuros.retroceder();
+      return;
+    }
     setBorrador((a) => a.slice(0, -1));
     setTramosContorno((t) => t.slice(0, -1));
   }
@@ -2580,7 +2594,7 @@ export function EspacioDeTrazo({
    * ángulo de trabajo. Mayús invierte el ortogonal mientras se mantiene.
    */
   function asistir(bruto: Punto, porPixel: number) {
-    const enCurso = herramienta === 'hueco' ? huecoEnCurso : borrador;
+    const enCurso = herramienta === 'hueco' ? huecoEnCurso : trazandoLaRed ? muros.cadena : borrador;
     const desde = enCurso.length > 0 ? (enCurso[enCurso.length - 1] as Punto) : null;
     const referencia = referenciasOn
       ? buscarReferencia(
@@ -4379,7 +4393,7 @@ export function EspacioDeTrazo({
                   if (nuevos.length > 1) setAviso(`${nuevos.length} trazos elegidos con la ventana.`);
                 }}
                 herramienta={herramienta}
-                borrador={polilineaEnCurso ? borrador : []}
+                borrador={trazandoLaRed ? muros.sinGuardar : polilineaEnCurso ? borrador : []}
                 marcas={
                   herramienta === 'muro'
                     ? nodosDeLaRed.map((n): Punto => [n.x, n.y])
@@ -4402,7 +4416,7 @@ export function EspacioDeTrazo({
                 castillos={castillosEnLaPlanta}
                 castilloElegidoId={castilloElegido}
                 muroDeCastillosId={seleccion?.tipo === 'trazo' ? seleccion.id : null}
-                castillosInteractivos={herramienta === 'seleccionar' || (herramienta === 'muro' && muroEnCurso === null)}
+                castillosInteractivos={herramienta === 'seleccionar' || (herramienta === 'muro' && muros.cadena.length === 0)}
                 onElegirCastillo={elegirCastilloEnLaPlanta}
                 onMoverCastillo={moverCastilloEnLaPlanta}
                 vanos={vanosVisibles}
@@ -4552,7 +4566,7 @@ export function EspacioDeTrazo({
                       ? nodoPorMover === null
                         ? 'Mover nodo: clic en un nodo'
                         : 'Clic en el destino del nodo · Esc cancela'
-                      : muroEnCurso === null
+                      : muros.cadena.length === 0
                         ? 'Trazar muro: clic en el primer nodo (se engancha a los que ya hay)'
                         : 'Clic en el siguiente nodo · Esc termina'}
                   </span>
@@ -4758,7 +4772,8 @@ export function EspacioDeTrazo({
             {listaDeNotas.length} {listaDeNotas.length === 1 ? 'nota' : 'notas'}
           </span>
           <span data-testid="autoguardado" aria-live="polite" title="Cada cambio llega a la API al momento">
-            {guardandoAhora ? 'Guardando…' : 'Todo guardado'}
+            {/* La fila de muros tiene huecos entre un envío y el siguiente: cuenta mientras quede algo. */}
+            {guardandoAhora || muros.pendientes > 0 ? 'Guardando…' : 'Todo guardado'}
           </span>
           <span className="text-mute" style={{ marginLeft: 'auto' }} title="Atajos de teclado de las herramientas; en pantalla táctil, dos dedos acercan">
             Atajos: {Object.keys(ATAJOS).map((k) => k.toUpperCase()).join(' ')} · táctil: 2 dedos zoom
