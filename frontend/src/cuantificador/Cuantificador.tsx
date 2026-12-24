@@ -3150,7 +3150,7 @@ export function EspacioDeTrazo({
       ? bandaDeLinea(previa.puntos, grosorUsado * unidadesPorMetro, alineacion)
       : [];
   const fantasma = (() => {
-    if (forma === 'punto' && formaPunto !== null && cursor !== null) {
+    if (forma === 'punto' && formaPunto !== null && cursor !== null && colocacion.activo === null) {
       return poligonoDeForma(cursor, formaPunto, unidadesPorMetro);
     }
     // Copiar en lote: el contorno de la pieza elegida, siguiendo al cursor.
@@ -3434,6 +3434,9 @@ export function EspacioDeTrazo({
             )}
             <div className="text-mute text-xs">Una nota no suma cantidad.</div>
           </>
+        ) : colocadoDelTrazo && idsElegidos.length <= 1 ? (
+          // Un trazo de artefacto solo dice del artefacto: no admite elemento, medición ni enlaces (A2).
+          <ColocadoElegido obraId={obraId} colocado={colocadoDelTrazo} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
         ) : seleccionado ? (
           <>
             {idsElegidos.length > 1 && (
@@ -3480,9 +3483,6 @@ export function EspacioDeTrazo({
               }
             />
             <MarcasDeUnidadDelTrazo trazoId={seleccionado.id as string} />
-            {colocadoDelTrazo && (
-              <ColocadoElegido obraId={obraId} colocado={colocadoDelTrazo} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
-            )}
             <ElementoDelTrazo
               obraId={obraId}
               planoId={planoElegido}
@@ -4306,6 +4306,7 @@ export function EspacioDeTrazo({
 
               <div className="estacion__paneles">
                 {!modoSolicitud &&
+                  colocacion.activo === null &&
                   (herramienta === 'linea' ||
                   herramienta === 'muro' ||
                   herramienta === 'polilinea' ||
@@ -4555,7 +4556,7 @@ export function EspacioDeTrazo({
                   />
                 )}
                 {colocacion.activo && (
-                  <div className="badge badge--info row" data-testid="trazando-con" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="badge badge--info row" data-testid="trazando-con" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', height: 'auto', maxWidth: '100%' }}>
                     <span>
                       Trazando con «{colocacion.activo.nombre}» · {colocacion.puestos === 1 ? '1 puesto' : `${colocacion.puestos} puestos`} · Esc para terminar
                     </span>
@@ -4818,7 +4819,7 @@ export function EspacioDeTrazo({
                   {PASOS_DE_LA_FORMA[forma as HerramientaDeDibujo]} · clic {borrador.length + 1} de {clicsDeLaForma} · Esc descarta
                 </span>
               )}
-              {forma === 'punto' && formaPunto !== null && (
+              {forma === 'punto' && formaPunto !== null && colocacion.activo === null && (
                 <span className="text-mute text-xs">
                   Clic para estampar: {formaPunto.nombre ?? NOMBRE_DE_FORMA[formaPunto.tipo]} {formaPunto.anchoM} ×{' '}
                   {formaPunto.altoM} m

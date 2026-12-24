@@ -48,7 +48,7 @@ export function GeneralesDelPresupuesto({ elegido, onElegir, onAbrir }: Props) {
               </span>
             )}
             {!trazable && onAbrir && (
-              <button type="button" className="btn btn--ghost btn--sm" onClick={() => onAbrir(`${GENERAL}${a.id}`)}>
+              <button type="button" className="btn btn--ghost btn--sm" style={{ minHeight: 44 }} onClick={() => onAbrir(`${GENERAL}${a.id}`)}>
                 Abrir el artefacto
               </button>
             )}
