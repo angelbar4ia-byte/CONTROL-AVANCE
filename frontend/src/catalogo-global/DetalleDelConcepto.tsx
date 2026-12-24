@@ -19,6 +19,7 @@ import type {
   ConceptoGlobalRespuesta,
   VersionDelCatalogoRespuesta,
 } from '@/api/generado/modelo';
+import { BotonDeHistorial, HistorialDeCosto } from '@/catalogos/HistorialDeCosto';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtFecha, fmtMXN, fmtNum } from '@/lib/formato';
 import { Sheet } from '@/lib/Sheet';
@@ -28,6 +29,7 @@ import { PedirPrecio } from './PreciosPedidos';
 import { diferenciaPct, estadoDeVersion, puedeAutorizar, puedePreparar } from './reglas';
 
 type Paso = 'autorizar' | 'devolver' | 'principal' | 'retirar';
+type InsumoElegido = { readonly id: string; readonly clave: string };
 
 interface Props {
   readonly conceptoId: string;
@@ -40,6 +42,7 @@ export function DetalleDelConcepto({ conceptoId, rol, catalogo, onCerrar }: Prop
   const queryClient = useQueryClient();
   const [editando, setEditando] = useState<VersionDelCatalogoRespuesta | 'primera' | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [insumo, setInsumo] = useState<InsumoElegido | null>(null);
   const consulta = useVerConceptoDelCatalogoGlobalApiV1CatalogoGlobalConceptoIdGet<ConceptoConVersionesRespuesta, ErrorApi>(conceptoId);
 
   // El precio que rige lo usan el cuantificador, los presupuestos y la explosión: se refresca todo lo que lo cite.
@@ -76,7 +79,19 @@ export function DetalleDelConcepto({ conceptoId, rol, catalogo, onCerrar }: Prop
 
   return (
     <Sheet titulo={datos?.clave ?? 'Concepto'} subtitulo={datos?.unidad ?? undefined} ancho={900} onCerrar={onCerrar}>
-      <div className="sheet__body col gap-12">
+      {/* En el mismo cajón, y no en otro encima: Escape cerraría los dos. */}
+      {insumo && (
+        <div className="sheet__body col gap-12">
+          <div className="row gap-8">
+            <button type="button" className="btn btn--sm" onClick={() => setInsumo(null)}>
+              ← Volver al concepto
+            </button>
+            <strong className="mono">{insumo.clave}</strong>
+          </div>
+          <HistorialDeCosto insumoId={insumo.id} />
+        </div>
+      )}
+      <div className="sheet__body col gap-12" style={insumo ? { display: 'none' } : undefined}>
         {consulta.isLoading && <div className="text-mute text-sm">Cargando…</div>}
         {consulta.error && <ErrorBanner mensaje={consulta.error.message} />}
         {decidir.error && <ErrorBanner mensaje={decidir.error.message} />}
@@ -135,6 +150,7 @@ export function DetalleDelConcepto({ conceptoId, rol, catalogo, onCerrar }: Prop
                   setAviso(null);
                   decidir.mutate({ version: v, paso, nota });
                 }}
+                onHistorial={setInsumo}
               />
             ))}
           </>
@@ -151,6 +167,7 @@ function TarjetaDeVersion({
   ocupado,
   onEditar,
   onPaso,
+  onHistorial,
 }: {
   readonly version: VersionDelCatalogoRespuesta;
   readonly principal: VersionDelCatalogoRespuesta | undefined;
@@ -158,6 +175,7 @@ function TarjetaDeVersion({
   readonly ocupado: boolean;
   readonly onEditar: () => void;
   readonly onPaso: (paso: Paso, nota?: string) => void;
+  readonly onHistorial: (insumo: InsumoElegido) => void;
 }) {
   const [verMatriz, setVerMatriz] = useState(v.es_principal || v.estado === 'por_autorizar');
   const [nota, setNota] = useState<string | null>(null);
@@ -257,7 +275,7 @@ function TarjetaDeVersion({
           </form>
         )}
 
-        {verMatriz && <Matriz version={v} />}
+        {verMatriz && <Matriz version={v} onHistorial={onHistorial} />}
       </div>
     </section>
   );
@@ -293,7 +311,7 @@ function cantidad(valor: string | null | undefined): string {
   return valor == null ? '—' : Number(valor).toLocaleString('es-MX', { maximumFractionDigits: 6 });
 }
 
-function Matriz({ version: v }: { readonly version: VersionDelCatalogoRespuesta }) {
+function Matriz({ version: v, onHistorial }: { readonly version: VersionDelCatalogoRespuesta; readonly onHistorial: (insumo: InsumoElegido) => void }) {
   if (v.renglones == null) {
     return <span className="text-sm text-mute">Esta versión no guardó su matriz.</span>;
   }
@@ -321,7 +339,10 @@ function Matriz({ version: v }: { readonly version: VersionDelCatalogoRespuesta 
               </td>
               <td className="text-sm">{r.unidad ?? '—'}</td>
               <td className="is-num mono">{cantidad(r.cantidad)}</td>
-              <td className="is-num mono">{r.costo_unitario == null ? 'Sin precio' : fmtMXN(r.costo_unitario)}</td>
+              <td className="is-num mono">
+                {r.insumo_id && <BotonDeHistorial clave={r.clave} onClick={() => onHistorial({ id: r.insumo_id!, clave: r.clave })} />}{' '}
+                {r.costo_unitario == null ? 'Sin precio' : fmtMXN(r.costo_unitario)}
+              </td>
               <td className="is-num mono">{r.importe == null ? '—' : `$${fmtNum(r.importe)}`}</td>
             </tr>
           ))}

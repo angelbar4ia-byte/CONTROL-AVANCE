@@ -278,3 +278,126 @@ async def test_empieza_con_el_factor_con_que_cotiza_la_organizacion(escenario: E
         "insert into configuracion (org_id, ambito, clave, valor) values (:o, 'global', 'cotizacion_factor', '0.65'::jsonb)", o=str(escenario.org_id)
     )
     assert Decimal((await _ver(proyectos, await _crear(proyectos)))["venta"]["factor"]) == Decimal("0.65")
+
+
+async def test_solo_control_de_obra_baja_del_sobrecosto_minimo(
+    base: dict[str, str], proyectos: httpx.AsyncClient, costos: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    minimo = f"{H}/sobrecosto-minimo"
+    assert (await proyectos.get(minimo)).json() == {"pct": None}
+    anterior = await _crear(proyectos)
+    await _agregar(proyectos, anterior, tipo="concepto", concepto_id=base["muro"], cantidad="1")
+    # Sin mínimo, cualquiera cotiza al costo.
+    assert (await proyectos.put(f"{H}/{anterior}/sobrecosto", json={"modo": "factor", "factor": "1"})).status_code == 204
+    assert (await _ver(proyectos, anterior))["bajo_el_minimo"] is False
+
+    for c in (proyectos, costos):
+        assert (await c.put(minimo, json={"pct": "10"})).status_code == 403
+    assert (await control.put(minimo, json={"pct": "-1"})).status_code == 422
+    assert (await control.put(minimo, json={"pct": "50"})).status_code == 204
+    assert Decimal((await proyectos.get(minimo)).json()["pct"]) == 50
+
+    # La que ya estaba por debajo no cambia: se marca, y no se cotiza sin que Control de obra lo autorice.
+    vista = await _ver(proyectos, anterior)
+    assert (vista["bajo_el_minimo"], Decimal(vista["venta"]["minimo_pct"]), Decimal(vista["total_venta"])) == (True, 50, 100)
+    rechazada = await proyectos.post(f"{H}/{anterior}/cotizaciones", json={"cliente": "Ana"})
+    assert rechazada.status_code == 422 and "el mínimo es 50" in rechazada.text
+
+    # La nueva empieza cumpliéndolo, aunque el factor de la organización (0.7) no llegue.
+    hoja = await _crear(proyectos, cliente="Ana")
+    await _agregar(proyectos, hoja, tipo="concepto", concepto_id=base["muro"], cantidad="1")
+    vista = await _ver(proyectos, hoja)
+    assert vista["bajo_el_minimo"] is False and Decimal(vista["total_venta"]) == 150
+
+    url = f"{H}/{hoja}/sobrecosto"
+    treinta = {"modo": "porcentajes", "utilidad": "30"}
+    for c in (proyectos, costos):
+        r = await c.put(url, json=treinta)
+        assert r.status_code == 422 and "Solo Control de obra" in r.text
+    assert Decimal((await _ver(proyectos, hoja))["total_venta"]) == 150
+    assert (await control.put(url, json=treinta)).status_code == 204
+    vista = await _ver(proyectos, hoja)
+    assert (vista["bajo_el_minimo"], Decimal(vista["venta"]["minimo_pct"]), Decimal(vista["venta"]["minimo_de_la_organizacion_pct"])) == (False, 30, 50)
+    assert vista["venta"]["minimo_autorizado_por"] == "control_obra Test" and vista["venta"]["minimo_autorizado_en"] is not None
+    # Lo autorizado es un piso: de ahí para arriba lo mueve cualquiera, y hacia abajo hay que volver a pedirlo.
+    assert (await proyectos.put(url, json={"modo": "porcentajes", "utilidad": "35"})).status_code == 204
+    assert (await proyectos.put(url, json=treinta)).status_code == 204
+    assert (await proyectos.put(url, json={"modo": "porcentajes", "utilidad": "29.99"})).status_code == 422
+    assert (await proyectos.post(f"{H}/{hoja}/cotizaciones", json={})).status_code == 201
+
+    # Es de esta hoja: su copia vuelve a necesitar autorización.
+    copia = await _ver(proyectos, await _crear(proyectos, copiar_de=hoja))
+    assert (copia["bajo_el_minimo"], Decimal(copia["venta"]["minimo_pct"])) == (True, 50)
+    lista = {h["id"]: h["bajo_el_minimo"] for h in (await proyectos.get(H)).json()}
+    assert lista == {anterior: True, hoja: False, copia["id"]: True}
+
+    # Control de obra cotiza por debajo sin más trámite, y al volver arriba del mínimo la autorización se retira.
+    assert (await control.post(f"{H}/{anterior}/cotizaciones", json={"cliente": "Ana"})).status_code == 201
+    assert (await control.put(url, json={"modo": "factor", "factor": "0.5"})).status_code == 204
+    assert (await _ver(proyectos, hoja))["venta"]["minimo_autorizado_en"] is None
+    assert (await proyectos.put(url, json=treinta)).status_code == 422
+    assert (await control.put(minimo, json={"pct": None})).status_code == 204
+    assert (await proyectos.put(url, json=treinta)).status_code == 204
+
+
+async def test_que_pasa_si_sube_un_insumo_y_su_historial(
+    escenario: Escenario, base: dict[str, str], proyectos: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    acero = str(uuid.uuid4())
+    await _sql(
+        "insert into insumo (id, org_id, clave, descripcion, unidad_id, tipo, costo_base) values (:i, :o, 'ACERO-HOJA', 'Varilla', :u, 'material', 20)",
+        i=acero, o=str(escenario.org_id), u=base["unidad"],
+    )
+    r = await control.post(
+        f"/api/v1/catalogo-global/{base['firme']}/versiones",
+        json={
+            "motivo": "matriz", "enviar": True,
+            "renglones": [{"tipo_hijo": "insumo", "clave": "ACERO-HOJA", "categoria": "material", "cantidad": "2", "costo_unitario": "20"}],
+        },
+    )
+    assert r.status_code == 201, r.text
+    hoja = await _crear(proyectos)
+    for concepto in ("firme", "muro"):
+        await _agregar(proyectos, hoja, tipo="concepto", concepto_id=base[concepto], cantidad="10")
+    assert (await control.put(f"{H}/{hoja}/sobrecosto", json={"modo": "factor", "factor": "0.5"})).status_code == 204
+    assert (await control.put(f"{H}/sobrecosto-minimo", json={"pct": "95"})).status_code == 204
+    [insumo] = (await proyectos.get(f"{H}/{hoja}/explosion")).json()["insumos"]
+    assert insumo["insumo_id"] == acero
+
+    async def simular(**cuerpo: Any) -> dict[str, Any]:
+        r = await proyectos.post(f"{H}/{hoja}/simulacion", json=cuerpo)
+        assert r.status_code == 200, r.text
+        s: dict[str, Any] = r.json()
+        return s
+
+    s = await simular(cambios=[{"clave": "ACERO-HOJA", "pct": "10"}])
+    # 20 de acero de $20 a $22: el costo sube de $1,400 a $1,440. El muro no tiene matriz: se queda.
+    assert [Decimal(s[k]) for k in ("costo_antes", "costo_ahora", "venta_antes", "venta_ahora")] == [1400, 1440, 2800, 2880]
+    assert (Decimal(s["sobrecosto_pct"]), Decimal(s["sobrecosto_sin_subir_pct"]), s["bajo_el_minimo"]) == (100, Decimal("94.4444"), True)
+    [cambiado] = s["insumos"]
+    assert (cambiado["insumo_id"], cambiado["descripcion"], Decimal(cambiado["costo_ahora"])) == (acero, "Varilla", 22)
+    assert [c["clave"] for c in s["conceptos"]] == ["FIRME"] and [x["clave"] for x in s["sin_desglose"]] == ["MURO"]
+    # Solo calcula.
+    assert Decimal((await _ver(proyectos, hoja))["total"]) == 1400
+    assert (await simular())["insumos"] == []
+    assert (await proyectos.post(f"{H}/{hoja}/simulacion", json={"cambios": [{"clave": "X", "pct": "-100"}]})).status_code == 422
+    assert (await proyectos.post(f"{H}/{uuid.uuid4()}/simulacion", json={})).status_code == 404
+
+    # El catálogo cambia: con los costos de hoy, la hoja costaría 20 × $5 más.
+    assert (await simular(costos_de_hoy=True))["insumos"] == []
+    await _sql("update insumo set costo_base_actualizado = 25, origen = 'almacen' where id = :i", i=acero)
+    assert Decimal((await simular(costos_de_hoy=True))["costo_ahora"]) == 1500
+    historial = f"/api/v1/insumos/{acero}/historial-de-costo"
+    h = (await proyectos.get(historial)).json()
+    assert (h["clave"], h["unidad"], Decimal(h["costo"])) == ("ACERO-HOJA", "M2-HOJA", 25)
+    assert [(Decimal(c["costo"]), c["origen"], c["variacion_pct"] and Decimal(c["variacion_pct"])) for c in h["cambios"]] == [
+        (20, "base", None), (25, "almacen", 25),
+    ]
+    await _sql("update insumo set costo_base_actualizado = 0, costo_base = 0 where id = :i", i=acero)
+    h = (await proyectos.get(historial)).json()
+    assert h["costo"] is None and h["cambios"][-1]["costo"] is None
+    assert (await simular(costos_de_hoy=True))["sin_costo_hoy"] == ["ACERO-HOJA"]
+    assert (await proyectos.get(f"/api/v1/insumos/{uuid.uuid4()}/historial-de-costo")).status_code == 404
+    async with await _con_rol(escenario, "residente") as residente:
+        assert (await residente.get(historial)).status_code == 403
+        assert (await residente.post(f"{H}/{hoja}/simulacion", json={})).status_code == 403

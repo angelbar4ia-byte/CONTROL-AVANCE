@@ -11,16 +11,24 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from enum import StrEnum
 
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja
 
-__all__ = ["CONCEPTOS", "Cargo", "ConceptoDeSobrecosto", "DesgloseDeVenta", "ModoDeSobrecosto", "Sobrecosto", "desglosar"]
+__all__ = [
+    "CONCEPTOS", "Cargo", "ConceptoDeSobrecosto", "DesgloseDeVenta", "ModoDeSobrecosto", "Sobrecosto", "SobrecostoBajoElMinimo", "bajo_el_minimo",
+    "desglosar", "factor_inicial", "minimo_que_rige", "validar_minimo",
+]
 
 _CENTAVO = Decimal("0.01")
 _CIEN = Decimal(100)
 _CUATRO_DEC = Decimal("0.0001")
+_SEIS_DEC = Decimal("0.000001")
+
+
+class SobrecostoBajoElMinimo(ErrorDeHoja):
+    """Solo Control de obra baja del mínimo."""
 
 
 class ModoDeSobrecosto(StrEnum):
@@ -70,6 +78,11 @@ class Sobrecosto:
         if self.modo is ModoDeSobrecosto.FACTOR:
             return 1 / self.factor
         return self._producto(CONCEPTOS)
+
+    @property
+    def pct(self) -> Decimal:
+        """Sobre el costo directo: 42.8571 con factor 0.7."""
+        return ((self.multiplicador - 1) * _CIEN).quantize(_CUATRO_DEC, ROUND_HALF_UP)
 
     @property
     def porcentajes(self) -> dict[ConceptoDeSobrecosto, Decimal | None]:
@@ -127,7 +140,35 @@ def desglosar(sobrecosto: Sobrecosto, *, costo: Decimal, venta: Decimal) -> Desg
             )
             acumulado = siguiente
     return DesgloseDeVenta(
-        sobrecosto_pct=((sobrecosto.multiplicador - 1) * _CIEN).quantize(_CUATRO_DEC, ROUND_HALF_UP),
+        sobrecosto_pct=sobrecosto.pct,
         cargos=tuple(cargos),
         redondeo=venta - (costo * sobrecosto.multiplicador).quantize(_CENTAVO, ROUND_HALF_UP),
     )
+
+
+# --- El mínimo (0229) -------------------------------------------------------------------------------------------
+
+
+def minimo_que_rige(de_la_organizacion: Decimal | None, autorizado: Decimal | None) -> Decimal | None:
+    """En una hoja: el de la organización o, si Control de obra autorizó bajar, hasta donde autorizó. Nulo: no hay mínimo."""
+    if de_la_organizacion is None or autorizado is None:
+        return de_la_organizacion
+    return min(de_la_organizacion, autorizado)
+
+
+def bajo_el_minimo(pct: Decimal, minimo: Decimal | None) -> bool:
+    """A dos decimales, como se lee: el factor 0.7 (42.8571 %) cumple un mínimo de 42.86."""
+    return minimo is not None and pct.quantize(_CENTAVO, ROUND_HALF_UP) < minimo
+
+
+def validar_minimo(pct: Decimal, minimo: Decimal | None, *, autoriza: bool) -> None:
+    if not autoriza and bajo_el_minimo(pct, minimo):
+        raise SobrecostoBajoElMinimo(
+            f"El sobrecosto queda en {pct.quantize(_CENTAVO, ROUND_HALF_UP)} % y el mínimo es {minimo} %. Solo Control de obra puede bajar de ahí."
+        )
+
+
+def factor_inicial(factor: Decimal, minimo: Decimal | None) -> Decimal:
+    """Con el que empieza una hoja: el de la organización o, si no llega al mínimo, el que sí llega."""
+    del_minimo = (_CIEN / (_CIEN + (minimo or Decimal(0)))).quantize(_SEIS_DEC, ROUND_FLOOR)
+    return del_minimo if bajo_el_minimo((1 / factor - 1) * _CIEN, minimo) else factor

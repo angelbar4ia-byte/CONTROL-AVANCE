@@ -251,7 +251,8 @@ async def test_calculado_hoy_dice_cuando_subio_un_insumo(muro: dict[str, str], c
     await _sql("update insumo set costo_base_actualizado = 10 where id = :i", i=muro["block"])
     d = await _detalle(costos, muro["concepto"])
     assert float(d["calculado_hoy"]) == 120.0 and float(d["versiones"][0]["precio_unitario"]) == 100.0
-    assert float(d["versiones"][0]["renglones"][0]["costo_de_catalogo"]) == 10.0
+    block = d["versiones"][0]["renglones"][0]
+    assert float(block["costo_de_catalogo"]) == 10.0 and block["insumo_id"] == muro["block"]
 
 
 async def test_proyectos_consulta_y_no_escribe(

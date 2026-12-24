@@ -44,8 +44,12 @@ export interface HojaRespuesta {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   total_venta: string;
+  /** Su sobrecosto queda por debajo del mínimo y Control de obra no lo ha autorizado. */
+  bajo_el_minimo: boolean;
   /** Solo en la lista. Nulo: no se ha cotizado. */
   ultima_cotizacion?: HojaRespuestaUltimaCotizacion;
   venta: VentaRespuesta;
+  /** Conceptos sin precio que nadie ha pedido. */
+  por_pedir: number;
   renglones: RenglonDeHojaRespuesta[];
 }

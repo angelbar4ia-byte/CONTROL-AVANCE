@@ -39,6 +39,9 @@ class RepositorioCotizacionesDeHojaSQL:
     async def listar(self, hoja_id: UUID) -> list[dict[str, Any]]:
         return await self._filas(f"select {_RESUMEN} {_DESDE} where q.hoja_id = :h order by q.creada_en desc, q.folio desc", h=hoja_id)
 
+    async def todas(self) -> list[dict[str, Any]]:
+        return await self._filas("select id, hoja_id, folio, nombre, cliente, creada_en, estado, subtotal from cotizacion_de_hoja order by creada_en desc, folio desc")
+
     async def obtener(self, cotizacion_id: UUID, *, bloquear: bool = False) -> dict[str, Any] | None:
         filas = await self._filas(
             f"select {_RESUMEN}, q.renglones::text as renglones, (select g.nombre from organizacion g where g.id = q.org_id) as organizacion "

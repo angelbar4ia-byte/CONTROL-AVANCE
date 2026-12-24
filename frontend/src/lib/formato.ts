@@ -63,6 +63,12 @@ export function fmtPct(pct: number | string | null | undefined): string {
   return Number.isFinite(n) ? PCT.format(n / 100) : '—';
 }
 
+/** Con su signo a la vista: `+$1,250.00`, `−$100.00`; el cero va sin signo. */
+export function conSigno(valor: number | string, formato: (n: number) => string): string {
+  const n = Number(valor);
+  return n === 0 ? formato(0) : `${n > 0 ? '+' : '−'}${formato(Math.abs(n))}`;
+}
+
 const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Fecha corta `dd mmm aa` (§12.10). Acepta `Date` o ISO de Postgres. */

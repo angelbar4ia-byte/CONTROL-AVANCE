@@ -17,6 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from obractrl.adapters.api.casos_uso import AVISA_PRECIOS, bus_de_precios
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.repos.conceptos_sql import RepositorioConceptosSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
@@ -87,6 +88,7 @@ class ConceptoGlobalRespuesta(BaseModel):
 
 class RenglonRespuesta(BaseModel):
     tipo_hijo: TipoHijoExplosion
+    insumo_id: UUID | None = Field(default=None, description="Nulo: es otra matriz o ya no está en el catálogo.")
     clave: str
     descripcion: str | None = None
     unidad: str | None = None
@@ -174,15 +176,17 @@ def _consultar(sesion: SesionRLS) -> ConsultarCatalogoGlobal:
     return ConsultarCatalogoGlobal(versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion))
 
 
-def _preparar(sesion: SesionRLS) -> PrepararPrecio:
+def _preparar(sesion: SesionRLS, ctx: ContextoActual) -> PrepararPrecio:
     return PrepararPrecio(
-        versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+        versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        eventos=bus_de_precios(sesion, ctx),
     )
 
 
-def _decidir(sesion: SesionRLS) -> DecidirVersion:
+def _decidir(sesion: SesionRLS, ctx: ContextoActual) -> DecidirVersion:
     return DecidirVersion(
-        versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+        versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        eventos=bus_de_precios(sesion, ctx),
     )
 
 
@@ -216,7 +220,7 @@ async def ver_concepto_del_catalogo_global(concepto_id: UUID, caso_uso: Consulta
     response_model=VersionPreparadaRespuesta,
     status_code=status.HTTP_201_CREATED,
     summary="Preparar el precio de una versión",
-    dependencies=[PREPARA],
+    dependencies=[PREPARA, AVISA_PRECIOS],
     responses=_RESPUESTAS,
 )
 async def preparar_precio(
@@ -246,12 +250,12 @@ async def preparar_precio(
     "/catalogo-global/versiones/{version_id}/autorizar",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Autorizar el precio: la versión queda activa y es la principal",
-    dependencies=[AUTORIZA],
+    dependencies=[AUTORIZA, AVISA_PRECIOS],
     responses=_RESPUESTAS,
 )
 async def autorizar_version(version_id: UUID, contexto: ContextoActual, caso_uso: DecidirDep) -> None:
     with _errores():
-        await caso_uso.ejecutar(version_id, "autorizar", rol=Rol(contexto.rol))
+        await caso_uso.ejecutar(version_id, "autorizar", rol=Rol(contexto.rol), usuario_id=contexto.usuario_id)
 
 
 @router.post(
@@ -263,20 +267,20 @@ async def autorizar_version(version_id: UUID, contexto: ContextoActual, caso_uso
 )
 async def devolver_version(version_id: UUID, peticion: DevolverPeticion, contexto: ContextoActual, caso_uso: DecidirDep) -> None:
     with _errores():
-        await caso_uso.ejecutar(version_id, "devolver", rol=Rol(contexto.rol), nota=peticion.nota)
+        await caso_uso.ejecutar(version_id, "devolver", rol=Rol(contexto.rol), usuario_id=contexto.usuario_id, nota=peticion.nota)
 
 
 @router.post(
     "/catalogo-global/versiones/{version_id}/principal",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Usar una versión activa como la principal",
-    dependencies=[AUTORIZA],
+    dependencies=[AUTORIZA, AVISA_PRECIOS],
     responses=_RESPUESTAS,
 )
 async def usar_version_como_principal(version_id: UUID, contexto: ContextoActual, caso_uso: DecidirDep) -> None:
     """La toman los presupuestos y las obras que se generen después. Las obras ya generadas conservan su precio."""
     with _errores():
-        await caso_uso.ejecutar(version_id, "usar_como_principal", rol=Rol(contexto.rol))
+        await caso_uso.ejecutar(version_id, "usar_como_principal", rol=Rol(contexto.rol), usuario_id=contexto.usuario_id)
 
 
 @router.post(
@@ -288,4 +292,4 @@ async def usar_version_como_principal(version_id: UUID, contexto: ContextoActual
 )
 async def retirar_version(version_id: UUID, contexto: ContextoActual, caso_uso: DecidirDep) -> None:
     with _errores():
-        await caso_uso.ejecutar(version_id, "retirar", rol=Rol(contexto.rol))
+        await caso_uso.ejecutar(version_id, "retirar", rol=Rol(contexto.rol), usuario_id=contexto.usuario_id)

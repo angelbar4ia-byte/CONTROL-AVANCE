@@ -162,7 +162,7 @@ class RepositorioVersionesConceptoSQL:
                     f"""
                     select v.id, v.concepto_id, v.version, v.estado, v.vigente_desde, v.huella, v.pu, v.precio_destajo, v.cpu_id,
                            v.elemento_id, e.clave as elemento_clave, v.parametros::text as parametros, v.motivo, v.motivo_precio, v.nota, v.matriz_base,
-                           v.propuesta_en, pp.nombre as propuesta_por, v.autorizada_en, pa.nombre as autorizada_por,
+                           v.propuesta_en, v.propuesta_por as propuesta_por_id, pp.nombre as propuesta_por, v.autorizada_en, pa.nombre as autorizada_por,
                            coalesce(k.vigente, false) as es_principal,
                            {_MATRIZ_DE_LA_VERSION}::text as matriz
                       from version_concepto v

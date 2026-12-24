@@ -39,6 +39,7 @@ import { fmtMXN, fmtNum, fmtPct } from '@/lib/formato';
 import { CeldasNivelesYRecamaras } from '@/proyectos/NivelesYRecamaras';
 import type { Resultado } from './busqueda';
 import { soloPorDescripcion } from './busqueda';
+import { BotonDeHistorial } from './HistorialDeCosto';
 import {
   etiquetaEstatusCatalogo,
   etiquetaTipoConcepto,
@@ -236,6 +237,7 @@ export function TablaInsumos({
   cuadrillas,
   cargando,
   vacia,
+  onHistorial,
 }: {
   readonly resultados: readonly Resultado<InsumoRespuesta>[];
   readonly unidades: readonly UnidadRespuesta[];
@@ -244,6 +246,7 @@ export function TablaInsumos({
   readonly cuadrillas: readonly CuadrillaRespuesta[];
   readonly cargando: boolean;
   readonly vacia: string;
+  readonly onHistorial: (insumo: InsumoRespuesta) => void;
 }) {
   const virtual = useTablaVirtual(resultados);
   return (
@@ -274,7 +277,9 @@ export function TablaInsumos({
             <td className="is-num">{fmtMXN(item.costo_base)}</td>
             {/* `costo_base_actualizado` = costo último más reciente = costo
                 vigente (§10.1, §10.5). Lo mantiene el cargador de almacén. */}
-            <td className="is-num">{fmtMXN(item.costo_base_actualizado)}</td>
+            <td className="is-num">
+              <BotonDeHistorial clave={item.clave} onClick={() => onHistorial(item)} /> {fmtMXN(item.costo_base_actualizado)}
+            </td>
             {/* Se muestra el valor que el backend guardó y de dónde salió
                 (§3.5: la familia siembra, el insumo puede sobrescribir).
                 Aquí no se calcula impuesto alguno. */}

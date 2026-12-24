@@ -23,7 +23,9 @@ _DEL_CATALOGO = """
 """
 
 _SOBRECOSTO = ("sobrecosto_modo", "factor", "ajusta", "pct_indirectos", "pct_financiamiento", "pct_utilidad", "pct_cargos")
-_COLUMNAS_HOJA = {"nombre", "cliente", "notas", "archivada_en", *_SOBRECOSTO}
+_COLUMNAS_HOJA = {
+    "nombre", "cliente", "notas", "archivada_en", *_SOBRECOSTO, "minimo_autorizado_pct", "minimo_autorizado_por", "minimo_autorizado_en",
+}
 _COLUMNAS_RENGLON = {
     "parent_id", "orden", "concepto_id", "clave", "descripcion", "unidad", "cantidad",
     "version_id", "version_fija", "precio_unitario", "precio_destajo",
@@ -80,8 +82,8 @@ class RepositorioHojasSQL:
 
     _HOJA = f"""
         select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivada_en, h.updated_at, h.created_at, u.nombre as creada_por,
-               {", ".join(f"h.{c}" for c in _SOBRECOSTO)}
-          from hoja_presupuesto h left join usuario u on u.id = h.creada_por
+               {", ".join(f"h.{c}" for c in _SOBRECOSTO)}, h.minimo_autorizado_pct, h.minimo_autorizado_en, m.nombre as minimo_autorizado_por
+          from hoja_presupuesto h left join usuario u on u.id = h.creada_por left join usuario m on m.id = h.minimo_autorizado_por
     """
 
     async def listar(self) -> list[dict[str, Any]]:
@@ -105,13 +107,14 @@ class RepositorioHojasSQL:
             select r.id, r.hoja_id, r.parent_id, r.tipo, r.orden, r.concepto_id, r.clave, r.descripcion, r.unidad, r.cantidad,
                    r.version_id, r.version_fija, propia.version, r.precio_unitario, r.precio_destajo,
                    hoy.id as catalogo_version_id, hoy.version as catalogo_version, hoy.pu as catalogo_precio,
-                   s.id as solicitud_id
+                   case when s.estado = 'pendiente' then s.id end as solicitud_id,
+                   case when s.estado = 'rechazada' and r.precio_unitario is null then s.respuesta end as rechazo
               from hoja_renglon r
               {_DEL_CATALOGO}
               left join lateral (
-                  select x.id from solicitud_precio x
-                   where x.estado = 'pendiente' and (x.renglon_id = r.id or x.concepto_id = r.concepto_id)
-                   order by x.pedida_en limit 1) s on true
+                  select x.id, x.estado, x.respuesta from solicitud_precio x
+                   where x.renglon_id = r.id or x.concepto_id = r.concepto_id
+                   order by x.estado = 'pendiente' desc, x.pedida_en desc limit 1) s on true
              where cast(:hoja as uuid) is null or r.hoja_id = cast(:hoja as uuid)
              order by r.orden, r.id
             """,
@@ -236,6 +239,26 @@ class RepositorioHojasSQL:
             f"{self._SOLICITUD} where cast(:estado as text) is null or s.estado = :estado order by s.estado <> 'pendiente', s.pedida_en desc",
             estado=estado,
         )
+
+    async def resumen_de_precios(self, usuario_id: UUID) -> dict[str, int]:
+        fila = await self._una(
+            """
+            select (select count(*) from solicitud_precio where estado = 'pendiente') as pedidos,
+                   (select count(*) from version_concepto v join concepto c on c.id = v.concepto_id
+                     where v.estado = 'por_autorizar' and c.estatus = 'activo') as por_autorizar,
+                   (select count(distinct s.renglon_id)
+                      from solicitud_precio s
+                      join hoja_renglon r on r.id = s.renglon_id
+                      join hoja_presupuesto h on h.id = r.hoja_id
+                     where s.pedida_por = :yo and s.estado <> 'pendiente' and r.precio_unitario is null and h.archivada_en is null
+                       and not exists (select 1 from solicitud_precio p where p.renglon_id = r.id and p.estado = 'pendiente')) as resueltos
+            """,
+            yo=usuario_id,
+        )
+        return fila or {}
+
+    async def tomar_por_avisar(self) -> list[dict[str, Any]]:
+        return await self._filas("select * from app.tomar_precios_por_avisar()")
 
     async def solicitud(self, solicitud_id: UUID, *, bloquear: bool = False) -> dict[str, Any] | None:
         return await self._una(f"{self._SOLICITUD} where s.id = :id {'for update of s' if bloquear else ''}", id=solicitud_id)

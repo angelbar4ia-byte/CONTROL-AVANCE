@@ -58,6 +58,9 @@ export interface SeccionNav {
   readonly items: readonly ItemNav[];
 }
 
+/** Cuántos asuntos esperan a la persona en una entrada del menú, y qué son. */
+export type Pendientes = Readonly<Record<string, { readonly n: number; readonly que: string } | undefined>>;
+
 /** Etiqueta legible del rol, para la barra superior. */
 export const NOMBRE_ROL: Record<Rol, string> = {
   residente: 'Residente de obra',
@@ -381,4 +384,29 @@ export const TABS_MOVILES = 4;
  */
 export function tabsDe(rol: Rol): readonly ItemNav[] {
   return POR_ROL[rol].flatMap((seccion) => seccion.items).slice(0, TABS_MOVILES);
+}
+
+export interface CuentaDePrecios {
+  readonly pedidos: number;
+  readonly por_autorizar: number;
+  readonly resueltos: number;
+}
+
+/** Los roles que consultan precios (0223, 0225). A los demás el servidor les responde 403. */
+export const CONSULTA_PRECIOS: readonly Rol[] = ['proyectos', 'costos', 'control_obra', 'super_intendente'];
+
+/** Los precios que le tocan a cada quien: a Costos los pedidos, a Control de obra también los que autoriza, y a quien pidió, los resueltos. */
+export function pendientesDePrecios(rol: Rol, cuenta: CuentaDePrecios | undefined): Pendientes {
+  if (!cuenta) return {};
+  const dichos = (partes: readonly (readonly [number, string, string])[]) => {
+    const hay = partes.filter(([n]) => n > 0);
+    if (hay.length === 0) return undefined;
+    return { n: hay.reduce((suma, [n]) => suma + n, 0), que: hay.map(([n, uno, varios]) => `${n} ${n === 1 ? uno : varios}`).join(' y ') };
+  };
+  const pedidos = [cuenta.pedidos, 'precio pedido', 'precios pedidos'] as const;
+  const porAutorizar = [cuenta.por_autorizar, 'precio por autorizar', 'precios por autorizar'] as const;
+  return {
+    '/catalogo-global': rol === 'costos' ? dichos([pedidos]) : rol === 'control_obra' ? dichos([pedidos, porAutorizar]) : undefined,
+    '/hojas-de-presupuesto': dichos([[cuenta.resueltos, 'precio que pediste ya tiene respuesta', 'precios que pediste ya tienen respuesta']]),
+  };
 }

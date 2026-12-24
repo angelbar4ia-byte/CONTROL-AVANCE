@@ -90,6 +90,7 @@ import { AltaFamilia } from './AltaFamilia';
 import { AltaInsumo } from './AltaInsumo';
 import { AltaUnidad } from './AltaUnidad';
 import { Especialidades } from './Especialidades';
+import { HistorialDeInsumo } from './HistorialDeCosto';
 import { PanelAPU } from './PanelAPU';
 import {
   TablaConceptos,
@@ -187,6 +188,7 @@ export default function Catalogos() {
   const [incluirInactivos, setIncluirInactivos] = useState(false);
   const [dialogo, setDialogo] = useState<Dialogo>(null);
   const [conceptoAbierto, setConceptoAbierto] = useState<string | null>(null);
+  const [conHistorial, setConHistorial] = useState<InsumoRespuesta | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
   // El catálogo de oficios (§8.3, 0047) alimenta la columna editable de
@@ -657,6 +659,7 @@ export default function Catalogos() {
             unidades={unidades}
             familias={familias}
             cuadrillas={cuadrillasParaInsumos}
+            onHistorial={setConHistorial}
             cargando={materialesQ.isLoading}
             vacia="No hay materiales con estos filtros."
           />
@@ -668,6 +671,7 @@ export default function Catalogos() {
             unidades={unidades}
             familias={familias}
             cuadrillas={cuadrillasParaInsumos}
+            onHistorial={setConHistorial}
             cargando={manoObraQ.isLoading}
             vacia="No hay mano de obra con estos filtros."
           />
@@ -679,6 +683,7 @@ export default function Catalogos() {
             unidades={unidades}
             familias={familias}
             cuadrillas={cuadrillasParaInsumos}
+            onHistorial={setConHistorial}
             cargando={equipoQ.isLoading}
             vacia="No hay equipo con estos filtros."
           />
@@ -690,6 +695,7 @@ export default function Catalogos() {
             unidades={unidades}
             familias={familias}
             cuadrillas={cuadrillasParaInsumos}
+            onHistorial={setConHistorial}
             cargando={herramientaQ.isLoading}
             vacia="No hay herramienta con estos filtros."
           />
@@ -701,6 +707,7 @@ export default function Catalogos() {
             unidades={unidades}
             familias={familias}
             cuadrillas={cuadrillasParaInsumos}
+            onHistorial={setConHistorial}
             cargando={subcontratoQ.isLoading}
             vacia="No hay subcontratos con estos filtros."
           />
@@ -871,6 +878,8 @@ export default function Catalogos() {
           onCreada={() => alCrear('Cuadrilla creada')}
         />
       )}
+
+      {conHistorial && <HistorialDeInsumo insumo={conHistorial} onCerrar={() => setConHistorial(null)} />}
     </div>
   );
 }

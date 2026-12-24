@@ -47,6 +47,7 @@ import type {
   ExplosionRespuesta,
   FamiliaRespuesta,
   HTTPValidationError,
+  HistorialDeCostoRespuesta,
   InsumoRespuesta,
   ListarConceptosApiV1ConceptosGetParams,
   ListarContratistasApiV1ContratistasGetParams,
@@ -1364,6 +1365,516 @@ export const useCrearInsumoApiV1InsumosPost = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * El costo que usa la matriz (0230): cuándo entró cada uno al catálogo, quién lo puso y cuánto cambió.
+ * @summary Los costos que ha tenido un insumo
+ */
+export const historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet = (
+  insumoId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<HistorialDeCostoRespuesta>(
+    {
+      url: `/api/v1/insumos/${insumoId}/historial-de-costo`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfiniteQueryKey =
+  (insumoId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/insumos/${insumoId}/historial-de-costo`,
+    ] as const;
+  };
+
+export const getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetQueryKey =
+  (insumoId?: string) => {
+    return [`/api/v1/insumos/${insumoId}/historial-de-costo`] as const;
+  };
+
+export const getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    insumoId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfiniteQueryKey(
+        insumoId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+        >
+      >
+    > = ({ signal }) =>
+      historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet(
+        insumoId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!insumoId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type HistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >
+  >;
+export type HistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los costos que ha tenido un insumo
+ */
+
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetInfiniteQueryOptions(
+      insumoId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    insumoId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetQueryKey(
+        insumoId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+        >
+      >
+    > = ({ signal }) =>
+      historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet(
+        insumoId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!insumoId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type HistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+      >
+    >
+  >;
+export type HistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetQueryError =
+  void | HTTPValidationError;
+
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los costos que ha tenido un insumo
+ */
+
+export function useHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet<
+  TData = Awaited<
+    ReturnType<
+      typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  insumoId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof historialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getHistorialDeCostoDeInsumoApiV1InsumosInsumoIdHistorialDeCostoGetQueryOptions(
+      insumoId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * `Material` = `Insumo` con `tipo='material'` (§7.3): mismo repositorio,
 filtro fijado aquí. No hay tabla ni catálogo aparte.

@@ -27,6 +27,9 @@ import type {
 
 import type {
   ArchivoDeCotizacionApiV1CotizacionesDeHojaCotizacionIdArchivoGetParams,
+  ComparacionDeCotizacionesRespuesta,
+  CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  CotizacionComparableRespuesta,
   CotizacionCreadaRespuesta,
   CotizacionDeHojaRespuesta,
   CotizarHojaPeticion,
@@ -551,7 +554,8 @@ export function useListarCotizacionesDeHojaApiV1HojasDePresupuestoHojaIdCotizaci
 }
 
 /**
- * Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta.
+ * Guarda una foto: los cambios posteriores de la hoja no la tocan. Reemplaza a la que seguía sin respuesta. Con un sobrecosto por
+debajo del mínimo solo la emite Control de obra, o quien sea si Control de obra lo autorizó en la hoja.
  * @summary Emitir una cotización con lo que hoy tiene la hoja
  */
 export const cotizarHojaApiV1HojasDePresupuestoHojaIdCotizacionesPost = (
@@ -1202,6 +1206,1056 @@ export function useArchivoDeCotizacionApiV1CotizacionesDeHojaCotizacionIdArchivo
 } {
   const queryOptions =
     getArchivoDeCotizacionApiV1CotizacionesDeHojaCotizacionIdArchivoGetQueryOptions(
+      cotizacionId,
+      params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Con cuáles se puede comparar: las de su hoja y las del mismo cliente
+ */
+export const cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet =
+  (
+    cotizacionId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<CotizacionComparableRespuesta[]>(
+      {
+        url: `/api/v1/cotizaciones-de-hoja/${cotizacionId}/comparables`,
+        method: "GET",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfiniteQueryKey =
+  (cotizacionId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/cotizaciones-de-hoja/${cotizacionId}/comparables`,
+    ] as const;
+  };
+
+export const getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetQueryKey =
+  (cotizacionId?: string) => {
+    return [
+      `/api/v1/cotizaciones-de-hoja/${cotizacionId}/comparables`,
+    ] as const;
+  };
+
+export const getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    cotizacionId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfiniteQueryKey(
+        cotizacionId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+        >
+      >
+    > = ({ signal }) =>
+      cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet(
+        cotizacionId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!cotizacionId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >
+  >;
+export type CotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Con cuáles se puede comparar: las de su hoja y las del mismo cliente
+ */
+
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetInfiniteQueryOptions(
+      cotizacionId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    cotizacionId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetQueryKey(
+        cotizacionId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+        >
+      >
+    > = ({ signal }) =>
+      cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet(
+        cotizacionId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!cotizacionId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+      >
+    >
+  >;
+export type CotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetQueryError =
+  void | HTTPValidationError;
+
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet<
+  TData = Awaited<
+    ReturnType<
+      typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet<
+  TData = Awaited<
+    ReturnType<
+      typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet<
+  TData = Awaited<
+    ReturnType<
+      typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Con cuáles se puede comparar: las de su hoja y las del mismo cliente
+ */
+
+export function useCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet<
+  TData = Awaited<
+    ReturnType<
+      typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof cotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCotizacionesComparablesApiV1CotizacionesDeHojaCotizacionIdComparablesGetQueryOptions(
+      cotizacionId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Qué cambió entre dos cotizaciones
+ */
+export const compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet =
+  (
+    cotizacionId: string,
+    params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ComparacionDeCotizacionesRespuesta>(
+      {
+        url: `/api/v1/cotizaciones-de-hoja/${cotizacionId}/comparacion`,
+        method: "GET",
+        params,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfiniteQueryKey =
+  (
+    cotizacionId?: string,
+    params?: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/cotizaciones-de-hoja/${cotizacionId}/comparacion`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetQueryKey =
+  (
+    cotizacionId?: string,
+    params?: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  ) => {
+    return [
+      `/api/v1/cotizaciones-de-hoja/${cotizacionId}/comparacion`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    cotizacionId: string,
+    params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfiniteQueryKey(
+        cotizacionId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+        >
+      >
+    > = ({ signal }) =>
+      compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet(
+        cotizacionId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!cotizacionId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >
+  >;
+export type CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué cambió entre dos cotizaciones
+ */
+
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetInfiniteQueryOptions(
+      cotizacionId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    cotizacionId: string,
+    params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetQueryKey(
+        cotizacionId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+        >
+      >
+    > = ({ signal }) =>
+      compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet(
+        cotizacionId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!cotizacionId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+      >
+    >
+  >;
+export type CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetQueryError =
+  void | HTTPValidationError;
+
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Qué cambió entre dos cotizaciones
+ */
+
+export function useCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet<
+  TData = Awaited<
+    ReturnType<
+      typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  params: CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof compararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getCompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetQueryOptions(
       cotizacionId,
       params,
       options,
