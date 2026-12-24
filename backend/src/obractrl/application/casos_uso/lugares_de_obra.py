@@ -58,11 +58,18 @@ class LugaresDeLaObra:
         self._nivel_de_muro = nivel_de_cada_muro(list(self.niveles.values()), self._muros.values()) if self._muros else {}
 
     @classmethod
-    async def de(cls, parametrico: Any | None, obra_id: UUID) -> LugaresDeLaObra:
+    async def de(cls, parametrico: Any | None, obra_id: UUID, *, solo_zonas: bool = False) -> LugaresDeLaObra:
         if parametrico is None:
             return cls(PartidasDeLaObra())
+        armados = getattr(parametrico, "lugares_armados", None)
+        if armados is None:
+            return await cls._armar(parametrico, obra_id, solo_zonas)
+        return await armados(obra_id, lambda: cls._armar(parametrico, obra_id, solo_zonas), solo_zonas=solo_zonas)
+
+    @classmethod
+    async def _armar(cls, parametrico: Any, obra_id: UUID, solo_zonas: bool) -> LugaresDeLaObra:
         partidas = tuple(_a_partida(f) for f in await parametrico.partidas(obra_id))
-        leer = getattr(parametrico, "lugares", None)
+        leer = getattr(parametrico, "lugares_de_zona" if solo_zonas else "lugares", None)
         if leer is None:  # un doble de pruebas sin más que el árbol: todas sus partidas tienen actividad
             return cls(PartidasDeLaObra(partidas=partidas, nodos_con_actividad=frozenset(p.id for p in partidas)))
         datos = await leer(obra_id)
@@ -177,6 +184,15 @@ class LugaresDeLaObra:
         planta = self._plantas.get(lugar.planta_id or "") or {}
         nombre = str(planta.get("descripcion") or "") or None
         return destino, sin_partida_de(destino, clave, lugar, nombre)
+
+
+async def regla_para_lo_calculado(
+    parametrico: Any, obra_id: UUID, zona_id: Any, grupos: Sequence[Mapping[str, Any]], *, rama: bool = False
+) -> Callable[[UUID, str, UUID | None], tuple[Destino, SinPartida | None]] | None:
+    """`regla_de_zona`, si la zona calculó algo. Una zona vacía no paga la lectura de la obra: se calculan todas tras cada gesto del plano."""
+    if not any(g["conceptos"] for g in grupos):
+        return None
+    return (await LugaresDeLaObra.de(parametrico, obra_id, solo_zonas=True)).regla_de_zona(zona_id, rama=rama)
 
 
 def con_su_partida(lugares: LugaresDeLaObra, lugar: Lugar, piezas: Sequence[Aporte], cosa: str, cosa_id: UUID) -> list[Aporte]:

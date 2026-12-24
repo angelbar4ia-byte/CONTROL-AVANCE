@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -11,7 +11,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from obractrl.adapters.repos.capas_de_muro_sql import RepositorioCapasDeMuroSQL
-from obractrl.adapters.repos.memoria_de_lectura import recordada
+from obractrl.adapters.repos.memoria_de_lectura import (
+    recordada,
+    una_vez_sin_copia,
+)
 from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import (
     RepositorioNivelesDePisoATechoSQL,
     niveles_de_la_obra,
@@ -216,11 +219,25 @@ class RepositorioParametricoSQL:
         ).mappings().all()
         return [dict(f) for f in filas]
 
+    async def lugares_armados(self, obra_id: UUID, armar: Callable[[], Awaitable[Any]], *, solo_zonas: bool = False) -> Any:
+        """Lo que se arma con `lugares` y el árbol de la obra, una vez mientras dure la memoria de lectura. Solo se consulta: no se copia."""
+        return await una_vez_sin_copia(self._sesion, ("lugares_armados", str(obra_id), solo_zonas), armar)
+
+    @recordada
+    async def lugares_de_zona(self, obra_id: UUID) -> dict[str, Any]:
+        """Lo que basta para lo calculado en una zona de losa (A1f): las actividades, lo elegido a mano, las plantas y los niveles."""
+        capas = RepositorioCapasDeMuroSQL(self._sesion)
+        return {
+            "actividades": await capas.actividades_de_la_obra(obra_id),
+            "elegidas": await capas.partidas_elegidas(obra_id),
+            "plantas": await capas.plantas(obra_id),
+            "niveles": await niveles_de_la_obra(self._sesion, obra_id),
+        }
+
     @recordada
     async def lugares(self, obra_id: UUID) -> dict[str, Any]:
-        """Lo que se lee una vez por obra para saber en qué partida cuenta cada cosa (A1f): las actividades, lo elegido a mano, las plantas, los niveles y, de cada
-        elemento colocado y cada espacio, su planta y las losas que lo cubren."""
-        capas = RepositorioCapasDeMuroSQL(self._sesion)
+        """Lo de `lugares_de_zona` y, de cada elemento colocado y cada espacio, su planta y las losas que lo cubren: lo que se lee una vez por obra para saber
+        en qué partida cuenta cada cosa trazada."""
         trazos = (
             await self._sesion.execute(
                 text(
@@ -236,7 +253,7 @@ class RepositorioParametricoSQL:
                                                  else ST_Area(ST_Intersection(g.geom, l.geom)) end) as peso
                                    from trazo tl join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
                                   cross join lateral (select ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom) l
-                                  where tl.plano_id = t.plano_id and tl.hueco_de is null and ST_Intersects(l.geom, g.geom)
+                                  where t.grosor_m is null and tl.plano_id = t.plano_id and tl.hueco_de is null and ST_Intersects(l.geom, g.geom)
                                   group by tl.losa_zona_id
                                ) c
                            ), '[]'::jsonb) as cubiertos
@@ -277,10 +294,7 @@ class RepositorioParametricoSQL:
             )
         ).mappings().all()
         return {
-            "actividades": await capas.actividades_de_la_obra(obra_id),
-            "elegidas": await capas.partidas_elegidas(obra_id),
-            "plantas": await capas.plantas(obra_id),
-            "niveles": await niveles_de_la_obra(self._sesion, obra_id),
+            **await self.lugares_de_zona(obra_id),
             "muros": await RepositorioNivelesDePisoATechoSQL(self._sesion).muros_de_la_obra(obra_id),
             "trazos": [dict(f) for f in trazos],
             "espacios": [dict(f) for f in espacios],

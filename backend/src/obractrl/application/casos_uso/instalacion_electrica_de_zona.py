@@ -31,7 +31,7 @@ from obractrl.application.casos_uso.instalacion_hidrosanitaria_de_zona import (
     _juntar_por_espacio,
     _numero,
 )
-from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
+from obractrl.application.casos_uso.lugares_de_obra import regla_para_lo_calculado
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -374,7 +374,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     cierre[UUID(str(concepto["id"]))] = clave
-        regla = (await LugaresDeLaObra.de(self._parametrico, obra_id)).regla_de_zona(zona_id)
+        regla = await regla_para_lo_calculado(self._parametrico, obra_id, zona_id, grupos)
         resueltos = resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
         return resueltos, _precedencias(resueltos, partidas, capas, cierre)
 

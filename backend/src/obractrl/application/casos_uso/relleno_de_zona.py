@@ -23,7 +23,7 @@ from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
-from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
+from obractrl.application.casos_uso.lugares_de_obra import regla_para_lo_calculado
 from obractrl.application.casos_uso.matriz_de_losa import CONSERVAR_ESPACIO
 from obractrl.application.casos_uso.propuestas_de_losa import (
     GestionarPropuestasDeLosa,
@@ -467,7 +467,7 @@ class GestionarRellenos:
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        regla = (await LugaresDeLaObra.de(self._parametrico, obra_id)).regla_de_zona(zona_id)
+        regla = await regla_para_lo_calculado(self._parametrico, obra_id, zona_id, grupos)
         return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
 
     async def _conciliar(self, r: dict[str, Any]) -> dict[str, Any]:

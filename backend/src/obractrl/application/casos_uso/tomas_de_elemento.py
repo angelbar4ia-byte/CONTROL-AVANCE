@@ -305,7 +305,8 @@ class SincronizarTomas:
         """Lo que toman los conceptos de los elementos colocados en el plano. Cada trazo dice dónde está y la regla dice en qué partida cuenta cada concepto
         (A1f); se suman juntos los que comparten nivel, espacio y partida."""
         trazos = await self._elementos.trazos_de_la_obra(obra_id)
-        if not trazos:
+        colocados = {str(t["elemento_parametrico_id"]) for t in trazos} & {str(v["elemento_id"]) for v in vinculos}
+        if not colocados:
             return []
         lugares = await LugaresDeLaObra.de(self._parametrico, obra_id)
         grupos: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
