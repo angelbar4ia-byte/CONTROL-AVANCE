@@ -102,9 +102,12 @@ async def test_las_capas_del_artefacto_son_copia_y_las_del_muro_se_quitan(
     b = puesto["lados"][1]
     assert (b["cara"], b["cara_elegida"], b["capas_elegidas"], [r["clave"] for r in b["renglones"]]) == ("fachada", "fachada", True, ["ACA-20011", "ACA-20020"])
     assert puesto["lados"][0]["capas_elegidas"] is False
-    # Solo la cara: las capas puestas se quedan.
+    # Solo la cara: las capas puestas se guardan, pero eran para fachada y el lado vuelve a ser interior: valen las del artefacto y se avisa.
     solo = await _ok(await control.put(f"{API}/trazos/{muro}/muro/capas", json={"lado": "b", "cara": None}))
-    assert (solo["lados"][1]["cara"], solo["lados"][1]["capas_elegidas"]) == ("interior", True)
+    assert (solo["lados"][1]["cara"], solo["lados"][1]["capas_elegidas"]) == ("interior", False)
+    assert any("eran para fachada" in x for x in solo["avisos"]), solo["avisos"]
+    otra = await _ok(await control.put(f"{API}/trazos/{muro}/muro/capas", json={"lado": "b", "cara": "fachada"}))
+    assert (otra["lados"][1]["cara"], otra["lados"][1]["capas_elegidas"]) == ("fachada", True)
     vuelta = await _ok(await control.delete(f"{API}/trazos/{muro}/muro/capas", params={"lado": "b"}))
     assert vuelta["lados"] == inicial["lados"]
 
