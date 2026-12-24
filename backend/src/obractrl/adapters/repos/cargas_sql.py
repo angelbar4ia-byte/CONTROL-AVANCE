@@ -163,6 +163,8 @@ _REFERENCIAS_EXTERNAS: tuple[tuple[str, str, str], ...] = (
     ("desviacion", "insumo_id", "insumo"),
     # Un insumo agregado a un elemento paramétrico (0129): sin cascada, para no perderlo en silencio.
     ("elemento_insumo", "insumo_id", "insumo"),
+    # Los conceptos de un artefacto general (0231): sin cascada, para que no se quede sin su concepto.
+    ("artefacto_elemento_concepto", "concepto_id", "concepto"),
     ("desviacion", "concepto_id", "concepto"),
     ("obra", "prototipo_id", "prototipo"),
     ("actividad", "cuadrilla_id", "cuadrilla"),

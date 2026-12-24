@@ -512,8 +512,8 @@ export async function cajaEstable(
  *   36.0 zz-niveles-de-piso-a-techo (reservado: el spec no crea castillos; sus muros van sin plantilla; si coloca uno lo hace con `altoPropio(36)` o con `medidasPropias()`).
  *   39.0 zz-castillos-por-niveles (el castillo del artefacto del muro de 18 m que cruza de un nivel a otro, `altoPropio(39)`).
  *   40.0 zz-acabados-por-capas (reservado: el spec no crea castillos, sus muros son de tabique; si coloca uno lo hace con `altoPropio(40)`).
- *   41.0 zz-cada-cosa-en-su-partida (reservado: el spec no crea castillos, sus muros son de tabique; si coloca uno lo hace con `altoPropio(41)`).
  *   42.0 zz-artefacto-general (reservado: el spec no crea elementos; si crea un castillo lo hace con `altoPropio(42)`).
+ *   41.0 zz-cada-cosa-en-su-partida (reservado: el spec no crea castillos, sus muros son de tabique; si coloca uno lo hace con `altoPropio(41)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */
