@@ -190,6 +190,14 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
   const red = useVerRedApiV1PlanosPlanoIdRedDeMurosGet(baseId, base ? { version_plano: base.version } : undefined, { query: { enabled: baseId !== '' && base !== undefined } });
   const superpuestos = useMemo(() => (propuesta?.ajuste && red.data ? murosAlineados(red.data, propuesta.ajuste) : []), [propuesta, red.data]);
 
+  /** Lo marcado, el resultado y el aviso eran de la base anterior: con otra hoja se empieza de nuevo (los puntos de esta hoja se conservan). */
+  function elegirBase(id: string) {
+    setBaseElegida(id);
+    setPuntosBase([]);
+    setPropuesta(null);
+    setError(null);
+  }
+
   async function confirmar() {
     if (!listo) return;
     setError(null);
@@ -232,7 +240,7 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
           )}
           <label className="field">
             <span className="field__label">Hoja base (por defecto, la de arquitectura del nivel)</span>
-            <select className="input" data-testid="alinear-hoja-base" aria-label="Hoja base" value={baseId} onChange={(e) => setBaseElegida(e.target.value)}>
+            <select className="input" data-testid="alinear-hoja-base" aria-label="Hoja base" value={baseId} onChange={(e) => elegirBase(e.target.value)}>
               {baseId === '' && <option value="">Elige la hoja base…</option>}
               {candidatas.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -245,7 +253,7 @@ export function AlinearHojas({ obraId, planoId, onCerrar, onConfirmada }: Props)
           {hoja !== undefined && base !== undefined ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 12 }}>
               <HojaMarcable plano={hoja} titulo={`Esta hoja: ${hoja.nombre}`} testid="alinear-hoja" puntos={puntosHoja} onPuntos={setPuntosHoja} superpuestos={superpuestos} />
-              <HojaMarcable plano={base} titulo={`Hoja base: ${base.nombre}`} testid="alinear-base" puntos={puntosBase} onPuntos={setPuntosBase} />
+              <HojaMarcable key={base.id} plano={base} titulo={`Hoja base: ${base.nombre}`} testid="alinear-base" puntos={puntosBase} onPuntos={setPuntosBase} />
             </div>
           ) : (
             <p className="text-mute text-xs">{baseId === '' ? 'Elige la hoja base para ver las dos hojas.' : 'Cargando las hojas…'}</p>
