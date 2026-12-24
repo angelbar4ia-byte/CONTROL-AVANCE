@@ -310,10 +310,12 @@ async def test_colocar_uno_o_cien_hace_las_mismas_consultas_al_sincronizar(
 
     await obra.colocar(a, "POINT(1 1)")
     con_uno = await contar(sincronizar)
-    await obra.colocar(a, *[f"POINT({i % 10} {i // 10 + 2})" for i in range(99)])
+    await obra.colocar(a, *[f"POINT({i % 10} {i // 10 + 2})" for i in range(9)])
+    con_diez = await contar(sincronizar)
+    await obra.colocar(a, *[f"POINT({i % 10} {i // 10 + 4})" for i in range(90)])
     con_cien = await contar(sincronizar)
-    print(f"consultas al sincronizar: 1 colocado = {con_uno}, 100 colocados = {con_cien}")
-    assert con_uno == con_cien
+    print(f"consultas al sincronizar: 1 colocado = {con_uno}, 10 = {con_diez}, 100 = {con_cien}")
+    assert con_uno == con_diez == con_cien
     assert await obra.medido() == obra.esperado("Cisterna", 100)
 
 

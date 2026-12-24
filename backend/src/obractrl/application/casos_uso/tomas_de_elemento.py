@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
+from obractrl.application import lecturas_recordadas
 from obractrl.application.casos_uso.aportes_de_artefactos import (
     aportes_de_artefactos,
 )
@@ -426,6 +427,8 @@ class SincronizarTomas:
         (`POST /obras/{id}/tomas/sincronizar`)."""
         if self._parametrico is None or self._trazos is None or not filas:
             return []
+        await lecturas_recordadas.leer_de_una_vez(self._trazos, "leer_muros_de_una_vez", [f["trazo_id"] for f in filas])
+        await lecturas_recordadas.leer_de_una_vez(self._red, "leer_tramos_de_una_vez", [f["trazo_id"] for f in filas if f.get("es_tramo")])
         catalogo = {str(e["clave"]): e for e in await self._elementos.listar_todos()}
         vigentes = await vigentes_de_obra(self._parametrico, obra_id)
         separacion = vigentes.get("separacion_castillos")
@@ -633,12 +636,41 @@ class SincronizarTomas:
         altura… Lo que cambia recalcula los nodos que el muro alimenta. Un muro que ya no es confinado (o ya no tiene plantilla) vuelve a 0."""
         if self._trazos is None or self._parametrico is None:
             return
+        # Primero se calculan todos (solo se lee: lo que se repite se lee una vez) y después se escribe, con la memoria ya cerrada.
+        with recordando_lecturas(self._elementos):
+            nuevos = await self._descuentos_que_cambian(obra_id)
+        for trazo_id, m2 in nuevos:
+            await self._elementos.fijar_castillos_del_muro(trazo_id, m2)
+        for trazo_id, _ in nuevos:
+            for n in await self._enlaces.nodos_vigentes_de_trazo(trazo_id):
+                await _recalcular_nodo(
+                    tipo_nodo=TipoNodoCuantificacion(str(n["tipo_nodo"])),
+                    actividad_id=n["actividad_id"],
+                    prototipo_nodo_id=n["prototipo_nodo_id"],
+                    matriz_concepto_id=n.get("matriz_concepto_id"),
+                    enlaces=self._enlaces,
+                    actividades=self._actividades,
+                    prototipo_nodos=self._prototipo_nodos,
+                    desviaciones=self._desviaciones,
+                    detectada_en=datetime.now(UTC),
+                    matrices=self._matrices,
+                )
+
+    async def _descuentos_que_cambian(self, obra_id: UUID) -> list[tuple[UUID, Decimal]]:
+        """Los muros cuyo descuento de castillos estimados cambió, con sus m² nuevos. Solo lee."""
+        if self._trazos is None or self._parametrico is None:
+            return []
         catalogo = {str(e["clave"]): e for e in await self._elementos.listar_todos()}
         vigentes = await vigentes_de_obra(self._parametrico, obra_id)
         separacion = vigentes.get("separacion_castillos")
-        cambiados: list[UUID] = []
+        cambiados: list[tuple[UUID, Decimal]] = []
         vistos: set[Any] = set()
-        for f in await self._elementos.trazos_con_plantilla_de_la_obra(obra_id):
+        filas = await self._elementos.trazos_con_plantilla_de_la_obra(obra_id)
+        await lecturas_recordadas.leer_de_una_vez(
+            self._trazos, "leer_muros_de_una_vez",
+            [f["trazo_id"] for f in filas if f.get("tipo_de_plantilla") == "confinado" and not (f.get("es_tramo") and self._castillos_de_red is not None)],
+        )
+        for f in filas:
             vistos.add(f["trazo_id"])
             nuevo = Decimal(0)
             elementos = f["elementos"] or []
@@ -663,26 +695,11 @@ class SincronizarTomas:
                     continue
             nuevo = nuevo.quantize(Decimal("0.000001"))
             if abs(nuevo - Decimal(str(f.get("muro_castillos_m2") or 0))) > Decimal("0.0000005"):
-                await self._elementos.fijar_castillos_del_muro(f["trazo_id"], nuevo)
-                cambiados.append(f["trazo_id"])
+                cambiados.append((f["trazo_id"], nuevo))
         for f in await self._elementos.trazos_con_descuento_de_castillos(obra_id):
             if f["trazo_id"] not in vistos:
-                await self._elementos.fijar_castillos_del_muro(f["trazo_id"], Decimal(0))
-                cambiados.append(f["trazo_id"])
-        for trazo_id in cambiados:
-            for n in await self._enlaces.nodos_vigentes_de_trazo(trazo_id):
-                await _recalcular_nodo(
-                    tipo_nodo=TipoNodoCuantificacion(str(n["tipo_nodo"])),
-                    actividad_id=n["actividad_id"],
-                    prototipo_nodo_id=n["prototipo_nodo_id"],
-                    matriz_concepto_id=n.get("matriz_concepto_id"),
-                    enlaces=self._enlaces,
-                    actividades=self._actividades,
-                    prototipo_nodos=self._prototipo_nodos,
-                    desviaciones=self._desviaciones,
-                    detectada_en=datetime.now(UTC),
-                    matrices=self._matrices,
-                )
+                cambiados.append((f["trazo_id"], Decimal(0)))
+        return cambiados
 
     async def del_trazo_si_aplica(self, trazo_id: UUID) -> UUID | None:
         """Rehace las tomas de la obra del trazo si es un muro con plantilla o un elemento (dentro de la transacción de quien llama): para cuando cambia lo que

@@ -84,9 +84,9 @@ async def test_el_muro_31_de_una_hoja_se_traza_con_pocas_consultas_y_cada_muro_m
             await _muro(c, o, "pb", lado[0], lado[1], a["k1"], red=True, nivel=1)
         consultas.append(n[0])
     assert len(consultas) == 31
-    assert consultas[30] <= 700, f"el muro 31 hizo {consultas[30]} consultas"
+    assert consultas[30] <= 270, f"el muro 31 hizo {consultas[30]} consultas"
     por_muro = (consultas[30] - consultas[14]) / 16
-    assert por_muro <= 15, f"del muro 15 al 31 cada muro suma {por_muro:.1f} consultas"
+    assert por_muro <= 2, f"del muro 15 al 31 cada muro suma {por_muro:.1f} consultas"
 
 
 async def _cuadro(c, o, a, lado: float = 2.5) -> list[str]:

@@ -20,7 +20,7 @@ escribir; `ST_Area`/`ST_Perimeter`/`ST_Length` —o el literal `1` para
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
@@ -29,7 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from obractrl.adapters.repos.memoria_de_lectura import recordada
+from obractrl.adapters.repos.memoria_de_lectura import recordada, recordar_juntas
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
     AvisoDeToma,
@@ -400,17 +400,22 @@ class RepositorioPlanosSQL:
 
 
 async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple[Decimal, str]:
+    clave = str(UUID(str(trazo_id)))
+    return (await _alturas_base_con_origen(sesion, [clave])).get(clave, (ALTURA_POR_DEFECTO_M, "herramienta"))
+
+
+async def _alturas_base_con_origen(sesion: AsyncSession, ids: list[str]) -> dict[str, tuple[Decimal, str]]:
     """La altura BASE de un trazo de muro que nace sin la suya, y de dónde sale: la del NIVEL de la obra (``nivel``: entrepiso menos espesor de losa del nivel de
     la hoja, o del nivel que se fijó al muro, para un muro BAJO LOSA; fase 1.1), la del ARTEFACTO (la `altura_m` de la plantilla de muro que eligió el trazo;
     ``artefacto``: la que toma una barda o un pretil, sin losa arriba) o, sin plantilla o sin altura en ella, la de la HERRAMIENTA de trazo (3.00 m;
     ``herramienta``). NO lee el driver `altura_estandar`: el plano no depende de él. Solo lo que nace sin altura la usa: lo guardado conserva la suya (Q1).
 
     La zona de losa (que gana sobre el nivel) se resuelve aparte, en ``resolver_muro``: aquí solo se decide la base cuando no hay zona."""
-    fila = (
+    filas = (
         await sesion.execute(
             text(
                 """
-                select mp.altura_m, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
+                select t.id as trazo_id, mp.altura_m, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
                        nob.tipo, nob.cota_piso_m, nob.altura_entrepiso_m, nob.espesor_losa_m,
                        -- El nivel (altura de piso a techo) que se eligió al trazar: su altura propia o, si no la ajusta, la de su planta (0214).
                        (select coalesce(z.altura_libre_m, d.altura_entrepiso_m - d.espesor_losa_m)
@@ -423,14 +428,16 @@ async def _altura_base_con_origen(sesion: AsyncSession, trazo_id: UUID) -> tuple
                        when t.muro_nivel_id is not null
                          then (select d.id from nivel_de_obra d where d.obra_id = p.obra_id and d.nivel_id = t.muro_nivel_id)
                        else p.nivel_de_obra_id end
-                 where t.id = :t
+                 where t.id = any(cast(:ids as uuid[]))
                 """
             ),
-            {"t": str(trazo_id)},
+            {"ids": ids},
         )
-    ).mappings().one_or_none()
-    if fila is None:
-        return ALTURA_POR_DEFECTO_M, "herramienta"
+    ).mappings().all()
+    return {str(f["trazo_id"]): _altura_base_de_fila(f) for f in filas}
+
+
+def _altura_base_de_fila(fila: Any) -> tuple[Decimal, str]:
     nivel = (
         NivelDeObra(
             tipo=fila["tipo"],
@@ -458,9 +465,29 @@ def _dec(valor: Any) -> Decimal | None:
     return Decimal(str(valor)) if valor is not None else None
 
 
+def _muro_por_defecto() -> dict[str, Any]:
+    return {"altura_m": None, "caras": 2, "cara": None, "partes": None}
+
+
 class RepositorioTrazosSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    async def leer_muros_de_una_vez(self, trazo_ids: Iterable[Any]) -> None:
+        """Con la memoria de lectura abierta, deja leído lo que se pide muro por muro al rehacer las tomas: una consulta por dato para todos los muros. Con la memoria cerrada no hace nada."""
+        ids = list(dict.fromkeys(str(UUID(str(t))) for t in trazo_ids))
+        for lectura, leer, sin_fila in (
+            (self.largo_del_eje, self._largos, Decimal(0)),
+            (self.muro_de_trazo, self._muros, _muro_por_defecto()),
+            (self.altura_de_la_conversion, self._alturas_de_conversion, None),
+            (self.conversion_de_altura, self._conversiones_de_altura, None),
+            (self.altura_base_de_trazo, self._alturas_base, ALTURA_POR_DEFECTO_M),
+            (self.vanos_de_trazo, self._vanos, []),
+        ):
+            await recordar_juntas(self._sesion, lectura, ids, leer, sin_fila)
+
+    async def _alturas_base(self, ids: list[str]) -> dict[str, Decimal]:
+        return {i: altura for i, (altura, _origen) in (await _alturas_base_con_origen(self._sesion, ids)).items()}
 
     async def crear(
         self,
@@ -1021,63 +1048,69 @@ class RepositorioTrazosSQL:
     async def altura_de_la_conversion(self, trazo_id: UUID) -> Decimal | None:
         """La altura con que ya se mide el trazo: el `alt` de la conversión vigente de un enlace en m² o m³ (sin partes). Lo
         guardado conserva esa altura (Q1): el driver no la mueve."""
-        valor = (
+        clave = str(UUID(str(trazo_id)))
+        return (await self._alturas_de_conversion([clave])).get(clave)
+
+    async def _alturas_de_conversion(self, ids: list[str]) -> dict[str, Decimal | None]:
+        filas = (
             await self._sesion.execute(
                 text(
                     """
-                    select case when coalesce(jsonb_array_length(e.conversion->'partes'), 0) = 0 then (e.conversion->>'alt')::numeric
+                    select distinct on (e.trazo_id) e.trazo_id,
+                           case when coalesce(jsonb_array_length(e.conversion->'partes'), 0) = 0 then (e.conversion->>'alt')::numeric
                                 -- Un muro con partes (cuerpo y enrase del desnivel) sube hasta el tope de sus partes: eso es lo que sube un castillo.
-                                else (select max((p->>'hasta_m')::numeric) from jsonb_array_elements(e.conversion->'partes') p) end
+                                else (select max((p->>'hasta_m')::numeric) from jsonb_array_elements(e.conversion->'partes') p) end as altura
                       from enlace_cuantificacion e
-                     where e.trazo_id = :t and e.vigente and e.conversion is not null
+                     where e.trazo_id = any(cast(:ids as uuid[])) and e.vigente and e.conversion is not null
                        and (nullif(e.conversion->>'alt', '') is not null or coalesce(jsonb_array_length(e.conversion->'partes'), 0) > 0)
                        and e.conversion->>'modo' in ('area', 'vol')
-                     order by e.created_at, e.id limit 1
+                     order by e.trazo_id, e.created_at, e.id
                     """
                 ),
-                {"t": str(trazo_id)},
+                {"ids": ids},
             )
-        ).scalar_one_or_none()
-        return Decimal(str(valor)) if valor is not None else None
+        ).mappings().all()
+        return {str(f["trazo_id"]): Decimal(str(f["altura"])) if f["altura"] is not None else None for f in filas}
 
     @recordada
     async def conversion_de_altura(self, trazo_id: UUID) -> dict[str, Any] | None:
-        valor = (
+        clave = str(UUID(str(trazo_id)))
+        return (await self._conversiones_de_altura([clave])).get(clave)
+
+    async def _conversiones_de_altura(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        filas = (
             await self._sesion.execute(
                 text(
                     """
-                    select e.conversion
+                    select distinct on (e.trazo_id) e.trazo_id, e.conversion
                       from enlace_cuantificacion e
-                     where e.trazo_id = :t and e.vigente and e.conversion is not null and e.conversion->>'modo' in ('area', 'vol')
-                     order by e.created_at, e.id limit 1
+                     where e.trazo_id = any(cast(:ids as uuid[])) and e.vigente and e.conversion is not null and e.conversion->>'modo' in ('area', 'vol')
+                     order by e.trazo_id, e.created_at, e.id
                     """
                 ),
-                {"t": str(trazo_id)},
+                {"ids": ids},
             )
-        ).scalar_one_or_none()
-        if valor is None:
-            return None
-        return dict(valor) if isinstance(valor, dict) else dict(json.loads(valor))
+        ).mappings().all()
+        return {str(f["trazo_id"]): dict(f["conversion"]) if isinstance(f["conversion"], dict) else dict(json.loads(f["conversion"])) for f in filas}
 
     @recordada
     async def muro_de_trazo(self, trazo_id: UUID) -> dict[str, Any]:
         """Cómo cuenta el muro: altura, caras y partes. Con la migración 0110 pendiente, los valores de defecto."""
-        defecto: dict[str, Any] = {"altura_m": None, "caras": 2, "cara": None, "partes": None}
+        clave = str(UUID(str(trazo_id)))
+        return (await self._muros([clave])).get(clave, _muro_por_defecto())
+
+    async def _muros(self, ids: list[str]) -> dict[str, dict[str, Any]]:
         if not await _hay_muro(self._sesion):
-            return defecto
-        fila = (
+            return {}
+        filas = (
             await self._sesion.execute(
-                text("select muro_altura_m, muro_caras, muro_cara, muro_partes from trazo where id = :id"),
-                {"id": str(trazo_id)},
+                text("select id, muro_altura_m, muro_caras, muro_cara, muro_partes from trazo where id = any(cast(:ids as uuid[]))"),
+                {"ids": ids},
             )
-        ).mappings().one_or_none()
-        if fila is None:
-            return defecto
+        ).mappings().all()
         return {
-            "altura_m": fila["muro_altura_m"],
-            "caras": fila["muro_caras"] or 2,
-            "cara": fila["muro_cara"],
-            "partes": fila["muro_partes"],
+            str(f["id"]): {"altura_m": f["muro_altura_m"], "caras": f["muro_caras"] or 2, "cara": f["muro_cara"], "partes": f["muro_partes"]}
+            for f in filas
         }
 
     async def revestimiento_de_trazo(self, trazo_id: UUID) -> dict[str, Any]:
@@ -1354,6 +1387,10 @@ class RepositorioTrazosSQL:
 
     @recordada
     async def vanos_de_trazo(self, trazo_id: UUID) -> list[dict[str, Any]]:
+        clave = str(UUID(str(trazo_id)))
+        return (await self._vanos([clave])).get(clave, [])
+
+    async def _vanos(self, ids: list[str]) -> dict[str, list[dict[str, Any]]]:
         hoja = "v.bisagra, v.lado_hoja, v.apertura_grados" if await _hay_hoja(self._sesion) else "1 as bisagra, 1 as lado_hoja, 90 as apertura_grados"
         hoja += ", v.lado_muro" if await _hay_columna(self._sesion, "vano", "lado_muro") else ", 0 as lado_muro"
         hoja += ", v.elemento_uid" if await _hay_columna(self._sesion, "vano", "elemento_uid") else ", null as elemento_uid"
@@ -1365,29 +1402,37 @@ class RepositorioTrazosSQL:
             await self._sesion.execute(
                 text(
                     f"""
-                    select v.id, v.clave, v.tipo, v.ancho_m, v.alto_m, v.antepecho_m, v.piezas, v.posicion_m, v.llega_al_piso, {hoja}
-                      from vano v {union} where v.trazo_id = :t order by v.created_at, v.posicion_m nulls last, v.id
+                    select v.trazo_id as del_trazo, v.id, v.clave, v.tipo, v.ancho_m, v.alto_m, v.antepecho_m, v.piezas, v.posicion_m, v.llega_al_piso, {hoja}
+                      from vano v {union} where v.trazo_id = any(cast(:ids as uuid[])) order by v.created_at, v.posicion_m nulls last, v.id
                     """  # noqa: S608
                 ),
-                {"t": str(trazo_id)},
+                {"ids": ids},
             )
         ).mappings().all()
-        return [dict(f) for f in filas]
+        salida: dict[str, list[dict[str, Any]]] = {}
+        for f in filas:
+            vano = dict(f)
+            salida.setdefault(str(vano.pop("del_trazo")), []).append(vano)
+        return salida
 
     @recordada
     async def largo_del_eje(self, trazo_id: UUID) -> Decimal:
         """El largo del eje de una línea en metros (con la escala calibrada del plano; sin calibrar, en unidades de plano). Es lo
         que miden las posiciones de los vanos a lo largo del muro (`posicion_m`)."""
-        valor = (
+        clave = str(UUID(str(trazo_id)))
+        return (await self._largos([clave])).get(clave, Decimal(0))
+
+    async def _largos(self, ids: list[str]) -> dict[str, Decimal]:
+        filas = (
             await self._sesion.execute(
                 text(
-                    "select ST_Length(app.geometria_efectiva(t.id, t.geometria)) * coalesce(p.escala_m_por_unidad, 1) "
-                    "from trazo t join plano p on p.id = t.plano_id where t.id = :t"
+                    "select t.id, ST_Length(app.geometria_efectiva(t.id, t.geometria)) * coalesce(p.escala_m_por_unidad, 1) as largo "
+                    "from trazo t join plano p on p.id = t.plano_id where t.id = any(cast(:ids as uuid[]))"
                 ),
-                {"t": str(trazo_id)},
+                {"ids": ids},
             )
-        ).scalar_one_or_none()
-        return Decimal(str(valor)) if valor is not None else Decimal(0)
+        ).mappings().all()
+        return {str(f["id"]): Decimal(str(f["largo"])) for f in filas if f["largo"] is not None}
 
     async def quitar_instancias_de_plantilla(self, trazo_id: UUID, uids: list[str] | None = None) -> int:
         """Quita los vanos del trazo que son instancias de un elemento de la plantilla (`elemento_uid`); los demás vanos no se tocan. Con
