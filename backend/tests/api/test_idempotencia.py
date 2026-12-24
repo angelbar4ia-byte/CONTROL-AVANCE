@@ -182,6 +182,8 @@ class TestContrato:
             "POST /api/v1/obras/{obra_id}/estimaciones",
             "POST /api/v1/obras/{obra_id}/generar",
             "POST /api/v1/actividades",
+            # Una obra por cotización: el doble clic no deja dos.
+            "POST /api/v1/cotizaciones-de-hoja/{cotizacion_id}/obra",
             "POST /api/v1/obras/{obra_id}/salidas",
             "POST /api/v1/usuarios",
             "POST /api/v1/usuarios/{usuario_id}/contrasena",

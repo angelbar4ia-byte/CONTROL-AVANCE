@@ -118,13 +118,15 @@ async def test_de_la_aceptada_nace_la_obra_con_su_arbol_y_su_presupuesto(
     assert (await proyectos.post(f"{H}/{hoja}/cotizaciones", json={})).status_code == 409
     assert (await proyectos.post(f"{Q}/{c['id']}/obra", json=alta)).status_code == 403
 
+    # La pantalla manda la misma llave en todo el intento: corregir la clave de la obra no debe chocar con ella.
+    llave = {"Idempotency-Key": str(uuid.uuid4())}
     [existente] = await _sql("select clave from obra where id = :i", i=str(escenario.obra_id))
-    repetida = await control.post(f"{Q}/{c['id']}/obra", json={**alta, "clave": existente["clave"]})
+    repetida = await control.post(f"{Q}/{c['id']}/obra", json={**alta, "clave": existente["clave"]}, headers=llave)
     assert repetida.status_code == 422 and "Ya existe la obra" in repetida.text
     # Un prototipo con esa clave no estorba: el de la obra lleva consecutivo.
     await _sql("update prototipo set clave = 'ROBLES 77' where id = :i", i=str(escenario.prototipo_id))
 
-    r = await control.post(f"{Q}/{c['id']}/obra", json=alta)
+    r = await control.post(f"{Q}/{c['id']}/obra", json=alta, headers=llave)
     assert r.status_code == 201, r.text
     creada = r.json()
     assert (creada["actividades_generadas"], creada["motivo_sin_generar"], creada["partidas_sin_lugar"]) == (3, None, ["Extras del cliente"])
