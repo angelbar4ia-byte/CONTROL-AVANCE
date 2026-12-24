@@ -31,6 +31,7 @@ import type {
   CapaDeAcabado,
   CapaDeAcabadoPeticion,
   CapasDeUnMuro,
+  DondeCuentaLaCosa,
   ElegirPartidaDeCapaPeticion,
   HTTPValidationError,
   HojaActualizada,
@@ -2074,6 +2075,446 @@ export const useElegirPartidaDeCapaApiV1ObrasObraIdPartidasDeCapaPut = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * @summary En qué partida cuenta una pieza, una puerta o un espacio, o por qué no
+ */
+export const dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet = (
+  obraId: string,
+  cosaId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<DondeCuentaLaCosa>(
+    {
+      url: `/api/v1/obras/${obraId}/donde-cuenta/${cosaId}`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfiniteQueryKey =
+  (obraId?: string, cosaId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/obras/${obraId}/donde-cuenta/${cosaId}`,
+    ] as const;
+  };
+
+export const getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetQueryKey = (
+  obraId?: string,
+  cosaId?: string,
+) => {
+  return [`/api/v1/obras/${obraId}/donde-cuenta/${cosaId}`] as const;
+};
+
+export const getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    cosaId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfiniteQueryKey(
+        obraId,
+        cosaId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+      >
+    > = ({ signal }) =>
+      dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet(
+        obraId,
+        cosaId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!(obraId && cosaId),
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type DondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  >;
+export type DondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary En qué partida cuenta una pieza, una puerta o un espacio, o por qué no
+ */
+
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfinite<
+  TData = InfiniteData<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetInfiniteQueryOptions(
+      obraId,
+      cosaId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetQueryOptions = <
+  TData = Awaited<
+    ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetQueryKey(obraId, cosaId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  > = ({ signal }) =>
+    dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet(
+      obraId,
+      cosaId,
+      requestOptions,
+      signal,
+    );
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!(obraId && cosaId),
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type DondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetQueryResult =
+  NonNullable<
+    Awaited<ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>>
+  >;
+export type DondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetQueryError =
+  void | HTTPValidationError;
+
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet<
+  TData = Awaited<
+    ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet<
+  TData = Awaited<
+    ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >,
+          TError,
+          Awaited<
+            ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet<
+  TData = Awaited<
+    ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary En qué partida cuenta una pieza, una puerta o un espacio, o por qué no
+ */
+
+export function useDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet<
+  TData = Awaited<
+    ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  cosaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof dondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getDondeCuentaApiV1ObrasObraIdDondeCuentaCosaIdGetQueryOptions(
+      obraId,
+      cosaId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * @summary Cuántos muros de la hoja usan una versión anterior del artefacto y qué cambiaría (no escribe)
  */

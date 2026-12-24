@@ -20,4 +20,5 @@ export const ResolucionDelConceptoEstado = {
   sin_concepto: "sin_concepto",
   falta_partida: "falta_partida",
   sin_cantidad: "sin_cantidad",
+  elige_su_partida: "elige_su_partida",
 } as const;

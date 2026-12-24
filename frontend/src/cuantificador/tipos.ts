@@ -27,7 +27,7 @@ const LINEAL = new Set(['m', 'ml', 'mt', 'mts', 'metro', 'metros', 'metrolineal'
 const VOLUMEN = new Set(['m3', 'mt3', 'mts3', 'metro3', 'metros3', 'metrocubico', 'metroscubicos']);
 const CONTEO = new Set([
   'pza', 'pzas', 'pz', 'pzs', 'pieza', 'piezas', 'lote', 'lotes', 'jgo', 'jgos', 'juego', 'juegos',
-  'salida', 'salidas', 'par', 'pares', 'u', 'un', 'ud', 'uds', 'unidad', 'unidades', 'punto', 'puntos',
+  'sal', 'salida', 'salidas', 'par', 'pares', 'u', 'un', 'ud', 'uds', 'unidad', 'unidades', 'punto', 'puntos',
 ]);
 const DERIVADA = new Set([
   'kg', 'kgs', 'kilo', 'kilos', 'kilogramo', 'kilogramos', 'ton', 'tons', 't', 'tonelada', 'toneladas',

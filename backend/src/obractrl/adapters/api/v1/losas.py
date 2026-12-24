@@ -282,7 +282,7 @@ class ConceptoDeLaMatriz(BaseModel):
 
 
 class ResolucionDelConcepto(BaseModel):
-    estado: Literal["cuenta", "sin_espacio", "propuesto", "sin_concepto", "falta_partida", "sin_cantidad"] = Field(
+    estado: Literal["cuenta", "sin_espacio", "propuesto", "sin_concepto", "falta_partida", "sin_cantidad", "elige_su_partida"] = Field(
         description="`cuenta`: concepto del catálogo con partida en el árbol en ese espacio (o una general): su cantidad se escribe ahí. Lo demás avisa y no escribe."
     )
     cuenta: bool

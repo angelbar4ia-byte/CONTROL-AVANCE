@@ -22,6 +22,13 @@ from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
+from obractrl.application.casos_uso.lugares_de_obra import (
+    LugaresDeLaObra,
+    avisos_de_variante,
+    lugares_para_las_variantes,
+    regla_para_lo_calculado,
+    variante_del_presupuesto,
+)
 from obractrl.application.casos_uso.matriz_de_losa import (
     CONSERVAR_ESPACIO,
     _largo_de_linea_m,
@@ -159,6 +166,10 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         await self._zona(zona_id)
         return [self._fila(f) for f in await self._instalaciones.de_la_zona(zona_id)]
 
+    def _variantes(self, elemento_clave: str, aparato: str | None) -> tuple[tuple[str, str], ...]:
+        variantes: tuple[tuple[str, str], ...] = self._d.APARATOS.get(self._d.servicio_de(elemento_clave), {}).get(aparato or "", {}).get("variantes", ())
+        return variantes
+
     async def _datos(
         self, zona: dict[str, Any], *, elemento_clave: str, trazo_id: UUID, espacio_id: UUID | None, propio: UUID | None = None, aparato: str | None = None,
         variante: str | None = None, con_ranura: bool | None = None, con_mueble: bool | None = None, diametro: str | None = None, servicio_de_agua: str | None = None,
@@ -185,6 +196,8 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                 raise ErrorDeInstalacion("La salida de un aparato se mide con un punto del plano (no una línea ni un polígono).")
             if conectadas:
                 raise ErrorDeInstalacion("Solo un recorrido se conecta a salidas: la salida no lleva salidas conectadas.")
+            if propio is None and variante is None:  # una salida nueva sin variante elegida toma la del presupuesto
+                variante = await variante_del_presupuesto(self._parametrico, obra_id, zona["id"], self._variantes(elemento_clave, aparato), espacio_id=espacio_id)
             p = self._d.normalizar_salida(elemento_clave, aparato=aparato or "", variante=variante, con_ranura=con_ranura, con_mueble=con_mueble)
             datos = {**p, "diametro": None, "servicio_de_agua": None, "subida_m": 0.0}
         else:
@@ -334,17 +347,24 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
-        por_espacio = await self._por_espacio(obra_id, _juntar_por_espacio(validas))
+        guardadas = [
+            (f["variante"], self._variantes(f["elemento_clave"], f["aparato"]), f.get("espacio_id")) for f in filas if self._d.es_salida(f["elemento_clave"]) and f.get("variante")
+        ]
+        lugares = await lugares_para_las_variantes(self._parametrico, obra_id, guardadas)
+        por_espacio = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas), lugares)
         return {
             "zona": {"id": zona["id"], "plano_id": zona["plano_id"], "nombre": zona["nombre"], "nivel": zona["nivel"], "cota_piso_m": float(zona["cota_piso_m"])},
             "escala_definida": escala_definida,
             "instalaciones": calculados,
             "totales": _totales(validas),
             "por_espacio": por_espacio,
-            "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]],
+            "advertencias": [f"Una instalación no se puede calcular: {c['error']}" for c in calculados if c["error"]]
+            + await avisos_de_variante(self._parametrico, lugares, zona_id, guardadas),
         }
 
-    async def _por_espacio(self, obra_id: UUID, grupos: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    async def _por_espacio(
+        self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]], lugares: LugaresDeLaObra | None = None
+    ) -> list[dict[str, Any]]:
         nombres: dict[UUID, str] = {}
         partidas: list[Partida] = []
         concepto_id_de: dict[str, UUID] = {}
@@ -361,7 +381,8 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                 concepto = await self._parametrico.concepto_por_clave(clave)
                 if concepto is not None:
                     concepto_id_de[clave] = UUID(str(concepto["id"]))
-        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres)
+        regla = await regla_para_lo_calculado(self._parametrico, obra_id, zona_id, grupos, lugares=lugares)
+        return resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
 
     async def proponer_conceptos(self, zona_id: UUID, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Propone los conceptos nuevos por ml de los diámetros que los recorridos de la zona usan. Idempotente: lo ya propuesto o autorizado se omite."""

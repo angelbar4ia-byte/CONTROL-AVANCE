@@ -14,9 +14,11 @@ import {
 } from '@/api/generado/elementos-parametricos/elementos-parametricos';
 import { queryClient } from '@/app/queryClient';
 
+import { DondeCuenta } from './DondeCuenta';
 import { ladosDeCimbra, tiposParaGeometria, type TipoParametrico } from './parametricos';
 
 interface Props {
+  readonly obraId?: string;
   readonly planoId: string;
   readonly trazoId: string;
   readonly geometria: string;
@@ -26,7 +28,7 @@ interface Props {
   readonly onVerElemento?: (elementoId: string) => void;
 }
 
-export function ElementoDelTrazo({ planoId, trazoId, geometria, onCambio, onError, onVerElemento }: Props) {
+export function ElementoDelTrazo({ obraId, planoId, trazoId, geometria, onCambio, onError, onVerElemento }: Props) {
   const tipos = tiposParaGeometria(geometria);
   const catalogo = useListarElementosParametricosApiV1ElementosParametricosGet({ query: { enabled: tipos.length > 0 } });
   const delPlano = useElementosDelPlanoApiV1PlanosPlanoIdElementosParametricosGet(planoId, { query: { enabled: tipos.length > 0 } });
@@ -77,6 +79,7 @@ export function ElementoDelTrazo({ planoId, trazoId, geometria, onCambio, onErro
           Concepto: <span className="mono">{conceptoGuia.clave}</span>
         </span>
       )}
+      {elegido && obraId && <DondeCuenta obraId={obraId} cosaId={trazoId} />}
       {elegido && onVerElemento && (
         <button type="button" className="btn btn--sm" onClick={() => onVerElemento(elegido.id)}>
           Ver el elemento

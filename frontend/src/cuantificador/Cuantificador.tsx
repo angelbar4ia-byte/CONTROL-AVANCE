@@ -3296,6 +3296,7 @@ export function EspacioDeTrazo({
           </>
         ) : vanoElegido ? (
           <VanoElegido
+            obraId={obraId}
             vano={vanoElegido}
             colocadoEn={nombreDeTrazoPorId(vanoElegido.trazo_id)}
             caras={murosDelVano.data?.caras ?? CARAS_POR_DEFECTO}
@@ -3395,6 +3396,7 @@ export function EspacioDeTrazo({
             />
             <MarcasDeUnidadDelTrazo trazoId={seleccionado.id as string} />
             <ElementoDelTrazo
+              obraId={obraId}
               planoId={planoElegido}
               trazoId={seleccionado.id as string}
               geometria={String(seleccionado.geometry.type)}

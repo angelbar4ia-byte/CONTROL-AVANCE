@@ -22,6 +22,7 @@ import {
 } from '@/api/generado/espacios/espacios';
 import type { Espacio } from '@/api/generado/modelo';
 
+import { DondeCuenta } from './DondeCuenta';
 import { NOMBRE_DE_LA_HERENCIA, herenciaDe } from './herenciaDeEspacios';
 import { repartoTecleado, textoDelReparto } from './espacios';
 import { nombreDelTipo, opcionesDeTipo } from './tiposDeEspacio';
@@ -60,6 +61,8 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
   const [nombre, setNombre] = useState('');
   const catalogo = useTiposDeEspacio();
   const [tipo, setTipo] = useState('recamara');
+  // Se pregunta al pedirlo: saber dónde cuenta rehace la cuenta de la obra.
+  const [viendo, setViendo] = useState<string | null>(null);
 
   async function agregar() {
     const limpio = nombre.trim();
@@ -108,6 +111,16 @@ export function PanelDeEspacios({ obraId, puedeEditar, onCambio, onError }: Pane
           <span className={herenciaDe(e.herencia) === 'hereda' ? 'badge badge--ok' : 'text-mute text-xs'} data-herencia={herenciaDe(e.herencia)}>
             {NOMBRE_DE_LA_HERENCIA[herenciaDe(e.herencia)]}
           </span>
+          <button
+            type="button"
+            className="btn btn--sm"
+            aria-label={`Dónde cuenta ${e.nombre}`}
+            aria-expanded={viendo === e.id}
+            onClick={() => setViendo(viendo === e.id ? null : e.id)}
+          >
+            Dónde cuenta
+          </button>
+          {viendo === e.id && <DondeCuenta obraId={obraId} cosaId={e.id} vacio="Este espacio no tiene nada que contar en una partida." />}
           {puedeEditar && herenciaDe(e.herencia) !== 'hereda' && (
             <button type="button" className="btn btn--sm" aria-label={`Borrar el espacio ${e.nombre}`} onClick={() => void quitar(e)}>
               Borrar

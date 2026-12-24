@@ -33,7 +33,8 @@ from obractrl.application.casos_uso.cuantificar import (
 from obractrl.application.casos_uso.lo_que_sube_un_castillo import (
     lo_que_sube_cada_castillo,
 )
-from obractrl.application.casos_uso.parametrico import _a_partida, vigentes_de_obra
+from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra, con_su_partida
+from obractrl.application.casos_uso.parametrico import vigentes_de_obra
 from obractrl.application.lecturas_recordadas import recordando_lecturas
 from obractrl.domain.cuantificacion.aportes import (
     Aporte,
@@ -51,7 +52,10 @@ from obractrl.domain.cuantificacion.colocacion_de_plantilla import (
     m2_de_castillos_estimados,
     sembrados_por_tipo,
 )
-from obractrl.domain.cuantificacion.conceptos_de_elemento import partes_sin_concepto
+from obractrl.domain.cuantificacion.conceptos_de_elemento import (
+    partes_sin_concepto,
+    ranura_de,
+)
 from obractrl.domain.cuantificacion.elementos_parametricos import (
     MATERIALES_DE_UN_ELEMENTO,
     lados_por_defecto,
@@ -59,7 +63,6 @@ from obractrl.domain.cuantificacion.elementos_parametricos import (
     receta,
     toma_por_unidad,
 )
-from obractrl.domain.cuantificacion.partidas_de_obra import Contexto, partida_en_capa
 from obractrl.domain.cuantificacion.rastro import MotivoSinSumar, Omision
 from obractrl.domain.cuantificacion.reglas import (
     ErrorDeCuantificacion,
@@ -271,6 +274,28 @@ class SincronizarTomas:
         with recordando_lecturas(self._elementos):
             return await self._aportes_de_la_obra(obra_id, omisiones, capas)
 
+    async def aportes_de_una_cosa(self, obra_id: UUID, cosa_id: UUID) -> list[Aporte]:
+        """Los aportes de una sola cosa del plano (una pieza, tramo o área trazada; una puerta o ventana; un espacio; un cancel o domo): solo se lee y se calcula su
+        fuente, con su lugar. Es lo mismo que saldría de `aportes_de_la_obra` para ella, sin las cantidades que se suman con las de otras."""
+        aportes: list[Aporte]
+        with recordando_lecturas(self._elementos):
+            suyos = [t for t in await self._elementos.trazos_de_la_obra(obra_id) if str(t["id"]) == str(cosa_id)]
+            if suyos:
+                elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
+                vinculos = await self._elementos.de_todos_los_elementos()
+                return await self._tomas_de_elementos_colocados(obra_id, elementos, vinculos, solo=(cosa_id, suyos))
+            vanos = await self._tomas_de_vanos(obra_id, solo=cosa_id)
+            if vanos:
+                return vanos
+            for fuente in (self._acabados, self._carpinteria):
+                if fuente is not None and (aportes := list(await fuente.aportes_de_la_obra(obra_id, solo=cosa_id))):
+                    return aportes
+            return []
+
+    async def plan_de_una_cosa(self, obra_id: UUID, aportes: list[Aporte]) -> Any:
+        """Cómo se escribirían esos aportes: lo que no tiene partida propia puede entrar en la matriz de otra actividad."""
+        return await self._matrices.planear_aportes(obra_id, aportes, await self._partidas_de_espacio(obra_id))
+
     async def _aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None, capas: list[Any] | None = None) -> list[Aporte]:
         """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
@@ -282,30 +307,7 @@ class SincronizarTomas:
         A dónde va cada aporte (partida de espacio, enrutada o general) lo decide `repartir_aportes`, en el dominio."""
         elementos = {e["id"]: e for e in await self._elementos.listar_todos()}
         vinculos = await self._elementos.de_todos_los_elementos()
-        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)] if self._parametrico is not None else []
-        # Los elementos colocados se suman por contexto (nivel y espacio de su trazo): cada grupo se escribe solo donde cae (H1).
-        grupos: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
-        for trazo in await self._elementos.trazos_de_la_obra(obra_id):
-            grupos.setdefault((trazo.get("nivel_id"), trazo.get("espacio_id")), []).append(trazo)
-        aportes: list[Aporte] = []
-        for (nivel_id, espacio_id), trazos in grupos.items():
-            for f in filas_de_toma(elementos, totales_de_trazos(elementos, trazos), vinculos):
-                concepto_id = UUID(str(f["concepto_id"]))
-                # Con espacio, el concepto se mide en la partida de ese espacio o, si no la tiene, en la general de su nivel.
-                partida = (
-                    partida_en_capa(partidas, concepto_id, Contexto(espacio_id=UUID(str(espacio_id)), nivel_id=UUID(str(nivel_id)) if nivel_id else None))
-                    if espacio_id is not None else None
-                )
-                aportes.append(
-                    Aporte(
-                        fuente=FuenteDeAporte.ESPACIO if espacio_id is not None else FuenteDeAporte.ELEMENTO, concepto_id=concepto_id,
-                        cantidad=Decimal(str(f["cantidad"])), unidad=f["unidad"], origen_id=UUID(str(f["elemento_id"])),
-                        partida_id=partida.id if partida is not None else None, espacio_id=UUID(str(espacio_id)) if espacio_id is not None else None,
-                        nivel_id=UUID(str(nivel_id)) if nivel_id is not None else None,
-                        origen_nombre=str(elementos[f["elemento_id"]]["nombre"]) if f["elemento_id"] in elementos else None, concepto_clave=str(f["clave"]),
-                        trazo_id=_uuid(next((t.get("id") for t in trazos if t["elemento_parametrico_id"] == f["elemento_id"]), None)),
-                    )
-                )
+        aportes = await self._tomas_de_elementos_colocados(obra_id, elementos, vinculos)
         muros = await self.muros_con_plantilla(obra_id)
         plantilla_de = {f["trazo_id"]: f.get("plantilla_id") for f in muros}
         aportes.extend([
@@ -317,6 +319,52 @@ class SincronizarTomas:
                 aportes.extend(await fuente.aportes_de_la_obra(obra_id))
         if self._capas_de_muro is not None:
             aportes.extend(await self._capas_de_muro.aportes_de_la_obra(obra_id, omisiones, capas))
+        return aportes
+
+    async def _tomas_de_elementos_colocados(
+        self, obra_id: UUID, elementos: dict[Any, dict[str, Any]], vinculos: list[dict[str, Any]],
+        solo: tuple[UUID, list[dict[str, Any]]] | None = None,
+    ) -> list[Aporte]:
+        """Lo que toman los conceptos de los elementos colocados en el plano. Cada trazo dice dónde está y la regla dice en qué partida cuenta cada concepto
+        (A1f); se suman juntos los que comparten nivel, espacio y partida. Con ``solo`` (la cosa y sus trazos) se mira solo esa."""
+        cosa, trazos = solo if solo is not None else (None, await self._elementos.trazos_de_la_obra(obra_id))
+        colocados = {str(t["elemento_parametrico_id"]) for t in trazos} & {str(v["elemento_id"]) for v in vinculos}
+        if not colocados:
+            return []
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=cosa)
+        grupos: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+        for vinculo in vinculos:
+            concepto_id = UUID(str(vinculo["concepto_id"]))
+            # El acero de un castillo o columna suelto va en la losa donde arranca, como el de los del muro (D-662): lo decide la toma.
+            es_acero = ranura_de(dict(vinculo["toma"] or {})) == "acero"
+            for trazo in trazos:
+                if trazo["elemento_parametrico_id"] != vinculo["elemento_id"]:
+                    continue
+                destino, sin = None, None
+                if self._parametrico is not None:
+                    destino, sin = lugares.resolver(
+                        concepto_id, str(vinculo["clave"]), lugares.de_trazo(trazo.get("id"), espacio_id=trazo.get("espacio_id")), es_acero=es_acero
+                    )
+                partida = destino.partida.id if destino is not None and destino.partida is not None else None
+                actividad = destino.actividad.id if destino is not None and destino.actividad is not None else None
+                llave = (trazo.get("nivel_id"), trazo.get("espacio_id"), vinculo["elemento_id"], concepto_id, partida, actividad, sin)
+                grupos.setdefault(llave, []).append(trazo)
+        aportes: list[Aporte] = []
+        for (nivel_id, espacio_id, elemento_id, concepto_id, partida, actividad, sin), del_grupo in grupos.items():
+            suyos = [v for v in vinculos if v["elemento_id"] == elemento_id and UUID(str(v["concepto_id"])) == concepto_id]
+            for f in filas_de_toma(elementos, totales_de_trazos(elementos, del_grupo), suyos):
+                tipo = str(elementos[elemento_id]["tipo"])
+                aportes.append(
+                    Aporte(
+                        fuente=FuenteDeAporte.ESPACIO if espacio_id is not None else FuenteDeAporte.ELEMENTO, concepto_id=concepto_id,
+                        cantidad=Decimal(str(f["cantidad"])), unidad=f["unidad"], origen_id=UUID(str(elemento_id)),
+                        partida_id=partida, actividad_id=actividad, espacio_id=UUID(str(espacio_id)) if espacio_id is not None else None,
+                        nivel_id=UUID(str(nivel_id)) if nivel_id is not None else None,
+                        origen_nombre=str(elementos[elemento_id]["nombre"]), concepto_clave=str(f["clave"]),
+                        trazo_id=_uuid(del_grupo[0].get("id")), sin_partida=sin, cosa={"lineal": "tramo", "losa": "área"}.get(tipo, "pieza"),
+                        cosas=tuple(x for t in del_grupo if (x := _uuid(t.get("id"))) is not None),
+                    )
+                )
         return aportes
 
     async def _aportes_de_instancias(self, obra_id: UUID, instancias: Any, omisiones: list[Omision] | None) -> list[Aporte]:
@@ -436,16 +484,16 @@ class SincronizarTomas:
                 )
         return await self._aportes_de_instancias(obra_id, grupos, omisiones)
 
-    async def _tomas_de_vanos(self, obra_id: UUID) -> list[Aporte]:
+    async def _tomas_de_vanos(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         """Lo que toman los conceptos por pieza de las puertas y ventanas colocadas sobre los tramos de la red (fase 2.3): cada vano aporta sus piezas, en pza, al concepto de su tipo
         (o al suyo, si lo cambió), en la partida de su espacio o de su nivel. Es el MISMO camino de los demás aportes: nada se escribe aquí. Un vano sin concepto o con un concepto que no
         se mide en pza no cuenta (la pantalla de vanos dice por qué)."""
         if self._parametrico is None or self._trazos is None:
             return []
-        filas = await self._trazos.vanos_de_la_obra(obra_id)
+        filas = [f for f in await self._trazos.vanos_de_la_obra(obra_id) if solo is None or str(f["vano_id"]) == str(solo)]
         if not filas:
             return []
-        partidas = [_a_partida(f) for f in await self._parametrico.partidas(obra_id)]
+        lugares = await LugaresDeLaObra.de(self._parametrico, obra_id, cosa=solo)
         salida: list[Aporte] = []
         for f in filas:
             concepto_ok = f["concepto_id"] is not None and unidad_de_pieza(f.get("concepto_unidad"))
@@ -459,17 +507,14 @@ class SincronizarTomas:
                 espacio = UUID(str(parte["espacio_id"])) if parte.get("espacio_id") else None
                 nivel = UUID(str(f["nivel_id"])) if f.get("nivel_id") else None
                 etapa = UUID(str(f["etapa_id"])) if f.get("etapa_id") else None
-                ctx = Contexto(nivel, etapa, espacio)
-                partida = partida_en_capa(partidas, concepto_id, ctx) if concepto_id is not None else None
-                partida_sub = partida_en_capa(partidas, subcontrato_id, ctx) if subcontrato_id is not None else None
+                lugar = lugares.de_muro(f.get("trazo_id"), espacio_id=espacio, etapa_id=etapa)
+                piezas = aportes_de_pieza(
+                    fuente=FuenteDeAporte.VANO, origen_id=UUID(str(f["vano_id"])), nombre=f"El vano {f['clave']}", concepto_id=concepto_id,
+                    concepto_clave=str(f["concepto_clave"]) if concepto_ok else None, piezas=parte["piezas"], subcontrato_id=subcontrato_id,
+                    subcontrato_clave=str(f["subcontrato_clave"]) if subcontrato_ok else None, m2=parte["metros"], espacio_id=espacio, nivel_id=nivel,
+                )
                 salida.extend(
-                    replace(a, trazo_id=_uuid(f.get("trazo_id"))) for a in aportes_de_pieza(
-                        fuente=FuenteDeAporte.VANO, origen_id=UUID(str(f["vano_id"])), nombre=f"El vano {f['clave']}", concepto_id=concepto_id,
-                        concepto_clave=str(f["concepto_clave"]) if concepto_ok else None, piezas=parte["piezas"], subcontrato_id=subcontrato_id,
-                        subcontrato_clave=str(f["subcontrato_clave"]) if subcontrato_ok else None, m2=parte["metros"],
-                        partida_id=partida.id if partida is not None else None, partida_de_subcontrato_id=partida_sub.id if partida_sub is not None else None,
-                        espacio_id=espacio, nivel_id=nivel,
-                    )
+                    replace(a, trazo_id=_uuid(f.get("trazo_id"))) for a in con_su_partida(lugares, lugar, piezas, str(f["tipo"]), UUID(str(f["vano_id"])))
                 )
         return salida
 

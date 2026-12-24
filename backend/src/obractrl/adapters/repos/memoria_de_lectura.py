@@ -52,6 +52,16 @@ async def una_vez(
     )  # una copia: quien la recibe puede cambiarla sin tocar lo recordado
 
 
+async def una_vez_sin_copia(sesion: AsyncSession, clave: tuple[Any, ...], armar: Callable[[], Awaitable[Any]]) -> Any:
+    """Como `una_vez`, para lo ya armado que nadie cambia (un objeto de consulta): copiarlo en cada uso cuesta más que armarlo."""
+    memoria = sesion.info.get(_CLAVE)
+    if memoria is None:
+        return await armar()
+    if clave not in memoria:
+        memoria[clave] = await armar()
+    return memoria[clave]
+
+
 def recordada(funcion: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
     @functools.wraps(funcion)
     async def envoltura(self: Any, *args: Any, **kwargs: Any) -> Any:

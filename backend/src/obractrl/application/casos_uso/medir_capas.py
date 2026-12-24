@@ -8,7 +8,7 @@ la ficha de un muro. Las lecturas por hoja se hacen una vez.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
@@ -159,9 +159,11 @@ class MedidorDeCapas:
 
     # ── Para quien pregunta ──────────────────────────────────────────────────────────────────────
 
-    async def muros(self, obra_id: UUID, trazo_id: UUID | None = None) -> list[MuroMedido]:
+    async def muros(self, obra_id: UUID, trazo_id: UUID | None = None, *, de_trazos: Set[str] | None = None) -> list[MuroMedido]:
         """Los muros medidos de la obra (o solo ``trazo_id``, aunque su artefacto no traiga capas). Un muro en una hoja sin escala no se mide."""
         filas = await self._repo.muros_con_capas(obra_id, trazo_id)
+        if de_trazos is not None:
+            filas = [f for f in filas if str(f["trazo_id"]) in de_trazos]
         if not filas:
             return []
         obra = await self._leer(obra_id, filas)

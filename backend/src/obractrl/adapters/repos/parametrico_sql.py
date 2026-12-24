@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractContextManager
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -10,7 +11,16 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from obractrl.adapters.repos.memoria_de_lectura import recordada
+from obractrl.adapters.repos.capas_de_muro_sql import RepositorioCapasDeMuroSQL
+from obractrl.adapters.repos.memoria_de_lectura import (
+    recordada,
+    recordar_lecturas,
+    una_vez_sin_copia,
+)
+from obractrl.adapters.repos.niveles_de_piso_a_techo_sql import (
+    RepositorioNivelesDePisoATechoSQL,
+    niveles_de_la_obra,
+)
 
 __all__ = ["RepositorioParametricoSQL"]
 
@@ -18,6 +28,10 @@ __all__ = ["RepositorioParametricoSQL"]
 class RepositorioParametricoSQL:
     def __init__(self, sesion: AsyncSession) -> None:
         self._sesion = sesion
+
+    def recordando_lecturas(self) -> AbstractContextManager[None]:
+        """Mientras dura el bloque, las lecturas marcadas con `recordada` se hacen una vez (solo para cálculos que no escriben)."""
+        return recordar_lecturas(self._sesion)
 
     # --- la obra --------------------------------------------------------------------------------------------------------
 
@@ -210,6 +224,101 @@ class RepositorioParametricoSQL:
             )
         ).mappings().all()
         return [dict(f) for f in filas]
+
+    async def lugares_armados(self, obra_id: UUID, armar: Callable[[], Awaitable[Any]], *, solo_zonas: bool = False) -> Any:
+        """Lo que se arma con `lugares` y el árbol de la obra, una vez mientras dure la memoria de lectura. Solo se consulta: no se copia."""
+        return await una_vez_sin_copia(self._sesion, ("lugares_armados", str(obra_id), solo_zonas), armar)
+
+    @recordada
+    async def lugares_de_zona(self, obra_id: UUID) -> dict[str, Any]:
+        """Lo que basta para lo calculado en una zona de losa (A1f): las actividades, lo elegido a mano, las plantas y los niveles."""
+        capas = RepositorioCapasDeMuroSQL(self._sesion)
+        return {
+            "actividades": await capas.actividades_de_la_obra(obra_id),
+            "elegidas": await capas.partidas_elegidas(obra_id),
+            "plantas": await capas.plantas(obra_id),
+            "niveles": await niveles_de_la_obra(self._sesion, obra_id),
+        }
+
+    @recordada
+    async def lugares(self, obra_id: UUID, cosa_id: UUID | None = None) -> dict[str, Any]:
+        """Lo de `lugares_de_zona` y, de cada elemento colocado y cada espacio, su planta y las losas que lo cubren: lo que se lee una vez por obra para saber
+        en qué partida cuenta cada cosa trazada. Con ``cosa_id``, de los trazos y espacios solo los de esa cosa.
+
+        Cada geometría se calcula una sola vez, en bloques ``materialized``: sin eso, con estadísticas viejas el plan de Postgres la repite por cada pareja
+        de cosa y losa y la consulta pasa de centésimas a segundos."""
+        trazos = (
+            await self._sesion.execute(
+                text(
+                    """
+                    with hojas as materialized (select p.id, p.obra_id, p.nivel_de_obra_id from plano p where p.obra_id = :o),
+                    losas as materialized (
+                      select tl.plano_id, tl.losa_zona_id as zona_id, ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom
+                        from hojas p join trazo tl on tl.plano_id = p.id join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                       where tl.hueco_de is null
+                    ), cosas as materialized (
+                      select t.id, t.plano_id, p.obra_id, p.nivel_de_obra_id, t.muro_nivel_id, t.muro_etapa_id, t.actividad_guia_id, t.nivel_piso_techo_id,
+                             case when t.grosor_m is null then ST_MakeValid(app.geometria_efectiva(t.id, t.geometria)) end as geom
+                        from hojas p join trazo t on t.plano_id = p.id
+                       where t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null)
+                         and (cast(:c as uuid) is null or t.id = cast(:c as uuid) or t.id in (select v.trazo_id from vano v where v.id = cast(:c as uuid))
+                              or t.id in (select d.losa_trazo_id from domo d where d.id = cast(:c as uuid)))
+                    ), cubiertos as materialized (
+                      select k.id, jsonb_agg(jsonb_build_object('zona_id', k.zona_id, 'peso', k.peso)) as zonas
+                        from (
+                          select c.id, l.zona_id,
+                                 sum(case ST_Dimension(c.geom) when 0 then 1 when 1 then ST_Length(ST_Intersection(c.geom, l.geom)) else ST_Area(ST_Intersection(c.geom, l.geom)) end) as peso
+                            from cosas c join losas l on l.plano_id = c.plano_id and ST_Intersects(l.geom, c.geom)
+                           group by c.id, l.zona_id
+                        ) k group by k.id
+                    )
+                    select t.id, coalesce((select d.id from nivel_de_obra d where d.obra_id = t.obra_id and d.nivel_id = t.muro_nivel_id order by d.id limit 1), t.nivel_de_obra_id) as planta_id,
+                           coalesce(t.muro_etapa_id, x.etapa_id) as etapa_id, t.actividad_guia_id as guia, t.nivel_piso_techo_id as elegido, coalesce(k.zonas, '[]'::jsonb) as cubiertos
+                      from cosas t
+                      left join cubiertos k on k.id = t.id
+                      left join lateral (
+                        select coalesce(a.etapa_id, pn.etapa_id) as etapa_id
+                          from enlace_cuantificacion e
+                          left join actividad a on a.id = e.actividad_id
+                          left join prototipo_nodo pn on pn.id = e.prototipo_nodo_id
+                         where e.trazo_id = t.id and e.vigente and coalesce(a.etapa_id, pn.etapa_id) is not null
+                         order by e.created_at, e.id limit 1
+                      ) x on true
+                    """
+                ),
+                {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
+            )
+        ).mappings().all()
+        espacios = (
+            await self._sesion.execute(
+                text(
+                    """
+                    with losas as materialized (
+                      select tl.plano_id, tl.losa_zona_id as zona_id, ST_MakeValid(app.geometria_efectiva(tl.id, tl.geometria)) as geom
+                        from plano p join trazo tl on tl.plano_id = p.id join losa_zona z on z.id = tl.losa_zona_id and not z.sin_losa
+                       where p.obra_id = :o and tl.hueco_de is null
+                    ), cuartos as materialized (
+                      select e.id, e.plano_id, coalesce(p.nivel_de_obra_id, (select d.id from nivel_de_obra d where d.obra_id = e.obra_id and d.nivel_id = e.nivel_id order by d.id limit 1)) as planta_id,
+                             ST_MakeValid(coalesce(e.geometria_pano, e.geometria_ejes)) as geom
+                        from espacio e left join plano p on p.id = e.plano_id
+                       where e.obra_id = :o and (cast(:c as uuid) is null or e.id = cast(:c as uuid))
+                    ), cubiertos as materialized (
+                      select distinct on (k.id) k.id, k.zona_id
+                        from (select c.id, l.zona_id, sum(ST_Area(ST_Intersection(l.geom, c.geom))) as area from cuartos c join losas l on l.plano_id = c.plano_id group by c.id, l.zona_id) k
+                       where k.area > 0 order by k.id, k.area desc, k.zona_id
+                    )
+                    select c.id, c.planta_id, k.zona_id from cuartos c left join cubiertos k on k.id = c.id
+                    """
+                ),
+                {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
+            )
+        ).mappings().all()
+        return {
+            **await self.lugares_de_zona(obra_id),
+            "muros": await RepositorioNivelesDePisoATechoSQL(self._sesion).muros_de_la_obra(obra_id),
+            "trazos": [dict(f) for f in trazos],
+            "espacios": [dict(f) for f in espacios],
+        }
 
     @recordada
     async def capas(self, obra_id: UUID) -> dict[str, list[dict[str, Any]]]:

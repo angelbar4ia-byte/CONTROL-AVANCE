@@ -26,7 +26,8 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from obractrl.domain.cuantificacion.unidades import unidad_normalizada
+from obractrl.domain.cuantificacion.partidas_de_obra import SinPartida
+from obractrl.domain.cuantificacion.unidades import son_la_misma_unidad
 
 __all__ = [
     "Aporte",
@@ -115,6 +116,18 @@ class Aporte:
     explicar qué aporta cada artefacto y qué se queda sin sumar."""
     plantilla_id: UUID | None = None
     elemento_uid: str | None = None
+    sin_partida: SinPartida | None = None
+    """Por qué no tiene partida (A1f). Retenido, no se escribe en ninguna parte."""
+    cosa: str | None = None
+    """Qué es lo medido («puerta», «ventana», «pieza»…), para contar en un solo renglón lo que comparte el problema."""
+    cosas: tuple[UUID, ...] = ()
+    """Los ids de lo medido que junta este aporte (los trazos, el vano, el espacio, la zona)."""
+    acompana_a: UUID | None = None
+    """La partida de la pieza de la que sale (los m² de subcontrato): si el concepto no tiene partida propia y es matriz de esa, va con ella."""
+
+    @property
+    def retenido(self) -> bool:
+        return self.sin_partida is not None and self.sin_partida.retenido
 
 
 def aporte_de_enlace(
@@ -142,7 +155,10 @@ def resolucion_aporta(res: Mapping[str, object], nivel_id: object = None) -> boo
       `toma_para_actividad`); si no, avisa. Sin nivel no hay dónde ubicarlo y no cuenta."""
     if res.get("concepto_id") is None:
         return False
-    if res.get("cuenta") and res.get("partida_id") is not None:
+    sin = res.get("sin_partida")
+    if isinstance(sin, SinPartida) and sin.retenido:
+        return True  # no se escribe en ninguna parte: el aporte sirve para decirlo
+    if res.get("cuenta") and (res.get("partida_id") is not None or res.get("actividad_id") is not None):
         return True
     return res.get("estado") == "sin_espacio" and nivel_id is not None
 
@@ -153,6 +169,8 @@ def aporte_de_zona(
     """El aporte de un concepto de una zona (la losa, el relleno, la escalera, el cimiento, la instalación… de un espacio): si **cuenta**, la resolución trae su partida y su concepto;
     si no tiene espacio (`sin_espacio`), el aporte no trae partida y se ubica por su nivel (decisión 9)."""
     partida = resolucion.get("partida_id") if resolucion.get("cuenta") else None
+    actividad = resolucion.get("actividad_id") if resolucion.get("cuenta") else None
+    sin = resolucion.get("sin_partida")
     return Aporte(
         fuente=FuenteDeAporte.ZONA,
         concepto_id=UUID(str(resolucion["concepto_id"])),
@@ -162,6 +180,11 @@ def aporte_de_zona(
         origen_id=zona_id,
         espacio_id=UUID(str(espacio_id)) if espacio_id else None,
         nivel_id=UUID(str(nivel_id)) if nivel_id else None,
+        actividad_id=UUID(str(actividad)) if actividad else None,
+        sin_partida=sin if isinstance(sin, SinPartida) else None,
+        concepto_clave=str(clave) if (clave := resolucion.get("concepto_clave")) else None,
+        cosa="zona",
+        cosas=(zona_id,),
     )
 
 
@@ -243,10 +266,8 @@ def cantidad_de_la_actividad(
 
 
 def misma_unidad(a: str | None, b: str | None) -> bool:
-    """Dos unidades de un aporte son la misma: iguales una vez normalizadas («m²» = «m2», «M2.» = «m2») o el par «m» y «ml» (D-661), que en obra son lo mismo.
-    Solo eso: pieza y metro, o m² y m, siguen sin sumarse."""
-    na, nb = unidad_normalizada(a), unidad_normalizada(b)
-    return na == nb or {na, nb} == {"m", "ml"}
+    """Dos unidades de un aporte son la misma (`unidades.son_la_misma_unidad`)."""
+    return son_la_misma_unidad(a, b)
 
 
 def _acumular(cubo: dict[UUID, Toma], concepto_id: UUID, cantidad: Decimal, unidad: str) -> None:
@@ -311,7 +332,7 @@ def repartir_aportes(
     ellas en todas las actividades con el concepto; ya no)."""
     reparto = Reparto(por_partida={pid: {} for pid in partidas_de_espacio})
     for a in aportes:
-        if a.concepto_id is None or a.unidad is None:
+        if a.concepto_id is None or a.unidad is None or a.retenido:
             continue
         cubeta: Cubeta
         if a.actividad_id is not None:
@@ -381,7 +402,7 @@ def avisos_de_tomas_ambiguas(
     vistos: set[tuple[UUID | None, UUID]] = set()
     avisos: list[AvisoDeToma] = []
     for a in aportes:
-        if a.concepto_id is None or a.unidad is None or a.actividad_id is not None or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
+        if a.concepto_id is None or a.unidad is None or a.retenido or a.actividad_id is not None or _ubicable_en_partida(a, partidas_de_espacio, partidas_con_actividad):
             continue
         if a.nivel_id is None:
             if a.concepto_id not in ambiguos:

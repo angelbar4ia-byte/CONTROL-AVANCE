@@ -70,7 +70,7 @@ async def test_un_elemento_sin_espacio_cuenta_en_su_nivel_con_una_sola_actividad
     # Una sola actividad con ese concepto en el nivel: el cimiento SIN espacio cuenta ahí (antes no se escribía en ninguna partida).
     resincronizar = {"trazo_id": linea, "cota_desplante_m": -0.8}
     assert (await control.put(f"{API}/cimientos-de-zona/{cimiento['id']}", json=resincronizar)).status_code == 200
-    assert (await _calculo(control, z["id"]))["por_espacio"][0]["conceptos"][0]["resolucion"]["estado"] == "sin_espacio"
+    assert (await _calculo(control, z["id"]))["por_espacio"][0]["conceptos"][0]["resolucion"]["estado"] == "cuenta"  # A1f: con una sola partida ya se dice en cuál cuenta
     assert await _medido(control, escenario, una["actividad"]) == pytest.approx(por_metro * 4)
     # Con una segunda actividad del mismo concepto en el nivel es ambiguo: no cuenta en ninguna (y la persona lo ve en el reporte de lo colocado).
     otra = await _rama_de_espacio(escenario, arbol, "Cimiento sur", mct, "m3")
