@@ -273,7 +273,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await selector.selectOption(conCadena.id);
     await expect(cambio.locator('[data-cambia="tipo"]')).toContainText('con_cadena');
     await expect(cambio.locator('[data-elemento="K-1"]')).toHaveAttribute('data-efecto', 'deja');
-    await expect(cambio.getByTestId('acabado-se-conserva')).toHaveAttribute('data-conserva', 'si');
+    await expect(cambio.getByTestId('acabados-del-cambio')).toContainText('lo puesto a mano en cada cara se conserva');
     await cambio.getByRole('button', { name: 'Cambiar de plantilla' }).click();
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(conCadena.id);
     await expect(selector).toHaveValue(conCadena.id);
@@ -298,7 +298,7 @@ test.describe('Cuantificador · el flujo completo, de punta a punta', () => {
     await selector.selectOption(confinado.id);
     await expect(cambio.getByTestId('castillos-sembrados')).toContainText('2 castillos ya sembrados');
     await expect(cambio).toContainText('dos veces');
-    await expect(cambio.getByTestId('acabado-se-conserva')).toHaveAttribute('data-conserva', 'si');
+    await expect(cambio.getByTestId('acabados-del-cambio')).toContainText('lo puesto a mano en cada cara se conserva');
     await cambio.getByRole('button', { name: 'Cambiar de plantilla' }).click();
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(confinado.id);
     await expect(selector).toHaveValue(confinado.id);
