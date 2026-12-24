@@ -87,7 +87,7 @@ class RepositorioCapasDeMuroSQL:
     async def crear_capa(self, datos: dict[str, Any], *, autor_id: UUID) -> UUID:
         try:
             async with self._sesion.begin_nested():
-                capa_id = (
+                capa_id: UUID = (
                     await self._sesion.execute(
                         text(
                             "insert into capa_de_acabado (org_id, nombre, dibujo, sigue_bajo_azulejo, orden, activa, creada_por) "

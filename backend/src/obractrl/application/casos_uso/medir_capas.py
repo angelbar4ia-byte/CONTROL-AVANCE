@@ -126,6 +126,8 @@ class _Obra:
     vanos: dict[str, list[dict[str, Any]]]
     revestimientos: dict[str, list[dict[str, Any]]]
     caras: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
+    hojas: dict[str, tuple[Any, Any, Any]] = field(default_factory=dict)
+    """``plano → (zonas, losas, puntos de nivel)``: se leen una vez por hoja."""
 
 
 class MedidorDeCapas:
@@ -268,8 +270,11 @@ class MedidorDeCapas:
         """Los tramos del muro con su base, su altura y lo que hay a cada lado, y si la hoja tiene losas dibujadas."""
         plano_id = UUID(str(f["plano_id"]))
         escala = float(f["escala"])
-        zonas_filas = await self._zonas.zonas(plano_id)
-        todas = await self._zonas.losas(plano_id)
+        if str(plano_id) not in obra.hojas:
+            obra.hojas[str(plano_id)] = (
+                await self._zonas.zonas(plano_id), await self._zonas.losas(plano_id), await self._zonas.puntos_de_nivel(plano_id)
+            )
+        zonas_filas, todas, puntos_de_la_hoja = obra.hojas[str(plano_id)]
 
         def poligonos(geojson: Mapping[str, Any]) -> Any:
             def anillo(puntos: Sequence[Sequence[float]]) -> tuple[tuple[float, float], ...]:
@@ -302,7 +307,7 @@ class MedidorDeCapas:
         inclinaciones = {str(z["id"]): i for z in con_altura if (i := inclinacion_de_la_zona(z, todas, escala)) is not None}
         puntos = [
             PuntoDeNivelExterior(id=str(p["id"]), x=float(p["x"]) * escala, y=float(p["y"]) * escala, cota_m=Decimal(str(p["cota_m"])), rotulo=p["rotulo"])
-            for p in await self._zonas.puntos_de_nivel(plano_id)
+            for p in puntos_de_la_hoja
         ]
         alturas = await self._alturas(f, largo)
         grosor = float(f["grosor_m"])
@@ -441,7 +446,7 @@ class MedidorDeCapas:
         planta_hoja: str | None,
     ) -> None:
         sumas: dict[tuple[Any, ...], float] = {}
-        capa_de: dict[tuple[str, str], Mapping[str, Any]] = {}
+        capa_de: dict[tuple[str, str], dict[str, Any]] = {}
         sin_concepto: dict[tuple[str, str, str], float] = {}
         for p in pedazos:
             espacio = espacio_de[p.lado] if p.cara == "interior" and p.z0 <= p.base_m + _EPS else None

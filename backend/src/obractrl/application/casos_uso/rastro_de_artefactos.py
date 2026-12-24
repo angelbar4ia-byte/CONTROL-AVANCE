@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -326,10 +327,10 @@ class RastroDeArtefactos:
         return " · ".join(str(x) for x in (a.get("nivel"), a.get("descripcion") or a.get("clave")) if x) or "Partida"
 
     @staticmethod
-    def _capas_por_artefacto(muros: dict[UUID, dict[str, Any]], escritos: list[Aporte], renglones: list[Any]) -> dict[UUID, list[dict[str, Any]]]:
+    def _capas_por_artefacto(muros: dict[Any, dict[str, Any]], escritos: list[Aporte], renglones: list[Any]) -> dict[UUID, list[dict[str, Any]]]:
         """Las capas que suman en los muros de cada artefacto: cada capa, cara, concepto y partida con sus m² (solo lo que sí se escribió)."""
         suman = {(a.trazo_id, a.elemento_uid, a.concepto_id, a.partida_id) for a in escritos}
-        filas: dict[UUID, dict[tuple[str, str, UUID, UUID], dict[str, Any]]] = {}
+        filas: dict[Any, dict[tuple[str, str, UUID, UUID], dict[str, Any]]] = {}
         for r in renglones:
             if not r.cuenta or r.partida is None or (r.trazo_id, f"capa:{r.lado}:{r.uid}", r.concepto_id, r.partida.id) not in suman:
                 continue
@@ -399,10 +400,7 @@ class RastroDeArtefactos:
             if o.agrupa:
                 llave = ("capa", o.motivo, muros[o.trazo_id]["plantilla_raiz_id"], o.concepto_id, o.concepto_clave, o.parte, o.unidad, o.texto)
                 de_varios.setdefault(llave, set()).add(o.trazo_id)
-                anotar(
-                    llave, o.cantidad,
-                    lambda o=o: renglon(o.motivo, de_un_muro(o.trazo_id), o.parte, ficha(o.concepto_id, o.concepto_clave), o.unidad, o.texto),
-                )
+                anotar(llave, o.cantidad, partial(renglon, o.motivo, de_un_muro(o.trazo_id), o.parte, ficha(o.concepto_id, o.concepto_clave), o.unidad, o.texto))
                 continue
             anotar(
                 (o.motivo, o.trazo_id, o.concepto_id, o.concepto_clave, o.parte, o.unidad), o.cantidad,

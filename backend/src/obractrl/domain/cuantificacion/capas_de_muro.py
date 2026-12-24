@@ -18,6 +18,7 @@ import math
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from functools import partial
 from itertools import pairwise
 from typing import Any
 from uuid import UUID
@@ -185,18 +186,18 @@ def _del_lado(
     propio, otro = (tramo.a, tramo.b) if lado == "a" else (tramo.b, tramo.a)
     base = tramo.base_m
     inclinado = tramo.alto_fin_m is not None
-    comun = {"lado": lado, "s0": s0, "s1": s1, "base_m": base}
+    comun = partial(Pedazo, lado=lado, s0=s0, s1=s1, base_m=base)
     if propio.vacio:
         piso = propio.piso_de_abajo_m if propio.piso_de_abajo_m is not None else base
-        return [Pedazo(cara="interior", planta_id=planta_hoja, piso_m=piso, z0=base, tope0=tope0, tope1=tope1, **comun)]
+        return [comun(cara="interior", planta_id=planta_hoja, piso_m=piso, z0=base, tope0=tope0, tope1=tope1)]
     nivel = niveles.get(propio.nivel_id or "")
     if nivel is None:
         # La cara de fuera sube con el canto de la losa que el muro alcanza.
         llega = otro.techo_m is not None and (inclinado or abs(max(tope0, tope1) - otro.techo_m) <= _AL_TECHO_M)
         canto = otro.canto_m if llega else 0.0
-        return [Pedazo(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=base, tope0=tope0 + canto, tope1=tope1 + canto, **comun)]
+        return [comun(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=base, tope0=tope0 + canto, tope1=tope1 + canto)]
     if inclinado:
-        return [Pedazo(cara="interior", planta_id=nivel.planta_id, piso_m=nivel.piso_m, z0=base, tope0=tope0, tope1=tope1, nivel_id=nivel.id, **comun)]
+        return [comun(cara="interior", planta_id=nivel.planta_id, piso_m=nivel.piso_m, z0=base, tope0=tope0, tope1=tope1, nivel_id=nivel.id)]
     salida: list[Pedazo] = []
     tope = tope0
     z = base
@@ -204,13 +205,13 @@ def _del_lado(
     vistos: set[str] = set()
     while z < tope - _EPS:
         if actual is None:
-            salida.append(Pedazo(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=z, tope0=tope, tope1=tope, **comun))
+            salida.append(comun(cara="fachada", planta_id=planta_hoja, piso_m=propio.suelo_m, z0=z, tope0=tope, tope1=tope))
             break
         vistos.add(actual.id)
         hasta = tope if actual.techo_m is None else min(tope, actual.techo_m)
         if hasta > z + _EPS:
             salida.append(
-                Pedazo(cara="interior", planta_id=actual.planta_id, piso_m=actual.piso_m, z0=z, tope0=hasta, tope1=hasta, nivel_id=actual.id, **comun)
+                comun(cara="interior", planta_id=actual.planta_id, piso_m=actual.piso_m, z0=z, tope0=hasta, tope1=hasta, nivel_id=actual.id)
             )
             z = hasta
         if z >= tope - _EPS or actual.techo_m is None:

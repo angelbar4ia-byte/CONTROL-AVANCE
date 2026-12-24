@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from obractrl.application.casos_uso.cuantificar import (
@@ -115,7 +115,7 @@ class GestionarCapasDeAcabado:
                 }
             )
         avisos = [
-            f"«{c['nombre']}» no se agrega: faltan en el catálogo {', '.join(c['faltan'])}." for c in capas if c["estado"] == "faltan_conceptos"
+            f"«{c['nombre']}» no se agrega: faltan en el catálogo {', '.join(cast('list[str]', c['faltan']))}." for c in capas if c["estado"] == "faltan_conceptos"
         ]
         return {"capas": capas, "avisos": avisos}
 
@@ -160,7 +160,7 @@ class CapasDelMuro:
     async def _plantilla(self, muro: Mapping[str, Any]) -> dict[str, Any] | None:
         if muro["muro_plantilla_id"] is None:
             return None
-        return await self._plantillas.obtener(muro["muro_plantilla_id"])
+        return cast("dict[str, Any] | None", await self._plantillas.obtener(muro["muro_plantilla_id"]))
 
     async def _medido(self, muro: Mapping[str, Any], trazo_id: UUID) -> MuroMedido | None:
         medidos = await self._medidor.muros(UUID(str(muro["obra_id"])), trazo_id)
@@ -193,7 +193,7 @@ class CapasDelMuro:
             "lados": lados, "avisos": avisos,
         }
 
-    async def _renglones(self, capas: list[Mapping[str, Any]], cara: str | None, medidos: list[Renglon]) -> list[dict[str, Any]]:
+    async def _renglones(self, capas: list[Any], cara: str | None, medidos: list[Renglon]) -> list[dict[str, Any]]:
         """Lo que mide cada concepto en este lado y, de las capas del lado, los conceptos a cuya banda el muro no llega."""
         salida = [
             {

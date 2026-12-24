@@ -864,7 +864,7 @@ class ColocarElementosDeMuro(GestionarVanos):
         async def aplicar() -> UUID:
             for trazo_id in trazos:
                 await self._poner_plantilla(trazo_id, hacia)
-            return trazos[0]
+            return UUID(str(trazos[0]))
 
         if trazos:
             await self._cambiar_varios(trazos, rol, detectada_en, aplicar)
