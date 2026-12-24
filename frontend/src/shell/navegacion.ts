@@ -75,7 +75,7 @@ export const ALCANCE_ROL: Record<Rol, string> = {
   control_obra: 'Proyectos asignados',
   super_intendente: 'Todos los proyectos',
   costos: 'Todas las obras, sin privilegios de Control',
-  proyectos: 'El catálogo de precios, sin obras',
+  proyectos: 'Presupuestos y catálogo de precios',
 };
 
 const RESIDENTE: readonly SeccionNav[] = [
@@ -220,6 +220,7 @@ const CONTROL_OBRA: readonly SeccionNav[] = [
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
       { a: '/config/creador-obra', etiqueta: 'Creador de obra', icono: Building2 },
       { a: '/config/prototipos', etiqueta: 'Prototipos', icono: Layers },
+      { a: '/hojas-de-presupuesto', etiqueta: 'Presupuestos a clientes', icono: FileText },
       // Los precios con sus versiones (0223). Los catálogos de abajo son sus insumos, unidades y altas.
       { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen },
       { a: '/config/catalogos', etiqueta: 'Catálogos', icono: FolderTree },
@@ -269,6 +270,7 @@ const SUPER_INTENDENTE: readonly SeccionNav[] = [
     titulo: 'Presupuesto',
     items: [
       { a: '/presupuesto', etiqueta: 'Presupuesto de obras', icono: FileSpreadsheet },
+      { a: '/hojas-de-presupuesto', etiqueta: 'Presupuestos a clientes', icono: FileText, soloLectura: true },
       { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen, soloLectura: true },
       { a: '/rendimientos', etiqueta: 'Rendimientos de obra', icono: LineChart },
       { a: '/materiales-semana', etiqueta: 'Materiales de la semana', icono: Truck },
@@ -306,6 +308,7 @@ const COSTOS: readonly SeccionNav[] = [
       { a: '/partes', etiqueta: 'Partes', icono: Layers },
       { a: '/desviaciones', etiqueta: 'Desviaciones', icono: Scale },
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
+      { a: '/hojas-de-presupuesto', etiqueta: 'Presupuestos a clientes', icono: FileText },
       // Costos prepara los precios; los autoriza Control de obra (0223)
       { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen },
       // Entrega de lo autorizado por solicitudes de cambio al ERP externo (S6, D-660)
@@ -320,7 +323,10 @@ const COSTOS: readonly SeccionNav[] = [
 const PROYECTOS: readonly SeccionNav[] = [
   {
     titulo: 'Presupuesto',
-    items: [{ a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen, soloLectura: true }],
+    items: [
+      { a: '/hojas-de-presupuesto', etiqueta: 'Presupuestos a clientes', icono: FileText },
+      { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen, soloLectura: true },
+    ],
   },
 ];
 

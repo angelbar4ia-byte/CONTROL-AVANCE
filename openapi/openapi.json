@@ -3843,6 +3843,765 @@
         }
       }
     },
+    "/api/v1/hojas-de-presupuesto": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Los presupuestos para clientes",
+        "operationId": "listar_hojas_api_v1_hojas_de_presupuesto_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResumenDeHojaRespuesta"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Hojas Api V1 Hojas De Presupuesto Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Crear una hoja",
+        "operationId": "crear_hoja_api_v1_hojas_de_presupuesto_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrearHojaPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/origenes": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Lo cuantificado de lo que puede partir una hoja",
+        "operationId": "origenes_de_hoja_api_v1_hojas_de_presupuesto_origenes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OrigenDeHojaRespuesta"
+                  },
+                  "type": "array",
+                  "title": "Response Origenes De Hoja Api V1 Hojas De Presupuesto Origenes Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Una hoja con sus renglones",
+        "operationId": "ver_hoja_api_v1_hojas_de_presupuesto__hoja_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Cambiar los datos de la hoja o archivarla",
+        "operationId": "cambiar_hoja_api_v1_hojas_de_presupuesto__hoja_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarHojaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/renglones": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Agregar una partida o un concepto",
+        "description": "Un concepto del catálogo entra con su precio principal. Uno que no está en el catálogo lleva descripción y unidad, sin precio.",
+        "operationId": "agregar_renglon_api_v1_hojas_de_presupuesto__hoja_id__renglones_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgregarRenglonPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}": {
+      "patch": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Cambiar un renglón",
+        "operationId": "cambiar_renglon_api_v1_hojas_de_presupuesto__hoja_id__renglones__renglon_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "renglon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Renglon Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarRenglonPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Quitar un renglón; una partida se lleva lo que tiene dentro",
+        "operationId": "quitar_renglon_api_v1_hojas_de_presupuesto__hoja_id__renglones__renglon_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "renglon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Renglon Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}/mover": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Subir o bajar un renglón dentro de su partida",
+        "operationId": "mover_renglon_api_v1_hojas_de_presupuesto__hoja_id__renglones__renglon_id__mover_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "renglon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Renglon Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoverPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/precios": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Tomar los precios de hoy del catálogo",
+        "operationId": "tomar_precios_api_v1_hojas_de_presupuesto__hoja_id__precios_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TomarPreciosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TomarPreciosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}/solicitud-de-precio": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Pedir el precio de un renglón",
+        "description": "Si el concepto ya está pedido, devuelve esa solicitud.",
+        "operationId": "pedir_precio_de_renglon_api_v1_hojas_de_presupuesto__hoja_id__renglones__renglon_id__solicitud_de_precio_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "renglon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Renglon Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedirPrecioPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-de-precio": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Los precios que se han pedido",
+        "operationId": "listar_solicitudes_de_precio_api_v1_solicitudes_de_precio_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "estado",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pendiente",
+                    "atendida",
+                    "rechazada"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SolicitudDePrecioRespuesta"
+                  },
+                  "title": "Response Listar Solicitudes De Precio Api V1 Solicitudes De Precio Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Pedir el precio de un concepto del catálogo",
+        "operationId": "pedir_precio_de_concepto_api_v1_solicitudes_de_precio_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PedirPrecioDeConceptoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-de-precio/{solicitud_id}/ligar": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Decir qué concepto del catálogo es lo que se pidió",
+        "operationId": "ligar_solicitud_de_precio_api_v1_solicitudes_de_precio__solicitud_id__ligar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LigarSolicitudPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/solicitudes-de-precio/{solicitud_id}/rechazar": {
+      "post": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Rechazar una solicitud y decir por qué",
+        "operationId": "rechazar_solicitud_de_precio_api_v1_solicitudes_de_precio__solicitud_id__rechazar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "solicitud_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Solicitud Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RechazarSolicitudPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
     "/api/v1/obras/{obra_id}/artefactos/rastro": {
       "get": {
         "tags": [
@@ -38708,6 +39467,83 @@
         ],
         "title": "AgregarInsumosRespuesta"
       },
+      "AgregarRenglonPeticion": {
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoRenglon"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo"
+        ],
+        "title": "AgregarRenglonPeticion"
+      },
       "AgregarRespuestasPeticion": {
         "properties": {
           "respuestas": {
@@ -45294,6 +46130,60 @@
         ],
         "title": "CambiarEstatusPeticion"
       },
+      "CambiarHojaPeticion": {
+        "properties": {
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "archivada": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivada"
+          }
+        },
+        "type": "object",
+        "title": "CambiarHojaPeticion"
+      },
       "CambiarPlantillaPeticion": {
         "properties": {
           "plantilla_id": {
@@ -45334,6 +46224,79 @@
           "clave"
         ],
         "title": "CambiarPrototipoPeticion"
+      },
+      "CambiarRenglonPeticion": {
+        "properties": {
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "Mandarlo nulo lo saca a la raíz; no mandarlo lo deja donde está."
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,19}0*$)\\d{0,12}\\.\\d{0,6}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "type": "object",
+        "title": "CambiarRenglonPeticion"
       },
       "CambioAplicadoRespuesta": {
         "properties": {
@@ -56530,6 +57493,20 @@
         ],
         "title": "CotizacionRespuesta"
       },
+      "CreadoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "CreadoRespuesta"
+      },
       "CrearClusterPeticion": {
         "properties": {
           "proyecto_id": {
@@ -56948,6 +57925,60 @@
           "nombre"
         ],
         "title": "CrearFrentePeticion"
+      },
+      "CrearHojaPeticion": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "presupuesto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Presupuesto Id",
+            "description": "Copia sus cantidades y toma los precios del catálogo."
+          },
+          "copiar_de": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copiar De",
+            "description": "Copia de otra hoja, con sus precios."
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre"
+        ],
+        "title": "CrearHojaPeticion"
       },
       "CrearInsumoPeticion": {
         "properties": {
@@ -71357,6 +72388,131 @@
         "type": "object",
         "title": "HojaDelVanoPeticion"
       },
+      "HojaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "folio": {
+            "type": "string",
+            "title": "Folio"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "origen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen",
+            "description": "De dónde salieron las cantidades. Nulo: empezó vacía."
+          },
+          "archivada_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivada En"
+          },
+          "creada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creada Por"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "description": "A costo directo. No incluye los conceptos sin precio."
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos"
+          },
+          "sin_precio": {
+            "type": "integer",
+            "title": "Sin Precio"
+          },
+          "por_actualizar": {
+            "type": "integer",
+            "title": "Por Actualizar",
+            "description": "Renglones cuyo precio ya es otro en el catálogo."
+          },
+          "al_actualizar": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Al Actualizar",
+            "description": "El total con los precios de hoy del catálogo."
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonDeHojaRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folio",
+          "nombre",
+          "updated_at",
+          "total",
+          "conceptos",
+          "sin_precio",
+          "por_actualizar",
+          "al_actualizar",
+          "renglones"
+        ],
+        "title": "HojaRespuesta"
+      },
       "HuecoPeticion": {
         "properties": {
           "geometria_wkt": {
@@ -75743,6 +76899,20 @@
         ],
         "title": "LadoDelTramo"
       },
+      "LigarSolicitudPeticion": {
+        "properties": {
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id"
+        ],
+        "title": "LigarSolicitudPeticion"
+      },
       "LineaDeAcabadoRespuesta": {
         "properties": {
           "espacio_id": {
@@ -79520,6 +80690,23 @@
           "y"
         ],
         "title": "MoverNodoDeRedPeticion"
+      },
+      "MoverPeticion": {
+        "properties": {
+          "direccion": {
+            "type": "string",
+            "enum": [
+              "arriba",
+              "abajo"
+            ],
+            "title": "Direccion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "direccion"
+        ],
+        "title": "MoverPeticion"
       },
       "MuroColocadoRespuesta": {
         "properties": {
@@ -83444,6 +84631,46 @@
         "title": "OrigenCantidadEnsamble",
         "description": "De dónde sale la cantidad de un renglón de ensamble (skill §2).\n\"Heredar es mejor que capturar\": heredada, el ensamble se entera si el\nvolumen de origen cambia; manual se desincroniza en silencio."
       },
+      "OrigenDeHojaRespuesta": {
+        "properties": {
+          "presupuesto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Presupuesto Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "de_una_obra": {
+            "type": "boolean",
+            "title": "De Una Obra",
+            "description": "Es la cuantificación propia de una obra, no la de un prototipo."
+          },
+          "partidas": {
+            "type": "integer",
+            "title": "Partidas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "presupuesto_id",
+          "version",
+          "clave",
+          "nombre",
+          "de_una_obra",
+          "partidas"
+        ],
+        "title": "OrigenDeHojaRespuesta"
+      },
       "OrigenDeInstalacion": {
         "properties": {
           "id": {
@@ -85991,6 +87218,50 @@
           "inter_sep_m"
         ],
         "title": "PedidoDelMuroRespuesta"
+      },
+      "PedirPrecioDeConceptoPeticion": {
+        "properties": {
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto_id"
+        ],
+        "title": "PedirPrecioDeConceptoPeticion"
+      },
+      "PedirPrecioPeticion": {
+        "properties": {
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          }
+        },
+        "type": "object",
+        "title": "PedirPrecioPeticion"
       },
       "PendienteBandejaRespuesta": {
         "properties": {
@@ -91393,6 +92664,21 @@
         ],
         "title": "RechazarReprogramacionPeticion"
       },
+      "RechazarSolicitudPeticion": {
+        "properties": {
+          "respuesta": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Respuesta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "respuesta"
+        ],
+        "title": "RechazarSolicitudPeticion"
+      },
       "RechazoDeCorreccionPeticion": {
         "properties": {
           "motivo": {
@@ -93463,6 +94749,211 @@
           "total"
         ],
         "title": "RenglonDeHerramientaCalculado"
+      },
+      "RenglonDeHojaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoRenglon"
+          },
+          "numero": {
+            "type": "string",
+            "title": "Numero"
+          },
+          "nivel": {
+            "type": "integer",
+            "title": "Nivel"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Nulo en un concepto: no está en el catálogo."
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_fija": {
+            "type": "boolean",
+            "title": "Version Fija",
+            "description": "Alguien eligió esta versión en lugar de la principal."
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Unitario",
+            "description": "Nulo: sin precio."
+          },
+          "precio_destajo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Destajo"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "sin_precio": {
+            "type": "integer",
+            "title": "Sin Precio"
+          },
+          "cambio_de_precio": {
+            "type": "boolean",
+            "title": "Cambio De Precio"
+          },
+          "catalogo_precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogo Precio",
+            "description": "El que tiene hoy el catálogo."
+          },
+          "catalogo_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalogo Version"
+          },
+          "solicitud_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Solicitud Id",
+            "description": "Su precio ya está pedido."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tipo",
+          "numero",
+          "nivel",
+          "descripcion",
+          "version_fija",
+          "sin_precio",
+          "cambio_de_precio"
+        ],
+        "title": "RenglonDeHojaRespuesta"
       },
       "RenglonDeRequisicionRespuesta": {
         "properties": {
@@ -95748,6 +97239,123 @@
         ],
         "title": "ResumenDeDiferencias"
       },
+      "ResumenDeHojaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "folio": {
+            "type": "string",
+            "title": "Folio"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "origen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origen",
+            "description": "De dónde salieron las cantidades. Nulo: empezó vacía."
+          },
+          "archivada_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivada En"
+          },
+          "creada_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creada Por"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "description": "A costo directo. No incluye los conceptos sin precio."
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos"
+          },
+          "sin_precio": {
+            "type": "integer",
+            "title": "Sin Precio"
+          },
+          "por_actualizar": {
+            "type": "integer",
+            "title": "Por Actualizar",
+            "description": "Renglones cuyo precio ya es otro en el catálogo."
+          },
+          "al_actualizar": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Al Actualizar",
+            "description": "El total con los precios de hoy del catálogo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "folio",
+          "nombre",
+          "updated_at",
+          "total",
+          "conceptos",
+          "sin_precio",
+          "por_actualizar",
+          "al_actualizar"
+        ],
+        "title": "ResumenDeHojaRespuesta"
+      },
       "ResumenDeObraRespuesta": {
         "properties": {
           "obra_id": {
@@ -97204,6 +98812,166 @@
           "clave_provisional"
         ],
         "title": "SolicitudDeConceptoRespuesta"
+      },
+      "SolicitudDePrecioRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id",
+            "description": "Nulo: lo que se pide no está en el catálogo."
+          },
+          "concepto_clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "nota": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nota"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "pendiente",
+              "atendida",
+              "rechazada"
+            ],
+            "title": "Estado"
+          },
+          "respuesta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Respuesta"
+          },
+          "hoja_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja Id"
+          },
+          "hoja_folio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja Folio"
+          },
+          "hoja_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja Nombre"
+          },
+          "pedida_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedida Por"
+          },
+          "pedida_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pedida En"
+          },
+          "resuelta_por": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelta Por"
+          },
+          "resuelta_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resuelta En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "descripcion",
+          "estado",
+          "pedida_en"
+        ],
+        "title": "SolicitudDePrecioRespuesta"
       },
       "SolicitudEnPlanoRespuesta": {
         "properties": {
@@ -98745,6 +100513,14 @@
         ],
         "title": "TipoInsumo"
       },
+      "TipoRenglon": {
+        "type": "string",
+        "enum": [
+          "partida",
+          "concepto"
+        ],
+        "title": "TipoRenglon"
+      },
       "TipoSemana": {
         "type": "string",
         "enum": [
@@ -98784,6 +100560,41 @@
           "distancia_maxima_al_muro_m"
         ],
         "title": "Tolerancias"
+      },
+      "TomarPreciosPeticion": {
+        "properties": {
+          "renglones": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Renglones",
+            "description": "Nulo: todos los de la hoja."
+          }
+        },
+        "type": "object",
+        "title": "TomarPreciosPeticion"
+      },
+      "TomarPreciosRespuesta": {
+        "properties": {
+          "cambiados": {
+            "type": "integer",
+            "title": "Cambiados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cambiados"
+        ],
+        "title": "TomarPreciosRespuesta"
       },
       "TotalDeElementoRespuesta": {
         "properties": {

@@ -1,0 +1,427 @@
+/**
+ * La hoja de presupuesto (0224): partidas y conceptos con cantidad, precio e importe.
+ *
+ * El precio es el del catálogo cuando se tomó. Si el catálogo cambia, la hoja lo avisa y se actualiza con un clic; nunca sola. Lo que
+ * no tiene precio se pide a Costos desde su renglón.
+ */
+
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Download } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+import type { ErrorApi } from '@/api/cliente';
+import { useListarCatalogoGlobalApiV1CatalogoGlobalGet } from '@/api/generado/catalogo-global/catalogo-global';
+import {
+  agregarRenglonApiV1HojasDePresupuestoHojaIdRenglonesPost as agregar,
+  cambiarHojaApiV1HojasDePresupuestoHojaIdPatch as cambiarHoja,
+  cambiarRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdPatch as cambiarRenglon,
+  crearHojaApiV1HojasDePresupuestoPost as crearHoja,
+  moverRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdMoverPost as mover,
+  pedirPrecioDeRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdSolicitudDePrecioPost as pedirPrecio,
+  quitarRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdDelete as quitar,
+  tomarPreciosApiV1HojasDePresupuestoHojaIdPreciosPost as tomarPrecios,
+  useVerHojaApiV1HojasDePresupuestoHojaIdGet,
+} from '@/api/generado/hojas-de-presupuesto/hojas-de-presupuesto';
+import type { AgregarRenglonPeticion, ConceptoGlobalRespuesta, HojaRespuesta, RenglonDeHojaRespuesta } from '@/api/generado/modelo';
+import { useSesion } from '@/app/sesion';
+import { BuscarConcepto } from '@/catalogo-global/BuscarConcepto';
+import { descargarCsv } from '@/lib/csv';
+import { ErrorBanner } from '@/lib/ErrorBanner';
+import { fmtMXN } from '@/lib/formato';
+import { EditarRenglon } from './EditarRenglon';
+import { destinosDe, fmtCantidad, hojaACsv, leerCantidad, puedeArmar } from './reglas';
+
+type Accion = () => Promise<unknown>;
+
+export default function Hoja() {
+  const { hojaId = '' } = useParams();
+  const { sesion } = useSesion();
+  const navegar = useNavigate();
+  const queryClient = useQueryClient();
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [cerradas, setCerradas] = useState<ReadonlySet<string>>(new Set());
+  const consulta = useVerHojaApiV1HojasDePresupuestoHojaIdGet<HojaRespuesta, ErrorApi>(hojaId);
+  const catalogo = useListarCatalogoGlobalApiV1CatalogoGlobalGet<ConceptoGlobalRespuesta[], ErrorApi>();
+  const accion = useMutation<unknown, ErrorApi, { hacer: Accion; aviso?: string }>({
+    mutationFn: ({ hacer }) => hacer(),
+    onMutate: () => setAviso(null),
+    onSuccess: (_, { aviso: texto }) => setAviso(texto ?? null),
+    onSettled: () => queryClient.invalidateQueries({ predicate: (q) => /hojas-de-presupuesto|solicitudes-de-precio/.test(String(q.queryKey[0])) }),
+  });
+
+  if (!sesion) return null;
+  const hoja = consulta.data;
+  if (!hoja) {
+    return (
+      <div className="page">
+        {consulta.error ? <ErrorBanner mensaje={consulta.error.message} /> : <div className="text-mute text-sm">Cargando…</div>}
+        <Link to="/hojas-de-presupuesto">Ver todos los presupuestos</Link>
+      </div>
+    );
+  }
+  const arma = puedeArmar(sesion.rol);
+  const edita = arma && !hoja.archivada_en;
+  const hacer = (h: Accion, texto?: string) => accion.mutate({ hacer: h, aviso: texto });
+  const ocultos = new Set<string>();
+  const visibles = hoja.renglones.filter((r) => {
+    const oculto = r.parent_id != null && (cerradas.has(r.parent_id) || ocultos.has(r.parent_id));
+    if (oculto) ocultos.add(r.id);
+    return !oculto;
+  });
+  const renglonAbierto = hoja.renglones.find((r) => r.id === abierto);
+  const diferencia = Number(hoja.al_actualizar) - Number(hoja.total);
+
+  return (
+    <div className="page">
+      <div className="page__header">
+        <div className="page__titlewrap">
+          <div className="page__eyebrow mono">
+            <Link to="/hojas-de-presupuesto">Presupuestos a clientes</Link> · {hoja.folio}
+          </div>
+          <h1 className="page__title">{hoja.nombre}</h1>
+          <div className="page__subtitle">
+            {hoja.cliente ?? 'Sin cliente'} · {hoja.origen ? `Cantidades de ${hoja.origen}` : 'Desde cero'}
+          </div>
+        </div>
+        <div className="row gap-8">
+          <button type="button" className="btn btn--sm" disabled={hoja.renglones.length === 0} onClick={() => descargarCsv(`${hoja.folio}.csv`, hojaACsv(hoja))}>
+            <Download size={14} aria-hidden /> Exportar CSV
+          </button>
+          {arma && (
+            <>
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={accion.isPending}
+                onClick={() =>
+                  hacer(async () => {
+                    const { id } = await crearHoja({ nombre: `${hoja.nombre} (copia)`, cliente: hoja.cliente, copiar_de: hoja.id });
+                    navegar(`/hojas-de-presupuesto/${id}`);
+                  })
+                }
+              >
+                Duplicar
+              </button>
+              <button type="button" className="btn btn--sm btn--ghost" disabled={accion.isPending} onClick={() => hacer(() => cambiarHoja(hoja.id, { archivada: !hoja.archivada_en }))}>
+                {hoja.archivada_en ? 'Sacar del archivo' : 'Archivar'}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {hoja.archivada_en && <p className="text-sm text-mute">Está archivado: se consulta, no se cambia.</p>}
+      {accion.error && <ErrorBanner mensaje={accion.error.message} />}
+      {aviso && (
+        <div className="text-sm mb-8" role="status">
+          {aviso}
+        </div>
+      )}
+
+      <div className="row gap-12 mb-8" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="card" style={{ minWidth: 180 }}>
+          <div className="card__body col gap-2">
+            <span className="text-xs text-mute">Total a costo directo</span>
+            <strong className="mono" data-testid="total-de-la-hoja">
+              {fmtMXN(hoja.total)}
+            </strong>
+          </div>
+        </div>
+        {hoja.sin_precio > 0 && (
+          <span className="text-sm">
+            <span className="badge badge--danger">{hoja.sin_precio} sin precio</span> El total no los incluye.
+          </span>
+        )}
+        {hoja.por_actualizar > 0 && (
+          <span className="row gap-8 text-sm" style={{ alignItems: 'center' }}>
+            <span className="badge badge--warn">{hoja.por_actualizar} con otro precio en el catálogo</span>
+            {edita && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={accion.isPending}
+                onClick={() => hacer(() => tomarPrecios(hoja.id, {}), 'Precios actualizados con el catálogo.')}
+              >
+                Actualizar precios ({diferencia >= 0 ? '+' : '−'}
+                {fmtMXN(Math.abs(diferencia))})
+              </button>
+            )}
+          </span>
+        )}
+      </div>
+
+      {edita && <Agregar renglones={hoja.renglones} catalogo={catalogo.data ?? []} ocupado={accion.isPending} onAgregar={(p) => hacer(() => agregar(hoja.id, p))} />}
+
+      <div className="table-wrap">
+        <div className="table-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Nº</th>
+                <th>Concepto</th>
+                <th>Unidad</th>
+                <th className="is-num">Cantidad</th>
+                <th className="is-num">Precio unitario</th>
+                <th className="is-num">Importe</th>
+                <th className="cell-actions">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibles.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="text-mute text-sm">
+                    La hoja está vacía. {edita && 'Agrega una partida o un concepto.'}
+                  </td>
+                </tr>
+              )}
+              {visibles.map((r) => (
+                <Fila
+                  key={r.id}
+                  renglon={r}
+                  edita={edita}
+                  ocupado={accion.isPending}
+                  cerrada={cerradas.has(r.id)}
+                  onAlternar={() => {
+                    const otras = new Set(cerradas);
+                    if (!otras.delete(r.id)) otras.add(r.id);
+                    setCerradas(otras);
+                  }}
+                  onCantidad={(cantidad) => hacer(() => cambiarRenglon(hoja.id, r.id, { cantidad }))}
+                  onMover={(direccion) => hacer(() => mover(hoja.id, r.id, { direccion }))}
+                  onPedir={() => hacer(() => pedirPrecio(hoja.id, r.id, {}), `Se pidió a Costos el precio de ${r.clave ?? r.descripcion}.`)}
+                  onAbrir={() => setAbierto(r.id)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {renglonAbierto && (
+        <EditarRenglon
+          key={renglonAbierto.id}
+          renglon={renglonAbierto}
+          renglones={hoja.renglones}
+          edita={edita}
+          ocupado={accion.isPending}
+          onGuardar={(cambios) => {
+            hacer(() => cambiarRenglon(hoja.id, renglonAbierto.id, cambios));
+            setAbierto(null);
+          }}
+          onQuitar={() => {
+            hacer(() => quitar(hoja.id, renglonAbierto.id));
+            setAbierto(null);
+          }}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Fila({
+  renglon: r,
+  edita,
+  ocupado,
+  cerrada,
+  onAlternar,
+  onCantidad,
+  onMover,
+  onPedir,
+  onAbrir,
+}: {
+  readonly renglon: RenglonDeHojaRespuesta;
+  readonly edita: boolean;
+  readonly ocupado: boolean;
+  readonly cerrada: boolean;
+  readonly onAlternar: () => void;
+  readonly onCantidad: (cantidad: string) => void;
+  readonly onMover: (direccion: 'arriba' | 'abajo') => void;
+  readonly onPedir: () => void;
+  readonly onAbrir: () => void;
+}) {
+  const partida = r.tipo === 'partida';
+  const nombre = r.clave ?? r.descripcion;
+  return (
+    <tr aria-label={`${r.numero} ${nombre}`}>
+      <td className="mono text-sm">{r.numero}</td>
+      <td className="text-sm">
+        <div style={{ paddingLeft: r.nivel * 16, maxWidth: 460 }}>
+          {partida ? (
+            <button type="button" className="btn btn--ghost btn--sm" aria-expanded={!cerrada} onClick={onAlternar}>
+              {cerrada ? '▸' : '▾'} <strong>{r.descripcion}</strong>
+            </button>
+          ) : (
+            <>
+              <span className="mono">{r.clave ?? 'Fuera de catálogo'}</span>
+              {r.version != null && (
+                <span className="text-xs text-mute">
+                  {' '}
+                  · v{r.version}
+                  {r.version_fija ? ' elegida' : ''}
+                </span>
+              )}
+              <div className="text-xs text-mute truncate" title={r.descripcion}>
+                {r.descripcion}
+              </div>
+            </>
+          )}
+        </div>
+      </td>
+      <td className="text-sm">{r.unidad ?? ''}</td>
+      <td className="is-num mono">
+        {partida ? '' : edita ? <Cantidad key={r.cantidad} valor={r.cantidad ?? '0'} etiqueta={`Cantidad de ${nombre}`} onGuardar={onCantidad} /> : fmtCantidad(r.cantidad)}
+      </td>
+      <td className="is-num mono">
+        {partida ? (
+          ''
+        ) : r.precio_unitario == null ? (
+          <span className="badge badge--danger">Sin precio</span>
+        ) : (
+          <>
+            {fmtMXN(r.precio_unitario)}
+            {r.cambio_de_precio && <div className="text-xs text-mute">hoy {fmtMXN(r.catalogo_precio)}</div>}
+          </>
+        )}
+      </td>
+      <td className="is-num mono">{r.importe == null ? '—' : partida ? <strong>{fmtMXN(r.importe)}</strong> : fmtMXN(r.importe)}</td>
+      <td className="cell-actions">
+        <span className="row gap-4" style={{ justifyContent: 'flex-end' }}>
+          {!partida &&
+            r.precio_unitario == null &&
+            (r.cambio_de_precio ? (
+              <span className="text-xs">Ya hay precio</span>
+            ) : r.solicitud_id ? (
+              <span className="badge badge--info">Pedido</span>
+            ) : (
+              edita && (
+                <button type="button" className="btn btn--sm" disabled={ocupado} aria-label={`Pedir precio de ${nombre}`} onClick={onPedir}>
+                  Pedir precio
+                </button>
+              )
+            ))}
+          {edita && (
+            <>
+              <button type="button" className="btn btn--ghost btn--sm" disabled={ocupado} aria-label={`Subir ${nombre}`} onClick={() => onMover('arriba')}>
+                ↑
+              </button>
+              <button type="button" className="btn btn--ghost btn--sm" disabled={ocupado} aria-label={`Bajar ${nombre}`} onClick={() => onMover('abajo')}>
+                ↓
+              </button>
+            </>
+          )}
+          <button type="button" className="btn btn--sm" aria-label={`Abrir ${nombre}`} onClick={onAbrir}>
+            Abrir
+          </button>
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** Se guarda al salir del campo o con Enter; Esc regresa a la que estaba. */
+function Cantidad({ valor, etiqueta, onGuardar }: { readonly valor: string; readonly etiqueta: string; readonly onGuardar: (cantidad: string) => void }) {
+  const original = String(Number(valor));
+  const [texto, setTexto] = useState(original);
+  const leida = leerCantidad(texto);
+  return (
+    <input
+      className="input mono"
+      style={{ width: 110, textAlign: 'right' }}
+      inputMode="decimal"
+      aria-label={etiqueta}
+      aria-invalid={leida === null}
+      title={leida === null ? 'Escribe una cantidad de hasta seis decimales' : undefined}
+      value={texto}
+      onChange={(e) => setTexto(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') setTexto(original);
+      }}
+      onBlur={() => {
+        if (leida === null) setTexto(original);
+        else if (Number(leida) !== Number(valor)) onGuardar(leida);
+      }}
+    />
+  );
+}
+
+function Agregar({
+  renglones,
+  catalogo,
+  ocupado,
+  onAgregar,
+}: {
+  readonly renglones: readonly RenglonDeHojaRespuesta[];
+  readonly catalogo: readonly ConceptoGlobalRespuesta[];
+  readonly ocupado: boolean;
+  readonly onAgregar: (peticion: AgregarRenglonPeticion) => void;
+}) {
+  const [que, setQue] = useState<'concepto' | 'partida' | 'fuera'>('concepto');
+  const [en, setEn] = useState('');
+  const [descripcion, setDescripcion] = useState('');
+  const [unidad, setUnidad] = useState('');
+  const partidas = destinosDe(renglones, null);
+  const parent_id = partidas.some((p) => p.id === en) ? en : null;
+  const listo = descripcion.trim() !== '' && (que === 'partida' || unidad.trim() !== '');
+
+  return (
+    <section className="card mb-8" aria-label="Agregar a la hoja">
+      <div className="card__body row gap-8" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+        <select className="select" style={{ width: 'auto' }} aria-label="Qué agregar" value={que} onChange={(e) => setQue(e.target.value as typeof que)}>
+          <option value="concepto">Concepto del catálogo</option>
+          <option value="partida">Partida</option>
+          <option value="fuera">Concepto que no está en el catálogo</option>
+        </select>
+        <select className="select" style={{ width: 'auto', maxWidth: 260 }} aria-label="Dentro de" value={parent_id ?? ''} onChange={(e) => setEn(e.target.value)}>
+          <option value="">En la raíz</option>
+          {partidas.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.numero} {p.descripcion}
+            </option>
+          ))}
+        </select>
+        {que === 'concepto' ? (
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <BuscarConcepto
+              catalogo={catalogo}
+              etiqueta="Agregar un concepto del catálogo"
+              ocupado={ocupado}
+              onElegir={(c) => onAgregar({ tipo: 'concepto', parent_id, concepto_id: c.concepto_id })}
+            />
+          </div>
+        ) : (
+          <form
+            className="row gap-8"
+            style={{ flex: 1, minWidth: 260 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!listo) return;
+              onAgregar({ tipo: que === 'partida' ? 'partida' : 'concepto', parent_id, descripcion: descripcion.trim(), unidad: que === 'fuera' ? unidad.trim() : null });
+              setDescripcion('');
+              setUnidad('');
+            }}
+          >
+            <input
+              className="input"
+              style={{ flex: 1 }}
+              maxLength={500}
+              aria-label={que === 'partida' ? 'Nombre de la partida' : 'Descripción del concepto'}
+              placeholder={que === 'partida' ? 'Nombre de la partida' : 'Qué es'}
+              value={descripcion}
+              onChange={(e) => setDescripcion(e.target.value)}
+            />
+            {que === 'fuera' && (
+              <input className="input" style={{ width: 90 }} maxLength={20} aria-label="Unidad" placeholder="Unidad" value={unidad} onChange={(e) => setUnidad(e.target.value)} />
+            )}
+            <button type="submit" className="btn" disabled={!listo || ocupado}>
+              Agregar
+            </button>
+          </form>
+        )}
+      </div>
+    </section>
+  );
+}
