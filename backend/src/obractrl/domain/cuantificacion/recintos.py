@@ -59,6 +59,7 @@ __all__ = [
     "ErrorDeRecintos",
     "Recinto",
     "Segmento",
+    "caras_a_pano",
     "detectar_recintos",
     "nombre_unico",
     "proponer_nombre",
@@ -228,8 +229,22 @@ def _voltear(p: Punto) -> Punto:
     return (p[0], -p[1])
 
 
-def detectar_recintos(segmentos: Sequence[Segmento], escala: float = 1.0) -> Deteccion:  # noqa: C901
-    """Los recintos cerrados que forman los segmentos (tramos de muro y líneas divisorias). Ver el docstring del módulo."""
+@dataclass
+class _Grafo:
+    """El grafo plano de la red: sus vértices, sus aristas como pares de medias aristas (la `h` par va de `lo` a `hi`; `h ^ 1` es su gemela) y lo que cada muro extiende a su izquierda."""
+
+    eps: float
+    segs: list[Segmento]
+    vert: _Vertices
+    contribuciones: dict[tuple[int, int], list[tuple[int, bool]]]
+    claves: list[tuple[int, int]]
+    origen: list[int]
+    destino: list[int]
+    ext_izq: list[float]
+    siguiente_de: list[int]
+
+
+def _construir_grafo(segmentos: Sequence[Segmento], escala: float) -> _Grafo:  # noqa: C901
     if not (escala > 0 and math.isfinite(escala)):
         raise ErrorDeRecintos("La escala del plano debe ser mayor que cero para detectar recintos.")
     ids = [s.id for s in segmentos]
@@ -324,6 +339,118 @@ def detectar_recintos(segmentos: Sequence[Segmento], escala: float = 1.0) -> Det
         lista = saliendo[v]
         return lista[(posicion[gemela] - 1) % len(lista)]
 
+    siguientes = [siguiente(h) for h in range(n_medias)]
+    return _Grafo(eps, segs, vert, contribuciones, claves, origen, destino, ext_izq, siguientes)
+
+
+def _linea_a_pano(g: _Grafo, h: int) -> tuple[Punto, Punto, Punto, float]:
+    """La media arista `h` desplazada hacia su cara lo que mide el cuerpo del muro de ese lado: `(inicio, fin, dirección unitaria, desplazamiento)`."""
+    a, b = g.vert.puntos[g.origen[h]], g.vert.puntos[g.destino[h]]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    largo = math.hypot(dx, dy)
+    ex, ey = dx / largo, dy / largo
+    d = g.ext_izq[h]
+    nx, ny = -ey, ex
+    return ((a[0] + nx * d, a[1] + ny * d), (b[0] + nx * d, b[1] + ny * d), (ex, ey), d)
+
+
+def _inglete(g: _Grafo, i: int, j: int) -> Punto | None:
+    """Donde se juntan las caras de las medias aristas seguidas `i` y `j`; `None` si no se juntan en un inglete (paralelas o esquina muy aguda)."""
+    _, fin_i, e_i, d_i = _linea_a_pano(g, i)
+    ini_j, _, e_j, d_j = _linea_a_pano(g, j)
+    vertice = g.vert.puntos[g.destino[i]]
+    cruce = interseccion_de_rectas(fin_i, e_i, ini_j, e_j)
+    if cruce is not None and math.hypot(cruce[0][0] - vertice[0], cruce[0][1] - vertice[1]) <= _LIMITE_DE_INGLETE * max(d_i, d_j) + 1e-9:
+        return cruce[0]
+    return None
+
+
+def _medias_cerradas(g: _Grafo) -> set[int]:
+    """Las medias aristas cuya cara da a un espacio cerrado por muros: las de un ciclo de área positiva (un recinto) y las del contorno de afuera de
+    un grupo de muros que queda dentro del recinto de otro (un muro suelto en un cuarto)."""
+    grupo: dict[int, int] = {}
+
+    def raiz(v: int) -> int:
+        while grupo.setdefault(v, v) != v:
+            grupo[v] = grupo[grupo[v]]
+            v = grupo[v]
+        return v
+
+    for lo, hi in g.claves:
+        grupo[raiz(lo)] = raiz(hi)
+    ciclos: list[list[int]] = []
+    vistas: set[int] = set()
+    for h in range(len(g.origen)):
+        ciclo: list[int] = []
+        while h not in vistas:
+            vistas.add(h)
+            ciclo.append(h)
+            h = g.siguiente_de[h]
+        if ciclo:
+            ciclos.append(ciclo)
+    poligonos = [[g.vert.puntos[g.origen[h]] for h in c] for c in ciclos]
+    areas = [area_con_signo(p) if len(p) >= 3 else 0.0 for p in poligonos]
+    cerradas: set[int] = set()
+    for ciclo, area in zip(ciclos, areas, strict=True):
+        propio = raiz(g.origen[ciclo[0]])
+        x, y = g.vert.puntos[g.origen[ciclo[0]]]
+        if area > g.eps * g.eps or any(
+            otra > g.eps * g.eps and raiz(g.origen[c[0]]) != propio and punto_en_anillo(x, y, p) for c, p, otra in zip(ciclos, poligonos, areas, strict=True)
+        ):
+            cerradas.update(ciclo)
+    return cerradas
+
+
+def caras_a_pano(
+    segmentos: Sequence[Segmento], escala: float = 1.0, *, solo_cerradas: bool = False
+) -> dict[tuple[str, str], tuple[tuple[float, float], ...]]:
+    """Por dónde corre cada cara de cada muro, a paño: `(segmento_id, 'izq'|'der')` → intervalos en METROS sobre su eje, desde su inicio.
+
+    Sale del mismo recorrido de la red que los recintos, de los dos lados de cada arista (también el contorno de afuera): cada media arista va del inglete con la
+    anterior al inglete con la siguiente. Por fuera de una esquina la cara es más larga que el eje (empieza antes de 0 o termina después del largo), por dentro más corta,
+    y donde llega otro muro se corta. Las líneas divisorias no son muro y no entran. Con ``solo_cerradas``, solo los intervalos que dan a un espacio
+    cerrado por muros (no al contorno de afuera)."""
+    g = _construir_grafo([s for s in segmentos if not s.divisoria], escala)
+    anterior = [0] * len(g.siguiente_de)
+    for h, sig in enumerate(g.siguiente_de):
+        anterior[sig] = h
+    trozos: dict[tuple[str, str], list[tuple[float, float]]] = {}
+    cuales = _medias_cerradas(g) if solo_cerradas else range(len(g.origen))
+    for h in sorted(cuales):
+        ini, fin, e, _ = _linea_a_pano(g, h)
+        p = _inglete(g, anterior[h], h) or ini
+        q = _inglete(g, h, g.siguiente_de[h]) or fin
+        if (q[0] - p[0]) * e[0] + (q[1] - p[1]) * e[1] <= 0:
+            continue  # la cara se la comen sus esquinas
+        for i, mismo in g.contribuciones[g.claves[h // 2]]:
+            s = g.segs[i]
+            a, b = _voltear(s.a), _voltear(s.b)
+            largo = math.hypot(b[0] - a[0], b[1] - a[1])
+            ux, uy = (b[0] - a[0]) / largo, (b[1] - a[1]) / largo
+            x0, x1 = sorted(((r[0] - a[0]) * ux + (r[1] - a[1]) * uy) * escala for r in (p, q))
+            lado = "izq" if (h % 2 == 0) == mismo else "der"
+            trozos.setdefault((s.id, lado), []).append((x0, x1))
+    salida: dict[tuple[str, str], tuple[tuple[float, float], ...]] = {}
+    for clave, lista in trozos.items():
+        unidos: list[tuple[float, float]] = []
+        for x0, x1 in sorted(lista):
+            if unidos and x0 <= unidos[-1][1] + 1e-6:
+                unidos[-1] = (unidos[-1][0], max(unidos[-1][1], x1))
+            else:
+                unidos.append((x0, x1))
+        salida[clave] = tuple((round(x0, 6), round(x1, 6)) for x0, x1 in unidos)
+    return salida
+
+
+def detectar_recintos(segmentos: Sequence[Segmento], escala: float = 1.0) -> Deteccion:  # noqa: C901
+    """Los recintos cerrados que forman los segmentos (tramos de muro y líneas divisorias). Ver el docstring del módulo."""
+    g = _construir_grafo(segmentos, escala)
+    eps, segs, vert, contribuciones, claves, origen, destino, ext_izq = g.eps, g.segs, g.vert, g.contribuciones, g.claves, g.origen, g.destino, g.ext_izq
+    n_medias = len(origen)
+
+    def siguiente(h: int) -> int:
+        return g.siguiente_de[h]
+
     # 3 · Recorrido de las caras.
     visitada = [False] * n_medias
     ciclos: list[list[int]] = []
@@ -378,29 +505,18 @@ def detectar_recintos(segmentos: Sequence[Segmento], escala: float = 1.0) -> Det
 
     def desplazar(ciclo: Sequence[int]) -> list[Punto]:
         """El recorrido desplazado hacia la cara (a su izquierda) lo que mide el cuerpo de cada muro de ese lado, con las esquinas en inglete."""
-        n = len(ciclo)
-        lineas: list[tuple[Punto, Punto, Punto, float]] = []  # (inicio desplazado, fin desplazado, dirección unitaria, d)
-        for h in ciclo:
-            a, b = vert.puntos[origen[h]], vert.puntos[destino[h]]
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            largo = math.hypot(dx, dy)
-            ex, ey = dx / largo, dy / largo
-            d = ext_izq[h]
-            nx, ny = -ey, ex
-            lineas.append(((a[0] + nx * d, a[1] + ny * d), (b[0] + nx * d, b[1] + ny * d), (ex, ey), d))
         salida: list[Punto] = []
-        for i in range(n):
-            _, fin_i, e_i, d_i = lineas[i]
-            ini_j, _, e_j, d_j = lineas[(i + 1) % n]
-            vertice = vert.puntos[destino[ciclo[i]]]
-            if d_i == 0 and d_j == 0:
+        for i, h in enumerate(ciclo):
+            j = ciclo[(i + 1) % len(ciclo)]
+            vertice = vert.puntos[destino[h]]
+            if ext_izq[h] == 0 and ext_izq[j] == 0:
                 salida.append(vertice)
                 continue
-            cruce = interseccion_de_rectas(fin_i, e_i, ini_j, e_j)
-            if cruce is not None and math.hypot(cruce[0][0] - vertice[0], cruce[0][1] - vertice[1]) <= _LIMITE_DE_INGLETE * max(d_i, d_j) + 1e-9:
-                salida.append(cruce[0])
+            cruce = _inglete(g, h, j)
+            if cruce is not None:
+                salida.append(cruce)
             else:
-                salida += [fin_i, ini_j]
+                salida += [_linea_a_pano(g, h)[1], _linea_a_pano(g, j)[0]]
         return _sin_repetidos(salida, eps * 1e-6)
 
     def bordes_de(ciclos_de_la_cara: Iterable[Sequence[int]]) -> tuple[Borde, ...]:

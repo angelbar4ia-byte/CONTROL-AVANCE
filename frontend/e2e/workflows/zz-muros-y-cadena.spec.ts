@@ -136,9 +136,8 @@ test.describe('Cuantificador · muros y cadena', () => {
     await expect(cambio).toContainText('dos veces');
     // K-1 estima 4 piezas y ya hay 1 sembrada: la plantilla cuenta 3 y los sembrados se conservan.
     await expect(cambio.locator('[data-elemento="K-1"]')).toContainText(/estimados 4(\.00)?, sembrados 1(\.00)?, contados 3(\.00)?/);
-    // El cambio no pisa el acabado ya capturado: la plantilla es la guía.
-    await expect(cambio.getByTestId('acabado-se-conserva')).toHaveAttribute('data-conserva', 'si');
-    await expect(cambio.getByTestId('acabado-se-conserva')).toContainText('no pisa el acabado');
+    // Los acabados siguen al artefacto nuevo; lo puesto a mano en cada cara se queda.
+    await expect(cambio.getByTestId('acabados-del-cambio')).toContainText('pasan a ser los del artefacto nuevo');
     await expect(cambio.locator('[data-elemento="K-1"]')).toHaveAttribute('data-efecto', 'nuevo');
     await cambio.getByRole('button', { name: 'Cambiar de plantilla' }).click();
     await expect.poll(async () => (await clasificacion()).plantilla_id).toBe(p1.id);

@@ -204,7 +204,10 @@ class SincronizarTomas:
         cadenas_de_desplante: Any | None = None,
         carpinteria: Any | None = None,
         acabados: Any | None = None,
+        capas_de_muro: Any | None = None,
     ) -> None:
+        # Las capas de acabado de los muros (0224): sus m² por cara, en la partida de cada concepto.
+        self._capas_de_muro = capas_de_muro
         # Con las zonas de losa (0143), lo que paga la matriz de cada espacio se escribe en la partida de ese espacio.
         self._losas = losas
         # Con los rellenos de las zonas (0144), lo que paga el relleno de cada espacio se escribe en la partida de ese espacio igual que la losa.
@@ -263,12 +266,12 @@ class SincronizarTomas:
     async def partidas_de_espacio(self, obra_id: UUID) -> set[UUID]:
         return await self._partidas_de_espacio(obra_id)
 
-    async def aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
+    async def aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None, capas: list[Any] | None = None) -> list[Aporte]:
         """Los aportes de la obra (ver `_aportes_de_la_obra`). Rehacerlos solo lee: lo que se repite (niveles, capas, partidas, la altura de cada muro) se lee una vez."""
         with recordando_lecturas(self._elementos):
-            return await self._aportes_de_la_obra(obra_id, omisiones)
+            return await self._aportes_de_la_obra(obra_id, omisiones, capas)
 
-    async def _aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None) -> list[Aporte]:
+    async def _aportes_de_la_obra(self, obra_id: UUID, omisiones: list[Omision] | None = None, capas: list[Any] | None = None) -> list[Aporte]:
         """Todo lo que se toma de lo colocado en la obra, como `Aporte`s (fase 0.4), en el orden en que se suman:
 
         1. Los elementos colocados en el plano (sin partida: la toma es general).
@@ -312,6 +315,8 @@ class SincronizarTomas:
         for fuente in (self._losas, self._rellenos, self._escaleras, self._cimientos, self._muros_de_concreto, self._zapatas_corridas, self._cadenas_de_desplante, self._carpinteria, self._acabados, self._instalaciones, self._instalaciones_de_gas, self._instalaciones_electricas):
             if fuente is not None:
                 aportes.extend(await fuente.aportes_de_la_obra(obra_id))
+        if self._capas_de_muro is not None:
+            aportes.extend(await self._capas_de_muro.aportes_de_la_obra(obra_id, omisiones, capas))
         return aportes
 
     async def _aportes_de_instancias(self, obra_id: UUID, instancias: Any, omisiones: list[Omision] | None) -> list[Aporte]:

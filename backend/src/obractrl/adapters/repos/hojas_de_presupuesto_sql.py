@@ -1,4 +1,4 @@
-"""Hojas de presupuesto y solicitudes de precio (0224). El alcance lo ponen las políticas de RLS."""
+"""Hojas de presupuesto y solicitudes de precio (0225). El alcance lo ponen las políticas de RLS."""
 
 from __future__ import annotations
 

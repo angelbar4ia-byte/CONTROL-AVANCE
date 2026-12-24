@@ -17,6 +17,7 @@ import type { PlantillaDeMuroGuardadaAlturaM } from "./plantillaDeMuroGuardadaAl
 import type { ParteDeAlturaDePlantillaOutput } from "./parteDeAlturaDePlantillaOutput";
 import type { ElementoDePlantillaOutput } from "./elementoDePlantillaOutput";
 import type { PlantillaDeMuroGuardadaAcabado } from "./plantillaDeMuroGuardadaAcabado";
+import type { PlantillaDeMuroGuardadaCapas } from "./plantillaDeMuroGuardadaCapas";
 import type { PlantillaDeMuroGuardadaPrototipo } from "./plantillaDeMuroGuardadaPrototipo";
 import type { PlantillaDeMuroGuardadaPlanta } from "./plantillaDeMuroGuardadaPlanta";
 import type { PlantillaDeMuroGuardadaNotas } from "./plantillaDeMuroGuardadaNotas";
@@ -53,7 +54,9 @@ export interface PlantillaDeMuroGuardada {
   altura_m: PlantillaDeMuroGuardadaAlturaM;
   partes: ParteDeAlturaDePlantillaOutput[];
   elementos: ElementoDePlantillaOutput[];
+  /** @deprecated */
   acabado: PlantillaDeMuroGuardadaAcabado;
+  capas?: PlantillaDeMuroGuardadaCapas;
   prototipo?: PlantillaDeMuroGuardadaPrototipo;
   planta?: PlantillaDeMuroGuardadaPlanta;
   notas?: PlantillaDeMuroGuardadaNotas;

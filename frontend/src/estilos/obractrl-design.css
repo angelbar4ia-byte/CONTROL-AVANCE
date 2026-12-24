@@ -3201,6 +3201,7 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .mct__tabla .n { text-align: right; font-variant-numeric: tabular-nums; }
 .mct__tabla tr.is-fila td { font-weight: 600; background: var(--c-accent-soft); }
 .mct__aviso { color: oklch(45% 0.13 75); margin: 0; }
+html[data-theme="oscuro"] .mct__aviso { color: var(--c-warn); }
 .mct__error { color: var(--c-danger); margin: 0; }
 .mct__advertencias { margin: 0; padding: 8px 8px 8px 24px; font-size: var(--fs-sm); border-radius: 8px; background: var(--c-warn-soft); }
 .mct__pendientes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm); }
@@ -3367,7 +3368,92 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .artefactos-renglones__titulo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-variant-numeric: tabular-nums; }
 .artefactos-renglones__descripcion { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .artefactos-renglones__ver { align-self: flex-start; }
+.partidas-elegidas { display: grid; gap: 4px; margin-top: 8px; }
+.partidas-elegidas h4 { margin: 0; font-size: var(--fs-sm); }
+.partidas-elegidas .artefactos-renglones__titulo { align-items: center; }
 .artefactos-muros .btn { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; min-width: 0; padding: 3px 4px; white-space: normal; text-align: left; }
 .sin-sumar { display: flex; flex-direction: column; gap: 6px; }
 .sin-sumar summary { display: flex; justify-content: space-between; gap: 8px; align-items: center; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; }
 .sin-sumar__que-hacer { margin: 4px 0; padding: 4px 6px; border-radius: 4px; background: var(--c-accent-soft); }
+
+/* Acabados del muro por capas (A1e): el corte dibujado, la pila de cada cara, el catálogo y las tarjetas del muro. */
+.capas { container-type: inline-size; min-width: 0; }
+.capas__cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+.capas__caras { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@container (min-width: 520px) { .capas__caras { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.capas__cara { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.capas__cara h4 { margin: 0; font-size: var(--fs-md); }
+.capas__lista { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.capas__renglon { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 3px 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--c-line); }
+.capas__numero { font-variant-numeric: tabular-nums; }
+.capas__selector { width: 100%; min-width: 0; }
+.capas__botones { display: flex; gap: 4px; }
+.capas__boton { width: 32px; padding: 0; justify-content: center; }
+.capas__detalle { grid-column: 2 / -1; font-size: var(--fs-xs); color: var(--c-text-soft); overflow-wrap: anywhere; }
+.capas__agregar { width: 100%; justify-content: center; }
+.capas__vacia { margin: 0; }
+@media (max-width: 640px) {
+  .capas__boton { width: 44px; height: 44px; }
+  .capas__selector, .capas__agregar { height: 44px; }
+}
+/* El corte: tabique y capas, cada una con su borde quebrado y su sombra sobre la anterior. */
+.corte-capas { --junta: #e8c4b2; --tabique: #c47050; display: flex; height: 96px; overflow: hidden; border-radius: 4px; container-type: inline-size; }
+html[data-theme="oscuro"] .corte-capas { --junta: #7d5a4c; --tabique: #9a5138; }
+.corte-capas > * { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; padding: 0 4px 10px; }
+.corte-capas__tabique {
+  background-color: var(--tabique);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='28'%3E%3Cpath d='M0 14H44M0 0H44M22 0V14M0 14V28M44 14V28' stroke='rgba(255,240,230,.55)' stroke-width='2.4' fill='none'/%3E%3C/svg%3E");
+}
+html[data-theme="oscuro"] .corte-capas__tabique { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='28'%3E%3Cpath d='M0 14H44M0 0H44M22 0V14M0 14V28M44 14V28' stroke='rgba(255,240,230,.22)' stroke-width='2.4' fill='none'/%3E%3C/svg%3E"); }
+.corte-capas__tabique > span { background: #fff; color: #14181d; border-radius: 4px; padding: 1px 6px; font-size: var(--fs-xs); font-weight: 600; }
+.corte-capas__capa { --color: #d5c8e0; filter: drop-shadow(-3px 2px 0 rgb(0 0 0 / 0.25)); }
+.corte-capas__capa[data-dibujo="repello"] { --color: #b9bdc1; }
+.corte-capas__capa[data-dibujo="fina"] { --color: #ece9e2; }
+.corte-capas__capa[data-dibujo="pintura"] { --color: #f7dca4; }
+.corte-capas__capa[data-dibujo="piedra"] { --color: #e3cfae; }
+.corte-capas__capa[data-dibujo="azulejo"] { --color: #bfe0cf; }
+html[data-theme="oscuro"] .corte-capas__capa { --color: #a293b3; }
+html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="repello"] { --color: #8a9198; }
+html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="fina"] { --color: #b5b0a5; }
+html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="pintura"] { --color: #d9b46a; }
+html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="piedra"] { --color: #b89a6d; }
+html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #7fb59b; }
+.corte-capas__forma { position: absolute; inset: 0 0 0 -8px; background: var(--color); clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 12px 72%, 2px 45%, 16px 20%); }
+.corte-capas__rotulo { position: relative; z-index: 1; margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #14181d; font-size: var(--fs-xs); font-weight: 600; }
+@container (max-width: 250px) { .corte-capas__nombre { display: none; } }
+/* El catálogo de capas, en el cajón. */
+.capas-catalogo { display: grid; gap: 10px; align-content: start; }
+.capas-catalogo__lista, .capas-catalogo__busqueda ul { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.capas-catalogo__lista > li { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--c-line); overflow-wrap: anywhere; }
+.capas-catalogo p { margin: 0; }
+.capas-catalogo__cargada { display: grid; gap: 4px; padding: 8px; border-radius: var(--r-md); background: var(--c-accent-soft); }
+.capas-catalogo__titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.capas-catalogo__titulo .btn { margin-left: auto; }
+.capas-catalogo__forma { display: grid; gap: 10px; }
+.capas-catalogo__cara { display: grid; gap: 6px; min-width: 0; border: 1px solid var(--c-line); border-radius: var(--r-md); justify-items: start; }
+.capas-catalogo__concepto { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; width: 100%; }
+.capas-catalogo__clave { flex: 1 1 100%; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.capas-catalogo__concepto label { display: grid; gap: 2px; }
+.capas-catalogo__concepto .input { width: 92px; }
+.capas-catalogo__busqueda { display: grid; gap: 4px; width: 100%; }
+.capas-catalogo__busqueda ul { max-height: 220px; overflow-y: auto; }
+.capas-catalogo__busqueda .btn { display: grid; grid-template-columns: minmax(80px, auto) 1fr auto; gap: 8px; width: 100%; height: auto; text-align: left; white-space: normal; justify-content: start; }
+.capas-muro { display: grid; gap: 8px; min-width: 0; }
+.capas-muro__tarjeta { display: grid; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--c-line); border-radius: var(--r-md); background: var(--c-surface); cursor: pointer; overflow-wrap: anywhere; }
+.capas-muro__tarjeta p { margin: 0; }
+.capas-muro__tarjeta.is-marcada { border-color: var(--c-accent); box-shadow: 0 0 0 1px var(--c-accent); }
+.capas-muro__cabecera { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); }
+.capas-muro__edicion { display: grid; gap: 6px; min-width: 0; }
+.capas-muro__a-mano { color: var(--c-accent-strong); }
+.capas-muro__capas { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.capas-muro__renglon { display: flex; flex-wrap: wrap; gap: 0 8px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.capas-muro__acciones, .capas-muro__confirmar { display: flex; flex-wrap: wrap; gap: 4px; }
+.capas-muro__acciones .btn { height: auto; min-height: 28px; white-space: normal; }
+.capas-muro__confirmar { display: grid; width: 100%; }
+.capas-muro__cambios { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .capas-muro__acciones .btn { min-height: 44px; } }
+/* La cara del muro cuyos acabados se miran en el panel. */
+.visor__cara-marcada { fill: none; stroke: var(--c-accent); stroke-width: 6px; stroke-linecap: butt; pointer-events: none; }
+.partida-opciones { display: grid; gap: 4px; }
+.artefactos-renglones .partida-opciones__boton { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: auto; min-height: 32px; padding: 4px 8px; white-space: normal; text-align: left; }
+@media (max-width: 640px) { .artefactos-renglones .partida-opciones__boton { min-height: 44px; } }

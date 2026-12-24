@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
@@ -89,10 +89,15 @@ class CaraDeMuro:
     altura_m: Decimal | None
     vanos: tuple[Vano, ...] = ()
     error: str | None = None
+    con_capas: bool = False
+    """Los acabados por capas del muro (0224) ya miden esta cara: el acabado `muro` del tipo de espacio no la cuenta."""
+
+
+AVISO_CON_CAPAS = "las caras cuyo muro tiene acabados por capas no cuentan aquí: las miden sus capas."
 
 
 def largo_de_cara_m(
-    anillos: Iterable[Sequence[Punto]], a: Punto, b: Punto, distancias: Sequence[float], escala: float, *, tolerancia_m: float = _TOLERANCIA_M
+    anillos: Iterable[Sequence[Punto]], a: Punto, b: Punto, distancias: Sequence[float], escala: float, *, tolerancia_m: float = _TOLERANCIA_M, solo_lado: str | None = None
 ) -> Decimal:
     """Los metros de cara a paño de un tramo (de `a` a `b`, en unidades de plano) que dan a un espacio: lo que las aristas de su contorno a paño (`anillos`: el exterior y los
     huecos) cubren del largo del tramo cuando corren paralelas al eje y a una de las `distancias` (unidades de plano: lo que el cuerpo del muro se extiende de su eje hacia ese lado).
@@ -116,6 +121,10 @@ def largo_de_cara_m(
                 continue
             # Distancia (sin signo) de la arista al eje y su proyección sobre el tramo.
             d = abs((p[0] - a[0]) * -uy + (p[1] - a[1]) * ux)
+            # Con `solo_lado`, solo las aristas de ese lado: `izq` es la izquierda del sentido de `a` a `b` con la Y hacia abajo.
+            a_la_izquierda = (p[0] - a[0]) * uy - (p[1] - a[1]) * ux
+            if (solo_lado == "izq" and a_la_izquierda < -tol) or (solo_lado == "der" and a_la_izquierda > tol):
+                continue
             if not any(abs(d - alvo) <= tol for alvo in distancias):
                 continue
             s0 = ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) * escala
@@ -226,7 +235,8 @@ def lineas_de_acabado(
             for c in caras:
                 assert c.largo_m is not None and c.altura_m is not None
                 m, z = cantidades_de_cara(c.largo_m, c.altura_m, c.vanos, azulejo_altura_m=Decimal(str(alto_azulejo)) if con_azulejo else None)
-                muro_m2 += m
+                if not c.con_capas:
+                    muro_m2 += m
                 azulejo_m2 += z
             medidas = (muro_m2, azulejo_m2)
         if not caras:
@@ -234,7 +244,10 @@ def lineas_de_acabado(
         else:
             sin = f"{nombre}: " + "; ".join(sorted(set(fallas))) + ": el acabado de muro no cuenta hasta que se pueda medir cada cara."
         if muro is not None:
-            salida.append(_linea(espacio_id, Acabado.MURO, espacio_id, ROTULO[Acabado.MURO], muro, None if medidas is None else medidas[0], aviso_sin_medida=sin))
+            linea = _linea(espacio_id, Acabado.MURO, espacio_id, ROTULO[Acabado.MURO], muro, None if medidas is None else medidas[0], aviso_sin_medida=sin)
+            if linea.estado in ("cuenta", "sin_cantidad") and any(c.con_capas for c in caras):
+                linea = replace(linea, aviso=f"{ROTULO[Acabado.MURO]} de {nombre}: {AVISO_CON_CAPAS}")
+            salida.append(linea)
         if azulejo is not None:
             if alto_azulejo is None:
                 salida.append(

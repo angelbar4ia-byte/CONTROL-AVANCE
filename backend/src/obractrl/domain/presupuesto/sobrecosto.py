@@ -1,4 +1,4 @@
-"""Del costo directo al precio de venta (0225).
+"""Del costo directo al precio de venta (0226).
 
 En cascada, como lo arman Opus y Neodata: indirectos sobre el costo directo; financiamiento sobre costo más indirectos; utilidad
 sobre todo lo anterior; cargos adicionales sobre todo lo anterior. En modo factor el precio es costo ÷ factor (0.7 → 42.86 % sobre el

@@ -1,5 +1,5 @@
 /**
- * El paramétrico de muro (F-22, D-645): cómo se construye el muro y qué capas de acabado lleva, con Sí/No por cara.
+ * El paramétrico de muro (F-22, D-645): cómo se construye el muro. Sus acabados van por capas (`CapasDelMuro`, A1e).
  *
  * - **Confinado**: con cadenas y castillos aún sin ubicar; para algo rápido.
  * - **Con cadena**: los castillos ya se conocen y se colocan; restan de los m² del muro.
@@ -8,13 +8,15 @@
  * Pretil y barda ya no son tipos: son la **ubicación** del muro, y el sillar es su **material** (0133). El muro puede elegir una
  * **plantilla** del Artefacto (tipo, material, ubicación y los elementos que lleva).
  *
- * Acabado: obra gris, obra blanca y pintura, interior y fachada. El revestimiento no es una capa aquí: es un concepto del
- * catálogo con su largo y su altura. Solo clasifica: no cambia lo que mide el muro.
+ * El revestimiento dibujado no es una capa aquí: es un concepto del catálogo con su largo y su altura.
  */
 
+import { ActualizarLaHoja } from './ActualizarLaHoja';
+import { CapasDelMuro, type LadoDeMuro } from './CapasDelMuro';
 import { castillosDelMuro, resumenDeCastillos, type CastilloParaMostrar } from './castillosDeLaRed';
 import { avisoDeAutorizacion, type DatosDeAutorizacion, sePuedeTrazar, textoDeOpcion, versionParaTrazar } from './autorizacionDelArtefacto';
 import type { ErrorApi } from '@/api/cliente';
+import { getCapasDelMuroApiV1TrazosTrazoIdMuroCapasGetQueryKey } from '@/api/generado/acabados-del-muro-por-capas/acabados-del-muro-por-capas';
 import type { ClasificacionDeMuroPeticion } from '@/api/generado/modelo';
 import {
   useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet,
@@ -36,7 +38,6 @@ import { ColocacionDeLaPlantilla } from './ColocacionDeLaPlantilla';
 import { useState } from 'react';
 
 export type TipoDeMuro = 'confinado' | 'con_cadena' | 'tabique';
-export type Acabado = Record<'interior' | 'fachada', Record<'gris' | 'blanca' | 'pintura', boolean>>;
 
 export const TIPOS_DE_MURO: readonly { clave: TipoDeMuro; nombre: string; ayuda: string }[] = [
   { clave: 'confinado', nombre: 'Confinado', ayuda: 'Sin plano estructural: la plantilla propone (estima) los castillos por regla; no se colocan en el plano.' },
@@ -44,29 +45,9 @@ export const TIPOS_DE_MURO: readonly { clave: TipoDeMuro; nombre: string; ayuda:
   { clave: 'tabique', nombre: 'Tabique', ayuda: 'Sin cadenas ni castillos.' },
 ];
 
-const CAPAS = [
-  ['gris', 'Obra gris'],
-  ['blanca', 'Obra blanca'],
-  ['pintura', 'Pintura'],
-] as const;
-const CARAS = [
-  ['interior', 'Interior'],
-  ['fachada', 'Fachada'],
-] as const;
-
-/** Nace con obra gris, obra blanca y pintura en Sí en las dos caras. */
-export function acabadoPorDefecto(): Acabado {
-  return {
-    interior: { gris: true, blanca: true, pintura: true },
-    fachada: { gris: true, blanca: true, pintura: true },
-  };
-}
-
 interface Props {
   readonly tipo: TipoDeMuro | null;
-  readonly acabado: Acabado;
   readonly onTipo: (tipo: TipoDeMuro | null) => void;
-  readonly onAcabado: (acabado: Acabado) => void;
   readonly ocupado?: boolean;
   /** Al TRAZAR un muro: la plantilla con que nace (se elige, y sus castillos ubicados se colocan al guardarlo). Sin esto no se ofrece. */
   readonly plantillas?: readonly (DatosDeAutorizacion & { readonly nombre: string })[];
@@ -84,7 +65,7 @@ interface Props {
 }
 
 export function ClasificacionDeMuro({
-  tipo, acabado, onTipo, onAcabado, ocupado = false, plantillas, plantillaId = null, onPlantilla, onAbrirArtefacto, niveles, etapas, nivelId = null, etapaId = null, onNivel, onEtapa,
+  tipo, onTipo, ocupado = false, plantillas, plantillaId = null, onPlantilla, onAbrirArtefacto, niveles, etapas, nivelId = null, etapaId = null, onNivel, onEtapa,
 }: Props) {
   const ayuda = TIPOS_DE_MURO.find((t) => t.clave === tipo)?.ayuda;
   return (
@@ -157,40 +138,6 @@ export function ClasificacionDeMuro({
           </p>
         </>
       )}
-      {tipo && (
-        <>
-          <div className="opciones__titulo">Acabado</div>
-          <table className="clasificacion-muro__acabado" aria-label="Acabado del muro por capa y cara">
-            <thead>
-              <tr>
-                <th />
-                {CARAS.map(([cara, nombre]) => (
-                  <th key={cara}>{nombre}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {CAPAS.map(([capa, nombre]) => (
-                <tr key={capa}>
-                  <th scope="row">{nombre}</th>
-                  {CARAS.map(([cara, nombreCara]) => (
-                    <td key={cara}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${nombre}, ${nombreCara.toLowerCase()}`}
-                        checked={acabado[cara][capa]}
-                        disabled={ocupado}
-                        onChange={(e) => onAcabado({ ...acabado, [cara]: { ...acabado[cara], [capa]: e.target.checked } })}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-mute text-xs">El revestimiento es un concepto del catálogo con su largo y su altura, no una capa.</p>
-        </>
-      )}
     </div>
   );
 }
@@ -245,6 +192,9 @@ export function ClasificacionDelMuro({
   obraId,
   onAbrirArtefacto,
   castillos,
+  planoId,
+  onMarcarCara,
+  onElegirPartida,
 }: {
   readonly trazoId: string;
   /** La obra del muro: con ella se ofrecen su nivel y su etapa (los del árbol de la obra) en lo que coloca la plantilla. */
@@ -257,6 +207,12 @@ export function ClasificacionDelMuro({
   readonly onAbrirArtefacto?: (plantillaId: string) => void;
   /** Los castillos de la hoja de la red: el muro resume los que carga («4 castillos: 3 del artefacto, 1 cambiado»). */
   readonly castillos?: readonly CastilloParaMostrar[];
+  /** La hoja del muro: con ella se ofrece actualizar de una vez los demás muros del mismo artefacto. */
+  readonly planoId?: string;
+  /** La cara cuyas capas se están mirando, para marcarla en el plano; `null` = ninguna. */
+  readonly onMarcarCara?: (lado: LadoDeMuro | null) => void;
+  /** Abre «Sin sumar», donde se elige la partida de un acabado en duda. */
+  readonly onElegirPartida?: () => void;
 }) {
   const consulta = useVerClasificacionDeMuroApiV1TrazosTrazoIdMuroClasificacionGet(trazoId);
   const catalogo = useCatalogoDelArtefactoApiV1MuroArtefactoCatalogoGet();
@@ -271,7 +227,6 @@ export function ClasificacionDelMuro({
   const material = consulta.data?.material ?? '';
   const ubicacion = consulta.data?.ubicacion ?? '';
   const plantillaId = consulta.data?.plantilla_id ?? '';
-  const acabado = (consulta.data?.acabado as Acabado | null | undefined) ?? acabadoPorDefecto();
   const plantilla = (plantillas.data ?? []).find((p) => p.id === plantillaId || versionParaTrazar(p).id === plantillaId);
   const castillosDeEsteMuro = castillosDelMuro(castillos ?? [], trazoId);
 
@@ -282,11 +237,12 @@ export function ClasificacionDelMuro({
     void queryClient.invalidateQueries({
       queryKey: getVersionVigenteDeLaPlantillaApiV1TrazosTrazoIdMuroPlantillaVigenteGetQueryKey(trazoId),
     });
+    void queryClient.invalidateQueries({ queryKey: getCapasDelMuroApiV1TrazosTrazoIdMuroCapasGetQueryKey(trazoId) });
   }
 
   const versionNueva = vigente.data?.hay_version_nueva === true ? vigente.data : null;
 
-  async function guardar(cambios: { tipo?: TipoDeMuro | null; material?: string; ubicacion?: string; acabado?: Acabado }, aviso: string) {
+  async function guardar(cambios: { tipo?: TipoDeMuro | null; material?: string; ubicacion?: string }, aviso: string) {
     const nuevoTipo = cambios.tipo === undefined ? tipo : cambios.tipo;
     try {
       await fijar.mutateAsync({
@@ -295,7 +251,8 @@ export function ClasificacionDelMuro({
           tipo: nuevoTipo,
           material: nuevoTipo ? (cambios.material ?? material) || null : null,
           ubicacion: nuevoTipo ? (((cambios.ubicacion ?? ubicacion) || null) as ClasificacionDeMuroPeticion['ubicacion']) : null,
-          acabado: nuevoTipo ? (cambios.acabado ?? acabado) : null,
+          // El Sí/No de antes ya no se edita (el acabado va por capas); lo que el muro traía se conserva.
+          acabado: nuevoTipo ? (consulta.data?.acabado ?? null) : null,
         },
       });
       refrescar();
@@ -325,10 +282,8 @@ export function ClasificacionDelMuro({
     <>
       <ClasificacionDeMuro
         tipo={tipo}
-        acabado={acabado}
         ocupado={ocupado}
         onTipo={(t) => void guardar({ tipo: t }, t ? `Muro ${TIPOS_DE_MURO.find((x) => x.clave === t)?.nombre.toLowerCase()}.` : 'Muro sin tipo.')}
-        onAcabado={(a) => void guardar({ acabado: a }, 'Acabado del muro.')}
       />
       {consulta.data?.tipo_por_confirmar && (
         <p className="text-xs mct__aviso" role="status">
@@ -406,6 +361,9 @@ export function ClasificacionDelMuro({
               )}
             </div>
           )}
+          {plantillaId && (
+            <CapasDelMuro key={`${trazoId}:${plantillaId}`} trazoId={trazoId} onCambio={onCambio} onAbrirArtefacto={onAbrirArtefacto} onMarcar={onMarcarCara} onElegirPartida={onElegirPartida} />
+          )}
           {castillosDeEsteMuro.length > 0 && (
             <p className="text-xs" data-testid="resumen-de-castillos-del-muro">
               {resumenDeCastillos(castillosDeEsteMuro)}
@@ -423,7 +381,7 @@ export function ClasificacionDelMuro({
                 Este muro usa la versión {versionNueva.actual.version} de «{versionNueva.actual.nombre}»; la vigente es la versión{' '}
                 {versionNueva.vigente.version}. Conserva la que eligió hasta que la actualices.
               </p>
-              <div className="opciones__fila">
+              <div className="opciones__fila opciones__fila--apilada">
                 <button
                   type="button"
                   className="btn btn--sm btn--primary"
@@ -438,6 +396,18 @@ export function ClasificacionDelMuro({
                   </button>
                 )}
               </div>
+              {planoId && (
+                <ActualizarLaHoja
+                  planoId={planoId}
+                  plantillaId={plantillaId}
+                  ocupado={ocupado}
+                  onActualizada={(aviso) => {
+                    refrescar();
+                    onCambio(aviso);
+                  }}
+                  onError={onError}
+                />
+              )}
             </div>
           )}
           {haciaId && (

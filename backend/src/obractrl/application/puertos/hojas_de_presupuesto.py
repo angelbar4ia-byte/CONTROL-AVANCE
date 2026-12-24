@@ -1,4 +1,4 @@
-"""Lo que las hojas de presupuesto y las solicitudes de precio necesitan de la persistencia (0224)."""
+"""Lo que las hojas de presupuesto y las solicitudes de precio necesitan de la persistencia (0225)."""
 
 from __future__ import annotations
 

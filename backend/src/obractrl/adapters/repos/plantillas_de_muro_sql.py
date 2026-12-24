@@ -15,7 +15,7 @@ from obractrl.domain.cuantificacion.muro_plantilla import ErrorDePlantillaDeMuro
 __all__ = ["RepositorioPlantillasDeMuroSQL"]
 
 _COLUMNAS = """
-    p.id, p.raiz_id, p.version, p.vigente, p.nombre, p.tipo, p.material, p.ubicacion, p.altura_m, p.partes, p.elementos, p.acabado,
+    p.id, p.raiz_id, p.version, p.vigente, p.nombre, p.tipo, p.material, p.ubicacion, p.altura_m, p.partes, p.elementos, p.acabado, p.capas,
     p.validacion, p.propuso_id, u1.nombre as propuso_nombre, p.propuso_rol, p.validada_por, u2.nombre as validada_por_nombre,
     p.validada_en, p.created_at, p.updated_at, p.prototipo, p.planta, p.notas, p.por_confirmar, p.clave, p.clave_propuesta,
     p.unidad_id, au.clave as unidad, p.familia_id, af.nombre as familia,
@@ -80,10 +80,10 @@ class RepositorioPlantillasDeMuroSQL:
                     text(
                         """
                         insert into muro_plantilla (id, org_id, raiz_id, version, vigente, nombre, tipo, material, ubicacion, altura_m,
-                                                    partes, elementos, acabado, propuso_id, propuso_rol,
+                                                    partes, elementos, acabado, capas, propuso_id, propuso_rol,
                                                     prototipo, planta, notas, por_confirmar, clave, clave_propuesta, unidad_id, familia_id)
                         select :id, app.current_org_id(), :raiz, :v, true, :nombre, :tipo, :material, :ubicacion, :altura,
-                               cast(:partes as jsonb), cast(:elementos as jsonb), cast(:acabado as jsonb), :autor, :rol,
+                               cast(:partes as jsonb), cast(:elementos as jsonb), cast(:acabado as jsonb), cast(:capas as jsonb), :autor, :rol,
                                :prototipo, :planta, :notas, :por_confirmar, :clave, :clave_propuesta, :unidad_id, :familia_id
                         """
                     ),
@@ -104,6 +104,7 @@ class RepositorioPlantillasDeMuroSQL:
             "partes": json.dumps(datos["partes"]),
             "elementos": json.dumps(datos["elementos"]),
             "acabado": json.dumps(datos["acabado"]) if datos.get("acabado") is not None else None,
+            "capas": json.dumps(datos["capas"]) if datos.get("capas") is not None else None,
             "prototipo": datos.get("prototipo"),
             "planta": datos.get("planta"),
             "notas": datos.get("notas"),
@@ -123,7 +124,7 @@ class RepositorioPlantillasDeMuroSQL:
                         """
                         update muro_plantilla set nombre = :nombre, tipo = :tipo, material = :material, ubicacion = :ubicacion,
                                altura_m = :altura, partes = cast(:partes as jsonb), elementos = cast(:elementos as jsonb),
-                               acabado = cast(:acabado as jsonb), propuso_id = :autor, propuso_rol = :rol,
+                               acabado = cast(:acabado as jsonb), capas = cast(:capas as jsonb), propuso_id = :autor, propuso_rol = :rol,
                                prototipo = :prototipo, planta = :planta, notas = :notas, por_confirmar = :por_confirmar,
                                clave = :clave, clave_propuesta = :clave_propuesta, unidad_id = :unidad_id, familia_id = :familia_id
                          where id = :id

@@ -7,4 +7,7 @@
  */
 import type { PlantillaDeMuroAcabadoAnyOf } from "./plantillaDeMuroAcabadoAnyOf";
 
+/**
+ * @deprecated
+ */
 export type PlantillaDeMuroAcabado = PlantillaDeMuroAcabadoAnyOf | null;

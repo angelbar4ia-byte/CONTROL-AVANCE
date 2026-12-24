@@ -1,5 +1,5 @@
 /**
- * Los precios que pidieron quienes arman presupuestos (0224).
+ * Los precios que pidieron quienes arman presupuestos (0225).
  *
  * Costos abre el concepto y lo prepara; al entrar en vigor la solicitud queda atendida sola. Lo que no está en el catálogo se da de
  * alta donde siempre y aquí se dice qué concepto es.

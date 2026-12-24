@@ -1,4 +1,4 @@
-"""Armar el presupuesto para un cliente y pedir los precios que falten (0224).
+"""Armar el presupuesto para un cliente y pedir los precios que falten (0225).
 
 La hoja copia las cantidades de lo cuantificado y toma los precios del catálogo global. Nadie captura un precio aquí: si falta, se
 pide; Costos lo prepara y Control de obra lo autoriza en el catálogo.

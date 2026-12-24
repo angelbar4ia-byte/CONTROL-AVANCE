@@ -104,11 +104,9 @@ export function CambioDePlantilla({ trazoId, haciaId, onCancelar, onCambiado, on
           {a}
         </p>
       ))}
-      <p className="text-xs" data-testid="acabado-se-conserva" data-conserva={d.acabado_se_conserva ? 'si' : 'no'}>
-        La plantilla es la guía (tipo, material, ubicación y elementos): no pisa el acabado.{' '}
-        {d.acabado_se_conserva
-          ? 'El acabado ya capturado de este muro se conserva.'
-          : 'Este muro aún no tiene acabado capturado: toma el de la plantilla.'}
+      <p className="text-xs" data-testid="acabados-del-cambio">
+        La plantilla es la guía: tipo, material, ubicación y elementos. Los acabados pasan a ser los del artefacto nuevo; lo puesto a mano en cada cara se
+        conserva.
       </p>
       <p className="text-mute text-xs">Se conserva: {d.conserva.join(' ')}</p>
       {d.castillos_sembrados > 0 && (

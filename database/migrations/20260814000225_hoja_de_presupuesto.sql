@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0224 · Hoja de presupuesto y solicitud de precio
+-- ObraCtrl · 0225 · Hoja de presupuesto y solicitud de precio
 --
 -- `presupuesto` es el del prototipo y mide a las obras. La hoja es el presupuesto que se arma **para un cliente** después de
 -- cuantificar: copia las cantidades de un presupuesto (o empieza vacía), se organiza en partidas y toma los precios del catálogo
@@ -25,7 +25,7 @@ create table hoja_presupuesto (
   constraint uq_hoja_presupuesto_folio unique (org_id, folio)
 );
 select app.attach_touch('hoja_presupuesto');
-comment on table hoja_presupuesto is 'Presupuesto que se arma para un cliente después de cuantificar (0224). No es el del prototipo (`presupuesto`).';
+comment on table hoja_presupuesto is 'Presupuesto que se arma para un cliente después de cuantificar (0225). No es el del prototipo (`presupuesto`).';
 comment on column hoja_presupuesto.presupuesto_id is 'De qué presupuesto se copiaron las cantidades. Nulo: empezó vacía o es copia de otra hoja.';
 comment on column hoja_presupuesto.origen is 'De dónde salió, en palabras: sobrevive a que se borre el origen.';
 

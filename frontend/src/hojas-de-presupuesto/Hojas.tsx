@@ -1,5 +1,5 @@
 /**
- * Los presupuestos que se arman para clientes (0224): la lista y el alta.
+ * Los presupuestos que se arman para clientes (0225): la lista y el alta.
  *
  * Se puede partir de lo cuantificado, de otra hoja o de cero. Las cantidades se copian; los precios son los del catálogo global.
  */

@@ -1,4 +1,4 @@
-"""La hoja de presupuesto para un cliente (0224): partidas, conceptos, importes y lo que falta.
+"""La hoja de presupuesto para un cliente (0225): partidas, conceptos, importes y lo que falta.
 
 El precio de un renglón es el del catálogo global cuando se tomó. Si el catálogo cambia después, el renglón lo dice y alguien decide
 actualizarlo; un renglón sin precio se cuenta aparte, nunca como cero.

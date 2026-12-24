@@ -1,4 +1,4 @@
-"""Qué insumos lleva una hoja de presupuesto y cuánto suman (0225).
+"""Qué insumos lleva una hoja de presupuesto y cuánto suman (0226).
 
 Cada renglón se explota con la matriz de la versión con que se presupuestó, hasta los insumos. Lo que no se puede desglosar —un precio
 capturado, una versión que no guardó su matriz— se dice aparte con su importe; no se pierde ni se reparte.

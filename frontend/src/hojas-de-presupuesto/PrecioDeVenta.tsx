@@ -1,5 +1,5 @@
 /**
- * El sobrecosto de la hoja (0225): cómo se llega del costo directo al precio de venta.
+ * El sobrecosto de la hoja (0226): cómo se llega del costo directo al precio de venta.
  *
  * Por factor (precio = costo ÷ 0.7, que es 42.86 % sobre el costo) o por porcentajes en cascada, como Opus y Neodata. Por factor, uno
  * de los cuatro se deriva para llegar exacto. Las cuentas son del servidor.

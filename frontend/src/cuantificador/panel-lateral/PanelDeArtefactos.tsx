@@ -14,7 +14,8 @@ import {
 import type { ArtefactoDelRastro, FilaSinSumar, RastroDeArtefactosRespuesta } from '@/api/generado/modelo';
 import { fmtMXN, fmtNum } from '@/lib/formato';
 
-import { agruparPorMotivo } from './rastroDeArtefactos';
+import { ElegirPartidaDeCapa, PartidasElegidas } from './ElegirPartidaDeCapa';
+import { agruparPorMotivo, type GrupoSinSumar } from './rastroDeArtefactos';
 
 export type VistaDeArtefactos = 'catalogo' | 'obra' | 'sin_sumar';
 
@@ -83,7 +84,7 @@ export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo
       ) : estado.vista === 'obra' ? (
         <EnLaObra rastro={rastro} abierto={estado.abierto} onAbrir={(abierto) => onEstado({ ...estado, abierto })} onUbicar={onUbicar} />
       ) : (
-        <SinSumar filas={rastro.sin_sumar} onUbicar={onUbicar} />
+        <SinSumar obraId={obraId} filas={rastro.sin_sumar} onUbicar={onUbicar} />
       )}
     </div>
   );
@@ -186,6 +187,26 @@ function Artefacto({
               ))}
             </ul>
           )}
+          {(a.capas?.length ?? 0) > 0 && (
+            <>
+            {/* Los mismos m² de arriba, repartidos por capa y cara: no se suman otra vez. */}
+            <p className="text-mute text-xs">Acabados por capa</p>
+            <ul className="artefactos-renglones" aria-label={`Acabados que suma ${a.nombre}`}>
+              {a.capas!.map((c) => (
+                <li key={`${c.cara}-${c.nombre}-${c.concepto_id}-${c.partida_id ?? ''}`} data-capa={c.nombre} data-concepto={c.clave}>
+                  <span className="artefactos-renglones__titulo">
+                    <strong>
+                      {c.nombre} · {c.cara === 'fachada' ? 'Fachada' : 'Interior'}
+                    </strong>
+                    <span>{fmtNum(c.m2)} m²</span>
+                  </span>
+                  <span>{c.clave}</span>
+                  <span className="text-mute">{c.partida ?? 'Sin partida'}</span>
+                </li>
+              ))}
+            </ul>
+            </>
+          )}
           <ul className="artefactos-muros" aria-label={`Muros de ${a.nombre}`}>
             {a.muros.map((m) => (
               <li key={m.trazo_id}>
@@ -208,19 +229,41 @@ function Artefacto({
   );
 }
 
-function SinSumar({ filas, onUbicar }: { readonly filas: readonly FilaSinSumar[]; readonly onUbicar: Props['onUbicar'] }) {
-  if (filas.length === 0) return <p className="text-mute text-sm">Todo lo trazado está sumando.</p>;
+function SinSumar({ obraId, filas, onUbicar }: { readonly obraId: string; readonly filas: readonly FilaSinSumar[]; readonly onUbicar: Props['onUbicar'] }) {
+  if (filas.length === 0)
+    return (
+      <>
+        <p className="text-mute text-sm">Todo lo trazado está sumando.</p>
+        <PartidasElegidas obraId={obraId} />
+      </>
+    );
   const grupos = agruparPorMotivo(filas);
   return (
     <div className="sin-sumar">
       {grupos.map((g, i) => (
         // Con pocos renglones todo se ve de una vez; con muchos, solo el primer motivo abierto y los demás con su cuenta.
-        <details key={g.motivo} open={filas.length <= 8 || i === 0} data-motivo={g.motivo}>
+        <details key={g.motivo} open={filas.length <= 8 || i === 0 || g.motivo === 'elige_su_partida'} data-motivo={g.motivo}>
           <summary>
             <span>{g.titulo}</span>
             <span className="badge badge--warn">{g.filas.length}</span>
           </summary>
           <p className="sin-sumar__que-hacer text-xs">{g.queHacer}</p>
+          {g.motivo === 'elige_su_partida' ? (
+            <ElegirPartidaDeCapa obraId={obraId}>
+              <Filas grupo={g} onUbicar={onUbicar} />
+            </ElegirPartidaDeCapa>
+          ) : (
+            <Filas grupo={g} onUbicar={onUbicar} />
+          )}
+        </details>
+      ))}
+      <PartidasElegidas obraId={obraId} />
+    </div>
+  );
+}
+
+function Filas({ grupo: g, onUbicar }: { readonly grupo: GrupoSinSumar; readonly onUbicar: Props['onUbicar'] }) {
+  return (
           <ul className="artefactos-renglones">
             {g.filas.map((f, n) => (
               <li key={`${f.origen_id ?? f.trazo_id ?? f.nombre}-${f.parte}-${f.concepto?.clave ?? ''}-${n}`} data-testid="fila-sin-sumar">
@@ -256,8 +299,5 @@ function SinSumar({ filas, onUbicar }: { readonly filas: readonly FilaSinSumar[]
               </li>
             ))}
           </ul>
-        </details>
-      ))}
-    </div>
   );
 }

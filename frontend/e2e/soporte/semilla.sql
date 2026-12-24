@@ -224,7 +224,7 @@ select :org_id, k.id, 'insumo', i.id,
 from concepto k, insumo i
 where k.org_id = :org_id and k.clave = 'E2E-CGL' and i.org_id = :org_id and i.clave in ('CGI-BLO', 'CGI-OFI');
 
--- Presupuestos a clientes (0224): un concepto sin precio que Proyectos pide. Ningún otro spec lo toca.
+-- Presupuestos a clientes (0225): un concepto sin precio que Proyectos pide. Ningún otro spec lo toca.
 insert into concepto (org_id, tipo, clave, descripcion, unidad_id, familia_id) values
   (:org_id, 'concepto', 'E2E-HSP', 'Pérgola sin precio', :'unidad_m2', :'fam_obra');
 

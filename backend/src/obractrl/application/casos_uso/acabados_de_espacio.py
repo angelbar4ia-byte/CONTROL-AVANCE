@@ -7,6 +7,7 @@ cae. `TomasDeAcabados` las vuelve `Aporte`s: la escritura sigue siendo solo de l
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -38,7 +39,8 @@ def _con_acabados(espacio: dict[str, Any], subzonas: list[dict[str, Any]]) -> bo
 
 
 class MedidorDeAcabados:
-    def __init__(self, *, repo: RepositorioAcabadosDeEspacio, trazos: Any, parametrico: Any | None) -> None:
+    def __init__(self, *, repo: RepositorioAcabadosDeEspacio, trazos: Any, parametrico: Any | None, capas_de_muro: Any | None = None) -> None:
+        self._capas_de_muro = capas_de_muro
         self._repo = repo
         self._trazos = trazos
         self._parametrico = parametrico
@@ -46,17 +48,30 @@ class MedidorDeAcabados:
     async def _caras(self, obra_id: UUID, pedidos: dict[UUID, dict[str, Any]]) -> dict[UUID, list[CaraDeMuro]]:
         """Las caras de tramo que dan a cada espacio de `pedidos` (los que tienen concepto de muro o de azulejo), medidas a paño."""
         caras: dict[UUID, list[CaraDeMuro]] = {e: [] for e in pedidos}
-        for t in await self._repo.tramos_con_caras(obra_id):
+        tramos = await self._repo.tramos_con_caras(obra_id)
+        # Las caras que ya miden las capas de su muro (lado `a` es la izquierda del sentido del trazo).
+        con_capas: set[tuple[UUID, str]] = set()
+        if self._capas_de_muro is not None and tramos:
+            for muro in await self._capas_de_muro.muros(obra_id):
+                con_capas.update((muro.trazo_id, {"a": "izq", "b": "der"}[lado]) for lado, medido in muro.lados.items() if medido.capas)
+        for t in tramos:
             trazo_id = UUID(str(t["trazo_id"]))
             lados: dict[UUID, list[str]] = {}
             for lado, cual in (("izq", t["espacio_izq_id"]), ("der", t["espacio_der_id"])):
                 if cual is not None and UUID(str(cual)) in pedidos:
                     lados.setdefault(UUID(str(cual)), []).append(lado)
             for espacio_id, de_lados in lados.items():
-                caras[espacio_id].append(await self._cara(trazo_id, t, pedidos[espacio_id], de_lados))
+                # Un muro suelto da con sus dos caras al mismo cuarto: las que miden sus capas van aparte de las que no.
+                grupos = [[x for x in de_lados if ((trazo_id, x) in con_capas) is tiene] for tiene in (True, False)]
+                grupos = [g for g in grupos if g]
+                for grupo in grupos:
+                    cara = await self._cara(trazo_id, t, pedidos[espacio_id], grupo, solo_lado=grupo[0] if len(grupos) > 1 else None)
+                    caras[espacio_id].append(replace(cara, con_capas=(trazo_id, grupo[0]) in con_capas))
         return caras
 
-    async def _cara(self, trazo_id: UUID, t: dict[str, Any], espacio: dict[str, Any], lados: list[str]) -> CaraDeMuro:
+    async def _cara(
+        self, trazo_id: UUID, t: dict[str, Any], espacio: dict[str, Any], lados: list[str], *, solo_lado: str | None = None
+    ) -> CaraDeMuro:
         escala = t["escala"]
         if escala is None or float(escala) <= 0:
             return CaraDeMuro(trazo_id, None, None, error="el plano de uno de sus muros no tiene escala calibrada")
@@ -67,7 +82,7 @@ class MedidorDeAcabados:
         izq, der = {"izquierda": (g, 0.0), "derecha": (0.0, g)}.get(str(t["alineacion"]), (g / 2.0, g / 2.0))
         distancias = [izq if lado == "izq" else der for lado in lados]
         a, b = (float(t["ax"]), float(t["ay"])), (float(t["bx"]), float(t["by"]))
-        largo = largo_de_cara_m([espacio["pano"], *espacio["huecos_pano"]], a, b, distancias, escala_f)
+        largo = largo_de_cara_m([espacio["pano"], *espacio["huecos_pano"]], a, b, distancias, escala_f, solo_lado=solo_lado)
         if largo <= 0:
             largo_eje = Decimal(str(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5 * escala_f))
             if largo_eje < _LARGO_MINIMO_M:

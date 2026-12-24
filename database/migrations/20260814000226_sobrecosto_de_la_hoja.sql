@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0225 · Precio de venta de la hoja de presupuesto
+-- ObraCtrl · 0226 · Precio de venta de la hoja de presupuesto
 --
 -- El sobrecosto va en cascada: indirectos sobre el costo directo, financiamiento sobre lo anterior, utilidad sobre lo anterior y
 -- cargos adicionales al final. Se fija de dos maneras:

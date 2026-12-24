@@ -153,6 +153,8 @@ class TramoDeMuro:
     sugerencias: tuple[dict[str, Any], ...]
     altura_fin_m: Decimal | None = None
     """Bajo una losa inclinada (fase 1.2c): la altura al final del tramo; ``altura_m`` es la del inicio y el muro es un trapecio. ``None`` = altura pareja (un rectángulo)."""
+    base_m: Decimal | None = None
+    """La cota (piso terminado de PB = 0) desde donde se mide la altura del tramo: el piso de la losa que lo cubre; ``None`` si ninguna lo cubre."""
 
     @property
     def altura_media_m(self) -> Decimal:
@@ -474,6 +476,7 @@ def _tramo(
     partes: list[dict[str, Any]] = []
     sugerencias: list[dict[str, Any]] = []
     altura_fin: Decimal | None = None
+    base_del_tramo: Decimal | None = None
     inclinadas = [x for x in cubiertos if inclinaciones and (x.zona_id or "") in inclinaciones and p0 is not None and p1 is not None]
     if inclinadas and p0 is not None and p1 is not None and inclinaciones is not None:
         # Losa inclinada (fase 1.2c): la altura cambia a lo largo del tramo; el muro es un trapecio (de la altura al inicio a la del final). Con un trazo con su altura manda la
@@ -485,6 +488,7 @@ def _tramo(
             return x.cota_inferior_m or Decimal(0)
 
         base = min(cotas_de_piso[x.zona_id or ""] for x in cubiertos)
+        base_del_tramo = base
         al_inicio = max(cota_en(x, p0) for x in cubiertos) - base
         al_final = max(cota_en(x, p1) for x in cubiertos) - base
         altura, origen = elegir_altura(
@@ -504,6 +508,7 @@ def _tramo(
         # Un muro entre dos niveles que arrancan en losas distintas se mide desde el piso MÁS ALTO: lo de abajo ya lo midió el muro de la planta inferior, que sube hasta la losa
         # alta. Si arrancan en la misma losa, o no se sabe, la base es el piso más bajo, como siempre.
         base = max(pisos) if _arrancan_en_losas_distintas(cubiertos, arranques) else min(pisos)
+        base_del_tramo = base
         inferiores = sorted(
             x.cota_inferior_m for x in cubiertos if x.cota_inferior_m is not None
         )
@@ -570,6 +575,7 @@ def _tramo(
         partes=tuple(partes),
         sugerencias=tuple(sugerencias),
         altura_fin_m=altura_fin,
+        base_m=base_del_tramo,
     )
 
 

@@ -1,4 +1,4 @@
-"""La hoja de presupuesto y la solicitud de precio contra Postgres real (0224).
+"""La hoja de presupuesto y la solicitud de precio contra Postgres real (0225).
 
 La cadena completa: Proyectos parte de lo cuantificado → falta un precio y lo pide → Costos lo prepara y Control de obra lo autoriza en
 el catálogo → la solicitud queda atendida sola → la hoja avisa y Proyectos toma el precio.

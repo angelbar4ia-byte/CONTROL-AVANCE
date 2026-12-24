@@ -1,5 +1,5 @@
 /**
- * La hoja de presupuesto (0224): partidas y conceptos con cantidad, precio e importe.
+ * La hoja de presupuesto (0225): partidas y conceptos con cantidad, precio e importe.
  *
  * El precio es el del catálogo cuando se tomó. Si el catálogo cambia, la hoja lo avisa y se actualiza con un clic; nunca sola. Lo que
  * no tiene precio se pide a Costos desde su renglón.

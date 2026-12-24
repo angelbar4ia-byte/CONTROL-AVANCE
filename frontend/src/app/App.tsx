@@ -145,7 +145,7 @@ function Rutas() {
         {/* Cada concepto con sus versiones, su matriz y su precio (0223): Costos prepara, Control de obra
             autoriza, Super intendente y Proyectos consultan. */}
         <Route path="/catalogo-global" element={<CatalogoGlobal />} />
-        {/* El presupuesto que se arma para un cliente después de cuantificar (0224). No es el del prototipo. */}
+        {/* El presupuesto que se arma para un cliente después de cuantificar (0225). No es el del prototipo. */}
         <Route path="/hojas-de-presupuesto" element={<Hojas />} />
         <Route path="/hojas-de-presupuesto/:hojaId" element={<Hoja />} />
         {/* Las features se registran aquí conforme se implementan. */}

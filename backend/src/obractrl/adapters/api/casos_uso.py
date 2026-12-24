@@ -44,6 +44,7 @@ from obractrl.adapters.repos.arbol_sql import RepositorioArbolSQL
 from obractrl.adapters.repos.asignaciones_sql import RepositorioAsignacionesSQL
 from obractrl.adapters.repos.calendario_sql import RepositorioCalendarioSQL
 from obractrl.adapters.repos.cambio_de_unidad_sql import RepositorioCambioDeUnidadSQL
+from obractrl.adapters.repos.capas_de_muro_sql import RepositorioCapasDeMuroSQL
 from obractrl.adapters.repos.cargas_sql import RepositorioCargasSQL
 from obractrl.adapters.repos.carpinteria_sql import RepositorioCarpinteriaSQL
 from obractrl.adapters.repos.castillos_de_la_red_sql import RepositorioCastillosDeRedSQL
@@ -238,6 +239,11 @@ from obractrl.application.casos_uso.calcular_cpu import (
     PublicarVersionCPU,
 )
 from obractrl.application.casos_uso.cambio_de_unidad import CambioDeUnidad
+from obractrl.application.casos_uso.capas_de_muro import (
+    CapasDelMuro,
+    GestionarCapasDeAcabado,
+    PartidasDeCapa,
+)
 from obractrl.application.casos_uso.capturar_avance import CapturarAvance
 from obractrl.application.casos_uso.carpinteria import (
     GestionarCancelesDeBano,
@@ -492,6 +498,7 @@ from obractrl.application.casos_uso.matrices_de_concepto import (
 )
 from obractrl.application.casos_uso.matriz_de_losa import GestionarMatrizDeLosa
 from obractrl.application.casos_uso.mediciones import GestionarMediciones
+from obractrl.application.casos_uso.medir_capas import MedidorDeCapas
 from obractrl.application.casos_uso.muro_de_concreto_de_zona import (
     GestionarMurosDeConcreto,
     GestionarPropuestasDeMuroDeConcreto,
@@ -627,6 +634,7 @@ __all__ = [
     "CalibrarEscalaDePlanoDep",
     "CambiarEstadoDePartesDep",
     "CambioDeUnidadDep",
+    "CapasDelMuroDep",
     "CapturarAvanceDep",
     "CapturarCausaDeDesviacionDep",
     "CargarSemillaDeConfinadoDep",
@@ -713,6 +721,7 @@ __all__ = [
     "GestionarAcabadosDeEspacioDep",
     "GestionarAlineacionDeHojasDep",
     "GestionarCancelesDeBanoDep",
+    "GestionarCapasDeAcabadoDep",
     "GestionarCastillosDeLaRedDep",
     "GestionarCimentacionDeRedDep",
     "GestionarCimientosDep",
@@ -770,6 +779,7 @@ __all__ = [
     "ObservarReprogramacionDep",
     "ObtenerCPUDep",
     "ParticiparEnCierreDep",
+    "PartidasDeCapaDep",
     "PrecioM2DeLaObraDep",
     "PrecioM2DeLaOrganizacionDep",
     "PrepararObraNuevaDep",
@@ -1183,9 +1193,19 @@ def obtener_agregar_hueco(sesion: SesionRLS, ctx: ContextoActual) -> AgregarHuec
     )
 
 
+def _medidor_de_capas(sesion: SesionRLS) -> MedidorDeCapas:
+    return MedidorDeCapas(
+        repo=RepositorioCapasDeMuroSQL(sesion), zonas=RepositorioZonasDeLosaSQL(sesion), trazos=RepositorioTrazosSQL(sesion),
+        parametrico=RepositorioParametricoSQL(sesion), niveles=RepositorioNivelesDePisoATechoSQL(sesion), espacios=RepositorioAcabadosDeEspacioSQL(sesion),
+    )
+
+
 def _medidor_de_acabados(sesion: SesionRLS) -> MedidorDeAcabados:
     """Mide los acabados de los espacios (0188): lo que el dominio pide de las caras de muro, el área y las subzonas."""
-    return MedidorDeAcabados(repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion))
+    return MedidorDeAcabados(
+        repo=RepositorioAcabadosDeEspacioSQL(sesion), trazos=RepositorioTrazosSQL(sesion), parametrico=RepositorioParametricoSQL(sesion),
+        capas_de_muro=_medidor_de_capas(sesion),
+    )
 
 
 def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosParametricosSQL | None = None) -> SincronizarTomas:
@@ -1213,6 +1233,7 @@ def _sincronizador_de_tomas(sesion: SesionRLS, elementos: RepositorioElementosPa
         cadenas_de_desplante=TomasDeCadenasDeDesplante(cimentacion=RepositorioCimentacionDeRedSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         carpinteria=TomasDeCarpinteria(carpinteria=RepositorioCarpinteriaSQL(sesion), parametrico=RepositorioParametricoSQL(sesion)),
         acabados=TomasDeAcabados(medidor=_medidor_de_acabados(sesion)),
+        capas_de_muro=_medidor_de_capas(sesion),
     )
 
 
@@ -1265,6 +1286,7 @@ def obtener_colocar_elementos_de_muro(sesion: SesionRLS, ctx: ContextoActual) ->
         plantillas=RepositorioPlantillasDeMuroSQL(sesion),
         red=_red_de_muros(sesion, ctx),
         aplicar=obtener_aplicar_zona_al_muro(sesion, ctx),
+        capas=RepositorioCapasDeMuroSQL(sesion),
     )
 
 
@@ -1367,6 +1389,32 @@ def obtener_gestionar_plantillas_de_muro(sesion: SesionRLS) -> GestionarPlantill
         mamposteria=_mamposteria_del_muro(sesion),
         catalogos=obtener_catalogos_de_artefacto(sesion),
         red=_red_de_muros(sesion, None),
+        capas=RepositorioCapasDeMuroSQL(sesion),
+    )
+
+
+def obtener_gestionar_capas_de_acabado(sesion: SesionRLS) -> GestionarCapasDeAcabado:
+    return GestionarCapasDeAcabado(repo=RepositorioCapasDeMuroSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def obtener_capas_del_muro(sesion: SesionRLS) -> CapasDelMuro:
+    return CapasDelMuro(
+        repo=RepositorioCapasDeMuroSQL(sesion),
+        medidor=_medidor_de_capas(sesion),
+        plantillas=RepositorioPlantillasDeMuroSQL(sesion),
+        enlaces=RepositorioEnlacesCuantificacionSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_partidas_de_capa(sesion: SesionRLS) -> PartidasDeCapa:
+    return PartidasDeCapa(
+        repo=RepositorioCapasDeMuroSQL(sesion),
+        medidor=_medidor_de_capas(sesion),
+        parametrico=RepositorioParametricoSQL(sesion),
+        tomas=_sincronizador_de_tomas(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
@@ -2220,6 +2268,9 @@ RastroDeArtefactosDep = Annotated[RastroDeArtefactos, Depends(obtener_rastro_de_
 GestionarVanosDep = Annotated[GestionarVanos, Depends(obtener_gestionar_vanos)]
 ColocarElementosDeMuroDep = Annotated[ColocarElementosDeMuro, Depends(obtener_colocar_elementos_de_muro)]
 GestionarPlantillasDeMuroDep = Annotated[GestionarPlantillasDeMuro, Depends(obtener_gestionar_plantillas_de_muro)]
+GestionarCapasDeAcabadoDep = Annotated[GestionarCapasDeAcabado, Depends(obtener_gestionar_capas_de_acabado)]
+CapasDelMuroDep = Annotated[CapasDelMuro, Depends(obtener_capas_del_muro)]
+PartidasDeCapaDep = Annotated[PartidasDeCapa, Depends(obtener_partidas_de_capa)]
 GestionarZonasDeLosaDep = Annotated[GestionarZonasDeLosa, Depends(obtener_gestionar_zonas_de_losa)]
 GestionarPropuestasDeLosaDep = Annotated[GestionarPropuestasDeLosa, Depends(obtener_gestionar_propuestas_de_losa)]
 GestionarMatrizDeLosaDep = Annotated[GestionarMatrizDeLosa, Depends(obtener_gestionar_matriz_de_losa)]

@@ -28,6 +28,8 @@ vi.mock('@/api/generado/cuantificacion/cuantificacion', () => ({
 vi.mock('@/cuantificador/CambioDePlantilla', () => ({
   CambioDePlantilla: ({ haciaId }: { haciaId: string }) => <div data-testid="cambio" data-hacia={haciaId} />,
 }));
+// Los acabados del muro tienen su prueba propia (acabados-por-capas.test.tsx).
+vi.mock('@/cuantificador/CapasDelMuro', () => ({ CapasDelMuro: () => null }));
 vi.mock('@/cuantificador/ColocacionDeLaPlantilla', () => ({ ColocacionDeLaPlantilla: () => null }));
 vi.mock('@/app/queryClient', () => ({ queryClient: { invalidateQueries: vi.fn() } }));
 

@@ -1,4 +1,4 @@
-/** Los insumos que lleva la hoja (0225), a costo directo y con la matriz de la versión con que se presupuestó cada renglón. */
+/** Los insumos que lleva la hoja (0226), a costo directo y con la matriz de la versión con que se presupuestó cada renglón. */
 
 import { Download } from 'lucide-react';
 import { useState } from 'react';

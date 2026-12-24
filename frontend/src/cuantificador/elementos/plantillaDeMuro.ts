@@ -7,6 +7,7 @@
 import type { PlantillaDeMuro, PlantillaDeMuroPeticion } from '@/api/generado/modelo';
 
 import { numeroTecleado } from '../volumen';
+import { capasDe, type CapasPorCara, peticionDeCapas, SIN_CAPAS } from './capas';
 
 export type TipoDeMuro = 'confinado' | 'con_cadena' | 'tabique';
 export type Cara = 'exterior' | 'interior';
@@ -69,6 +70,8 @@ export interface Borrador {
   readonly planta: Planta | '';
   readonly notas: string;
   readonly porConfirmar: boolean;
+  /** Las capas de acabado de cada cara (A1e). */
+  readonly capas: CapasPorCara;
 }
 
 /** La altura con que se dibuja la vista previa de una plantilla sin altura propia: la de la herramienta de trazo (3.00 m), no un driver. */
@@ -104,7 +107,7 @@ export function driversDeVistaDe(drivers: readonly DriverVigente[] | null | unde
 export function borradorVacio(): Borrador {
   return {
     nombre: '', clave: '', clavePropuesta: '', unidad: 'm²', familia: 'Muros', tipo: 'con_cadena', material: 'tabique_rojo', ubicacion: 'fachada_a', altura: '', partes: [], elementos: [],
-    prototipo: '', planta: '', notas: '', porConfirmar: false,
+    prototipo: '', planta: '', notas: '', porConfirmar: false, capas: SIN_CAPAS,
   };
 }
 
@@ -164,6 +167,7 @@ export function borradorDe(p: PlantillaDeMuro): Borrador {
     planta: (p.planta ?? '') as Planta | '',
     notas: p.notas ?? '',
     porConfirmar: p.por_confirmar === true,
+    capas: capasDe(p.capas),
   };
 }
 
@@ -223,6 +227,7 @@ export function peticionDe(b: Borrador): { peticion: PlantillaDeMuroPeticion } |
       planta: b.prototipo && !b.prototipo.startsWith('global_') && b.planta ? b.planta : null,
       notas: b.notas.trim() ? b.notas.trim() : null,
       por_confirmar: b.porConfirmar,
+      capas: peticionDeCapas(b.capas),
     },
   };
 }

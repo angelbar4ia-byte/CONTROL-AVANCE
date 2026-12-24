@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · Hoja de presupuesto y solicitud de precio (migración 0224)
+-- ObraCtrl · Hoja de presupuesto y solicitud de precio (migración 0225)
 --
 --   1. Proyectos arma hojas; el residente no las ve y el super intendente solo las lee.
 --   2. Proyectos pide un precio a su nombre, pero no lo resuelve.

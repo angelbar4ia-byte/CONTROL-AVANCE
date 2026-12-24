@@ -25,7 +25,7 @@ import { numeroTecleado } from './volumen';
 import { useListarPlantillasApiV1MuroPlantillasGet } from '@/api/generado/artefacto-de-muros/artefacto-de-muros';
 import { useCapasDelArbolApiV1ObrasObraIdCapasDelArbolGet } from '@/api/generado/parametrico/parametrico';
 
-import { ClasificacionDeMuro, type Acabado, type TipoDeMuro } from './ClasificacionDeMuro';
+import { ClasificacionDeMuro, type TipoDeMuro } from './ClasificacionDeMuro';
 import { AlturaPorPartes } from './AlturaPorPartes';
 import type { OpcionesDeMuro } from './trazoPeticion';
 
@@ -103,10 +103,9 @@ interface Props {
   readonly contornoElegido: readonly Punto[] | null;
   /** Con un concepto en m² la línea cuenta por caras × altura: se elige antes de trazar (D-638). Sin él, no se ofrece. */
   readonly muro?: OpcionesDeMuro | null;
-  /** El tipo de muro y el acabado con que nace el siguiente muro (F-22). */
+  /** El tipo de muro con que nace el siguiente muro (F-22). */
   readonly clasificacion?: {
     readonly tipo: TipoDeMuro | null;
-    readonly acabado: Acabado;
     readonly plantillaId?: string | null;
     readonly nivelId?: string | null;
     readonly etapaId?: string | null;
@@ -115,7 +114,6 @@ interface Props {
   readonly onAbrirArtefacto?: (plantillaId: string) => void;
   readonly onClasificacion?: (c: {
     tipo: TipoDeMuro | null;
-    acabado: Acabado;
     plantillaId?: string | null;
     nivelId?: string | null;
     etapaId?: string | null;
@@ -268,9 +266,7 @@ export function OpcionesDeHerramienta({
         {grosorM !== null && clasificacion && onClasificacion && (
           <ClasificacionDeMuro
             tipo={clasificacion.tipo}
-            acabado={clasificacion.acabado}
             onTipo={(tipo) => onClasificacion({ ...clasificacion, tipo })}
-            onAcabado={(acabado) => onClasificacion({ ...clasificacion, acabado })}
             plantillas={plantillas.data ?? []}
             plantillaId={clasificacion.plantillaId ?? null}
             onAbrirArtefacto={onAbrirArtefacto}

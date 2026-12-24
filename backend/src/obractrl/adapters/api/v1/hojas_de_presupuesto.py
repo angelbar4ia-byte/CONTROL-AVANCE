@@ -1,4 +1,4 @@
-"""Hojas de presupuesto para clientes y solicitudes de precio (0224).
+"""Hojas de presupuesto para clientes y solicitudes de precio (0225).
 
 Las arman Proyectos, Costos y Control de obra; Super intendente las consulta. Los precios salen del catálogo global: aquí no se
 capturan. Lo que falta se pide y lo resuelven Costos y Control de obra.

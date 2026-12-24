@@ -1,4 +1,4 @@
--- Baja de 0225: las hojas vuelven a costo directo.
+-- Baja de 0226: las hojas vuelven a costo directo.
 alter table hoja_presupuesto
   drop column if exists sobrecosto_modo,
   drop column if exists factor,
