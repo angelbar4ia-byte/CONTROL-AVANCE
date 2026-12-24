@@ -16,6 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from obractrl.adapters.repos.conceptos_sql import MATRIZ_EN_JSON, RepositorioConceptosSQL
 
+_MATRIZ_DE_LA_VERSION = f"""
+    case when k.vigente then coalesce({MATRIZ_EN_JSON}, '[]'::jsonb)
+         else coalesce(v.matriz, (select jsonb_agg(x) from jsonb_array_elements({MATRIZ_EN_JSON}) x where not (x->>'viva')::boolean))
+    end"""
+
 
 class RepositorioVersionesConceptoSQL:
     def __init__(self, sesion: AsyncSession) -> None:
@@ -159,10 +164,7 @@ class RepositorioVersionesConceptoSQL:
                            v.elemento_id, e.clave as elemento_clave, v.parametros::text as parametros, v.motivo, v.motivo_precio, v.nota, v.matriz_base,
                            v.propuesta_en, pp.nombre as propuesta_por, v.autorizada_en, pa.nombre as autorizada_por,
                            coalesce(k.vigente, false) as es_principal,
-                           case when k.vigente then coalesce({MATRIZ_EN_JSON}, '[]'::jsonb)
-                                else coalesce(v.matriz, (select jsonb_agg(x) from jsonb_array_elements({MATRIZ_EN_JSON}) x
-                                                          where not (x->>'viva')::boolean))
-                           end::text as matriz
+                           {_MATRIZ_DE_LA_VERSION}::text as matriz
                       from version_concepto v
                       left join cpu k on k.id = v.cpu_id
                       left join elemento_parametrico e on e.id = v.elemento_id
@@ -183,6 +185,18 @@ class RepositorioVersionesConceptoSQL:
             }
             for f in filas
         ]
+
+    async def matrices_de(self, versiones: list[UUID]) -> dict[UUID, list[dict[str, Any]] | None]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    f"select v.id, {_MATRIZ_DE_LA_VERSION}::text as matriz from version_concepto v left join cpu k on k.id = v.cpu_id "
+                    "where v.id = any(cast(:ids as uuid[]))"
+                ),
+                {"ids": [str(x) for x in versiones]},
+            )
+        ).all()
+        return {f.id: json.loads(f.matriz, parse_float=Decimal) if f.matriz is not None else None for f in filas}
 
     async def composicion_sin_precio(self, concepto_id: UUID) -> list[dict[str, Any]]:
         matriz = (

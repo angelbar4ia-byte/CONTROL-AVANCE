@@ -13,11 +13,19 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
+from obractrl.application.casos_uso.calcular_cpu import componentes_por_clave
+from obractrl.application.casos_uso.cotizacion_al_cliente import CLAVE_FACTOR
 from obractrl.application.puertos.hojas_de_presupuesto import RepositorioHojas
 from obractrl.application.puertos.repositorios import (
+    RepositorioConceptos,
+    RepositorioConfiguracion,
     RepositorioPresupuestos,
     UnidadDeTrabajo,
 )
+from obractrl.application.puertos.versiones_de_concepto import RepositorioCatalogoGlobal
+from obractrl.domain.catalogos.apu import Componente
+from obractrl.domain.partes.cotizacion import FACTOR_POR_DEFECTO
+from obractrl.domain.presupuesto.explosion import RenglonAExplotar, explotar_hoja
 from obractrl.domain.presupuesto.hoja import (
     ErrorDeHoja,
     PartidaCuantificada,
@@ -28,8 +36,16 @@ from obractrl.domain.presupuesto.hoja import (
     validar_destino,
     validar_unidad,
 )
+from obractrl.domain.presupuesto.sobrecosto import (
+    CONCEPTOS,
+    ConceptoDeSobrecosto,
+    ModoDeSobrecosto,
+    Sobrecosto,
+    desglosar,
+)
+from obractrl.domain.shared.diccionario import CategoriaExplosion, TipoHijoExplosion
 
-__all__ = ["ConsultarHojas", "EditarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SolicitarPrecio"]
+__all__ = ["ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SolicitarPrecio"]
 
 
 class HojaNoEncontrada(LookupError):
@@ -47,6 +63,17 @@ def _renglon(f: dict[str, Any]) -> Renglon:
     )
 
 
+def _sobrecosto(h: dict[str, Any]) -> Sobrecosto:
+    return Sobrecosto(
+        modo=ModoDeSobrecosto(h["sobrecosto_modo"]), factor=h["factor"], ajusta=ConceptoDeSobrecosto(h["ajusta"]),
+        capturados={c: h[f"pct_{c}"] for c in CONCEPTOS if h[f"pct_{c}"] is not None},
+    )
+
+
+def _columnas(s: Sobrecosto) -> dict[str, Any]:
+    return {"sobrecosto_modo": str(s.modo), "factor": s.factor, "ajusta": str(s.ajusta), **{f"pct_{c}": s.capturados.get(c) for c in CONCEPTOS}}
+
+
 class ConsultarHojas:
     def __init__(self, *, hojas: RepositorioHojas) -> None:
         self._hojas = hojas
@@ -58,15 +85,70 @@ class ConsultarHojas:
         por_hoja: dict[UUID, list[Renglon]] = defaultdict(list)
         for f in await self._hojas.renglones(None):
             por_hoja[f["hoja_id"]].append(_renglon(f))
-        return [{**h, **asdict(calcular_hoja(por_hoja[h["id"]])[1])} for h in await self._hojas.listar()]
+        return [{**h, **asdict(calcular_hoja(por_hoja[h["id"]], _sobrecosto(h).precio)[1])} for h in await self._hojas.listar()]
 
     async def detalle(self, hoja_id: UUID) -> dict[str, Any]:
         hoja = await self._hojas.obtener(hoja_id)
         if hoja is None:
             raise HojaNoEncontrada(f"No existe la hoja {hoja_id} o está fuera de tu alcance.")
         filas = {f["id"]: f for f in await self._hojas.renglones(hoja_id)}
-        calculados, resumen = calcular_hoja([_renglon(f) for f in filas.values()])
-        return {**hoja, **asdict(resumen), "renglones": [{**filas[c.id], **asdict(c)} for c in calculados]}
+        sobrecosto = _sobrecosto(hoja)
+        calculados, resumen = calcular_hoja([_renglon(f) for f in filas.values()], sobrecosto.precio)
+        venta = {
+            "modo": sobrecosto.modo, "factor": hoja["factor"], "ajusta": sobrecosto.ajusta,
+            **asdict(desglosar(sobrecosto, costo=resumen.total, venta=resumen.total_venta)),
+        }
+        return {**hoja, **asdict(resumen), "venta": venta, "renglones": [{**filas[c.id], **asdict(c)} for c in calculados]}
+
+
+class ExplotarHoja:
+    """Los insumos que lleva la hoja, con la matriz de la versión con que se presupuestó cada renglón."""
+
+    def __init__(self, *, hojas: RepositorioHojas, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos) -> None:
+        self._hojas = hojas
+        self._versiones = versiones
+        self._conceptos = conceptos
+
+    async def ejecutar(self, hoja_id: UUID) -> dict[str, Any]:
+        if await self._hojas.obtener(hoja_id) is None:
+            raise HojaNoEncontrada(f"No existe la hoja {hoja_id} o está fuera de tu alcance.")
+        filas = [f for f in await self._hojas.renglones(hoja_id) if f["tipo"] == TipoRenglon.CONCEPTO]
+        guardadas = await self._versiones.matrices_de(sorted({f["version_id"] for f in filas if f["version_id"] is not None}))
+        directos = [r for m in guardadas.values() for r in m or []]
+        hijos = sorted({str(r["concepto_hijo_id"]) for r in directos if r["concepto_hijo_id"]})
+        claves = await self._versiones.claves_de(sorted({str(r["insumo_id"]) for r in directos if r["insumo_id"]}), hijos)
+        composiciones, costos = componentes_por_clave(
+            await self._conceptos.composicion_recursiva_de([UUID(x) for x in hijos]) if hijos else []
+        )
+        matrices = {v: tuple(self._componente(r, claves) for r in m or []) for v, m in guardadas.items()}
+        explosion = explotar_hoja(
+            [
+                RenglonAExplotar(
+                    clave=f["clave"] or "", descripcion=f["descripcion"], cantidad=f["cantidad"] or Decimal(0), precio=f["precio_unitario"],
+                    matriz=matrices.get(f["version_id"]),
+                )
+                for f in filas
+            ],
+            composiciones, costos,
+        )
+        catalogo = await self._versiones.hijos([i.clave for i in explosion.insumos], [])
+        return {
+            **asdict(explosion),
+            "insumos": [
+                {**asdict(i), **{k: catalogo.get(("insumo", i.clave), {}).get(k) for k in ("descripcion", "unidad")}} for i in explosion.insumos
+            ],
+        }
+
+    @staticmethod
+    def _componente(r: dict[str, Any], claves: dict[str, str]) -> Componente:
+        es_insumo = r["tipo_hijo"] == TipoHijoExplosion.INSUMO
+        clave = claves.get(str(r["insumo_id"] or r["concepto_hijo_id"]), "(ya no está en el catálogo)")
+        costo = Decimal(str(r.get("costo") or 0))
+        return Componente(
+            categoria=CategoriaExplosion(r["categoria"]), cantidad=Decimal(str(r["cantidad"] or 0)) or Decimal(str(r["rendimiento"] or 0)),
+            clave_insumo=clave if es_insumo else None, clave_concepto=None if es_insumo else clave,
+            costo_unitario=costo if es_insumo and costo else None, orden=int(r.get("orden") or 0),
+        )
 
 
 class _SobreUnaHoja:
@@ -97,9 +179,10 @@ class _SobreUnaHoja:
 
 
 class EditarHoja(_SobreUnaHoja):
-    def __init__(self, *, hojas: RepositorioHojas, presupuestos: RepositorioPresupuestos, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, hojas: RepositorioHojas, presupuestos: RepositorioPresupuestos, config: RepositorioConfiguracion, uow: UnidadDeTrabajo) -> None:
         super().__init__(hojas=hojas, uow=uow)
         self._presupuestos = presupuestos
+        self._config = config
 
     async def crear(
         self, *, nombre: str, cliente: str | None, usuario_id: UUID, presupuesto_id: UUID | None = None, copiar_de: UUID | None = None
@@ -109,14 +192,17 @@ class EditarHoja(_SobreUnaHoja):
             raise ErrorDeHoja("Elige una sola cosa: las cantidades de un presupuesto o la copia de otra hoja.")
         origen: str | None = None
         filas: list[dict[str, Any]] = []
+        # Empieza con el factor con que la organización cotiza; una copia conserva el suyo.
+        sobrecosto: dict[str, Any] = {"factor": await self._config.decimal(CLAVE_FACTOR, FACTOR_POR_DEFECTO)}
         if presupuesto_id is not None:
             origen, filas = await self._de_lo_cuantificado(presupuesto_id)
         elif copiar_de is not None:
-            origen, filas = await self._de_otra_hoja(copiar_de)
+            origen, filas, sobrecosto = await self._de_otra_hoja(copiar_de)
         async with self._uow:
             hoja_id = await self._hojas.crear(
                 {"nombre": nombre, "cliente": cliente, "presupuesto_id": presupuesto_id, "origen": origen, "usuario_id": usuario_id}
             )
+            await self._hojas.cambiar(hoja_id, sobrecosto)
             await self._hojas.agregar_renglones(hoja_id, filas)
             if presupuesto_id is not None:
                 await self._hojas.tomar_precios(hoja_id, None)
@@ -142,7 +228,7 @@ class EditarHoja(_SobreUnaHoja):
         ]
         return f"{cabecera['clave']} · versión {cabecera['version']}", filas
 
-    async def _de_otra_hoja(self, hoja_id: UUID) -> tuple[str, list[dict[str, Any]]]:
+    async def _de_otra_hoja(self, hoja_id: UUID) -> tuple[str, list[dict[str, Any]], dict[str, Any]]:
         hoja = await self._hojas.obtener(hoja_id)
         if hoja is None:
             raise HojaNoEncontrada(f"No existe la hoja {hoja_id} o está fuera de tu alcance.")
@@ -150,7 +236,15 @@ class EditarHoja(_SobreUnaHoja):
         nuevos = {viejo: uuid4() for viejo in filas}
         # En el orden en que se leen: cada partida entra antes que lo que lleva dentro.
         en_orden = [filas[c.id] for c in calcular_hoja([_renglon(f) for f in filas.values()])[0]]
-        return f"Copia de {hoja['folio']}", [{**f, "id": nuevos[f["id"]], "parent_id": nuevos.get(f["parent_id"])} for f in en_orden]
+        copias = [{**f, "id": nuevos[f["id"]], "parent_id": nuevos.get(f["parent_id"])} for f in en_orden]
+        return f"Copia de {hoja['folio']}", copias, _columnas(_sobrecosto(hoja))
+
+    async def fijar_sobrecosto(self, hoja_id: UUID, sobrecosto: Sobrecosto) -> None:
+        async with self._uow:
+            await self._abierta(hoja_id)
+            await self._hojas.cambiar(hoja_id, _columnas(sobrecosto))
+            await self._hojas.tocar(hoja_id)
+            await self._uow.commit()
 
     async def cambiar(self, hoja_id: UUID, cambios: dict[str, Any], *, archivar: bool | None = None) -> None:
         async with self._uow:

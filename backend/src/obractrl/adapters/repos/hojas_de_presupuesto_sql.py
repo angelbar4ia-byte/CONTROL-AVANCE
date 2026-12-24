@@ -22,7 +22,8 @@ _DEL_CATALOGO = """
          limit 1) hoy on true
 """
 
-_COLUMNAS_HOJA = {"nombre", "cliente", "notas", "archivada_en"}
+_SOBRECOSTO = ("sobrecosto_modo", "factor", "ajusta", "pct_indirectos", "pct_financiamiento", "pct_utilidad", "pct_cargos")
+_COLUMNAS_HOJA = {"nombre", "cliente", "notas", "archivada_en", *_SOBRECOSTO}
 _COLUMNAS_RENGLON = {
     "parent_id", "orden", "concepto_id", "clave", "descripcion", "unidad", "cantidad",
     "version_id", "version_fija", "precio_unitario", "precio_destajo",
@@ -77,8 +78,9 @@ class RepositorioHojasSQL:
             id=presupuesto_id,
         )
 
-    _HOJA = """
-        select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivada_en, h.updated_at, h.created_at, u.nombre as creada_por
+    _HOJA = f"""
+        select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivada_en, h.updated_at, h.created_at, u.nombre as creada_por,
+               {", ".join(f"h.{c}" for c in _SOBRECOSTO)}
           from hoja_presupuesto h left join usuario u on u.id = h.creada_por
     """
 

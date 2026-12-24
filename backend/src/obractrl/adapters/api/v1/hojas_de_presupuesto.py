@@ -17,18 +17,28 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, StringConstraints
 
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
+from obractrl.adapters.repos.conceptos_sql import RepositorioConceptosSQL
+from obractrl.adapters.repos.configuracion_sql import RepositorioConfiguracionSQL
 from obractrl.adapters.repos.hojas_de_presupuesto_sql import RepositorioHojasSQL
 from obractrl.adapters.repos.presupuestos_sql import RepositorioPresupuestosSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
+from obractrl.adapters.repos.version_concepto_sql import RepositorioVersionesConceptoSQL
 from obractrl.application.casos_uso.hojas_de_presupuesto import (
     ConsultarHojas,
     EditarHoja,
+    ExplotarHoja,
     HojaNoEncontrada,
     PrecioYaDisponible,
     SolicitarPrecio,
 )
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja, TipoRenglon
-from obractrl.domain.shared.diccionario import Rol
+from obractrl.domain.presupuesto.sobrecosto import (
+    CONCEPTOS,
+    ConceptoDeSobrecosto,
+    ModoDeSobrecosto,
+    Sobrecosto,
+)
+from obractrl.domain.shared.diccionario import CategoriaExplosion, Rol
 
 router = APIRouter(tags=["hojas-de-presupuesto"])
 
@@ -82,6 +92,7 @@ class ResumenDeHojaRespuesta(BaseModel):
     sin_precio: int
     por_actualizar: int = Field(description="Renglones cuyo precio ya es otro en el catálogo.")
     al_actualizar: Decimal = Field(description="El total con los precios de hoy del catálogo.")
+    total_venta: Decimal = Field(description="A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio.")
 
 
 class RenglonDeHojaRespuesta(BaseModel):
@@ -101,6 +112,8 @@ class RenglonDeHojaRespuesta(BaseModel):
     precio_unitario: Decimal | None = Field(default=None, description="Nulo: sin precio.")
     precio_destajo: Decimal | None = None
     importe: Decimal | None = None
+    precio_venta: Decimal | None = None
+    importe_venta: Decimal | None = None
     sin_precio: int
     cambio_de_precio: bool
     catalogo_precio: Decimal | None = Field(default=None, description="El que tiene hoy el catálogo.")
@@ -108,8 +121,66 @@ class RenglonDeHojaRespuesta(BaseModel):
     solicitud_id: UUID | None = Field(default=None, description="Su precio ya está pedido.")
 
 
+class CargoRespuesta(BaseModel):
+    concepto: ConceptoDeSobrecosto
+    pct: Decimal | None = Field(default=None, description="Sobre lo acumulado hasta el anterior. Nulo: nadie lo ha capturado.")
+    importe: Decimal
+    derivado: bool = Field(description="Se calcula para llegar al factor.")
+
+
+class VentaRespuesta(BaseModel):
+    modo: ModoDeSobrecosto
+    factor: Decimal
+    ajusta: ConceptoDeSobrecosto
+    sobrecosto_pct: Decimal = Field(description="Sobre el costo directo: 42.8571 con factor 0.7.")
+    cargos: list[CargoRespuesta] = Field(description="En el orden de la cascada. Vacío: el sobrecosto no se ha desglosado.")
+    redondeo: Decimal
+
+
 class HojaRespuesta(ResumenDeHojaRespuesta):
+    venta: VentaRespuesta
     renglones: list[RenglonDeHojaRespuesta]
+
+
+class InsumoDeHojaRespuesta(BaseModel):
+    clave: str
+    descripcion: str | None = None
+    unidad: str | None = None
+    categoria: CategoriaExplosion
+    cantidad: Decimal
+    costo: Decimal | None = Field(default=None, description="El promedio, si entra con varios. Nulo: sin costo.")
+    varios_costos: bool
+    importe: Decimal
+    conceptos: int
+
+
+class SinDesgloseRespuesta(BaseModel):
+    clave: str
+    descripcion: str
+    cantidad: Decimal
+    importe: Decimal | None = None
+    motivo: str
+
+
+class ExplosionDeHojaRespuesta(BaseModel):
+    insumos: list[InsumoDeHojaRespuesta]
+    sin_desglose: list[SinDesgloseRespuesta]
+    total: Decimal = Field(description="Insumos más lo que no se desglosó.")
+    costo_directo: Decimal
+    diferencia: Decimal = Field(description="Costo directo menos explosión: precios capturados, matrices internas que cambiaron y redondeo.")
+
+
+Porcentaje = Annotated[Decimal, Field(ge=0, le=1000, max_digits=8, decimal_places=4)]
+
+
+class SobrecostoPeticion(BaseModel):
+    modo: ModoDeSobrecosto
+    factor: Annotated[Decimal, Field(gt=0, le=1, max_digits=8, decimal_places=6)] = Decimal("0.7")
+    ajusta: ConceptoDeSobrecosto = Field(default=ConceptoDeSobrecosto.UTILIDAD, description="En modo factor, el que se deriva de los otros.")
+    indirectos: Porcentaje | None = None
+    financiamiento: Porcentaje | None = None
+    utilidad: Porcentaje | None = None
+    cargos: Porcentaje | None = None
 
 
 class CreadoRespuesta(BaseModel):
@@ -198,11 +269,20 @@ def _consultar(sesion: SesionRLS) -> ConsultarHojas:
 
 
 def _editar(sesion: SesionRLS) -> EditarHoja:
-    return EditarHoja(hojas=RepositorioHojasSQL(sesion), presupuestos=RepositorioPresupuestosSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+    return EditarHoja(
+        hojas=RepositorioHojasSQL(sesion), presupuestos=RepositorioPresupuestosSQL(sesion), config=RepositorioConfiguracionSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
 
 
 def _solicitar(sesion: SesionRLS) -> SolicitarPrecio:
     return SolicitarPrecio(hojas=RepositorioHojasSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
+
+
+def _explotar(sesion: SesionRLS) -> ExplotarHoja:
+    return ExplotarHoja(
+        hojas=RepositorioHojasSQL(sesion), versiones=RepositorioVersionesConceptoSQL(sesion), conceptos=RepositorioConceptosSQL(sesion)
+    )
 
 
 ConsultarDep = Annotated[ConsultarHojas, Depends(_consultar)]
@@ -253,6 +333,26 @@ async def cambiar_hoja(hoja_id: UUID, peticion: CambiarHojaPeticion, caso_uso: E
         del cambios["nombre"]
     with _errores():
         await caso_uso.cambiar(hoja_id, {k: v or None for k, v in cambios.items()}, archivar=peticion.archivada)
+
+
+@router.put(
+    "/hojas-de-presupuesto/{hoja_id}/sobrecosto", status_code=status.HTTP_204_NO_CONTENT, summary="Fijar el sobrecosto de la hoja",
+    dependencies=[ARMA], responses=_RESPUESTAS,
+)
+async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, caso_uso: EditarDep) -> None:
+    """Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había."""
+    capturados = {c: v for c in CONCEPTOS if (v := getattr(peticion, c)) is not None}
+    with _errores():
+        await caso_uso.fijar_sobrecosto(hoja_id, Sobrecosto(peticion.modo, peticion.factor, peticion.ajusta, capturados))
+
+
+@router.get(
+    "/hojas-de-presupuesto/{hoja_id}/explosion", response_model=ExplosionDeHojaRespuesta, summary="Los insumos que lleva la hoja",
+    dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+)
+async def explosion_de_hoja(hoja_id: UUID, caso_uso: Annotated[ExplotarHoja, Depends(_explotar)]) -> dict[str, Any]:
+    with _errores():
+        return await caso_uso.ejecutar(hoja_id)
 
 
 @router.post(

@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import type { HojaRespuesta, RenglonDeHojaRespuesta } from '@/api/generado/modelo';
-import { destinosDe, fmtCantidad, hojaACsv, leerCantidad, puedeArmar } from '@/hojas-de-presupuesto/reglas';
+import type { ExplosionDeHojaRespuesta, HojaRespuesta, RenglonDeHojaRespuesta } from '@/api/generado/modelo';
+import {
+  destinosDe,
+  explosionACsv,
+  fmtCantidad,
+  fmtPct,
+  hojaACsv,
+  leerCantidad,
+  leerSobrecosto,
+  porCategoria,
+  puedeArmar,
+  sobreElCosto,
+  type FormaDeSobrecosto,
+} from '@/hojas-de-presupuesto/reglas';
 
 const renglon = (id: string, extra: Partial<RenglonDeHojaRespuesta> = {}): RenglonDeHojaRespuesta =>
   ({ id, parent_id: null, tipo: 'partida', numero: id, nivel: 0, descripcion: id, importe: null, sin_precio: 0, ...extra }) as RenglonDeHojaRespuesta;
@@ -30,6 +42,40 @@ describe('la hoja de presupuesto', () => {
     const csv = hojaACsv({ renglones: [A, C, D], sin_precio: 1, total: '50.00' } as unknown as HojaRespuesta);
     expect(csv).toContain('C,C-1,C,m2,2.5,Sin precio,');
     expect(csv).toContain('faltan 1 sin precio');
+  });
+
+  it('el CSV a precio de venta lleva los precios de venta', () => {
+    const c = renglon('C', { tipo: 'concepto', cantidad: '1', precio_unitario: '70', importe: '70', precio_venta: '100', importe_venta: '100' });
+    const csv = hojaACsv({ renglones: [c], sin_precio: 0, total: '70', total_venta: '100' } as unknown as HojaRespuesta, true);
+    expect(csv).toContain('Total a precio de venta,,,,100');
+    expect(csv).not.toContain('70');
+  });
+
+  it('un factor de 0.7 se lee como 42.86 % sobre el costo', () => {
+    expect(fmtPct(sobreElCosto('0.7')!)).toBe('42.86 %');
+    for (const malo of ['', '0', '1.2', 'x']) expect(sobreElCosto(malo)).toBeNull();
+  });
+
+  it('manda los porcentajes capturados, no el que se deriva ni los vacíos', () => {
+    const f: FormaDeSobrecosto = { modo: 'factor', factor: '0.7', ajusta: 'utilidad', pct: { indirectos: '20', financiamiento: '', utilidad: '9', cargos: '' } };
+    expect(leerSobrecosto(f)).toEqual({ modo: 'factor', factor: '0.7', ajusta: 'utilidad', indirectos: '20' });
+    expect(leerSobrecosto({ ...f, modo: 'porcentajes' })).toEqual({ modo: 'porcentajes', ajusta: 'utilidad', indirectos: '20', utilidad: '9' });
+    expect(leerSobrecosto({ ...f, factor: '2' })).toMatch(/entre 0 y 1/);
+    expect(leerSobrecosto({ ...f, pct: { ...f.pct, indirectos: '-3' } })).toMatch(/Indirectos/);
+    expect(leerSobrecosto({ ...f, modo: 'porcentajes', pct: { indirectos: '', financiamiento: '', utilidad: '', cargos: '' } })).toMatch(/al menos uno|al menos un/);
+  });
+
+  it('la explosión se suma por tipo y dice lo que no tiene costo', () => {
+    const insumos = [
+      { clave: 'A', categoria: 'material', cantidad: '1', costo: '10', importe: '10' },
+      { clave: 'B', categoria: 'destajo', cantidad: '1', costo: '50', importe: '50' },
+      { clave: 'C', categoria: 'material', cantidad: '2', costo: null, importe: '0' },
+    ];
+    const e = { insumos, sin_desglose: [{ clave: 'S', descripcion: 'Sub', cantidad: '1', importe: '5', motivo: 'Precio sin matriz' }], total: '65' };
+    expect(porCategoria(e.insumos as never)).toEqual([{ categoria: 'destajo', importe: 50 }, { categoria: 'material', importe: 10 }]);
+    const csv = explosionACsv(e as unknown as ExplosionDeHojaRespuesta);
+    expect(csv).toContain('Sin costo');
+    expect(csv).toContain('Sin desglosar: Precio sin matriz');
   });
 
   it('Super intendente consulta y no arma', () => {

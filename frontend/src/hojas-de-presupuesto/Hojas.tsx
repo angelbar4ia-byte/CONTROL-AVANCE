@@ -43,7 +43,7 @@ export default function Hojas() {
         <div className="page__titlewrap">
           <div className="page__eyebrow mono">Presupuesto</div>
           <h1 className="page__title">Presupuestos a clientes</h1>
-          <div className="page__subtitle">Se arman con lo cuantificado y los precios del catálogo global, a costo directo.</div>
+          <div className="page__subtitle">Se arman con lo cuantificado y los precios del catálogo global. El precio de venta sale del sobrecosto de cada uno.</div>
         </div>
         {arma && (
           <button type="button" className="btn btn--primary" onClick={() => setNueva(true)}>
@@ -69,6 +69,7 @@ export default function Hojas() {
                 <th>Cliente</th>
                 <th>Cantidades de</th>
                 <th className="is-num">Costo directo</th>
+                <th className="is-num">Precio de venta</th>
                 <th>Estado</th>
                 <th>Último cambio</th>
               </tr>
@@ -76,7 +77,7 @@ export default function Hojas() {
             <tbody>
               {filas.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-mute text-sm">
+                  <td colSpan={8} className="text-mute text-sm">
                     {consulta.isLoading ? 'Cargando…' : todas.length === 0 ? 'Todavía no hay presupuestos para clientes.' : 'Ninguno coincide.'}
                   </td>
                 </tr>
@@ -92,6 +93,7 @@ export default function Hojas() {
                     <td className="text-sm">{h.cliente ?? 'Sin cliente'}</td>
                     <td className="text-sm">{h.origen ?? 'Desde cero'}</td>
                     <td className="is-num mono">{h.conceptos > 0 && h.conceptos === h.sin_precio ? 'Sin precio' : fmtMXN(h.total)}</td>
+                    <td className="is-num mono">{h.conceptos > 0 && h.conceptos === h.sin_precio ? '—' : fmtMXN(h.total_venta)}</td>
                     <td>
                       <Estado hoja={h} />
                     </td>

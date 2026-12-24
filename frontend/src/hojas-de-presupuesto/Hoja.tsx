@@ -16,6 +16,7 @@ import {
   agregarRenglonApiV1HojasDePresupuestoHojaIdRenglonesPost as agregar,
   cambiarHojaApiV1HojasDePresupuestoHojaIdPatch as cambiarHoja,
   cambiarRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdPatch as cambiarRenglon,
+  fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut as fijarSobrecosto,
   crearHojaApiV1HojasDePresupuestoPost as crearHoja,
   moverRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdMoverPost as mover,
   pedirPrecioDeRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdSolicitudDePrecioPost as pedirPrecio,
@@ -30,9 +31,18 @@ import { descargarCsv } from '@/lib/csv';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtMXN } from '@/lib/formato';
 import { EditarRenglon } from './EditarRenglon';
-import { destinosDe, fmtCantidad, hojaACsv, leerCantidad, puedeArmar } from './reglas';
+import { Explosion } from './Explosion';
+import { DesgloseDeVenta, EditorDeSobrecosto } from './PrecioDeVenta';
+import { destinosDe, fmtCantidad, fmtPct, hojaACsv, leerCantidad, puedeArmar } from './reglas';
 
 type Accion = () => Promise<unknown>;
+
+type Vista = 'costo' | 'venta' | 'insumos';
+const VISTAS: readonly (readonly [Vista, string])[] = [
+  ['costo', 'Costo directo'],
+  ['venta', 'Precio de venta'],
+  ['insumos', 'Explosión de insumos'],
+];
 
 export default function Hoja() {
   const { hojaId = '' } = useParams();
@@ -41,6 +51,8 @@ export default function Hoja() {
   const queryClient = useQueryClient();
   const [aviso, setAviso] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
+  const [vista, setVista] = useState<Vista>('costo');
+  const [ajustando, setAjustando] = useState(false);
   const [cerradas, setCerradas] = useState<ReadonlySet<string>>(new Set());
   const consulta = useVerHojaApiV1HojasDePresupuestoHojaIdGet<HojaRespuesta, ErrorApi>(hojaId);
   const catalogo = useListarCatalogoGlobalApiV1CatalogoGlobalGet<ConceptoGlobalRespuesta[], ErrorApi>();
@@ -86,7 +98,12 @@ export default function Hoja() {
           </div>
         </div>
         <div className="row gap-8">
-          <button type="button" className="btn btn--sm" disabled={hoja.renglones.length === 0} onClick={() => descargarCsv(`${hoja.folio}.csv`, hojaACsv(hoja))}>
+          <button
+            type="button"
+            className="btn btn--sm"
+            disabled={hoja.renglones.length === 0}
+            onClick={() => descargarCsv(`${hoja.folio}${vista === 'venta' ? '-venta' : ''}.csv`, hojaACsv(hoja, vista === 'venta'))}
+          >
             <Download size={14} aria-hidden /> Exportar CSV
           </button>
           {arma && (
@@ -104,7 +121,12 @@ export default function Hoja() {
               >
                 Duplicar
               </button>
-              <button type="button" className="btn btn--sm btn--ghost" disabled={accion.isPending} onClick={() => hacer(() => cambiarHoja(hoja.id, { archivada: !hoja.archivada_en }))}>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                disabled={accion.isPending}
+                onClick={() => hacer(() => cambiarHoja(hoja.id, { archivada: !hoja.archivada_en }))}
+              >
                 {hoja.archivada_en ? 'Sacar del archivo' : 'Archivar'}
               </button>
             </>
@@ -129,9 +151,17 @@ export default function Hoja() {
             </strong>
           </div>
         </div>
+        <div className="card" style={{ minWidth: 180 }}>
+          <div className="card__body col gap-2">
+            <span className="text-xs text-mute">Precio de venta ({fmtPct(hoja.venta.sobrecosto_pct)} sobre el costo)</span>
+            <strong className="mono" data-testid="venta-de-la-hoja">
+              {fmtMXN(hoja.total_venta)}
+            </strong>
+          </div>
+        </div>
         {hoja.sin_precio > 0 && (
           <span className="text-sm">
-            <span className="badge badge--danger">{hoja.sin_precio} sin precio</span> El total no los incluye.
+            <span className="badge badge--danger">{hoja.sin_precio} sin precio</span> Los totales no los incluyen.
           </span>
         )}
         {hoja.por_actualizar > 0 && (
@@ -152,53 +182,113 @@ export default function Hoja() {
         )}
       </div>
 
-      {edita && <Agregar renglones={hoja.renglones} catalogo={catalogo.data ?? []} ocupado={accion.isPending} onAgregar={(p) => hacer(() => agregar(hoja.id, p))} />}
-
-      <div className="table-wrap">
-        <div className="table-scroll">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nº</th>
-                <th>Concepto</th>
-                <th>Unidad</th>
-                <th className="is-num">Cantidad</th>
-                <th className="is-num">Precio unitario</th>
-                <th className="is-num">Importe</th>
-                <th className="cell-actions">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibles.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="text-mute text-sm">
-                    La hoja está vacía. {edita && 'Agrega una partida o un concepto.'}
-                  </td>
-                </tr>
-              )}
-              {visibles.map((r) => (
-                <Fila
-                  key={r.id}
-                  renglon={r}
-                  edita={edita}
-                  ocupado={accion.isPending}
-                  cerrada={cerradas.has(r.id)}
-                  onAlternar={() => {
-                    const otras = new Set(cerradas);
-                    if (!otras.delete(r.id)) otras.add(r.id);
-                    setCerradas(otras);
-                  }}
-                  onCantidad={(cantidad) => hacer(() => cambiarRenglon(hoja.id, r.id, { cantidad }))}
-                  onMover={(direccion) => hacer(() => mover(hoja.id, r.id, { direccion }))}
-                  onPedir={() => hacer(() => pedirPrecio(hoja.id, r.id, {}), `Se pidió a Costos el precio de ${r.clave ?? r.descripcion}.`)}
-                  onAbrir={() => setAbierto(r.id)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <div className="tabs mb-8" role="tablist">
+        {VISTAS.map(([clave, etiqueta]) => (
+          <button
+            key={clave}
+            type="button"
+            role="tab"
+            aria-selected={vista === clave}
+            className={`tabs__tab ${vista === clave ? 'is-active' : ''}`}
+            onClick={() => setVista(clave)}
+          >
+            {etiqueta}
+          </button>
+        ))}
       </div>
 
+      {vista === 'insumos' && <Explosion hoja={hoja} />}
+      {vista === 'venta' && (
+        <section className="card mb-8" aria-label="Sobrecosto">
+          <div className="card__body col gap-8" style={{ maxWidth: 640 }}>
+            <DesgloseDeVenta hoja={hoja} />
+            {edita && (
+              <div>
+                <button type="button" className="btn btn--sm" onClick={() => setAjustando(true)}>
+                  Cambiar el sobrecosto
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {vista !== 'insumos' && (
+        <>
+          {edita && vista === 'costo' && (
+            <Agregar
+              renglones={hoja.renglones}
+              catalogo={catalogo.data ?? []}
+              ocupado={accion.isPending}
+              onAgregar={(p) => hacer(() => agregar(hoja.id, p))}
+            />
+          )}
+
+          <div className="table-wrap">
+            <div className="table-scroll">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Nº</th>
+                    <th>Concepto</th>
+                    <th>Unidad</th>
+                    <th className="is-num">Cantidad</th>
+                    <th className="is-num">Precio unitario</th>
+                    <th className="is-num">Importe</th>
+                    <th className="cell-actions">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibles.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="text-mute text-sm">
+                        La hoja está vacía. {edita && 'Agrega una partida o un concepto.'}
+                      </td>
+                    </tr>
+                  )}
+                  {visibles.map((r) => (
+                    <Fila
+                      key={r.id}
+                      renglon={r}
+                      aVenta={vista === 'venta'}
+                      edita={edita}
+                      ocupado={accion.isPending}
+                      cerrada={cerradas.has(r.id)}
+                      onAlternar={() => {
+                        const otras = new Set(cerradas);
+                        if (!otras.delete(r.id)) otras.add(r.id);
+                        setCerradas(otras);
+                      }}
+                      onCantidad={(cantidad) => hacer(() => cambiarRenglon(hoja.id, r.id, { cantidad }))}
+                      onMover={(direccion) => hacer(() => mover(hoja.id, r.id, { direccion }))}
+                      onPedir={() => hacer(() => pedirPrecio(hoja.id, r.id, {}), `Se pidió a Costos el precio de ${r.clave ?? r.descripcion}.`)}
+                      onAbrir={() => setAbierto(r.id)}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {ajustando && (
+        <EditorDeSobrecosto
+          hoja={hoja}
+          ocupado={accion.isPending}
+          error={accion.error?.message ?? null}
+          onGuardar={(peticion) =>
+            hacer(async () => {
+              await fijarSobrecosto(hoja.id, peticion);
+              setAjustando(false);
+            }, 'Se guardó el sobrecosto.')
+          }
+          onCerrar={() => {
+            accion.reset();
+            setAjustando(false);
+          }}
+        />
+      )}
       {renglonAbierto && (
         <EditarRenglon
           key={renglonAbierto.id}
@@ -223,6 +313,7 @@ export default function Hoja() {
 
 function Fila({
   renglon: r,
+  aVenta,
   edita,
   ocupado,
   cerrada,
@@ -233,6 +324,7 @@ function Fila({
   onAbrir,
 }: {
   readonly renglon: RenglonDeHojaRespuesta;
+  readonly aVenta: boolean;
   readonly edita: boolean;
   readonly ocupado: boolean;
   readonly cerrada: boolean;
@@ -244,6 +336,8 @@ function Fila({
 }) {
   const partida = r.tipo === 'partida';
   const nombre = r.clave ?? r.descripcion;
+  const precio = aVenta ? r.precio_venta : r.precio_unitario;
+  const importe = aVenta ? r.importe_venta : r.importe;
   return (
     <tr aria-label={`${r.numero} ${nombre}`}>
       <td className="mono text-sm">{r.numero}</td>
@@ -272,21 +366,27 @@ function Fila({
       </td>
       <td className="text-sm">{r.unidad ?? ''}</td>
       <td className="is-num mono">
-        {partida ? '' : edita ? <Cantidad key={r.cantidad} valor={r.cantidad ?? '0'} etiqueta={`Cantidad de ${nombre}`} onGuardar={onCantidad} /> : fmtCantidad(r.cantidad)}
+        {partida ? (
+          ''
+        ) : edita ? (
+          <Cantidad key={r.cantidad} valor={r.cantidad ?? '0'} etiqueta={`Cantidad de ${nombre}`} onGuardar={onCantidad} />
+        ) : (
+          fmtCantidad(r.cantidad)
+        )}
       </td>
       <td className="is-num mono">
         {partida ? (
           ''
-        ) : r.precio_unitario == null ? (
+        ) : precio == null ? (
           <span className="badge badge--danger">Sin precio</span>
         ) : (
           <>
-            {fmtMXN(r.precio_unitario)}
-            {r.cambio_de_precio && <div className="text-xs text-mute">hoy {fmtMXN(r.catalogo_precio)}</div>}
+            {fmtMXN(precio)}
+            {!aVenta && r.cambio_de_precio && <div className="text-xs text-mute">hoy {fmtMXN(r.catalogo_precio)}</div>}
           </>
         )}
       </td>
-      <td className="is-num mono">{r.importe == null ? '—' : partida ? <strong>{fmtMXN(r.importe)}</strong> : fmtMXN(r.importe)}</td>
+      <td className="is-num mono">{importe == null ? '—' : partida ? <strong>{fmtMXN(importe)}</strong> : fmtMXN(importe)}</td>
       <td className="cell-actions">
         <span className="row gap-4" style={{ justifyContent: 'flex-end' }}>
           {!partida &&
@@ -304,10 +404,22 @@ function Fila({
             ))}
           {edita && (
             <>
-              <button type="button" className="btn btn--ghost btn--sm" disabled={ocupado} aria-label={`Subir ${nombre}`} onClick={() => onMover('arriba')}>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={ocupado}
+                aria-label={`Subir ${nombre}`}
+                onClick={() => onMover('arriba')}
+              >
                 ↑
               </button>
-              <button type="button" className="btn btn--ghost btn--sm" disabled={ocupado} aria-label={`Bajar ${nombre}`} onClick={() => onMover('abajo')}>
+              <button
+                type="button"
+                className="btn btn--ghost btn--sm"
+                disabled={ocupado}
+                aria-label={`Bajar ${nombre}`}
+                onClick={() => onMover('abajo')}
+              >
                 ↓
               </button>
             </>
@@ -322,7 +434,15 @@ function Fila({
 }
 
 /** Se guarda al salir del campo o con Enter; Esc regresa a la que estaba. */
-function Cantidad({ valor, etiqueta, onGuardar }: { readonly valor: string; readonly etiqueta: string; readonly onGuardar: (cantidad: string) => void }) {
+function Cantidad({
+  valor,
+  etiqueta,
+  onGuardar,
+}: {
+  readonly valor: string;
+  readonly etiqueta: string;
+  readonly onGuardar: (cantidad: string) => void;
+}) {
   const original = String(Number(valor));
   const [texto, setTexto] = useState(original);
   const leida = leerCantidad(texto);
@@ -370,12 +490,24 @@ function Agregar({
   return (
     <section className="card mb-8" aria-label="Agregar a la hoja">
       <div className="card__body row gap-8" style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-        <select className="select" style={{ width: 'auto' }} aria-label="Qué agregar" value={que} onChange={(e) => setQue(e.target.value as typeof que)}>
+        <select
+          className="select"
+          style={{ width: 'auto' }}
+          aria-label="Qué agregar"
+          value={que}
+          onChange={(e) => setQue(e.target.value as typeof que)}
+        >
           <option value="concepto">Concepto del catálogo</option>
           <option value="partida">Partida</option>
           <option value="fuera">Concepto que no está en el catálogo</option>
         </select>
-        <select className="select" style={{ width: 'auto', maxWidth: 260 }} aria-label="Dentro de" value={parent_id ?? ''} onChange={(e) => setEn(e.target.value)}>
+        <select
+          className="select"
+          style={{ width: 'auto', maxWidth: 260 }}
+          aria-label="Dentro de"
+          value={parent_id ?? ''}
+          onChange={(e) => setEn(e.target.value)}
+        >
           <option value="">En la raíz</option>
           {partidas.map((p) => (
             <option key={p.id} value={p.id}>
@@ -399,7 +531,12 @@ function Agregar({
             onSubmit={(e) => {
               e.preventDefault();
               if (!listo) return;
-              onAgregar({ tipo: que === 'partida' ? 'partida' : 'concepto', parent_id, descripcion: descripcion.trim(), unidad: que === 'fuera' ? unidad.trim() : null });
+              onAgregar({
+                tipo: que === 'partida' ? 'partida' : 'concepto',
+                parent_id,
+                descripcion: descripcion.trim(),
+                unidad: que === 'fuera' ? unidad.trim() : null,
+              });
               setDescripcion('');
               setUnidad('');
             }}
@@ -414,7 +551,15 @@ function Agregar({
               onChange={(e) => setDescripcion(e.target.value)}
             />
             {que === 'fuera' && (
-              <input className="input" style={{ width: 90 }} maxLength={20} aria-label="Unidad" placeholder="Unidad" value={unidad} onChange={(e) => setUnidad(e.target.value)} />
+              <input
+                className="input"
+                style={{ width: 90 }}
+                maxLength={20}
+                aria-label="Unidad"
+                placeholder="Unidad"
+                value={unidad}
+                onChange={(e) => setUnidad(e.target.value)}
+              />
             )}
             <button type="submit" className="btn" disabled={!listo || ocupado}>
               Agregar

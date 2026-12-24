@@ -7,6 +7,7 @@ import { entrarComo, expect, test } from '../infraestructura';
  *  2. Pide ese precio y otro que no está en el catálogo.
  *  3. Control de obra lo prepara desde los precios pedidos y rechaza el otro con su motivo.
  *  4. La hoja avisa que ya hay precio; Proyectos lo toma y el total lo incluye.
+ *  5. El precio de venta: por factor (costo ÷ 0.7) y desglosado; y la explosión, que dice lo que no tiene matriz.
  */
 
 test('Presupuesto a un cliente: de lo cuantificado al precio pedido y tomado', async ({ browser }) => {
@@ -86,4 +87,28 @@ test('Presupuesto a un cliente: de lo cuantificado al precio pedido y tomado', a
   await proyectos.getByRole('button', { name: 'Actualizar precios (+$800.00)' }).click();
   await expect(total).toHaveText('$1,100.00');
   await expect(proyectos.getByRole('row', { name: /E2E-HSP/ })).toContainText('$800.00');
+
+  // --- 5. Precio de venta y explosión ----------------------------------------------------------------
+  const venta = proyectos.getByTestId('venta-de-la-hoja');
+  // 2.5 × 171.43 + 10 × 114.29: los precios unitarios se redondean a centavos y el total es su suma.
+  await expect(venta).toHaveText('$1,571.48');
+  await proyectos.getByRole('tab', { name: 'Precio de venta' }).click();
+  await expect(proyectos.getByRole('row', { name: /E2E-HSP/ })).toContainText('$114.29');
+  await proyectos.getByRole('button', { name: 'Cambiar el sobrecosto' }).click();
+  const sobrecosto = proyectos.getByRole('dialog', { name: 'Precio de venta' });
+  await sobrecosto.getByLabel('Indirectos (%)').fill('60');
+  await sobrecosto.getByRole('button', { name: 'Guardar' }).click();
+  await expect(sobrecosto.getByText(/ya pasan de lo que da el factor/)).toBeVisible();
+  await sobrecosto.getByLabel('Indirectos (%)').fill('20');
+  await sobrecosto.getByRole('button', { name: 'Guardar' }).click();
+  await expect(sobrecosto).toHaveCount(0);
+  await expect(proyectos.getByRole('row', { name: /Utilidad · calculado/ })).toContainText('19.05 %');
+  await expect(venta).toHaveText('$1,571.48');
+  await proyectos.getByRole('button', { name: 'Cambiar el sobrecosto' }).click();
+  await sobrecosto.getByLabel('Por porcentajes en cascada').check();
+  await sobrecosto.getByLabel('Utilidad (%)').fill('10');
+  await sobrecosto.getByRole('button', { name: 'Guardar' }).click();
+  await expect(venta).toHaveText('$1,452.00');
+  await proyectos.getByRole('tab', { name: 'Explosión de insumos' }).click();
+  await expect(proyectos.getByRole('table', { name: 'Conceptos sin desglosar' }).getByRole('row', { name: /E2E-HSP/ })).toContainText('Precio sin matriz');
 });

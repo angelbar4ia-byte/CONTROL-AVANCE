@@ -10,6 +10,7 @@ import type { HojaRespuestaNotas } from "./hojaRespuestaNotas";
 import type { HojaRespuestaOrigen } from "./hojaRespuestaOrigen";
 import type { HojaRespuestaArchivadaEn } from "./hojaRespuestaArchivadaEn";
 import type { HojaRespuestaCreadaPor } from "./hojaRespuestaCreadaPor";
+import type { VentaRespuesta } from "./ventaRespuesta";
 import type { RenglonDeHojaRespuesta } from "./renglonDeHojaRespuesta";
 
 export interface HojaRespuesta {
@@ -37,5 +38,11 @@ export interface HojaRespuesta {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   al_actualizar: string;
+  /**
+   * A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  total_venta: string;
+  venta: VentaRespuesta;
   renglones: RenglonDeHojaRespuesta[];
 }

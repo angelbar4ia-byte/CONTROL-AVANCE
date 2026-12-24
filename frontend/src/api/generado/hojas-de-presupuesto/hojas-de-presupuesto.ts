@@ -31,6 +31,7 @@ import type {
   CambiarRenglonPeticion,
   CreadoRespuesta,
   CrearHojaPeticion,
+  ExplosionDeHojaRespuesta,
   HTTPValidationError,
   HojaRespuesta,
   LigarSolicitudPeticion,
@@ -41,6 +42,7 @@ import type {
   PedirPrecioPeticion,
   RechazarSolicitudPeticion,
   ResumenDeHojaRespuesta,
+  SobrecostoPeticion,
   SolicitudDePrecioRespuesta,
   TomarPreciosPeticion,
   TomarPreciosRespuesta,
@@ -1286,6 +1288,630 @@ export const useCambiarHojaApiV1HojasDePresupuestoHojaIdPatch = <
 
   return useMutation(mutationOptions, queryClient);
 };
+/**
+ * Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había.
+ * @summary Fijar el sobrecosto de la hoja
+ */
+export const fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut = (
+  hojaId: string,
+  sobrecostoPeticion: SobrecostoPeticion,
+  options?: SecondParameter<typeof peticion>,
+) => {
+  return peticion<void>(
+    {
+      url: `/api/v1/hojas-de-presupuesto/${hojaId}/sobrecosto`,
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      data: sobrecostoPeticion,
+    },
+    options,
+  );
+};
+
+export const getFijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPutMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut
+        >
+      >,
+      TError,
+      { hojaId: string; data: SobrecostoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut
+      >
+    >,
+    TError,
+    { hojaId: string; data: SobrecostoPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut
+        >
+      >,
+      { hojaId: string; data: SobrecostoPeticion }
+    > = (props) => {
+      const { hojaId, data } = props ?? {};
+
+      return fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut(
+        hojaId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type FijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPutMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut
+      >
+    >
+  >;
+export type FijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPutMutationBody =
+  SobrecostoPeticion;
+export type FijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPutMutationError =
+  void;
+
+/**
+ * @summary Fijar el sobrecosto de la hoja
+ */
+export const useFijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut
+        >
+      >,
+      TError,
+      { hojaId: string; data: SobrecostoPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof fijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPut>
+  >,
+  TError,
+  { hojaId: string; data: SobrecostoPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getFijarSobrecostoApiV1HojasDePresupuestoHojaIdSobrecostoPutMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Los insumos que lleva la hoja
+ */
+export const explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet = (
+  hojaId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ExplosionDeHojaRespuesta>(
+    {
+      url: `/api/v1/hojas-de-presupuesto/${hojaId}/explosion`,
+      method: "GET",
+      signal,
+    },
+    options,
+  );
+};
+
+export const getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfiniteQueryKey =
+  (hojaId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/hojas-de-presupuesto/${hojaId}/explosion`,
+    ] as const;
+  };
+
+export const getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryKey =
+  (hojaId?: string) => {
+    return [`/api/v1/hojas-de-presupuesto/${hojaId}/explosion`] as const;
+  };
+
+export const getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    hojaId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfiniteQueryKey(
+        hojaId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+        >
+      >
+    > = ({ signal }) =>
+      explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet(
+        hojaId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!hojaId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >
+  >;
+export type ExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los insumos que lleva la hoja
+ */
+
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetInfiniteQueryOptions(
+      hojaId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    hojaId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryKey(
+        hojaId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+        >
+      >
+    > = ({ signal }) =>
+      explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet(
+        hojaId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!hojaId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+      >
+    >
+  >;
+export type ExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryError =
+  void | HTTPValidationError;
+
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet<
+  TData = Awaited<
+    ReturnType<typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet<
+  TData = Awaited<
+    ReturnType<typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet<
+  TData = Awaited<
+    ReturnType<typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Los insumos que lleva la hoja
+ */
+
+export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet<
+  TData = Awaited<
+    ReturnType<typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  hojaId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof explosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryOptions(
+      hojaId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * Un concepto del catálogo entra con su precio principal. Uno que no está en el catálogo lleva descripción y unidad, sin precio.
  * @summary Agregar una partida o un concepto

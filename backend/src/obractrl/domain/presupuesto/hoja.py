@@ -9,7 +9,7 @@ Funciones puras: sin base ni HTTP.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
@@ -69,6 +69,8 @@ class RenglonCalculado:
     """Cuántos conceptos de él hacia abajo no tienen precio."""
     cambio_de_precio: bool
     """El catálogo ya tiene otro precio (o ya tiene uno, si el renglón no tenía)."""
+    precio_venta: Decimal | None = None
+    importe_venta: Decimal | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +81,8 @@ class ResumenDeHoja:
     por_actualizar: int
     al_actualizar: Decimal
     """El total si se tomaran hoy los precios del catálogo."""
+    total_venta: Decimal
+    """La suma de cantidad por precio de venta a centavos: lo que sumaría el cliente."""
 
 
 def precio_valido(precio: Decimal | None) -> Decimal | None:
@@ -104,24 +108,31 @@ def _por_padre(renglones: Iterable[Renglon]) -> dict[UUID | None, list[Renglon]]
     return hijos
 
 
-def calcular_hoja(renglones: Sequence[Renglon]) -> tuple[list[RenglonCalculado], ResumenDeHoja]:
-    """Los renglones en el orden en que se leen, numerados y con su importe."""
+def _suma(valores: Iterable[Decimal | None]) -> Decimal | None:
+    """Nulo si ninguno tiene valor: lo que falta no vale cero."""
+    con_valor = [v for v in valores if v is not None]
+    return sum(con_valor, Decimal(0)) if con_valor else None
+
+
+def calcular_hoja(
+    renglones: Sequence[Renglon], vender: Callable[[Decimal | None], Decimal | None] = lambda costo: costo
+) -> tuple[list[RenglonCalculado], ResumenDeHoja]:
+    """Los renglones en el orden en que se leen, numerados y con su importe. `vender` da el precio de venta de un costo."""
     hijos = _por_padre(renglones)
 
     def _bajar(r: Renglon, numero: str, nivel: int) -> list[RenglonCalculado]:
         if r.tipo is TipoRenglon.CONCEPTO:
-            valor = importe(r.cantidad or Decimal(0), r.precio)
-            return [RenglonCalculado(r.id, numero, nivel, valor, int(valor is None), _cambio(r))]
-        debajo: list[RenglonCalculado] = []
-        suma: Decimal | None = None
-        faltan = 0
-        for i, h in enumerate(hijos.get(r.id, []), start=1):
-            rama = _bajar(h, f"{numero}.{i}", nivel + 1)
-            faltan += rama[0].sin_precio
-            if rama[0].importe is not None:
-                suma = (suma or Decimal(0)) + rama[0].importe
-            debajo.extend(rama)
-        return [RenglonCalculado(r.id, numero, nivel, suma, faltan, any(x.cambio_de_precio for x in debajo)), *debajo]
+            cantidad = r.cantidad or Decimal(0)
+            valor, venta = importe(cantidad, r.precio), vender(r.precio)
+            return [RenglonCalculado(r.id, numero, nivel, valor, int(valor is None), _cambio(r), venta, importe(cantidad, venta))]
+        ramas = [_bajar(h, f"{numero}.{i}", nivel + 1) for i, h in enumerate(hijos.get(r.id, []), start=1)]
+        return [
+            RenglonCalculado(
+                r.id, numero, nivel, _suma(x[0].importe for x in ramas), sum(x[0].sin_precio for x in ramas),
+                any(x[0].cambio_de_precio for x in ramas), None, _suma(x[0].importe_venta for x in ramas),
+            ),
+            *(x for rama in ramas for x in rama),
+        ]
 
     calculados: list[RenglonCalculado] = []
     for i, r in enumerate(hijos.get(None, []), start=1):
@@ -138,6 +149,7 @@ def calcular_hoja(renglones: Sequence[Renglon]) -> tuple[list[RenglonCalculado],
         sin_precio=sum(1 for r in conceptos if r.precio is None),
         por_actualizar=sum(1 for r in conceptos if _cambio(r)),
         al_actualizar=_total({r.id: r.precio_de_catalogo if r.precio_de_catalogo is not None else r.precio for r in conceptos}),
+        total_venta=_total({r.id: vender(r.precio) for r in conceptos}),
     )
 
 

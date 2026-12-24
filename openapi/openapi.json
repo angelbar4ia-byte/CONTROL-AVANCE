@@ -4045,6 +4045,108 @@
         }
       }
     },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/sobrecosto": {
+      "put": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Fijar el sobrecosto de la hoja",
+        "description": "Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había.",
+        "operationId": "fijar_sobrecosto_api_v1_hojas_de_presupuesto__hoja_id__sobrecosto_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SobrecostoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/explosion": {
+      "get": {
+        "tags": [
+          "hojas-de-presupuesto"
+        ],
+        "summary": "Los insumos que lleva la hoja",
+        "operationId": "explosion_de_hoja_api_v1_hojas_de_presupuesto__hoja_id__explosion_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplosionDeHojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/hojas-de-presupuesto/{hoja_id}/renglones": {
       "post": {
         "tags": [
@@ -48120,6 +48222,43 @@
         "title": "CargaRespuesta",
         "description": "Resultado de una carga (§9.4 `CargaDatos.resumen`)."
       },
+      "CargoRespuesta": {
+        "properties": {
+          "concepto": {
+            "$ref": "#/components/schemas/ConceptoDeSobrecosto"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct",
+            "description": "Sobre lo acumulado hasta el anterior. Nulo: nadie lo ha capturado."
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "derivado": {
+            "type": "boolean",
+            "title": "Derivado",
+            "description": "Se calcula para llegar al factor."
+          }
+        },
+        "type": "object",
+        "required": [
+          "concepto",
+          "importe",
+          "derivado"
+        ],
+        "title": "CargoRespuesta"
+      },
       "CarpetaDelDren": {
         "properties": {
           "espesor_m": {
@@ -52332,6 +52471,16 @@
           "cantidad"
         ],
         "title": "ConceptoDeLosTotalesElectricos"
+      },
+      "ConceptoDeSobrecosto": {
+        "type": "string",
+        "enum": [
+          "indirectos",
+          "financiamiento",
+          "utilidad",
+          "cargos"
+        ],
+        "title": "ConceptoDeSobrecosto"
       },
       "ConceptoDelAlcance": {
         "properties": {
@@ -68859,6 +69008,50 @@
         "title": "ExpedienteRespuesta",
         "description": "Vista agregada del expediente (§11.2, §7.9).\n\nLos montos son los **validados**: un cierre sin validar o una estimación\nen borrador aún pueden cambiar, así que no suman (`ExpedienteTecnico`)."
       },
+      "ExplosionDeHojaRespuesta": {
+        "properties": {
+          "insumos": {
+            "items": {
+              "$ref": "#/components/schemas/InsumoDeHojaRespuesta"
+            },
+            "type": "array",
+            "title": "Insumos"
+          },
+          "sin_desglose": {
+            "items": {
+              "$ref": "#/components/schemas/SinDesgloseRespuesta"
+            },
+            "type": "array",
+            "title": "Sin Desglose"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "description": "Insumos más lo que no se desglosó."
+          },
+          "costo_directo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Directo"
+          },
+          "diferencia": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia",
+            "description": "Costo directo menos explosión: precios capturados, matrices internas que cambiaron y redondeo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "insumos",
+          "sin_desglose",
+          "total",
+          "costo_directo",
+          "diferencia"
+        ],
+        "title": "ExplosionDeHojaRespuesta"
+      },
       "ExplosionEnsambleRespuesta": {
         "properties": {
           "clave": {
@@ -72490,6 +72683,15 @@
             "title": "Al Actualizar",
             "description": "El total con los precios de hoy del catálogo."
           },
+          "total_venta": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Venta",
+            "description": "A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio."
+          },
+          "venta": {
+            "$ref": "#/components/schemas/VentaRespuesta"
+          },
           "renglones": {
             "items": {
               "$ref": "#/components/schemas/RenglonDeHojaRespuesta"
@@ -72509,6 +72711,8 @@
           "sin_precio",
           "por_actualizar",
           "al_actualizar",
+          "total_venta",
+          "venta",
           "renglones"
         ],
         "title": "HojaRespuesta"
@@ -75454,6 +75658,80 @@
           "permitido"
         ],
         "title": "InsumoDeElementoRespuesta"
+      },
+      "InsumoDeHojaRespuesta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/CategoriaExplosion"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "costo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo",
+            "description": "El promedio, si entra con varios. Nulo: sin costo."
+          },
+          "varios_costos": {
+            "type": "boolean",
+            "title": "Varios Costos"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "categoria",
+          "cantidad",
+          "varios_costos",
+          "importe",
+          "conceptos"
+        ],
+        "title": "InsumoDeHojaRespuesta"
       },
       "InsumoDeLaEscalera": {
         "properties": {
@@ -80624,6 +80902,14 @@
         ],
         "title": "ModoCarga",
         "description": "Modos de carga (§10.2)."
+      },
+      "ModoDeSobrecosto": {
+        "type": "string",
+        "enum": [
+          "factor",
+          "porcentajes"
+        ],
+        "title": "ModoDeSobrecosto"
       },
       "ModoPago": {
         "type": "string",
@@ -94896,6 +95182,30 @@
             ],
             "title": "Importe"
           },
+          "precio_venta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio Venta"
+          },
+          "importe_venta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe Venta"
+          },
           "sin_precio": {
             "type": "integer",
             "title": "Sin Precio"
@@ -97340,6 +97650,12 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Al Actualizar",
             "description": "El total con los precios de hoy del catálogo."
+          },
+          "total_venta": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Venta",
+            "description": "A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio."
           }
         },
         "type": "object",
@@ -97352,7 +97668,8 @@
           "conceptos",
           "sin_precio",
           "por_actualizar",
-          "al_actualizar"
+          "al_actualizar",
+          "total_venta"
         ],
         "title": "ResumenDeHojaRespuesta"
       },
@@ -98552,6 +98869,147 @@
           "aviso"
         ],
         "title": "SeparacionExcedidaRespuesta"
+      },
+      "SinDesgloseRespuesta": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "descripcion",
+          "cantidad",
+          "motivo"
+        ],
+        "title": "SinDesgloseRespuesta"
+      },
+      "SobrecostoPeticion": {
+        "properties": {
+          "modo": {
+            "$ref": "#/components/schemas/ModoDeSobrecosto"
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,2}|(?=[\\d.]{1,9}0*$)\\d{0,2}\\.\\d{0,6}0*$)"
+              }
+            ],
+            "title": "Factor",
+            "default": "0.7"
+          },
+          "ajusta": {
+            "$ref": "#/components/schemas/ConceptoDeSobrecosto",
+            "description": "En modo factor, el que se deriva de los otros.",
+            "default": "utilidad"
+          },
+          "indirectos": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,9}0*$)\\d{0,4}\\.\\d{0,4}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indirectos"
+          },
+          "financiamiento": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,9}0*$)\\d{0,4}\\.\\d{0,4}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Financiamiento"
+          },
+          "utilidad": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,9}0*$)\\d{0,4}\\.\\d{0,4}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utilidad"
+          },
+          "cargos": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,4}|(?=[\\d.]{1,9}0*$)\\d{0,4}\\.\\d{0,4}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cargos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "modo"
+        ],
+        "title": "SobrecostoPeticion"
       },
       "SolicitarCambioDeObraPeticion": {
         "properties": {
@@ -105455,6 +105913,50 @@
           "cantidad"
         ],
         "title": "VarillaPeticion"
+      },
+      "VentaRespuesta": {
+        "properties": {
+          "modo": {
+            "$ref": "#/components/schemas/ModoDeSobrecosto"
+          },
+          "factor": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Factor"
+          },
+          "ajusta": {
+            "$ref": "#/components/schemas/ConceptoDeSobrecosto"
+          },
+          "sobrecosto_pct": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sobrecosto Pct",
+            "description": "Sobre el costo directo: 42.8571 con factor 0.7."
+          },
+          "cargos": {
+            "items": {
+              "$ref": "#/components/schemas/CargoRespuesta"
+            },
+            "type": "array",
+            "title": "Cargos",
+            "description": "En el orden de la cascada. Vacío: el sobrecosto no se ha desglosado."
+          },
+          "redondeo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Redondeo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "modo",
+          "factor",
+          "ajusta",
+          "sobrecosto_pct",
+          "cargos",
+          "redondeo"
+        ],
+        "title": "VentaRespuesta"
       },
       "VersionAutorizada": {
         "properties": {

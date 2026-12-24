@@ -216,3 +216,65 @@ async def test_quien_entra(base: dict[str, str], escenario: Escenario, proyectos
         assert (await si.post(H, json={"nombre": "X"})).status_code == 403
     async with await _con_rol(escenario, "residente") as residente:
         assert (await residente.get(H)).status_code == 403
+
+
+async def test_el_precio_de_venta_por_factor_por_porcentajes_y_en_la_copia(base: dict[str, str], proyectos: httpx.AsyncClient) -> None:
+    hoja_id = await _crear(proyectos)
+    await _agregar(proyectos, hoja_id, tipo="concepto", concepto_id=base["muro"], cantidad="7")
+    hoja = await _ver(proyectos, hoja_id)
+    # Sin tocar nada, costo ÷ 0.7: 100 → 142.86 por unidad.
+    assert (Decimal(hoja["total"]), Decimal(hoja["total_venta"]), hoja["venta"]["sobrecosto_pct"]) == (700, Decimal("1000.02"), "42.8571")
+    assert hoja["venta"]["cargos"] == [] and Decimal(hoja["venta"]["redondeo"]) == Decimal("0.02")
+
+    url = f"{H}/{hoja_id}/sobrecosto"
+    assert (await proyectos.put(url, json={"modo": "factor", "factor": "0.7", "indirectos": "60"})).status_code == 422
+    assert (await proyectos.put(url, json={"modo": "porcentajes"})).status_code == 422
+    assert (await proyectos.put(url, json={"modo": "factor", "factor": "0.7", "indirectos": "20"})).status_code == 204
+    venta = (await _ver(proyectos, hoja_id))["venta"]
+    assert [(c["concepto"], c["pct"], c["derivado"]) for c in venta["cargos"]] == [
+        ("indirectos", "20.0000", False), ("financiamiento", None, False), ("utilidad", "19.0476", True), ("cargos", None, False),
+    ]
+    assert (await proyectos.put(url, json={"modo": "porcentajes", "indirectos": "10", "utilidad": "10"})).status_code == 204
+    copia = await _ver(proyectos, await _crear(proyectos, copiar_de=hoja_id))
+    assert (Decimal(copia["total_venta"]), copia["venta"]["modo"]) == (847, "porcentajes")
+    [fila] = [h for h in (await proyectos.get(H)).json() if h["id"] == hoja_id]
+    assert Decimal(fila["total_venta"]) == 847
+
+
+async def test_la_explosion_usa_la_matriz_de_la_version_presupuestada(
+    escenario: Escenario, base: dict[str, str], proyectos: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    block = str(uuid.uuid4())
+    await _sql(
+        "insert into insumo (id, org_id, clave, descripcion, unidad_id, tipo, costo_base) values (:i, :o, 'BLOCK-HOJA', 'Block', :u, 'material', 5)",
+        i=block, o=str(escenario.org_id), u=base["unidad"],
+    )
+
+    async def matriz(cantidad: str) -> None:
+        r = await control.post(
+            f"/api/v1/catalogo-global/{base['firme']}/versiones",
+            json={
+                "motivo": "matriz", "enviar": True,
+                "renglones": [{"tipo_hijo": "insumo", "clave": "BLOCK-HOJA", "categoria": "material", "cantidad": cantidad, "costo_unitario": "5"}],
+            },
+        )
+        assert r.status_code == 201, r.text
+
+    await matriz("12")
+    hoja_id = await _crear(proyectos)
+    for concepto in ("firme", "muro"):
+        await _agregar(proyectos, hoja_id, tipo="concepto", concepto_id=base[concepto], cantidad="3")
+    # El catálogo cambia después: la hoja sigue con la versión con que se presupuestó.
+    await matriz("20")
+    e = (await proyectos.get(f"{H}/{hoja_id}/explosion")).json()
+    [insumo] = e["insumos"]
+    assert (insumo["clave"], insumo["descripcion"], Decimal(insumo["cantidad"]), Decimal(insumo["importe"])) == ("BLOCK-HOJA", "Block", 36, 180)
+    assert [(s["clave"], Decimal(s["importe"]), s["motivo"]) for s in e["sin_desglose"]] == [("MURO", 300, "Precio sin matriz")]
+    assert (Decimal(e["total"]), Decimal(e["costo_directo"]), Decimal(e["diferencia"])) == (480, 480, 0)
+
+
+async def test_empieza_con_el_factor_con_que_cotiza_la_organizacion(escenario: Escenario, proyectos: httpx.AsyncClient) -> None:
+    await _sql(
+        "insert into configuracion (org_id, ambito, clave, valor) values (:o, 'global', 'cotizacion_factor', '0.65'::jsonb)", o=str(escenario.org_id)
+    )
+    assert Decimal((await _ver(proyectos, await _crear(proyectos)))["venta"]["factor"]) == Decimal("0.65")

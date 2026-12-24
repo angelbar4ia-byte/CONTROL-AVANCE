@@ -16,6 +16,8 @@ import type { RenglonDeHojaRespuestaVersion } from "./renglonDeHojaRespuestaVers
 import type { RenglonDeHojaRespuestaPrecioUnitario } from "./renglonDeHojaRespuestaPrecioUnitario";
 import type { RenglonDeHojaRespuestaPrecioDestajo } from "./renglonDeHojaRespuestaPrecioDestajo";
 import type { RenglonDeHojaRespuestaImporte } from "./renglonDeHojaRespuestaImporte";
+import type { RenglonDeHojaRespuestaPrecioVenta } from "./renglonDeHojaRespuestaPrecioVenta";
+import type { RenglonDeHojaRespuestaImporteVenta } from "./renglonDeHojaRespuestaImporteVenta";
 import type { RenglonDeHojaRespuestaCatalogoPrecio } from "./renglonDeHojaRespuestaCatalogoPrecio";
 import type { RenglonDeHojaRespuestaCatalogoVersion } from "./renglonDeHojaRespuestaCatalogoVersion";
 import type { RenglonDeHojaRespuestaSolicitudId } from "./renglonDeHojaRespuestaSolicitudId";
@@ -40,6 +42,8 @@ export interface RenglonDeHojaRespuesta {
   precio_unitario?: RenglonDeHojaRespuestaPrecioUnitario;
   precio_destajo?: RenglonDeHojaRespuestaPrecioDestajo;
   importe?: RenglonDeHojaRespuestaImporte;
+  precio_venta?: RenglonDeHojaRespuestaPrecioVenta;
+  importe_venta?: RenglonDeHojaRespuestaImporteVenta;
   sin_precio: number;
   cambio_de_precio: boolean;
   /** El que tiene hoy el catálogo. */

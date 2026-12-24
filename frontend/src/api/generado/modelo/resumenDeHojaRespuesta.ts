@@ -36,4 +36,9 @@ export interface ResumenDeHojaRespuesta {
    * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
    */
   al_actualizar: string;
+  /**
+   * A precio de venta: la suma de cantidad por precio de venta a centavos. No incluye los conceptos sin precio.
+   * @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$
+   */
+  total_venta: string;
 }
