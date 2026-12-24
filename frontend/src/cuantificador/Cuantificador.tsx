@@ -158,6 +158,7 @@ import {
 import {
   alargarExtremos,
   bandaDeLinea,
+  caraDelMuro,
   poligonoDeForma,
   normalizarContorno,
   NOMBRE_DE_FORMA,
@@ -540,7 +541,7 @@ export function EspacioDeTrazo({
   const [pendientePct, setPendientePct] = useState<number | null>(null);
   const [alineacion, setAlineacion] = useState<Alineacion>('centro');
   const [cambiosDeMuro, setCambiosDeMuro] = useState<Partial<OpcionesDeMuro>>({});
-  /** El tipo de muro y el acabado con que nace el siguiente muro (F-22): el trazo se guarda ya clasificado. */
+  /** El tipo de muro con que nace el siguiente muro (F-22): el trazo se guarda ya clasificado. */
   // La altura que propone el plano al trazar un muro NO sale del driver `altura_estandar`: la fija el ARTEFACTO (la altura base de la
   // plantilla elegida para el muro nuevo) y, sin plantilla o sin altura en ella, la HERRAMIENTA (3.00 m). Se ve y se corrige en el panel de
   // la línea; con una zona de losa manda la de la zona. Un trazo ya guardado conserva la suya (Q1).
@@ -1173,6 +1174,7 @@ export function EspacioDeTrazo({
   const [elementoDeBiblioteca, setElementoDeBiblioteca] = useState<string | null>('MCT-01010');
   // La plantilla de muro que se edita en la pestaña Artefacto (o «nueva»).
   const [plantillaDeMuro, setPlantillaDeMuro] = useState<string | null>(null);
+  const [caraMarcada, setCaraMarcada] = useState<{ readonly trazoId: string; readonly lado: 'a' | 'b' } | null>(null);
   const fijarLosa = useFijarLosaApiV1TrazosTrazoIdLosaPut<ErrorApi>();
   const fijarNivelExterior = useFijarNivelExteriorApiV1TrazosTrazoIdNivelExteriorPut<ErrorApi>();
   const zonasDelPlano = useZonasDelPlanoApiV1PlanosPlanoIdZonasDeLosaGet(planoElegido, { query: { enabled: planoElegido !== '' } });
@@ -1247,6 +1249,8 @@ export function EspacioDeTrazo({
     });
     // La fachada por bandas sigue a los muros reales: cualquier trazo, vano o zona la recalcula.
     void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('fachada-por-bandas') });
+    // Los acabados de los muros siguen a la geometría (a qué da cada cara y cuánto mide): vale para este muro y sus vecinos.
+    void queryClient.invalidateQueries({ predicate: (q) => /muro\/capas|\/actualizar/.test(JSON.stringify(q.queryKey)) });
   }
   /** Vuelve a registrar un trazo con el mismo cuerpo; el viejo `id` pasa a apuntar al nuevo. */
   async function recrear(original: string, planoId: string, data: TrazoPeticion) {
@@ -1693,7 +1697,7 @@ export function EspacioDeTrazo({
         },
       });
       if (muroNuevo.tipo) {
-        await clasificarMuro.mutateAsync({ trazoId: r.trazo_id, data: { tipo: muroNuevo.tipo, acabado: muroNuevo.acabado } });
+        await clasificarMuro.mutateAsync({ trazoId: r.trazo_id, data: { tipo: muroNuevo.tipo } });
       }
       setMuroEnCurso({ nodoId: r.nodo_fin_id, punto });
       setBorrador([punto]);
@@ -2712,10 +2716,10 @@ export function EspacioDeTrazo({
     setGuardando(false);
     limpiarDibujo();
     if (muroNuevo.tipo && solicitud.data.grosor_m != null) {
-      // Un muro nace ya clasificado con el tipo y el acabado que se eligieron en el panel de la línea.
+      // Un muro nace ya clasificado con el tipo que se eligió en el panel de la línea.
       const plantillaId = muroNuevo.plantillaId ?? null;
       void clasificarMuro
-        .mutateAsync({ trazoId: resultado.trazo_id, data: { tipo: muroNuevo.tipo, acabado: muroNuevo.acabado } })
+        .mutateAsync({ trazoId: resultado.trazo_id, data: { tipo: muroNuevo.tipo } })
         .then(async () => {
           if (!plantillaId) return;
           // Un muro que nace con plantilla coloca sus castillos ubicados: toman la altura y el nivel del muro (Ola 4C).
@@ -3189,6 +3193,20 @@ export function EspacioDeTrazo({
             </div>
   ) : null;
 
+  // La cara del muro elegido cuyos acabados se están mirando (A1e): solo mientras ese muro siga elegido.
+  const trazoDeLaCaraMarcada = useMemo(() => {
+    if (!caraMarcada || caraMarcada.trazoId !== seleccionado?.id || seleccionado.geometry.type !== 'LineString') return null;
+    const grosor = Number(seleccionado.properties.grosor_m ?? 0) * unidadesPorMetro;
+    const conexiones = seleccionado.properties.conexiones ?? [];
+    const eje = alargarExtremos(
+      puntosDe(seleccionado.geometry),
+      grosor / 2,
+      conexiones.some((c) => c.extremo === 'ini'),
+      conexiones.some((c) => c.extremo === 'fin'),
+    );
+    return caraDelMuro(eje, grosor, seleccionado.properties.alineacion ?? 'centro', caraMarcada.lado);
+  }, [caraMarcada, seleccionado, unidadesPorMetro]);
+
   const detalle = (
     <aside className="estacion__detalle" aria-label="Detalle">
       {renglonEnDetalle && renglonDeFoco}
@@ -3429,6 +3447,8 @@ export function EspacioDeTrazo({
                   setPlantillaDeMuro(id);
                   setPestana('artefacto');
                 }}
+                planoId={plano?.id}
+                onMarcarCara={(lado) => setCaraMarcada(lado ? { trazoId: seleccionado.id as string, lado } : null)}
               />
             )}
             {tramoElegidoDeLaRed && plano && (
@@ -4320,6 +4340,7 @@ export function EspacioDeTrazo({
                 vistaDelPlano={vistaDelPlano}
                 fondoUrl={fondoUrl}
                 trazos={trazosConMarcas}
+                caraMarcada={trazoDeLaCaraMarcada}
                 empalme={empalmeAbierto ? fantasmasPorTraer.map((f) => ({ id: f.id, geometry: f.geometry })) : undefined}
                 empalmeDesfase={[desfaseDeTexto(empalmeDx), desfaseDeTexto(empalmeDy)]}
                 empalmeElegidoId={fantasmaElegido}

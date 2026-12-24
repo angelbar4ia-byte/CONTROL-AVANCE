@@ -189,6 +189,15 @@ export function alargarExtremos(
 }
 
 /**
+ * La cara de un muro como polilínea, para marcarla en el plano: `a` es la que queda a la izquierda del sentido de trazo y `b` la de la derecha
+ * (la misma convención que `normalIzquierda`), según de qué lado del eje caiga el cuerpo (su alineación).
+ */
+export function caraDelMuro(puntos: readonly Punto[], grosor: number, alineacion: Alineacion, lado: 'a' | 'b'): Punto[] {
+  const izquierda = alineacion === 'izquierda' ? grosor : alineacion === 'derecha' ? 0 : grosor / 2;
+  return desplazarPolilinea(puntos, lado === 'a' ? izquierda : izquierda - grosor);
+}
+
+/**
  * El contorno del cuerpo de una línea con grosor: un anillo cerrado que se pinta como un muro.
  * `centro` reparte el grosor a los dos lados del eje; `izquierda`/`derecha` lo ponen todo de un
  * lado, mirando en el sentido en que se dibujó.

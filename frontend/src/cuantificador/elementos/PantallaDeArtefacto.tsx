@@ -59,8 +59,9 @@ import {
   type RolDeParte,
   type TipoDeMuro,
 } from './plantillaDeMuro';
+import { CapasDelArtefacto } from './CapasDelArtefacto';
 import { descriptorDelArtefacto, nombreCompletoDelArtefacto } from './nombreDelArtefacto';
-import { ComposicionDelArtefacto, type MuestraDeMuro } from './ComposicionDelArtefacto';
+import { ComposicionDelArtefacto, type MedicionDeMuestra, type MuestraDeMuro } from './ComposicionDelArtefacto';
 import { MamposteriaDelArtefacto, esMuroDeSillar } from './MamposteriaDelArtefacto';
 import { SelectorDeCatalogo } from './SelectorDeCatalogo';
 import { VistaPreviaDePlantilla } from './VistaPreviaDePlantilla';
@@ -133,6 +134,8 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
   const [error, setError] = useState<string | null>(null);
   const [aceptar, setAceptar] = useState(false);
   const [muestra, setMuestra] = useState<MuestraDeMuro>({ largo: '6', alto: '', nivel: '1' });
+
+  const [medicion, setMedicion] = useState<MedicionDeMuestra | null>(null);
 
   // Al cambiar de plantilla (o al llegar su versión nueva) el borrador vuelve a lo guardado.
   const huella = guardada ? `${guardada.id}:${guardada.updated_at}` : (plantillaId ?? '');
@@ -377,7 +380,7 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
         )}
 
         <div className="artefacto__centro" role="region" aria-label="Área de trabajo del artefacto" data-zona="centro">
-          <ComposicionDelArtefacto borrador={borrador} muestra={muestra} obraId={obraId} />
+          <ComposicionDelArtefacto borrador={borrador} muestra={muestra} obraId={obraId} onMedicion={setMedicion} />
         <MamposteriaDelArtefacto material={borrador.material} elementos={borrador.elementos} obraId={obraId} />
 
         <div className="mct__bloque">
@@ -849,6 +852,20 @@ export function PantallaDeArtefacto({ plantillaId, onElegir, obraId = '' }: Prop
             </label>
           )}
         </div>
+
+        <CapasDelArtefacto
+          capas={borrador.capas}
+          ubicacion={borrador.ubicacion}
+          editable={editable}
+          puedeEditarCatalogo={puedeEditar}
+          onCambio={(capas) => {
+            setError(null);
+            cambiarCampo({ capas });
+          }}
+          medidas={medicion?.composicion?.capas ?? []}
+          largoM={Number(medicion?.composicion?.largo_m ?? 0)}
+          error={medicion?.error ?? error}
+        />
 
         <div className="mct__bloque">
           <h3>Partes de altura y caras</h3>
