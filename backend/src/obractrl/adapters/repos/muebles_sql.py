@@ -54,7 +54,7 @@ class RepositorioMueblesSQL:
     async def puntos(self, colocado_ids: Sequence[Any]) -> list[dict[str, Any]]:
         """Los que están puestos en un punto del plano, con su punto y su hoja."""
         filas = await self._filas(
-            "select ac.id, ac.obra_id, ac.trazo_id, ac.artefacto_id, ac.tipo, ac.espacio_id, ac.opciones, t.plano_id, "
+            "select ac.id, ac.obra_id, ac.trazo_id, ac.artefacto_id, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados, t.plano_id, "
             "ST_AsGeoJSON(t.geometria, 9, 0) as geojson from artefacto_colocado ac join trazo t on t.id = ac.trazo_id "
             "where ac.id = any(cast(:i as uuid[])) and geometrytype(t.geometria) = 'POINT' order by ac.created_at, ac.id",
             i=_ids(colocado_ids),
@@ -98,7 +98,7 @@ class RepositorioMueblesSQL:
 
     async def juegos(self, juego_id: UUID | None = None) -> list[dict[str, Any]]:
         filas = await self._filas(
-            "select j.id, j.nombre, j.orden, p.artefacto_raiz_id as raiz_id, p.tipo, p.dx_m, p.dy_m from juego_de_muebles j "
+            "select j.id, j.nombre, j.orden, p.artefacto_raiz_id as raiz_id, p.tipo, p.dx_m, p.dy_m, p.giro_grados from juego_de_muebles j "
             "left join juego_de_muebles_pieza p on p.juego_id = j.id where cast(:j as uuid) is null or j.id = cast(:j as uuid) "
             "order by j.orden, lower(j.nombre), j.id, p.orden",
             j=str(juego_id) if juego_id else None,
@@ -107,7 +107,7 @@ class RepositorioMueblesSQL:
         for f in filas:
             juego = juegos.setdefault(f["id"], {"id": f["id"], "nombre": f["nombre"], "orden": f["orden"], "piezas": []})
             if f["raiz_id"] is not None:
-                juego["piezas"].append({"raiz_id": f["raiz_id"], "tipo": f["tipo"], "dx_m": f["dx_m"], "dy_m": f["dy_m"]})
+                juego["piezas"].append({"raiz_id": f["raiz_id"], "tipo": f["tipo"], "dx_m": f["dx_m"], "dy_m": f["dy_m"], "giro_grados": f["giro_grados"]})
         return list(juegos.values())
 
     async def crear_juego(self, *, juego_id: UUID, nombre: str, orden: int, piezas: Sequence[dict[str, Any]], autor_id: UUID) -> None:
@@ -121,9 +121,9 @@ class RepositorioMueblesSQL:
             raise ErrorDeArtefactoGeneral(f"Ya hay un juego que se llama «{nombre}».") from e
         await self._sesion.execute(
             text(
-                "insert into juego_de_muebles_pieza (org_id, juego_id, artefacto_raiz_id, tipo, dx_m, dy_m, orden) "
-                "select app.current_org_id(), :j, x.raiz_id, x.tipo, x.dx_m, x.dy_m, x.orden "
-                "from jsonb_to_recordset(cast(:p as jsonb)) as x(raiz_id uuid, tipo text, dx_m numeric, dy_m numeric, orden int)"
+                "insert into juego_de_muebles_pieza (org_id, juego_id, artefacto_raiz_id, tipo, dx_m, dy_m, giro_grados, orden) "
+                "select app.current_org_id(), :j, x.raiz_id, x.tipo, x.dx_m, x.dy_m, coalesce(x.giro_grados, 0), x.orden "
+                "from jsonb_to_recordset(cast(:p as jsonb)) as x(raiz_id uuid, tipo text, dx_m numeric, dy_m numeric, giro_grados numeric, orden int)"
             ),
             {"j": str(juego_id), "p": json.dumps([{**p, "raiz_id": str(p["raiz_id"]), "orden": n} for n, p in enumerate(piezas)], default=float)},
         )

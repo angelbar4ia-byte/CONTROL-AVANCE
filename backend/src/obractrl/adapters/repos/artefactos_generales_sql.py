@@ -336,9 +336,9 @@ class RepositorioArtefactosGeneralesSQL:
     async def colocar(self, obra_id: UUID, filas: Sequence[dict[str, Any]], *, autor_id: UUID) -> list[UUID]:
         nuevas = await self._filas(
             """
-            insert into artefacto_colocado (id, org_id, obra_id, trazo_id, vano_id, artefacto_id, tipo, espacio_id, opciones, autor_id)
+            insert into artefacto_colocado (id, org_id, obra_id, trazo_id, vano_id, artefacto_id, tipo, espacio_id, opciones, giro_grados, autor_id)
             select (x->>'id')::uuid, app.current_org_id(), :o, (x->>'trazo_id')::uuid, (x->>'vano_id')::uuid, (x->>'artefacto_id')::uuid, x->>'tipo',
-                   (x->>'espacio_id')::uuid, coalesce(x->'opciones', '{}'::jsonb), :u
+                   (x->>'espacio_id')::uuid, coalesce(x->'opciones', '{}'::jsonb), coalesce((x->>'giro_grados')::numeric, 0), :u
               from jsonb_array_elements(cast(:f as jsonb)) x
             returning id
             """,

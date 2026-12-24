@@ -45097,6 +45097,24 @@
             "title": "Reemplazar",
             "description": "Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro).",
             "default": false
+          },
+          "giro_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Giro Grados",
+            "description": "Hacia dónde mira el símbolo en el plano."
           }
         },
         "type": "object",
@@ -81940,6 +81958,24 @@
               }
             ],
             "title": "Opciones"
+          },
+          "giro_grados": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMaximum": 360.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Giro Grados",
+            "description": "Hacia dónde mira el símbolo en el plano."
           }
         },
         "type": "object",

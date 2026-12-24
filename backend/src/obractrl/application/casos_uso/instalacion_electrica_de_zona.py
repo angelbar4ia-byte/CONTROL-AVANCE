@@ -10,7 +10,7 @@
 **Precedencia de campo (D-387/D-388)**: la ranura eléctrica en muro va antes de la cadena de cerramiento. El cálculo avisa, con los datos que ya hay (la etapa de la partida de la ranura
 y la de la cadena en el mismo nivel y espacio), cuando la cadena está en una etapa anterior; no hay programa ni CPM aquí.
 
-Solo Control de obra escribe (la API y RLS). **Sin doble conteo**: un punto o una línea mide una sola instalación y cada una cae en **un** espacio. El cálculo vive en el dominio
+Las salidas, los recorridos a mano y los ajustes son de Control de obra; el recorrido automático que sale con un mueble lo escribe quien lo pone (API y RLS). **Sin doble conteo**: un punto o una línea mide una sola instalación y cada una cae en **un** espacio. El cálculo vive en el dominio
 (`instalacion_electrica`); aquí solo se arma su entrada desde la base. No toca el catálogo ni usa las claves en revisión.
 """
 

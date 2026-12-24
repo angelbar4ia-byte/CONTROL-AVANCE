@@ -102,7 +102,7 @@ export function useColocacion(planoId: string, onAviso: (aviso: string) => void)
       version_plano: versionPlano,
       fuente,
       restaurar: true,
-      instancias: [{ geometria_wkt: wkt, tipo: puesto.tipo, espacio_id: puesto.espacio_id, opciones: puesto.opciones }],
+      instancias: [{ geometria_wkt: wkt, tipo: puesto.tipo, espacio_id: puesto.espacio_id, opciones: puesto.opciones, giro_grados: puesto.giro_grados }],
     };
     return () => mandar(planoDestino, data);
   }
@@ -128,7 +128,9 @@ export function useColocacion(planoId: string, onAviso: (aviso: string) => void)
       artefacto_id: hoy,
       version_plano: versionPlano,
       restaurar: true,
-      instancias: [{ geometria_wkt: wkt, tipo: ficha.tipos.some((t) => t.clave === puesto.tipo) ? puesto.tipo : null, opciones }],
+      instancias: [
+        { geometria_wkt: wkt, tipo: ficha.tipos.some((t) => t.clave === puesto.tipo) ? puesto.tipo : null, opciones, giro_grados: puesto.giro_grados },
+      ],
     };
     return () => mandar(planoDestino, data);
   }

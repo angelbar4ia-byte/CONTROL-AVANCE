@@ -41,8 +41,10 @@ class CargarMuebles:
     async def ejecutar(self, *, autor_id: UUID, rol: str) -> dict[str, Any]:
         exigir_que_edita(rol)
         ya: set[str] = set()
+        nombres: set[str] = set()
         for a in await self._repo.listar():
             ya.update(str(x).upper() for x in (a["clave"], a["clave_propuesta"]) if x)
+            nombres.add(str(a["nombre"]).casefold())
         claves = sorted({c for m in MUEBLES for e in m[5] for c, _ in e[5]})
         catalogo = await self._muebles.conceptos_por_clave(claves)
         async with self._uow:
@@ -56,6 +58,10 @@ class CargarMuebles:
         for propuesta, nombre, grupo, simbolo, tipos, elementos in MUEBLES:
             if propuesta in ya:
                 existentes += 1
+                continue
+            if nombre.casefold() in nombres:
+                motivo = f"Ya hay un artefacto llamado «{nombre}»: no se dio de alta. Cámbiale el nombre y vuelve a cargar."
+                omitidos.append({"mueble": nombre, "elemento": None, "motivo": motivo})
                 continue
             puestos = []
             for elemento, servicio, lugar, cantidad, va_en, equivalentes in elementos:
@@ -119,7 +125,7 @@ class GestionarJuegos:
                 piezas.append(
                     {
                         "raiz_id": p["raiz_id"], "artefacto_id": autorizacion_del_artefacto(suyas)["se_traza_con_id"], "nombre": actual["nombre"],
-                        "simbolo": actual["simbolo"], "tipo": p["tipo"], "dx_m": float(p["dx_m"]), "dy_m": float(p["dy_m"]),
+                        "giro_grados": float(p.get("giro_grados") or 0), "simbolo": actual["simbolo"], "tipo": p["tipo"], "dx_m": float(p["dx_m"]), "dy_m": float(p["dy_m"]),
                     }
                 )
             faltan = list(dict.fromkeys(p["nombre"] for p in piezas if p["artefacto_id"] is None))
@@ -175,7 +181,7 @@ class GestionarJuegos:
         origen = puntos[str(pedidos[0])]["geojson"]["coordinates"]
         piezas = [
             {
-                "raiz_id": fichas[p["artefacto_id"]]["raiz_id"], "tipo": p["tipo"],
+                "raiz_id": fichas[p["artefacto_id"]]["raiz_id"], "tipo": p["tipo"], "giro_grados": float(p["giro_grados"] or 0),
                 "dx_m": round((p["geojson"]["coordinates"][0] - origen[0]) * escala, 3),
                 "dy_m": round((p["geojson"]["coordinates"][1] - origen[1]) * escala, 3),
             }
@@ -224,6 +230,8 @@ class GestionarJuegos:
             {
                 "artefacto_id": p["artefacto_id"], "tipo": p["tipo"], "geometria_wkt": f"POINT({x:.6f} {y:.6f})",
                 "espacio_id": cuarto["espacio_id"] if cuarto else None,
+                # Si el juego se giró para caber, cada símbolo gira con él.
+                "giro_grados": (p["giro_grados"] + acomodo.giro_grados) % 360,
             }
             for p, (x, y) in zip(juego["piezas"], acomodo.puntos, strict=True)
         ]

@@ -532,3 +532,124 @@ async def test_poner_uno_cuesta_lo_mismo_con_uno_que_con_doscientos_y_cien_no_cu
     assert con_doscientos[0] <= uno[0] + 3
     # Las escrituras crecen con lo que se pone; las lecturas son unas cuantas por recorrido nuevo, lejos de cien veces las de uno.
     assert cien[1] <= uno[1] * 12
+
+
+# -- Correcciones de la revisión --------------------------------------------------------------------------------------------------------------
+
+
+async def _linea(trazo: str) -> list[tuple[float, float]]:
+    [f] = await _sql(
+        "select ST_X(ST_StartPoint(geometria)) x0, ST_Y(ST_StartPoint(geometria)) y0, ST_X(ST_EndPoint(geometria)) x1, ST_Y(ST_EndPoint(geometria)) y1 "
+        "from trazo where id = :i",
+        i=trazo,
+    )
+    return [(round(float(f["x0"]), 3), round(float(f["y0"]), 3)), (round(float(f["x1"]), 3), round(float(f["y1"]), 3))]
+
+
+async def _trazados(obra: Obra) -> dict[str, str]:
+    filas = await _sql("select trazo_id, trazado from instalacion_hidrosanitaria_zona where obra_id = :o and elemento_clave like 'REC-%'", o=str(obra.e.obra_id))
+    return {str(f["trazo_id"]): f["trazado"] for f in filas}
+
+
+@pytest.mark.parametrize("quien", ["control", "residente"])
+async def test_mover_el_mueble_junto_con_su_tuberia_la_rehace_desde_el_punto(
+    quien: str, control: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC")
+    await obra.origen("hidraulica", "POINT(10 0)")
+    await obra.origen("sanitaria", "POINT(0 10)")
+    # Cada quien mueve lo suyo: el que mueve es quien lo pone.
+    cliente = control if quien == "control" else residente
+    cuerpo = {"artefacto_id": obra.muebles["MUE-WC"]["id"], "version_plano": 1, "instancias": [{"geometria_wkt": "POINT(2 3)"}]}
+    [wc] = await ok(await cliente.post(f"{API}/planos/{obra.plano}/artefactos", json=cuerpo), 201)
+    lineas = list(await _trazados(obra))
+    pedidos = [wc["trazo_id"], *lineas]
+    r = await cliente.post(f"{API}/trazos/transformar", json={"trazo_ids": pedidos, "dx": "5", "dy": "0"})
+    assert r.status_code == 200, r.text
+    assert sorted(x["trazo_id"] for x in r.json()["trazos"]) == sorted(pedidos)
+    assert await _trazados(obra) == dict.fromkeys(lineas, "auto")
+    extremos = [await _linea(t) for t in lineas]
+    assert sorted(x[0] for x in extremos) == [(7, 3)] * 2 and sorted(x[1] for x in extremos) == [(0, 10), (10, 0)]
+    assert (await control.delete(f"{API}/trazos/{wc['trazo_id']}")).status_code in (200, 204)
+    assert await obra.lineas() == set() and await obra.medido() == {}
+
+
+async def test_mover_una_salida_junto_con_su_linea_no_la_mueve_dos_veces(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.origen("hidraulica", "POINT(10 0)")
+    salida = await _salida(obra, "instalaciones-hidrosanitarias", "SAL-HID", "POINT(4 4)", aparato="wc", con_mueble=True)
+    [linea] = list(await _trazados(obra))
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [salida["trazo_id"], linea], "dx": "5", "dy": "0"})
+    assert r.status_code == 200, r.text
+    assert await _linea(linea) == [(9, 4), (10, 0)] and (await _trazados(obra))[linea] == "auto"
+
+
+async def test_al_mover_dos_origenes_juntos_cada_mueble_llega_al_suyo_ya_movido(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC")
+    for p in ("POINT(10 0)", "POINT(30 0)"):
+        await obra.origen("hidraulica", p)
+    await obra.colocar("MUE-WC", "POINT(12 3)", "POINT(28 3)")
+    origenes = await _sql("select trazo_id from origen_de_instalacion where plano_id = :p", p=obra.plano)
+    r = await control.post(f"{API}/trazos/transformar", json={"trazo_ids": [str(f["trazo_id"]) for f in origenes], "dx": "0", "dy": "-4"})
+    assert r.status_code == 200, r.text
+    assert sorted([(await _linea(t))[1] for t in await _trazados(obra)]) == [(10, -4), (30, -4)]
+
+
+async def test_un_nombre_que_ya_existe_omite_ese_mueble_y_los_demas_entran(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await ok(await control.post(f"{API}/artefactos", json={"nombre": "wc", "forma": "punto"}), 201)
+    for vuelta in range(2):
+        r = await obra.cargar()
+        assert any(o["mueble"] == "WC" and "Ya hay un artefacto llamado" in o["motivo"] for o in r["omitidos"]), r["omitidos"]
+        assert bool(r["creados"]) is (vuelta == 0)
+
+
+async def test_validar_varios_le_pone_su_clave_a_uno_ya_validado_sin_ella(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    uno = obra.muebles["SAL-CON"]["id"]
+    await ok(await control.post(f"{API}/artefactos/{uno}/validacion", json={"aceptar_avisos": True}))
+    await ok(await obra.validar("SAL-CON", "SAL-CEN"))
+    assert (await ok(await control.get(f"{API}/artefactos/{uno}")))["clave"] == "SAL-CON"
+    await obra.colocar("SAL-CON", "POINT(1 1)")
+
+
+async def test_el_giro_del_simbolo_se_conserva_y_cambiarlo_no_rehace_la_obra(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC")
+    [wc] = await obra.colocar("MUE-WC", "POINT(2 3)", giro_grados="90")
+    assert wc["giro_grados"] == 90
+    trazo = await _trazo(control, obra.plano, "POINT(4 3)")
+    cuerpo = {"artefacto_id": obra.muebles["MUE-WC"]["id"], "giro_grados": "270"}
+    assert (await ok(await control.put(f"{API}/trazos/{trazo}/artefacto", json=cuerpo)))["giro_grados"] == 270
+
+    consultas: list[str] = []
+
+    def anota(_c: Any, _cu: Any, sql: str, *_: Any) -> None:
+        consultas.append(sql)
+
+    event.listen(Engine, "before_cursor_execute", anota)
+    try:
+        r = await ok(await control.put(f"{API}/artefactos-colocados/{wc['id']}", json={"giro_grados": "180"}))
+    finally:
+        event.remove(Engine, "before_cursor_execute", anota)
+    assert r["giro_grados"] == 180 and len(consultas) < 25, len(consultas)
+
+    juego = await ok(await control.post(f"{API}/juegos", json={"nombre": "Girado", "colocado_ids": [wc["id"]]}), 201)
+    puesto = await ok(await control.post(f"{API}/planos/{obra.plano}/juegos", json={"juego_id": juego["id"], "version_plano": 1, "geometria_wkt": "POINT(8 8)"}), 201)
+    assert [c["giro_grados"] for c in puesto["colocados"]] == [180]

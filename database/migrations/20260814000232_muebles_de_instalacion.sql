@@ -45,6 +45,7 @@ create table if not exists juego_de_muebles_pieza (
   tipo              text,
   dx_m              numeric(8,3) not null,
   dy_m              numeric(8,3) not null,
+  giro_grados       numeric(5,1) not null default 0 check (giro_grados >= 0 and giro_grados < 360),
   orden             integer not null default 0
 );
 create index if not exists ix_juego_de_muebles_pieza on juego_de_muebles_pieza (juego_id, orden);

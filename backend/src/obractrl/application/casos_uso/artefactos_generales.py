@@ -324,13 +324,16 @@ class GestionarArtefactos:
             raise ErrorDeArtefactoGeneral("No se validó ninguno. " + " ".join(problemas))
         async with self._uow:
             for ficha in fichas:
-                if ficha["validacion"] == "validada":
+                validada = ficha["validacion"] == "validada"
+                if validada and ficha["clave"]:
                     continue
+                # A uno ya validado que aún no tiene clave se le pone: sin ella no se puede usar en el plano.
                 await self._repo.fijar_catalogo(
                     ficha["id"], clave=claves[ficha["id"]], clave_propuesta=ficha["clave_propuesta"], unidad_id=ficha["unidad_id"],
                     familia_id=ficha["familia_id"],
                 )
-                await self._repo.validar(ficha["id"], usuario_id=usuario_id)
+                if not validada:
+                    await self._repo.validar(ficha["id"], usuario_id=usuario_id)
             await self._uow.commit()
         return [{**i, "validacion": "validada"} for i in informes]
 
@@ -562,7 +565,7 @@ class ColocarArtefactos:
         datos = [
             {
                 "artefacto_id": p, "tipo": tipo_del_colocado(fichas[p][0]["tipos"], i.get("tipo")),
-                "opciones": limpiar_opciones(i.get("opciones"), fichas[p][1]), "espacio_id": i.get("espacio_id"),
+                "opciones": limpiar_opciones(i.get("opciones"), fichas[p][1]), "espacio_id": i.get("espacio_id"), "giro_grados": i.get("giro_grados"),
             }
             for i, p in zip(instancias, pedidos, strict=True)
         ]
@@ -638,7 +641,7 @@ class ColocarArtefactos:
 
     async def poner_en_trazo(
         self, trazo_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, reemplazar: bool,
-        autor_id: UUID, restaurar: bool = False,
+        autor_id: UUID, restaurar: bool = False, giro_grados: Any = None,
     ) -> dict[str, Any]:
         trazo = await self._repo.trazo(trazo_id)
         if trazo is None:
@@ -669,6 +672,8 @@ class ColocarArtefactos:
         if espacio_id:
             await self._exigir_espacios(trazo["obra_id"], [espacio_id])
         puesto = await self._repo.colocado_en(trazo_id=trazo_id)
+        if giro_grados is not None:
+            datos["giro_grados"] = giro_grados
         async with self._uow:
             if enlaces:
                 await self._dejar.del_trazo(trazo_id)
@@ -720,6 +725,15 @@ class ColocarArtefactos:
         ficha = await self._repo.obtener(puesto["artefacto_id"]) if puesto is not None else None
         if puesto is None or ficha is None:
             raise ArtefactoNoEncontrado("Ese artefacto ya no está puesto o no está en tu alcance.")
+        if set(cambios) == {"giro_grados"}:
+            # Solo el símbolo: ni cantidades ni recorridos cambian, así que no se rehace la obra.
+            async with self._uow:
+                await self._repo.cambiar_colocado(
+                    colocado_id, artefacto_id=puesto["artefacto_id"], tipo=puesto["tipo"], espacio_id=puesto["espacio_id"], opciones=puesto["opciones"],
+                    giro_grados=cambios["giro_grados"],
+                )
+                await self._uow.commit()
+            return (await self._como_quedaron([colocado_id]))[0]
         elementos = elementos_del_artefacto((await self._repo.elementos_de([ficha["id"]])).get(str(ficha["id"]), []))
         espacio = cambios.get("espacio_id", puesto["espacio_id"])
         if "espacio_id" in cambios and espacio:

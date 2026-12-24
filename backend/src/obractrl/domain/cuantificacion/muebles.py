@@ -77,6 +77,8 @@ class Acomodo:
     puntos: tuple[Punto, ...]
     apretado: bool = False
     """Verdadero: no cupieron separadas y alguna quedó encima de otra."""
+    giro_grados: float = 0
+    """Cuánto se giró el juego entero para caber (0, 90, 180 o 270): cada símbolo gira con él."""
 
 
 def _dentro(p: Punto, poligono: Sequence[Punto], margen: float) -> bool:
@@ -97,7 +99,7 @@ def _libre(p: Punto, otros: Sequence[Punto], separacion: float) -> bool:
     return all(math.dist(p, o) >= separacion - 1e-9 for o in otros)
 
 
-def _rigido(objetivos: Sequence[Punto], poligono: Sequence[Punto], ocupados: Sequence[Punto], margen: float, separacion: float) -> list[Punto] | None:
+def _rigido(objetivos: Sequence[Punto], poligono: Sequence[Punto], ocupados: Sequence[Punto], margen: float, separacion: float) -> tuple[list[Punto], float] | None:
     """El acomodo tal cual, corrido lo necesario para caber en el cuarto; si no cabe, girado. ``None``: no cabe de ninguna forma."""
     xs, ys = [p[0] for p in poligono], [p[1] for p in poligono]
     cx = sum(p[0] for p in objetivos) / len(objetivos)
@@ -109,13 +111,13 @@ def _rigido(objetivos: Sequence[Punto], poligono: Sequence[Punto], ocupados: Seq
             return (bajo + alto) / 2
         return min(max(0.0, bajo), alto)
 
-    for seno, coseno in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+    for giro, (seno, coseno) in zip((0, 90, 180, 270), ((0, 1), (1, 0), (0, -1), (-1, 0)), strict=True):
         girados = [(cx + (x - cx) * coseno - (y - cy) * seno, cy + (x - cx) * seno + (y - cy) * coseno) for x, y in objetivos]
         dx = corrimiento([p[0] for p in girados], min(xs) + margen, max(xs) - margen)
         dy = corrimiento([p[1] for p in girados], min(ys) + margen, max(ys) - margen)
         movidos = [(x + dx, y + dy) for x, y in girados]
         if all(_dentro(p, poligono, margen) and _libre(p, ocupados, separacion) and _libre(p, movidos[:n], separacion) for n, p in enumerate(movidos)):
-            return movidos
+            return movidos, giro
     return None
 
 
@@ -135,7 +137,7 @@ def acomodar(
     margen, separacion = MARGEN_M / e, SEPARACION_M / e
     rigido = _rigido(objetivos, cuarto, ocupados, margen, separacion)
     if rigido is not None:
-        return Acomodo(tuple(rigido))
+        return Acomodo(tuple(rigido[0]), giro_grados=rigido[1])
     xs, ys = [p[0] for p in cuarto], [p[1] for p in cuarto]
     paso = max(_PASO_M / e, math.sqrt((max(xs) - min(xs)) * (max(ys) - min(ys)) / _CANDIDATOS_MAXIMOS))
     candidatos = [

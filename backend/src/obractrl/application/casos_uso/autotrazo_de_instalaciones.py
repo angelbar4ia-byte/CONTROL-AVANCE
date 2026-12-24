@@ -99,16 +99,16 @@ class TrazoAutomaticoDeRecorridos:
 
     _origenes: RepositorioOrigenesDeInstalacion | None = None
     de_muebles: Any | None = None
-
-    async def _zona(self, zona_id: UUID) -> dict[str, Any]:
-        """La zona de losa de una salida; la lee cada instalación."""
-        raise NotImplementedError
     """El `LectorDeMuebles` (I1): qué elementos de muebles traen cada recorrido."""
     _instalaciones: Any
     _uow: UnidadDeTrabajoConRetorno
     _resincronizar: Any
 
     # ── lo que cada gestor define ──
+    async def _zona(self, zona_id: UUID) -> dict[str, Any]:
+        """La zona de losa de una salida; la lee cada instalación."""
+        raise NotImplementedError
+
     def _maneja_salida(self, clave: str) -> bool:  # pragma: no cover - lo define el gestor
         raise NotImplementedError
 
@@ -479,6 +479,30 @@ class AutotrazoDeInstalaciones:
         obra = await self._origenes.obra_del_plano(plano_id)
         if obra is not None:
             await self._sincronizador.de_la_obra(obra)
+
+    async def se_rehacen_desde_su_punto(self, trazo_ids: list[UUID]) -> set[UUID]:
+        """De lo que se va a mover: las líneas de recorridos automáticos cuyo punto (salida o mueble) va en la misma selección. No se transforman ni pasan a mano."""
+        elegidos = {str(t) for t in trazo_ids}
+        lineas: set[UUID] = set()
+        for trazo_id in trazo_ids:
+            for g in self._gestores:
+                inst = await g._instalaciones.de_trazo(trazo_id)
+                if inst is None:
+                    continue
+                if inst["elemento_clave"].startswith("REC-") and inst.get("trazado") == "auto" and elegidos & await self._puntos_del_recorrido(g, inst):
+                    lineas.add(trazo_id)
+                break
+        return lineas
+
+    async def _puntos_del_recorrido(self, gestor: TrazoAutomaticoDeRecorridos, inst: dict[str, Any]) -> set[str]:
+        """Los trazos de los puntos que traen ese recorrido."""
+        puntos = set(await self._muebles.puntos_de(inst["id"])) if self._muebles is not None else set()
+        completo = await gestor._instalaciones.uno(inst["id"])
+        for salida_id in (completo or {}).get("conectadas") or []:
+            salida = await gestor._instalaciones.uno(salida_id)
+            if salida is not None:
+                puntos.add(str(salida["trazo_id"]))
+        return puntos
 
     async def al_mover_muebles(self, trazo_ids: list[UUID], *, autor_id: UUID | None) -> None:
         """Después de mover: los muebles de esos trazos rehacen sus recorridos, todos de una vez."""

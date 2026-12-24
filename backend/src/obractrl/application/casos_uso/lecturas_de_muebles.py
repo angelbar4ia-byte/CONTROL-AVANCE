@@ -1,5 +1,5 @@
-"""Al poner varios muebles de una vez, los orígenes, la red de muros, la alineación de la hoja y las zonas se leen una sola vez (I1). Solo guarda lo que el
-trazo de recorridos no cambia."""
+"""Al trazar varios muebles de una vez, los orígenes, la red de muros, la alineación de la hoja y las zonas se leen una sola vez (I1). Solo guarda lo que el
+trazo de recorridos no cambia, y dura una llamada a `sincronizar`: entre llamadas, los orígenes o los muros pueden haberse movido."""
 
 from __future__ import annotations
 
@@ -13,6 +13,9 @@ class _ConMemoria:
     def __init__(self, repo: Any) -> None:
         self._repo = repo
         self._leido: dict[tuple[Any, ...], Any] = {}
+
+    def olvidar(self) -> None:
+        self._leido.clear()
 
     def __getattr__(self, nombre: str) -> Any:
         return getattr(self._repo, nombre)

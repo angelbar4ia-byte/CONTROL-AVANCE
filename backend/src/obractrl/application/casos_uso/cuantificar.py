@@ -2789,10 +2789,16 @@ class TransformarTrazos:
         self._red = red
 
     async def ejecutar(self, cmd: ComandoTransformarTrazos) -> list[TrazoTransformado]:
+        # Una línea de recorrido automático que va junto con su punto no se transforma (se movería dos veces): se rehace desde el punto ya movido.
+        se_rehacen: set[UUID] = set()
+        if self._autotrazo is not None and len(cmd.trazo_ids) > 1:
+            se_rehacen = await self._autotrazo.se_rehacen_desde_su_punto(list(cmd.trazo_ids))
         for trazo_id in cmd.trazo_ids:
             trazo = await self._trazos.obtener(trazo_id)
             if trazo is None or trazo.get("hueco_de") is not None:
                 raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
+            if trazo_id in se_rehacen:
+                continue
             if cmd.rol not in _ROLES_QUE_TOCAN_PROTOTIPO and (
                 trazo.get("autor_id") != cmd.usuario_id or trazo.get("aprobado_por") is not None
             ):
@@ -2820,7 +2826,8 @@ class TransformarTrazos:
                 pivote_de_tramos = await self._red.mover_grupo(tramos, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote)
                 resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote_de_tramos) for t in tramos)
             obras_a_rehacer: dict[UUID, None] = {}
-            for trazo_id in cmd.trazo_ids:
+            movidos = [t for t in cmd.trazo_ids if t not in se_rehacen]
+            for trazo_id in movidos:
                 if trazo_id in tramos:
                     if self._tomas is not None:
                         obra = await self._tomas.obra_si_es_elemento(trazo_id)
@@ -2838,7 +2845,11 @@ class TransformarTrazos:
                 if self._autotrazo is not None:
                     await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id, ajusta_a_mano=cmd.rol is Rol.CONTROL_OBRA)
             if self._autotrazo is not None:
-                await self._autotrazo.al_mover_muebles(list(cmd.trazo_ids), autor_id=cmd.usuario_id)
+                await self._autotrazo.al_mover_muebles(movidos, autor_id=cmd.usuario_id)
+            # La respuesta trae todo lo pedido, también lo que se rehízo en vez de moverse.
+            if se_rehacen:
+                pivote = cmd.pivote or (resultado[0].pivote if resultado else (Decimal(0), Decimal(0)))
+                resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote) for t in cmd.trazo_ids if t in se_rehacen)
             # Cada obra se rehace UNA vez, al final, y no una por cada trazo movido.
             for obra in obras_a_rehacer:
                 await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]

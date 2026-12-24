@@ -162,7 +162,9 @@ class _Enlace:
 
 
 class RecorridosDeMuebles:
-    def __init__(self, *, lector: LectorDeMuebles, muebles: Any, gestores: Sequence[Any]) -> None:
+    def __init__(self, *, lector: LectorDeMuebles, muebles: Any, gestores: Sequence[Any], memorias: Sequence[Any] = ()) -> None:
+        # Lo que se lee una vez por llamada (orígenes, muros, zonas).
+        self._memorias = list(memorias)
         self._lector = lector
         self._muebles = muebles
         self._gestores = list(gestores)
@@ -192,6 +194,7 @@ class RecorridosDeMuebles:
         """Deja los recorridos de esos puestos como los pide lo que hoy llevan. No confirma. Por colocado: ``{recorridos, aviso}``."""
         if not colocado_ids:
             return {}
+        self._olvidar()
         _, salidas, _ = await self._lector.elementos(colocado_ids)
         existentes = await self._existentes(colocado_ids)
         resultado: dict[str, dict[str, Any]] = {str(c): {"recorridos": [], "aviso": None} for c in colocado_ids}
@@ -237,6 +240,10 @@ class RecorridosDeMuebles:
         aviso: str | None = trazado["aviso"]
         return aviso
 
+    def _olvidar(self) -> None:
+        for memoria in self._memorias:
+            memoria.olvidar()
+
     async def de_colocados(self, colocado_ids: Sequence[Any]) -> dict[str, list[Any]]:
         salida: dict[str, list[Any]] = {}
         for r in await self._muebles.recorridos(colocado_ids):
@@ -263,8 +270,14 @@ class RecorridosDeMuebles:
     async def de_un_mueble(self, recorrido_id: UUID) -> bool:
         return bool(await self._muebles.de_recorridos([recorrido_id]))
 
+    async def puntos_de(self, recorrido_id: UUID) -> list[str]:
+        """Los trazos de los muebles que traen ese recorrido."""
+        colocados = [e["colocado_id"] for e in await self._muebles.de_recorridos([recorrido_id])]
+        return [str(p["trazo_id"]) for p in await self._muebles.puntos(colocados)] if colocados else []
+
     async def volver_a_trazar(self, recorrido_id: UUID, *, autor_id: UUID, horizontal_primero: bool | None = None) -> None:
         """Rehace (aunque estuvieran a mano) los recorridos del elemento que trajo este. No confirma."""
+        self._olvidar()
         for enlace in await self._muebles.de_recorridos([recorrido_id]):
             colocado = enlace["colocado_id"]
             _, salidas, _ = await self._lector.elementos([colocado])

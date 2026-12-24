@@ -1854,7 +1854,7 @@ def _recorridos_de_muebles(sesion: SesionRLS) -> RecorridosDeMuebles:
     gestores: list[Any] = [_instalacion_electrica_de_zona(sesion), _instalacion_hidrosanitaria_de_zona(sesion), _instalacion_de_gas_de_zona(sesion)]
     for g in gestores:
         g._origenes, g._zonas = origenes, zonas
-    return RecorridosDeMuebles(lector=_lector_de_muebles(sesion), muebles=RepositorioMueblesSQL(sesion), gestores=gestores)
+    return RecorridosDeMuebles(lector=_lector_de_muebles(sesion), muebles=RepositorioMueblesSQL(sesion), gestores=gestores, memorias=(origenes, zonas))
 
 
 def _autotrazo_de_instalaciones(sesion: SesionRLS) -> AutotrazoDeInstalaciones:

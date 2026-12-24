@@ -231,6 +231,7 @@ class InstanciaPeticion(BaseModel):
     tipo: str | None = Field(default=None, max_length=40)
     espacio_id: UUID | None = None
     opciones: dict[str, OpcionDeElemento] | None = None
+    giro_grados: Decimal | None = Field(default=None, ge=0, lt=360, description="Hacia dónde mira el símbolo en el plano.")
 
 
 class ColocarArtefactosPeticion(BaseModel):
@@ -251,6 +252,7 @@ class ArtefactoEnVanoPeticion(BaseModel):
 
 class ArtefactoEnTrazoPeticion(ArtefactoEnVanoPeticion):
     reemplazar: bool = Field(default=False, description="Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro).")
+    giro_grados: Decimal | None = Field(default=None, ge=0, lt=360, description="Hacia dónde mira el símbolo en el plano.")
 
 
 class CambioDeColocadoPeticion(BaseModel):
@@ -541,7 +543,7 @@ async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion
 async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
     return await caso_uso.poner_en_trazo(
         trazo_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
-        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, restaurar=peticion.restaurar,
+        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, restaurar=peticion.restaurar, giro_grados=peticion.giro_grados,
     )
 
 

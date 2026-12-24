@@ -9,6 +9,7 @@ import type { InstanciaPeticionArtefactoId } from "./instanciaPeticionArtefactoI
 import type { InstanciaPeticionTipo } from "./instanciaPeticionTipo";
 import type { InstanciaPeticionEspacioId } from "./instanciaPeticionEspacioId";
 import type { InstanciaPeticionOpciones } from "./instanciaPeticionOpciones";
+import type { InstanciaPeticionGiroGrados } from "./instanciaPeticionGiroGrados";
 
 export interface InstanciaPeticion {
   /** @maxLength 20000 */
@@ -18,4 +19,6 @@ export interface InstanciaPeticion {
   tipo?: InstanciaPeticionTipo;
   espacio_id?: InstanciaPeticionEspacioId;
   opciones?: InstanciaPeticionOpciones;
+  /** Hacia dónde mira el símbolo en el plano. */
+  giro_grados?: InstanciaPeticionGiroGrados;
 }
