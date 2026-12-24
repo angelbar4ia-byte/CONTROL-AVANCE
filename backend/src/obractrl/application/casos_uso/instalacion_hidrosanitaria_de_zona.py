@@ -33,7 +33,7 @@ from obractrl.application.casos_uso.zonas_de_losa import ZonaDeLosaNoEncontrada
 from obractrl.application.puertos.instalacion_hidrosanitaria_de_zona import (
     RepositorioInstalacionesHidrosanitariasDeZona,
 )
-from obractrl.application.puertos.repositorios import UnidadDeTrabajo
+from obractrl.application.puertos.repositorios import UnidadDeTrabajoConRetorno
 from obractrl.application.puertos.zonas_de_losa import RepositorioZonasDeLosa
 from obractrl.domain.cuantificacion import instalacion_hidrosanitaria
 from obractrl.domain.cuantificacion.aportes import (
@@ -98,7 +98,7 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         zonas: RepositorioZonasDeLosa,
         instalaciones: RepositorioInstalacionesHidrosanitariasDeZona,
         propuestas: GestionarPropuestasDeInstalacion,
-        uow: UnidadDeTrabajo,
+        uow: UnidadDeTrabajoConRetorno,
         parametrico: Any | None = None,
         sincronizador: Any | None = None,
         origenes: Any | None = None,
@@ -214,15 +214,20 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         """Agrega una salida o un recorrido. Una salida con `autotrazar` (por omisión) trae su recorrido: sale con ella hacia el origen más cercano de su servicio en la hoja (0175)."""
         zona = await self._zona(zona_id)
         datos = await self._datos(zona, **campos)
+        con_recorrido = autotrazar and self._origenes is not None and self._maneja_salida(datos["elemento_clave"])
+        traza = None
         async with self._uow:
             nueva = await self._instalaciones.agregar(zona_id=zona_id, datos=datos, autor_id=autor_id)
             if self._d.es_recorrido(datos["elemento_clave"]):
                 await self._instalaciones.conectar(nueva, datos["salidas_conectadas"])
-            await self._resincronizar(zona["plano_id"])
-            await self._uow.commit()
+            if con_recorrido:
+                traza = await self._trazar_y_confirmar(nueva, zona["plano_id"], autor_id=autor_id)
+            else:
+                await self._resincronizar(zona["plano_id"])
+                await self._uow.commit()
         fila = await self._una(nueva)
-        if autotrazar and self._origenes is not None and self._maneja_salida(datos["elemento_clave"]):
-            fila["autotrazo"] = await self.autotrazar(nueva, autor_id=autor_id)
+        if traza is not None:
+            fila["autotrazo"] = traza
         return fila
 
     async def _una(self, instalacion_id: UUID) -> dict[str, Any]:
@@ -245,15 +250,20 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
             raise ErrorDeInstalacion("La salida está conectada a un recorrido: desconéctala antes de cambiarla de instalación.")
         zona = await self._zona(f["zona_id"])
         datos = await self._datos(zona, espacio_id=espacio_id, propio=instalacion_id, **campos)
+        con_recorrido = autotrazar and autor_id is not None and self._origenes is not None and self._maneja_salida(datos["elemento_clave"])
+        traza = None
         async with self._uow:
             await self._instalaciones.actualizar(instalacion_id, datos)
             if self._d.es_recorrido(datos["elemento_clave"]):
                 await self._instalaciones.conectar(instalacion_id, datos["salidas_conectadas"])
-            await self._resincronizar(zona["plano_id"])
-            await self._uow.commit()
+            if con_recorrido:
+                traza = await self._trazar_y_confirmar(instalacion_id, zona["plano_id"], autor_id=autor_id)  # type: ignore[arg-type]
+            else:
+                await self._resincronizar(zona["plano_id"])
+                await self._uow.commit()
         fila = await self._una(instalacion_id)
-        if autotrazar and autor_id is not None and self._origenes is not None and self._maneja_salida(datos["elemento_clave"]):
-            fila["autotrazo"] = await self.autotrazar(instalacion_id, autor_id=autor_id)
+        if traza is not None:
+            fila["autotrazo"] = traza
         return fila
 
     async def quitar(self, instalacion_id: UUID) -> None:

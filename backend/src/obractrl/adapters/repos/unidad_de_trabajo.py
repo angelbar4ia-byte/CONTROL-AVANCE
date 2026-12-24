@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from types import TracebackType
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, AsyncSessionTransaction
 
 __all__ = ["UnidadDeTrabajoSQL"]
 
@@ -45,6 +45,10 @@ class UnidadDeTrabajoSQL:
         # redundante cuando no hace falta.
         if exc is not None and self._sesion.in_transaction():
             await self._sesion.rollback()
+
+    def punto_de_retorno(self) -> AsyncSessionTransaction:
+        """Un `savepoint`: se libera al salir bien del bloque y se deshace solo él si sale con excepción."""
+        return self._sesion.begin_nested()
 
     async def commit(self) -> None:
         await self._sesion.commit()
