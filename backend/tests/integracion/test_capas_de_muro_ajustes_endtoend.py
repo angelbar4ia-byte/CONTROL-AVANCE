@@ -112,6 +112,9 @@ async def test_la_partida_a_elegir_se_elige_una_vez_por_obra(
     assert len(filas) == 1 and filas[0]["muros"] > 1 and filas[0]["nombre"] == f"{filas[0]['muros']} muros", filas
     assert float(filas[0]["cantidad"]) == pytest.approx(246.60, abs=0.011)
 
+    ficha = await _ficha(casa, casa.muros[("pb", 0)])
+    claves = {r["motivo_clave"] for x in ficha["lados"] for r in x["renglones"] if r["clave"] == "ACA-01010" and r["m2"] and float(r["m2"]) > 0}
+    assert "elige_su_partida" in claves, ficha
     ruta = f"{API}/obras/{escenario.obra_id}/partidas-de-capa"
     pendiente = (await ok(await control.get(ruta)))["por_elegir"]
     assert len(pendiente) == 1 and len(pendiente[0]["opciones"]) == 3 and pendiente[0]["fachada"] is False, pendiente

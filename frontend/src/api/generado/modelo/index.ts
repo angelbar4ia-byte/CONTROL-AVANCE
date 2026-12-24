@@ -3413,6 +3413,7 @@ export * from "./renglonDeCapaDelMuroDibujo";
 export type * from "./renglonDeCapaDelMuroHastaM";
 export type * from "./renglonDeCapaDelMuroM2";
 export type * from "./renglonDeCapaDelMuroMotivo";
+export type * from "./renglonDeCapaDelMuroMotivoClave";
 export type * from "./renglonDeCapaDelMuroPartida";
 export type * from "./renglonDeCapaDelMuroPartidaId";
 export type * from "./renglonDeCapaDelMuroUnidad";

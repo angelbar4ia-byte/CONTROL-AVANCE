@@ -200,7 +200,7 @@ class CapasDelMuro:
                 "uid": r.uid, "nombre": r.nombre, "dibujo": r.dibujo, "cara": r.cara, "concepto_id": r.concepto_id, "clave": r.clave,
                 "descripcion": r.descripcion, "unidad": r.unidad, "desde_m": r.desde_m, "hasta_m": r.hasta_m, "m2": r.m2,
                 "partida_id": r.partida.id if r.partida else None, "partida": r.partida.nombre if r.partida else None, "cuenta": r.cuenta,
-                "motivo": r.texto,
+                "motivo": r.texto, "motivo_clave": r.motivo,
             }
             for r in medidos
         ]

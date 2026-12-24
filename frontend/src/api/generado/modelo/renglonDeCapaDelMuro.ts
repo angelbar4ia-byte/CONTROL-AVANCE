@@ -13,6 +13,7 @@ import type { RenglonDeCapaDelMuroM2 } from "./renglonDeCapaDelMuroM2";
 import type { RenglonDeCapaDelMuroPartidaId } from "./renglonDeCapaDelMuroPartidaId";
 import type { RenglonDeCapaDelMuroPartida } from "./renglonDeCapaDelMuroPartida";
 import type { RenglonDeCapaDelMuroMotivo } from "./renglonDeCapaDelMuroMotivo";
+import type { RenglonDeCapaDelMuroMotivoClave } from "./renglonDeCapaDelMuroMotivoClave";
 
 /**
  * Un concepto de una capa en este lado del muro.
@@ -36,4 +37,6 @@ export interface RenglonDeCapaDelMuro {
   cuenta: boolean;
   /** Si no cuenta, por qué. */
   motivo: RenglonDeCapaDelMuroMotivo;
+  /** La clave del motivo (las de «Sin sumar»: `elige_su_partida`, `falta_partida`…); `null` si cuenta o no es uno de esos. */
+  motivo_clave?: RenglonDeCapaDelMuroMotivoClave;
 }

@@ -26,6 +26,7 @@ from obractrl.adapters.api.v1.capas_esquemas import (
     CaraDeCapa,
     DibujoDeCapa,
 )
+from obractrl.domain.cuantificacion.rastro import MotivoSinSumar
 from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["acabados del muro por capas"])
@@ -166,6 +167,9 @@ class RenglonDeCapaDelMuro(BaseModel):
     partida: str | None
     cuenta: bool
     motivo: str | None = Field(description="Si no cuenta, por qué.")
+    motivo_clave: MotivoSinSumar | None = Field(
+        default=None, description="La clave del motivo (las de «Sin sumar»: `elige_su_partida`, `falta_partida`…); `null` si cuenta o no es uno de esos."
+    )
 
 
 class LadoDelMuroConCapas(BaseModel):
