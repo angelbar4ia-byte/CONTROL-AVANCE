@@ -35,7 +35,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, PanelLeftClose, PanelLeftOpen, Wifi, WifiOff, X } from 'lucide-react';
 
-import { ALCANCE_ROL, NOMBRE_ROL, navegacionDe, tabsDe, type Rol } from './navegacion';
+import { ALCANCE_ROL, NOMBRE_ROL, navegacionDe, tabsDe, type Pendientes, type Rol } from './navegacion';
 import { useTiempoReal, type EstadoEnVivo } from '@/lib/tiempoReal';
 import { fmtSemana } from '@/lib/formato';
 import { useAjuste } from '@/lib/useAjuste';
@@ -52,9 +52,11 @@ interface Props {
    */
   readonly semana: { readonly semana: number; readonly anio: number } | null | undefined;
   readonly enLinea: boolean;
+  /** Lo que espera a esta persona, por ruta del menú. */
+  readonly pendientes?: Pendientes;
 }
 
-export function AppShell({ rol, usuario, semana, enLinea }: Props) {
+export function AppShell({ rol, usuario, semana, enLinea, pendientes = {} }: Props) {
   // El canal de avisos se abre **aquí y solo aquí** (§11.2): dos suscripciones
   // serían dos conexiones por pestaña y cada hecho invalidaría dos veces.
   const enVivo = useTiempoReal();
@@ -105,7 +107,7 @@ export function AppShell({ rol, usuario, semana, enLinea }: Props) {
         onAlternarNavMin={() => fijarNavMin(!navMin)}
       />
 
-      <Sidebar rol={rol} />
+      <Sidebar rol={rol} pendientes={pendientes} />
 
       {/* El velo solo existe con el cajón abierto: tocar fuera lo cierra, que
           es lo que un pulgar intenta primero.
@@ -134,7 +136,7 @@ export function AppShell({ rol, usuario, semana, enLinea }: Props) {
   );
 }
 
-function Sidebar({ rol }: { readonly rol: Rol }) {
+function Sidebar({ rol, pendientes }: { readonly rol: Rol; readonly pendientes: Pendientes }) {
   return (
     <aside className="sidebar" aria-label="Navegación principal">
       <nav>
@@ -144,11 +146,12 @@ function Sidebar({ rol }: { readonly rol: Rol }) {
 
             {seccion.items.map((item) => {
               const Icono = item.icono;
+              const pendiente = pendientes[item.a];
               return (
                 <NavLink
                   key={item.a}
                   to={item.a}
-                  title={item.etiqueta}
+                  title={pendiente ? `${item.etiqueta}: ${pendiente.que}` : item.etiqueta}
                   className={({ isActive }) =>
                     isActive ? 'sidebar__item is-active' : 'sidebar__item'
                   }
@@ -157,6 +160,7 @@ function Sidebar({ rol }: { readonly rol: Rol }) {
                     <Icono size={16} strokeWidth={1.6} />
                   </span>
                   <span>{item.etiqueta}</span>
+                  {pendiente && <span className="sidebar__count sidebar__count--pendiente">{pendiente.n}</span>}
                   {item.soloLectura && (
                     <span className="sidebar__count" title="Solo lectura">
                       L

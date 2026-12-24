@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { navegacionDe, rutaInicial, rutaPermitida, type Rol } from '@/shell/navegacion';
+import { navegacionDe, pendientesDePrecios, rutaInicial, rutaPermitida, type Rol } from '@/shell/navegacion';
 import { colorAvance, fmtFecha, fmtMXN, fmtNum, fmtPct, fmtSemana } from '@/lib/formato';
 
 const ROLES: readonly Rol[] = [
@@ -182,5 +182,24 @@ describe('control de cambio y materiales de la semana en el menú', () => {
 
   it('los cuatro roles de obra llegan a los materiales de la semana', () => {
     for (const rol of ROLES) expect(rutaPermitida(rol, '/materiales-semana')).toBe(true);
+  });
+});
+
+describe('precios que esperan a cada quien (0228)', () => {
+  const cuenta = { pedidos: 2, por_autorizar: 1, resueltos: 1 };
+
+  it('a Costos le tocan los pedidos y a Control de obra también los que autoriza', () => {
+    expect(pendientesDePrecios('costos', cuenta)['/catalogo-global']).toEqual({ n: 2, que: '2 precios pedidos' });
+    expect(pendientesDePrecios('control_obra', cuenta)['/catalogo-global']).toEqual({ n: 3, que: '2 precios pedidos y 1 precio por autorizar' });
+    expect(pendientesDePrecios('proyectos', cuenta)['/catalogo-global']).toBeUndefined();
+  });
+
+  it('a quien pidió le dice que ya hay respuesta', () => {
+    expect(pendientesDePrecios('proyectos', cuenta)['/hojas-de-presupuesto']).toEqual({ n: 1, que: '1 precio que pediste ya tiene respuesta' });
+  });
+
+  it('sin nada que atender no pinta un cero', () => {
+    expect(Object.values(pendientesDePrecios('control_obra', { pedidos: 0, por_autorizar: 0, resueltos: 0 })).filter(Boolean)).toEqual([]);
+    expect(pendientesDePrecios('control_obra', undefined)).toEqual({});
   });
 });

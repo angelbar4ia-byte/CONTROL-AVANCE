@@ -3,14 +3,16 @@
  *
  * Por factor (precio = costo ÷ 0.7, que es 42.86 % sobre el costo) o por porcentajes en cascada, como Opus y Neodata. Por factor, uno
  * de los cuatro se deriva para llegar exacto. Las cuentas son del servidor.
+ *
+ * El sobrecosto puede tener un mínimo (0229). Solo Control de obra baja de ahí, y al guardarlo lo autoriza para esa hoja.
  */
 
 import { useState } from 'react';
 
 import type { ConceptoDeSobrecosto, HojaRespuesta, SobrecostoPeticion } from '@/api/generado/modelo';
-import { fmtMXN } from '@/lib/formato';
+import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { Sheet } from '@/lib/Sheet';
-import { CARGOS, fmtPct, leerSobrecosto, sobreElCosto, type FormaDeSobrecosto } from './reglas';
+import { CARGOS, fmtPct, formaDeVenta, leerSobrecosto, quedaBajoElMinimo, sobreElCosto, sobrecostoDe, type FormaDeSobrecosto } from './reglas';
 
 /** El desglose tal como está guardado. */
 export function DesgloseDeVenta({ hoja }: { readonly hoja: HojaRespuesta }) {
@@ -62,8 +64,33 @@ export function DesgloseDeVenta({ hoja }: { readonly hoja: HojaRespuesta }) {
   );
 }
 
+/** Cómo queda contra el mínimo, y quién autorizó bajar de él. */
+export function ContraElMinimo({ hoja }: { readonly hoja: HojaRespuesta }) {
+  const { venta } = hoja;
+  if (venta.minimo_de_la_organizacion_pct == null) return null;
+  if (hoja.bajo_el_minimo) {
+    return (
+      <div className="row gap-8 text-sm">
+        <span className="badge badge--danger">Bajo el mínimo</span>
+        <span>
+          El sobrecosto es {fmtPct(venta.sobrecosto_pct)} y el mínimo, {fmtPct(venta.minimo_pct!)}. Solo Control de obra puede bajar de ahí.
+        </span>
+      </div>
+    );
+  }
+  return (
+    <span className="text-sm text-mute">
+      {venta.minimo_autorizado_en
+        ? `Control de obra autorizó bajar hasta ${fmtPct(venta.minimo_pct!)} (${venta.minimo_autorizado_por ?? 'sin nombre'}, ${fmtFecha(venta.minimo_autorizado_en)}). El mínimo de la organización es ${fmtPct(venta.minimo_de_la_organizacion_pct)}.`
+        : `El sobrecosto mínimo es ${fmtPct(venta.minimo_de_la_organizacion_pct)}.`}
+    </span>
+  );
+}
+
 interface Props {
   readonly hoja: HojaRespuesta;
+  /** Control de obra puede guardar por debajo del mínimo. */
+  readonly autoriza: boolean;
   readonly ocupado: boolean;
   readonly error: string | null;
   readonly onGuardar: (peticion: SobrecostoPeticion) => void;
@@ -72,20 +99,13 @@ interface Props {
 
 const CONCEPTOS = Object.keys(CARGOS) as ConceptoDeSobrecosto[];
 
-export function EditorDeSobrecosto({ hoja, ocupado, error, onGuardar, onCerrar }: Props) {
-  const { venta } = hoja;
-  const [f, setF] = useState<FormaDeSobrecosto>(() => ({
-    modo: venta.modo,
-    factor: String(Number(venta.factor)),
-    ajusta: venta.ajusta,
-    pct: Object.fromEntries(
-      CONCEPTOS.map((c) => {
-        const cargo = venta.cargos.find((x) => x.concepto === c);
-        return [c, cargo?.pct == null || cargo.derivado ? '' : String(Number(cargo.pct))];
-      }),
-    ) as Record<ConceptoDeSobrecosto, string>,
-  }));
+export function EditorDeSobrecosto({ hoja, autoriza, ocupado, error, onGuardar, onCerrar }: Props) {
+  // Control de obra se mide contra el de la organización: el que ya autorizó aquí lo puede volver a bajar.
+  const minimo = autoriza ? hoja.venta.minimo_de_la_organizacion_pct : hoja.venta.minimo_pct;
+  const [f, setF] = useState<FormaDeSobrecosto>(() => formaDeVenta(hoja.venta));
   const leido = leerSobrecosto(f);
+  const quedaria = sobrecostoDe(f);
+  const debajo = quedaBajoElMinimo(quedaria, minimo);
   const porFactor = f.modo === 'factor';
   const pct = porFactor ? sobreElCosto(f.factor) : null;
 
@@ -140,14 +160,24 @@ export function EditorDeSobrecosto({ hoja, ocupado, error, onGuardar, onCerrar }
             />
           </label>
         ))}
-        <p className="text-xs text-mute">Cada porcentaje va sobre el costo directo más los anteriores.</p>
+        <p className="text-xs text-mute">
+          Cada porcentaje va sobre el costo directo más los anteriores.
+          {!porFactor && quedaria !== null && ` En total, ${fmtPct(quedaria)} sobre el costo directo.`}
+          {minimo != null && ` El mínimo es ${fmtPct(minimo)}.`}
+        </p>
+        {debajo && (
+          <p className="text-sm">
+            <span className="badge badge--warn">Bajo el mínimo</span>{' '}
+            {autoriza ? 'Al guardar lo autorizas para este presupuesto.' : 'Solo Control de obra puede bajar de ahí.'}
+          </p>
+        )}
         {(error ?? (typeof leido === 'string' ? leido : null)) && (
           <p className="text-sm" role="alert">
             {typeof leido === 'string' ? leido : error}
           </p>
         )}
-        <button type="submit" className="btn btn--primary" disabled={ocupado || typeof leido === 'string'}>
-          Guardar
+        <button type="submit" className="btn btn--primary" disabled={ocupado || typeof leido === 'string' || (debajo && !autoriza)}>
+          {debajo && autoriza ? 'Guardar y autorizar' : 'Guardar'}
         </button>
       </form>
     </Sheet>

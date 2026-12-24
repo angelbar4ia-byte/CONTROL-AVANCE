@@ -2,7 +2,7 @@
  * El resumen de diferencias de una parte (fase 4.1; D-659 §4): lo que dice el servidor, puesto en palabras. No decide nada: qué cambia y si se puede aceptar lo calcula el backend.
  */
 
-import { fmtMXN } from '@/lib/formato';
+import { conSigno, fmtMXN } from '@/lib/formato';
 
 export interface ResumenCorto {
   readonly n_suben: number;
@@ -25,8 +25,7 @@ export function textoDelResumen(r: ResumenCorto): string {
 /** «+$1,250.00», «−$100.00» o «$0.00». */
 export function textoDelDelta(delta: string | number): string {
   const n = Number(delta);
-  if (!Number.isFinite(n) || n === 0) return fmtMXN(0);
-  return `${n > 0 ? '+' : '−'}${fmtMXN(Math.abs(n))}`;
+  return Number.isFinite(n) ? conSigno(n, fmtMXN) : fmtMXN(0);
 }
 
 export function hayCambios(r: Pick<ResumenCorto, 'n_suben' | 'n_bajan'>): boolean {

@@ -14,6 +14,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/shell/AppShell';
 import { useAplicarDensidad } from '@/shell/SelectorDensidad';
 import { useAplicarTema } from '@/shell/SelectorTema';
+import { useResumenDePreciosApiV1SolicitudesDePrecioResumenGet } from '@/api/generado/hojas-de-presupuesto/hojas-de-presupuesto';
 import { useObtenerPerfilApiV1MeGet } from '@/api/generado/identidad/identidad';
 import { useSesion } from '@/app/sesion';
 import { Login } from '@/app/Login';
@@ -74,7 +75,7 @@ import CierresDeObra from '@/cierresObra/CierresDeObra';
 import Hoja from '@/hojas-de-presupuesto/Hoja';
 import Hojas from '@/hojas-de-presupuesto/Hojas';
 import CatalogoGlobal from '@/catalogo-global/CatalogoGlobal';
-import { rutaInicial } from '@/shell/navegacion';
+import { CONSULTA_PRECIOS, pendientesDePrecios, rutaInicial } from '@/shell/navegacion';
 import Presupuesto from '@/presupuesto/Presupuesto';
 import Procesos from '@/procesos/Procesos';
 import Bitacora from '@/bitacora/Bitacora';
@@ -97,6 +98,10 @@ function Rutas() {
   const { sesion, cargando, error } = useSesion();
   const enLinea = useEnLinea();
   const perfil = useObtenerPerfilApiV1MeGet({ query: { enabled: sesion !== null } });
+  const precios = useResumenDePreciosApiV1SolicitudesDePrecioResumenGet({
+    // El canal en vivo la recarga al momento; el intervalo es por si se cayó.
+    query: { enabled: sesion !== null && CONSULTA_PRECIOS.includes(sesion.rol), refetchInterval: 5 * 60_000 },
+  });
 
   if (cargando) return <Cargando />;
   if (error) return <SesionSinVincular mensaje={error} />;
@@ -111,6 +116,7 @@ function Rutas() {
             usuario={sesion.nombre}
             semana={perfil.data?.semana_activa}
             enLinea={enLinea}
+            pendientes={pendientesDePrecios(sesion.rol, precios.data)}
           />
         }
       >

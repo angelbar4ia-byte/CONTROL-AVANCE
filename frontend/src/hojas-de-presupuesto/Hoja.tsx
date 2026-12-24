@@ -20,11 +20,12 @@ import {
   crearHojaApiV1HojasDePresupuestoPost as crearHoja,
   moverRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdMoverPost as mover,
   pedirPrecioDeRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdSolicitudDePrecioPost as pedirPrecio,
+  pedirPreciosQueFaltanApiV1HojasDePresupuestoHojaIdSolicitudesDePrecioPost as pedirLosQueFaltan,
   quitarRenglonApiV1HojasDePresupuestoHojaIdRenglonesRenglonIdDelete as quitar,
   tomarPreciosApiV1HojasDePresupuestoHojaIdPreciosPost as tomarPrecios,
   useVerHojaApiV1HojasDePresupuestoHojaIdGet,
 } from '@/api/generado/hojas-de-presupuesto/hojas-de-presupuesto';
-import type { AgregarRenglonPeticion, ConceptoGlobalRespuesta, HojaRespuesta, RenglonDeHojaRespuesta } from '@/api/generado/modelo';
+import type { AgregarRenglonPeticion, ConceptoGlobalRespuesta, HojaRespuesta, RenglonDeHojaRespuesta, SobrecostoPeticion } from '@/api/generado/modelo';
 import { useSesion } from '@/app/sesion';
 import { BuscarConcepto } from '@/catalogo-global/BuscarConcepto';
 import { descargarCsv } from '@/lib/csv';
@@ -33,16 +34,18 @@ import { fmtMXN } from '@/lib/formato';
 import { Cotizaciones } from './Cotizaciones';
 import { EditarRenglon } from './EditarRenglon';
 import { Explosion } from './Explosion';
-import { DesgloseDeVenta, EditorDeSobrecosto } from './PrecioDeVenta';
-import { destinosDe, fmtCantidad, fmtPct, hojaACsv, leerCantidad, puedeArmar } from './reglas';
+import { ContraElMinimo, DesgloseDeVenta, EditorDeSobrecosto } from './PrecioDeVenta';
+import { destinosDe, fmtCantidad, fmtPct, formaDeVenta, hojaACsv, leerCantidad, leerSobrecosto, puedeArmar } from './reglas';
+import { Simulacion } from './Simulacion';
 
 type Accion = () => Promise<unknown>;
 
-type Vista = 'costo' | 'venta' | 'insumos' | 'cotizaciones';
+type Vista = 'costo' | 'venta' | 'insumos' | 'simular' | 'cotizaciones';
 const VISTAS: readonly (readonly [Vista, string])[] = [
   ['costo', 'Costo directo'],
   ['venta', 'Precio de venta'],
   ['insumos', 'Explosión de insumos'],
+  ['simular', '¿Qué pasa si…?'],
   ['cotizaciones', 'Cotizaciones'],
 ];
 
@@ -61,7 +64,8 @@ export default function Hoja() {
   const accion = useMutation<unknown, ErrorApi, { hacer: Accion; aviso?: string }>({
     mutationFn: ({ hacer }) => hacer(),
     onMutate: () => setAviso(null),
-    onSuccess: (_, { aviso: texto }) => setAviso(texto ?? null),
+    // Una acción puede contar lo que hizo: devuelve el texto.
+    onSuccess: (hecho, { aviso: texto }) => setAviso(texto ?? (typeof hecho === 'string' ? hecho : null)),
     onSettled: () => queryClient.invalidateQueries({ predicate: (q) => /hojas-de-presupuesto|solicitudes-de-precio/.test(String(q.queryKey[0])) }),
   });
 
@@ -77,7 +81,14 @@ export default function Hoja() {
   }
   const arma = puedeArmar(sesion.rol);
   const edita = arma && !hoja.archivada_en;
+  const autoriza = sesion.rol === 'control_obra';
+  const guardado = leerSobrecosto(formaDeVenta(hoja.venta));
   const hacer = (h: Accion, texto?: string) => accion.mutate({ hacer: h, aviso: texto });
+  const guardarSobrecosto = (peticion: SobrecostoPeticion, texto: string) =>
+    hacer(async () => {
+      await fijarSobrecosto(hoja.id, peticion);
+      setAjustando(false);
+    }, texto);
   const ocultos = new Set<string>();
   const visibles = hoja.renglones.filter((r) => {
     const oculto = r.parent_id != null && (cerradas.has(r.parent_id) || ocultos.has(r.parent_id));
@@ -162,10 +173,26 @@ export default function Hoja() {
           </div>
         </div>
         {hoja.sin_precio > 0 && (
-          <span className="text-sm">
+          <span className="row gap-8 text-sm">
             <span className="badge badge--danger">{hoja.sin_precio} sin precio</span> Los totales no los incluyen.
+            {edita && hoja.por_pedir > 0 && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={accion.isPending}
+                onClick={() =>
+                  hacer(async () => {
+                    const { pedidos } = await pedirLosQueFaltan(hoja.id, {});
+                    return pedidos === 1 ? 'Se pidió un precio a Costos.' : `Se pidieron ${pedidos} precios a Costos.`;
+                  })
+                }
+              >
+                {hoja.por_pedir === 1 ? 'Pedir el que falta' : `Pedir los ${hoja.por_pedir} que faltan`}
+              </button>
+            )}
           </span>
         )}
+        {hoja.bajo_el_minimo && vista !== 'venta' && <span className="badge badge--danger">Bajo el mínimo de sobrecosto</span>}
         {hoja.por_actualizar > 0 && (
           <span className="row gap-8 text-sm" style={{ alignItems: 'center' }}>
             <span className="badge badge--warn">{hoja.por_actualizar} con otro precio en el catálogo</span>
@@ -200,13 +227,25 @@ export default function Hoja() {
       </div>
 
       {vista === 'insumos' && <Explosion hoja={hoja} />}
+      {vista === 'simular' && <Simulacion hoja={hoja} />}
       {vista === 'cotizaciones' && <Cotizaciones hoja={hoja} rol={sesion.rol} />}
       {vista === 'venta' && (
         <section className="card mb-8" aria-label="Sobrecosto">
-          <div className="card__body col gap-8" style={{ maxWidth: 640 }}>
+          <div className="card__body col gap-8" style={{ maxWidth: 660 }}>
             <DesgloseDeVenta hoja={hoja} />
+            <ContraElMinimo hoja={hoja} />
             {edita && (
-              <div>
+              <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+                {hoja.bajo_el_minimo && autoriza && typeof guardado !== 'string' && (
+                  <button
+                    type="button"
+                    className="btn btn--sm btn--primary"
+                    disabled={accion.isPending}
+                    onClick={() => guardarSobrecosto(guardado, 'Autorizaste este sobrecosto para el presupuesto.')}
+                  >
+                    Autorizar este sobrecosto
+                  </button>
+                )}
                 <button type="button" className="btn btn--sm" onClick={() => setAjustando(true)}>
                   Cambiar el sobrecosto
                 </button>
@@ -278,14 +317,10 @@ export default function Hoja() {
       {ajustando && (
         <EditorDeSobrecosto
           hoja={hoja}
+          autoriza={autoriza}
           ocupado={accion.isPending}
           error={accion.error?.message ?? null}
-          onGuardar={(peticion) =>
-            hacer(async () => {
-              await fijarSobrecosto(hoja.id, peticion);
-              setAjustando(false);
-            }, 'Se guardó el sobrecosto.')
-          }
+          onGuardar={(peticion) => guardarSobrecosto(peticion, 'Se guardó el sobrecosto.')}
           onCerrar={() => {
             accion.reset();
             setAjustando(false);
@@ -363,6 +398,7 @@ function Fila({
               <div className="text-xs text-mute truncate" title={r.descripcion}>
                 {r.descripcion}
               </div>
+              {r.rechazo && <div className="text-xs">Rechazado: {r.rechazo}</div>}
             </>
           )}
         </div>
@@ -400,8 +436,8 @@ function Fila({
               <span className="badge badge--info">Pedido</span>
             ) : (
               edita && (
-                <button type="button" className="btn btn--sm" disabled={ocupado} aria-label={`Pedir precio de ${nombre}`} onClick={onPedir}>
-                  Pedir precio
+                <button type="button" className="btn btn--sm" disabled={ocupado} aria-label={r.rechazo ? `Pedir otra vez el precio de ${nombre}` : `Pedir precio de ${nombre}`} onClick={onPedir}>
+                  {r.rechazo ? 'Pedir otra vez' : 'Pedir precio'}
                 </button>
               )
             ))}

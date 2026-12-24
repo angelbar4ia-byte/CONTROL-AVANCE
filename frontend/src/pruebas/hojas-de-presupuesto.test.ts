@@ -1,19 +1,34 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ExplosionDeHojaRespuesta, HojaRespuesta, RenglonDeHojaRespuesta } from '@/api/generado/modelo';
+import type {
+  ComparacionDeCotizacionesRespuesta,
+  CotizacionComparableRespuesta,
+  ExplosionDeHojaRespuesta,
+  HojaRespuesta,
+  RenglonDeHojaRespuesta,
+  VentaRespuesta,
+} from '@/api/generado/modelo';
 import {
+  comparacionACsv,
+  conCualComparar,
   destinosDe,
   estadoDeCotizacion,
   explosionACsv,
+  factorDe,
   fmtCantidad,
   fmtPct,
+  formaDeVenta,
   hojaACsv,
   impideCotizar,
+  leerCambio,
   leerCantidad,
   leerCotizacion,
+  leerMinimo,
   leerSobrecosto,
   porCategoria,
   puedeArmar,
+  quedaBajoElMinimo,
+  sobrecostoDe,
   sobreElCosto,
   type FormaDeSobrecosto,
 } from '@/hojas-de-presupuesto/reglas';
@@ -84,10 +99,72 @@ describe('la hoja de presupuesto', () => {
   it('dice qué impide cotizar; lo que va en cero no estorba', () => {
     const c = (cantidad: string, precio: string | null) => renglon('C', { tipo: 'concepto', cantidad, precio_unitario: precio });
     const h = (...renglones: RenglonDeHojaRespuesta[]) => ({ renglones, archivada_en: null }) as unknown as HojaRespuesta;
-    expect(impideCotizar(h(c('1', '5'), c('0', null)), false)).toBeNull();
-    expect(impideCotizar(h(c('1', '5'), c('2', null)), false)).toMatch(/Falta el precio de un concepto/);
-    expect(impideCotizar(h(c('0', '5')), false)).toMatch(/Ningún concepto/);
-    expect(impideCotizar(h(c('1', '5')), true)).toMatch(/Duplica/);
+    expect(impideCotizar(h(c('1', '5'), c('0', null)), false, 'proyectos')).toBeNull();
+    expect(impideCotizar(h(c('1', '5'), c('2', null)), false, 'proyectos')).toMatch(/Falta el precio de un concepto/);
+    expect(impideCotizar(h(c('0', '5')), false, 'proyectos')).toMatch(/Ningún concepto/);
+    expect(impideCotizar(h(c('1', '5')), true, 'proyectos')).toMatch(/Duplica/);
+    const barata = { ...h(c('1', '5')), bajo_el_minimo: true };
+    expect(impideCotizar(barata, false, 'costos')).toMatch(/debajo del mínimo/);
+    expect(impideCotizar(barata, false, 'control_obra')).toBeNull();
+  });
+
+  it('dice en cuánto queda el sobrecosto antes de guardarlo', () => {
+    const f: FormaDeSobrecosto = { modo: 'factor', factor: '0.7', ajusta: 'utilidad', pct: { indirectos: '20', financiamiento: '', utilidad: '10', cargos: '' } };
+    expect(sobrecostoDe(f)).toBeCloseTo(42.857, 3);
+    // En cascada: 1.20 × 1.10.
+    expect(sobrecostoDe({ ...f, modo: 'porcentajes' })).toBeCloseTo(32, 10);
+    expect(sobrecostoDe({ ...f, factor: 'x' })).toBeNull();
+    expect(factorDe(42.86)).toBe('0.7');
+  });
+
+  it('el factor 0.7 cumple un mínimo de 42.86 %, como en el servidor', () => {
+    expect(quedaBajoElMinimo(42.8571, '42.86')).toBe(false);
+    expect(quedaBajoElMinimo(42.854, '42.86')).toBe(true);
+    expect(quedaBajoElMinimo(5, null)).toBe(false);
+    expect(quedaBajoElMinimo(null, '10')).toBe(false);
+    expect([leerMinimo(' '), leerMinimo('42.86'), leerMinimo('0')]).toEqual([null, '42.86', '0']);
+    for (const malo of ['-1', '1001', '1.234', 'x']) expect(leerMinimo(malo)).toBeUndefined();
+  });
+
+  it('volver a mandar el sobrecosto guardado manda lo mismo, sin el que se deriva', () => {
+    const venta = {
+      modo: 'factor',
+      factor: '0.700000',
+      ajusta: 'utilidad',
+      cargos: [
+        { concepto: 'indirectos', pct: '20.0000', derivado: false },
+        { concepto: 'financiamiento', pct: null, derivado: false },
+        { concepto: 'utilidad', pct: '19.0476', derivado: true },
+      ],
+    } as unknown as VentaRespuesta;
+    expect(leerSobrecosto(formaDeVenta(venta))).toEqual({ modo: 'factor', ajusta: 'utilidad', factor: '0.7', indirectos: '20' });
+  });
+
+  it('compara con la anterior de la misma hoja; si no hay, con la más cercana', () => {
+    const otra = (id: string, creada_en: string, misma_hoja: boolean) => ({ id, creada_en, misma_hoja }) as CotizacionComparableRespuesta;
+    const lista = [otra('nueva', '2026-12-20T00:00:00Z', true), otra('ajena', '2026-12-10T00:00:00Z', false), otra('vieja', '2026-12-01T00:00:00Z', true)];
+    expect(conCualComparar('2026-12-15T00:00:00Z', lista)?.id).toBe('vieja');
+    expect(conCualComparar('2026-11-01T00:00:00Z', lista)?.id).toBe('vieja');
+    expect(conCualComparar('2026-12-15T00:00:00Z', [lista[1]!])?.id).toBe('ajena');
+    expect(conCualComparar('2026-12-15T00:00:00Z', [])).toBeUndefined();
+  });
+
+  it('el CSV de la comparación deja vacío el lado donde el concepto no estaba', () => {
+    const c = {
+      antes: { folio: 'COT-0001', subtotal: '100' },
+      ahora: { folio: 'COT-0002', subtotal: '150' },
+      diferencia: '50',
+      cambios: [{ tipo: 'agregado', partida: 'Obra negra', clave: 'C-1', descripcion: 'Firme', unidad: 'm2', antes: null, ahora: { cantidad: '5', precio: '10', importe: '50' }, diferencia: '50' }],
+    } as unknown as ComparacionDeCotizacionesRespuesta;
+    const csv = comparacionACsv(c);
+    expect(csv).toContain('Cantidad COT-0001,Cantidad COT-0002');
+    expect(csv).toContain('Se agregó,Obra negra,C-1,Firme,m2,,5,,10,,50,50');
+    expect(csv).toContain('Subtotal antes de IVA,,,,,,100,150,50');
+  });
+
+  it('lee el cambio de costo: sin signo sube y con menos baja', () => {
+    expect(['10', '+10', '10 %', '-5.5', '−5.5', '0'].map(leerCambio)).toEqual(['10', '10', '10', '-5.5', '-5.5', '0']);
+    for (const malo of ['', '-100', '1001', '1.234', 'mucho']) expect(leerCambio(malo)).toBeNull();
   });
 
   it('un IVA vacío es «más IVA» y una vigencia vacía es sin vigencia', () => {

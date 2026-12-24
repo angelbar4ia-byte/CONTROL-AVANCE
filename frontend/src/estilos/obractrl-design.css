@@ -313,6 +313,8 @@ a { color: inherit; text-decoration: none; }
   padding: 1px 6px;
   border-radius: 4px;
 }
+.sidebar__count + .sidebar__count { margin-left: -5px; }
+.sidebar__count--pendiente { background: var(--c-accent-soft); color: var(--c-accent-strong); font-weight: 600; }
 .sidebar__footer {
   margin-top: auto;
   padding: 12px;
@@ -467,7 +469,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--c-bg);
   border-color: var(--c-text);
 }
-.btn--primary:hover { background: oklch(28% 0.012 255); }
+.btn--primary:hover { background: color-mix(in oklab, var(--c-text) 88%, var(--c-bg)); }
 .btn--accent {
   background: var(--c-accent);
   color: var(--c-accent-fg);
@@ -613,7 +615,7 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
   height: 32px;
 }
 .table tbody tr { transition: background .08s ease; }
-.table tbody tr:hover td { background: oklch(98% 0.005 255); }
+.table tbody tr:hover td { background: var(--c-panel); }
 .table tbody tr.is-selected td { background: var(--c-accent-soft); }
 .table tbody tr:last-child td { border-bottom: none; }
 .table td.is-num, .table th.is-num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -734,7 +736,10 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 }
 .kpi__delta--up { background: var(--c-ok-soft); color: var(--c-ok); }
 .kpi__delta--down { background: var(--c-danger-soft); color: var(--c-danger); }
-.kpi--alert { border-color: oklch(80% 0.10 25); background: oklch(99% 0.015 25); }
+.kpi--alert {
+  border-color: color-mix(in oklab, var(--c-danger) 45%, var(--c-line));
+  background: color-mix(in oklab, var(--c-danger-soft) 30%, var(--c-surface));
+}
 
 /* ===== Tabs / chips ======================================== */
 .tabs {
@@ -2580,6 +2585,12 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .app.is-nav-min .sidebar__item { justify-content: center; padding: 6px 0; margin: 1px 6px; }
 .app.is-nav-min .sidebar__item > span:not(.sidebar__icon) { display: none; }
 .app.is-nav-min .sidebar__item.is-active::before { left: -6px; }
+/* Sin lugar para la cuenta queda un punto; cuántos son lo dice el `title`. */
+.app.is-nav-min .sidebar__item > .sidebar__count--pendiente:not(.sidebar__icon) {
+  display: block; position: absolute; top: 4px; right: 7px;
+  width: 7px; height: 7px; padding: 0; border-radius: 50%;
+  background: var(--c-accent); font-size: 0;
+}
 .sidebar { transition: none; }
 .topbar .topbar__rail-toggle { display: inline-flex; }
 /* La pantalla de trabajo gana altura: cabecera más baja y sin textos de apoyo. */
