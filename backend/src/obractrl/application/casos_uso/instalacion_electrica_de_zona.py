@@ -329,6 +329,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         por_id = {UUID(str(f["id"])): f for f in filas}
         de_muebles = await self._traidos_por_muebles(filas)
         calculados: list[dict[str, Any]] = []
+        # La propuesta de cada concepto se lee una vez, no una por salida o recorrido.
+        propuestas: dict[str, Any] = {}
         for f in filas:
             clave = f["elemento_clave"]
             espacio = str(f["espacio_id"]) if f.get("espacio_id") else None
@@ -377,7 +379,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 calculados.append(item)
                 continue
             for c in r["conceptos"]:
-                c["propuesta"] = await self._propuestas.estado_de(c["concepto"]["clave"]) if c["concepto"]["provisional"] else None
+                clave_del_concepto = c["concepto"]["clave"]
+                if c["concepto"]["provisional"] and clave_del_concepto not in propuestas:
+                    propuestas[clave_del_concepto] = await self._propuestas.estado_de(clave_del_concepto)
+                c["propuesta"] = propuestas.get(clave_del_concepto) if c["concepto"]["provisional"] else None
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]

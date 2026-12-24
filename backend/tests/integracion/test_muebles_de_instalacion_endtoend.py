@@ -6,12 +6,16 @@ Un punto pone agua, drenaje, gas, eléctrica y el aparato, y da lo mismo que las
 # ruff: noqa: F811  (las fixtures se importan de otras pruebas y se usan como parámetros)
 from __future__ import annotations
 
+import collections
+import os
+import time
 import uuid
 from decimal import Decimal
 from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import Engine, event
 
 from obractrl.infrastructure.db.sesion import ContextoSesion
 from tests.integracion.casa_de_capas import API, ok
@@ -490,3 +494,41 @@ async def test_reiniciar_la_organizacion_con_muebles_cargados_y_juegos(
     for tabla in ("artefacto", "juego_de_muebles", "juego_de_muebles_pieza", "recorrido_de_artefacto", "concepto"):
         [fila] = await _sql(f"select count(*) as n from {tabla} where org_id = :o", o=str(escenario.org_id))  # noqa: S608
         assert fila["n"] == 0, tabla
+
+
+async def test_poner_uno_cuesta_lo_mismo_con_uno_que_con_doscientos_y_cien_no_cuestan_cien(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC")
+    # Con sus orígenes, cada mueble trae sus recorridos: lo más caro de poner.
+    await obra.origen("hidraulica", "POINT(0 0)")
+    await obra.origen("sanitaria", "POINT(12 0)")
+    consultas: list[str] = []
+
+    def anota(_c: Any, _cu: Any, sql: str, *_: Any) -> None:
+        consultas.append(sql)
+
+    async def contar(puntos: list[str]) -> tuple[int, int, float]:
+        event.listen(Engine, "before_cursor_execute", anota)
+        try:
+            consultas.clear()
+            t0 = time.perf_counter()
+            await obra.colocar("MUE-WC", *puntos)
+            segundos = time.perf_counter() - t0
+            if os.environ.get("TOP"):
+                for q, n in collections.Counter(" ".join(x.split())[:170] for x in consultas).most_common(16):
+                    print(n, q)
+            return len(consultas), sum(1 for s in consultas if s.lstrip().lower().startswith(("select", "with"))), segundos
+        finally:
+            event.remove(Engine, "before_cursor_execute", anota)
+
+    uno = await contar(["POINT(1 1)"])
+    cien = await contar([f"POINT({i % 10} {i // 10 + 2})" for i in range(100)])
+    await contar([f"POINT({i % 10} {i // 10 + 14})" for i in range(99)])
+    con_doscientos = await contar(["POINT(2 30)"])
+    print(f"\nconsultas (todas, lecturas, s): con 1 = {uno}; 100 de una vez = {cien}; uno más con 200 = {con_doscientos}")
+    assert con_doscientos[0] <= uno[0] + 3
+    # Las escrituras crecen con lo que se pone; las lecturas son unas cuantas por recorrido nuevo, lejos de cien veces las de uno.
+    assert cien[1] <= uno[1] * 12
