@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from obractrl.application.casos_uso.cuantificar import altura_del_muro
+from obractrl.application.lecturas_recordadas import leer_de_una_vez
 from obractrl.domain.cuantificacion.castillos_por_nivel import (
     UbicacionDeCastillo,
     alto_en,
@@ -39,6 +40,11 @@ async def lo_que_sube_cada_castillo(
     if not filas:
         return {}
     ubicaciones: Mapping[str, UbicacionDeCastillo] = await castillos.ubicar(obra_id, plano_id)
+    # Los muros donde puede subir un castillo se leen juntos (con la memoria de lectura abierta), antes de preguntar uno por uno.
+    await leer_de_una_vez(
+        trazos, "leer_muros_de_una_vez",
+        [t.trazo_id for u in ubicaciones.values() for t in u.cuentan] + [c for f in filas if (c := f.get("trazo_id") or f.get("cargo_tramo_id"))],
+    )
     unicos: dict[str, Decimal | None] = {}
     conversiones: dict[str, dict[str, Any] | None] = {}
 
