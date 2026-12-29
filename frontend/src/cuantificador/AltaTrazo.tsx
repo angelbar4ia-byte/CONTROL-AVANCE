@@ -183,8 +183,15 @@ export function AltaTrazo({
     setSiguienteClave((n) => n + 1);
   }
 
+  // Un punto o una línea se puede guardar sin partida: el que va a ser salida o recorrido cuenta por lo que se haga con él.
+  const admiteSinPartida = !medicion && (herramienta === 'punto' || herramienta === 'linea');
+
   async function alEnviar(evento: FormEvent) {
     evento.preventDefault();
+    await guardar(filas);
+  }
+
+  async function guardar(enlaces: readonly FilaEnlace[]) {
     setError(null);
     if (incompatible) {
       setError(incompatible);
@@ -193,11 +200,11 @@ export function AltaTrazo({
 
     // Una fila sin actividad es una fila a medias, no «sin enlace»: quien no
     // quiere enlazar la quita. Mandarla vacía daría un 422 sin decir cuál.
-    if (filas.some((f) => f.actividadId === '')) {
+    if (enlaces.some((f) => f.actividadId === '')) {
       setError('Cada enlace necesita un destino; quita las filas que no vayas a usar.');
       return;
     }
-    for (const f of filas) {
+    for (const f of enlaces) {
       const factor = Number(f.factor);
       if (!(factor > 0)) {
         setError('El factor debe ser un número mayor que cero.');
@@ -234,7 +241,7 @@ export function AltaTrazo({
                 },
               }
             : {}),
-          enlaces: filas.map((f) => ({
+          enlaces: enlaces.map((f) => ({
             medida: f.medida,
             factor: f.factor,
             ...(f.destino === 'actividad'
@@ -486,6 +493,11 @@ export function AltaTrazo({
           <button type="button" className="btn" onClick={onCerrar}>
             Cancelar
           </button>
+          {admiteSinPartida && (
+            <button type="button" className="btn" disabled={registrar.isPending} onClick={() => void guardar([])}>
+              Guardar sin partida
+            </button>
+          )}
           <button type="submit" className="btn btn--primary" disabled={registrar.isPending || incompatible !== null}>
             {registrar.isPending ? 'Guardando…' : 'Guardar trazo'}
           </button>

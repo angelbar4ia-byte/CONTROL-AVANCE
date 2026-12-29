@@ -16,6 +16,7 @@ import type { InstalacionElectricaDeLaZonaConductores } from "./instalacionElect
 import type { InstalacionElectricaDeLaZonaEspacioId } from "./instalacionElectricaDeLaZonaEspacioId";
 import type { InstalacionElectricaDeLaZonaTrazado } from "./instalacionElectricaDeLaZonaTrazado";
 import type { InstalacionElectricaDeLaZonaAutotrazo } from "./instalacionElectricaDeLaZonaAutotrazo";
+import type { CuentaQueSeQuito } from "./cuentaQueSeQuito";
 
 export interface InstalacionElectricaDeLaZona {
   id: string;
@@ -39,4 +40,6 @@ export interface InstalacionElectricaDeLaZona {
   trazado: InstalacionElectricaDeLaZonaTrazado;
   /** Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué. */
   autotrazo?: InstalacionElectricaDeLaZonaAutotrazo;
+  /** Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido. */
+  dejo_de_contar?: CuentaQueSeQuito[];
 }

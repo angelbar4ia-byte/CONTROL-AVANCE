@@ -23,6 +23,7 @@ from obractrl.application.casos_uso.autotrazo_de_instalaciones import (
     TrazoAutomaticoDeRecorridos,
 )
 from obractrl.application.casos_uso.cuantificar import TrazoNoEncontrado
+from obractrl.application.casos_uso.dejar_de_contar import DejarDeContar
 from obractrl.application.casos_uso.elementos_parametricos import (
     ElementoParametricoNoEncontrado,
 )
@@ -108,7 +109,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         parametrico: Any | None = None,
         sincronizador: Any | None = None,
         origenes: Any | None = None,
+        dejar_de_contar: DejarDeContar | None = None,
     ) -> None:
+        # Cada salida cuenta una sola vez (D1): el trazo que se vuelve salida o recorrido deja de contar donde se guardó.
+        self._dejar_de_contar = dejar_de_contar
         # Con el repositorio de orígenes (0175), la salida que se agrega trae su ducto y su cableado autotrazados.
         self._origenes = origenes
         # Con el sincronizador de tomas, una instalación que se agrega, cambia o quita rehace lo que paga en las partidas (0143).
@@ -243,6 +247,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         traza = None
         async with self._uow:
             nueva = await self._instalaciones.agregar(zona_id=zona_id, datos=datos, autor_id=autor_id)
+            dejo = await self._dejan_de_contar(datos["trazo_id"])
             if ele.es_recorrido(datos["elemento_clave"]):
                 await self._instalaciones.conectar(nueva, datos["salidas_conectadas"])
             if con_recorrido:
@@ -251,9 +256,14 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 await self._resincronizar(zona["plano_id"])
                 await self._uow.commit()
         fila = await self._una(nueva)
+        fila["dejo_de_contar"] = dejo
         if traza is not None:
             fila["autotrazo"] = traza
         return fila
+
+    async def _dejan_de_contar(self, trazo_id: UUID) -> list[dict[str, Any]]:
+        """Dentro de la transacción del alta o del cambio y antes de rehacer las tomas, para que se haga una sola vez."""
+        return [] if self._dejar_de_contar is None else await self._dejar_de_contar.del_trazo(trazo_id)
 
     async def _una(self, instalacion_id: UUID) -> dict[str, Any]:
         f = await self._instalaciones.uno(instalacion_id)
@@ -276,6 +286,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         traza = None
         async with self._uow:
             await self._instalaciones.actualizar(instalacion_id, datos)
+            # Solo si pasa a medir OTRO trazo: lo ya guardado conserva su cuenta hasta que alguien la quite («Dejar de contar ahí»).
+            dejo = await self._dejan_de_contar(datos["trazo_id"]) if str(datos["trazo_id"]) != str(f["trazo_id"]) else []
             if ele.es_recorrido(datos["elemento_clave"]):
                 await self._instalaciones.conectar(instalacion_id, datos["salidas_conectadas"])
             if con_recorrido:
@@ -284,6 +296,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 await self._resincronizar(zona["plano_id"])
                 await self._uow.commit()
         fila = await self._una(instalacion_id)
+        fila["dejo_de_contar"] = dejo
         if traza is not None:
             fila["autotrazo"] = traza
         return fila

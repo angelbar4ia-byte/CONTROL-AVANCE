@@ -13,6 +13,7 @@ import type { InstalacionDeLaZonaServicioDeAgua } from "./instalacionDeLaZonaSer
 import type { InstalacionDeLaZonaEspacioId } from "./instalacionDeLaZonaEspacioId";
 import type { InstalacionDeLaZonaTrazado } from "./instalacionDeLaZonaTrazado";
 import type { InstalacionDeLaZonaAutotrazo } from "./instalacionDeLaZonaAutotrazo";
+import type { CuentaQueSeQuito } from "./cuentaQueSeQuito";
 
 export interface InstalacionDeLaZona {
   id: string;
@@ -32,4 +33,6 @@ export interface InstalacionDeLaZona {
   trazado: InstalacionDeLaZonaTrazado;
   /** Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué. */
   autotrazo?: InstalacionDeLaZonaAutotrazo;
+  /** Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido. */
+  dejo_de_contar?: CuentaQueSeQuito[];
 }

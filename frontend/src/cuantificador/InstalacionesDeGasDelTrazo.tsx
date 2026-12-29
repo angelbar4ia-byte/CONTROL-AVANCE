@@ -14,6 +14,7 @@ import {
 import type { ZonaDeLosa } from '@/api/generado/modelo';
 
 import { avisoDelAutotrazo, refrescarAutotrazo } from './salidas/autotrazo';
+import { avisoDeLoQueDejo } from './salidas/unaSolaVez';
 import { refrescarInstalacionesDeGas } from './InstalacionesDeGasDeLaZona';
 
 function mensaje(err: unknown, defecto: string): string {
@@ -50,7 +51,7 @@ export function SalidaDeGasDelPunto(p: Props) {
       });
       refrescarInstalacionesDeGas();
       refrescarAutotrazo();
-      p.onCambio(`Salida de gas de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDelAutotrazo(nueva.autotrazo)}`);
+      p.onCambio(`Salida de gas de ${elegido.nombre} agregada a «${zona.nombre}» con este punto.${avisoDeLoQueDejo(nueva.dejo_de_contar, 'El punto')}${avisoDelAutotrazo(nueva.autotrazo)}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar el punto como salida de gas.'));
     }
@@ -119,12 +120,12 @@ export function RecorridoDeGasDeLaLinea(p: Props) {
       return;
     }
     try {
-      await agregar.mutateAsync({
+      const nueva = await agregar.mutateAsync({
         zonaId: zona.id,
         data: { elemento_clave: 'REC-GAS', trazo_id: p.trazoId, ...(diametro ? { diametro } : {}), ...(s === undefined ? {} : { subida_m: s }) },
       });
       refrescarInstalacionesDeGas();
-      p.onCambio(`Recorrido de gas agregado a «${zona.nombre}» con la longitud de esta línea.`);
+      p.onCambio(`Recorrido de gas agregado a «${zona.nombre}» con la longitud de esta línea.${avisoDeLoQueDejo(nueva.dejo_de_contar, 'La línea')}`);
     } catch (err) {
       p.onError(mensaje(err, 'No se pudo tomar la línea como recorrido de tubería de gas.'));
     }

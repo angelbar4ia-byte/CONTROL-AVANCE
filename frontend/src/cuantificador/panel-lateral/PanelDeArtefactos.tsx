@@ -11,11 +11,13 @@ import {
   useEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGet,
   useRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGet,
 } from '@/api/generado/cuantificacion/cuantificacion';
+import { getListarSalidasEnOtraPartidaApiV1ObrasObraIdSalidasEnOtraPartidaGetQueryKey } from '@/api/generado/salidas-en-otra-partida/salidas-en-otra-partida';
 import type { ArtefactoDelRastro, FilaSinSumar, RastroDeArtefactosRespuesta } from '@/api/generado/modelo';
 import { fmtMXN, fmtNum } from '@/lib/formato';
 
 import { ElegirPartidaDeCapa, PartidasElegidas } from './ElegirPartidaDeCapa';
 import { agruparPorMotivo, type GrupoSinSumar } from './rastroDeArtefactos';
+import { SalidasEnOtraPartida } from './SalidasEnOtraPartida';
 
 export type VistaDeArtefactos = 'catalogo' | 'obra' | 'sin_sumar';
 
@@ -47,6 +49,7 @@ export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo
   useEffect(() => {
     if (marca.current !== 0 && marca.current !== medido.dataUpdatedAt) {
       void queryClient.invalidateQueries({ queryKey: getRastroDeArtefactosApiV1ObrasObraIdArtefactosRastroGetQueryKey(obraId) });
+      void queryClient.invalidateQueries({ queryKey: getListarSalidasEnOtraPartidaApiV1ObrasObraIdSalidasEnOtraPartidaGetQueryKey(obraId) });
     }
     marca.current = medido.dataUpdatedAt;
   }, [medido.dataUpdatedAt, obraId, queryClient]);
@@ -73,6 +76,7 @@ export function PanelDeArtefactos({ obraId, estado, onEstado, onUbicar, catalogo
           </button>
         ))}
       </div>
+      {estado.vista !== 'catalogo' && <SalidasEnOtraPartida obraId={obraId} onUbicar={onUbicar} />}
       {estado.vista === 'catalogo' ? (
         catalogo
       ) : consulta.isError ? (

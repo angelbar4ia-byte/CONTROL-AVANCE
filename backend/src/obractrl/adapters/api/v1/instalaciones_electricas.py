@@ -49,6 +49,7 @@ from obractrl.adapters.api.v1.losas import (
     PropuestaDelConceptoDeLosa,
     ResolucionDelConcepto,
 )
+from obractrl.adapters.api.v1.salidas_en_otra_partida import CuentaQueSeQuito
 from obractrl.domain.cuantificacion.instalacion_electrica import (
     Conectada,
     EntradaDeRecorrido,
@@ -290,6 +291,10 @@ class InstalacionElectricaDeLaZona(BaseModel):
     salidas_conectadas: list[UUID]
     trazado: Literal["manual", "auto"] = Field(description="`auto`: el recorrido lo trazó el sistema desde su salida y se rehace solo; `manual`: lo trazó o ajustó una persona y nadie lo toca.")
     autotrazo: AutotrazoDeLaSalida | None = Field(default=None, description="Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué.")
+    dejo_de_contar: list[CuentaQueSeQuito] = Field(
+        default_factory=list,
+        description="Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido.",
+    )
 
 
 class InstalacionElectricaDeLaZonaCalculada(BaseModel):

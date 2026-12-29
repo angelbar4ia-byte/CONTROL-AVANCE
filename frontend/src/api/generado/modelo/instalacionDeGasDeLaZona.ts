@@ -12,6 +12,7 @@ import type { InstalacionDeGasDeLaZonaDiametro } from "./instalacionDeGasDeLaZon
 import type { InstalacionDeGasDeLaZonaEspacioId } from "./instalacionDeGasDeLaZonaEspacioId";
 import type { InstalacionDeGasDeLaZonaTrazado } from "./instalacionDeGasDeLaZonaTrazado";
 import type { InstalacionDeGasDeLaZonaAutotrazo } from "./instalacionDeGasDeLaZonaAutotrazo";
+import type { CuentaQueSeQuito } from "./cuentaQueSeQuito";
 
 export interface InstalacionDeGasDeLaZona {
   id: string;
@@ -30,4 +31,6 @@ export interface InstalacionDeGasDeLaZona {
   trazado: InstalacionDeGasDeLaZonaTrazado;
   /** Solo al agregar o cambiar una salida: los recorridos que trajo y, si no trajo, por qué. */
   autotrazo?: InstalacionDeGasDeLaZonaAutotrazo;
+  /** Solo al agregar o cambiar: lo que el punto o la línea contaba por su cuenta en otras partidas y dejó de contar al volverse salida o recorrido. */
+  dejo_de_contar?: CuentaQueSeQuito[];
 }
