@@ -122,3 +122,16 @@ async def test_quien_marco_el_punto_de_un_origen_lo_borra_y_los_recorridos_cambi
     await _salida(obra, "instalaciones-hidrosanitarias", "SAL-HID", "POINT(4 4)", aparato="lavamanos")
     await _borrar(residente, "uno", punto)
     assert [x[1] for x in (await _estado(obra))[0]] == [(40, 0)]
+
+
+async def test_el_lote_nombra_las_lineas_que_se_fueron_con_su_mueble_aunque_no_se_pidieran(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.cargar()
+    await obra.validar("MUE-WC")
+    await obra.origen("hidraulica", "POINT(10 0)")
+    [wc] = await obra.colocar("MUE-WC", "POINT(2 3)")
+    lineas = list(await _trazados(obra))
+    r = await ok(await control.post(f"{API}/trazos/eliminar", json={"trazo_ids": [wc["trazo_id"]]}))
+    assert r["eliminados"] == [wc["trazo_id"]] and r["con_su_mueble"] == lineas

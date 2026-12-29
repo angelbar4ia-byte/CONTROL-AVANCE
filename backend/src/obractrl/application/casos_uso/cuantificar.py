@@ -2254,7 +2254,7 @@ class EliminarTrazo:
             recalculos = await self._quitar(cmds, nodos, detectada_en)
             await self._uow.commit()
         return TrazosEliminados(
-            eliminados=tuple(c.trazo_id for c in cmds), con_su_mueble=tuple(t for t in ids if t in con_su_mueble), recalculos=recalculos
+            eliminados=tuple(c.trazo_id for c in cmds), con_su_mueble=tuple(sorted(con_su_mueble, key=str)), recalculos=recalculos
         )
 
     async def _exigir_que_puede(self, cmd: ComandoEliminarTrazo) -> list[dict[str, Any]]:

@@ -9,7 +9,7 @@ import type { ResultadoRecalculoRespuesta } from "./resultadoRecalculoRespuesta"
 
 export interface TrazosEliminadosRespuesta {
   eliminados: string[];
-  /** Líneas de recorrido que se fueron con su mueble: al deshacer no se vuelven a crear, salen con él. */
+  /** Las líneas de recorrido que se fueron con su mueble, se hayan pedido o no: al deshacer no se vuelven a crear y no hay que volver a pedirlas. */
   con_su_mueble: string[];
   recalculos: ResultadoRecalculoRespuesta[];
 }

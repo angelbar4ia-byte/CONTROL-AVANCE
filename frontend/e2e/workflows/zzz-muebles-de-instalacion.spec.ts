@@ -123,6 +123,9 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await paleta.getByRole('button', { name: /^\d+ Baño completo$/ }).click();
     await clic(0.3, 0.35);
     await expect(marcas).toHaveCount(7, { timeout: 30_000 });
+    // Sin orígenes marcados, los que faltan se dicen una sola vez.
+    await expect(page.getByText('Faltan orígenes en esta hoja: toma o hidroneumático, bajada de aguas negras y centro de carga.')).toBeVisible();
+    await expect(page.getByText('Falta marcar')).toHaveCount(0);
     await capturar(page, '3-bano-completo', lienzo);
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+z');
@@ -269,4 +272,44 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await page.keyboard.press('Control+z');
     await expect.poll(contactos).toBe(1);
   });
+
+  test('borrar más de 200 elegidos y que falle la segunda llamada: lo borrado se dice y se deshace', async ({ page, request }) => {
+    const e = await prepararEscena(request);
+    const punto = (wkt: string) =>
+      llamarApi<{ trazo_id: string }>(request, 'control', 'POST', `/planos/${e.planoId}/trazos`, { version_plano: 1, fuente: 'pdf', geometria_wkt: wkt, enlaces: [] });
+    // Dos líneas lejanas abren el encuadre; los 201 puntos quedan juntos al centro, lejos de las paletas.
+    await punto('LINESTRING(-300 0, -300 140)');
+    await punto('LINESTRING(440 0, 440 140)');
+    for (let i = 0; i < 201; i += 1) await punto(`POINT(${(i % 15) * 10} ${Math.floor(i / 15) * 10})`);
+    const cuantos = async () => (await llamarApi<{ features: unknown[] }>(request, 'control', 'GET', `/planos/${e.planoId}/trazos`)).features.length;
+
+    await entrarComo(page, 'control');
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto(`/cuantificador?obra=${e.obraId}&plano=${e.planoId}`);
+    const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
+    await expect(lienzo).toHaveAttribute('data-encuadre', 'listo');
+    await expect(lienzo.locator('[data-trazo-id]')).toHaveCount(203);
+    const caja = await lienzo.evaluate((svg) => {
+      const cajas = [...svg.querySelectorAll('[data-trazo-id]')].map((n) => n.getBoundingClientRect()).filter((c) => c.width > 0 && c.height < 100);
+      return { x0: Math.min(...cajas.map((c) => c.left)), y0: Math.min(...cajas.map((c) => c.top)), x1: Math.max(...cajas.map((c) => c.right)), y1: Math.max(...cajas.map((c) => c.bottom)) };
+    });
+    await page.mouse.move(caja.x1 + 12, caja.y1 + 12);
+    await page.mouse.down();
+    await page.mouse.move(caja.x0 - 12, caja.y0 - 12, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('trazos-elegidos')).toContainText('201 trazos elegidos');
+
+    let llamadas = 0;
+    await page.route('**/api/v1/trazos/eliminar', (ruta) => {
+      llamadas += 1;
+      return llamadas === 2 ? ruta.fulfill({ status: 500, json: { detail: 'sin conexión' } }) : ruta.continue();
+    });
+    page.on('dialog', (d) => void d.accept());
+    await page.keyboard.press('Delete');
+    await expect(page.getByText('Se borraron 200 trazos y no se borraron 1')).toBeVisible({ timeout: 30_000 });
+    expect(await cuantos()).toBe(3);
+    await page.keyboard.press('Control+z');
+    await expect.poll(cuantos, { timeout: 90_000 }).toBe(203);
+  });
 });
+

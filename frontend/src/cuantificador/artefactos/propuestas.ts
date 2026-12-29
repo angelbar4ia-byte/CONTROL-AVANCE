@@ -53,3 +53,59 @@ export async function guardarPorPartes<T>(
   }
   return { ids, avisos: [...avisos], guardadas, error: null };
 }
+
+/**
+ * Borra de 200 en 200. Los puntos de mueble van primero: sus líneas se van con ellos (el servidor las nombra) y ya no se piden.
+ * Si una llamada falla, lo anterior ya quedó borrado: se devuelve junto con lo que falta.
+ */
+export async function borrarPorPartes(
+  ids: readonly string[],
+  deMueble: ReadonlySet<string>,
+  borrar: (parte: string[]) => Promise<{ con_su_mueble: readonly string[] }>,
+): Promise<{ borrados: string[]; conSuMueble: string[]; faltan: string[]; error: unknown }> {
+  let faltan = [...ids.filter((id) => deMueble.has(id)), ...ids.filter((id) => !deMueble.has(id))];
+  const borrados: string[] = [];
+  const conSuMueble = new Set<string>();
+  const pedidos = new Set(ids);
+  while (faltan.length > 0) {
+    const parte = faltan.slice(0, POR_LLAMADA);
+    try {
+      const r = await borrar(parte);
+      const idas = r.con_su_mueble.filter((id) => pedidos.has(id));
+      for (const id of idas) conSuMueble.add(id);
+      const fuera = new Set([...parte, ...idas]);
+      // Una línea que venía en esta misma llamada se cuenta una vez.
+      borrados.push(...fuera);
+      faltan = faltan.filter((id) => !fuera.has(id));
+    } catch (error) {
+      return { borrados, conSuMueble: [...conSuMueble], faltan, error };
+    }
+  }
+  return { borrados, conSuMueble: [...conSuMueble], faltan, error: null };
+}
+
+// La frase del servidor por cada origen sin marcar (`autotrazo_de_instalaciones.py`).
+const FALTA_ORIGEN = /Falta marcar (.+?) en esta hoja: el mueble no trae recorrido\. Marca ese origen y el recorrido se traza solo\./g;
+const ORDEN_DE_ORIGENES = ['toma o hidroneumático', 'bajada de aguas negras', 'centro de carga', 'tanque de gas'];
+
+/** Al poner varios, los orígenes que faltan se dicen juntos y una sola vez; lo demás queda como vino, sin repetirse. */
+export function resumirAvisos(avisos: readonly string[]): string[] {
+  const faltan = new Set<string>();
+  const resto = new Set<string>();
+  for (const aviso of avisos) {
+    const sobra = aviso.replace(FALTA_ORIGEN, (_, origen: string) => {
+      faltan.add(origen.replace(/^(el|la) /, '').replace(' o el ', ' o '));
+      return '';
+    });
+    const texto = sobra.replace(/\s+/g, ' ').trim();
+    if (texto) resto.add(texto);
+  }
+  const origenes = [...faltan].sort((a, b) => ORDEN_DE_ORIGENES.indexOf(a) - ORDEN_DE_ORIGENES.indexOf(b));
+  const ultimo = origenes.pop();
+  if (ultimo === undefined) return [...resto];
+  const junto =
+    origenes.length === 0
+      ? `Falta un origen en esta hoja: ${ultimo}. Márcalo y los recorridos se trazan solos.`
+      : `Faltan orígenes en esta hoja: ${origenes.join(', ')} y ${ultimo}. Márcalos y los recorridos se trazan solos.`;
+  return [junto, ...resto];
+}

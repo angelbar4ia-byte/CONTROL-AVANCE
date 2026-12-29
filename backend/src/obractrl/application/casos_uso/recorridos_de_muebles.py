@@ -258,10 +258,11 @@ class RecorridosDeMuebles:
                     await self._quitar_automatico(fila)
 
     async def lineas_que_se_van(self, trazo_ids: Sequence[Any]) -> set[UUID]:
-        """De esos trazos, las líneas de recorrido automático que se borran solas porque su mueble va en la misma selección."""
+        """Las líneas de recorrido automático que se borran solas al borrar esos trazos: las de sus muebles, estén o no entre los pedidos."""
         colocados = await self._muebles.colocados_de_los_trazos(trazo_ids)
-        lineas = {str(r["trazo_id"]) for r in await self._muebles.recorridos(colocados) if r["trazado"] == "auto"} if colocados else set()
-        return {t for t in trazo_ids if str(t) in lineas}
+        if not colocados:
+            return set()
+        return {UUID(str(r["trazo_id"])) for r in await self._muebles.recorridos(colocados) if r["trazado"] == "auto"}
 
     async def al_borrar_trazos(self, trazo_ids: Sequence[Any]) -> None:
         await self.retirar(await self._muebles.colocados_de_los_trazos(trazo_ids))
