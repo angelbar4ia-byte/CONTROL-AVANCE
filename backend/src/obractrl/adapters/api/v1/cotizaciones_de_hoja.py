@@ -5,7 +5,6 @@ Las emiten y registran su respuesta Proyectos, Costos y Control de obra; Super i
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime
@@ -16,6 +15,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 
+from obractrl.adapters.api.archivos import (
+    RESPUESTAS_DE_ARCHIVO,
+    Formato,
+    entregar_archivo,
+)
 from obractrl.adapters.api.casos_uso import PrepararObraNuevaDep
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.api.idempotencia import Idempotencia
@@ -23,8 +27,6 @@ from obractrl.adapters.export.cotizacion_de_hoja import (
     cotizacion_a_pdf,
     cotizacion_a_xlsx,
 )
-from obractrl.adapters.export.pdf import CONTENT_TYPE_PDF, MotorDePdfNoDisponible
-from obractrl.adapters.export.xlsx_insumos import CONTENT_TYPE_XLSX
 from obractrl.adapters.repos.clusters_sql import RepositorioClustersSQL
 from obractrl.adapters.repos.configuracion_sql import RepositorioConfiguracionSQL
 from obractrl.adapters.repos.cotizaciones_de_hoja_sql import (
@@ -229,30 +231,19 @@ async def cotizar_hoja(hoja_id: UUID, peticion: CotizarHojaPeticion, contexto: C
 @router.get(
     "/cotizaciones-de-hoja/{cotizacion_id}/archivo", summary="La cotización en PDF o Excel, para el cliente", dependencies=[CONSULTA],
     response_class=Response,
-    responses={
-        200: {"content": {CONTENT_TYPE_PDF: {}, CONTENT_TYPE_XLSX: {}}, "description": "El archivo."},
-        404: _RESPUESTAS[404],
-        503: {"description": "El servidor no tiene con qué generar PDF."},
-    },
+    responses={**RESPUESTAS_DE_ARCHIVO, 404: _RESPUESTAS[404]},
 )
 async def archivo_de_cotizacion(
     cotizacion_id: UUID,
     caso_uso: CotizacionesDep,
-    formato: Annotated[Literal["pdf", "xlsx"], Query()] = "pdf",
+    formato: Annotated[Formato, Query()] = "pdf",
     detalle: Annotated[Literal["conceptos", "partidas"], Query(description="`partidas`: solo el importe de cada partida principal.")] = "conceptos",
 ) -> Response:
     with _errores():
         cotizacion = await caso_uso.ver(cotizacion_id)
     armar = cotizacion_a_pdf if formato == "pdf" else cotizacion_a_xlsx
-    try:
-        # Una hoja larga tarda segundos en maquetarse: fuera del bucle, para no detener a los demás.
-        contenido = await asyncio.to_thread(armar, cotizacion, solo_partidas=detalle == "partidas")
-    except MotorDePdfNoDisponible as exc:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    return Response(
-        content=contenido,
-        media_type=CONTENT_TYPE_PDF if formato == "pdf" else CONTENT_TYPE_XLSX,
-        headers={"Content-Disposition": f'attachment; filename="{cotizacion["folio"]}.{formato}"'},
+    return await entregar_archivo(
+        lambda: armar(cotizacion, solo_partidas=detalle == "partidas"), nombre=cotizacion["folio"], formato=formato
     )
 
 

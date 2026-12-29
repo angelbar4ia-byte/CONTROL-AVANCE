@@ -167,7 +167,7 @@ export default function CatalogoGlobal() {
             <thead>
               <tr>
                 <th>Clave</th>
-                <th>Concepto</th>
+                <th className="cell-larga">Concepto</th>
                 <th>Unidad</th>
                 <th>Versión</th>
                 <th className="is-num">Precio unitario</th>
@@ -225,8 +225,8 @@ function Fila({
   return (
     <tr>
       <td className="is-key">{fila.clave}</td>
-      <td className="text-sm">
-        <div className="truncate" style={{ maxWidth: 380 }} title={fila.descripcion}>
+      <td className="text-sm cell-larga">
+        <div className="truncate" title={fila.descripcion}>
           {fila.descripcion}
         </div>
       </td>

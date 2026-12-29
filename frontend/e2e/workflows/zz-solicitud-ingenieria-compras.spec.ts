@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { inflateRawSync } from 'node:zlib';
 
 import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestructura';
+import { partesDelXlsx } from '../soporte/xlsx';
 
 /**
  * Ingeniería de la diferencia para compras (fase S4, D-660).
@@ -21,29 +21,6 @@ import { entrarComo, expect, llamarApi, solicitarApi, test } from '../infraestru
  * Es una obra nueva por corrida; el catálogo (E2E-ICP) es de solo lectura, así que repetir el spec
  * o correrlo en paralelo no se estorba.
  */
-
-/** Las partes de un .xlsx (un zip) por nombre, sin dependencias: lee el directorio central y descomprime. */
-function partesDelZip(zip: Buffer): Map<string, string> {
-  const partes = new Map<string, string>();
-  let fin = zip.length - 22;
-  while (fin >= 0 && zip.readUInt32LE(fin) !== 0x06054b50) fin -= 1;
-  let cursor = zip.readUInt32LE(fin + 16);
-  const entradas = zip.readUInt16LE(fin + 10);
-  for (let i = 0; i < entradas; i += 1) {
-    const metodo = zip.readUInt16LE(cursor + 10);
-    const tamanoComprimido = zip.readUInt32LE(cursor + 20);
-    const largoNombre = zip.readUInt16LE(cursor + 28);
-    const largoExtra = zip.readUInt16LE(cursor + 30);
-    const largoComentario = zip.readUInt16LE(cursor + 32);
-    const local = zip.readUInt32LE(cursor + 42);
-    const nombre = zip.subarray(cursor + 46, cursor + 46 + largoNombre).toString('utf8');
-    const inicio = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-    const datos = zip.subarray(inicio, inicio + tamanoComprimido);
-    partes.set(nombre, (metodo === 8 ? inflateRawSync(datos) : datos).toString('utf8'));
-    cursor += 46 + largoNombre + largoExtra + largoComentario;
-  }
-  return partes;
-}
 
 test.describe('Solicitud de cambio · ingeniería para compras', () => {
   test.setTimeout(120_000);
@@ -203,7 +180,7 @@ test.describe('Solicitud de cambio · ingeniería para compras', () => {
       ingenieria.getByTestId('ingenieria-excel').click(),
     ]);
     expect(descargaExcel.suggestedFilename()).toMatch(/^ingenieria-compras-.*\.xlsx$/);
-    const libro = partesDelZip(await readFile((await descargaExcel.path())!));
+    const libro = partesDelXlsx(await readFile((await descargaExcel.path())!));
     const hojas = [...(libro.get('xl/workbook.xml') ?? '').matchAll(/<sheet [^>]*name="([^"]+)"/g)].map((m) => m[1]);
     expect(hojas).toEqual(['Insumos', 'Requisiciones']);
     // Las cadenas van en línea en cada hoja (`inlineStr`): hoja 1 = Insumos, hoja 2 = Requisiciones.

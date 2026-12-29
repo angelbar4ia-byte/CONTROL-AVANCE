@@ -27,6 +27,9 @@ import type {
 
 import type {
   AgregarRenglonPeticion,
+  AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost,
+  BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost,
   CambiarHojaPeticion,
   CambiarRenglonPeticion,
   CreadoRespuesta,
@@ -44,6 +47,7 @@ import type {
   RechazarSolicitudPeticion,
   ResumenDeHojaRespuesta,
   ResumenDePreciosRespuesta,
+  RevisionDeCatalogoRespuesta,
   SimulacionRespuesta,
   SimularPeticion,
   SobrecostoMinimoCuerpoInput,
@@ -1443,6 +1447,320 @@ export const useFijarSobrecostoMinimoApiV1HojasDePresupuestoSobrecostoMinimoPut 
     return useMutation(mutationOptions, queryClient);
   };
 /**
+ * Qué trae y a qué concepto del catálogo corresponde cada renglón. No guarda nada.
+ * @summary Revisar el catálogo que mandó un cliente
+ */
+export const revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost =
+  (
+    bodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost: BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    const formData = new FormData();
+    formData.append(
+      `archivo`,
+      bodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost.archivo,
+    );
+    if (
+      bodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost.hoja !==
+        undefined &&
+      bodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost.hoja !==
+        null
+    ) {
+      formData.append(
+        `hoja`,
+        bodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost.hoja,
+      );
+    }
+
+    return peticion<RevisionDeCatalogoRespuesta>(
+      {
+        url: `/api/v1/hojas-de-presupuesto/importacion/vista-previa`,
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data" },
+        data: formData,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost
+        >
+      >,
+      TError,
+      {
+        data: BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost;
+      },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost
+      >
+    >,
+    TError,
+    {
+      data: BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost;
+    },
+    TContext
+  > => {
+    const mutationKey = [
+      "revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost
+        >
+      >,
+      {
+        data: BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost;
+      }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type RevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost
+      >
+    >
+  >;
+export type RevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPostMutationBody =
+  BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost;
+export type RevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPostMutationError =
+  void;
+
+/**
+ * @summary Revisar el catálogo que mandó un cliente
+ */
+export const useRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost
+          >
+        >,
+        TError,
+        {
+          data: BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost;
+        },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof revisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost
+      >
+    >,
+    TError,
+    {
+      data: BodyRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPost;
+    },
+    TContext
+  > => {
+    const mutationOptions =
+      getRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVistaPreviaPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo.
+ * @summary Crear una hoja con el catálogo que mandó un cliente
+ */
+export const crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost =
+  (
+    bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost: BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    const formData = new FormData();
+    formData.append(
+      `archivo`,
+      bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.archivo,
+    );
+    formData.append(
+      `hoja`,
+      bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.hoja,
+    );
+    formData.append(
+      `nombre`,
+      bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.nombre,
+    );
+    formData.append(
+      `elegidos`,
+      bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.elegidos,
+    );
+    if (
+      bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.cliente !==
+        undefined &&
+      bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.cliente !==
+        null
+    ) {
+      formData.append(
+        `cliente`,
+        bodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost.cliente,
+      );
+    }
+
+    return peticion<CreadoRespuesta>(
+      {
+        url: `/api/v1/hojas-de-presupuesto/importacion`,
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data" },
+        data: formData,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost
+        >
+      >,
+      TError,
+      {
+        data: BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost;
+      },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost
+      >
+    >,
+    TError,
+    {
+      data: BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost;
+    },
+    TContext
+  > => {
+    const mutationKey = [
+      "crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost
+        >
+      >,
+      {
+        data: BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost;
+      }
+    > = (props) => {
+      const { data } = props ?? {};
+
+      return crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost(
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost
+      >
+    >
+  >;
+export type CrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPostMutationBody =
+  BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost;
+export type CrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPostMutationError =
+  void;
+
+/**
+ * @summary Crear una hoja con el catálogo que mandó un cliente
+ */
+export const useCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost
+          >
+        >,
+        TError,
+        {
+          data: BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost;
+        },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost
+      >
+    >,
+    TError,
+    {
+      data: BodyCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost;
+    },
+    TContext
+  > => {
+    const mutationOptions =
+      getCrearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
  * @summary Una hoja con sus renglones
  */
 export const verHojaApiV1HojasDePresupuestoHojaIdGet = (
@@ -2503,6 +2821,526 @@ export function useExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGet<
   const queryOptions =
     getExplosionDeHojaApiV1HojasDePresupuestoHojaIdExplosionGetQueryOptions(
       hojaId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Una tarjeta por precio y, al final, las de sus auxiliares y los conceptos que no se pueden analizar. Lleva costos: no es la cotización.
+ * @summary El análisis de sus precios unitarios en PDF o Excel
+ */
+export const analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet = (
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<unknown>(
+    {
+      url: `/api/v1/hojas-de-presupuesto/${hojaId}/analisis`,
+      method: "GET",
+      params,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfiniteQueryKey =
+  (
+    hojaId?: string,
+    params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/hojas-de-presupuesto/${hojaId}/analisis`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetQueryKey =
+  (
+    hojaId?: string,
+    params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  ) => {
+    return [
+      `/api/v1/hojas-de-presupuesto/${hojaId}/analisis`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+        >
+      >
+    >,
+    TError = void,
+  >(
+    hojaId: string,
+    params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfiniteQueryKey(
+        hojaId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+        >
+      >
+    > = ({ signal }) =>
+      analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet(
+        hojaId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!hojaId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >
+  >;
+export type AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfiniteQueryError =
+  void;
+
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params:
+    | undefined
+    | AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El análisis de sus precios unitarios en PDF o Excel
+ */
+
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetInfiniteQueryOptions(
+      hojaId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >,
+    TError = void,
+  >(
+    hojaId: string,
+    params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetQueryKey(
+        hojaId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+        >
+      >
+    > = ({ signal }) =>
+      analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet(
+        hojaId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!hojaId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+    >
+  >;
+export type AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetQueryError =
+  void;
+
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params:
+    | undefined
+    | AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary El análisis de sus precios unitarios en PDF o Excel
+ */
+
+export function useAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet<
+  TData = Awaited<
+    ReturnType<typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet>
+  >,
+  TError = void,
+>(
+  hojaId: string,
+  params?: AnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof analisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getAnalisisDeHojaApiV1HojasDePresupuestoHojaIdAnalisisGetQueryOptions(
+      hojaId,
+      params,
       options,
     );
 

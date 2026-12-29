@@ -21,11 +21,13 @@ from obractrl.application.puertos.repositorios import (
     RepositorioConceptos,
     RepositorioConfiguracion,
     RepositorioPresupuestos,
+    RepositorioUnidades,
     UnidadDeTrabajo,
 )
 from obractrl.application.puertos.versiones_de_concepto import RepositorioCatalogoGlobal
 from obractrl.domain.catalogos.apu import Componente
 from obractrl.domain.partes.cotizacion import FACTOR_POR_DEFECTO
+from obractrl.domain.presupuesto.correspondencia import Unidades
 from obractrl.domain.presupuesto.cotizacion_de_hoja import EstadoDeCotizacion, vencida
 from obractrl.domain.presupuesto.explosion import RenglonAExplotar, explotar_hoja
 from obractrl.domain.presupuesto.hoja import (
@@ -54,8 +56,7 @@ from obractrl.domain.shared.diccionario import CategoriaExplosion, Rol, TipoHijo
 
 __all__ = [
     "CLAVE_MINIMO", "ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SimularHoja", "SobrecostoMinimo",
-    "SolicitarPrecio", "hoy",
-    "minimo_de_la_organizacion", "renglon_de_dominio", "sobrecosto_de",
+    "SolicitarPrecio", "como_lo_lee_el_cliente", "hoy", "minimo_de_la_organizacion", "renglon_de_dominio", "sobrecosto_de", "unidades_del_catalogo",
 ]
 
 CLAVE_MINIMO = "sobrecosto_minimo_pct"
@@ -82,6 +83,11 @@ def renglon_de_dominio(f: dict[str, Any]) -> Renglon:
     )
 
 
+def como_lo_lee_el_cliente(r: dict[str, Any]) -> dict[str, Any]:
+    """Lo que llegó en su catálogo va con su clave, su texto y su unidad. La obra que nazca de aquí usa los nuestros."""
+    return r if r.get("descripcion_cliente") is None else {**r, **{c: r[f"{c}_cliente"] for c in ("clave", "descripcion", "unidad")}}
+
+
 def sobrecosto_de(h: dict[str, Any]) -> Sobrecosto:
     return Sobrecosto(
         modo=ModoDeSobrecosto(h["sobrecosto_modo"]), factor=h["factor"], ajusta=ConceptoDeSobrecosto(h["ajusta"]),
@@ -106,6 +112,11 @@ def _columnas(s: Sobrecosto) -> dict[str, Any]:
 async def minimo_de_la_organizacion(config: RepositorioConfiguracion) -> Decimal | None:
     valor = await config.obtener(CLAVE_MINIMO)
     return None if valor is None else Decimal(str(valor))
+
+
+async def unidades_del_catalogo(unidades: RepositorioUnidades) -> dict[str, list[str]]:
+    """Cada una con sus otros nombres. También las inactivas: todavía hay conceptos en ellas."""
+    return {u["clave"]: [u["nombre"], *(u["sinonimos"] or [])] for u in await unidades.listar(solo_activos=False)}
 
 
 class SobrecostoMinimo:
@@ -275,8 +286,9 @@ class SimularHoja(_ConMatrices):
 
 
 class _SobreUnaHoja:
-    def __init__(self, *, hojas: RepositorioHojas, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, hojas: RepositorioHojas, unidades: RepositorioUnidades, uow: UnidadDeTrabajo) -> None:
         self._hojas = hojas
+        self._unidades = unidades
         self._uow = uow
 
     async def _abierta(self, hoja_id: UUID) -> dict[str, Any]:
@@ -288,9 +300,15 @@ class _SobreUnaHoja:
         return hoja
 
     async def _concepto(self, concepto_id: UUID) -> dict[str, Any]:
-        concepto = await self._hojas.concepto(concepto_id)
+        concepto = (await self._hojas.conceptos([concepto_id])).get(concepto_id)
         if concepto is None:
             raise HojaNoEncontrada(f"El concepto {concepto_id} no está activo en el catálogo.")
+        return concepto
+
+    async def _concepto_para(self, unidad: str | None, concepto_id: UUID) -> dict[str, Any]:
+        """El concepto, si se mide igual que el renglón que lo va a llevar."""
+        concepto = await self._concepto(concepto_id)
+        validar_unidad(unidad, concepto["unidad"], Unidades(await unidades_del_catalogo(self._unidades)))
         return concepto
 
     async def _renglones(self, hoja_id: UUID, renglon_id: UUID | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -302,19 +320,23 @@ class _SobreUnaHoja:
 
 
 class EditarHoja(_SobreUnaHoja):
-    def __init__(self, *, hojas: RepositorioHojas, presupuestos: RepositorioPresupuestos, config: RepositorioConfiguracion, uow: UnidadDeTrabajo) -> None:
-        super().__init__(hojas=hojas, uow=uow)
+    def __init__(
+        self, *, hojas: RepositorioHojas, unidades: RepositorioUnidades, presupuestos: RepositorioPresupuestos, config: RepositorioConfiguracion,
+        uow: UnidadDeTrabajo,
+    ) -> None:
+        super().__init__(hojas=hojas, unidades=unidades, uow=uow)
         self._presupuestos = presupuestos
         self._config = config
 
     async def crear(
-        self, *, nombre: str, cliente: str | None, usuario_id: UUID, presupuesto_id: UUID | None = None, copiar_de: UUID | None = None
+        self, *, nombre: str, cliente: str | None, usuario_id: UUID, presupuesto_id: UUID | None = None, copiar_de: UUID | None = None,
+        del_cliente: tuple[str, list[dict[str, Any]]] | None = None,
     ) -> UUID:
-        """Vacía, con las cantidades de un presupuesto cuantificado o como copia de otra hoja (que conserva sus precios)."""
+        """Vacía, con las cantidades de un presupuesto cuantificado, como copia de otra hoja (que conserva sus precios) o con los renglones
+        de un catálogo del cliente: de dónde salieron y cuáles son."""
         if presupuesto_id is not None and copiar_de is not None:
             raise ErrorDeHoja("Elige una sola cosa: las cantidades de un presupuesto o la copia de otra hoja.")
-        origen: str | None = None
-        filas: list[dict[str, Any]] = []
+        origen, filas = del_cliente or (None, [])
         # Empieza con el factor con que la organización cotiza; una copia conserva el suyo, pero no lo que se autorizó para la otra.
         minimo = await minimo_de_la_organizacion(self._config)
         sobrecosto: dict[str, Any] = {"factor": factor_inicial(await self._config.decimal(CLAVE_FACTOR, FACTOR_POR_DEFECTO), minimo)}
@@ -328,7 +350,7 @@ class EditarHoja(_SobreUnaHoja):
             )
             await self._hojas.cambiar(hoja_id, sobrecosto)
             await self._hojas.agregar_renglones(hoja_id, filas)
-            if presupuesto_id is not None:
+            if copiar_de is None:
                 await self._hojas.tomar_precios(hoja_id, None)
             await self._uow.commit()
         return hoja_id
@@ -434,22 +456,49 @@ class EditarHoja(_SobreUnaHoja):
                 if es_partida:
                     raise ErrorDeHoja("La cantidad es de los conceptos; una partida suma los suyos.")
                 nuevos["cantidad"] = cambios["cantidad"]
-            for campo in ("descripcion", "unidad"):
-                if cambios.get(campo) is None:
-                    continue
-                if fila["concepto_id"] is not None:
-                    raise ErrorDeHoja("La descripción y la unidad de este renglón son las del catálogo.")
-                nuevos[campo] = cambios[campo]
+            if "concepto_id" in cambios and cambios["concepto_id"] != fila["concepto_id"]:
+                otro = await self._otro_concepto(fila, cambios["concepto_id"])
+                nuevos |= otro
+                fila = {**fila, **otro}
+            nuevos |= self._otro_texto(fila, cambios)
             version = cambios.get("version_id")
             if version is not None:
                 if fila["concepto_id"] is None or not await self._hojas.version_activa(version, fila["concepto_id"]):
                     raise ErrorDeHoja("Esa versión no está activa o no tiene precio.")
                 nuevos |= {"version_id": version, "version_fija": True}
             await self._hojas.cambiar_renglon(renglon_id, nuevos)
-            if version is not None:
+            if version is not None or nuevos.get("concepto_id") is not None:
                 await self._hojas.tomar_precios(hoja_id, [renglon_id])
             await self._hojas.tocar(hoja_id)
             await self._uow.commit()
+
+    async def _otro_concepto(self, fila: dict[str, Any], concepto_id: UUID | None) -> dict[str, Any]:
+        """El renglón pasa a ser ese concepto o, sin él, queda fuera del catálogo. El precio que traía era del anterior."""
+        if fila["tipo"] == TipoRenglon.PARTIDA:
+            raise ErrorDeHoja("Una partida agrupa conceptos: no es uno del catálogo.")
+        otro: dict[str, Any] = {"concepto_id": concepto_id, **dict.fromkeys(("version_id", "precio_unitario", "precio_destajo")), "version_fija": False}
+        if concepto_id is None:
+            if fila["descripcion_cliente"] is None:
+                raise ErrorDeHoja("Este renglón salió del catálogo: quítalo y agrega uno fuera de catálogo.")
+            return {**otro, "clave": None, "descripcion": fila["descripcion_cliente"]}
+        concepto = await self._concepto_para(fila["unidad"], concepto_id)
+        return {**otro, **{k: concepto[k] for k in ("clave", "descripcion", "unidad")}}
+
+    @staticmethod
+    def _otro_texto(fila: dict[str, Any], cambios: dict[str, Any]) -> dict[str, Any]:
+        """Lo que llegó en la lista de un cliente se corrige en lo que él lee; la descripción del catálogo no se toca."""
+        del_catalogo, del_cliente = fila["concepto_id"] is not None, fila["descripcion_cliente"] is not None
+        nuevos: dict[str, Any] = {}
+        for campo in ("descripcion", "unidad"):
+            if cambios.get(campo) is None:
+                continue
+            if del_catalogo and not (del_cliente and campo == "descripcion"):
+                raise ErrorDeHoja("La descripción y la unidad de este renglón son las del catálogo.")
+            if not del_catalogo:
+                nuevos[campo] = cambios[campo]
+            if del_cliente:
+                nuevos[f"{campo}_cliente"] = cambios[campo]
+        return nuevos
 
     async def mover(self, hoja_id: UUID, renglon_id: UUID, *, sube: bool) -> None:
         """Un lugar entre los de su misma partida. En la orilla no hace nada."""
@@ -485,8 +534,8 @@ class EditarHoja(_SobreUnaHoja):
 
 
 class SolicitarPrecio(_SobreUnaHoja):
-    def __init__(self, *, hojas: RepositorioHojas, uow: UnidadDeTrabajo, eventos: PublicadorEventos) -> None:
-        super().__init__(hojas=hojas, uow=uow)
+    def __init__(self, *, hojas: RepositorioHojas, unidades: RepositorioUnidades, uow: UnidadDeTrabajo, eventos: PublicadorEventos) -> None:
+        super().__init__(hojas=hojas, unidades=unidades, uow=uow)
         self._eventos = eventos
 
     async def listar(self, estado: str | None) -> list[dict[str, Any]]:
@@ -562,8 +611,7 @@ class SolicitarPrecio(_SobreUnaHoja):
             solicitud = await self._pendiente(solicitud_id)
             if solicitud["concepto_id"] is not None:
                 raise ErrorDeHoja("La solicitud ya es de un concepto del catálogo.")
-            concepto = await self._concepto(concepto_id)
-            validar_unidad(solicitud["unidad"], concepto["unidad"])
+            concepto = await self._concepto_para(solicitud["unidad"], concepto_id)
             if solicitud["renglon_id"] is not None:
                 await self._hojas.cambiar_renglon(
                     solicitud["renglon_id"], {"concepto_id": concepto_id, **{k: concepto[k] for k in ("clave", "descripcion", "unidad")}}

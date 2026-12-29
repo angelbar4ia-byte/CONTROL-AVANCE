@@ -10,6 +10,7 @@ from uuid import UUID, uuid4
 
 from obractrl.application.casos_uso.hojas_de_presupuesto import (
     HojaNoEncontrada,
+    como_lo_lee_el_cliente,
     hoy,
     minimo_de_la_organizacion,
     renglon_de_dominio,
@@ -103,7 +104,7 @@ class CotizacionesDeHoja:
         cotizacion = await self._cotizaciones.obtener(cotizacion_id, bloquear=bloquear)
         if cotizacion is None:
             raise HojaNoEncontrada(f"No existe la cotización {cotizacion_id} o está fuera de tu alcance.")
-        return cotizacion
+        return {**cotizacion, "renglones": [como_lo_lee_el_cliente(r) for r in cotizacion["renglones"]]}
 
     async def emitir(self, cmd: ComandoCotizarHoja) -> UUID:
         """Una foto de la hoja como está. La que seguía sin respuesta queda reemplazada."""
@@ -130,7 +131,12 @@ class CotizacionesDeHoja:
                     "renglones": [
                         {
                             "id": c.id, "parent_id": filas[c.id]["parent_id"], "tipo": str(filas[c.id]["tipo"]), "numero": c.numero, "nivel": c.nivel,
-                            **{k: filas[c.id][k] for k in ("concepto_id", "clave", "descripcion", "unidad", "cantidad")},
+                            **{
+                                k: filas[c.id][k]
+                                for k in (
+                                    "concepto_id", "clave", "descripcion", "unidad", "cantidad", "clave_cliente", "descripcion_cliente", "unidad_cliente",
+                                )
+                            },
                             "costo_unitario": filas[c.id]["precio_unitario"], "costo": c.importe,
                             "precio_unitario": c.precio_venta, "importe": c.importe_venta,
                         }

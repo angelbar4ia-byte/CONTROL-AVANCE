@@ -25,8 +25,8 @@ class _Precios:
         assert estado == "pendiente"
         return self.pendientes
 
-    async def concepto(self, _id: uuid.UUID) -> dict[str, Any] | None:
-        return {"clave": "MUR-1", "descripcion": "Muro"}
+    async def conceptos(self, ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+        return {i: {"clave": "MUR-1", "descripcion": "Muro"} for i in ids}
 
     async def tomar_por_avisar(self) -> list[dict[str, Any]]:
         tomadas, self.resueltas = self.resueltas, []

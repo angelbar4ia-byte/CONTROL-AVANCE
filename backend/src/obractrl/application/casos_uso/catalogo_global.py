@@ -46,6 +46,7 @@ from obractrl.domain.shared.valores import PrecioUnitario
 
 __all__ = [
     "ComandoPrepararPrecio",
+    "ConVersiones",
     "ConsultarCatalogoGlobal",
     "DecidirVersion",
     "MatrizCambio",
@@ -98,7 +99,9 @@ def _cantidad(renglon: dict[str, Any]) -> Decimal:
     return _dec(renglon["cantidad"]) or _dec(renglon["rendimiento"])
 
 
-class _ConVersiones:
+class ConVersiones:
+    """Lo común a quien lee las matrices de una versión."""
+
     def __init__(self, *, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos) -> None:
         self._versiones = versiones
         self._conceptos = conceptos
@@ -153,7 +156,7 @@ class _ConVersiones:
         return calculada.precio, [x for x in calculada.lineas if len(x.ruta) == 1]
 
 
-class ConsultarCatalogoGlobal(_ConVersiones):
+class ConsultarCatalogoGlobal(ConVersiones):
     async def listar(self) -> list[dict[str, Any]]:
         return await self._versiones.catalogo()
 
@@ -217,7 +220,7 @@ class ConsultarCatalogoGlobal(_ConVersiones):
         ]
 
 
-class PrepararPrecio(_ConVersiones):
+class PrepararPrecio(ConVersiones):
     def __init__(
         self, *, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos, uow: UnidadDeTrabajo, eventos: PublicadorEventos
     ) -> None:
@@ -349,7 +352,7 @@ class PrepararPrecio(_ConVersiones):
         )
 
 
-class DecidirVersion(_ConVersiones):
+class DecidirVersion(ConVersiones):
     """Lo que solo decide Control de obra."""
 
     def __init__(

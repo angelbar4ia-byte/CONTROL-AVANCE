@@ -148,7 +148,7 @@ export function Simulacion({ hoja }: { readonly hoja: HojaRespuesta }) {
             <table className="table" aria-label="Insumos a simular">
               <thead>
                 <tr>
-                  <th>Insumo</th>
+                  <th className="cell-larga">Insumo</th>
                   <th>Tipo</th>
                   <th className="is-num">Cantidad</th>
                   <th className="is-num">Costo</th>
@@ -242,9 +242,9 @@ function FilaDeInsumo({
 }) {
   return (
     <tr aria-label={i.clave}>
-      <td className="text-sm">
+      <td className="text-sm cell-larga">
         <span className="mono">{i.clave}</span>
-        <div className="text-xs text-mute truncate" style={{ maxWidth: 300 }} title={i.descripcion ?? undefined}>
+        <div className="text-xs text-mute truncate" title={i.descripcion ?? undefined}>
           {i.descripcion ?? '—'}
         </div>
       </td>
@@ -323,7 +323,7 @@ function Conceptos({ hoja, resultado: r }: { readonly hoja: HojaRespuesta; reado
             <thead>
               <tr>
                 <th>Nº</th>
-                <th>Concepto que cambia</th>
+                <th className="cell-larga">Concepto que cambia</th>
                 <th className="is-num">Cantidad</th>
                 <th className="is-num">Costo unitario</th>
                 <th className="is-num">Nuevo</th>
@@ -343,9 +343,9 @@ function Conceptos({ hoja, resultado: r }: { readonly hoja: HojaRespuesta; reado
               {r.conceptos.map((c) => (
                 <tr key={c.renglon_id}>
                   <td className="mono text-sm">{numeros.get(c.renglon_id) ?? '—'}</td>
-                  <td className="text-sm">
+                  <td className="text-sm cell-larga">
                     <span className="mono">{c.clave || 'Fuera de catálogo'}</span>
-                    <div className="text-xs text-mute truncate" style={{ maxWidth: 360 }} title={c.descripcion}>
+                    <div className="text-xs text-mute truncate" title={c.descripcion}>
                       {c.descripcion}
                     </div>
                   </td>

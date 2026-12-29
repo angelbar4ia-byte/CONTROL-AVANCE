@@ -10,6 +10,9 @@ import type { TipoRenglon } from "./tipoRenglon";
 import type { RenglonDeHojaRespuestaConceptoId } from "./renglonDeHojaRespuestaConceptoId";
 import type { RenglonDeHojaRespuestaClave } from "./renglonDeHojaRespuestaClave";
 import type { RenglonDeHojaRespuestaUnidad } from "./renglonDeHojaRespuestaUnidad";
+import type { RenglonDeHojaRespuestaClaveCliente } from "./renglonDeHojaRespuestaClaveCliente";
+import type { RenglonDeHojaRespuestaDescripcionCliente } from "./renglonDeHojaRespuestaDescripcionCliente";
+import type { RenglonDeHojaRespuestaUnidadCliente } from "./renglonDeHojaRespuestaUnidadCliente";
 import type { RenglonDeHojaRespuestaCantidad } from "./renglonDeHojaRespuestaCantidad";
 import type { RenglonDeHojaRespuestaVersionId } from "./renglonDeHojaRespuestaVersionId";
 import type { RenglonDeHojaRespuestaVersion } from "./renglonDeHojaRespuestaVersion";
@@ -34,6 +37,10 @@ export interface RenglonDeHojaRespuesta {
   clave?: RenglonDeHojaRespuestaClave;
   descripcion: string;
   unidad?: RenglonDeHojaRespuestaUnidad;
+  clave_cliente?: RenglonDeHojaRespuestaClaveCliente;
+  /** Como lo escribió el cliente en su catálogo; con sus palabras se le cotiza. Nula: el renglón no llegó en uno. */
+  descripcion_cliente?: RenglonDeHojaRespuestaDescripcionCliente;
+  unidad_cliente?: RenglonDeHojaRespuestaUnidadCliente;
   cantidad?: RenglonDeHojaRespuestaCantidad;
   version_id?: RenglonDeHojaRespuestaVersionId;
   version?: RenglonDeHojaRespuestaVersion;

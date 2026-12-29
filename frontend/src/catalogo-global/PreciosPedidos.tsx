@@ -86,7 +86,7 @@ export function PreciosPedidos({
             <table className="table">
               <thead>
                 <tr>
-                  <th>Concepto</th>
+                  <th className="cell-larga">Concepto</th>
                   <th>Unidad</th>
                   <th>Para</th>
                   <th>Pidió</th>
@@ -97,9 +97,9 @@ export function PreciosPedidos({
               <tbody>
                 {visibles.map((s) => (
                   <tr key={s.id}>
-                    <td className="text-sm">
+                    <td className="text-sm cell-larga">
                       <span className="mono">{s.concepto_clave ?? 'Fuera de catálogo'}</span>
-                      <div className="text-xs text-mute truncate" style={{ maxWidth: 320 }} title={s.descripcion}>
+                      <div className="text-xs text-mute truncate" title={s.descripcion}>
                         {s.descripcion}
                       </div>
                       {s.nota && <div className="text-xs">«{s.nota}»</div>}

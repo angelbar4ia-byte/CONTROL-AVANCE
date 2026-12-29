@@ -11,7 +11,9 @@ import type {
   ExplosionDeHojaRespuesta,
   HojaRespuesta,
   InsumoDeHojaRespuesta,
+  Razon,
   RenglonDeHojaRespuesta,
+  RenglonDelClienteRespuesta,
   SobrecostoPeticion,
   TipoDeCambio,
   VentaRespuesta,
@@ -32,6 +34,11 @@ export function leerCantidad(texto: string): string | null {
   return /^\d+(\.\d{1,6})?$|^\.\d{1,6}$/.test(limpio) ? limpio : null;
 }
 
+/** Cómo se llama un renglón en un título o un aviso: su clave o el principio de su descripción, que puede ser de varias hojas. */
+export function nombreDe({ clave, descripcion }: Pick<RenglonDeHojaRespuesta, 'clave' | 'descripcion'>): string {
+  return clave ?? (descripcion.length > 80 ? `${descripcion.slice(0, 80).trimEnd()}…` : descripcion);
+}
+
 /** Las partidas a las que se puede mandar un renglón: todas menos él mismo y lo que lleva dentro. */
 export function destinosDe(renglones: readonly RenglonDeHojaRespuesta[], renglon: RenglonDeHojaRespuesta | null): RenglonDeHojaRespuesta[] {
   const dentro = new Set(renglon ? [renglon.id] : []);
@@ -45,11 +52,15 @@ export function hojaACsv(hoja: HojaRespuesta, aVenta = false): string {
   const importe = (r: RenglonDeHojaRespuesta) => (aVenta ? r.importe_venta : r.importe);
   const precio = (r: RenglonDeHojaRespuesta) => (aVenta ? r.precio_venta : r.precio_unitario);
   const total = aVenta ? 'Total a precio de venta' : 'Total a costo directo';
+  const delCliente = hoja.renglones.some((r) => r.descripcion_cliente != null);
   return aCsv(
-    ['Número', 'Clave', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario', 'Importe'],
     [
-      ...hoja.renglones.map((r) =>
-        r.tipo === 'partida'
+      ...['Número', 'Clave', 'Descripción', 'Unidad', 'Cantidad', 'Precio unitario', 'Importe'],
+      ...(delCliente ? ['Clave del cliente', 'Descripción del cliente', 'Unidad del cliente'] : []),
+    ],
+    [
+      ...hoja.renglones.map((r) => [
+        ...(r.tipo === 'partida'
           ? [r.numero, '', r.descripcion, '', '', '', importe(r) == null ? 'Sin precio' : Number(importe(r))]
           : [
               r.numero,
@@ -59,8 +70,9 @@ export function hojaACsv(hoja: HojaRespuesta, aVenta = false): string {
               Number(r.cantidad),
               precio(r) == null ? 'Sin precio' : Number(precio(r)),
               importe(r) == null ? '' : Number(importe(r)),
-            ],
-      ),
+            ]),
+        ...(delCliente ? [r.clave_cliente, r.descripcion_cliente, r.unidad_cliente] : []),
+      ]),
       ['', '', hoja.sin_precio > 0 ? `${total} (faltan ${hoja.sin_precio} sin precio)` : total, '', '', '', Number(aVenta ? hoja.total_venta : hoja.total)],
     ],
   );
@@ -263,4 +275,29 @@ export function comparacionACsv(c: ComparacionDeCotizacionesRespuesta): string {
 export function leerCambio(texto: string): string | null {
   const limpio = texto.trim().replace('−', '-').replace(/\s*%$/, '').replace(/^\+/, '');
   return /^-?\d{1,4}(\.\d{1,2})?$/.test(limpio) && Number(limpio) >= -99 && Number(limpio) <= 1000 ? limpio : null;
+}
+
+/** Lo que una persona eligió al importar el catálogo de un cliente. Va por texto: el mismo concepto en cinco partidas se decide una vez. Nulo: fuera de catálogo. */
+export type Decisiones = ReadonlyMap<string, string | null>;
+
+export type EstadoDeLoPedido = 'ligado' | 'por_revisar' | 'fuera';
+
+export const RAZONES: Record<Razon, string> = {
+  ligado_antes: 'Ya se había ligado',
+  misma_clave: 'La misma clave',
+  mismo_texto: 'El mismo texto',
+};
+
+export const loQuePide = (r: Pick<RenglonDelClienteRespuesta, 'descripcion' | 'unidad'>): string => `${r.unidad ?? ''}|${r.descripcion}`;
+
+/** El concepto nuestro con que entra: el que eligió la persona o, si no ha dicho nada, el que se ligó solo. */
+export function conQueEntra(r: RenglonDelClienteRespuesta, decisiones: Decisiones): string | null {
+  const elegido = decisiones.get(loQuePide(r));
+  return elegido === undefined ? (r.concepto_id ?? null) : elegido;
+}
+
+/** Por revisar: se parece a alguno y nadie ha dicho si es ese. */
+export function estadoDeLoPedido(r: RenglonDelClienteRespuesta, decisiones: Decisiones): EstadoDeLoPedido {
+  if (conQueEntra(r, decisiones) !== null) return 'ligado';
+  return r.sugerencias.length > 0 && !decisiones.has(loQuePide(r)) ? 'por_revisar' : 'fuera';
 }

@@ -631,6 +631,10 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
    veces esta columna y las acciones quedaban a miles de píxeles, fuera de la pantalla. */
 .table td.cell-actions { width: 1px; }
 
+/* La columna del texto largo toma el ancho que sobra; con `.truncate` adentro, las demás no se salen de la pantalla. */
+.table th.cell-larga { width: 100%; min-width: 200px; }
+.table td.cell-larga { max-width: 0; }
+
 /* Editable cell */
 .cell-edit {
   display: inline-flex;
@@ -2570,6 +2574,8 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .mb-8 { margin-bottom: 8px; }
 .text-soft { color: var(--c-text-soft); }
 .text-mute { color: var(--c-text-mute); }
+.truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dos-lineas { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; }
 .text-faint { color: var(--c-text-faint); }
 .text-sm { font-size: var(--fs-sm); }
 .text-xs { font-size: var(--fs-xs); }

@@ -104,6 +104,8 @@ test.describe('§11.3 D · Cierre de obra', () => {
     await expect(firma).not.toContainText('Impiden entregar');
     await firma.getByRole('textbox', { name: 'Tu parte: firma' }).fill('Obra entregada');
     await firma.getByRole('button', { name: 'Registrar mi parte' }).click();
+    // Sin esperar la respuesta, la recarga cancela el envío y la firma no llega.
+    await expect(firma).toContainText('Firmada por los cuatro roles');
 
     await superIntendente.reload();
     await superIntendente.getByRole('button', { name: 'Entregadas' }).click();
