@@ -2208,6 +2208,8 @@ class EliminarTrazo:
         tomas: Any | None = None,
         red: Any | None = None,
         muebles: Any | None = None,
+        origenes: Any | None = None,
+        autotrazo: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
@@ -2216,6 +2218,9 @@ class EliminarTrazo:
         self._desviaciones = desviaciones
         self._uow = uow
         self._matrices = matrices
+        # Borrar el punto de un origen es quitar el origen: sus recorridos buscan otro o se quitan.
+        self._origenes = origenes
+        self._autotrazo = autotrazo
         # Los recorridos que salieron con un mueble se van con él (I1).
         self._muebles = muebles
         # Borrar un elemento colocado cambia lo que las matrices toman de él (D-639).
@@ -2285,8 +2290,12 @@ class EliminarTrazo:
         recalculos: list[ResultadoDeRecalculo] = []
         obras_a_rehacer: dict[UUID, None] = {}
         alimentados: dict[tuple[Any, ...], dict[str, Any]] = {}
+        # (hoja, servicio) de los orígenes cuyo punto se borra; se rehacen al final, ya sin ninguno de los trazos pedidos.
+        sin_origen: dict[tuple[UUID, str], UUID] = {}
         for cmd in cmds:
-            obra_de_la_toma = await self._tomas.obra_si_es_elemento(cmd.trazo_id) if self._tomas is not None else None
+            if self._origenes is not None and (origen := await self._origenes.de_trazo(cmd.trazo_id)) is not None:
+                sin_origen[(origen["plano_id"], origen["servicio"])] = cmd.usuario_id
+            obra_de_la_toma = await self._tomas.obra_si_se_borra(cmd.trazo_id) if self._tomas is not None else None
             if obra_de_la_toma is not None:
                 obras_a_rehacer[obra_de_la_toma] = None
             tramo = await self._red.antes_de_quitar(cmd.trazo_id) if self._red is not None else None
@@ -2325,6 +2334,9 @@ class EliminarTrazo:
                     proponer_desviacion=any(bool(f["vigente"]) for f in quedan),
                 )
             )
+        if self._autotrazo is not None:
+            for (plano_id, servicio), autor_id in sin_origen.items():
+                await self._autotrazo.retrazar_servicio(plano_id, servicio, autor_id=autor_id)
         # Una sola sincronización por obra, al final: los vecinos y la toma del muro borrado eran la misma obra.
         for obra in obras_a_rehacer:
             await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]

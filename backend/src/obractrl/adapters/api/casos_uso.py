@@ -1350,6 +1350,8 @@ def obtener_eliminar_trazo(sesion: SesionRLS, ctx: ContextoActual) -> EliminarTr
         tomas=_sincronizador_de_tomas(sesion),
         red=_red_de_muros(sesion, ctx),
         muebles=_recorridos_de_muebles(sesion),
+        origenes=RepositorioOrigenesDeInstalacionSQL(sesion),
+        autotrazo=_autotrazo_de_instalaciones(sesion),
     )
 
 
