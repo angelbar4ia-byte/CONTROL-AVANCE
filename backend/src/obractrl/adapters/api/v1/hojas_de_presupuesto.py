@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -81,7 +81,7 @@ CONSULTA = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.SUPER_INTENDENTE, Rol.COSTOS
 ARMA = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS, Rol.PROYECTOS))
 RESUELVE = Depends(exigir_rol(Rol.CONTROL_OBRA, Rol.COSTOS))
 
-_RESPUESTAS: dict[int | str, dict[str, Any]] = {
+RESPUESTAS_DE_HOJA: dict[int | str, dict[str, Any]] = {
     404: {"description": "No existe o está fuera de tu alcance."},
     409: {"description": "El concepto ya tiene precio o la solicitud ya se resolvió."},
     422: {"description": "Lo que se pide no puede quedar en la hoja."},
@@ -95,7 +95,7 @@ Cantidad = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=6)]
 
 
 @contextmanager
-def _errores() -> Iterator[None]:
+def errores_de_hoja() -> Iterator[None]:
     try:
         yield
     except HojaNoEncontrada as exc:
@@ -198,6 +198,8 @@ class VentaRespuesta(BaseModel):
 class HojaRespuesta(ResumenDeHojaRespuesta):
     venta: VentaRespuesta
     por_pedir: int = Field(description="Conceptos sin precio que nadie ha pedido.")
+    semanas: int | None = Field(default=None, description="Lo que dura la obra. Nulo: todavía no se programa.")
+    arranque: date | None = Field(default=None, description="El primer día de la semana 1. Nulo: sin fecha.")
     renglones: list[RenglonDeHojaRespuesta]
 
 
@@ -514,10 +516,10 @@ async def fijar_sobrecosto_minimo(peticion: SobrecostoMinimoCuerpo, caso_uso: Mi
 
 @router.post(
     "/hojas-de-presupuesto", response_model=CreadoRespuesta, status_code=status.HTTP_201_CREATED, summary="Crear una hoja",
-    dependencies=[ARMA], responses=_RESPUESTAS,
+    dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def crear_hoja(peticion: CrearHojaPeticion, contexto: ContextoActual, caso_uso: EditarDep) -> CreadoRespuesta:
-    with _errores():
+    with errores_de_hoja():
         return CreadoRespuesta(id=await caso_uso.crear(**peticion.model_dump(), usuario_id=contexto.usuario_id))
 
 
@@ -540,7 +542,7 @@ async def revisar_catalogo_del_cliente(
 ) -> dict[str, Any]:
     """Qué trae y a qué concepto del catálogo corresponde cada renglón. No guarda nada."""
     libro = await _libro(archivo, hoja)
-    with _errores():
+    with errores_de_hoja():
         return {"hojas": libro.hojas, "hoja": libro.hoja, **await caso_uso.revisar(libro.filas)}
 
 
@@ -561,7 +563,7 @@ async def crear_hoja_del_catalogo_del_cliente(
 ) -> CreadoRespuesta:
     """Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo."""
     libro = await _libro(archivo, hoja)
-    with _errores():
+    with errores_de_hoja():
         return CreadoRespuesta(
             id=await caso_uso.crear(
                 libro.filas, elegidos, archivo=(archivo.filename or "sin nombre")[:200], nombre=nombre, cliente=(cliente or "").strip() or None,
@@ -572,34 +574,34 @@ async def crear_hoja_del_catalogo_del_cliente(
 
 @router.get(
     "/hojas-de-presupuesto/{hoja_id}", response_model=HojaRespuesta, summary="Una hoja con sus renglones", dependencies=[CONSULTA],
-    responses={404: _RESPUESTAS[404]},
+    responses={404: RESPUESTAS_DE_HOJA[404]},
 )
 async def ver_hoja(hoja_id: UUID, caso_uso: ConsultarDep) -> dict[str, Any]:
-    with _errores():
+    with errores_de_hoja():
         return await caso_uso.detalle(hoja_id)
 
 
 @router.patch(
     "/hojas-de-presupuesto/{hoja_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Cambiar los datos de la hoja o archivarla",
-    dependencies=[ARMA], responses=_RESPUESTAS,
+    dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def cambiar_hoja(hoja_id: UUID, peticion: CambiarHojaPeticion, caso_uso: EditarDep) -> None:
     cambios = peticion.model_dump(exclude_unset=True, exclude={"archivada"})
     if cambios.get("nombre", "") is None:
         del cambios["nombre"]
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.cambiar(hoja_id, {k: v or None for k, v in cambios.items()}, archivar=peticion.archivada)
 
 
 @router.put(
     "/hojas-de-presupuesto/{hoja_id}/sobrecosto", status_code=status.HTTP_204_NO_CONTENT, summary="Fijar el sobrecosto de la hoja",
-    dependencies=[ARMA], responses=_RESPUESTAS,
+    dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, contexto: ContextoActual, caso_uso: EditarDep) -> None:
     """Por factor (precio = costo ÷ factor) o por los cuatro porcentajes en cascada. Reemplaza lo que había. Por debajo del mínimo solo lo
     guarda Control de obra, y con eso autoriza ese piso en esta hoja."""
     capturados = {c: v for c in CONCEPTOS if (v := getattr(peticion, c)) is not None}
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.fijar_sobrecosto(
             hoja_id, Sobrecosto(peticion.modo, peticion.factor, peticion.ajusta, capturados), rol=Rol(contexto.rol), usuario_id=contexto.usuario_id
         )
@@ -607,16 +609,16 @@ async def fijar_sobrecosto(hoja_id: UUID, peticion: SobrecostoPeticion, contexto
 
 @router.get(
     "/hojas-de-presupuesto/{hoja_id}/explosion", response_model=ExplosionDeHojaRespuesta, summary="Los insumos que lleva la hoja",
-    dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+    dependencies=[CONSULTA], responses={404: RESPUESTAS_DE_HOJA[404]},
 )
 async def explosion_de_hoja(hoja_id: UUID, caso_uso: Annotated[ExplotarHoja, Depends(_explotar)]) -> dict[str, Any]:
-    with _errores():
+    with errores_de_hoja():
         return await caso_uso.ejecutar(hoja_id)
 
 
 @router.get(
     "/hojas-de-presupuesto/{hoja_id}/analisis", summary="El análisis de sus precios unitarios en PDF o Excel", dependencies=[CONSULTA],
-    response_class=Response, responses={**RESPUESTAS_DE_ARCHIVO, 404: _RESPUESTAS[404], 422: {"description": "Ningún precio tiene matriz."}},
+    response_class=Response, responses={**RESPUESTAS_DE_ARCHIVO, 404: RESPUESTAS_DE_HOJA[404], 422: {"description": "Ningún precio tiene matriz."}},
 )
 async def analisis_de_hoja(
     hoja_id: UUID,
@@ -626,7 +628,7 @@ async def analisis_de_hoja(
     renglon_id: Annotated[UUID | None, Query(description="Solo el precio de ese renglón.")] = None,
 ) -> Response:
     """Una tarjeta por precio y, al final, las de sus auxiliares y los conceptos que no se pueden analizar. Lleva costos: no es la cotización."""
-    with _errores():
+    with errores_de_hoja():
         analisis = await caso_uso.de_hoja(hoja_id, hasta_la_venta=hasta == "venta", renglon_id=renglon_id)
     armar = analisis_a_pdf if formato == "pdf" else analisis_a_xlsx
     return await entregar_archivo(lambda: armar(analisis), nombre=analisis.nombre, formato=formato)
@@ -634,81 +636,81 @@ async def analisis_de_hoja(
 
 @router.post(
     "/hojas-de-presupuesto/{hoja_id}/simulacion", response_model=SimulacionRespuesta, summary="¿Qué pasa si cambian estos costos?",
-    dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+    dependencies=[CONSULTA], responses={404: RESPUESTAS_DE_HOJA[404]},
 )
 async def simular_hoja(hoja_id: UUID, peticion: SimularPeticion, caso_uso: Annotated[SimularHoja, Depends(_simular)]) -> dict[str, Any]:
     """Solo calcula: la hoja y el catálogo se quedan como están."""
-    with _errores():
+    with errores_de_hoja():
         return await caso_uso.ejecutar(hoja_id, {c.clave: c.pct for c in peticion.cambios}, costos_de_hoy=peticion.costos_de_hoy)
 
 
 @router.post(
     "/hojas-de-presupuesto/{hoja_id}/renglones", response_model=CreadoRespuesta, status_code=status.HTTP_201_CREATED,
-    summary="Agregar una partida o un concepto", dependencies=[ARMA], responses=_RESPUESTAS,
+    summary="Agregar una partida o un concepto", dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def agregar_renglon(hoja_id: UUID, peticion: AgregarRenglonPeticion, caso_uso: EditarDep) -> CreadoRespuesta:
     """Un concepto del catálogo entra con su precio principal. Uno que no está en el catálogo lleva descripción y unidad, sin precio."""
-    with _errores():
+    with errores_de_hoja():
         return CreadoRespuesta(id=await caso_uso.agregar(hoja_id, **peticion.model_dump()))
 
 
 @router.patch(
     "/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Cambiar un renglón",
-    dependencies=[ARMA], responses=_RESPUESTAS,
+    dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def cambiar_renglon(hoja_id: UUID, renglon_id: UUID, peticion: CambiarRenglonPeticion, caso_uso: EditarDep) -> None:
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.cambiar_renglon(hoja_id, renglon_id, peticion.model_dump(exclude_unset=True))
 
 
 @router.post(
     "/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}/mover", status_code=status.HTTP_204_NO_CONTENT,
-    summary="Subir o bajar un renglón dentro de su partida", dependencies=[ARMA], responses=_RESPUESTAS,
+    summary="Subir o bajar un renglón dentro de su partida", dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def mover_renglon(hoja_id: UUID, renglon_id: UUID, peticion: MoverPeticion, caso_uso: EditarDep) -> None:
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.mover(hoja_id, renglon_id, sube=peticion.direccion == "arriba")
 
 
 @router.delete(
     "/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}", status_code=status.HTTP_204_NO_CONTENT,
-    summary="Quitar un renglón; una partida se lleva lo que tiene dentro", dependencies=[ARMA], responses=_RESPUESTAS,
+    summary="Quitar un renglón; una partida se lleva lo que tiene dentro", dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def quitar_renglon(hoja_id: UUID, renglon_id: UUID, caso_uso: EditarDep) -> None:
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.quitar(hoja_id, renglon_id)
 
 
 @router.post(
     "/hojas-de-presupuesto/{hoja_id}/precios", response_model=TomarPreciosRespuesta, summary="Tomar los precios de hoy del catálogo",
-    dependencies=[ARMA], responses=_RESPUESTAS,
+    dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def tomar_precios(hoja_id: UUID, peticion: TomarPreciosPeticion, caso_uso: EditarDep) -> TomarPreciosRespuesta:
-    with _errores():
+    with errores_de_hoja():
         return TomarPreciosRespuesta(cambiados=await caso_uso.tomar_precios(hoja_id, peticion.renglones))
 
 
 @router.post(
     "/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}/solicitud-de-precio", response_model=CreadoRespuesta,
-    status_code=status.HTTP_201_CREATED, summary="Pedir el precio de un renglón", dependencies=[ARMA], responses=_RESPUESTAS,
+    status_code=status.HTTP_201_CREATED, summary="Pedir el precio de un renglón", dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def pedir_precio_de_renglon(
     hoja_id: UUID, renglon_id: UUID, peticion: PedirPrecioPeticion, contexto: ContextoActual, caso_uso: SolicitarDep
 ) -> CreadoRespuesta:
     """Si el concepto ya está pedido, devuelve esa solicitud."""
-    with _errores():
+    with errores_de_hoja():
         return CreadoRespuesta(id=await caso_uso.desde_renglon(hoja_id, renglon_id, usuario_id=contexto.usuario_id, nota=peticion.nota or None))
 
 
 @router.post(
     "/hojas-de-presupuesto/{hoja_id}/solicitudes-de-precio", response_model=PreciosPedidosRespuesta, status_code=status.HTTP_201_CREATED,
-    summary="Pedir de una vez los precios que faltan en la hoja", dependencies=[ARMA], responses=_RESPUESTAS,
+    summary="Pedir de una vez los precios que faltan en la hoja", dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def pedir_precios_que_faltan(
     hoja_id: UUID, peticion: PedirPrecioPeticion, contexto: ContextoActual, caso_uso: SolicitarDep
 ) -> PreciosPedidosRespuesta:
     """Los que nadie ha pedido, uno por concepto. No repite los que ya se rechazaron: esos se piden uno por uno."""
-    with _errores():
+    with errores_de_hoja():
         return PreciosPedidosRespuesta(pedidos=await caso_uso.lo_que_falta(hoja_id, usuario_id=contexto.usuario_id, nota=peticion.nota or None))
 
 
@@ -731,10 +733,10 @@ async def listar_solicitudes_de_precio(
 
 @router.post(
     "/solicitudes-de-precio", response_model=CreadoRespuesta, status_code=status.HTTP_201_CREATED,
-    summary="Pedir el precio de un concepto del catálogo", dependencies=[ARMA], responses=_RESPUESTAS,
+    summary="Pedir el precio de un concepto del catálogo", dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
 async def pedir_precio_de_concepto(peticion: PedirPrecioDeConceptoPeticion, contexto: ContextoActual, caso_uso: SolicitarDep) -> CreadoRespuesta:
-    with _errores():
+    with errores_de_hoja():
         return CreadoRespuesta(
             id=await caso_uso.de_un_concepto(peticion.concepto_id, usuario_id=contexto.usuario_id, nota=peticion.nota or None)
         )
@@ -742,19 +744,19 @@ async def pedir_precio_de_concepto(peticion: PedirPrecioDeConceptoPeticion, cont
 
 @router.post(
     "/solicitudes-de-precio/{solicitud_id}/ligar", status_code=status.HTTP_204_NO_CONTENT,
-    summary="Decir qué concepto del catálogo es lo que se pidió", dependencies=[RESUELVE, AVISA_PRECIOS], responses=_RESPUESTAS,
+    summary="Decir qué concepto del catálogo es lo que se pidió", dependencies=[RESUELVE, AVISA_PRECIOS], responses=RESPUESTAS_DE_HOJA,
 )
 async def ligar_solicitud_de_precio(solicitud_id: UUID, peticion: LigarSolicitudPeticion, contexto: ContextoActual, caso_uso: SolicitarDep) -> None:
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.ligar(solicitud_id, peticion.concepto_id, usuario_id=contexto.usuario_id)
 
 
 @router.post(
     "/solicitudes-de-precio/{solicitud_id}/rechazar", status_code=status.HTTP_204_NO_CONTENT,
-    summary="Rechazar una solicitud y decir por qué", dependencies=[RESUELVE, AVISA_PRECIOS], responses=_RESPUESTAS,
+    summary="Rechazar una solicitud y decir por qué", dependencies=[RESUELVE, AVISA_PRECIOS], responses=RESPUESTAS_DE_HOJA,
 )
 async def rechazar_solicitud_de_precio(
     solicitud_id: UUID, peticion: RechazarSolicitudPeticion, contexto: ContextoActual, caso_uso: SolicitarDep
 ) -> None:
-    with _errores():
+    with errores_de_hoja():
         await caso_uso.rechazar(solicitud_id, usuario_id=contexto.usuario_id, respuesta=peticion.respuesta)

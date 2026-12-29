@@ -16,6 +16,7 @@ from obractrl.application.casos_uso.catalogo_global import (
 from obractrl.application.casos_uso.hojas_de_presupuesto import (
     HojaNoEncontrada,
     como_lo_lee_el_cliente,
+    datos_de_la_hoja,
     hoy,
     renglon_de_dominio,
     sobrecosto_de,
@@ -130,8 +131,7 @@ class AnalizarPrecios(ConVersiones):
             raise ErrorDeHoja("Ninguno de sus conceptos tiene precio con matriz: no hay análisis que imprimir.")
         return await self._documento(
             organizacion=hoja["organizacion"], nombre="-".join([hoja["folio"], "analisis", *(precios[0].numeros if renglon_id else ())]),
-            datos=(*((("Cliente", hoja["cliente"]),) if hoja["cliente"] else ()), ("Proyecto", hoja["nombre"]), ("Presupuesto", hoja["folio"])),
-            precios=precios, sin_analisis=sin_analisis, matrices=matrices, auxiliares=auxiliares,
+            datos=datos_de_la_hoja(hoja), precios=precios, sin_analisis=sin_analisis, matrices=matrices, auxiliares=auxiliares,
         )
 
     async def de_version(self, version_id: UUID) -> AnalisisDePrecios:
@@ -147,7 +147,7 @@ class AnalizarPrecios(ConVersiones):
         return await self._documento(
             organizacion=concepto["organizacion"], nombre=f"{concepto['clave']}-v{version['version']}-analisis",
             # Una hoja impresa no se entera si después se autoriza o se retira.
-            datos=(("Versión", f"{version['version']}, {str(version['estado']).replace('_', ' ')}"),),
+            datos=(("Versión", f"{version['version']}, {str(version['estado']).replace('_', ' ')}"), ("Fecha", f"{hoy():%d/%m/%Y}")),
             precios=[PrecioAnalizado(concepto["clave"], concepto["descripcion"], concepto["unidad"], analizar(matrices[version_id], precio))],
             sin_analisis=[], matrices=matrices, auxiliares=auxiliares,
         )
@@ -184,7 +184,7 @@ class AnalizarPrecios(ConVersiones):
                 )
             )
         return AnalisisDePrecios(
-            organizacion=organizacion, nombre=nombre, datos=(*datos, ("Fecha", f"{hoy():%d/%m/%Y}")), precios=tuple(precios),
+            organizacion=organizacion, nombre=nombre, datos=datos, precios=tuple(precios),
             auxiliares=tuple(tarjetas), sin_analisis=tuple(sin_analisis), catalogo=catalogo,
         )
 

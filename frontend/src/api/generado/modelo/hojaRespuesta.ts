@@ -12,6 +12,8 @@ import type { HojaRespuestaArchivadaEn } from "./hojaRespuestaArchivadaEn";
 import type { HojaRespuestaCreadaPor } from "./hojaRespuestaCreadaPor";
 import type { HojaRespuestaUltimaCotizacion } from "./hojaRespuestaUltimaCotizacion";
 import type { VentaRespuesta } from "./ventaRespuesta";
+import type { HojaRespuestaSemanas } from "./hojaRespuestaSemanas";
+import type { HojaRespuestaArranque } from "./hojaRespuestaArranque";
 import type { RenglonDeHojaRespuesta } from "./renglonDeHojaRespuesta";
 
 export interface HojaRespuesta {
@@ -51,5 +53,9 @@ export interface HojaRespuesta {
   venta: VentaRespuesta;
   /** Conceptos sin precio que nadie ha pedido. */
   por_pedir: number;
+  /** Lo que dura la obra. Nulo: todavía no se programa. */
+  semanas?: HojaRespuestaSemanas;
+  /** El primer día de la semana 1. Nulo: sin fecha. */
+  arranque?: HojaRespuestaArranque;
   renglones: RenglonDeHojaRespuesta[];
 }

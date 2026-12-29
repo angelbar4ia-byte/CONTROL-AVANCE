@@ -55,8 +55,9 @@ from obractrl.domain.presupuesto.sobrecosto import (
 from obractrl.domain.shared.diccionario import CategoriaExplosion, Rol, TipoHijoExplosion
 
 __all__ = [
-    "CLAVE_MINIMO", "ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SimularHoja", "SobrecostoMinimo",
-    "SolicitarPrecio", "como_lo_lee_el_cliente", "hoy", "minimo_de_la_organizacion", "renglon_de_dominio", "sobrecosto_de", "unidades_del_catalogo",
+    "CLAVE_MINIMO", "ConMatrices", "ConsultarHojas", "EditarHoja", "ExplotarHoja", "HojaNoEncontrada", "PrecioYaDisponible", "SimularHoja",
+    "SobreUnaHoja", "SobrecostoMinimo", "SolicitarPrecio", "como_lo_lee_el_cliente", "datos_de_la_hoja", "hoy", "minimo_de_la_organizacion",
+    "renglon_de_dominio", "sobrecosto_de", "unidades_del_catalogo",
 ]
 
 CLAVE_MINIMO = "sobrecosto_minimo_pct"
@@ -74,6 +75,12 @@ class PrecioYaDisponible(ErrorDeHoja):
 def hoy() -> date:
     """El día en México central (sin horario de verano): la vigencia termina con el día del cliente, no con el del servidor."""
     return datetime.now(timezone(timedelta(hours=-6))).date()
+
+
+def datos_de_la_hoja(h: dict[str, Any]) -> tuple[tuple[str, str], ...]:
+    """El encabezado de lo que se imprime de ella para uso interno."""
+    cliente = (("Cliente", h["cliente"]),) if h["cliente"] else ()
+    return (*cliente, ("Proyecto", h["nombre"]), ("Presupuesto", h["folio"]), ("Fecha", f"{hoy():%d/%m/%Y}"))
 
 
 def renglon_de_dominio(f: dict[str, Any]) -> Renglon:
@@ -103,6 +110,10 @@ def _por_pedir(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if falta and f["solicitud_id"] is None and f["rechazo"] is None:
             pedir.setdefault(f["concepto_id"] or f["id"], f)
     return list(pedir.values())
+
+
+_DEL_PROGRAMA = ("semanas", "arranque", "anticipo_pct", "estimaciones_cada", "dias_de_cobro", "tasa_anual_pct")
+"""Lo que una copia conserva además del sobrecosto: cuánto dura y cómo paga el cliente."""
 
 
 def _columnas(s: Sobrecosto) -> dict[str, Any]:
@@ -184,7 +195,7 @@ class ConsultarHojas:
         }
 
 
-class _ConMatrices:
+class ConMatrices:
     """Cada renglón con la matriz de la versión con que se presupuestó."""
 
     def __init__(self, *, hojas: RepositorioHojas, versiones: RepositorioCatalogoGlobal, conceptos: RepositorioConceptos) -> None:
@@ -198,9 +209,11 @@ class _ConMatrices:
             raise HojaNoEncontrada(f"No existe la hoja {hoja_id} o está fuera de tu alcance.")
         return hoja
 
-    async def _leer(self, hoja_id: UUID) -> tuple[list[tuple[UUID, RenglonAExplotar]], dict[str, list[Componente]], dict[str, Decimal]]:
-        """Los renglones, las matrices que van dentro de otras y el costo de catálogo de los insumos que no traen el suyo."""
-        filas = [f for f in await self._hojas.renglones(hoja_id) if f["tipo"] == TipoRenglon.CONCEPTO]
+    async def _leer(
+        self, de_la_hoja: list[dict[str, Any]]
+    ) -> tuple[list[tuple[UUID, RenglonAExplotar]], dict[str, list[Componente]], dict[str, Decimal]]:
+        """Sus conceptos, las matrices que van dentro de otras y el costo de catálogo de los insumos que no traen el suyo."""
+        filas = [f for f in de_la_hoja if f["tipo"] == TipoRenglon.CONCEPTO]
         guardadas = await self._versiones.matrices_de(sorted({f["version_id"] for f in filas if f["version_id"] is not None}))
         directos = [r for m in guardadas.values() for r in m or []]
         hijos = sorted({str(r["concepto_hijo_id"]) for r in directos if r["concepto_hijo_id"]})
@@ -238,12 +251,12 @@ class _ConMatrices:
         )
 
 
-class ExplotarHoja(_ConMatrices):
+class ExplotarHoja(ConMatrices):
     """Los insumos que lleva la hoja."""
 
     async def ejecutar(self, hoja_id: UUID) -> dict[str, Any]:
         await self._hoja(hoja_id)
-        renglones, composiciones, costos = await self._leer(hoja_id)
+        renglones, composiciones, costos = await self._leer(await self._hojas.renglones(hoja_id))
         explosion = explotar_hoja([r for _, r in renglones], composiciones, costos)
         catalogo = await self._versiones.hijos([i.clave for i in explosion.insumos], [])
         return {
@@ -252,7 +265,7 @@ class ExplotarHoja(_ConMatrices):
         }
 
 
-class SimularHoja(_ConMatrices):
+class SimularHoja(ConMatrices):
     """Cuánto se movería la hoja con otros costos de insumo. No guarda nada."""
 
     def __init__(
@@ -264,7 +277,7 @@ class SimularHoja(_ConMatrices):
     async def ejecutar(self, hoja_id: UUID, cambios_pct: dict[str, Decimal], *, costos_de_hoy: bool) -> dict[str, Any]:
         """`cambios_pct`: clave del insumo → cuánto sube o baja. Con `costos_de_hoy` se parte del catálogo y no de la matriz guardada."""
         hoja = await self._hoja(hoja_id)
-        renglones, composiciones, costos = await self._leer(hoja_id)
+        renglones, composiciones, costos = await self._leer(await self._hojas.renglones(hoja_id))
         claves = {c.clave_insumo for m in (*(r.matriz or () for _, r in renglones), *composiciones.values()) for c in m if c.clave_insumo}
         catalogo = await self._versiones.hijos(sorted(claves), [])
         de_hoy = {c: Decimal(str(f["costo"])) for (_, c), f in catalogo.items() if f["costo"] is not None} if costos_de_hoy else {}
@@ -285,7 +298,7 @@ class SimularHoja(_ConMatrices):
         }
 
 
-class _SobreUnaHoja:
+class SobreUnaHoja:
     def __init__(self, *, hojas: RepositorioHojas, unidades: RepositorioUnidades, uow: UnidadDeTrabajo) -> None:
         self._hojas = hojas
         self._unidades = unidades
@@ -319,7 +332,7 @@ class _SobreUnaHoja:
         return filas, fila or {}
 
 
-class EditarHoja(_SobreUnaHoja):
+class EditarHoja(SobreUnaHoja):
     def __init__(
         self, *, hojas: RepositorioHojas, unidades: RepositorioUnidades, presupuestos: RepositorioPresupuestos, config: RepositorioConfiguracion,
         uow: UnidadDeTrabajo,
@@ -352,6 +365,8 @@ class EditarHoja(_SobreUnaHoja):
             await self._hojas.agregar_renglones(hoja_id, filas)
             if copiar_de is None:
                 await self._hojas.tomar_precios(hoja_id, None)
+            else:
+                await self._hojas.copiar_gastos(de=copiar_de, a=hoja_id)
             await self._uow.commit()
         return hoja_id
 
@@ -383,7 +398,7 @@ class EditarHoja(_SobreUnaHoja):
         # En el orden en que se leen: cada partida entra antes que lo que lleva dentro.
         en_orden = [filas[c.id] for c in calcular_hoja([renglon_de_dominio(f) for f in filas.values()])[0]]
         copias = [{**f, "id": nuevos[f["id"]], "parent_id": nuevos.get(f["parent_id"])} for f in en_orden]
-        return f"Copia de {hoja['folio']}", copias, _columnas(sobrecosto_de(hoja))
+        return f"Copia de {hoja['folio']}", copias, _columnas(sobrecosto_de(hoja)) | {c: hoja[c] for c in _DEL_PROGRAMA}
 
     async def fijar_sobrecosto(self, hoja_id: UUID, sobrecosto: Sobrecosto, *, rol: Rol, usuario_id: UUID) -> None:
         """Por debajo del mínimo solo lo guarda Control de obra: con eso autoriza ese piso para esta hoja."""
@@ -533,7 +548,7 @@ class EditarHoja(_SobreUnaHoja):
         return cambiados
 
 
-class SolicitarPrecio(_SobreUnaHoja):
+class SolicitarPrecio(SobreUnaHoja):
     def __init__(self, *, hojas: RepositorioHojas, unidades: RepositorioUnidades, uow: UnidadDeTrabajo, eventos: PublicadorEventos) -> None:
         super().__init__(hojas=hojas, unidades=unidades, uow=uow)
         self._eventos = eventos
