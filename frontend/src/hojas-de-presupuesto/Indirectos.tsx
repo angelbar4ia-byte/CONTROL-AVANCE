@@ -74,7 +74,9 @@ function AsiQueda({ hoja, calculo: c, edita, autoriza, ocupado, onUsar }: Omit<P
   const debajo = p != null && quedaBajoElMinimo(Number(p.sobrecosto_pct), autoriza ? hoja.venta.minimo_de_la_organizacion_pct : hoja.venta.minimo_pct);
   return (
     <section className="card" aria-label="Así queda el precio de venta">
-      <Encabezado titulo="Así queda el precio de venta">Con lo capturado aquí abajo. Nada cambia hasta que lo uses.</Encabezado>
+      <Encabezado titulo="Así queda el precio de venta">
+        Con lo capturado aquí abajo. {!c.ya_se_usa && (edita ? 'Nada cambia hasta que lo uses.' : 'Todavía no se usa.')}
+      </Encabezado>
       <div className="card__body col gap-12" style={{ maxWidth: 660 }}>
         {p && <DesgloseDeVenta costo={hoja.total} venta={p.total_venta} desglose={p} />}
         {c.no_cabe && (
