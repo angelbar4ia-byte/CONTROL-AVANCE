@@ -28,3 +28,16 @@ alter table artefacto_colocado add constraint ck_artefacto_colocado_subida check
 comment on column artefacto_elemento_concepto.cubre_m is 'Hasta cuántos metros cubre este equivalente; solo en la regla por_largo (0235).';
 comment on column artefacto_elemento.recibe_recorridos is 'Los recorridos automáticos de su servicio terminan en esta línea (0235).';
 comment on column artefacto_colocado.subida_m is 'Metros que sube o baja este tramo, además de lo que mide en planta (0235).';
+
+-- Poner o quitar una línea rehace los recorridos automáticos, y lo puede hacer quien traza. La 0233 ya le deja escribir el recorrido automático; falta unirlo
+-- con su salida cuando una salida que no tenía recorrido lo gana. Solo a un recorrido automático: los demás enlaces siguen siendo de Control de obra.
+drop policy if exists instalacion_hidrosanitaria_conexion_auto_alta on instalacion_hidrosanitaria_conexion;
+create policy instalacion_hidrosanitaria_conexion_auto_alta on instalacion_hidrosanitaria_conexion
+  for insert
+  with check (
+    org_id = app.current_org_id()
+    and exists (
+      select 1 from instalacion_hidrosanitaria_zona r
+       where r.id = recorrido_id and r.elemento_clave like 'REC-%' and r.trazado = 'auto' and app.obra_visible(r.obra_id)
+    )
+  );

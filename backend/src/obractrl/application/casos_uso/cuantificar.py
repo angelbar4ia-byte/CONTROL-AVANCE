@@ -2298,6 +2298,8 @@ class EliminarTrazo:
         alimentados: dict[tuple[Any, ...], dict[str, Any]] = {}
         # (hoja, servicio) de los orígenes cuyo punto se borra; se rehacen al final, ya sin ninguno de los trazos pedidos.
         sin_origen: dict[tuple[UUID, str], UUID] = {}
+        # Las líneas principales que se borran, leídas antes de borrarlas (I2): sus recorridos buscan otra línea o su origen.
+        sin_linea = await self._autotrazo.lineas_tocadas(trazos=[c.trazo_id for c in cmds]) if self._autotrazo is not None and cmds else set()
         for cmd in cmds:
             if self._origenes is not None and (origen := await self._origenes.de_trazo(cmd.trazo_id)) is not None:
                 sin_origen[(origen["plano_id"], origen["servicio"])] = cmd.usuario_id
@@ -2343,6 +2345,11 @@ class EliminarTrazo:
         if self._autotrazo is not None:
             for (plano_id, servicio), autor_id in sin_origen.items():
                 await self._autotrazo.retrazar_servicio(plano_id, servicio, autor_id=autor_id)
+            if sin_linea - set(sin_origen):
+                await self._autotrazo.rehacer_lineas(sin_linea - set(sin_origen), autor_id=cmds[0].usuario_id)
+                for plano_id, _ in sin_linea - set(sin_origen):
+                    if self._tomas is not None and (obra := await self._autotrazo.obra_del_plano(plano_id)) is not None:
+                        obras_a_rehacer[obra] = None
         # Una sola sincronización por obra, al final: los vecinos y la toma del muro borrado eran la misma obra.
         for obra in obras_a_rehacer:
             await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
@@ -2905,6 +2912,12 @@ class TransformarTrazos:
                     await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id, ajusta_a_mano=cmd.rol is Rol.CONTROL_OBRA)
             if self._autotrazo is not None:
                 await self._autotrazo.al_mover_muebles(movidos, autor_id=cmd.usuario_id)
+                # Mover una línea principal rehace, una vez, los recorridos que llegan a ella (I2).
+                lineas_movidas = await self._autotrazo.lineas_tocadas(trazos=movidos)
+                await self._autotrazo.rehacer_lineas(lineas_movidas, autor_id=cmd.usuario_id)
+                for plano_id, _ in lineas_movidas:
+                    if self._tomas is not None and (obra := await self._autotrazo.obra_del_plano(plano_id)) is not None:
+                        obras_a_rehacer[obra] = None
             # La respuesta trae todo lo pedido, también lo que se rehízo en vez de moverse.
             if se_rehacen:
                 pivote = cmd.pivote or (resultado[0].pivote if resultado else (Decimal(0), Decimal(0)))

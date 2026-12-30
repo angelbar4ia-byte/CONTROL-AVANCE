@@ -42,6 +42,8 @@ _NOMBRES = {
     "sanitaria": "la bajada de aguas negras",
     "gas": "el tanque de gas",
 }
+_LINEAS_QUE_RECIBEN = {"hidraulica": "la línea de agua", "sanitaria": "la línea de drenaje"}
+"""Los servicios en los que una línea principal trazada en la hoja hace de origen (I2)."""
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,11 @@ class Perfil:
     def origen(self) -> str:
         """Cómo se dice el origen en un aviso («el centro de carga»)."""
         return _NOMBRES[self.servicio]
+
+    @property
+    def linea(self) -> str | None:
+        """Cómo se dice la línea a la que también pueden llegar sus recorridos, si su servicio tiene una."""
+        return _LINEAS_QUE_RECIBEN.get(self.servicio)
 
 
 PERFILES: dict[str, Perfil] = {

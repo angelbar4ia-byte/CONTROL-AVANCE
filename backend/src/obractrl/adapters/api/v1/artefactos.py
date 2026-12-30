@@ -591,7 +591,7 @@ async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion
 async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
     return await caso_uso.poner_en_trazo(
         trazo_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
-        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, restaurar=peticion.restaurar, giro_grados=peticion.giro_grados, subida_m=peticion.subida_m,
+        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, rol=ctx.rol, restaurar=peticion.restaurar, giro_grados=peticion.giro_grados, subida_m=peticion.subida_m,
     )
 
 
@@ -599,8 +599,8 @@ async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPet
     "/trazos/{trazo_id}/artefacto", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_ENCONTRADO,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Quitar el artefacto de un trazo",
 )
-async def quitar_artefacto_del_trazo(trazo_id: UUID, caso_uso: ColocarArtefactosDep) -> Response:
-    await caso_uso.quitar(trazo_id=trazo_id)
+async def quitar_artefacto_del_trazo(trazo_id: UUID, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Response:
+    await caso_uso.quitar(trazo_id=trazo_id, autor_id=ctx.usuario_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -619,8 +619,8 @@ async def poner_artefacto_en_vano(vano_id: UUID, peticion: ArtefactoEnVanoPetici
     "/vanos/{vano_id}/artefacto", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_ENCONTRADO,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Quitar el artefacto de una puerta o ventana",
 )
-async def quitar_artefacto_del_vano(vano_id: UUID, caso_uso: ColocarArtefactosDep) -> Response:
-    await caso_uso.quitar(vano_id=vano_id)
+async def quitar_artefacto_del_vano(vano_id: UUID, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Response:
+    await caso_uso.quitar(vano_id=vano_id, autor_id=ctx.usuario_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

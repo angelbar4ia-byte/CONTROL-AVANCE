@@ -473,6 +473,12 @@ class RepositorioArtefactosGeneralesSQL:
         )
         return filas[0] if filas else None
 
+    async def quitar_recorrido_de_agua(self, trazo_id: UUID) -> None:
+        """La línea dibujada deja de ser un recorrido de agua o drenaje (su unión con la salida se borra sola). El trazo se queda."""
+        await self._sesion.execute(
+            text("delete from instalacion_hidrosanitaria_zona where trazo_id = :t and elemento_clave like 'REC-%'"), {"t": str(trazo_id)}
+        )
+
     async def enlaces_del_trazo(self, trazo_id: UUID) -> list[dict[str, Any]]:
         """Los enlaces vigentes del trazo, con el nombre de su partida."""
         return await self._filas(

@@ -1445,6 +1445,7 @@ def obtener_colocar_artefactos(sesion: SesionRLS) -> ColocarArtefactos:
     return ColocarArtefactos(
         artefactos=RepositorioArtefactosGeneralesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=_sincronizador_de_tomas(sesion),
         dejar_de_contar=_dejar_de_contar(sesion), muebles=_recorridos_de_muebles(sesion),
+        autotrazo=_autotrazo_de_instalaciones(sesion),
     )
 
 

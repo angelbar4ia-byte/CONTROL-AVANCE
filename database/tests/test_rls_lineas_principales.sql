@@ -48,6 +48,13 @@ begin
   assert n = 0, 'ni lo cambia';
 end $$;
 
+-- Quien traza puede unir un recorrido automático con su salida (al poner o quitar una línea), y ningún otro.
+do $$
+begin
+  assert (select count(*) from pg_policies where tablename = 'instalacion_hidrosanitaria_conexion' and policyname = 'instalacion_hidrosanitaria_conexion_auto_alta'
+            and with_check like '%REC-%' and with_check like '%auto%') = 1, 'la unión automática, solo del recorrido automático';
+end $$;
+
 reset role;
 do $$
 begin

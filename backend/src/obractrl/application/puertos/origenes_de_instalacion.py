@@ -47,6 +47,14 @@ class RepositorioOrigenesDeInstalacion(Protocol):
         """La red de muros de la hoja para rutear los recorridos por ellos: `{nodos: {id: (x, y)}, tramos: [(trazo_id, nodo_ini_id, nodo_fin_id)]}` (ids como texto; vacía si no hay muros)."""
         ...
 
+    async def lineas_que_reciben(self, plano_id: UUID, servicio: str) -> list[list[tuple[float, float]]]:
+        """Los tramos, como polilíneas en coordenadas de plano, de las líneas principales de la hoja a las que llegan los recorridos de ese servicio (I2)."""
+        ...
+
+    async def hojas_con_linea(self, *, colocados: Sequence[Any] = (), trazos: Sequence[Any] = ()) -> list[tuple[UUID, str]]:
+        """De esos colocados o trazos, ``(hoja, servicio)`` de los que son tramo de una línea que puede recibir recorridos: lo que hay que rehacer al tocarlos."""
+        ...
+
     async def alineacion_de_la_hoja(self, plano_id: UUID) -> dict[str, Any] | None:
         """La alineación confirmada de la hoja con su hoja base (migración 0197), con `vigente`, `motivo_de_invalidez` y `texto_de_invalidez`; `None` si la hoja no tiene alineación."""
         ...

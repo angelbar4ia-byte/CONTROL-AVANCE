@@ -21,6 +21,7 @@ from obractrl.application.casos_uso.aportes_de_artefactos import (
     por_linea,
 )
 from obractrl.application.casos_uso.cuantificar import (
+    GobiernoDeCuantificacionInvalido,
     MedicionNoEncontrada,
     PlanoNoEncontrado,
     PlanoSinEscala,
@@ -78,7 +79,7 @@ from obractrl.domain.cuantificacion.partidas_de_obra import (
     Lugar,
     grado_de_la_variante,
 )
-from obractrl.domain.shared.diccionario import TipoNodoCuantificacion
+from obractrl.domain.shared.diccionario import Rol, TipoNodoCuantificacion
 
 __all__ = ["ArtefactoNoEncontrado", "ColocarArtefactos", "GestionarArtefactos", "TrazoYaCuenta"]
 
@@ -111,6 +112,10 @@ def _candidatos(
             grado, destinos[c.concepto_id] = grado_de_la_variante(destino), (destino, sin)
         candidatos.append(CandidatoDeLinea(c.concepto_id, c.cubre_m or Decimal(0), grado))
     return candidatos, destinos
+
+
+_RECORRIDO_DE_AGUA = "un recorrido de agua o drenaje"
+"""Como lo dice el repositorio al preguntar qué es un trazo."""
 
 
 class ArtefactoNoEncontrado(MedicionNoEncontrada):
@@ -580,7 +585,7 @@ class ColocarArtefactos:
     """Poner, cambiar y quitar artefactos en el plano. Cada gesto es una transacción con **una sola** sincronización al final."""
 
     def __init__(
-        self, *, artefactos: Any, uow: UnidadDeTrabajo, tomas: Any, dejar_de_contar: Any, muebles: Any,
+        self, *, artefactos: Any, uow: UnidadDeTrabajo, tomas: Any, dejar_de_contar: Any, muebles: Any, autotrazo: Any,
     ) -> None:
         self._repo = artefactos
         self._uow = uow
@@ -588,6 +593,11 @@ class ColocarArtefactos:
         self._dejar = dejar_de_contar
         # Los recorridos que salen con lo puesto en un punto (I1).
         self._muebles = muebles
+        # Poner, cambiar o quitar una línea principal rehace los recorridos que llegan a ella (I2).
+        self._autotrazo = autotrazo
+
+    async def _rehacer_lineas(self, ids: Sequence[Any], *, autor_id: UUID, antes: set[tuple[UUID, str]] | None = None) -> None:
+        await self._autotrazo.rehacer_lineas((antes or set()) | await self._autotrazo.lineas_tocadas(colocados=ids), autor_id=autor_id)
 
     async def _ficha(self, artefacto_id: UUID, *, restaurar: bool = False) -> tuple[dict[str, Any], list[ElementoDeArtefacto]]:
         """El artefacto que se quiere poner: solo se traza lo autorizado (D-661), y se revisa antes de escribir nada.
@@ -657,6 +667,7 @@ class ColocarArtefactos:
             await self._repo.colocar(obra_id, filas, autor_id=autor_id)
             await self._elegir_en_la_linea([f["id"] for f in filas])
             trazado = await self._muebles.sincronizar([f["id"] for f in filas], autor_id=autor_id)
+            await self._rehacer_lineas([f["id"] for f in filas], autor_id=autor_id)
             await self._tomas.de_la_obra(UUID(str(obra_id)))
             await self._uow.commit()
         return await self._como_quedaron([f["id"] for f in filas], trazado)
@@ -760,7 +771,7 @@ class ColocarArtefactos:
 
     async def poner_en_trazo(
         self, trazo_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, reemplazar: bool,
-        autor_id: UUID, restaurar: bool = False, giro_grados: Any = None, subida_m: Any = None,
+        autor_id: UUID, rol: str, restaurar: bool = False, giro_grados: Any = None, subida_m: Any = None,
     ) -> dict[str, Any]:
         trazo = await self._repo.trazo(trazo_id)
         if trazo is None:
@@ -772,7 +783,12 @@ class ColocarArtefactos:
         if trazo["salida_clave"]:
             nombre = nombre_de_la_instalacion(trazo["salida_clave"], trazo["salida_aparato"])
             ya_es = f"una {nombre[:1].lower()}{nombre[1:]}"
-        if ya_es:
+        # Una línea principal puede ocupar el lugar de un recorrido ya dibujado: el trazo deja de ser recorrido, nunca cuentan los dos (I2).
+        era_recorrido = ya_es == _RECORRIDO_DE_AGUA and any(e.regla == POR_LARGO for e in elementos)
+        if era_recorrido and reemplazar:
+            if rol != Rol.CONTROL_OBRA.value:
+                raise GobiernoDeCuantificacionInvalido("Solo Control de obra convierte un recorrido ya dibujado en una línea principal.")
+        elif ya_es:
             raise TrazoYaCuenta(f"{este} ya es {ya_es}: con un artefacto se contaría dos veces.")
         if trazo["geometria"] != _GEOMETRIA_DE_LA_FORMA.get(forma):
             raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[forma]}.")
@@ -795,7 +811,10 @@ class ColocarArtefactos:
             datos["giro_grados"] = giro_grados
         if subida_m is not None:
             datos["subida_m"] = str(subida_m)
+        antes = await self._autotrazo.lineas_tocadas(trazos=[trazo_id])
         async with self._uow:
+            if era_recorrido:
+                await self._repo.quitar_recorrido_de_agua(trazo_id)
             if enlaces:
                 await self._dejar.del_trazo(trazo_id)
             if not espacio_id:
@@ -803,6 +822,7 @@ class ColocarArtefactos:
             colocado_id = await self._escribir(puesto, obra_id=trazo["obra_id"], cosa={"trazo_id": trazo_id}, datos=datos, autor_id=autor_id)
             await self._elegir_en_la_linea([colocado_id])
             trazado = await self._muebles.sincronizar([colocado_id], autor_id=autor_id)
+            await self._rehacer_lineas([colocado_id], autor_id=autor_id, antes=antes)
             await self._tomas.de_la_obra(UUID(str(trazo["obra_id"])))
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id], trazado))[0]
@@ -830,14 +850,16 @@ class ColocarArtefactos:
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id]))[0]
 
-    async def quitar(self, *, trazo_id: UUID | None = None, vano_id: UUID | None = None) -> None:
+    async def quitar(self, *, autor_id: UUID, trazo_id: UUID | None = None, vano_id: UUID | None = None) -> None:
         """Quita el artefacto; lo dibujado se queda."""
         puesto = await self._repo.colocado_en(trazo_id=trazo_id, vano_id=vano_id)
         if puesto is None:
             raise ArtefactoNoEncontrado("Ahí no hay ningún artefacto.")
+        antes = await self._autotrazo.lineas_tocadas(colocados=[puesto["id"]])
         async with self._uow:
             await self._muebles.retirar([puesto["id"]])
             await self._repo.quitar(puesto["id"])
+            await self._autotrazo.rehacer_lineas(antes, autor_id=autor_id)
             await self._tomas.de_la_obra(UUID(str(puesto["obra_id"])))
             await self._uow.commit()
 
@@ -860,6 +882,7 @@ class ColocarArtefactos:
         espacio = cambios.get("espacio_id", puesto["espacio_id"])
         if "espacio_id" in cambios and espacio:
             await self._exigir_espacios(puesto["obra_id"], [espacio])
+        antes = await self._autotrazo.lineas_tocadas(colocados=[colocado_id])
         async with self._uow:
             await self._repo.cambiar_colocado(
                 colocado_id, artefacto_id=puesto["artefacto_id"], tipo=tipo_del_colocado(ficha["tipos"], cambios.get("tipo") or puesto["tipo"]),
@@ -869,6 +892,7 @@ class ColocarArtefactos:
             )
             await self._elegir_en_la_linea([colocado_id], mandan=cambios.get("opciones") is not None)
             trazado = await self._muebles.sincronizar([colocado_id], autor_id=autor_id)
+            await self._rehacer_lineas([colocado_id], autor_id=autor_id, antes=antes)
             await self._tomas.de_la_obra(UUID(str(puesto["obra_id"])))
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id], trazado))[0]
@@ -886,6 +910,7 @@ class ColocarArtefactos:
         claves_de_tipo = {t["clave"] for t in ficha["tipos"]}
         viejos = await self._repo.colocados_de_versiones_viejas(obra_id, raiz_id, destino)
         if viejos:
+            antes = await self._autotrazo.lineas_tocadas(colocados=[c["id"] for c in viejos])
             async with self._uow:
                 for c in viejos:
                     opciones = {}
@@ -902,6 +927,7 @@ class ColocarArtefactos:
                     )
                 await self._elegir_en_la_linea([c["id"] for c in viejos])
                 await self._muebles.sincronizar([c["id"] for c in viejos], autor_id=autor_id)
+                await self._rehacer_lineas([c["id"] for c in viejos], autor_id=autor_id, antes=antes)
                 await self._tomas.de_la_obra(obra_id)
                 await self._uow.commit()
         return {"actualizados": len(viejos), "version": next(v["version"] for v in versiones if str(v["id"]) == str(destino))}

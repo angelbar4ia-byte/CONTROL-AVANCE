@@ -297,3 +297,21 @@ async def test_mientras_se_traza_se_dice_cuanto_va_la_linea_de_la_hoja_y_hasta_d
     await ok(await control.put(f"{API}/artefactos-colocados/{uno['id']}", json={"opciones": {e["uid"]: {"concepto_id": corta}}}))
     [fijada] = (await ok(await control.get(ruta)))["conceptos"]
     assert [(o["clave"], o["cubre_m"]) for o in fijada["linea"]["opciones"]] == [("IHD-02002", 27)]
+
+
+async def test_una_linea_sobre_un_recorrido_ya_dibujado_lo_deja_de_contar_como_recorrido(
+    control: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await obra_con_lineas(control, escenario, presupuesto)
+    trazo = await _trazo(control, obra.plano, recta(30))
+    zona = f"{API}/zonas-de-losa/{obra.zona}/instalaciones-hidrosanitarias"
+    await ok(await control.post(zona, json={"elemento_clave": "REC-HID", "trazo_id": trazo, "diametro_mm": 13, "material": "cpvc"}), 201)
+    cuerpo = {"artefacto_id": obra.muebles["LIN-AFR"]["id"]}
+    r = await control.put(f"{API}/trazos/{trazo}/artefacto", json=cuerpo)
+    assert r.status_code == 409 and "recorrido" in r.json()["detail"], r.text
+    r = await residente.put(f"{API}/trazos/{trazo}/artefacto", json={**cuerpo, "reemplazar": True})
+    assert r.status_code == 403 and "Control de obra" in r.json()["detail"], r.text
+    assert len(await ok(await control.get(zona))) == 1
+    await ok(await control.put(f"{API}/trazos/{trazo}/artefacto", json={**cuerpo, "reemplazar": True}))
+    assert await ok(await control.get(zona)) == []
+    assert await obra.medido() == {"IHD-02003": 1}
