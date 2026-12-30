@@ -10,6 +10,8 @@ import type { EnsambleRespuestaDivisorNombre } from "./ensambleRespuestaDivisorN
 import type { EnsambleRespuestaTasa } from "./ensambleRespuestaTasa";
 import type { EnsambleRespuestaDispersion } from "./ensambleRespuestaDispersion";
 import type { EnsambleRespuestaTasaCalculadaEn } from "./ensambleRespuestaTasaCalculadaEn";
+import type { EnsambleRespuestaTasaN } from "./ensambleRespuestaTasaN";
+import type { EnsambleRespuestaTasaDesactualizada } from "./ensambleRespuestaTasaDesactualizada";
 
 export interface EnsambleRespuesta {
   id: string;
@@ -24,4 +26,12 @@ export interface EnsambleRespuesta {
   dispersion?: EnsambleRespuestaDispersion;
   tasa_calculada_en?: EnsambleRespuestaTasaCalculadaEn;
   estatus?: string;
+  /** Sobre cuántos prototipos de la cohorte se midió la tasa. */
+  tasa_n?: EnsambleRespuestaTasaN;
+  /** Orígenes de cantidad que se aceptaron como evidencia al medirla. */
+  tasa_modos?: string[];
+  /** Los prototipos que entraron a medirla. */
+  tasa_prototipos?: string[];
+  /** La cohorte declarada hoy no es la que había al medir la tasa. Nulo si no hay tasa publicada. */
+  tasa_desactualizada?: EnsambleRespuestaTasaDesactualizada;
 }

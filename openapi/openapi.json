@@ -6925,6 +6925,70 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "ensambles"
+        ],
+        "summary": "Declarar prototipos en la cohorte del ensamble",
+        "description": "La cohorte se declara a mano, nunca se deriva (§5.7). Idempotente.",
+        "operationId": "declarar_cohorte_api_v1_ensambles__ensamble_id__cohorte_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ensamble_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ensamble Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclararCohortePeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CohorteItemRespuesta"
+                  },
+                  "title": "Response Declarar Cohorte Api V1 Ensambles  Ensamble Id  Cohorte Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El ensamble o un prototipo no existen."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/ensambles/{ensamble_id}/instancias": {
@@ -7104,7 +7168,7 @@
             "description": "El ensamble o el presupuesto no existen, o la instancia a regenerar no existe."
           },
           "409": {
-            "description": "La instancia ya fue generada por otro ensamble."
+            "description": "La instancia ya fue generada por otro ensamble, o el prototipo no está en la cohorte del ensamble y no se confirmó `fuera_de_cohorte`."
           },
           "422": {
             "description": "Validation Error",
@@ -7115,6 +7179,257 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/ensambles/{ensamble_id}/resolver": {
+      "post": {
+        "tags": [
+          "ensambles"
+        ],
+        "summary": "Resolver lo que Generación dejó pendiente, en lote",
+        "description": "Aplica las decisiones del usuario sobre DESVINCULADO/CONFLICTO/SOBRA.\n\nEl sistema propuso (el reporte de `generar`), el usuario decide. No existe\nuna acción que saque algo del presupuesto: `usar_ensamble` pone en la\npartida lo que pide la receta de hoy y `dejar_aparte` suelta el nodo de la\ninstancia sin tocar su partida. \"Conservar\" no viaja aquí: es no decidir.\nTodo el lote se aplica o no se aplica nada.",
+        "operationId": "resolver_pendientes_de_generacion_api_v1_ensambles__ensamble_id__resolver_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ensamble_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ensamble Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolverPendientesPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteResolucionRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El ensamble o la instancia no existen."
+          },
+          "409": {
+            "description": "Una decisión ya no aplica (el renglón cambió de estado), la partida cambió desde que se mostró, o la instancia es de otro ensamble. No se aplica ninguna del lote."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ensambles/{ensamble_id}/cohorte/{prototipo_id}": {
+      "delete": {
+        "tags": [
+          "ensambles"
+        ],
+        "summary": "Retirar un prototipo de la cohorte del ensamble",
+        "description": "Solo cambia la declaración: lo ya generado en ese prototipo no se toca.\nIdempotente.",
+        "operationId": "retirar_de_cohorte_api_v1_ensambles__ensamble_id__cohorte__prototipo_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ensamble_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ensamble Id"
+            }
+          },
+          {
+            "name": "prototipo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Prototipo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CohorteItemRespuesta"
+                  },
+                  "title": "Response Retirar De Cohorte Api V1 Ensambles  Ensamble Id  Cohorte  Prototipo Id  Delete"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El ensamble no existe."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ensambles/{ensamble_id}/tasa/propuesta": {
+      "get": {
+        "tags": [
+          "ensambles"
+        ],
+        "summary": "Mide hoy la tasa del ensamble sobre su cohorte (sin publicar)",
+        "description": "Por cada prototipo de la cohorte, el costo del ensamble en **su**\npresupuesto vigente entre el valor de **su** divisor (§5.7). Muestra todo lo\nque la sostiene —qué prototipos entraron y cuáles se descartaron y por qué—\ny no escribe nada: publicarla es otra decisión.",
+        "operationId": "proponer_tasa_del_ensamble_api_v1_ensambles__ensamble_id__tasa_propuesta_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ensamble_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ensamble Id"
+            }
+          },
+          {
+            "name": "modos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ModoCantidad"
+              },
+              "description": "Orígenes de cantidad que cuentan como evidencia (por defecto medida y cargada).",
+              "title": "Modos"
+            },
+            "description": "Orígenes de cantidad que cuentan como evidencia (por defecto medida y cargada)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaTasaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El ensamble no existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El ensamble no tiene divisor declarado."
+          },
+          "422": {
+            "description": "Algún origen de cantidad no puede ser evidencia (heredada, estimada)."
+          }
+        }
+      }
+    },
+    "/api/v1/ensambles/{ensamble_id}/tasa": {
+      "post": {
+        "tags": [
+          "ensambles"
+        ],
+        "summary": "Publica la tasa del ensamble con su dispersión y su evidencia",
+        "description": "Recalcula en el servidor —nunca acepta cifras de la pantalla— con los\norígenes que se aceptaron, y escribe tasa, dispersión, n y evidencia\njuntas (regla 9). Devuelve lo que se publicó.",
+        "operationId": "publicar_tasa_del_ensamble_api_v1_ensambles__ensamble_id__tasa_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ensamble_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Ensamble Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicarTasaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaTasaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El ensamble no existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El ensamble no tiene divisor, o entraron menos de dos prototipos y no hay dispersión que medir."
+          },
+          "422": {
+            "description": "Algún origen de cantidad no puede ser evidencia (heredada, estimada)."
           }
         }
       }
@@ -41704,6 +42019,14 @@
         ],
         "title": "Accion"
       },
+      "AccionResolucion": {
+        "type": "string",
+        "enum": [
+          "usar_ensamble",
+          "dejar_aparte"
+        ],
+        "title": "AccionResolucion"
+      },
       "AceptacionDeParteRespuesta": {
         "properties": {
           "id": {
@@ -67036,6 +67359,23 @@
         "title": "DeQuien",
         "description": "De dónde salen las semanas de un renglón."
       },
+      "DecisionAplicadaRespuesta": {
+        "properties": {
+          "clave_concepto": {
+            "type": "string",
+            "title": "Clave Concepto"
+          },
+          "accion": {
+            "$ref": "#/components/schemas/AccionResolucion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave_concepto",
+          "accion"
+        ],
+        "title": "DecisionAplicadaRespuesta"
+      },
       "DecisionDeLineaPeticion": {
         "properties": {
           "linea_id": {
@@ -67084,6 +67424,34 @@
         ],
         "title": "DecisionDeLineaPeticion",
         "description": "Lo que Control de obra decide de **una** línea."
+      },
+      "DecisionDeResolucionPeticion": {
+        "properties": {
+          "clave_concepto": {
+            "type": "string",
+            "title": "Clave Concepto"
+          },
+          "accion": {
+            "$ref": "#/components/schemas/AccionResolucion"
+          },
+          "visto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValorVistoPeticion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo que valía la partida cuando se mostró (la cifra `actual` del reporte). Obligatorio con `usar_ensamble`: si la partida cambió desde entonces, no se escribe encima."
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave_concepto",
+          "accion"
+        ],
+        "title": "DecisionDeResolucionPeticion"
       },
       "DecisionHistorial": {
         "properties": {
@@ -67232,6 +67600,24 @@
           "cantidad"
         ],
         "title": "DecisionRespuesta"
+      },
+      "DeclararCohortePeticion": {
+        "properties": {
+          "prototipo_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Prototipo Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prototipo_ids"
+        ],
+        "title": "DeclararCohortePeticion"
       },
       "DefinicionDeEstructura": {
         "properties": {
@@ -74917,6 +75303,46 @@
             "type": "string",
             "title": "Estatus",
             "default": "activo"
+          },
+          "tasa_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa N",
+            "description": "Sobre cuántos prototipos de la cohorte se midió la tasa."
+          },
+          "tasa_modos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tasa Modos",
+            "description": "Orígenes de cantidad que se aceptaron como evidencia al medirla."
+          },
+          "tasa_prototipos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tasa Prototipos",
+            "description": "Los prototipos que entraron a medirla."
+          },
+          "tasa_desactualizada": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa Desactualizada",
+            "description": "La cohorte declarada hoy no es la que había al medir la tasa. Nulo si no hay tasa publicada."
           }
         },
         "type": "object",
@@ -80474,6 +80900,12 @@
             "type": "integer",
             "title": "Orden",
             "default": 0
+          },
+          "fuera_de_cohorte": {
+            "type": "boolean",
+            "title": "Fuera De Cohorte",
+            "description": "Confirma que se genera en un prototipo que no está en la cohorte del ensamble. Sin esto se rechaza con 409: fuera de la cohorte el ensamble no se usa (§5.7).",
+            "default": false
           }
         },
         "type": "object",
@@ -84690,6 +85122,12 @@
           "orden": {
             "type": "integer",
             "title": "Orden"
+          },
+          "fuera_de_cohorte": {
+            "type": "boolean",
+            "title": "Fuera De Cohorte",
+            "description": "El prototipo no está (hoy) en la cohorte declarada del ensamble: la instancia es una extrapolación confirmada (§5.7).",
+            "default": false
           }
         },
         "type": "object",
@@ -90917,6 +91355,18 @@
         ],
         "title": "ModificacionRespuesta"
       },
+      "ModoCantidad": {
+        "type": "string",
+        "enum": [
+          "capturada",
+          "cargada",
+          "heredada",
+          "medida",
+          "estimada"
+        ],
+        "title": "ModoCantidad",
+        "description": "De dónde sale `prototipo_nodo.cantidad` (cerebro MODELO.md §1/\nHALLAZGO 12, §7.1; migraciones 0055 y 0060). Nunca lo hereda el padre\nde sus hijos — es por nodo."
+      },
       "ModoCarga": {
         "type": "string",
         "enum": [
@@ -90962,6 +91412,17 @@
           "nombre"
         ],
         "title": "ModoRespuesta"
+      },
+      "MotivoDescarte": {
+        "type": "string",
+        "enum": [
+          "sin_presupuesto",
+          "sin_divisor",
+          "faltan_conceptos",
+          "cantidad_sin_evidencia"
+        ],
+        "title": "MotivoDescarte",
+        "description": "Por qué un prototipo de la cohorte no entró a medir la tasa."
       },
       "MotivoSinSumar": {
         "type": "string",
@@ -94876,6 +95337,28 @@
         ],
         "title": "ObraRespuesta"
       },
+      "ObservacionDescartadaRespuesta": {
+        "properties": {
+          "prototipo_clave": {
+            "type": "string",
+            "title": "Prototipo Clave"
+          },
+          "motivo": {
+            "$ref": "#/components/schemas/MotivoDescarte"
+          },
+          "detalle": {
+            "type": "string",
+            "title": "Detalle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prototipo_clave",
+          "motivo",
+          "detalle"
+        ],
+        "title": "ObservacionDescartadaRespuesta"
+      },
       "ObservacionRespuesta": {
         "properties": {
           "id": {
@@ -94928,6 +95411,48 @@
           "creada_en"
         ],
         "title": "ObservacionRespuesta"
+      },
+      "ObservacionUsadaRespuesta": {
+        "properties": {
+          "prototipo_clave": {
+            "type": "string",
+            "title": "Prototipo Clave"
+          },
+          "numerador": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Numerador",
+            "description": "Costo del ensamble en su presupuesto vigente."
+          },
+          "divisor": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Divisor",
+            "description": "Valor de su propio divisor."
+          },
+          "razon": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Razon"
+          },
+          "modos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Modos",
+            "description": "Origen de las cantidades que intervinieron."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prototipo_clave",
+          "numerador",
+          "divisor",
+          "razon",
+          "modos"
+        ],
+        "title": "ObservacionUsadaRespuesta"
       },
       "ObservarReprogramacionPeticion": {
         "properties": {
@@ -102837,6 +103362,55 @@
         "title": "PropuestaRespuesta",
         "description": "El sobrecosto de la hoja con los porcentajes calculados: es lo que se manda para usarlo."
       },
+      "PropuestaTasaRespuesta": {
+        "properties": {
+          "calculada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TasaCalculadaRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nulo si entraron menos de dos prototipos: no hay dispersión que medir."
+          },
+          "usadas": {
+            "items": {
+              "$ref": "#/components/schemas/ObservacionUsadaRespuesta"
+            },
+            "type": "array",
+            "title": "Usadas"
+          },
+          "descartadas": {
+            "items": {
+              "$ref": "#/components/schemas/ObservacionDescartadaRespuesta"
+            },
+            "type": "array",
+            "title": "Descartadas"
+          },
+          "modos_aceptados": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Modos Aceptados"
+          },
+          "cohorte_declarada": {
+            "type": "integer",
+            "title": "Cohorte Declarada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usadas",
+          "descartadas",
+          "modos_aceptados",
+          "cohorte_declarada"
+        ],
+        "title": "PropuestaTasaRespuesta",
+        "description": "Lo que saldría de medir hoy la tasa, con todo lo que la sostiene.\n\nEs una propuesta: no se publicó nada."
+      },
       "PropuestasAceptadasRespuesta": {
         "properties": {
           "trazo_ids": {
@@ -103191,6 +103765,20 @@
         },
         "type": "object",
         "title": "PublicarDisenoPeticion"
+      },
+      "PublicarTasaPeticion": {
+        "properties": {
+          "modos_aceptados": {
+            "items": {
+              "$ref": "#/components/schemas/ModoCantidad"
+            },
+            "type": "array",
+            "title": "Modos Aceptados",
+            "description": "Orígenes de cantidad que cuentan como evidencia. `capturada` solo a sabiendas (queda escrito en la tasa); `heredada` y `estimada` nunca."
+          }
+        },
+        "type": "object",
+        "title": "PublicarTasaPeticion"
       },
       "PublicarVersionPeticion": {
         "properties": {
@@ -107450,6 +108038,12 @@
             "type": "array",
             "title": "Pendientes",
             "description": "DESVINCULADO/CONFLICTO/SOBRA (§6, §8 regla 11): ninguno se escribió solo — hace falta una decisión para cada uno."
+          },
+          "fuera_de_cohorte": {
+            "type": "boolean",
+            "title": "Fuera De Cohorte",
+            "description": "Se generó como extrapolación confirmada: el prototipo no está en la cohorte.",
+            "default": false
           }
         },
         "type": "object",
@@ -107460,6 +108054,37 @@
           "pendientes"
         ],
         "title": "ReporteGeneracionRespuesta"
+      },
+      "ReporteResolucionRespuesta": {
+        "properties": {
+          "prototipo_nodo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Nodo Id"
+          },
+          "aplicadas": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionAplicadaRespuesta"
+            },
+            "type": "array",
+            "title": "Aplicadas"
+          },
+          "pendientes": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonGeneradoRespuesta"
+            },
+            "type": "array",
+            "title": "Pendientes",
+            "description": "Lo que sigue sin decidir (nada de esto se tocó). Conservar es no decidir nada, así que un renglón conservado sigue aquí."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prototipo_nodo_id",
+          "aplicadas",
+          "pendientes"
+        ],
+        "title": "ReporteResolucionRespuesta"
       },
       "ReprogramacionDeObraRespuesta": {
         "properties": {
@@ -108241,6 +108866,36 @@
         ],
         "title": "ResolverPendientePeticion",
         "description": "Aprobar/rechazar un renglón de la bandeja (§10.3)."
+      },
+      "ResolverPendientesPeticion": {
+        "properties": {
+          "presupuesto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Presupuesto Id"
+          },
+          "prototipo_nodo_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prototipo Nodo Id",
+            "description": "La instancia cuyos pendientes se resuelven."
+          },
+          "decisiones": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionDeResolucionPeticion"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Decisiones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "presupuesto_id",
+          "prototipo_nodo_id",
+          "decisiones"
+        ],
+        "title": "ResolverPendientesPeticion"
       },
       "ResolverSolicitudPeticion": {
         "properties": {
@@ -112267,6 +112922,41 @@
           "iguales"
         ],
         "title": "SustitucionDelDiseno"
+      },
+      "TasaCalculadaRespuesta": {
+        "properties": {
+          "tasa": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Tasa",
+            "description": "Media de costo ÷ divisor sobre los prototipos que entraron."
+          },
+          "dispersion": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Dispersion",
+            "description": "Coeficiente de variación, en por ciento."
+          },
+          "n": {
+            "type": "integer",
+            "title": "N"
+          },
+          "prototipos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Prototipos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tasa",
+          "dispersion",
+          "n",
+          "prototipos"
+        ],
+        "title": "TasaCalculadaRespuesta"
       },
       "TipoCarga": {
         "type": "string",
@@ -116789,6 +117479,40 @@
           "precio_unitario"
         ],
         "title": "ValorPartidaRespuesta"
+      },
+      "ValorVistoPeticion": {
+        "properties": {
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "precio_unitario": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Precio Unitario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cantidad",
+          "precio_unitario"
+        ],
+        "title": "ValorVistoPeticion"
       },
       "ValuacionDeObraRespuesta": {
         "properties": {
