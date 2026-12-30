@@ -8,6 +8,12 @@ import { useRef } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
+  usePonerArtefactoEnVanoApiV1VanosVanoIdArtefactoPut,
+  usePonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost,
+  useQuitarArtefactoDelVanoApiV1VanosVanoIdArtefactoDelete,
+  useQuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost,
+} from '@/api/generado/artefactos/artefactos';
+import {
   useCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatch,
   useCambiarConceptoDelVanoApiV1VanosVanoIdConceptoPatch,
   useCambiarJambasDelVanoApiV1VanosVanoIdJambasPatch,
@@ -17,9 +23,11 @@ import {
   useMoverVanoApiV1VanosVanoIdPosicionPatch,
   useQuitarVanoApiV1VanosVanoIdDelete,
 } from '@/api/generado/cuantificacion/cuantificacion';
-import type { VanoEnPlanoRespuesta } from '@/api/generado/modelo';
+import type { ArtefactoColocado, VanoEnPlanoRespuesta, VanoPeticion } from '@/api/generado/modelo';
 import { queryClient } from '@/app/queryClient';
 
+import { ES_DE_ARTEFACTOS } from './artefactos/EditorDeArtefacto';
+import { estadoDe, peticionDelVano, type EstadoDelArtefacto } from './artefactosDelVano';
 import type { Historial } from './historial';
 import type { TipoDeVano } from './vanos';
 
@@ -32,12 +40,14 @@ interface Entradas {
   /** Cambió lo que miden los trazos: volver a leerlos. */
   readonly alCambiarMedidas: () => void;
   readonly vanos: readonly VanoEnPlanoRespuesta[];
+  /** Los artefactos puestos en la hoja: deshacer un «quitar» devuelve el vano con el suyo. */
+  readonly colocados: readonly ArtefactoColocado[];
 }
 
 const num = (x: unknown): number => Number(x);
 const redondear = (x: number) => Number(x.toFixed(3));
 
-export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCambiarMedidas, vanos }: Entradas) {
+export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCambiarMedidas, vanos, colocados }: Entradas) {
   const mover = useMoverVanoApiV1VanosVanoIdPosicionPatch<ErrorApi>();
   const ancho = useCambiarAnchoDelVanoApiV1VanosVanoIdAnchoPatch<ErrorApi>();
   const piezas = useCambiarPiezasDelVanoApiV1VanosVanoIdPiezasPatch<ErrorApi>();
@@ -46,6 +56,10 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
   const jambas = useCambiarJambasDelVanoApiV1VanosVanoIdJambasPatch<ErrorApi>();
   const quitarMut = useQuitarVanoApiV1VanosVanoIdDelete<ErrorApi>();
   const colocar = useColocarVanoApiV1TrazosTrazoIdVanosPost<ErrorApi>();
+  const ponerArtefacto = usePonerArtefactoEnVanoApiV1VanosVanoIdArtefactoPut<ErrorApi>();
+  const quitarArtefacto = useQuitarArtefactoDelVanoApiV1VanosVanoIdArtefactoDelete<ErrorApi>();
+  const ponerEnVarios = usePonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost<ErrorApi>();
+  const quitarEnVarios = useQuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost<ErrorApi>();
   const alias = useRef(new Map<string, string>());
 
   const vigente = (id: string): string => {
@@ -54,7 +68,7 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
     return actual;
   };
   const refrescar = () => {
-    void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/vanos') });
+    void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/vanos') || ES_DE_ARTEFACTOS(q.queryKey) });
     alCambiarMedidas();
   };
   const falla = (que: string, err: unknown) => avisar(`No se pudo ${que}: ${err instanceof Error ? err.message : 'error'}`);
@@ -223,8 +237,10 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
       jambas: v.jambas_propias ?? null,
     };
     const hojaAntes = hojaDe(v);
+    const puesto = colocados.find((c) => c.vano_id === v.id);
+    const suyo = puesto ? estadoDe(puesto) : null;
     const recrear = async () => {
-      const r = await colocar.mutateAsync({ trazoId: v.trazo_id, data: datos });
+      const r = await colocar.mutateAsync({ trazoId: v.trazo_id, data: { ...datos, ...peticionDelVano(suyo) } });
       alias.current.set(v.id, r.vano_id);
       if (v.tipo === 'puerta') {
         await hoja.mutateAsync({ vanoId: r.vano_id, data: hojaAntes as { bisagra: -1 | 1; lado_hoja: -1 | 1; apertura_grados: number } });
@@ -249,6 +265,66 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
     }
   }
 
+  /** Un vano recién colocado: deshacer lo quita y rehacer lo vuelve a poner como se pidió. */
+  function colocado(trazoId: string, datos: VanoPeticion, vanoId: string) {
+    historial.registrar({
+      etiqueta: 'vano colocado',
+      deshacer: async () => {
+        await quitarMut.mutateAsync({ vanoId: vigente(vanoId) });
+        refrescar();
+      },
+      rehacer: async () => {
+        const r = await colocar.mutateAsync({ trazoId, data: datos });
+        alias.current.set(vigente(vanoId), r.vano_id);
+        refrescar();
+      },
+    });
+    alCambiarHistorial();
+  }
+
+  async function fijarArtefacto(vanoId: string, estado: EstadoDelArtefacto | null) {
+    if (estado) await ponerArtefacto.mutateAsync({ vanoId: vigente(vanoId), data: { ...estado, restaurar: true } });
+    else await quitarArtefacto.mutateAsync({ vanoId: vigente(vanoId) });
+    refrescar();
+  }
+
+  /** El artefacto de un vano cambió (tipo, un elemento, se quitó) desde su panel: se puede deshacer. */
+  function artefactoCambiado(vanoId: string, antes: EstadoDelArtefacto, despues: EstadoDelArtefacto | null) {
+    historial.registrar({
+      etiqueta: despues ? 'artefacto del vano' : 'artefacto quitado',
+      deshacer: () => fijarArtefacto(vanoId, antes),
+      rehacer: () => fijarArtefacto(vanoId, despues),
+    });
+    alCambiarHistorial();
+  }
+
+  /** A las puertas y ventanas sin artefacto, el de su tipo. */
+  async function ponerEnLosQueEstan(obraId: string) {
+    try {
+      const r = await ponerEnVarios.mutateAsync({ obraId, data: {} });
+      const ids = r.vanos.map((v) => v.vano_id);
+      if (ids.length > 0) {
+        historial.registrar({
+          etiqueta: 'artefactos puestos',
+          deshacer: async () => {
+            await quitarEnVarios.mutateAsync({ obraId, data: { vano_ids: ids.map(vigente) } });
+            refrescar();
+          },
+          rehacer: async () => {
+            await ponerEnVarios.mutateAsync({ obraId, data: { vano_ids: ids.map(vigente) } });
+            refrescar();
+          },
+        });
+        alCambiarHistorial();
+      }
+      refrescar();
+      const faltan = r.sin_validar > 0 ? ` ${r.sin_validar} esperan a que se valide el suyo.` : '';
+      avisar(`${ids.length === 1 ? 'Se puso en 1 puerta o ventana' : `Se puso en ${ids.length} puertas y ventanas`}.${faltan}`);
+    } catch (err) {
+      falla('poner el artefacto', err);
+    }
+  }
+
   const buscar = (id: string) => vanos.find((x) => x.id === id);
-  return { moverA, moverAlNodo, cambiarAncho, cambiarPiezas, cambiarConcepto, cambiarJambas, cambiarHoja, quitar, buscar, vigente };
+  return { colocado, artefactoCambiado, ponerEnLosQueEstan, moverA, moverAlNodo, cambiarAncho, cambiarPiezas, cambiarConcepto, cambiarJambas, cambiarHoja, quitar, buscar, vigente };
 }

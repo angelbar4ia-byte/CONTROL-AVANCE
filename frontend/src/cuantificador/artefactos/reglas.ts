@@ -55,6 +55,8 @@ export interface ElementoDelBorrador {
   readonly tipos: readonly string[] | null;
   readonly servicio: 'electrica' | 'hidraulica' | 'sanitaria' | 'gas' | null;
   readonly lados: 3 | 4 | null;
+  /** Solo puertas y ventanas: cuenta si el vano da a esa cara. Sin ella, siempre. */
+  readonly cara?: 'interior' | 'fachada' | null;
   /** Los recorridos de las salidas llegan a esta línea. */
   readonly recibe_recorridos?: boolean;
   readonly conceptos: readonly ConceptoDelBorrador[];
@@ -113,6 +115,7 @@ export function borradorDe(a: Artefacto): Borrador {
       tipos: e.tipos ?? null,
       servicio: e.servicio ?? null,
       lados: e.lados === 3 || e.lados === 4 ? e.lados : null,
+      cara: e.cara ?? null,
       ...(e.regla === 'por_largo' ? { recibe_recorridos: e.recibe_recorridos === true } : {}),
       conceptos: e.conceptos.map((c) => ({
         concepto_id: c.concepto_id,
@@ -163,6 +166,7 @@ export function peticionDe(b: Borrador): ArtefactoPeticion {
       tipos: e.tipos === null || b.tipos.length === 0 ? null : [...e.tipos],
       servicio: e.servicio,
       lados: e.lados,
+      cara: b.forma === 'vano' ? (e.cara ?? null) : null,
       ...(e.regla === 'por_largo' ? { recibe_recorridos: e.recibe_recorridos === true } : {}),
       conceptos: e.conceptos.map((c) => ({ concepto_id: c.concepto_id, etiqueta: c.etiqueta, ...(e.regla === 'por_largo' ? { cubre_m: c.cubre_m } : {}) })),
     })),
@@ -236,6 +240,8 @@ export function loQueNoEsNormal(e: ElementoDelBorrador, tipos: Borrador['tipos']
   const salida: string[] = [];
   if (!e.va) salida.push('no viene puesto');
   if (e.lugar === 'donde_arranca') salida.push('en la losa donde se para');
+  if (e.cara) salida.push(e.cara === 'interior' ? 'cara interior' : 'cara de fachada');
+  if (e.lados !== null) salida.push(`${e.lados} lados`);
   if (e.tipos !== null && tipos.length > 0) salida.push(`solo en ${tipos.filter((t) => e.tipos?.includes(t.clave)).map((t) => t.nombre).join(', ') || 'ningún tipo'}`);
   if (e.conceptos.length > 1) salida.push(e.conceptos.length === 2 ? '1 equivalente' : `${e.conceptos.length - 1} equivalentes`);
   if (e.regla === 'uno_cada' && e.con_extremos) salida.push('con los extremos');
