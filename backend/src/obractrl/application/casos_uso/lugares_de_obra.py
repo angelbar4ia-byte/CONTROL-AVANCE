@@ -60,8 +60,8 @@ class LugaresDeLaObra:
         self._nivel_de_muro = nivel_de_cada_muro(list(self.niveles.values()), self._muros.values()) if self._muros else {}
 
     @classmethod
-    async def de(cls, parametrico: Any | None, obra_id: UUID, *, solo_zonas: bool = False, cosa: UUID | None = None) -> LugaresDeLaObra:
-        """Con ``cosa`` solo se lee dónde está ella (su trazo, el muro de su puerta o su espacio): el lugar de lo demás no se sabe."""
+    async def de(cls, parametrico: Any | None, obra_id: UUID, *, solo_zonas: bool = False, cosa: UUID | tuple[str, ...] | None = None) -> LugaresDeLaObra:
+        """Con ``cosa`` (una, o varias: los tramos de una línea) solo se lee dónde está (su trazo, el muro de su puerta o su espacio): el lugar de lo demás no se sabe."""
         if parametrico is None:
             return cls(PartidasDeLaObra())
         if cosa is not None:
@@ -73,7 +73,7 @@ class LugaresDeLaObra:
         return armado
 
     @classmethod
-    async def _armar(cls, parametrico: Any, obra_id: UUID, solo_zonas: bool, cosa: UUID | None = None) -> LugaresDeLaObra:
+    async def _armar(cls, parametrico: Any, obra_id: UUID, solo_zonas: bool, cosa: UUID | tuple[str, ...] | None = None) -> LugaresDeLaObra:
         partidas = tuple(_a_partida(f) for f in await parametrico.partidas(obra_id))
         leer = getattr(parametrico, "lugares_de_zona" if solo_zonas else "lugares", None)
         if leer is None:  # un doble de pruebas sin más que el árbol: todas sus partidas tienen actividad
@@ -195,9 +195,20 @@ class LugaresDeLaObra:
             destino = destino_en_varias_losas(self.obra, concepto_id, self._donde_se_para(lugar))
         else:
             destino = destino_del_concepto(self.obra, concepto_id, lugar)
+        return destino, self._sin_partida(destino, clave, lugar)
+
+    def resolver_en_todos(
+        self, concepto_id: UUID, clave: str, lugares: Sequence[Lugar], *, arranca: bool
+    ) -> tuple[Destino, SinPartida | None]:
+        """Para lo que está repartido en varios lugares (los tramos de una línea): si todos dan la misma partida, esa; si no, es duda entre lo que dan."""
+        donde = [x for lugar in lugares for x in (self._donde_se_para(lugar) if arranca else [lugar])]
+        destino = destino_en_varias_losas(self.obra, concepto_id, list(dict.fromkeys(donde)))
+        return destino, self._sin_partida(destino, clave, lugares[0])
+
+    def _sin_partida(self, destino: Destino, clave: str, lugar: Lugar) -> SinPartida | None:
         planta = self._plantas.get(lugar.planta_id or "") or {}
         nombre = str(planta.get("descripcion") or "") or None
-        return destino, sin_partida_de(destino, clave, lugar, nombre)
+        return sin_partida_de(destino, clave, lugar, nombre)
 
 
 async def regla_para_lo_calculado(

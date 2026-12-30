@@ -17,10 +17,12 @@ from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
 from obractrl.domain.cuantificacion.unidades import son_la_misma_unidad
 
 FORMAS = ("punto", "linea", "area", "vano")
-REGLAS = ("por_pieza", "por_metro", "por_m2", "por_metro_de_perimetro", "por_metro_de_ancho", "uno_cada")
+REGLAS = ("por_pieza", "por_metro", "por_m2", "por_metro_de_perimetro", "por_metro_de_ancho", "uno_cada", "por_largo")
+POR_LARGO = "por_largo"
+"""Una por línea: la que cubra el largo de todos sus tramos (I2). No es de cada colocado: se cuenta en `lineas_principales`."""
 REGLAS_DE_LA_FORMA: dict[str, tuple[str, ...]] = {
     "punto": ("por_pieza",),
-    "linea": ("por_pieza", "por_metro", "uno_cada"),
+    "linea": ("por_pieza", "por_metro", "uno_cada", "por_largo"),
     "area": ("por_pieza", "por_m2", "por_metro_de_perimetro", "uno_cada"),
     "vano": ("por_pieza", "por_metro_de_perimetro", "por_metro_de_ancho", "por_m2"),
 }
@@ -32,7 +34,7 @@ LUGARES = (SU_NIVEL, DONDE_ARRANCA)
 NOMBRE_DE_LA_FORMA = {"punto": "punto", "linea": "línea", "area": "área", "vano": "puerta o ventana"}
 NOMBRE_DE_LA_REGLA = {
     "por_pieza": "por pieza", "por_metro": "por metro", "por_m2": "por m²", "por_metro_de_perimetro": "por metro de perímetro",
-    "por_metro_de_ancho": "por metro de ancho", "uno_cada": "uno cada tantos metros",
+    "por_metro_de_ancho": "por metro de ancho", "uno_cada": "uno cada tantos metros", "por_largo": "una, la que cubra el largo",
 }
 
 _MILIMETRO = Decimal("0.001")
@@ -54,6 +56,8 @@ class ConceptoDelElemento:
     unidad: str = ""
     etiqueta: str | None = None
     activo: bool = True
+    cubre_m: Decimal | None = None
+    """Hasta cuántos metros cubre este equivalente; solo en `por_largo`."""
 
 
 @dataclass(frozen=True)
@@ -70,6 +74,8 @@ class ElementoDeArtefacto:
     va: bool = True
     tipos: tuple[str, ...] | None = None
     servicio: str | None = None
+    recibe_recorridos: bool = False
+    """Los recorridos automáticos de su servicio terminan en esta línea y no en el origen de la hoja (I2)."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +148,12 @@ def exigir_elementos(forma: str, elementos: Sequence[ElementoDeArtefacto], tipos
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: los extremos solo se cuentan en «uno cada tantos metros» sobre una línea.")
         if e.regla == "uno_cada" and e.cantidad != e.cantidad.to_integral_value():
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: «uno cada tantos metros» da piezas: la cantidad es entera.")
+        if e.regla == POR_LARGO and e.cantidad != e.cantidad.to_integral_value():
+            raise ErrorDeArtefactoGeneral(f"«{nombre}»: «una, la que cubra el largo» da piezas: la cantidad es entera.")
+        if any((e.regla == POR_LARGO) != (c.cubre_m is not None) or (c.cubre_m is not None and c.cubre_m <= 0) for c in e.conceptos):
+            raise ErrorDeArtefactoGeneral(f"«{nombre}»: «una, la que cubra el largo» necesita cuántos metros cubre cada concepto, y solo esa regla.")
+        if e.recibe_recorridos and e.regla != POR_LARGO:
+            raise ErrorDeArtefactoGeneral(f"«{nombre}»: solo una línea que se cuenta por su largo recibe los recorridos de las salidas.")
         if e.lados not in (None, 3, 4):
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: el perímetro es de 3 o de 4 lados.")
         if e.lugar not in LUGARES:
@@ -199,6 +211,8 @@ def revisar(
                 bloqueos.append(f"{c.clave} está dado de baja en el catálogo.")
             if e.regla == "uno_cada" and not son_la_misma_unidad(c.unidad, "pza"):
                 bloqueos.append(f"{c.clave} se cuenta en {c.unidad or 'una unidad desconocida'}: «uno cada tantos metros» solo admite conceptos por pieza o salida.")
+            if e.regla == POR_LARGO and not son_la_misma_unidad(c.unidad, "pza"):
+                bloqueos.append(f"{c.clave} se cuenta en {c.unidad or 'una unidad desconocida'}: «una, la que cubra el largo» solo admite conceptos por pieza o salida.")
             h = (hechos or {}).get(c.concepto_id)
             if h is None:
                 continue
@@ -291,7 +305,7 @@ def cantidades_del_colocado(
     renglones: list[RenglonDeArtefacto] = []
     sin_medida: list[ElementoDeArtefacto] = []
     for e in elementos:
-        if not va_en_el_colocado(e, tipo, opciones):
+        if not va_en_el_colocado(e, tipo, opciones) or e.regla == POR_LARGO:
             continue
         veces = _veces(e, forma, medida)
         if veces is None:

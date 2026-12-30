@@ -241,12 +241,13 @@ class RepositorioParametricoSQL:
         }
 
     @recordada
-    async def lugares(self, obra_id: UUID, cosa_id: UUID | None = None) -> dict[str, Any]:
+    async def lugares(self, obra_id: UUID, cosa_id: UUID | tuple[str, ...] | None = None) -> dict[str, Any]:
         """Lo de `lugares_de_zona` y, de cada elemento colocado y cada espacio, su planta y las losas que lo cubren: lo que se lee una vez por obra para saber
-        en qué partida cuenta cada cosa trazada. Con ``cosa_id``, de los trazos y espacios solo los de esa cosa.
+        en qué partida cuenta cada cosa trazada. Con ``cosa_id`` (una o varias), de los trazos y espacios solo los de esas cosas.
 
         Cada geometría se calcula una sola vez, en bloques ``materialized``: sin eso, con estadísticas viejas el plan de Postgres la repite por cada pareja
         de cosa y losa y la consulta pasa de centésimas a segundos."""
+        cosas = None if cosa_id is None else [str(x) for x in (cosa_id if isinstance(cosa_id, tuple) else (cosa_id,))]
         trazos = (
             await self._sesion.execute(
                 text(
@@ -262,8 +263,8 @@ class RepositorioParametricoSQL:
                         from hojas p join trazo t on t.plano_id = p.id
                        where t.hueco_de is null and not t.propuesta and (t.elemento_parametrico_id is not null or t.grosor_m is not null or t.losa_zona_id is not null
                               or exists (select 1 from artefacto_colocado ac where ac.trazo_id = t.id))
-                         and (cast(:c as uuid) is null or t.id = cast(:c as uuid) or t.id in (select v.trazo_id from vano v where v.id = cast(:c as uuid))
-                              or t.id in (select d.losa_trazo_id from domo d where d.id = cast(:c as uuid)))
+                         and (cast(:c as uuid[]) is null or t.id = any(cast(:c as uuid[])) or t.id in (select v.trazo_id from vano v where v.id = any(cast(:c as uuid[])))
+                              or t.id in (select d.losa_trazo_id from domo d where d.id = any(cast(:c as uuid[]))))
                     ), cubiertos as materialized (
                       select k.id, jsonb_agg(jsonb_build_object('zona_id', k.zona_id, 'peso', k.peso)) as zonas
                         from (
@@ -287,7 +288,7 @@ class RepositorioParametricoSQL:
                       ) x on true
                     """
                 ),
-                {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
+                {"o": str(obra_id), "c": cosas},
             )
         ).mappings().all()
         espacios = (
@@ -302,7 +303,7 @@ class RepositorioParametricoSQL:
                       select e.id, e.plano_id, coalesce(p.nivel_de_obra_id, (select d.id from nivel_de_obra d where d.obra_id = e.obra_id and d.nivel_id = e.nivel_id order by d.id limit 1)) as planta_id,
                              ST_MakeValid(coalesce(e.geometria_pano, e.geometria_ejes)) as geom
                         from espacio e left join plano p on p.id = e.plano_id
-                       where e.obra_id = :o and (cast(:c as uuid) is null or e.id = cast(:c as uuid))
+                       where e.obra_id = :o and (cast(:c as uuid[]) is null or e.id = any(cast(:c as uuid[])))
                     ), cubiertos as materialized (
                       select distinct on (k.id) k.id, k.zona_id
                         from (select c.id, l.zona_id, sum(ST_Area(ST_Intersection(l.geom, c.geom))) as area from cuartos c join losas l on l.plano_id = c.plano_id group by c.id, l.zona_id) k
@@ -311,7 +312,7 @@ class RepositorioParametricoSQL:
                     select c.id, c.planta_id, k.zona_id from cuartos c left join cubiertos k on k.id = c.id
                     """
                 ),
-                {"o": str(obra_id), "c": str(cosa_id) if cosa_id else None},
+                {"o": str(obra_id), "c": cosas},
             )
         ).mappings().all()
         return {

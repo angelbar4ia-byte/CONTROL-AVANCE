@@ -533,6 +533,13 @@ class SincronizarTomas:
             return []
         return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, solo=solo)
 
+    async def lineas_de_los_colocados(self, obra_id: UUID, colocados: Sequence[Any]) -> dict[str, list[dict[str, Any]]]:
+        """Por colocado, lo que mide y cuenta la línea de la que es tramo (I2). Solo lee."""
+        lineas: dict[str, list[dict[str, Any]]] = {}
+        if self._artefactos is not None and self._parametrico is not None:
+            await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ids=colocados, de_las_lineas=lineas)
+        return lineas
+
     async def elementos_que_ya_cuenta_su_puerta(self, obra_id: UUID, colocados: Sequence[Any]) -> dict[str, dict[str, str]]:
         """Por colocado y elemento, lo que no suma porque su puerta o ventana ya lo cuenta. ``colocados``: solo los que están sobre una; los demás nunca lo
         necesitan. Solo lee."""
