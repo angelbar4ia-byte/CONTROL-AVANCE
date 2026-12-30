@@ -14,13 +14,16 @@ comprueba por HTTP que:
  4. quitarle a una actividad su frente la regresa al de su etapa;
  5. programar una etapa completa acomoda sus conceptos en ese mismo orden;
  6. cada actividad dice su nivel y su etapa, y el catálogo dice qué frentes ya no se usan;
- 7. contratar un frente asigna las actividades de sus etapas: sus fechas ya no se mueven solas.
+ 7. contratar un frente asigna las actividades de sus etapas: sus fechas ya no se mueven solas;
+ 8. el encabezado de cada frente dice cuándo empieza y termina, cuánto lleva y quién lo hace, y
+    todos los roles leen lo mismo, en el encabezado y en sus renglones.
 """
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 import httpx
@@ -314,8 +317,7 @@ async def test_el_catalogo_dice_que_frentes_estan_dados_de_baja(obra: Obra, cont
 # --- 7. El contratista del frente ----------------------------------------------------
 
 
-@pytest.fixture
-async def estructura_contratada(escenario: Escenario, obra: Obra, control: httpx.AsyncClient) -> None:
+async def _contratar_estructura(escenario: Escenario, obra: Obra, control: httpx.AsyncClient) -> None:
     """El frente EST con contratista en esta obra, por el camino real: la planeación."""
     contratista = uuid.uuid4()
     await _sql(
@@ -328,6 +330,19 @@ async def estructura_contratada(escenario: Escenario, obra: Obra, control: httpx
         f"/api/v1/obras/{obra.id}/planeacion/frentes/{obra.frentes['EST']}", json={"contratista_id": str(contratista)}
     )
     assert r.status_code == 204, r.text
+
+
+@pytest.fixture
+async def estructura_contratada(escenario: Escenario, obra: Obra, control: httpx.AsyncClient) -> None:
+    await _contratar_estructura(escenario, obra, control)
+
+
+@asynccontextmanager
+async def _como(contexto: ContextoSesion) -> AsyncIterator[httpx.AsyncClient]:
+    app = crear_app()
+    app.dependency_overrides[contexto_actual] = lambda: contexto
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as cliente:
+        yield cliente
 
 
 async def _mover(cliente: httpx.AsyncClient, obra: Obra, actividad: str) -> int:
@@ -353,9 +368,7 @@ async def test_contratar_el_frente_asigna_lo_de_sus_etapas(obra: Obra, control: 
 async def test_su_reprogramacion_dice_con_quien_se_contrato(
     obra: Obra, control: httpx.AsyncClient, contexto_supervisor: ContextoSesion
 ) -> None:
-    app = crear_app()
-    app.dependency_overrides[contexto_actual] = lambda: contexto_supervisor
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as supervisor:
+    async with _como(contexto_supervisor) as supervisor:
         r = await supervisor.post(
             f"/api/v1/actividades/{obra.actividades['Castillos']}/reprogramaciones",
             json={"fecha_inicio": "2026-03-09", "fecha_termino": "2026-03-12", "motivo": "Falta acero"},
@@ -380,3 +393,83 @@ async def test_quien_trae_frente_propio_va_con_el_contratista_de_ese(
     frentes = {f["descripcion"]: f["frente_id"] for f in filas}
     assert frentes["Castillos"] == obra.frentes["HID"]
     assert frentes["Salidas de agua"] == frentes["Muro de block"] == obra.frentes["EST"]
+
+
+# --- 8. El encabezado de cada frente -------------------------------------------------
+
+
+@pytest.fixture
+async def obra_en_marcha(escenario: Escenario, obra: Obra, control: httpx.AsyncClient) -> Obra:
+    """Arrancó en marzo; la cimentación se programó de una vez para abril y la cimbra ya está."""
+    await _sql(
+        ("update obra set fecha_inicio = '2031-03-03' where id = :id", {"id": obra.id}),
+        (
+            "update actividad set cant_ejecutada = cant_base where id = :id",
+            {"id": obra.actividades["Cimbra de zapatas"]},
+        ),
+        ("update actividad set precio_unitario = 700 where id = :id", {"id": obra.actividades["Muro de block"]}),
+    )
+    r = await control.post(
+        f"/api/v1/obras/{obra.id}/programa/nodos/{obra.nodos['Estructura CIM']}",
+        json={"duracion_dias": "15", "fecha_inicio": "2031-04-01"},
+    )
+    assert r.status_code == 200, r.text
+    return obra
+
+
+async def _ruta(cliente: httpx.AsyncClient, obra: Obra) -> dict:
+    r = await cliente.get(f"/api/v1/obras/{obra.id}/ruta-critica")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_el_encabezado_dice_fechas_avance_y_contratista(
+    obra_en_marcha: Obra, escenario: Escenario, control: httpx.AsyncClient
+) -> None:
+    obra = obra_en_marcha
+    nombres = {str(id_): clave for clave, id_ in obra.frentes.items()}
+
+    async def leer() -> dict[str | None, tuple]:
+        return {
+            nombres.get(f["frente_id"]): (
+                f["n_actividades"], f["fecha_inicio"], f["fecha_termino"], f["avance_pct"], f["contratistas"]
+            )
+            for f in (await _ruta(control, obra))["frentes"]
+        }
+
+    # EST empieza con el muro, que sigue donde lo pone el motor, y termina con la cimentación, que
+    # se capturó. La cimbra es 1,000 de 11,000: en promedio simple serían 20 %.
+    est = (5, "2031-03-03", "2031-04-16", "9.09")
+    assert await leer() == {
+        "EST": (*est, []),
+        "HID": (3, "2031-03-03", "2031-03-04", "0.00", []),
+        None: (1, "2031-03-03", "2031-03-04", "0.00", []),
+    }
+
+    await _contratar_estructura(escenario, obra, control)
+    encabezados = await leer()
+    assert encabezados["EST"] == (*est, ["Estructuras del Norte"])
+    assert encabezados["HID"][-1] == []
+
+
+@pytest.mark.usefixtures("estructura_contratada")
+@pytest.mark.parametrize("rol", ["residente", "supervisor", "super_intendente"])
+async def test_todos_los_roles_leen_las_mismas_fechas(
+    rol: str, obra: Obra, escenario: Escenario, control: httpx.AsyncClient, request: pytest.FixtureRequest
+) -> None:
+    """El residente y el super intendente solo leen la ruta crítica: ahí también van las capturadas."""
+    await _sql(
+        (
+            "update actividad set fecha_inicio = '2031-04-01', fecha_termino = '2031-04-06' where id = :id",
+            {"id": obra.actividades["Castillos"]},
+        ),
+        ("update obra set fecha_inicio = '2031-03-03' where id = :id", {"id": obra.id}),
+    )
+    de_control = await _ruta(control, obra)
+    async with _como(request.getfixturevalue(f"contexto_{rol}")) as cliente:
+        suya = await _ruta(cliente, obra)
+
+    assert suya["frentes"] == de_control["frentes"]
+    fechas = {a["descripcion"]: (a["fecha_inicio"], a["fecha_termino"]) for a in suya["actividades"]}
+    assert fechas["Castillos"] == ("2031-04-01", "2031-04-06")
+    assert fechas["Muro de block"] == (None, None)

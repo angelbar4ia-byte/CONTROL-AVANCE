@@ -75,6 +75,7 @@ from obractrl.domain.programacion.calendario import (
 )
 from obractrl.domain.programacion.cascada import SucesoraAfectada
 from obractrl.domain.programacion.cpm import Dependencia, TipoDependencia, Tramo
+from obractrl.domain.programacion.jerarquia import ResumenFrente
 from obractrl.domain.programacion.reglas import ItemProgramaBase
 from obractrl.domain.shared.diccionario import ClaseNodo, Rol
 
@@ -540,6 +541,13 @@ class ActividadEnRutaRespuesta(BaseModel):
     )
     nivel_descripcion: str | None = None
     etapa_descripcion: str | None = None
+    fecha_inicio: date | None = Field(
+        default=None,
+        description="La capturada. Vacía = vale `inicio_temprano`, la que calcula el motor.",
+    )
+    fecha_termino: date | None = Field(
+        default=None, description="La capturada. Vacía = vale `fin_temprano`."
+    )
     duracion_dias: Decimal
     dependencias: list[DependenciaDTO]
     tramos: list[TramoDTO]
@@ -568,6 +576,8 @@ class ActividadEnRutaRespuesta(BaseModel):
             frente_id=actividad.frente_id,
             nivel_descripcion=actividad.nivel_descripcion,
             etapa_descripcion=actividad.etapa_descripcion,
+            fecha_inicio=actividad.fecha_inicio,
+            fecha_termino=actividad.fecha_termino,
             duracion_dias=actividad.duracion_dias,
             dependencias=[
                 DependenciaDTO.desde_dominio(dep) for dep in actividad.dependencias
@@ -606,6 +616,32 @@ class EdicionDeProgramaRespuesta(BaseModel):
     creada_en: datetime
 
 
+class FrenteDelProgramaRespuesta(BaseModel):
+    """El encabezado de un frente en el programa de la obra (§8.3)."""
+
+    frente_id: UUID | None = Field(description="Vacío = las actividades sin frente.")
+    n_actividades: int
+    fecha_inicio: date | None = Field(description="La de su actividad que empieza primero.")
+    fecha_termino: date | None = Field(description="La de su actividad que termina al último.")
+    avance_pct: Decimal = Field(
+        description="Ponderado por importe, como las barras del árbol (§6)."
+    )
+    contratistas: list[str] = Field(
+        description="Quién lo lleva en esta obra. Vacío = todavía nadie."
+    )
+
+    @classmethod
+    def desde_dominio(cls, frente: ResumenFrente) -> FrenteDelProgramaRespuesta:
+        return cls(
+            frente_id=UUID(frente.frente_id) if frente.frente_id else None,
+            n_actividades=frente.n_actividades,
+            fecha_inicio=frente.fecha_inicio,
+            fecha_termino=frente.fecha_termino,
+            avance_pct=frente.avance_pct,
+            contratistas=list(frente.contratistas),
+        )
+
+
 class RutaCriticaRespuesta(BaseModel):
     obra_id: UUID
     fecha_inicio: date
@@ -621,6 +657,9 @@ class RutaCriticaRespuesta(BaseModel):
             "semana laboral, días corridos con semana natural (§6)."
         )
     )
+    frentes: list[FrenteDelProgramaRespuesta] = Field(
+        default_factory=list, description="El resumen de cada frente con actividades."
+    )
 
     @classmethod
     def desde_dominio(cls, ruta: RutaCritica) -> RutaCriticaRespuesta:
@@ -635,6 +674,7 @@ class RutaCriticaRespuesta(BaseModel):
                 ActividadEnRutaRespuesta.desde_dominio(a) for a in ruta.actividades
             ],
             calendario=CalendarioRespuesta.desde_dominio(ruta.calendario),
+            frentes=[FrenteDelProgramaRespuesta.desde_dominio(f) for f in ruta.frentes],
         )
 
 

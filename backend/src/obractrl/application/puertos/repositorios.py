@@ -177,7 +177,8 @@ class RepositorioActividades(Protocol):
         pantalla: es el orden en que una ventana gruesa las acomoda una tras
         otra. `frente_id` es el que la actividad trae por su cuenta —el que se
         reescribe— y `frente_efectivo_id` el que tiene de verdad: el suyo o, si
-        no, `frente_de_etapa_id` (§8.3).
+        no, `frente_de_etapa_id` (§8.3). `contratista_nombre` es a quién está
+        asignada, vacío si a nadie.
         """
         ...
 

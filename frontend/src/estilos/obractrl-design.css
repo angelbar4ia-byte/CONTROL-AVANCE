@@ -1006,24 +1006,22 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
   top: 0; left: 0; bottom: 0;
   background: rgba(0,0,0,.18);
 }
-.gantt__group {
-  background: var(--c-panel);
-  padding: 8px 12px;
+/* El encabezado de un frente. */
+.gantt__row--frente, .gantt__row--frente:hover { background: var(--c-panel); }
+.gantt__row--frente .gantt__label > * { color: var(--c-text-soft); }
+.gantt__row--frente .gantt__label > span {
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--c-text-soft);
-  border-bottom: 1px solid var(--c-line-soft);
-  grid-column: 1 / -1;
 }
 /* Dentro de un frente, en qué nivel y etapa va lo que sigue. */
-.gantt__group--lugar {
-  background: none;
+.gantt__group {
+  padding: 8px 12px;
+  font-size: 11px;
   font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
   color: var(--c-text-mute);
+  border-bottom: 1px solid var(--c-line-soft);
 }
 
 /* ===== Tree (Creador de Obra) ============================== */

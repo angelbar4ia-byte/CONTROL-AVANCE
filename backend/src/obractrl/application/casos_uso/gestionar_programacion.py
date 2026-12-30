@@ -81,10 +81,12 @@ from obractrl.domain.programacion.jerarquia import (
     ErrorDeJerarquia,
     HojaProgramable,
     NodoWBS,
+    ResumenFrente,
     ResumenNodo,
     hojas_por_nodo,
     repartir_secuencial,
     resumir_arbol,
+    resumir_frentes,
 )
 from obractrl.domain.programacion.reglas import (
     CAMPOS_DE_ESTRUCTURA,
@@ -362,6 +364,9 @@ class ActividadEnRuta:
     nivel_descripcion: str | None = None
     etapa_descripcion: str | None = None
     """En qué parte de la obra va: un frente repite el mismo concepto en cada nivel."""
+    fecha_inicio: date | None = None
+    fecha_termino: date | None = None
+    """Las capturadas, que pueden no ser las del motor: son las que se dibujan."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -382,6 +387,9 @@ class RutaCritica:
     de barra, y sin saber qué días se saltan pintaría una actividad de cinco
     días laborales como cinco casillas corridas.
     """
+    frentes: tuple[ResumenFrente, ...] = ()
+    """El encabezado de cada frente: cuándo empieza y termina, cuánto lleva y quién
+    lo hace (§8.3)."""
 
     @property
     def fin_programado(self) -> date | None:
@@ -627,6 +635,8 @@ def _ensamblar_ruta(
             cuadrillas=int(fila.get("cuadrillas") or 1),
             nivel_descripcion=fila["nivel_descripcion"],
             etapa_descripcion=fila["etapa_descripcion"],
+            fecha_inicio=fila["fecha_inicio"],
+            fecha_termino=fila["fecha_termino"],
         )
         for fila in filas
         if (resultado := resultados.get(str(fila["id"]))) is not None
@@ -639,6 +649,9 @@ def _ensamblar_ruta(
         version=programa["version"] if programa else None,
         actividades=actividades,
         calendario=calendario,
+        frentes=resumir_frentes(
+            [_a_hoja(f, resultados.get(str(f["id"]))) for f in filas]
+        ),
     )
 
 
@@ -1561,6 +1574,8 @@ def _a_hoja(fila: dict, resultado: ResultadoCPM | None) -> HojaProgramable:
         inicio_calculado=resultado.inicio_temprano if resultado else None,
         termino_calculado=resultado.fin_temprano if resultado else None,
         avance_pct=Decimal(str(fila["avance_pct"] or 0)),
+        frente_id=str(fila["frente_efectivo_id"]) if fila["frente_efectivo_id"] else None,
+        contratista=fila["contratista_nombre"],
     )
 
 

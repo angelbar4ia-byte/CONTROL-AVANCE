@@ -10,6 +10,7 @@ import type { RutaCriticaRespuestaProgramaObraId } from "./rutaCriticaRespuestaP
 import type { RutaCriticaRespuestaVersion } from "./rutaCriticaRespuestaVersion";
 import type { ActividadEnRutaRespuesta } from "./actividadEnRutaRespuesta";
 import type { CalendarioRespuesta } from "./calendarioRespuesta";
+import type { FrenteDelProgramaRespuesta } from "./frenteDelProgramaRespuesta";
 
 export interface RutaCriticaRespuesta {
   obra_id: string;
@@ -21,4 +22,6 @@ export interface RutaCriticaRespuesta {
   actividades: ActividadEnRutaRespuesta[];
   /** Con qué calendario se calcularon estas fechas (0040). Fija además en qué unidad están `holgura` y `desfase`: días hábiles con semana laboral, días corridos con semana natural (§6). */
   calendario: CalendarioRespuesta;
+  /** El resumen de cada frente con actividades. */
+  frentes?: FrenteDelProgramaRespuesta[];
 }

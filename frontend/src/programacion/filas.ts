@@ -8,8 +8,9 @@
  *     etapa y el nivel. Es (C, S).
  *   - `GET /obras/{id}/ruta-critica` → `ActividadEnRutaRespuesta`, con lo que
  *     derivó el motor CPM: `inicio_temprano`/`fin_temprano`,
- *     `inicio_tardio`/`fin_tardio`, `holgura`, `desfase` y `es_critica`. Es
- *     de **todos los roles**.
+ *     `inicio_tardio`/`fin_tardio`, `holgura`, `desfase` y `es_critica`. Trae
+ *     también las fechas capturadas y el resumen de cada frente. Es de **todos
+ *     los roles**.
  *
  * Las dos traen la misma actividad vista desde distinto lado, así que el
  * Gantt trabaja contra una `FilaGantt` única y aquí se normalizan. **Nada se
@@ -27,6 +28,7 @@ import type {
   ActividadEnRutaRespuesta,
   ActividadProgramadaRespuesta,
   DependenciaDTO,
+  FrenteDelProgramaRespuesta,
   FrenteRespuesta,
   ProgramaObraRespuesta,
   RutaCriticaRespuesta,
@@ -121,6 +123,9 @@ function filaDePrograma(actividad: ActividadProgramadaRespuesta): FilaGantt {
 }
 
 function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
+  // Las capturadas mandan, como en el programa: quien solo lee la ruta ve las mismas barras.
+  const inicio = actividad.fecha_inicio ?? null;
+  const fin = actividad.fecha_termino ?? null;
   return {
     actividadId: actividad.actividad_id,
     descripcion: actividad.descripcion ?? actividad.actividad_id,
@@ -129,9 +134,9 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
     nivelId: null,
     nivel: actividad.nivel_descripcion ?? null,
     etapa: actividad.etapa_descripcion ?? null,
-    inicio: actividad.inicio_temprano,
-    fin: actividad.fin_temprano,
-    origenFechas: 'cpm',
+    inicio: inicio ?? actividad.inicio_temprano,
+    fin: fin ?? actividad.fin_temprano,
+    origenFechas: inicio !== null && fin !== null ? 'programa' : 'cpm',
     duracionDias: aNumero(actividad.duracion_dias) ?? 0,
     holguraDias: actividad.holgura,
     desfaseDias: actividad.desfase,
@@ -150,7 +155,8 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
 /**
  * Filas del Gantt a partir de lo que el rol pudo pedir.
  *
- * - Solo ruta (Residente, Super intendente) → las fechas tempranas del motor.
+ * - Solo ruta (Residente, Super intendente) → las fechas capturadas y, donde no
+ *   hay, las tempranas del motor.
  * - Solo programa → la programación capturada.
  * - Las dos (Supervisor, Control de obra) → el programa manda, y de la ruta
  *   se toman las fechas de las actividades sin programación y siempre lo que
@@ -200,12 +206,25 @@ export function construirFilas(
   return filas;
 }
 
+/** El encabezado de un frente, como lo resolvió el servidor (§8.3). */
+export interface ResumenDeFrente {
+  readonly nActividades: number;
+  readonly inicio: string | null;
+  readonly fin: string | null;
+  /** 0–100, ponderado por importe. */
+  readonly avancePct: number;
+  /** Quién lo lleva, en texto. `null` en lo que no tiene frente: no hay qué contratar. */
+  readonly contratista: string | null;
+}
+
 export interface GrupoGantt {
   readonly clave: string;
   readonly titulo: string;
   readonly filas: readonly FilaGantt[];
   /** Cuántas de sus filas están en la ruta crítica (§6). */
   readonly nCriticas: number;
+  /** Del frente completo, aunque un filtro esconda filas. Falta si no se pudo leer la ruta. */
+  readonly resumen?: ResumenDeFrente | null;
 }
 
 const SIN_FRENTE = '__sin_frente__';
@@ -224,8 +243,10 @@ const SIN_FRENTE = '__sin_frente__';
 export function agruparPorFrente(
   filas: readonly FilaGantt[],
   frentes: readonly FrenteRespuesta[],
+  resumenes: readonly FrenteDelProgramaRespuesta[] = [],
 ): readonly GrupoGantt[] {
   const porId = new Map(frentes.map((frente) => [frente.id, frente]));
+  const resumenDe = new Map(resumenes.map((r) => [r.frente_id ?? SIN_FRENTE, r]));
   const agrupadas = new Map<string, FilaGantt[]>();
 
   for (const fila of filas) {
@@ -242,6 +263,7 @@ export function agruparPorFrente(
       titulo: tituloDeGrupo(clave, porId.get(clave)),
       filas: delGrupo,
       nCriticas: delGrupo.filter((fila) => fila.esCritica).length,
+      resumen: aResumen(resumenDe.get(clave)),
     });
   }
 
@@ -251,6 +273,22 @@ export function agruparPorFrente(
       (porId.get(a.clave)?.clave ?? '').localeCompare(porId.get(b.clave)?.clave ?? ''),
   );
   return grupos;
+}
+
+function aResumen(frente: FrenteDelProgramaRespuesta | undefined): ResumenDeFrente | null {
+  if (!frente) return null;
+  return {
+    nActividades: frente.n_actividades,
+    inicio: frente.fecha_inicio,
+    fin: frente.fecha_termino,
+    avancePct: aNumero(frente.avance_pct) ?? 0,
+    contratista: frente.frente_id === null ? null : quienLoLleva(frente.contratistas),
+  };
+}
+
+function quienLoLleva(contratistas: readonly string[]): string {
+  if (contratistas.length === 0) return 'Sin contratista';
+  return `Contratista${contratistas.length === 1 ? '' : 's'}: ${contratistas.join(' · ')}`;
 }
 
 function tituloDeGrupo(clave: string, frente: FrenteRespuesta | undefined): string {

@@ -17,6 +17,7 @@ El árbol de las pruebas es el del ejemplo con el que se discutió la fase:
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from itertools import pairwise
@@ -36,6 +37,7 @@ from obractrl.domain.programacion.jerarquia import (
     repartir_secuencial,
     repartir_ventana,
     resumir_arbol,
+    resumir_frentes,
 )
 from obractrl.domain.shared.diccionario import ClaseNodo
 
@@ -373,6 +375,76 @@ def test_hojas_por_nodo_detecta_un_arbol_repetido() -> None:
     arbol = [*_arbol(), NodoWBS(id=NIVEL, tipo=ClaseNodo.NIVEL, nombre="Repetido")]
     with pytest.raises(ErrorDeJerarquia, match="dos veces"):
         hojas_por_nodo(arbol, _hojas())
+
+
+# --- El encabezado de cada frente (§8.3) ---------------------------------
+
+
+def test_el_resumen_de_un_frente_da_lo_mismo_que_la_barra_de_su_etapa() -> None:
+    """Las dos vistas del programa no pueden dar avances ni fechas distintas."""
+    fechas = {
+        MURO: (date(2026, 3, 9), date(2026, 3, 19), Decimal(40)),
+        CASTILLO: (date(2026, 3, 2), date(2026, 3, 7), Decimal(100)),
+    }
+    hojas = [
+        replace(
+            hoja,
+            frente_id="f-est",
+            fecha_inicio=fechas[hoja.actividad_id][0],
+            fecha_termino=fechas[hoja.actividad_id][1],
+            avance_pct=fechas[hoja.actividad_id][2],
+        )
+        if hoja.actividad_id in fechas
+        # La cadena no tiene fechas capturadas: valen las del motor.
+        else replace(
+            hoja,
+            frente_id="f-est",
+            inicio_calculado=date(2026, 3, 4),
+            termino_calculado=date(2026, 3, 25),
+        )
+        for hoja in _hojas()
+    ]
+
+    etapa = {r.nodo_id: r for r in resumir_arbol(nodos=_arbol(), hojas=hojas)}[ETAPA]
+    (frente,) = resumir_frentes(hojas)
+
+    assert (frente.fecha_inicio, frente.fecha_termino) == (date(2026, 3, 2), date(2026, 3, 25))
+    assert (frente.fecha_inicio, frente.fecha_termino, frente.avance_pct) == (
+        etapa.fecha_inicio,
+        etapa.fecha_termino,
+        etapa.avance_pct,
+    )
+    # (122 000 × 40 + 10 000 × 100) ÷ 162 000, no el promedio de 46.67.
+    assert frente.avance_pct == Decimal("36.30")
+    assert frente.n_actividades == 3
+
+
+def test_cada_frente_resume_lo_suyo_y_lo_que_no_tiene_va_aparte() -> None:
+    muro, castillo, cadena = _hojas()
+    resumenes = resumir_frentes(
+        [
+            replace(muro, frente_id="f-alb", avance_pct=Decimal(50)),
+            castillo,
+            replace(cadena, frente_id="f-alb", avance_pct=Decimal(50)),
+        ]
+    )
+    assert [(r.frente_id, r.n_actividades, r.avance_pct) for r in resumenes] == [
+        ("f-alb", 2, Decimal("50.00")),
+        (None, 1, Decimal("0.00")),
+    ]
+    # Sin fechas de ningún lado no se inventan.
+    assert resumenes[0].fecha_inicio is None and resumenes[0].fecha_termino is None
+
+
+def test_el_frente_dice_quien_lo_lleva_una_sola_vez() -> None:
+    def de(*contratistas: str | None) -> tuple[str, ...]:
+        hojas = zip(_hojas(), contratistas, strict=True)
+        return resumir_frentes([replace(h, contratista=c) for h, c in hojas])[0].contratistas
+
+    assert de("Norte", "Norte", "Norte") == ("Norte",)
+    assert de(None, None, None) == ()
+    # Si una actividad trae el suyo directo, se dicen los dos.
+    assert de("Norte", "Sur", None) == ("Norte", "Sur")
 
 
 # --- El conflicto padre/hijo (§7.5) --------------------------------------

@@ -49,7 +49,8 @@ _COLUMNAS_PROGRAMACION = """
     coalesce(act.frente_id, eta.frente_id) as frente_efectivo_id,
     -- Lo asignado (P-4): el contratista del trato del frente en esta obra (la
     -- planeación, `frente_obra`) o, si la actividad lo trae directo, ese.
-    coalesce(act.contratista_id, fo.contratista_id) as contratista_id
+    coalesce(act.contratista_id, fo.contratista_id) as contratista_id,
+    cta.razon_social as contratista_nombre
 """
 """Lo que el cronograma y el Gantt necesitan de una actividad (§7.6, §11.2).
 
@@ -73,6 +74,8 @@ _TABLAS_PROGRAMACION = """
     left join frente_obra fo
       on fo.obra_id = act.obra_id
      and fo.frente_id = coalesce(act.frente_id, eta.frente_id)
+    left join contratista cta
+      on cta.id = coalesce(act.contratista_id, fo.contratista_id)
 """
 
 _CAMPOS_PROGRAMACION = {

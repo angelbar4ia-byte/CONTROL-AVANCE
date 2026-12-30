@@ -88,6 +88,7 @@ __all__ = [
     "ErrorDeJerarquia",
     "HojaProgramable",
     "NodoWBS",
+    "ResumenFrente",
     "ResumenNodo",
     "es_captura_manual",
     "hojas_por_nodo",
@@ -96,6 +97,7 @@ __all__ = [
     "repartir_secuencial",
     "repartir_ventana",
     "resumir_arbol",
+    "resumir_frentes",
 ]
 
 MINIMO_REPARTIBLE = Decimal("0.01")
@@ -182,6 +184,10 @@ class HojaProgramable:
     el aviso del §7.5 saldría en cada nodo de cada obra desde el primer día.
     """
     avance_pct: Decimal = Decimal(0)
+    frente_id: str | None = None
+    """El suyo o, si no tiene, el de su etapa (§8.3)."""
+    contratista: str | None = None
+    """A quién está asignada, por su nombre: el del trato de su frente en la obra."""
 
     @property
     def programada_a_mano(self) -> bool:
@@ -546,6 +552,19 @@ def _avance_ponderado(hojas: Sequence[HojaProgramable]) -> Decimal:
     return (acumulado / total).quantize(_CENTESIMA)
 
 
+def _ventana_de(
+    hojas: Sequence[HojaProgramable],
+) -> tuple[date | None, date | None]:
+    """Del inicio más temprano al término más tardío de un conjunto de hojas.
+
+    Con las fechas efectivas —capturadas, y el motor cubriendo el hueco— para que una
+    obra recién generada ya tenga resumen. Una hoja sin ninguna de las dos no entra.
+    """
+    inicios = [h.inicio_efectivo for h in hojas if h.inicio_efectivo]
+    fines = [h.termino_efectivo for h in hojas if h.termino_efectivo]
+    return min(inicios, default=None), max(fines, default=None)
+
+
 def resumir_arbol(
     *,
     nodos: Sequence[NodoWBS],
@@ -584,16 +603,9 @@ def resumir_arbol(
         if not del_nodo:
             continue
 
-        # La barra se dibuja con las fechas efectivas —capturadas, y el motor
-        # cubriendo el hueco— para que una obra recién generada ya tenga
-        # resumen. Una hoja sin ninguna de las dos no entra al span, pero sí
-        # cuenta para el avance y el importe, que existen desde que la actividad
-        # existe (§7.6).
-        inicios = [h.inicio_efectivo for h in del_nodo if h.inicio_efectivo]
-        fines = [h.termino_efectivo for h in del_nodo if h.termino_efectivo]
-        inicio = min(inicios) if inicios else None
-        fin = max(fines) if fines else None
-
+        # Una hoja sin fechas no entra al span, pero sí cuenta para el avance y el
+        # importe, que existen desde que la actividad existe (§7.6).
+        inicio, fin = _ventana_de(del_nodo)
         span = (
             Decimal(calendario.dias_entre(inicio, fin))
             if inicio is not None and fin is not None
@@ -624,6 +636,49 @@ def resumir_arbol(
             )
         )
 
+    return tuple(resumenes)
+
+
+@dataclass(frozen=True, slots=True)
+class ResumenFrente:
+    """Lo que dice el encabezado de un frente en el programa de la obra (§8.3).
+
+    Se calcula como la barra de una etapa (`ResumenNodo`): si cada vista tuviera su
+    regla, el mismo trabajo daría dos avances. Derivado, nunca persistido.
+    """
+
+    frente_id: str | None
+    """`None` = lo que todavía no tiene frente."""
+    n_actividades: int
+    fecha_inicio: date | None
+    fecha_termino: date | None
+    avance_pct: Decimal
+    contratistas: tuple[str, ...]
+    """Quién lo lleva en esta obra; vacío = nadie todavía. Es uno, salvo que alguna
+    actividad traiga el suyo directo."""
+
+
+def resumir_frentes(hojas: Sequence[HojaProgramable]) -> tuple[ResumenFrente, ...]:
+    """El resumen de cada frente con actividades, en el orden en que aparecen."""
+    por_frente: dict[str | None, list[HojaProgramable]] = {}
+    for hoja in hojas:
+        por_frente.setdefault(hoja.frente_id, []).append(hoja)
+
+    resumenes: list[ResumenFrente] = []
+    for frente_id, del_frente in por_frente.items():
+        inicio, fin = _ventana_de(del_frente)
+        resumenes.append(
+            ResumenFrente(
+                frente_id=frente_id,
+                n_actividades=len(del_frente),
+                fecha_inicio=inicio,
+                fecha_termino=fin,
+                avance_pct=_avance_ponderado(del_frente),
+                contratistas=tuple(
+                    dict.fromkeys(h.contratista for h in del_frente if h.contratista)
+                ),
+            )
+        )
     return tuple(resumenes)
 
 

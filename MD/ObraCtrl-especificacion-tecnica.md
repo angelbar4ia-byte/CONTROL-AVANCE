@@ -373,7 +373,7 @@ Fuente única de verdad para nomenclatura, tipos, enumeraciones, unidades y tér
 ### 8.3 Frentes canónicos (catálogo base)
 `PRE` Preliminares · `CIM` Cimentación · `EST` Estructura · `ALB` Albañilería · `HID` Hidrosanitaria · `ELE` Eléctrica · `ACA` Acabados · `HER` Herrería / carpintería.
 
-Un frente agrupa varias etapas constructivas y cada etapa pertenece a uno solo (0045). El frente de una actividad es el suyo, si trae uno propio, o el de su etapa; si ese frente tiene contratista en la obra, la actividad está asignada a él. El programa de obra se lee por frentes y, dentro de cada uno, en el orden del árbol del prototipo (§7.4).
+Un frente agrupa varias etapas constructivas y cada etapa pertenece a uno solo (0045). El frente de una actividad es el suyo, si trae uno propio, o el de su etapa; si ese frente tiene contratista en la obra, la actividad está asignada a él. El programa de obra se lee por frentes y, dentro de cada uno, en el orden del árbol del prototipo (§7.4). El encabezado de cada frente resume todas sus actividades en esa obra: del inicio más temprano al término más tardío —la fecha capturada o, si falta, la del motor—, su avance ponderado por importe (§6) y su contratista; si nadie lo lleva, lo dice.
 
 ### 8.4 Unidades canónicas (semilla)
 `m2` · `m3` · `ml` · `pza` · `kg` · `ton` · `lote` · `jornal` · `global` · `viaje` · `%`.
@@ -604,7 +604,7 @@ El backend es un **monolito modular**: cada módulo es un **bounded context** co
 **Programación · CPM**
 - `GET/POST /programas-base` · `GET /programas-base/{id}/items` — (C)
 - `GET /obras/{id}/programa` · `POST /obras/{id}/programa` (instanciar/versionar) — (C, S)
-- `GET /obras/{id}/ruta-critica` — (R su obra, S, C, SI) · `POST /obras/{id}/ruta-critica/recalcular` — (S, C)
+- `GET /obras/{id}/ruta-critica`, con el resumen de cada frente (§8.3) — (R su obra, S, C, SI) · `POST /obras/{id}/ruta-critica/recalcular` — (S, C)
 - `PATCH /actividades/{id}/programacion` — fechas/duración/dependencias (S, C)
 
 **Ejecución · Avance**
