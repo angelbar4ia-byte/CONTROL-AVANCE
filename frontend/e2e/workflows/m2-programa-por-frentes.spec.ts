@@ -7,7 +7,8 @@ import { entrarComo, expect, llamarApi, test } from '../infraestructura';
  *  1. Sin repartir, el programa lo dice y lleva a «Frentes de obra», que está en su menú.
  *  2. Al marcar la etapa, sus actividades salen en ese frente, bajo su etapa y en el orden de la obra.
  *  3. El encabezado del frente dice cuándo empieza y termina, cuánto lleva y quién lo hace. Al
- *     contratarlo desde otra pantalla cambia sin recargar, y el Residente lee lo mismo.
+ *     contratarlo desde otra pantalla cambia sin recargar, y el Residente lee lo mismo. «Fin
+ *     programado» dice la misma fecha.
  *  4. Con más de 80 renglones ninguno se encima con el siguiente.
  *
  * Usa un frente propio y al final suelta la etapa: la comparten los demás recorridos.
@@ -88,6 +89,8 @@ test('el programa de la obra se acomoda por frentes', async ({ browser, page, re
     await abrirPorElMenu();
     await expect(encabezado).toContainText(`Contratista: Contratista ${sufijo}`);
     await expect(encabezado).toContainText('01 abr 31 → 13 abr 31 · avance 0.0%');
+    // La ruta crítica termina donde se programó, no donde habría cerrado desde el arranque.
+    await expect(page.locator('.kpi', { hasText: 'Fin programado' })).toContainText('13 abr 31');
     await expect(page.getByRole('button', { name: /^Cimiento/ })).toContainText('01 abr 31 →');
 
     const residente = await (await browser.newContext()).newPage();

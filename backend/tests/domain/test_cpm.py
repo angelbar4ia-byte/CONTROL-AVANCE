@@ -6,6 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from obractrl.domain.programacion.calendario import SEMANA_LABORAL
 from obractrl.domain.programacion.cpm import (
     CicloEnGrafoError,
     Dependencia,
@@ -341,6 +342,117 @@ class TestArranqueFijo:
         )
         assert _dias(r["A"], "inicio_temprano") == 3
         assert _dias(r["A"], "fin_temprano") == 12
+
+
+class TestFechasCapturadas:
+    """Lo que alguien capturó es un piso: la actividad no empieza antes de su inicio ni
+    termina antes de su término (§6). Las predecesoras sí la pueden empujar."""
+
+    @staticmethod
+    def _dia(n: int) -> date:
+        return INICIO + timedelta(days=n)
+
+    def _capturada(self, inicio: int, *preds: str, dias: float = 3, **campos) -> NodoCPM:  # type: ignore[no-untyped-def]
+        return NodoCPM(
+            ref="B",
+            duracion_dias=dias,
+            dependencias=tuple(Dependencia(p) for p in preds),
+            inicio_capturado=self._dia(inicio),
+            **campos,
+        )
+
+    def test_no_empieza_antes_de_la_fecha_capturada(self) -> None:
+        r = calcular_cpm([self._capturada(30)], INICIO, fecha_corte=INICIO)
+        assert (_dias(r["B"], "inicio_temprano"), _dias(r["B"], "fin_temprano")) == (30, 33)
+
+    @pytest.mark.parametrize(("dur_a", "es_b"), [(5, 10), (14, 14)])
+    def test_una_predecesora_que_termina_despues_la_empuja(self, dur_a: int, es_b: int) -> None:
+        nodos = [NodoCPM(ref="A", duracion_dias=dur_a), self._capturada(10, "A")]
+        r = calcular_cpm(nodos, INICIO, fecha_corte=INICIO)
+        assert _dias(r["B"], "inicio_temprano") == es_b
+
+    def test_lo_que_sigue_cuenta_desde_ella_y_lo_anterior_gana_holgura(self) -> None:
+        nodos = [
+            NodoCPM(ref="A", duracion_dias=5),
+            self._capturada(10, "A"),
+            NodoCPM(ref="C", duracion_dias=2, dependencias=(Dependencia("B"),)),
+        ]
+        r = calcular_cpm(nodos, INICIO, fecha_corte=INICIO)
+        assert _dias(r["C"], "inicio_temprano") == 13
+        assert {ref: x.holgura for ref, x in r.items()} == {"A": 5, "B": 0, "C": 0}
+        assert not r["A"].es_critica
+
+    def test_no_termina_antes_del_termino_capturado(self) -> None:
+        """La ventana manda sobre una duración más corta, y sigue siendo crítica si es la
+        última en terminar."""
+        nodos = [
+            self._capturada(10, termino_capturado=self._dia(20)),
+            NodoCPM(ref="C", duracion_dias=2, dependencias=(Dependencia("B"),)),
+        ]
+        r = calcular_cpm(nodos, INICIO, fecha_corte=self._dia(15))
+        assert _dias(r["B"], "fin_temprano") == 20
+        assert _dias(r["C"], "inicio_temprano") == 20
+        assert (r["B"].holgura, r["B"].es_critica, r["B"].desfase) == (0, True, 0)
+
+    def test_un_termino_contado_hasta_el_ultimo_dia_no_acorta_la_actividad(self) -> None:
+        r = calcular_cpm(
+            [self._capturada(0, dias=5, termino_capturado=self._dia(4))],
+            INICIO,
+            fecha_corte=INICIO,
+        )
+        assert _dias(r["B"], "fin_temprano") == 5
+
+    def test_las_fracciones_de_dia_no_adelantan_el_fin_de_la_ventana(self) -> None:
+        """Repartir 12 días entre tres conceptos deja 2.4, 2.7 y 6.9: las fechas solo
+        guardan el día, y sin el término capturado el último cerraba uno antes."""
+        ventana = (("A", 2.4, 30, 32), ("B", 2.7, 32, 35), ("C", 6.9, 35, 42))
+        nodos = [
+            NodoCPM(
+                ref=ref,
+                duracion_dias=dias,
+                inicio_capturado=self._dia(inicio),
+                termino_capturado=self._dia(termino),
+            )
+            for ref, dias, inicio, termino in ventana
+        ]
+        r = calcular_cpm(nodos, INICIO, fecha_corte=INICIO)
+        assert [
+            (_dias(r[ref], "inicio_temprano"), _dias(r[ref], "fin_temprano"))
+            for ref, *_ in ventana
+        ] == [(30, 32), (32, 35), (35, 42)]
+
+    def test_un_dia_que_no_se_trabaja_pasa_al_siguiente_que_si(self) -> None:
+        domingo = date(2026, 3, 8)
+        r = calcular_cpm(
+            [NodoCPM(ref="A", duracion_dias=2, inicio_capturado=domingo)],
+            INICIO,
+            fecha_corte=INICIO,
+            calendario=SEMANA_LABORAL,
+        )
+        assert r["A"].inicio_temprano == date(2026, 3, 9)
+        assert r["A"].fin_temprano == date(2026, 3, 11)
+
+    def test_una_fecha_anterior_al_arranque_no_adelanta_la_obra(self) -> None:
+        r = calcular_cpm([self._capturada(-6)], INICIO, fecha_corte=INICIO)
+        assert r["B"].inicio_temprano == INICIO
+
+    def test_con_arranque_fijo_la_fecha_capturada_dice_el_dia(self) -> None:
+        """El ancla impide que la empujen, y el día es el que se ve en pantalla aunque el
+        ancla se haya quedado con otro."""
+        nodos = [
+            NodoCPM(ref="A", duracion_dias=20),
+            self._capturada(10, "A", inicio_dias=3),
+        ]
+        r = calcular_cpm(nodos, INICIO, fecha_corte=INICIO)
+        assert _dias(r["B"], "inicio_temprano") == 10
+
+    def test_el_ancla_vale_si_la_fecha_quedo_antes_del_arranque(self) -> None:
+        """La junta de arranque recorre la obra: el ancla se mueve con ella y la fecha
+        capturada no."""
+        r = calcular_cpm(
+            [self._capturada(-6, inicio_dias=4)], INICIO, fecha_corte=INICIO
+        )
+        assert _dias(r["B"], "inicio_temprano") == 4
 
 
 class TestTramos:

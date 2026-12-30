@@ -366,7 +366,8 @@ class ActividadEnRuta:
     """En qué parte de la obra va: un frente repite el mismo concepto en cada nivel."""
     fecha_inicio: date | None = None
     fecha_termino: date | None = None
-    """Las capturadas, que pueden no ser las del motor: son las que se dibujan."""
+    """Las capturadas: son las que se dibujan. El motor no calcula antes de ellas, pero
+    una predecesora que termina más tarde sí lo empuja."""
 
 
 @dataclass(frozen=True, slots=True)

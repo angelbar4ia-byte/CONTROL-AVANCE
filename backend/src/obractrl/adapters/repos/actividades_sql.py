@@ -322,7 +322,7 @@ class RepositorioActividadesSQL:
                 text(
                     """
                     select id, duracion_dias, dependencias, tramos,
-                           inicio_dias, avance_pct,
+                           inicio_dias, fecha_inicio, fecha_termino, avance_pct,
                            fecha_real_termino, bloqueada
                     from actividad
                     where obra_id = :obra_id
@@ -353,6 +353,8 @@ class RepositorioActividadesSQL:
                         if fila["inicio_dias"] is None
                         else float(fila["inicio_dias"])
                     ),
+                    inicio_capturado=fila["fecha_inicio"],
+                    termino_capturado=fila["fecha_termino"],
                 )
             )
         return nodos

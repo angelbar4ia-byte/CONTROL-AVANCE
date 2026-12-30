@@ -201,6 +201,8 @@ Se implementan **una sola vez** y cambian comportamiento por **rol** y **alcance
 
 **Ruta crítica (CPM)**
 - Se calcula sobre el cronograma (`ProgramaObra` + actividades con inicio/duración/dependencias). Determina holgura, desfase y ruta crítica. **Recálculo programado + on-demand.** Alerta si una actividad crítica se atrasa más del umbral.
+- Las **fechas capturadas** son un piso: la actividad no empieza antes de su `fecha_inicio` ni termina antes de su `fecha_termino`, y una predecesora que termina después la empuja.
+- El **arranque fijo** (`inicio_dias`) impide que la empujen. Si la actividad también tiene fecha de inicio capturada, esa dice el día.
 
 **Incidencias**
 - Ciclo: abierta → programada → en_atención → cierre_solicitado → cerrada / rechazada.
