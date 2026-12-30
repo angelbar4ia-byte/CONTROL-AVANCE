@@ -141,25 +141,29 @@ class RepositorioOrigenesDeInstalacionSQL:
             await self._sesion.execute(
                 text(
                     """
-                    with puestos as materialized (
-                      select ac.tipo, ac.opciones, ac.artefacto_id, ac.trazo_id, a.raiz_id, a.version
-                        from trazo t
-                        join artefacto_colocado ac on ac.trazo_id = t.id
-                        join artefacto a on a.id = ac.artefacto_id
+                    with hoja as materialized (
+                      select t.id from trazo t
                        where t.plano_id = :p and not t.propuesta and t.hueco_de is null and geometrytype(t.geometria) = 'LINESTRING'
+                    ), colocados as materialized (
+                      -- Como arreglo: lo puesto se recorre una vez, aunque el planificador crea que las tablas están vacías.
+                      select ac.tipo, ac.opciones, ac.artefacto_id, ac.trazo_id from artefacto_colocado ac where ac.trazo_id = any(array(select id from hoja))
+                    ), puestos as materialized (
+                      select c.tipo, c.opciones, c.artefacto_id, c.trazo_id, a.raiz_id, a.version
+                        from colocados c join artefacto a on a.id = c.artefacto_id and a.forma = 'linea'
                     ), nuevas as materialized (
                       select distinct on (raiz_id, tipo) raiz_id, tipo, artefacto_id from puestos order by raiz_id, tipo, version desc
+                    ), receptores as materialized (
+                      select n.raiz_id, n.tipo, e.uid, e.tipos, e.va
+                        from nuevas n join artefacto_elemento e on e.artefacto_id = n.artefacto_id
+                       where e.recibe_recorridos and e.servicio = :s
+                    ), reciben as materialized (
+                      select distinct d.trazo_id
+                        from puestos d join receptores e on e.raiz_id = d.raiz_id and e.tipo is not distinct from d.tipo
+                       where (e.tipos is null or d.tipo = any(e.tipos)) and coalesce((d.opciones -> e.uid ->> 'va')::boolean, e.va)
                     )
                     select ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson
-                      from puestos d
-                      join nuevas n on n.raiz_id = d.raiz_id and n.tipo is not distinct from d.tipo
-                      join trazo t on t.id = d.trazo_id
-                     where exists (
-                       select 1 from artefacto_elemento e
-                        where e.artefacto_id = n.artefacto_id and e.recibe_recorridos and e.servicio = :s
-                          and (e.tipos is null or d.tipo = any(e.tipos)) and coalesce((d.opciones -> e.uid ->> 'va')::boolean, e.va)
-                     )
-                     order by d.trazo_id
+                      from reciben r join trazo t on t.id = r.trazo_id
+                     order by r.trazo_id
                     """
                 ),
                 {"p": str(plano_id), "s": servicio},
@@ -174,13 +178,21 @@ class RepositorioOrigenesDeInstalacionSQL:
             await self._sesion.execute(
                 text(
                     """
-                    select distinct t.plano_id, e.servicio
-                      from artefacto_colocado ac
-                      join trazo t on t.id = ac.trazo_id
-                      join artefacto a on a.id = ac.artefacto_id
-                      join artefacto v on v.raiz_id = a.raiz_id
+                    with puestos as materialized (
+                      select ac.artefacto_id, ac.trazo_id from artefacto_colocado ac where ac.id = any(cast(:c as uuid[]))
+                      union
+                      select ac.artefacto_id, ac.trazo_id from artefacto_colocado ac where ac.trazo_id = any(cast(:t as uuid[]))
+                    ), lineas as materialized (
+                      select distinct a.raiz_id, t.plano_id
+                        from puestos u
+                        join artefacto a on a.id = u.artefacto_id and a.forma = 'linea'
+                        join trazo t on t.id = u.trazo_id
+                    )
+                    select distinct l.plano_id, e.servicio
+                      from lineas l
+                      join artefacto v on v.raiz_id = l.raiz_id
                       join artefacto_elemento e on e.artefacto_id = v.id
-                     where (ac.id = any(cast(:c as uuid[])) or ac.trazo_id = any(cast(:t as uuid[]))) and e.recibe_recorridos and e.servicio is not null
+                     where e.recibe_recorridos and e.servicio is not null
                      order by 1, 2
                     """
                 ),

@@ -2528,13 +2528,18 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .visor__trazo.is-linea-principal path { stroke: var(--c-linea, #5b6472); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
 .visor__trazo.is-linea-principal circle { fill: var(--c-linea, #5b6472); stroke: var(--c-linea, #5b6472); }
 .visor__trazo.is-linea-principal.is-selected path { stroke: var(--c-linea, #5b6472); stroke-width: 9; }
-.visor__trazo.is-linea-af { --c-linea: #1f77d0; }
-.visor__trazo.is-linea-ac { --c-linea: #d9482b; }
+.visor__trazo.is-linea-af,
+.instalaciones__simbolo.is-linea-af { --c-linea: #1f77d0; }
+.visor__trazo.is-linea-ac,
+.instalaciones__simbolo.is-linea-ac { --c-linea: #d9482b; }
 .visor__trazo.is-linea-ac path { stroke-dasharray: 12 8; }
-.visor__trazo.is-linea-dr { --c-linea: #8d6235; }
-.visor__trazo.is-linea-ch { --c-linea: #12877c; }
+.visor__trazo.is-linea-dr,
+.instalaciones__simbolo.is-linea-dr { --c-linea: #8d6235; }
+.visor__trazo.is-linea-ch,
+.instalaciones__simbolo.is-linea-ch { --c-linea: #12877c; }
 .visor__trazo.is-linea-ch path { stroke-dasharray: 2 8; }
-.visor__trazo.is-linea-td { --c-linea: #4353b5; }
+.visor__trazo.is-linea-td,
+.instalaciones__simbolo.is-linea-td { --c-linea: #4353b5; }
 .visor__trazo.is-linea-td path { stroke-dasharray: 16 7 2 7; }
 .visor__nota path { fill: var(--c-warn-soft); stroke: var(--c-warn); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .visor__nota.is-selected path { fill: var(--c-warn); stroke: var(--c-text); stroke-width: 3; }
@@ -3596,6 +3601,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .instalaciones__mueble[aria-pressed='true'] { border-color: var(--c-accent); box-shadow: inset 0 0 0 1px var(--c-accent); }
 .instalaciones__mueble:disabled { cursor: default; border-style: dashed; }
 .instalaciones__simbolo { flex: none; min-width: 34px; padding: 2px 4px; border-radius: 10px; background: var(--c-accent); color: var(--c-panel); font-size: var(--fs-xs); font-weight: 700; text-align: center; }
+.instalaciones__simbolo.is-linea-principal { background: var(--c-linea, #5b6472); color: #fff; }
 .instalaciones__falta { display: block; font-size: var(--fs-xs); color: var(--c-text); opacity: 0.75; }
 .instalaciones__validar li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 130px); gap: 4px 8px; align-items: center; border-bottom: 1px solid var(--c-line); padding-bottom: 4px; }
 .instalaciones__validar li p { grid-column: 1 / -1; margin: 0; }

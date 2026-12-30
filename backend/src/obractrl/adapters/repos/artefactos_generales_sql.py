@@ -370,15 +370,14 @@ class RepositorioArtefactosGeneralesSQL:
         """De los colocados que son tramo de una línea (se cuentan por su largo), todos los tramos de su línea: mismo artefacto y tipo en la misma planta."""
         return await self._filas(
             """
-            with mios as materialized (
-              select distinct a.raiz_id, ac.obra_id, ac.tipo, coalesce(p.nivel_de_obra_id, p.id) as planta
-                from artefacto_colocado ac
-                join artefacto a on a.id = ac.artefacto_id
-                join trazo t on t.id = ac.trazo_id
+            with puestos as materialized (
+              select ac.artefacto_id, ac.obra_id, ac.tipo, ac.trazo_id from artefacto_colocado ac where ac.id = any(cast(:i as uuid[]))
+            ), mios as materialized (
+              select distinct a.raiz_id, u.obra_id, u.tipo, coalesce(p.nivel_de_obra_id, p.id) as planta
+                from puestos u
+                join artefacto a on a.id = u.artefacto_id and a.forma = 'linea'
+                join trazo t on t.id = u.trazo_id
                 join plano p on p.id = t.plano_id
-               where ac.id = any(cast(:i as uuid[]))
-                 and exists (select 1 from artefacto v join artefacto_elemento e on e.artefacto_id = v.id
-                              where v.raiz_id = a.raiz_id and e.regla = 'por_largo')
             )
             select ac.id, ac.artefacto_id, ac.opciones, a.raiz_id, a.version, ac.tipo, m.planta
               from mios m

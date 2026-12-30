@@ -166,7 +166,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
       <DondeCuenta obraId={obraId} cosaId={cosa} />
       {puedeEditar && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {colocado.vano_id === null && (
+          {colocado.vano_id === null && ficha.data?.forma === 'punto' && (
             <button
               type="button"
               className="btn"

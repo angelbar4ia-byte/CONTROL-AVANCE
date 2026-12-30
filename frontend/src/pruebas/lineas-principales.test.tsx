@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Artefacto, ArtefactoColocado, LineaDelColocado } from '@/api/generado/modelo';
 import { porGrupo } from '@/cuantificador/artefactos/instalaciones';
 import { LoQueCuentaLaLinea, SubidaDelTramo } from '@/cuantificador/artefactos/LineaDelTramo';
-import { marcasDeArtefactos, trazosDeLineas } from '@/cuantificador/artefactos/marcas';
+import { marcasDeArtefactos, trazosDeLineas, vaAlLado } from '@/cuantificador/artefactos/marcas';
 import { resumirAvisos } from '@/cuantificador/artefactos/propuestas';
 import { BORRADOR_VACIO, type Borrador, faltaParaGuardar, peticionDe } from '@/cuantificador/artefactos/reglas';
+import { transformacionDeVista } from '@/cuantificador/vista';
 
 afterEach(cleanup);
 
@@ -58,6 +59,16 @@ describe('en el plano', () => {
   it('cada línea lleva una sola etiqueta, en su tramo más largo, con el largo de toda ella', () => {
     const marcas = marcasDeArtefactos([tramo('corto'), tramo('largo')], [linea('corto', 3), linea('largo', 10)], []);
     expect(marcas.map((m) => [m.texto, m.punto])).toEqual([['AF · 41.3 m', [5, 0]]]);
+  });
+
+  it('en un tramo que se ve vertical la etiqueta va a un lado, también si lo vertical lo pone el giro de la hoja', () => {
+    const [marca] = marcasDeArtefactos([tramo('a')], [linea('a', 10)], []);
+    const vista = (rotacionGrados: 0 | 90) => transformacionDeVista({ rotacionGrados, volteoH: false, volteoV: false }).anguloEnPantalla;
+    expect(marca!.eje).toEqual([[0, 0], [10, 0]]);
+    expect(vaAlLado(marca!.eje, vista(0))).toBe(false);
+    expect(vaAlLado(marca!.eje, vista(90))).toBe(true);
+    expect(vaAlLado([[0, 0], [1, 8]], vista(0))).toBe(true);
+    expect(vaAlLado(undefined, vista(0))).toBe(false);
   });
 
   it('el color sale del símbolo; con otro símbolo queda el neutro', () => {

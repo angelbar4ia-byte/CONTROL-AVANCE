@@ -8,6 +8,7 @@ import type { Artefacto, RevisionParaValidar } from '@/api/generado/modelo';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Sheet } from '@/lib/Sheet';
 
+import { esLineaPrincipal } from './instalaciones';
 import { metrosQueCubre } from './reglas';
 
 /** «27 m IHD-02002 · 48 m IHD-02003»: lo que puede contar una línea principal, de menor a mayor. */
@@ -70,7 +71,7 @@ export function ValidarMuebles({ muebles, onCerrar, onValidados }: Props) {
   };
 
   return (
-    <Sheet titulo="Validar muebles" subtitulo="Con su clave; si uno no puede, no se valida ninguno" onCerrar={onCerrar} ancho={560}>
+    <Sheet titulo={muebles.some(esLineaPrincipal) ? 'Validar muebles y líneas' : 'Validar muebles'} subtitulo="Con su clave; si uno no puede, no se valida ninguno" onCerrar={onCerrar} ancho={560}>
       <div className="sheet__body col gap-12">
         {error && <ErrorBanner mensaje={error} />}
         {!revision && !error && <p className="text-sm">Revisando…</p>}
@@ -109,7 +110,7 @@ export function ValidarMuebles({ muebles, onCerrar, onValidados }: Props) {
           <label className="artefacto-general__casilla">
             <input type="checkbox" checked={aceptar} onChange={(e) => setAceptar(e.target.checked)} />
             <span>
-              Vi los avisos de {conAvisos === 1 ? '1 mueble' : `${conAvisos} muebles`} y quiero validar así
+              Vi los avisos de {conAvisos === 1 ? '1 artefacto' : `${conAvisos} artefactos`} y quiero validar así
             </span>
           </label>
         )}

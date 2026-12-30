@@ -152,6 +152,7 @@ test.describe('Cuantificador · líneas principales', () => {
       await expect(hoja).toBeHidden({ timeout: 30_000 });
     }
     await expect(aguaFria).toBeEnabled();
+    await expect(aguaFria.locator('.instalaciones__simbolo')).toHaveClass(/is-linea-af/);
     await capturar(page, '2-paleta', grupo);
 
     // 2. Dos tramos: el primero en L, que termina con doble clic; el ramal, con Enter.
@@ -175,6 +176,8 @@ test.describe('Cuantificador · líneas principales', () => {
     await expect(marcas).toHaveCount(1);
     await expect(marcas).toContainText(`AF · ${dos.largo_m.toFixed(1)} m`);
     await expect(lienzo.locator('.is-linea-principal.is-linea-af')).toHaveCount(2);
+    // La etiqueta cae en el tramo vertical de la L: va a un lado, no encima de la línea.
+    await expect(marcas.locator('text')).toHaveAttribute('text-anchor', 'start');
 
     // 3. Lo que se está dibujando se pasa de los 60 m.
     await clic(0.2, 0.7);
@@ -192,6 +195,8 @@ test.describe('Cuantificador · líneas principales', () => {
     const elegido = page.getByTestId('artefacto-colocado');
     const resumen = elegido.getByTestId('linea-del-tramo');
     await expect(resumen).toContainText(`${dos.largo_m.toFixed(1)} m en 2 tramos · cuenta 1 ${dos.clave}`);
+    await expect(elegido.getByRole('button', { name: 'Quitar artefacto' })).toBeVisible();
+    await expect(elegido.getByRole('button', { name: 'Girar símbolo' })).toHaveCount(0); // una línea no gira
     await elegido.getByLabel(/^Cuál se cuenta en/).selectOption({ label: '60 m · IHD-02001' });
     await expect(resumen).toContainText('cuenta 1 IHD-02001, que cubre 60 m', { timeout: 30_000 });
     const subida = elegido.getByLabel('Subida (m)');
