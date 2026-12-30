@@ -12,6 +12,7 @@ import type { ArtefactoColocadoSimbolo } from "./artefactoColocadoSimbolo";
 import type { ArtefactoColocadoTipo } from "./artefactoColocadoTipo";
 import type { ArtefactoColocadoEspacioId } from "./artefactoColocadoEspacioId";
 import type { ArtefactoColocadoOpciones } from "./artefactoColocadoOpciones";
+import type { ArtefactoColocadoAvisoDeRecorrido } from "./artefactoColocadoAvisoDeRecorrido";
 import type { ArtefactoColocadoVersionParaActualizar } from "./artefactoColocadoVersionParaActualizar";
 import type { ArtefactoColocadoYaContados } from "./artefactoColocadoYaContados";
 
@@ -31,6 +32,11 @@ export interface ArtefactoColocado {
   tipo: ArtefactoColocadoTipo;
   espacio_id: ArtefactoColocadoEspacioId;
   opciones: ArtefactoColocadoOpciones;
+  giro_grados?: number;
+  /** Los recorridos que salieron con él. */
+  recorridos?: string[];
+  /** Por qué no trajo recorrido; solo en la respuesta de quien lo cambió. */
+  aviso_de_recorrido?: ArtefactoColocadoAvisoDeRecorrido;
   version_para_actualizar: ArtefactoColocadoVersionParaActualizar;
   /** Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta. */
   ya_contados?: ArtefactoColocadoYaContados;

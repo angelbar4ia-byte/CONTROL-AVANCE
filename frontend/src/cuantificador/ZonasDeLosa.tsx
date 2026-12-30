@@ -481,6 +481,8 @@ interface TrazoProps {
   readonly puedeEditar: boolean;
   readonly onCambio: (aviso: string) => void;
   readonly onError: (mensaje: string) => void;
+  /** En un punto: «Poner un mueble». Recibe lo que se ofrece cuando no hay muebles validados. */
+  readonly ponerMueble?: (sinMuebles: ReactNode) => ReactNode;
 }
 
 /** En el detalle del trazo elegido: su rol de losa, su punto de nivel o lo que las zonas dicen de su muro. */
@@ -508,13 +510,16 @@ export function ZonaDeLosaDelTrazo(p: TrazoProps) {
     return (
       <>
         <PuntoDeNivel {...p} />
-        {p.puedeEditar && hayZonas && (
-          <AsignarTrazo resumen="Asignar este punto a una salida de instalación">
-            <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
-            <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
-            <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
-          </AsignarTrazo>
-        )}
+        {(() => {
+            const salidas = p.puedeEditar && hayZonas && (
+            <AsignarTrazo resumen="Asignar este punto a una salida de instalación">
+              <SalidaDeAparatoDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+              <SalidaElectricaDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+              <SalidaDeGasDelPunto trazoId={p.trazoId} zonas={zonas} onCambio={p.onCambio} onError={p.onError} />
+            </AsignarTrazo>
+            );
+            return p.ponerMueble ? p.ponerMueble(salidas) : salidas;
+          })()}
         {p.puedeEditar && p.planoId !== '' && <OrigenDelPunto planoId={p.planoId} trazoId={p.trazoId} onCambio={p.onCambio} onError={p.onError} />}
       </>
     );

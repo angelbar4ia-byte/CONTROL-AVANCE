@@ -8,6 +8,7 @@
 import type { ArtefactoEnTrazoPeticionTipo } from "./artefactoEnTrazoPeticionTipo";
 import type { ArtefactoEnTrazoPeticionEspacioId } from "./artefactoEnTrazoPeticionEspacioId";
 import type { ArtefactoEnTrazoPeticionOpciones } from "./artefactoEnTrazoPeticionOpciones";
+import type { ArtefactoEnTrazoPeticionGiroGrados } from "./artefactoEnTrazoPeticionGiroGrados";
 
 export interface ArtefactoEnTrazoPeticion {
   artefacto_id: string;
@@ -18,4 +19,6 @@ export interface ArtefactoEnTrazoPeticion {
   restaurar?: boolean;
   /** Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro). */
   reemplazar?: boolean;
+  /** Hacia dónde mira el símbolo en el plano. */
+  giro_grados?: ArtefactoEnTrazoPeticionGiroGrados;
 }

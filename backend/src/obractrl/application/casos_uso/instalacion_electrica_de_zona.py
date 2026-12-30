@@ -10,12 +10,13 @@
 **Precedencia de campo (D-387/D-388)**: la ranura eléctrica en muro va antes de la cadena de cerramiento. El cálculo avisa, con los datos que ya hay (la etapa de la partida de la ranura
 y la de la cadena en el mismo nivel y espacio), cuando la cadena está en una etapa anterior; no hay programa ni CPM aquí.
 
-Solo Control de obra escribe (la API y RLS). **Sin doble conteo**: un punto o una línea mide una sola instalación y cada una cae en **un** espacio. El cálculo vive en el dominio
+Las salidas, los recorridos a mano y los ajustes son de Control de obra; el recorrido automático que sale con un mueble lo escribe quien lo pone (API y RLS). **Sin doble conteo**: un punto o una línea mide una sola instalación y cada una cae en **un** espacio. El cálculo vive en el dominio
 (`instalacion_electrica`); aquí solo se arma su entrada desde la base. No toca el catálogo ni usa las claves en revisión.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -158,7 +159,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
 
     def _parametros_de_recorrido(self, clave: str, salida: dict[str, Any]) -> dict[str, Any]:
         """El tipo y diámetro del ducto, o el calibre del cable, del recorrido que sale con la salida: los que ya trae su APU (el ducto más largo; el calibre con más conductor)."""
-        tubos = ele.tubo_de_salida(
+        tubos = salida["tubos"] if "tubos" in salida else ele.tubo_de_salida(
             salida["aparato"], variante=salida.get("variante"), tipo=salida.get("tipo"), con_cableado=salida["con_cableado"], con_mecanismo=salida["con_mecanismo"]
         )
         if ele.familia_de(clave) == "ducto":
@@ -309,10 +310,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         async with self._uow:
             if self._origenes is not None:
                 if self._maneja_salida(f["elemento_clave"]):
-                    # Los recorridos que el sistema trazó desde la salida se van con ella (los manuales se quedan, sin salida conectada).
-                    for r in await self._instalaciones.recorridos_de_la_salida(instalacion_id):
-                        if r["trazado"] == "auto":
-                            await self._quitar_recorrido_automatico(r)
+                    for r in await self._recorridos_que_se_van_con(instalacion_id):
+                        await self._quitar_recorrido_automatico(r)
                 elif f.get("trazado") == "auto":
                     await self._origenes.borrar_trazo(f["trazo_id"])
             await self._instalaciones.eliminar(instalacion_id)
@@ -326,7 +325,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         escala, escala_definida, obra_id = await self._escala(zona["plano_id"])
         filas = await self._instalaciones.de_la_zona(zona_id)
         por_id = {UUID(str(f["id"])): f for f in filas}
+        de_muebles = await self._traidos_por_muebles(filas)
         calculados: list[dict[str, Any]] = []
+        # La propuesta de cada concepto se lee una vez, no una por salida o recorrido.
+        propuestas: dict[str, Any] = {}
         for f in filas:
             clave = f["elemento_clave"]
             espacio = str(f["espacio_id"]) if f.get("espacio_id") else None
@@ -357,6 +359,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                                 ),
                             )
                         )
+                    conectadas.extend(
+                        Conectada(salida_id=m.salida_id, aparato=m.aparato, variante=m.variante, concepto=m.concepto, tubo=m.tubos)
+                        for m in de_muebles.get(str(f["id"]), [])
+                    )
                     r = ele.calcular_recorrido(
                         EntradaDeRecorrido(
                             elemento_clave=clave, largo_m=largo, tipo_de_ducto=f.get("tipo_de_ducto"), diametro=f.get("diametro"), calibre=f.get("calibre"), conductores=f.get("conductores"),
@@ -371,13 +377,17 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                 calculados.append(item)
                 continue
             for c in r["conceptos"]:
-                c["propuesta"] = await self._propuestas.estado_de(c["concepto"]["clave"]) if c["concepto"]["provisional"] else None
+                clave_del_concepto = c["concepto"]["clave"]
+                if c["concepto"]["provisional"] and clave_del_concepto not in propuestas:
+                    propuestas[clave_del_concepto] = await self._propuestas.estado_de(clave_del_concepto)
+                c["propuesta"] = propuestas.get(clave_del_concepto) if c["concepto"]["provisional"] else None
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
         guardadas = [(f["variante"], _variantes(f["aparato"]), f.get("espacio_id")) for f in filas if ele.es_salida(f["elemento_clave"]) and f.get("variante")]
         lugares = await lugares_para_las_variantes(self._parametrico, obra_id, guardadas)
-        por_espacio, precedencias = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas), lugares)
+        ranuras = await self.de_muebles.ranuras_de_la_zona(zona["plano_id"], zona_id) if self.de_muebles is not None else []
+        por_espacio, precedencias = await self._por_espacio(obra_id, zona_id, _juntar_por_espacio(validas), lugares, ranuras)
         return {
             "zona": {"id": zona["id"], "plano_id": zona["plano_id"], "nombre": zona["nombre"], "nivel": zona["nivel"], "cota_piso_m": float(zona["cota_piso_m"])},
             "escala_definida": escala_definida,
@@ -390,7 +400,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         }
 
     async def _por_espacio(
-        self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]], lugares: LugaresDeLaObra | None = None
+        self, obra_id: UUID, zona_id: UUID, grupos: list[dict[str, Any]], lugares: LugaresDeLaObra | None = None, de_muebles: Sequence[dict[str, Any]] = ()
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         nombres: dict[UUID, str] = {}
         partidas: list[Partida] = []
@@ -417,7 +427,7 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
                     cierre[UUID(str(concepto["id"]))] = clave
         regla = await regla_para_lo_calculado(self._parametrico, obra_id, zona_id, grupos, lugares=lugares)
         resueltos = resolver_matriz_por_espacio(grupos, partidas=partidas, concepto_id_de=concepto_id_de, nombres=nombres, regla=regla)
-        return resueltos, _precedencias(resueltos, partidas, capas, cierre)
+        return resueltos, _precedencias(resueltos, partidas, capas, cierre, nombres, de_muebles)
 
     async def proponer_conceptos(self, zona_id: UUID, *, usuario_id: UUID, rol: str) -> dict[str, Any]:
         """Propone los conceptos nuevos por ml de los tipos, diámetros y calibres que los recorridos de la zona usan. Idempotente: lo ya propuesto o autorizado se omite."""
@@ -432,7 +442,10 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         return await self._propuestas.proponer(propuestas, usuario_id=usuario_id, rol=rol)
 
 
-def _precedencias(resueltos: list[dict[str, Any]], partidas: list[Partida], capas: dict[str, Any], cierre: dict[UUID, str]) -> list[dict[str, Any]]:
+def _precedencias(
+    resueltos: list[dict[str, Any]], partidas: list[Partida], capas: dict[str, Any], cierre: dict[UUID, str], nombres: Mapping[UUID, str],
+    de_muebles: Sequence[dict[str, Any]] = (),
+) -> list[dict[str, Any]]:
     """Los avisos de D-387/D-388: la ranura eléctrica en muro (la partida donde se mide) contra las cadenas de cerramiento del árbol en el mismo nivel y espacio."""
     if not partidas or not cierre:
         return []
@@ -457,6 +470,11 @@ def _precedencias(resueltos: list[dict[str, Any]], partidas: list[Partida], capa
             p = por_id.get(res["partida_id"])
             if p is not None:
                 ranuras.append({"espacio_id": g["espacio_id"], "espacio_nombre": g.get("espacio_nombre"), "concepto": c["concepto"]["clave"], **_datos(p)})
+    for m in de_muebles:
+        p = por_id.get(m["partida_id"])
+        if p is not None:
+            espacio = UUID(str(m["espacio_id"])) if m["espacio_id"] else None
+            ranuras.append({"espacio_id": espacio, "espacio_nombre": nombres.get(espacio) if espacio else None, "concepto": m["concepto"], **_datos(p)})
     cadenas = [{"concepto": cierre[p.concepto_id], "espacio_id": str(p.espacio_id) if p.espacio_id else None, **_datos(p)} for p in partidas if p.concepto_id in cierre]
     for r in ranuras:
         r["espacio_id"] = str(r["espacio_id"]) if r["espacio_id"] else None

@@ -49,7 +49,7 @@ valida ANTES de escribir nada y lo nombra con un error de dominio claro.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
@@ -172,6 +172,7 @@ __all__ = [
     "TrazoEliminado",
     "TrazoRegistrado",
     "TrazoTransformado",
+    "TrazosEliminados",
     "VanoCambiado",
     "altura_del_muro",
     "area_de_muro",
@@ -335,11 +336,20 @@ class ComandoTransformarTrazos:
 class TrazoTransformado:
     trazo_id: UUID
     pivote: tuple[Decimal, Decimal] | None
+    rehecho: bool = False
+    """No se movió: es la línea de un recorrido que se rehizo desde su punto (y pudo dejar de existir)."""
 
 
 @dataclass(frozen=True, slots=True)
 class TrazoEliminado:
     trazo_id: UUID
+    recalculos: tuple[ResultadoDeRecalculo, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True, slots=True)
+class TrazosEliminados:
+    eliminados: tuple[UUID, ...]
+    con_su_mueble: tuple[UUID, ...] = ()
     recalculos: tuple[ResultadoDeRecalculo, ...] = field(default_factory=tuple)
 
 
@@ -2197,6 +2207,9 @@ class EliminarTrazo:
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
         red: Any | None = None,
+        muebles: Any | None = None,
+        origenes: Any | None = None,
+        autotrazo: Any | None = None,
     ) -> None:
         self._trazos = trazos
         self._enlaces = enlaces
@@ -2205,6 +2218,11 @@ class EliminarTrazo:
         self._desviaciones = desviaciones
         self._uow = uow
         self._matrices = matrices
+        # Borrar el punto de un origen es quitar el origen: sus recorridos buscan otro o se quitan.
+        self._origenes = origenes
+        self._autotrazo = autotrazo
+        # Los recorridos que salieron con un mueble se van con él (I1).
+        self._muebles = muebles
         # Borrar un elemento colocado cambia lo que las matrices toman de él (D-639).
         self._tomas = tomas
         # Borrar un tramo de la red cambia lo que recortan sus vecinos y quita los nodos que se quedan solos (fase 2.1).
@@ -2213,6 +2231,40 @@ class EliminarTrazo:
     async def ejecutar(
         self, cmd: ComandoEliminarTrazo, *, detectada_en: datetime
     ) -> TrazoEliminado:
+        nodos = await self._exigir_que_puede(cmd)
+        async with self._uow:
+            if self._autotrazo is not None:
+                await self._autotrazo.quitar_recorridos(await self._autotrazo.recorridos_de_salidas([cmd.trazo_id]))
+            if self._muebles is not None:
+                await self._muebles.al_borrar_trazos([cmd.trazo_id])
+            recalculos = await self._quitar([cmd], {cmd.trazo_id: nodos}, detectada_en)
+            await self._uow.commit()
+        return TrazoEliminado(trazo_id=cmd.trazo_id, recalculos=recalculos)
+
+    async def ejecutar_varios(
+        self, trazo_ids: Sequence[UUID], *, usuario_id: UUID, rol: Rol, detectada_en: datetime
+    ) -> TrazosEliminados:
+        """Varios de una vez, con las mismas reglas para cada uno: en una transacción (todos o ninguno), con un solo recálculo de cada nodo y de cada obra."""
+        ids = list(dict.fromkeys(trazo_ids))
+        # Las líneas de recorrido de un mueble o de una salida de la selección se van con ellos: no se piden por separado.
+        con_su_mueble = await self._muebles.lineas_que_se_van(ids) if self._muebles is not None else set()
+        de_salidas = await self._autotrazo.recorridos_de_salidas(ids) if self._autotrazo is not None else []
+        con_su_mueble |= {UUID(str(r["trazo_id"])) for _, r in de_salidas}
+        cmds = [ComandoEliminarTrazo(trazo_id=t, usuario_id=usuario_id, rol=rol) for t in ids if t not in con_su_mueble]
+        nodos = {c.trazo_id: await self._exigir_que_puede(c) for c in cmds}
+        async with self._uow:
+            if self._autotrazo is not None:
+                await self._autotrazo.quitar_recorridos(de_salidas)
+            if self._muebles is not None:
+                await self._muebles.al_borrar_trazos([c.trazo_id for c in cmds])
+            recalculos = await self._quitar(cmds, nodos, detectada_en)
+            await self._uow.commit()
+        return TrazosEliminados(
+            eliminados=tuple(c.trazo_id for c in cmds), con_su_mueble=tuple(sorted(con_su_mueble, key=str)), recalculos=recalculos
+        )
+
+    async def _exigir_que_puede(self, cmd: ComandoEliminarTrazo) -> list[dict[str, Any]]:
+        """Lo que se revisa antes de borrar uno; devuelve los nodos que alimenta."""
         trazo = await self._trazos.obtener(cmd.trazo_id)
         if trazo is None or trazo.get("hueco_de") is not None:
             raise TrazoNoEncontrado(f"El trazo {cmd.trazo_id} no existe o no está en tu alcance.")
@@ -2235,13 +2287,25 @@ class EliminarTrazo:
                 f"Este trazo alimenta la cantidad de un prototipo_nodo: borrarlo la cambia, "
                 f"y eso exige {permitidos}; el rol {cmd.rol.value!r} no puede."
             )
+        return list(nodos)
 
-        obra_de_la_toma = await self._tomas.obra_si_es_elemento(cmd.trazo_id) if self._tomas is not None else None
-        tramo = await self._red.antes_de_quitar(cmd.trazo_id) if self._red is not None else None
-        async with self._uow:
+    async def _quitar(
+        self, cmds: Sequence[ComandoEliminarTrazo], nodos_de: Mapping[UUID, list[dict[str, Any]]], detectada_en: datetime
+    ) -> tuple[ResultadoDeRecalculo, ...]:
+        """Borra (dentro de la transacción de quien llama) y recalcula una vez lo que alimentaban."""
+        recalculos: list[ResultadoDeRecalculo] = []
+        obras_a_rehacer: dict[UUID, None] = {}
+        alimentados: dict[tuple[Any, ...], dict[str, Any]] = {}
+        # (hoja, servicio) de los orígenes cuyo punto se borra; se rehacen al final, ya sin ninguno de los trazos pedidos.
+        sin_origen: dict[tuple[UUID, str], UUID] = {}
+        for cmd in cmds:
+            if self._origenes is not None and (origen := await self._origenes.de_trazo(cmd.trazo_id)) is not None:
+                sin_origen[(origen["plano_id"], origen["servicio"])] = cmd.usuario_id
+            obra_de_la_toma = await self._tomas.obra_si_se_borra(cmd.trazo_id) if self._tomas is not None else None
+            if obra_de_la_toma is not None:
+                obras_a_rehacer[obra_de_la_toma] = None
+            tramo = await self._red.antes_de_quitar(cmd.trazo_id) if self._red is not None else None
             await self._trazos.eliminar(cmd.trazo_id)
-            recalculos: list[ResultadoDeRecalculo] = []
-            obras_a_rehacer: dict[UUID, None] = {}
             if tramo is not None:
                 vecinos = await self._red.al_quitar(tramo)
                 if vecinos:
@@ -2251,38 +2315,38 @@ class EliminarTrazo:
                         obra_de_vecinos = await self._tomas.obra_del_trazo(vecinos[0])
                         if obra_de_vecinos is not None:
                             obras_a_rehacer[obra_de_vecinos] = None
-            for n in nodos:
-                tipo = TipoNodoCuantificacion(str(n["tipo_nodo"]))
-                quedan = await self._enlaces.enlaces_de_nodo(
-                    tipo_nodo=tipo.value,
+            for n in nodos_de[cmd.trazo_id]:
+                alimentados[(str(n["tipo_nodo"]), n["actividad_id"], n["prototipo_nodo_id"], n.get("matriz_concepto_id"))] = n
+        for n in alimentados.values():
+            tipo = TipoNodoCuantificacion(str(n["tipo_nodo"]))
+            quedan = await self._enlaces.enlaces_de_nodo(
+                tipo_nodo=tipo.value,
+                actividad_id=n["actividad_id"],
+                prototipo_nodo_id=n["prototipo_nodo_id"],
+                matriz_concepto_id=n.get("matriz_concepto_id"),
+            )
+            recalculos.append(
+                await _recalcular_nodo(
+                    tipo_nodo=tipo,
                     actividad_id=n["actividad_id"],
                     prototipo_nodo_id=n["prototipo_nodo_id"],
                     matriz_concepto_id=n.get("matriz_concepto_id"),
+                    enlaces=self._enlaces,
+                    actividades=self._actividades,
+                    prototipo_nodos=self._prototipo_nodos,
+                    desviaciones=self._desviaciones,
+                    detectada_en=detectada_en,
+                    matrices=self._matrices,
+                    proponer_desviacion=any(bool(f["vigente"]) for f in quedan),
                 )
-                recalculos.append(
-                    await _recalcular_nodo(
-                        tipo_nodo=tipo,
-                        actividad_id=n["actividad_id"],
-                        prototipo_nodo_id=n["prototipo_nodo_id"],
-                        matriz_concepto_id=n.get("matriz_concepto_id"),
-                        enlaces=self._enlaces,
-                        actividades=self._actividades,
-                        prototipo_nodos=self._prototipo_nodos,
-                        desviaciones=self._desviaciones,
-                        detectada_en=detectada_en,
-                        matrices=self._matrices,
-                        proponer_desviacion=any(bool(f["vigente"]) for f in quedan),
-                    )
-                )
-            if obra_de_la_toma is not None:
-                obras_a_rehacer[obra_de_la_toma] = None
-            # Una sola sincronización por obra, al final: los vecinos y la toma del muro borrado eran la misma obra.
-            for obra in obras_a_rehacer:
-                await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
-            await self._uow.commit()
-
-        resultado = tuple(recalculos)
-        return TrazoEliminado(trazo_id=cmd.trazo_id, recalculos=resultado)
+            )
+        if self._autotrazo is not None:
+            for (plano_id, servicio), autor_id in sin_origen.items():
+                await self._autotrazo.retrazar_servicio(plano_id, servicio, autor_id=autor_id)
+        # Una sola sincronización por obra, al final: los vecinos y la toma del muro borrado eran la misma obra.
+        for obra in obras_a_rehacer:
+            await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]
+        return tuple(recalculos)
 
 
 class QuitarHueco:
@@ -2784,10 +2848,16 @@ class TransformarTrazos:
         self._red = red
 
     async def ejecutar(self, cmd: ComandoTransformarTrazos) -> list[TrazoTransformado]:
+        # Una línea de recorrido automático que va junto con su punto no se transforma (se movería dos veces): se rehace desde el punto ya movido.
+        se_rehacen: set[UUID] = set()
+        if self._autotrazo is not None and len(cmd.trazo_ids) > 1:
+            se_rehacen = await self._autotrazo.se_rehacen_desde_su_punto(list(cmd.trazo_ids))
         for trazo_id in cmd.trazo_ids:
             trazo = await self._trazos.obtener(trazo_id)
             if trazo is None or trazo.get("hueco_de") is not None:
                 raise TrazoNoEncontrado(f"El trazo {trazo_id} no existe o no está en tu alcance.")
+            if trazo_id in se_rehacen:
+                continue
             if cmd.rol not in _ROLES_QUE_TOCAN_PROTOTIPO and (
                 trazo.get("autor_id") != cmd.usuario_id or trazo.get("aprobado_por") is not None
             ):
@@ -2815,7 +2885,8 @@ class TransformarTrazos:
                 pivote_de_tramos = await self._red.mover_grupo(tramos, dx=cmd.dx, dy=cmd.dy, grados=cmd.grados, pivote=cmd.pivote)
                 resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote_de_tramos) for t in tramos)
             obras_a_rehacer: dict[UUID, None] = {}
-            for trazo_id in cmd.trazo_ids:
+            movidos = [t for t in cmd.trazo_ids if t not in se_rehacen]
+            for trazo_id in movidos:
                 if trazo_id in tramos:
                     if self._tomas is not None:
                         obra = await self._tomas.obra_si_es_elemento(trazo_id)
@@ -2831,7 +2902,13 @@ class TransformarTrazos:
                     if obra is not None:
                         obras_a_rehacer[obra] = None
                 if self._autotrazo is not None:
-                    await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id)
+                    await self._autotrazo.al_mover(trazo_id, autor_id=cmd.usuario_id, ajusta_a_mano=cmd.rol is Rol.CONTROL_OBRA)
+            if self._autotrazo is not None:
+                await self._autotrazo.al_mover_muebles(movidos, autor_id=cmd.usuario_id)
+            # La respuesta trae todo lo pedido, también lo que se rehízo en vez de moverse.
+            if se_rehacen:
+                pivote = cmd.pivote or (resultado[0].pivote if resultado else (Decimal(0), Decimal(0)))
+                resultado.extend(TrazoTransformado(trazo_id=t, pivote=pivote, rehecho=True) for t in cmd.trazo_ids if t in se_rehacen)
             # Cada obra se rehace UNA vez, al final, y no una por cada trazo movido.
             for obra in obras_a_rehacer:
                 await self._tomas.de_la_obra(obra)  # type: ignore[union-attr]

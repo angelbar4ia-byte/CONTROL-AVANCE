@@ -46,6 +46,22 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
     }
   }
 
+  /** El símbolo gira al momento; si el servidor no lo guarda, vuelve a como estaba. */
+  function girar() {
+    const giro = (Number(colocado.giro_grados ?? 0) + 90) % 360;
+    qc.setQueriesData<unknown>({ predicate: (q) => ES_DE_ARTEFACTOS(q.queryKey) }, (datos: unknown) =>
+      Array.isArray(datos) ? (datos as { id?: string }[]).map((x) => (x.id === colocado.id ? { ...x, giro_grados: giro } : x)) : datos,
+    );
+    return hacer(
+      () =>
+        cambiar.mutateAsync({ colocadoId: colocado.id, data: { giro_grados: giro } }).catch(async (e: unknown) => {
+          await qc.invalidateQueries({ predicate: (q) => ES_DE_ARTEFACTOS(q.queryKey) });
+          throw e;
+        }),
+      'Símbolo girado.',
+    );
+  }
+
   // Lo recién marcado se ve de una vez, mientras el servidor contesta y la lista se vuelve a pedir.
   const [elegidas, setElegidas] = useState<Record<string, OpcionDeElemento> | null>(null);
   useEffect(() => setElegidas(null), [colocado.id, colocado.opciones]);
@@ -118,6 +134,16 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
       <DondeCuenta obraId={obraId} cosaId={cosa} />
       {puedeEditar && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {colocado.vano_id === null && (
+            <button
+              type="button"
+              className="btn"
+              disabled={ocupado}
+              onClick={() => void girar()}
+            >
+              Girar símbolo
+            </button>
+          )}
           {colocado.version_para_actualizar !== null && (
             <button
               type="button"

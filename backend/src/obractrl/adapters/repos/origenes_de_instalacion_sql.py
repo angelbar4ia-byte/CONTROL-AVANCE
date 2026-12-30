@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -97,6 +98,14 @@ class RepositorioOrigenesDeInstalacionSQL:
 
     async def reemplazar_linea(self, trazo_id: UUID, geometria_wkt: str) -> None:
         await self._sesion.execute(text("update trazo set geometria = ST_GeomFromText(:g, 0) where id = :t"), {"g": geometria_wkt, "t": str(trazo_id)})
+
+    async def trazos_con_instalacion(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
+        union = " union ".join(
+            f"select trazo_id from instalacion_{i}_zona where trazo_id = any(cast(:t as uuid[]))"  # noqa: S608
+            for i in ("electrica", "hidrosanitaria", "gas")
+        )
+        filas = await self._sesion.execute(text(union), {"t": [str(t) for t in trazo_ids]})
+        return {UUID(str(f[0])) for f in filas}
 
     async def borrar_trazo(self, trazo_id: UUID) -> None:
         await self._sesion.execute(text("delete from trazo where id = :t"), {"t": str(trazo_id)})

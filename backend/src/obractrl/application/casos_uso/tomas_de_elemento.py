@@ -736,6 +736,14 @@ class SincronizarTomas:
             return None
         return await self._elementos.obra_del_trazo(trazo_id)
 
+    async def obra_si_se_borra(self, trazo_id: UUID) -> UUID | None:
+        """La obra que hay que rehacer al borrar el trazo: además de lo de ``obra_si_es_elemento``, el punto de una salida y la línea de un recorrido (su instalación se va con él)."""
+        trazo = await self._elementos.trazo_de(trazo_id)
+        if trazo is not None and trazo.get("con_instalacion"):
+            obra: UUID = await self._elementos.obra_del_trazo(trazo_id)
+            return obra
+        return await self.obra_si_es_elemento(trazo_id)
+
     async def de_las_obras_con(self, elemento_id: UUID | None) -> None:
         for obra_id in await self._elementos.obras_con_el_elemento(elemento_id):
             await self.de_la_obra(obra_id)

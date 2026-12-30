@@ -159,7 +159,9 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
     def _parametros_de_recorrido(self, clave: str, salida: dict[str, Any]) -> dict[str, Any]:
         """El diámetro del recorrido que sale con la salida: el del tubo que ya trae su APU, si es de los del catálogo; si no, el de omisión."""
         servicio = self._d.servicio_de(clave)
-        tubos = self._d.tubo_de_salida(salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante"))
+        tubos = salida["tubos"] if "tubos" in salida else self._d.tubo_de_salida(
+            salida["elemento_clave"], aparato=salida["aparato"], variante=salida.get("variante")
+        )
         diametro = next((t["diametro"] for t in tubos if t["diametro"] in self._d.DIAMETROS[servicio]), None)
         return {"diametro": diametro}
 
@@ -300,10 +302,8 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         async with self._uow:
             if self._origenes is not None:
                 if self._maneja_salida(f["elemento_clave"]):
-                    # Los recorridos que el sistema trazó desde la salida se van con ella (los manuales se quedan, sin salida conectada).
-                    for r in await self._instalaciones.recorridos_de_la_salida(instalacion_id):
-                        if r["trazado"] == "auto":
-                            await self._quitar_recorrido_automatico(r)
+                    for r in await self._recorridos_que_se_van_con(instalacion_id):
+                        await self._quitar_recorrido_automatico(r)
                 elif f.get("trazado") == "auto":
                     await self._origenes.borrar_trazo(f["trazo_id"])
             await self._instalaciones.eliminar(instalacion_id)
@@ -317,7 +317,10 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
         escala, escala_definida, obra_id = await self._escala(zona["plano_id"])
         filas = await self._instalaciones.de_la_zona(zona_id)
         por_id = {UUID(str(f["id"])): f for f in filas}
+        de_muebles = await self._traidos_por_muebles(filas)
         calculados: list[dict[str, Any]] = []
+        # La propuesta de cada concepto se lee una vez, no una por salida o recorrido.
+        propuestas: dict[str, Any] = {}
         for f in filas:
             clave = f["elemento_clave"]
             espacio = str(f["espacio_id"]) if f.get("espacio_id") else None
@@ -342,6 +345,10 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                                 tubo=tuple(self._d.tubo_de_salida(s["elemento_clave"], aparato=s["aparato"], variante=s.get("variante"))),
                             )
                         )
+                    conectadas.extend(
+                        Conectada(salida_id=m.salida_id, aparato=m.aparato, variante=m.variante, concepto=m.concepto, tubo=m.tubos)
+                        for m in de_muebles.get(str(f["id"]), [])
+                    )
                     r = self._d.calcular_recorrido(
                         EntradaDeRecorrido(
                             elemento_clave=clave, largo_m=largo, diametro=f["diametro"], servicio_de_agua=f.get("servicio_de_agua"), subida_m=_numero(f["subida_m"]),
@@ -356,7 +363,10 @@ class GestionarInstalacionesHidrosanitarias(TrazoAutomaticoDeRecorridos):
                 calculados.append(item)
                 continue
             for c in r["conceptos"]:
-                c["propuesta"] = await self._propuestas.estado_de(c["concepto"]["clave"]) if c["concepto"]["provisional"] else None
+                clave_del_concepto = c["concepto"]["clave"]
+                if c["concepto"]["provisional"] and clave_del_concepto not in propuestas:
+                    propuestas[clave_del_concepto] = await self._propuestas.estado_de(clave_del_concepto)
+                c["propuesta"] = propuestas.get(clave_del_concepto) if c["concepto"]["provisional"] else None
             item["calculo"] = r
             calculados.append(item)
         validas = [c["calculo"] for c in calculados if c["calculo"] is not None]
