@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -10,6 +11,7 @@ import httpx
 from tests.integracion.conftest import Escenario
 from tests.integracion.test_analisis_de_precios_endtoend import _archivo, version
 from tests.integracion.test_catalogo_global_endtoend import _con_rol
+from tests.integracion.test_cotizaciones_de_hoja_endtoend import Q, _cotizar
 from tests.integracion.test_hojas_de_presupuesto_endtoend import (
     H,
     _agregar,
@@ -155,3 +157,69 @@ async def test_quien_programa(escenario: Escenario, base: dict[str, str], proyec
     r = await proyectos.patch(f"{H}/{hoja}/programa", json={"semanas": 9})
     assert r.status_code == 422 and "archivada" in r.text
     assert (await _programa(proyectos, hoja))["semanas"] == 8 and (await _ver(proyectos, hoja))["archivada_en"] is not None
+
+
+async def _aceptada(c: httpx.AsyncClient, hoja: str) -> str:
+    cotizacion = await _cotizar(c, hoja, cliente="Familia Robles")
+    assert (await c.post(f"{Q}/{cotizacion['id']}/respuesta", json={"respuesta": "aceptada"})).status_code == 204
+    return str(cotizacion["id"])
+
+
+async def test_la_obra_nace_con_las_semanas_del_presupuesto(
+    escenario: Escenario, base: dict[str, str], proyectos: httpx.AsyncClient, control: httpx.AsyncClient
+) -> None:
+    hoja = await _crear(proyectos)
+    partida = await _agregar(proyectos, hoja, tipo="partida", descripcion="Obra negra")
+    colocar = f"{H}/{hoja}/renglones/{{}}/programa"
+
+    async def muro(cantidad: str, padre: str | None = partida) -> str:
+        return await _agregar(proyectos, hoja, tipo="concepto", concepto_id=base["muro"], cantidad=cantidad, parent_id=padre)
+
+    suyo, _, quitado, _ = await muro("1"), await muro("2"), await muro("3"), await muro("4", None)
+    await muro("0", None)
+    cotizacion = await _aceptada(proyectos, hoja)
+    url = f"{Q}/{cotizacion}"
+    alta = {"cluster_id": str(escenario.cluster_id), "clave": "PROGRAMADA 1", "con_programa": True}
+
+    # Sin programa en el presupuesto se dice, y no queda nada a medias.
+    vacio = {"semanas": None, "arranque": None, "propias": 0, "de_su_partida": 0, "en_toda_la_obra": 0}
+    assert (await control.get(f"{url}/programa")).json() == vacio
+    r = await control.post(f"{url}/obra", json=alta)
+    assert r.status_code == 422 and "no tiene programa" in r.text
+
+    # Se programa después de cotizar: cuentan las semanas de hoy. El que ya no está en la hoja toma las de su partida.
+    assert (await proyectos.patch(f"{H}/{hoja}/programa", json={"semanas": 8, "arranque": "2027-01-04"})).status_code == 204
+    assert (await proyectos.put(colocar.format(partida), json={"semana": 2, "semanas": 3})).status_code == 204
+    assert (await proyectos.put(colocar.format(suyo), json={"semana": 5, "semanas": 1})).status_code == 204
+    assert (await proyectos.put(colocar.format(quitado), json={"semana": 7, "semanas": 2})).status_code == 204
+    assert (await proyectos.delete(f"{H}/{hoja}/renglones/{quitado}")).status_code == 204
+    # Lo que iba en cero no se cotizó y no cuenta.
+    con_que = {"semanas": 8, "arranque": "2027-01-04", "propias": 1, "de_su_partida": 2, "en_toda_la_obra": 1}
+    assert (await proyectos.get(f"{url}/programa")).json() == con_que
+
+    for mal in ([], [0], [8]):
+        assert (await control.post(f"{url}/obra", json={**alta, "dias_habiles": mal})).status_code == 422
+    r = await control.post(f"{url}/obra", json={**alta, "fecha_inicio": "2027-01-06"})
+    assert r.status_code == 201, r.text
+    creada = r.json()
+    assert (creada["programa"], creada["actividades_generadas"], creada["motivo_sin_generar"]) == (con_que, 4, None)
+
+    ruta = (await control.get(f"/api/v1/obras/{creada['obra_id']}/ruta-critica")).json()
+    assert (ruta["fecha_inicio"], ruta["calendario"]["dias_habiles"]) == ("2027-01-06", [1, 2, 3, 4, 5, 6])
+    actividades = (await control.get(f"/api/v1/obras/{creada['obra_id']}/actividades")).json()
+    cantidad = {a["id"]: Decimal(a["cant_base"]) for a in actividades}
+    fechas = {cantidad[a["actividad_id"]]: (date.fromisoformat(a["inicio_temprano"]), date.fromisoformat(a["fin_temprano"])) for a in ruta["actividades"]}
+
+    def semanas(desde: int, cuantas: int) -> tuple[date, date]:
+        """Arranca en miércoles: cada semana de la obra va de miércoles a miércoles. El término no se incluye."""
+        inicio = date(2027, 1, 6) + timedelta(weeks=desde - 1)
+        return inicio, inicio + timedelta(weeks=cuantas)
+
+    assert fechas == {1: semanas(5, 1), 2: semanas(2, 3), 3: semanas(2, 3), 4: semanas(1, 8)}
+
+    # Mientras siga en diseño se puede eliminar con todo y su programa, y crear otra: sin pedirlo, nace sin semanas.
+    assert (await control.post(f"/api/v1/obras/{creada['obra_id']}/eliminar", json={"clave": "PROGRAMADA 1"})).status_code == 204
+    r = await control.post(f"{url}/obra", json={"cluster_id": alta["cluster_id"], "clave": "PROGRAMADA 1"})
+    assert (r.status_code, r.json()["programa"], r.json()["actividades_generadas"]) == (201, None, 4)
+    ruta = (await control.get(f"/api/v1/obras/{r.json()['obra_id']}/ruta-critica")).json()
+    assert {Decimal(a["duracion_dias"]) for a in ruta["actividades"]} == {1}

@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any, Protocol
 from uuid import UUID
 
+from obractrl.application.puertos.excel_del_cliente import ArchivoDelCliente
+
 
 class RepositorioHojas(Protocol):
     async def origenes(self) -> list[dict[str, Any]]:
@@ -26,6 +28,12 @@ class RepositorioHojas(Protocol):
     async def cambiar(self, hoja_id: UUID, cambios: dict[str, Any]) -> None: ...
 
     async def tocar(self, hoja_id: UUID) -> None: ...
+
+    async def guardar_archivo_del_cliente(self, archivo: ArchivoDelCliente) -> UUID: ...
+
+    async def archivo_del_cliente(self, hoja_id: UUID) -> ArchivoDelCliente | None:
+        """El Excel con que empezó la hoja, si empezó con uno (0235)."""
+        ...
 
     async def agregar_renglones(self, hoja_id: UUID, filas: list[dict[str, Any]]) -> None: ...
 

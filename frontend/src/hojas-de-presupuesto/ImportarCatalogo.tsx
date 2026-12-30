@@ -25,6 +25,7 @@ import type {
 import { useSesion } from '@/app/sesion';
 import { BuscarConcepto } from '@/catalogo-global/BuscarConcepto';
 import { sinPrecio } from '@/catalogo-global/reglas';
+import { enMemoria } from '@/lib/archivos';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtMXN } from '@/lib/formato';
 import { Sheet } from '@/lib/Sheet';
@@ -61,8 +62,7 @@ export default function ImportarCatalogo() {
 
   const revision = useMutation<RevisionDeCatalogoRespuesta & { archivo: File }, ErrorApi, { archivo: File; hoja?: string }>({
     mutationFn: async ({ archivo, hoja }) => {
-      // Una copia en memoria: aunque lo cambien en Excel mientras se revisa, se crea con lo que se revisó.
-      const copia = new File([await archivo.arrayBuffer()], archivo.name, { type: archivo.type });
+      const copia = await enMemoria(archivo);
       return { ...(await revisarCatalogo({ archivo: copia as unknown as string, hoja })), archivo: copia };
     },
     onSuccess: (leido) => {

@@ -6,6 +6,7 @@ import asyncio
 import re
 from collections.abc import Callable
 from typing import Any, Literal
+from urllib.parse import quote
 
 from fastapi import HTTPException, Response, UploadFile, status
 
@@ -13,13 +14,16 @@ from obractrl.adapters.excel.lector import LIMITES
 from obractrl.adapters.export.pdf import CONTENT_TYPE_PDF, MotorDePdfNoDisponible
 from obractrl.adapters.export.xlsx_insumos import CONTENT_TYPE_XLSX
 
-__all__ = ["RESPUESTAS_DE_ARCHIVO", "Formato", "entregar_archivo", "leer_con_tope"]
+__all__ = [
+    "CONTENT_TYPE_XLSM", "RESPUESTAS_DE_ARCHIVO", "Formato", "entregar_archivo", "entregar_su_excel", "leer_con_tope", "nombre_de",
+]
 
 Formato = Literal["pdf", "xlsx"]
 RESPUESTAS_DE_ARCHIVO: dict[int | str, dict[str, Any]] = {
     200: {"content": {CONTENT_TYPE_PDF: {}, CONTENT_TYPE_XLSX: {}}, "description": "El archivo."},
     503: {"description": "El servidor no tiene con qué generar PDF."},
 }
+CONTENT_TYPE_XLSM = "application/vnd.ms-excel.sheet.macroEnabled.12"
 
 
 async def entregar_archivo(armar: Callable[[], bytes], *, nombre: str, formato: Formato) -> Response:
@@ -28,13 +32,29 @@ async def entregar_archivo(armar: Callable[[], bytes], *, nombre: str, formato: 
         contenido = await asyncio.to_thread(armar)
     except MotorDePdfNoDisponible as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    # La cabecera solo admite ASCII, y el nombre puede traer la clave de un concepto.
-    seguro = re.sub(r"[^A-Za-z0-9._-]+", "-", nombre).strip("-") or "archivo"
     return Response(
         content=contenido,
         media_type=CONTENT_TYPE_PDF if formato == "pdf" else CONTENT_TYPE_XLSX,
-        headers={"Content-Disposition": f'attachment; filename="{seguro}.{formato}"'},
+        headers={"Content-Disposition": f'attachment; filename="{_solo_ascii(nombre)}.{formato}"'},
     )
+
+
+def _solo_ascii(nombre: str) -> str:
+    """La cabecera no admite otra cosa, y el nombre puede traer la clave de un concepto o lo que escribió un cliente."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", nombre).strip("-") or "archivo"
+
+
+def entregar_su_excel(nombre: str, contenido: bytes) -> Response:
+    """El de un cliente, con el nombre que él le puso: los acentos y los espacios van codificados aparte."""
+    return Response(
+        content=contenido,
+        media_type=CONTENT_TYPE_XLSM if nombre.endswith(".xlsm") else CONTENT_TYPE_XLSX,
+        headers={"Content-Disposition": f"attachment; filename=\"{_solo_ascii(nombre)}\"; filename*=UTF-8''{quote(nombre, safe='')}"},
+    )
+
+
+def nombre_de(archivo: UploadFile) -> str:
+    return (archivo.filename or "").strip()[:200] or "sin nombre.xlsx"
 
 
 async def leer_con_tope(archivo: UploadFile) -> bytes:

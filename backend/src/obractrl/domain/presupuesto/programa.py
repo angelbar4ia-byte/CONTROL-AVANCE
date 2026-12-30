@@ -70,6 +70,10 @@ class Ventana:
     def ultima(self) -> int:
         return self.semana + self.semanas - 1
 
+    def en_dias(self, por_semana: int) -> tuple[int, int]:
+        """En qué día de trabajo empieza, contado desde 0, y cuántos dura: así lo guarda el programa de una obra."""
+        return (self.semana - 1) * por_semana, self.semanas * por_semana
+
 
 @dataclass(frozen=True, slots=True)
 class Programado:

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ObraDeCotizacionRespuestaMotivoSinGenerar } from "./obraDeCotizacionRespuestaMotivoSinGenerar";
+import type { ObraDeCotizacionRespuestaPrograma } from "./obraDeCotizacionRespuestaPrograma";
 
 export interface ObraDeCotizacionRespuesta {
   obra_id: string;
@@ -13,4 +14,6 @@ export interface ObraDeCotizacionRespuesta {
   partidas_sin_lugar: string[];
   actividades_generadas: number;
   motivo_sin_generar?: ObraDeCotizacionRespuestaMotivoSinGenerar;
+  /** Con el que nació, si se pidió. */
+  programa?: ObraDeCotizacionRespuestaPrograma;
 }

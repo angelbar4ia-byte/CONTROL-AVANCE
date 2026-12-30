@@ -12,7 +12,9 @@ import type {
   ExplosionDeHojaRespuesta,
   HojaRespuesta,
   InsumoDeHojaRespuesta,
+  ObraDeCotizacionRespuesta,
   PeriodoDeProgramaRespuesta,
+  ProgramaParaLaObraRespuesta,
   Razon,
   RenglonDeHojaRespuesta,
   RenglonDelClienteRespuesta,
@@ -234,6 +236,30 @@ export function leerCotizacion(f: { cliente: string; vigencia: string; iva: stri
   const iva = f.iva.trim();
   if (iva && (!/^\d{1,3}(\.\d{1,2})?$/.test(iva) || Number(iva) > 100)) return 'El IVA va de 0 a 100, con hasta dos decimales.';
   return { cliente: f.cliente.trim(), vigencia_dias: dias ? Number(dias) : null, iva_pct: iva || null, condiciones: f.condiciones.trim() || null };
+}
+
+/** Cuánto dura la obra y de dónde salen las semanas de cada concepto. */
+export function loQueTieneSemanas(p: ProgramaParaLaObraRespuesta): string {
+  const partes = [
+    p.propias > 0 && `${p.propias} con sus semanas`,
+    p.de_su_partida > 0 && `${p.de_su_partida} con las de su partida`,
+    p.en_toda_la_obra > 0 && `${p.en_toda_la_obra} sin programar, que ${p.en_toda_la_obra === 1 ? 'dura' : 'duran'} toda la obra`,
+  ].filter((parte) => parte !== false);
+  const ultima = partes.pop() ?? '';
+  return `Dura ${p.semanas === 1 ? 'una semana' : `${p.semanas} semanas`}. Conceptos: ${partes.length > 0 ? `${partes.join(', ')} y ${ultima}` : ultima}.`;
+}
+
+export function obraCreada(clave: string, r: ObraDeCotizacionRespuesta): string {
+  const enTodaLaObra = r.programa?.en_toda_la_obra ?? 0;
+  return [
+    `Obra ${clave} creada con ${r.actividades_generadas} ${r.actividades_generadas === 1 ? 'actividad' : 'actividades'}.`,
+    r.motivo_sin_generar && `No se generaron: ${r.motivo_sin_generar}`,
+    r.programa && (r.motivo_sin_generar ? 'Cuando se generen tomarán las semanas del presupuesto.' : 'Van en las semanas del presupuesto.'),
+    enTodaLaObra > 0 && `Por programar: ${enTodaLaObra}, que por ahora ${enTodaLaObra === 1 ? 'dura' : 'duran'} toda la obra.`,
+    r.partidas_sin_lugar.length > 0 && `Sin etapa del catálogo: ${r.partidas_sin_lugar.join(', ')}.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Con cuál se compara de entrada: la anterior de la misma hoja; si no hay, la más cercana de la hoja o del cliente. Vienen de la más reciente a la más antigua. */
