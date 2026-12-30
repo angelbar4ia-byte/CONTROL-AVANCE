@@ -55,15 +55,15 @@ export async function guardarPorPartes<T>(
 }
 
 /**
- * Borra de 200 en 200. Los puntos de mueble van primero: sus líneas se van con ellos (el servidor las nombra) y ya no se piden.
+ * Borra de 200 en 200. Los puntos de mueble y de salida van primero: sus líneas se van con ellos (el servidor las nombra) y ya no se piden.
  * Si una llamada falla, lo anterior ya quedó borrado: se devuelve junto con lo que falta.
  */
 export async function borrarPorPartes(
   ids: readonly string[],
-  deMueble: ReadonlySet<string>,
+  primero: ReadonlySet<string>,
   borrar: (parte: string[]) => Promise<{ con_su_mueble: readonly string[] }>,
 ): Promise<{ borrados: string[]; conSuMueble: string[]; faltan: string[]; error: unknown }> {
-  let faltan = [...ids.filter((id) => deMueble.has(id)), ...ids.filter((id) => !deMueble.has(id))];
+  let faltan = [...ids.filter((id) => primero.has(id)), ...ids.filter((id) => !primero.has(id))];
   const borrados: string[] = [];
   const conSuMueble = new Set<string>();
   const pedidos = new Set(ids);

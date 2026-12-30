@@ -135,3 +135,59 @@ async def test_el_lote_nombra_las_lineas_que_se_fueron_con_su_mueble_aunque_no_s
     lineas = list(await _trazados(obra))
     r = await ok(await control.post(f"{API}/trazos/eliminar", json={"trazo_ids": [wc["trazo_id"]]}))
     assert r["eliminados"] == [wc["trazo_id"]] and r["con_su_mueble"] == lineas
+
+
+# (ruta, salida, aparato, servicio de su origen, sus recorridos)
+SALIDAS = (
+    pytest.param("instalaciones-electricas", "SAL-ELE", "contacto", "electrica", 2, id="electrica"),
+    pytest.param("instalaciones-hidrosanitarias", "SAL-HID", "wc", "hidraulica", 1, id="hidraulica"),
+    pytest.param("instalaciones-hidrosanitarias", "SAL-SAN", "wc", "sanitaria", 1, id="sanitaria"),
+    pytest.param("instalaciones-de-gas", "SAL-GAS", "estufa", "gas", 1, id="gas"),
+)
+
+
+@pytest.mark.parametrize("camino", ["uno", "lote", "lote con su línea"])
+@pytest.mark.parametrize(("ruta", "clave", "aparato", "servicio", "cuantas"), SALIDAS)
+async def test_el_recorrido_automatico_se_va_con_su_salida_y_el_hecho_a_mano_se_queda(
+    ruta: str, clave: str, aparato: str, servicio: str, cuantas: int, camino: str,
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any],
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.origen(servicio, "POINT(20 0)")
+    salida = await _salida(obra, ruta, clave, "POINT(4 4)", aparato=aparato)
+    otra = await _salida(obra, ruta, clave, "POINT(6 6)", aparato=aparato)
+    de_la_salida = await obra.lineas()
+    assert len(de_la_salida) == 2 * cuantas
+    # Una línea de la segunda salida se ajusta a mano: esa se queda cuando la salida se borra.
+    filas = [r for tabla in ("electrica", "hidrosanitaria", "gas") for r in await _sql(
+        f"select id, trazo_id from instalacion_{tabla}_zona where obra_id = :o and elemento_clave like 'REC-%'", o=str(escenario.obra_id))]  # noqa: S608
+    inicio = {str(f["trazo_id"]): (await _linea(str(f["trazo_id"])))[0] for f in filas}
+    a_mano = next(f for f in filas if inicio[str(f["trazo_id"])] == (6, 6))
+    await ok(await control.put(f"{API}/recorridos-de-instalacion/{a_mano['id']}/vertices", json={"vertices": [[6, 6], [6, 0], [20, 0]]}))
+
+    lineas_de_la_primera = {t for t in de_la_salida if inicio[t] == (4, 4)}
+    for s, x in ((salida, 4), (otra, 6)):
+        suyas = {t for t in await obra.lineas() if inicio[t] == (x, x)}
+        if camino == "uno":
+            await _borrar(control, "uno", s["trazo_id"])
+        else:
+            pedidos = [s["trazo_id"], *(sorted(suyas - {str(a_mano["trazo_id"])}) if camino == "lote con su línea" else [])]
+            r = await ok(await control.post(f"{API}/trazos/eliminar", json={"trazo_ids": pedidos}))
+            assert r["eliminados"] == [s["trazo_id"]]
+            assert set(r["con_su_mueble"]) == suyas - {str(a_mano["trazo_id"])}
+        if x == 4:
+            assert await obra.lineas() == de_la_salida - lineas_de_la_primera
+    assert await obra.lineas() == {str(a_mano["trazo_id"])}
+
+
+async def test_quien_borra_su_punto_de_salida_se_lleva_sus_recorridos(
+    control: httpx.AsyncClient, residente: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]
+) -> None:
+    obra = await _obra(control, escenario, presupuesto)
+    await obra.origen("hidraulica", "POINT(20 0)")
+    punto = await _trazo(residente, obra.plano, "POINT(4 4)")
+    await ok(await control.post(f"{API}/zonas-de-losa/{obra.zona}/instalaciones-hidrosanitarias",
+                                json={"elemento_clave": "SAL-HID", "trazo_id": punto, "aparato": "wc"}), 201)
+    assert len(await obra.lineas()) == 1
+    await _borrar(residente, "uno", punto)
+    assert await obra.lineas() == set() and await obra.medido() == {}

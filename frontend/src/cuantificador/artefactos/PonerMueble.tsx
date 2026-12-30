@@ -11,6 +11,7 @@ import { useListarArtefactosApiV1ArtefactosGet, usePonerArtefactoEnTrazoApiV1Tra
 
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
 import { porGrupo, sePuedePoner } from './instalaciones';
+import { resumirAvisos } from './propuestas';
 
 interface Props {
   readonly trazoId: string;
@@ -38,7 +39,7 @@ export function PonerMueble({ trazoId, onCambio, onError, sinMuebles }: Props) {
         data: { artefacto_id: mueble.autorizacion.se_traza_con_id ?? mueble.id, ...(tipo ? { tipo } : {}) },
       });
       await qc.invalidateQueries({ predicate: (q) => ES_DE_ARTEFACTOS(q.queryKey) || JSON.stringify(q.queryKey).includes('trazos') });
-      onCambio(`${mueble.nombre} puesto en este punto.${hecho.aviso_de_recorrido ? ` ${hecho.aviso_de_recorrido}` : ''}`);
+      onCambio([`${mueble.nombre} puesto en este punto.`, ...resumirAvisos(hecho.aviso_de_recorrido ? [hecho.aviso_de_recorrido] : [])].join(' '));
     } catch (e) {
       onError(e instanceof Error ? e.message : 'No se pudo poner el mueble.');
     }

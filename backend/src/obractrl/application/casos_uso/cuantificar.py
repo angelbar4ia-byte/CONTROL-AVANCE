@@ -2233,6 +2233,8 @@ class EliminarTrazo:
     ) -> TrazoEliminado:
         nodos = await self._exigir_que_puede(cmd)
         async with self._uow:
+            if self._autotrazo is not None:
+                await self._autotrazo.quitar_recorridos(await self._autotrazo.recorridos_de_salidas([cmd.trazo_id]))
             if self._muebles is not None:
                 await self._muebles.al_borrar_trazos([cmd.trazo_id])
             recalculos = await self._quitar([cmd], {cmd.trazo_id: nodos}, detectada_en)
@@ -2244,11 +2246,15 @@ class EliminarTrazo:
     ) -> TrazosEliminados:
         """Varios de una vez, con las mismas reglas para cada uno: en una transacción (todos o ninguno), con un solo recálculo de cada nodo y de cada obra."""
         ids = list(dict.fromkeys(trazo_ids))
-        # Las líneas de recorrido que salieron con un mueble de la selección se van con él: no se piden por separado.
+        # Las líneas de recorrido de un mueble o de una salida de la selección se van con ellos: no se piden por separado.
         con_su_mueble = await self._muebles.lineas_que_se_van(ids) if self._muebles is not None else set()
+        de_salidas = await self._autotrazo.recorridos_de_salidas(ids) if self._autotrazo is not None else []
+        con_su_mueble |= {UUID(str(r["trazo_id"])) for _, r in de_salidas}
         cmds = [ComandoEliminarTrazo(trazo_id=t, usuario_id=usuario_id, rol=rol) for t in ids if t not in con_su_mueble]
         nodos = {c.trazo_id: await self._exigir_que_puede(c) for c in cmds}
         async with self._uow:
+            if self._autotrazo is not None:
+                await self._autotrazo.quitar_recorridos(de_salidas)
             if self._muebles is not None:
                 await self._muebles.al_borrar_trazos([c.trazo_id for c in cmds])
             recalculos = await self._quitar(cmds, nodos, detectada_en)

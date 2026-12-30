@@ -21,6 +21,7 @@ Sin origen en la hoja la salida no trae recorrido y se avisa. Toda cantidad se s
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from typing import Any
@@ -131,6 +132,19 @@ class TrazoAutomaticoDeRecorridos:
         assert self._origenes is not None
         await self._instalaciones.eliminar(r["id"])
         await self._origenes.borrar_trazo(r["trazo_id"])
+
+    async def _recorridos_que_se_van_con(self, salida_id: UUID) -> list[dict[str, Any]]:
+        """La regla de quitar una salida: los recorridos que el sistema trazó desde ella se van con ella; los manuales se quedan, sin salida conectada."""
+        return [r for r in await self._instalaciones.recorridos_de_la_salida(salida_id) if r["trazado"] == "auto"]
+
+    async def recorridos_de_la_salida_del_trazo(self, trazo_id: UUID) -> list[dict[str, Any]]:
+        """Si el trazo es el punto de una salida de esta instalación, los recorridos que se van con ella."""
+        if self._origenes is None:
+            return []
+        inst = await self._instalaciones.de_trazo(trazo_id)
+        if inst is None or not self._maneja_salida(inst["elemento_clave"]):
+            return []
+        return await self._recorridos_que_se_van_con(inst["id"])
 
     async def _trazar_de_la_salida(self, s: dict[str, Any], *, autor_id: UUID, horizontal_primero: bool | None = None, forzar: bool = False) -> dict[str, Any]:
         """Crea o rehace los recorridos automáticos de la salida. Devuelve `{recorridos: [ids], aviso}`; no confirma la transacción.
@@ -449,6 +463,16 @@ class AutotrazoDeInstalaciones:
     async def ajustar_a_mano(self, recorrido_id: UUID, vertices: list[tuple[float, float]]) -> dict[str, Any]:
         g = await self._gestor_del_recorrido(recorrido_id)
         return await g.ajustar_a_mano(recorrido_id, vertices)
+
+    async def recorridos_de_salidas(self, trazo_ids: Sequence[UUID]) -> list[tuple[TrazoAutomaticoDeRecorridos, dict[str, Any]]]:
+        """Los recorridos automáticos que se van al borrar esos trazos porque son puntos de salida, con el gestor de cada uno. Solo lee."""
+        salidas = await self._origenes.trazos_con_instalacion(trazo_ids)
+        return [(g, r) for t in trazo_ids if t in salidas for g in self._gestores for r in await g.recorridos_de_la_salida_del_trazo(t)]
+
+    async def quitar_recorridos(self, recorridos: Sequence[tuple[TrazoAutomaticoDeRecorridos, dict[str, Any]]]) -> None:
+        """Quita lo que devolvió ``recorridos_de_salidas`` (dentro de la transacción de quien llama, antes de borrar las salidas)."""
+        for gestor, r in recorridos:
+            await gestor._quitar_recorrido_automatico(r)
 
     async def mide_algo(self, trazo_id: UUID) -> bool:
         return any([await g._instalaciones.de_trazo(trazo_id) for g in self._gestores])

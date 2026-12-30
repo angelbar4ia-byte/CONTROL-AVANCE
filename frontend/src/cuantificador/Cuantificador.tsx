@@ -297,7 +297,7 @@ import { marcasDeArtefactos } from './artefactos/marcas';
 import { esGeneral, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto, rotuloEnElPlano } from './artefactos/reglas';
 import { useColocacion } from './artefactos/useColocacion';
 import { GuardarComoJuego } from './artefactos/GuardarComoJuego';
-import { borrarPorPartes, guardarPorPartes, resumirAvisos, sinLoPuesto } from './artefactos/propuestas';
+import { POR_LLAMADA, borrarPorPartes, guardarPorPartes, resumirAvisos, sinLoPuesto } from './artefactos/propuestas';
 import { PonerMueble } from './artefactos/PonerMueble';
 import { PaletaDeInstalaciones } from './artefactos/PaletaDeInstalaciones';
 import { PropuestosDeMueble } from './artefactos/PropuestosDeMueble';
@@ -315,7 +315,7 @@ import {
 import { PantallaDeElementos } from './elementos/PantallaDeElementos';
 import { PantallaParametrica } from './elementos/PantallaParametrica';
 import { resumenDePantalla, type TrazoParaResumen } from './resumen';
-import { confirmarSiYaEsSalida } from './salidas/unaSolaVez';
+import { confirmarSiYaEsSalida, puntosDeSalida } from './salidas/unaSolaVez';
 import { ReemplazarEnlace } from './ReemplazarEnlace';
 import { Visor, type NotaVisible, type Seleccion, type TrazoVisible } from './Visor';
 import {
@@ -1843,8 +1843,10 @@ export function EspacioDeTrazo({
 
   /** Borra varios trazos de 200 en 200, cada parte en una transacción y con un solo recálculo. */
   async function borrarJuntos(ids: readonly string[]) {
-    const deMueble = new Set(colocacion.colocados.flatMap((c) => (c.trazo_id ? [c.trazo_id] : [])));
-    const hecho = await borrarPorPartes(ids, deMueble, (parte) => eliminarVarios.mutateAsync({ data: { trazo_ids: parte } }));
+    const primero = new Set(colocacion.colocados.flatMap((c) => (c.trazo_id ? [c.trazo_id] : [])));
+    // Solo importa el orden si no caben en una llamada.
+    if (ids.length > POR_LLAMADA) for (const id of await puntosDeSalida(planoElegido)) primero.add(id);
+    const hecho = await borrarPorPartes(ids, primero, (parte) => eliminarVarios.mutateAsync({ data: { trazo_ids: parte } }));
     colocacion.refrescar();
     return hecho;
   }
@@ -1942,7 +1944,7 @@ export function EspacioDeTrazo({
       });
       refrescarHistorial();
       invalidarTrazos();
-      setAviso([`${activo.nombre} colocado.`, hecho.aviso_de_recorrido].filter(Boolean).join(' '));
+      setAviso([`${activo.nombre} colocado.`, ...resumirAvisos(hecho.aviso_de_recorrido ? [hecho.aviso_de_recorrido] : [])].join(' '));
     });
   }
 
@@ -2307,7 +2309,7 @@ export function EspacioDeTrazo({
       return feature && wkt ? [{ id, crear: comoRecrear(feature, wkt, planoDelTrazo) }] : [];
     });
     const { borrados, conSuMueble, faltan, error } = await borrarJuntos(ids);
-    // Lo que sí se borró se puede deshacer, aunque lo demás falle. Las líneas que se van con su mueble vuelven con él: no se recrean aparte.
+    // Lo que sí se borró se puede deshacer, aunque lo demás falle. Las líneas que se van con su mueble o su salida no se recrean aparte.
     const recrearlos = new Set(borrados.filter((id) => !conSuMueble.includes(id)));
     const hechos = porRecrear.filter((h) => recrearlos.has(h.id));
     const fallo = error ? (error instanceof Error ? error.message : 'error') : null;

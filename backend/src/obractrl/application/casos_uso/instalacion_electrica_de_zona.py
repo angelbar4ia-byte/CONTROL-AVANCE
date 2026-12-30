@@ -310,10 +310,8 @@ class GestionarInstalacionesElectricas(TrazoAutomaticoDeRecorridos):
         async with self._uow:
             if self._origenes is not None:
                 if self._maneja_salida(f["elemento_clave"]):
-                    # Los recorridos que el sistema trazó desde la salida se van con ella (los manuales se quedan, sin salida conectada).
-                    for r in await self._instalaciones.recorridos_de_la_salida(instalacion_id):
-                        if r["trazado"] == "auto":
-                            await self._quitar_recorrido_automatico(r)
+                    for r in await self._recorridos_que_se_van_con(instalacion_id):
+                        await self._quitar_recorrido_automatico(r)
                 elif f.get("trazado") == "auto":
                     await self._origenes.borrar_trazo(f["trazo_id"])
             await self._instalaciones.eliminar(instalacion_id)
