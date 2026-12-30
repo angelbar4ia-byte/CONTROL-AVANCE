@@ -31,6 +31,7 @@ from obractrl.application.casos_uso.generar_obra_desde_prototipo import ObraNoEn
 from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.cuantificacion.artefacto_general import (
+    CARAS,
     DONDE_ARRANCA,
     POR_LARGO,
     SU_NIVEL,
@@ -95,9 +96,22 @@ _MUESTRAS: dict[str, tuple[Medida, Decimal, str]] = {
     "punto": (Medida(), Decimal(1), "por pieza"),
     "linea": (Medida(largo_m=Decimal(10)), Decimal(10), "por metro (con una línea de 10 m)"),
     "area": (Medida(area_m2=Decimal(16), perimetro_m=Decimal(16)), Decimal(16), "por m² (con un área de 4 × 4 m)"),
-    "vano": (Medida(ancho_m=Decimal("0.9"), alto_m=Decimal("2.1")), Decimal(1), "por puerta o ventana (de 0.90 × 2.10 m)"),
+    "vano": (Medida(ancho_m=Decimal("0.9"), alto_m=Decimal("2.1"), llega_al_piso=True), Decimal(1), "por puerta o ventana (de 0.90 × 2.10 m)"),
 }
 """Con qué medida se cuesta cada forma, y entre cuánto se divide para decir el costo por unidad."""
+
+_PUERTA_INTERIOR = (_MUESTRAS["vano"][0], frozenset({"interior"}), "puerta interior de 0.90 × 2.10 m")
+# Un vano de fachada lleva las dos: su lado de afuera y el de adentro.
+_VENTANA_DE_FACHADA = (Medida(ancho_m=Decimal("1.2"), alto_m=Decimal("1.2")), frozenset(CARAS), "ventana de fachada de 1.20 × 1.20 m")
+"""Lo que se cuesta de un artefacto de puerta o ventana que distingue caras."""
+
+
+def _muestras_de(forma: str, elementos: Sequence[ElementoDeArtefacto]) -> list[tuple[Medida, frozenset[str] | None, Decimal, str]]:
+    """``(medida, a qué caras da, entre cuánto, qué es)``: una por forma, salvo el vano que distingue caras, que se cuesta de dos maneras."""
+    if forma == "vano" and any(e.cara for e in elementos):
+        return [(m, caras, Decimal(1), por) for m, caras, por in (_PUERTA_INTERIOR, _VENTANA_DE_FACHADA)]
+    medida, unidades, por = _MUESTRAS[forma]
+    return [(medida, None, unidades, por)]
 
 
 def _candidatos(
@@ -200,6 +214,37 @@ class GestionarArtefactos:
     async def versiones(self, artefacto_id: UUID) -> list[dict[str, Any]]:
         todas = await self._repo.versiones((await self._existente(artefacto_id))["raiz_id"])
         return await self._fichas(todas, todas)
+
+    # -- El artefacto de los tipos de vano (A3) -------------------------------------------------------------------------------------------------
+
+    async def raiz_para_tipo_de_vano(self, artefacto_id: UUID) -> UUID:
+        """La raíz del artefacto que se le quiere poner a un tipo de vano: de la organización y de puerta o ventana."""
+        fila = await self._existente(artefacto_id)
+        if str(fila["forma"]) != "vano":
+            raise ErrorDeArtefactoGeneral(f"«{fila['nombre']}» no es de puerta o ventana: un tipo de vano solo lleva esos.")
+        return UUID(str(fila["raiz_id"]))
+
+    async def para_los_tipos_de_vano(self, raices: Sequence[Any]) -> dict[str, dict[str, Any]]:
+        """``raíz → lo que un tipo de vano dice de su artefacto``: cómo se llama, con qué versión se coloca y, si no se puede, por qué."""
+        pedidas = {str(r) for r in raices if r}
+        if not pedidas:
+            return {}
+        por_raiz: dict[str, list[dict[str, Any]]] = {}
+        for v in await self._repo.todas_las_versiones():
+            if str(v["raiz_id"]) in pedidas:
+                por_raiz.setdefault(str(v["raiz_id"]), []).append(v)
+        estados = {r: autorizacion_del_artefacto(v) for r, v in por_raiz.items()}
+        cuales = {r: estados[r]["se_traza_con_id"] or next(x["id"] for x in v if x["vigente"]) for r, v in por_raiz.items()}
+        fichas = {str(a["id"]): a for a in await self._repo.por_ids(list(cuales.values()))}
+        salida = {}
+        for raiz, cual in cuales.items():
+            ficha, estado = fichas[str(cual)], estados[raiz]
+            listo = estado["se_traza_con_id"] is not None
+            salida[raiz] = {
+                "artefacto_id": ficha["id"], "raiz_id": UUID(raiz), "nombre": ficha["nombre"], "tipos": ficha["tipos"], "puede_trazarse": listo,
+                "se_traza_con_id": estado["se_traza_con_id"], "motivo": None if listo else " ".join(estado["falta"]) or estado["aviso"],
+            }
+        return salida
 
     # -- Alta y edición -----------------------------------------------------------------------------------------------------------------------------
 
@@ -456,7 +501,8 @@ class GestionarArtefactos:
         claves: set[str] = set()
         for a in artefactos:
             elementos = elementos_del_artefacto(guardados.get(str(a["id"]), []))
-            medida, unidades, _ = _MUESTRAS[str(a["forma"])]
+            muestras = _muestras_de(str(a["forma"]), elementos)
+            medida, _, unidades, por = muestras[0]
             tipo = a["tipos"][0]["clave"] if a["tipos"] else None
             # En la tabla salen todos, también los que no vienen puestos o son de otro tipo: esos no entran al total.
             todos = [replace(e, va=True, tipos=None) for e in elementos]
@@ -464,7 +510,13 @@ class GestionarArtefactos:
             # Lo que se cuenta por línea no se reparte por metro: se cuesta la que cubriría la línea de muestra.
             de_linea = {e.uid: e for e in todos if e.regla == POR_LARGO}
             solo_linea = bool(de_linea) and len(de_linea) == len(todos)
-            por = _MUESTRAS[str(a["forma"])][2]
+            # Cada elemento se mide con la muestra de su cara: la del lado de fachada, con la ventana.
+            cara_de = {e.uid: e.cara for e in todos}
+            otras = {
+                i: {r.uid: r for r in cantidades_del_colocado(str(a["forma"]), todos, m[0], tipo)[0]} for i, m in enumerate(muestras) if i
+            }
+            if otras:
+                renglones = [otras[1][r.uid] if cara_de.get(r.uid) == "fachada" else r for r in renglones]
             for e in de_linea.values():
                 candidatos, _ = _candidatos(lugares, Lugar(rama=a["rama"]), e, memoria)
                 eleccion = elegir_la_que_cubre(candidatos, medida.largo_m or Decimal(0))
@@ -478,11 +530,19 @@ class GestionarArtefactos:
                 concepto, destino, sin = r.conceptos[0], None, None
                 if lugares is not None:
                     concepto, destino, sin = destino_del_elemento(
-                        lugares, Lugar(rama=a["rama"]), r.conceptos, arranca=r.lugar == DONDE_ARRANCA, memoria=memoria
+                        lugares, Lugar(rama=a["rama"], cara=cara_de.get(r.uid)), r.conceptos, arranca=r.lugar == DONDE_ARRANCA, memoria=memoria
                     )
                 claves.add(concepto.clave.upper())
                 filas.append((r, concepto, destino, sin, r.uid in incluidos, r.uid in de_linea))
-            preparados.append((a, unidades, por, solo_linea, filas))
+            # Las otras cuentas: por cada tipo, cada muestra, con lo que viene puesto y aplica a sus caras.
+            cuentas = []
+            if len(muestras) > 1:
+                precio_de = {f[0].uid: f[1] for f in filas}
+                for t in a["tipos"] or [{"clave": None}]:
+                    for m, caras, divisor, que_es in muestras:
+                        suyos, _ = cantidades_del_colocado(str(a["forma"]), elementos, m, t["clave"], caras=caras)
+                        cuentas.append((t["clave"], que_es, divisor, [(r, precio_de[r.uid]) for r in suyos]))
+            preparados.append((a, unidades, por, solo_linea, filas, cuentas))
         fichas: dict[str, dict[str, Any]] = {}
         partidas: dict[str, list[PartidaConPrecio]] = {}
         # Lo que el presupuesto de la obra trae en cada partida, para decir si lo del artefacto es lo mismo.
@@ -495,10 +555,11 @@ class GestionarArtefactos:
             if f["hay_partida"]:
                 partidas.setdefault(f["clave"], []).append(PartidaConPrecio(f["precio_de_obra"], f["numero_de_nivel"], f["nodo_id"]))
         salida = []
-        for a, unidades, por, solo_linea, filas in preparados:
+        for a, unidades, por, solo_linea, filas, cuentas in preparados:
             avisos: list[str] = []
             a_costear: list[RenglonACostear] = []
             detalle = []
+            precios = {}
             for r, concepto, destino, sin, va, una_por_linea in filas:
                 # Junto a lo que va por metro, la línea no entra a la suma: se dice.
                 aparte = una_por_linea and not solo_linea
@@ -510,6 +571,7 @@ class GestionarArtefactos:
                 )
                 if aviso and va:
                     avisos.append(aviso)
+                precios[r.uid] = (precio, origen)
                 if va and aparte:
                     avisos.append(f"«{r.nombre}» ({concepto.clave}) se cuenta por línea, no por metro: no entra a este costo.")
                 elif va:
@@ -529,10 +591,24 @@ class GestionarArtefactos:
                     }
                 )
             costo = costear(a_costear, unidades)
+            costeadas = []
+            for tipo, que_es, divisor, pares in cuentas:
+                c_ = costear(
+                    [RenglonACostear(c.clave, r.nombre, c.descripcion, c.unidad, r.cantidad, *precios[r.uid]) for r, c in pares], divisor
+                )
+                costeadas.append(
+                    {"tipo": tipo, "por": que_es, "costo": c_.costo_m2, "completo": c_.completo, "sin_precio": list(c_.sin_precio)}
+                )
+            if costeadas:
+                # El costo del artefacto es el de su primer tipo en la primera muestra (la puerta interior).
+                principal = costeadas[0]
+                por, total, completo, faltan = principal["por"], principal["costo"], principal["completo"], principal["sin_precio"]
+            else:
+                total, completo, faltan = costo.costo_m2, costo.completo, list(costo.sin_precio)
             salida.append(
                 {
-                    "artefacto_id": a["id"], "por": por, "costo": costo.costo_m2, "completo": costo.completo,
-                    "sin_precio": list(costo.sin_precio), "avisos": list(dict.fromkeys(avisos)), "elementos": detalle,
+                    "artefacto_id": a["id"], "por": por, "costo": total, "completo": completo, "muestras": costeadas,
+                    "sin_precio": faltan, "avisos": list(dict.fromkeys(avisos)), "elementos": detalle,
                 }
             )
         return salida
@@ -564,7 +640,7 @@ class GestionarArtefactos:
                     "opciones": [{"clave": claves[c.concepto_id], "cubre_m": float(c.cubre_m)} for c in opciones_por_largo(candidatos, fijado)],
                 }
             else:
-                concepto, destino, sin = destino_del_elemento(lugares, lugar, e.conceptos, arranca=e.lugar == DONDE_ARRANCA)
+                concepto, destino, sin = destino_del_elemento(lugares, replace(lugar, cara=e.cara), e.conceptos, arranca=e.lugar == DONDE_ARRANCA)
             conceptos.append(
                 {
                     "uid": e.uid, "nombre": e.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "descripcion": concepto.descripcion,
@@ -827,6 +903,79 @@ class ColocarArtefactos:
             await self._tomas.de_la_obra(UUID(str(trazo["obra_id"])))
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id], trazado))[0]
+
+    async def al_colocar_un_vano(self, vano_id: UUID, pedido: Mapping[str, Any] | None, *, autor_id: UUID) -> tuple[str | None, str | None]:
+        """Pone el artefacto a una puerta o ventana que se acaba de colocar, **dentro de la transacción de quien la coloca** y sin sincronizar (lo hace él).
+        Sin ``pedido`` va el de su tipo en la versión que se esté trazando. ``(cómo se llama lo puesto, por qué no se puso)``."""
+        vano = await self._repo.tipo_del_vano(vano_id)
+        if vano is None:
+            return None, None
+        pedido = pedido or {}
+        artefacto_id = pedido.get("artefacto_id")
+        if artefacto_id is None:
+            raiz = vano["artefacto_raiz_id"]
+            if raiz is None:
+                return None, None
+            versiones = await self._repo.versiones(raiz)
+            autorizada = autorizacion_del_artefacto(versiones)
+            artefacto_id = autorizada["se_traza_con_id"]
+            if artefacto_id is None:
+                vigente = next(v for v in versiones if v["vigente"])
+                nombre = str(vigente["nombre"])
+                return None, f"«{nombre}» todavía no se puede usar: Control de obra lo valida y le pone clave. Se colocó sin él."
+        ficha, elementos = await self._ficha(artefacto_id, restaurar=bool(pedido.get("restaurar")))
+        if str(ficha["forma"]) != "vano":
+            raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[str(ficha['forma'])]}.")
+        espacio_id = pedido.get("espacio_id")
+        if espacio_id:
+            await self._exigir_espacios(vano["obra_id"], [espacio_id])
+        datos = {
+            "artefacto_id": artefacto_id, "tipo": tipo_del_colocado(ficha["tipos"], pedido.get("tipo")),
+            "opciones": limpiar_opciones(pedido.get("opciones"), elementos), "espacio_id": espacio_id,
+        }
+        await self._repo.colocar(vano["obra_id"], [{**datos, "vano_id": vano_id, "id": uuid.uuid4()}], autor_id=autor_id)
+        return str(ficha["nombre"]), None
+
+    async def _los_que_faltan(self, obra_id: UUID, vano_ids: Sequence[Any] | None) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], int]:
+        """``(los vanos sin artefacto con la versión que se les pondría, cuántos esperan a que se valide la suya)``."""
+        if not await self._repo.obra_visible(obra_id):
+            raise ObraNoEncontrada(f"La obra {obra_id} no existe o está fuera de tu alcance.")
+        vanos = await self._repo.vanos_sin_artefacto(obra_id, vano_ids)
+        fichas: dict[str, dict[str, Any] | None] = {}
+        for raiz in {str(v["artefacto_raiz_id"]) for v in vanos}:
+            destino = autorizacion_del_artefacto(await self._repo.versiones(UUID(raiz)))["se_traza_con_id"]
+            fichas[raiz] = await self._repo.obtener(destino) if destino is not None else None
+        listos = [(v, f) for v in vanos if (f := fichas[str(v["artefacto_raiz_id"])]) is not None]
+        return listos, len(vanos) - len(listos)
+
+    async def vanos_sin_artefacto(self, obra_id: UUID) -> dict[str, Any]:
+        listos, sin_validar = await self._los_que_faltan(obra_id, None)
+        return {"vanos": [{"vano_id": v["id"], "clave": v["clave"], "artefacto": f["nombre"]} for v, f in listos], "sin_validar": sin_validar}
+
+    async def poner_en_los_que_ya_estan(self, obra_id: UUID, vano_ids: Sequence[UUID] | None, *, autor_id: UUID) -> dict[str, Any]:
+        """El artefacto de su tipo a las puertas y ventanas que no llevan ninguno, en una transacción y con una sola sincronización."""
+        listos, sin_validar = await self._los_que_faltan(obra_id, vano_ids)
+        if listos:
+            filas = [
+                {"id": uuid.uuid4(), "vano_id": v["id"], "artefacto_id": f["id"], "tipo": tipo_del_colocado(f["tipos"], None), "opciones": {}, "espacio_id": None}
+                for v, f in listos
+            ]
+            async with self._uow:
+                await self._repo.colocar(obra_id, filas, autor_id=autor_id)
+                await self._tomas.de_la_obra(obra_id)
+                await self._uow.commit()
+        return {"vanos": [{"vano_id": v["id"], "clave": v["clave"], "artefacto": f["nombre"]} for v, f in listos], "sin_validar": sin_validar}
+
+    async def quitar_de_vanos(self, obra_id: UUID, vano_ids: Sequence[UUID]) -> dict[str, Any]:
+        """Deshace «ponerlo en los que ya están»: quita el artefacto de esas puertas y ventanas."""
+        puestos = await self._repo.colocados_en_vanos(obra_id, vano_ids)
+        if puestos:
+            async with self._uow:
+                for p in puestos:
+                    await self._repo.quitar(p["id"])
+                await self._tomas.de_la_obra(obra_id)
+                await self._uow.commit()
+        return {"quitados": len(puestos)}
 
     async def poner_en_vano(
         self, vano_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, autor_id: UUID,

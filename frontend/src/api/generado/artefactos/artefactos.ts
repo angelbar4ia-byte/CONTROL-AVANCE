@@ -35,7 +35,9 @@ import type {
   ArtefactoEnVanoPeticion,
   ArtefactoGuardado,
   ArtefactoPeticion,
+  ArtefactosQuitados,
   CambioDeColocadoPeticion,
+  CargaDeBoquillas,
   CargaDeMuebles,
   ColocarArtefactosPeticion,
   ColocarJuegoPeticion,
@@ -46,12 +48,15 @@ import type {
   Juego,
   JuegoColocado,
   JuegoPeticion,
+  PonerEnLosQueYaEstanPeticion,
+  QuitarDeVanosPeticion,
   RamaParaArtefacto,
   RevisionDeArtefacto,
   RevisionParaValidar,
   RevisionesPeticion,
   ValidacionDeArtefactoPeticion,
   ValidacionesPeticion,
+  VanosSinArtefacto,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -138,6 +143,788 @@ export const useCargarMueblesApiV1ArtefactosMueblesPost = <
 > => {
   const mutationOptions =
     getCargarMueblesApiV1ArtefactosMueblesPostMutationOptions(options);
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Dar de alta «Boquillas y marco» y dejarlo en los tipos de vano sin artefacto
+ */
+export const cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost = (
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CargaDeBoquillas>(
+    { url: `/api/v1/artefactos/boquillas-y-marco`, method: "POST", signal },
+    options,
+  );
+};
+
+export const getCargarBoquillasApiV1ArtefactosBoquillasYMarcoPostMutationOptions =
+  <TError = unknown, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost>
+      >,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost>
+    >,
+    TError,
+    void,
+    TContext
+  > => {
+    const mutationKey = ["cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost>
+      >,
+      void
+    > = () => {
+      return cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost(requestOptions);
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type CargarBoquillasApiV1ArtefactosBoquillasYMarcoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost>
+    >
+  >;
+
+export type CargarBoquillasApiV1ArtefactosBoquillasYMarcoPostMutationError =
+  unknown;
+
+/**
+ * @summary Dar de alta «Boquillas y marco» y dejarlo en los tipos de vano sin artefacto
+ */
+export const useCargarBoquillasApiV1ArtefactosBoquillasYMarcoPost = <
+  TError = unknown,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost>
+      >,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cargarBoquillasApiV1ArtefactosBoquillasYMarcoPost>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationOptions =
+    getCargarBoquillasApiV1ArtefactosBoquillasYMarcoPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary A cuántas puertas y ventanas sin artefacto se les puede poner el de su tipo
+ */
+export const vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet = (
+  obraId: string,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<VanosSinArtefacto>(
+    { url: `/api/v1/obras/${obraId}/vanos/artefacto`, method: "GET", signal },
+    options,
+  );
+};
+
+export const getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfiniteQueryKey =
+  (obraId?: string) => {
+    return ["infinite", `/api/v1/obras/${obraId}/vanos/artefacto`] as const;
+  };
+
+export const getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetQueryKey = (
+  obraId?: string,
+) => {
+  return [`/api/v1/obras/${obraId}/vanos/artefacto`] as const;
+};
+
+export const getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfiniteQueryKey(
+        obraId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+      >
+    > = ({ signal }) =>
+      vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >
+  >;
+export type VanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary A cuántas puertas y ventanas sin artefacto se les puede poner el de su tipo
+ */
+
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetInfiniteQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    obraId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetQueryKey(obraId);
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+      >
+    > = ({ signal }) =>
+      vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet(
+        obraId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!obraId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type VanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+    >
+  >;
+export type VanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetQueryError =
+  void | HTTPValidationError;
+
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet<
+  TData = Awaited<
+    ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet<
+  TData = Awaited<
+    ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet<
+  TData = Awaited<
+    ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary A cuántas puertas y ventanas sin artefacto se les puede poner el de su tipo
+ */
+
+export function useVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet<
+  TData = Awaited<
+    ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+  >,
+  TError = void | HTTPValidationError,
+>(
+  obraId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<typeof vanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGet>
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getVanosSinArtefactoApiV1ObrasObraIdVanosArtefactoGetQueryOptions(
+      obraId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * @summary Poner el artefacto de su tipo a las puertas y ventanas que no llevan ninguno
+ */
+export const ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost = (
+  obraId: string,
+  ponerEnLosQueYaEstanPeticion: PonerEnLosQueYaEstanPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<VanosSinArtefacto>(
+    {
+      url: `/api/v1/obras/${obraId}/vanos/artefacto`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: ponerEnLosQueYaEstanPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost
+        >
+      >,
+      TError,
+      { obraId: string; data: PonerEnLosQueYaEstanPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost>
+    >,
+    TError,
+    { obraId: string; data: PonerEnLosQueYaEstanPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost
+        >
+      >,
+      { obraId: string; data: PonerEnLosQueYaEstanPeticion }
+    > = (props) => {
+      const { obraId, data } = props ?? {};
+
+      return ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost(
+        obraId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost>
+    >
+  >;
+export type PonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPostMutationBody =
+  PonerEnLosQueYaEstanPeticion;
+export type PonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPostMutationError =
+  void;
+
+/**
+ * @summary Poner el artefacto de su tipo a las puertas y ventanas que no llevan ninguno
+ */
+export const usePonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost
+        >
+      >,
+      TError,
+      { obraId: string; data: PonerEnLosQueYaEstanPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof ponerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPost>
+  >,
+  TError,
+  { obraId: string; data: PonerEnLosQueYaEstanPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getPonerEnLosQueYaEstanApiV1ObrasObraIdVanosArtefactoPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * @summary Deshacer: quitar el artefacto de esas puertas y ventanas
+ */
+export const quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost = (
+  obraId: string,
+  quitarDeVanosPeticion: QuitarDeVanosPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<ArtefactosQuitados>(
+    {
+      url: `/api/v1/obras/${obraId}/vanos/artefacto/quitar`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: quitarDeVanosPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getQuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost>
+      >,
+      TError,
+      { obraId: string; data: QuitarDeVanosPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost>
+    >,
+    TError,
+    { obraId: string; data: QuitarDeVanosPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost>
+      >,
+      { obraId: string; data: QuitarDeVanosPeticion }
+    > = (props) => {
+      const { obraId, data } = props ?? {};
+
+      return quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost(
+        obraId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type QuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost>
+    >
+  >;
+export type QuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPostMutationBody =
+  QuitarDeVanosPeticion;
+export type QuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Deshacer: quitar el artefacto de esas puertas y ventanas
+ */
+export const useQuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost>
+      >,
+      TError,
+      { obraId: string; data: QuitarDeVanosPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof quitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPost>
+  >,
+  TError,
+  { obraId: string; data: QuitarDeVanosPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getQuitarDeVanosApiV1ObrasObraIdVanosArtefactoQuitarPostMutationOptions(
+      options,
+    );
 
   return useMutation(mutationOptions, queryClient);
 };

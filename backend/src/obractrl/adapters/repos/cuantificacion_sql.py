@@ -862,9 +862,9 @@ class RepositorioTrazosSQL:
             existente = (
                 await self._sesion.execute(
                     text(
-                        "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, propuesta_clave, jambas, concepto_subcontrato_id, propuesta_subcontrato_clave) "
+                        "insert into vano_version (org_id, tipo, clave, ancho_m, alto_m, antepecho_m, autor_id, concepto_id, propuesta_clave, jambas, concepto_subcontrato_id, propuesta_subcontrato_clave, artefacto_raiz_id) "
                         "select cast(current_setting('app.org_id') as uuid), :t, :c, :a, :h, :s, :autor, o.concepto_id, o.propuesta_clave, coalesce(o.jambas, false), "
-                        "o.concepto_subcontrato_id, o.propuesta_subcontrato_clave "
+                        "o.concepto_subcontrato_id, o.propuesta_subcontrato_clave, o.artefacto_raiz_id "
                         "from (select 1) x left join vano_version o on o.id = cast(:origen as uuid) returning id, clave"
                     ),
                     {**medidas, "c": clave, "autor": str(autor_id), "origen": str(v["version_id"]) if v.get("version_id") else None},

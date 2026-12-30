@@ -11,6 +11,7 @@ import type { VersionCambioPeticionAltoM } from "./versionCambioPeticionAltoM";
 import type { VersionCambioPeticionAntepechoM } from "./versionCambioPeticionAntepechoM";
 import type { VersionCambioPeticionJambas } from "./versionCambioPeticionJambas";
 import type { VersionCambioPeticionConceptoId } from "./versionCambioPeticionConceptoId";
+import type { VersionCambioPeticionArtefactoId } from "./versionCambioPeticionArtefactoId";
 import type { VersionCambioPeticionConceptoSubcontratoId } from "./versionCambioPeticionConceptoSubcontratoId";
 
 export interface VersionCambioPeticion {
@@ -22,6 +23,8 @@ export interface VersionCambioPeticion {
   jambas?: VersionCambioPeticionJambas;
   /** El concepto por pieza del tipo. Mandar `null` explícito lo quita. */
   concepto_id?: VersionCambioPeticionConceptoId;
+  /** El artefacto de puerta o ventana que lleva el tipo. Mandar `null` explícito lo quita. */
+  artefacto_id?: VersionCambioPeticionArtefactoId;
   /** La matriz de subcontrato por m² del tipo. Mandar `null` explícito la quita. */
   concepto_subcontrato_id?: VersionCambioPeticionConceptoSubcontratoId;
 }

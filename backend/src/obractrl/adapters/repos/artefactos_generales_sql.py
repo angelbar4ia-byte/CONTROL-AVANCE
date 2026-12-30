@@ -249,6 +249,54 @@ class RepositorioArtefactosGeneralesSQL:
         filas = await self._filas("select distinct obra_id from artefacto_colocado where artefacto_id = :a", a=str(artefacto_id))
         return [UUID(str(f["obra_id"])) for f in filas]
 
+    # -- El artefacto de cada tipo de vano (A3) -------------------------------------------------------------------------------------------------
+
+    async def tipo_del_vano(self, vano_id: UUID) -> dict[str, Any] | None:
+        """La obra de un vano y el artefacto que lleva su tipo (``artefacto_raiz_id``, vacío si ninguno o si es un castillo)."""
+        filas = await self._filas(
+            """
+            select v.id, p.obra_id, v.clave, case when v.tipo <> 'castillo' then vv.artefacto_raiz_id end as artefacto_raiz_id
+              from vano v
+              join trazo t on t.id = v.trazo_id
+              join plano p on p.id = t.plano_id
+              left join vano_version vv on vv.id = v.version_id
+             where v.id = :v
+            """,
+            v=str(vano_id),
+        )
+        return filas[0] if filas else None
+
+    async def vanos_sin_artefacto(self, obra_id: UUID, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:
+        """Las puertas y ventanas de la obra que no llevan artefacto y cuyo tipo sí trae uno."""
+        return await self._filas(
+            """
+            select v.id, v.clave, vv.artefacto_raiz_id
+              from vano v
+              join muro_tramo mt on mt.trazo_id = v.trazo_id
+              join trazo t on t.id = v.trazo_id and t.hueco_de is null and not t.propuesta
+              join plano p on p.id = t.plano_id
+              join vano_version vv on vv.id = v.version_id
+             where p.obra_id = :o and v.tipo <> 'castillo' and vv.artefacto_raiz_id is not null
+               and (cast(:i as uuid[]) is null or v.id = any(cast(:i as uuid[])))
+               and not exists (select 1 from artefacto_colocado ac where ac.vano_id = v.id)
+             order by v.created_at, v.id
+            """,
+            o=str(obra_id), i=_ids(ids) if ids is not None else None,
+        )
+
+    async def colocados_en_vanos(self, obra_id: UUID, vano_ids: Sequence[Any]) -> list[dict[str, Any]]:
+        return await self._filas(
+            "select id, vano_id from artefacto_colocado where obra_id = :o and vano_id = any(cast(:v as uuid[]))", o=str(obra_id), v=_ids(vano_ids)
+        )
+
+    async def asignar_a_los_tipos_sin_artefacto(self, raiz_id: UUID) -> int:
+        """Los tipos de vano que no llevan artefacto toman este; los castillos, domos y canceles de baño no llevan ninguno."""
+        filas = await self._filas(
+            "update vano_version set artefacto_raiz_id = :r where artefacto_raiz_id is null and tipo not in ('castillo', 'domo', 'cancel_bano') returning id",
+            r=str(raiz_id),
+        )
+        return len(filas)
+
     # -- Lo colocado ------------------------------------------------------------------------------------------------------------------------------
 
     async def medidos(self, obra_id: UUID, cosa_id: UUID | None = None, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:

@@ -27,7 +27,9 @@ from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
     costos,
     residente,
 )
-from tests.integracion.test_primer_artefacto_muro_endtoend import presupuesto  # noqa: F401
+from tests.integracion.test_primer_artefacto_muro_endtoend import (
+    presupuesto,  # noqa: F401
+)
 from tests.integracion.test_rastro_de_artefactos_endtoend import _sql
 from tests.integracion.test_reiniciar_organizacion import _reiniciar
 from tests.integracion.test_zapata_corrida_endtoend import _calibrar, _zona

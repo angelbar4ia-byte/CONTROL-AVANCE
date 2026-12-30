@@ -473,7 +473,8 @@ class MedidorDeCapas:
 
     async def _del_muro(self, f: Mapping[str, Any], geo: _Geometria) -> _DelMuro:
         """La clasificación de un muro, una vez por recálculo aunque la pidan sus capas y sus puertas."""
-        return await self._recordado(("muro", str(f["trazo_id"])), partial(self._clasificar, f, geo))
+        medido: _DelMuro = await self._recordado(("muro", str(f["trazo_id"])), partial(self._clasificar, f, geo))
+        return medido
 
     async def _clasificar(self, f: Mapping[str, Any], obra: _Geometria) -> _DelMuro:
         trazo = str(f["trazo_id"])

@@ -302,6 +302,9 @@ class ComandoAgregarVano:
     """El concepto por pieza propio de este vano: manda sobre el de su tipo."""
     jambas: bool | None = None
     """Castillos de jamba propios de este vano: nulo sigue al tipo."""
+    artefacto: Mapping[str, Any] | None = None
+    """El artefacto que se le pone (``artefacto_id``, ``tipo``, ``opciones``…); sin decirlo va el de su tipo."""
+    sin_artefacto: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +313,10 @@ class VanoCambiado:
     recalculos: tuple[Any, ...]
     clave: str | None = None
     version_nueva: bool = False
+    artefacto: str | None = None
+    """El nombre del artefacto que se le puso al colocarlo."""
+    aviso_de_artefacto: str | None = None
+    """Por qué se colocó sin el artefacto de su tipo."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1507,8 +1514,12 @@ class GestionarVanos(AgregarHuecoATrazo):
     sube lo alto del muro menos su arranque y, al cambiar, rehace lo que los conceptos toman de los elementos (`tomas`).
     """
 
-    def __init__(self, *, tomas: Any | None = None, elementos: Any | None = None, red: Any | None = None, **deps: Any) -> None:
+    def __init__(
+        self, *, tomas: Any | None = None, elementos: Any | None = None, red: Any | None = None, artefactos: Any | None = None, **deps: Any
+    ) -> None:
         super().__init__(**deps)
+        # Poner a la puerta o ventana recién colocada su artefacto (A3), en la misma transacción.
+        self._artefactos = artefactos
         # Un tramo de la red de muros no tiene uniones capturadas ni se fusiona: sus uniones salen del nodo (fase 2.1).
         self._red = red
         # Lo que un concepto toma de lo colocado en el plano (SincronizarTomas): con él, cambiar un castillo de una plantilla rehace la toma.
@@ -1698,6 +1709,8 @@ class GestionarVanos(AgregarHuecoATrazo):
                     "Elegir el castillo (K-1…) pide una plantilla de «muros y cadena» en el muro: sin plantilla el castillo no lleva elemento."
                 )
 
+        puesto: list[tuple[str | None, str | None]] = []
+
         async def crear() -> UUID:
             vano_id = await self._trazos.crear_vano(
                 trazo_id=cmd.trazo_id,
@@ -1721,9 +1734,13 @@ class GestionarVanos(AgregarHuecoATrazo):
             ):
                 # Una pieza con otras medidas sigue siendo una pieza del catálogo: pasa al tipo con esas medidas, o lo crea (un concepto por tipo y medida).
                 await self._trazos.fijar_medidas_vano(vano_id, cmd.autor_id, ancho_m=cmd.ancho_m, alto_m=alto_m, antepecho_m=cmd.antepecho_m)
+            if self._artefactos is not None and cmd.tipo != "castillo" and not cmd.sin_artefacto:
+                puesto.append(await self._artefactos.al_colocar_un_vano(vano_id, cmd.artefacto, autor_id=cmd.autor_id))
             return vano_id
 
-        return await self._cambiar(cmd.trazo_id, cmd.rol, cmd.autor_id, detectada_en, crear)
+        r = await self._cambiar(cmd.trazo_id, cmd.rol, cmd.autor_id, detectada_en, crear)
+        nombre, aviso = puesto[0] if puesto else (None, None)
+        return replace(r, artefacto=nombre, aviso_de_artefacto=aviso)
 
     async def _castillo_de_la_plantilla(
         self, plantilla: dict[str, Any], elemento_ref: str | None, altura_m: Decimal

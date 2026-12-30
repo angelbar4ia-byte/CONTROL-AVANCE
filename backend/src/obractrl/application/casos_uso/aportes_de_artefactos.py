@@ -210,9 +210,9 @@ async def aportes_de_artefactos(
         cosa_id = UUID(str(c["vano_id"] if vano else c["trazo_id"]))
         cual, ya = puertas.get(str(c["vano_id"]), ("", set())) if vano else ("", set())
         for r in renglones:
-            donde = replace(lugar, cara=r.cara) if r.cara is not None else lugar
+            lugar_r = replace(lugar, cara=r.cara) if r.cara is not None else lugar
             if ya or dicho is not None:
-                concepto = destino_del_elemento(lugares, donde, r.conceptos, arranca=r.lugar == DONDE_ARRANCA, elegido=r.elegido, memoria=memoria)[0]
+                concepto = destino_del_elemento(lugares, lugar_r, r.conceptos, arranca=r.lugar == DONDE_ARRANCA, elegido=r.elegido, memoria=memoria)[0]
                 if dicho is not None:
                     dicho["medidas"].append(
                         {"uid": r.uid, "nombre": r.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "unidad": concepto.unidad, "cantidad": r.cantidad}
@@ -222,7 +222,7 @@ async def aportes_de_artefactos(
                         ya_contados.setdefault(str(c["id"]), {})[r.uid] = f"ya lo cuenta {cual}"
                     continue
             g = grupos.setdefault(
-                (artefacto_id, donde, r.uid, r.elegido), {"renglon": r, "cantidad": Decimal(0), "cosas": [], "trazo": _uuid(c["en_trazo"])}
+                (artefacto_id, lugar_r, r.uid, r.elegido), {"renglon": r, "cantidad": Decimal(0), "cosas": [], "trazo": _uuid(c["en_trazo"])}
             )
             g["cantidad"] += r.cantidad
             g["cosas"].append(cosa_id)

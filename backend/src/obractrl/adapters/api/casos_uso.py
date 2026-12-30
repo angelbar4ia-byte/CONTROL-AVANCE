@@ -174,6 +174,7 @@ from obractrl.adapters.repos.tipos_de_espacio_sql import RepositorioTiposDeEspac
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
 from obractrl.adapters.repos.usuarios_sql import RepositorioUsuariosSQL
+from obractrl.adapters.repos.vanos_version_sql import RepositorioVanosVersionSQL
 from obractrl.adapters.repos.version_concepto_sql import (
     RepositorioVersionesConceptoSQL,
 )
@@ -256,6 +257,7 @@ from obractrl.application.casos_uso.capas_de_muro import (
     PartidasDeCapa,
 )
 from obractrl.application.casos_uso.capturar_avance import CapturarAvance
+from obractrl.application.casos_uso.cargar_boquillas import CargarBoquillas
 from obractrl.application.casos_uso.carpinteria import (
     GestionarCancelesDeBano,
     GestionarDomos,
@@ -1304,6 +1306,7 @@ def obtener_gestionar_vanos(sesion: SesionRLS, ctx: ContextoActual) -> Gestionar
         tomas=_sincronizador_de_tomas(sesion),
         elementos=RepositorioElementosParametricosSQL(sesion),
         red=_red_de_muros(sesion, ctx),
+        artefactos=obtener_colocar_artefactos(sesion),
     )
 
 
@@ -1449,6 +1452,13 @@ def obtener_colocar_artefactos(sesion: SesionRLS) -> ColocarArtefactos:
     )
 
 
+def obtener_cargar_boquillas(sesion: SesionRLS) -> CargarBoquillas:
+    return CargarBoquillas(
+        artefactos=obtener_gestionar_artefactos(sesion), repo=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion),
+        catalogos=RepositorioCatalogosDeArtefactoSQL(sesion), vanos_version=RepositorioVanosVersionSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_gestionar_juegos(sesion: SesionRLS) -> GestionarJuegos:
     return GestionarJuegos(
         repo=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion), colocar=obtener_colocar_artefactos(sesion),
@@ -1465,6 +1475,7 @@ def obtener_cargar_muebles(sesion: SesionRLS) -> CargarMuebles:
 
 GestionarJuegosDep = Annotated[GestionarJuegos, Depends(obtener_gestionar_juegos)]
 CargarMueblesDep = Annotated[CargarMuebles, Depends(obtener_cargar_muebles)]
+CargarBoquillasDep = Annotated[CargarBoquillas, Depends(obtener_cargar_boquillas)]
 GestionarArtefactosDep = Annotated[GestionarArtefactos, Depends(obtener_gestionar_artefactos)]
 ColocarArtefactosDep = Annotated[ColocarArtefactos, Depends(obtener_colocar_artefactos)]
 

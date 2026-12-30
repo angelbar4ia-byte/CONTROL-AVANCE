@@ -15,6 +15,7 @@ import type { VanoPeticionElementoRef } from "./vanoPeticionElementoRef";
 import type { VanoPeticionVersionId } from "./vanoPeticionVersionId";
 import type { VanoPeticionConceptoId } from "./vanoPeticionConceptoId";
 import type { VanoPeticionJambas } from "./vanoPeticionJambas";
+import type { VanoPeticionArtefacto } from "./vanoPeticionArtefacto";
 
 /**
  * Una puerta, ventana o paso colocado sobre un tramo de la red de muros.
@@ -48,4 +49,8 @@ export interface VanoPeticion {
   concepto_id?: VanoPeticionConceptoId;
   /** Castillos de jamba propios de este vano; sin valor sigue al tipo. */
   jambas?: VanoPeticionJambas;
+  /** Qué artefacto lleva; sin decirlo, el de su tipo. */
+  artefacto?: VanoPeticionArtefacto;
+  /** Colocarlo sin ninguno. */
+  sin_artefacto?: boolean;
 }
