@@ -226,6 +226,9 @@ async def test_desde_cero_el_parametrico_va_primero_y_luego_se_mide(
             "prototipo_id": cero["prototipo_id"],
             "factor": "3",
             "nombre": "Recámara 1",
+            # Una obra desde cero no tiene prototipo anterior que declarar en la
+            # cohorte: generar ahí es la extrapolación explícita y confirmada.
+            "fuera_de_cohorte": True,
         },
     )
     assert g.status_code == 200, g.text
