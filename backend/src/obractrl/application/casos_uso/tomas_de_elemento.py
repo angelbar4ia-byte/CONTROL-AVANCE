@@ -740,7 +740,8 @@ class SincronizarTomas:
         """La obra que hay que rehacer al borrar el trazo: además de lo de ``obra_si_es_elemento``, el punto de una salida y la línea de un recorrido (su instalación se va con él)."""
         trazo = await self._elementos.trazo_de(trazo_id)
         if trazo is not None and trazo.get("con_instalacion"):
-            return await self._elementos.obra_del_trazo(trazo_id)
+            obra: UUID = await self._elementos.obra_del_trazo(trazo_id)
+            return obra
         return await self.obra_si_es_elemento(trazo_id)
 
     async def de_las_obras_con(self, elemento_id: UUID | None) -> None:
