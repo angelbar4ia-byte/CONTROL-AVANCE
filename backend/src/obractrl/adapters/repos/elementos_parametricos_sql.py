@@ -602,17 +602,28 @@ class RepositorioElementosParametricosSQL:
         return [dict(f) for f in filas]
 
     async def actividades_de_concepto(self, obra_id: UUID, clave: str) -> list[dict[str, Any]]:
-        """Las actividades de la obra que miden ese concepto, con su nivel y su etapa (la partida donde un muro puede medirlo)."""
+        """Las actividades de la obra que miden ese concepto, con su nivel y su etapa (la partida donde un muro puede medirlo), en el orden del presupuesto: por su
+        lugar en el árbol de la obra (rama por rama, cada una por su `orden` y su nombre, como se ven) y después las que no cuelgan del árbol. El `id` solo desempata
+        al final: al generar una obra todas nacen con el mismo `created_at` y el `id` es al azar."""
         filas = (
             await self._sesion.execute(
                 text(
                     """
+                    with recursive arbol as (
+                      select n.id, array[lpad((n.orden + 32768)::text, 6, '0') || ' ' || n.nombre] as lugar
+                        from prototipo_nodo n join obra o on o.prototipo_id = n.prototipo_id
+                       where o.id = :o and n.parent_id is null
+                      union all
+                      select h.id, a.lugar || (lpad((h.orden + 32768)::text, 6, '0') || ' ' || h.nombre)
+                        from arbol a join prototipo_nodo h on h.parent_id = a.id
+                    )
                     select a.id, coalesce(a.nivel_id, pn.nivel_id) as nivel_id, coalesce(a.etapa_id, pn.etapa_id) as etapa_id,
                            a.prototipo_nodo_id, c.id as concepto_id, c.clave as concepto_clave
                       from actividad a join concepto c on c.id = a.concepto_id
                       left join prototipo_nodo pn on pn.id = a.prototipo_nodo_id
+                      left join arbol t on t.id = a.prototipo_nodo_id
                      where a.obra_id = :o and upper(c.clave) = upper(:k)
-                     order by a.created_at, a.id
+                     order by t.lugar nulls last, a.orden nulls last, a.created_at, a.id
                     """
                 ),
                 {"o": str(obra_id), "k": clave},
