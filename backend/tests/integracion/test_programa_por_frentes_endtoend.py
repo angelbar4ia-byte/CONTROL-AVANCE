@@ -13,7 +13,8 @@ comprueba por HTTP que:
     cambia solo, e instanciar el programa no lo congela;
  4. quitarle a una actividad su frente la regresa al de su etapa;
  5. programar una etapa completa acomoda sus conceptos en ese mismo orden;
- 6. cada actividad dice su nivel y su etapa, y el catálogo dice qué frentes ya no se usan.
+ 6. cada actividad dice su nivel y su etapa, y el catálogo dice qué frentes ya no se usan;
+ 7. contratar un frente asigna las actividades de sus etapas: sus fechas ya no se mueven solas.
 """
 
 from __future__ import annotations
@@ -28,7 +29,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from obractrl.adapters.api.dependencias import contexto_actual
-from obractrl.infrastructure.db.sesion import ContextoSesion
+from obractrl.adapters.repos.actividades_sql import RepositorioActividadesSQL
+from obractrl.infrastructure.db.sesion import ContextoSesion, sesion_con_rls
 from obractrl.main import crear_app
 from tests.integracion.conftest import DATABASE_URL_ADMIN, Escenario
 
@@ -307,3 +309,74 @@ async def test_el_catalogo_dice_que_frentes_estan_dados_de_baja(obra: Obra, cont
     # Sin pedirlos no vienen, y sus actividades siguen en él.
     assert [f["clave"] for f in (await control.get("/api/v1/frentes")).json()] == ["EST"]
     assert (await _frentes(control, obra))["Salidas de agua"] == "HID"
+
+
+# --- 7. El contratista del frente ----------------------------------------------------
+
+
+@pytest.fixture
+async def estructura_contratada(escenario: Escenario, obra: Obra, control: httpx.AsyncClient) -> None:
+    """El frente EST con contratista en esta obra, por el camino real: la planeación."""
+    contratista = uuid.uuid4()
+    await _sql(
+        (
+            "insert into contratista (id, org_id, clave, razon_social) values (:id, :org, 'CONT-F', 'Estructuras del Norte')",
+            {"id": contratista, "org": escenario.org_id},
+        )
+    )
+    r = await control.put(
+        f"/api/v1/obras/{obra.id}/planeacion/frentes/{obra.frentes['EST']}", json={"contratista_id": str(contratista)}
+    )
+    assert r.status_code == 204, r.text
+
+
+async def _mover(cliente: httpx.AsyncClient, obra: Obra, actividad: str) -> int:
+    r = await cliente.patch(
+        f"/api/v1/actividades/{obra.actividades[actividad]}/programacion",
+        json={"fecha_inicio": "2026-03-02", "fecha_termino": "2026-03-04"},
+    )
+    return r.status_code
+
+
+@pytest.mark.usefixtures("estructura_contratada")
+async def test_contratar_el_frente_asigna_lo_de_sus_etapas(obra: Obra, control: httpx.AsyncClient) -> None:
+    assert await _mover(control, obra, "Castillos") == 409
+    assert await _mover(control, obra, "Salidas de agua") == 200
+    # Una etapa completa tampoco es un atajo.
+    ventana = {"duracion_dias": "9", "fecha_inicio": "2026-03-02"}
+    for etapa, codigo in (("Estructura CIM", 409), ("Hidráulica CIM", 200)):
+        r = await control.post(f"/api/v1/obras/{obra.id}/programa/nodos/{obra.nodos[etapa]}", json=ventana)
+        assert r.status_code == codigo, r.text
+
+
+@pytest.mark.usefixtures("estructura_contratada")
+async def test_su_reprogramacion_dice_con_quien_se_contrato(
+    obra: Obra, control: httpx.AsyncClient, contexto_supervisor: ContextoSesion
+) -> None:
+    app = crear_app()
+    app.dependency_overrides[contexto_actual] = lambda: contexto_supervisor
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as supervisor:
+        r = await supervisor.post(
+            f"/api/v1/actividades/{obra.actividades['Castillos']}/reprogramaciones",
+            json={"fecha_inicio": "2026-03-09", "fecha_termino": "2026-03-12", "motivo": "Falta acero"},
+        )
+    assert r.status_code == 201, r.text
+    lista = (await control.get(f"/api/v1/obras/{obra.id}/reprogramaciones")).json()
+    assert [(x["actividad"], x["contratista"]) for x in lista] == [("Castillos", "Estructuras del Norte")]
+
+
+@pytest.mark.usefixtures("estructura_contratada")
+async def test_quien_trae_frente_propio_va_con_el_contratista_de_ese(
+    obra: Obra, control: httpx.AsyncClient, contexto_control: ContextoSesion
+) -> None:
+    await _poner_frente(control, obra, "Castillos", obra.frentes["HID"])
+    await _poner_frente(control, obra, "Salidas de agua", obra.frentes["EST"])
+    assert await _mover(control, obra, "Castillos") == 200
+    assert await _mover(control, obra, "Salidas de agua") == 409
+
+    # Y su trabajo se cuenta en ese frente al calcular sus cuadrillas.
+    async with sesion_con_rls(contexto_control) as sesion:
+        filas = await RepositorioActividadesSQL(sesion).actividades_para_insumos(obra_id=obra.id)
+    frentes = {f["descripcion"]: f["frente_id"] for f in filas}
+    assert frentes["Castillos"] == obra.frentes["HID"]
+    assert frentes["Salidas de agua"] == frentes["Muro de block"] == obra.frentes["EST"]

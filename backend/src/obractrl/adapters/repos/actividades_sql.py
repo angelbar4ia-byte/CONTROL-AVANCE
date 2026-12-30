@@ -71,7 +71,8 @@ _TABLAS_PROGRAMACION = """
     left join nivel niv on niv.id = act.nivel_id
     left join etapa_constructiva eta on eta.id = act.etapa_id
     left join frente_obra fo
-      on fo.obra_id = act.obra_id and fo.frente_id = act.frente_id
+      on fo.obra_id = act.obra_id
+     and fo.frente_id = coalesce(act.frente_id, eta.frente_id)
 """
 
 _CAMPOS_PROGRAMACION = {
@@ -503,7 +504,7 @@ class RepositorioActividadesSQL:
                 text(
                     """
                     select act.id, act.obra_id, act.concepto_id,
-                           eta.frente_id,
+                           coalesce(act.frente_id, eta.frente_id) as frente_id,
                            -- El oficio va en el CONCEPTO y el frente en la
                            -- ETAPA (0047): son dos ejes, no el mismo dato a
                            -- distinta escala. Una etapa de frente OBRA lleva
@@ -518,11 +519,10 @@ class RepositorioActividadesSQL:
                            act.tramos, act.estatus
                       from actividad act
                       left join concepto con on con.id = act.concepto_id
-                      -- El frente sale de la ETAPA del árbol y no de
-                      -- `act.frente_id`: esa columna se llena al generar desde
-                      -- el item del programa base, que casi nunca lo trae. La
-                      -- etapa sí lo tiene desde la 0045 y es donde el jefe de
-                      -- obra lo captura.
+                      -- El frente sale de la ETAPA del árbol, que es donde el
+                      -- jefe de obra lo captura (0045); `act.frente_id` solo lo
+                      -- trae la que tiene uno propio, y entonces manda ese:
+                      -- cuenta donde está contratada, no en su etapa.
                       left join etapa_constructiva eta on eta.id = act.etapa_id
                      where (cast(:obra_id as uuid) is null
                             or act.obra_id = cast(:obra_id as uuid))

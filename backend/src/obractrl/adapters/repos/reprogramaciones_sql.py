@@ -96,8 +96,10 @@ class RepositorioReprogramacionesSQL:
                       from reprogramacion r
                       join actividad act on act.id = r.actividad_id
                       left join concepto con on con.id = act.concepto_id
+                      left join etapa_constructiva eta on eta.id = act.etapa_id
                       left join frente_obra fo
-                        on fo.obra_id = r.obra_id and fo.frente_id = act.frente_id
+                        on fo.obra_id = r.obra_id
+                       and fo.frente_id = coalesce(act.frente_id, eta.frente_id)
                       left join contratista ct
                         on ct.id = coalesce(act.contratista_id, fo.contratista_id)
                       left join usuario up on up.id = r.propuesta_por
