@@ -374,6 +374,7 @@ class FrenteRespuesta(BaseModel):
     etapa: str | None = None
     orden: int = 0
     color: str | None = None
+    estatus: str = "activo"
 
     @classmethod
     def desde_fila(cls, fila: dict) -> FrenteRespuesta:
@@ -384,6 +385,7 @@ class FrenteRespuesta(BaseModel):
             etapa=fila["etapa"],
             orden=fila["orden"],
             color=fila["color"],
+            estatus=fila["estatus"],
         )
 
 

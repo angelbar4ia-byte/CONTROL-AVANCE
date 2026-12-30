@@ -415,9 +415,17 @@ class ActividadProgramadaRespuesta(BaseModel):
 
     id: UUID
     descripcion: str | None
-    frente_id: UUID | None
+    frente_id: UUID | None = Field(
+        description="Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3)."
+    )
+    frente_de_etapa_id: UUID | None = Field(
+        default=None,
+        description="El de su etapa. Si `frente_id` es otro, la actividad trae uno propio.",
+    )
     etapa_id: UUID | None
+    etapa_descripcion: str | None = None
     nivel_id: UUID | None
+    nivel_descripcion: str | None = None
     duracion_dias: Decimal
     dependencias: list[DependenciaDTO]
     tramos: list[TramoDTO]
@@ -436,9 +444,12 @@ class ActividadProgramadaRespuesta(BaseModel):
         return cls(
             id=fila["id"],
             descripcion=fila["descripcion"],
-            frente_id=fila["frente_id"],
+            frente_id=fila["frente_efectivo_id"],
+            frente_de_etapa_id=fila["frente_de_etapa_id"],
             etapa_id=fila["etapa_id"],
+            etapa_descripcion=fila["etapa_descripcion"],
             nivel_id=fila["nivel_id"],
+            nivel_descripcion=fila["nivel_descripcion"],
             duracion_dias=fila["duracion_dias"],
             dependencias=[
                 DependenciaDTO.desde_dominio(Dependencia.desde_jsonb(dep))
@@ -524,7 +535,11 @@ class ActividadEnRutaRespuesta(BaseModel):
 
     actividad_id: UUID
     descripcion: str | None
-    frente_id: UUID | None
+    frente_id: UUID | None = Field(
+        description="Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3)."
+    )
+    nivel_descripcion: str | None = None
+    etapa_descripcion: str | None = None
     duracion_dias: Decimal
     dependencias: list[DependenciaDTO]
     tramos: list[TramoDTO]
@@ -551,6 +566,8 @@ class ActividadEnRutaRespuesta(BaseModel):
             actividad_id=actividad.actividad_id,
             descripcion=actividad.descripcion,
             frente_id=actividad.frente_id,
+            nivel_descripcion=actividad.nivel_descripcion,
+            etapa_descripcion=actividad.etapa_descripcion,
             duracion_dias=actividad.duracion_dias,
             dependencias=[
                 DependenciaDTO.desde_dominio(dep) for dep in actividad.dependencias
@@ -1019,7 +1036,13 @@ class ProgramacionActividadPeticion(BaseModel):
             "de la suma de los tramos (§7.6)."
         ),
     )
-    frente_id: UUID | None = None
+    frente_id: UUID | None = Field(
+        default=None,
+        description=(
+            "Un frente distinto al de su etapa. Mandarlo vacío (`null`) le quita el "
+            "propio y la actividad vuelve a ir con el de su etapa."
+        ),
+    )
     fecha_inicio: date | None = None
     fecha_termino: date | None = None
     inicio_dias: Decimal | None = Field(
@@ -1424,6 +1447,7 @@ def _comando_de_edicion(
             else None
         ),
         frente_id=peticion.frente_id,
+        quitar_frente="frente_id" in peticion.model_fields_set and peticion.frente_id is None,
         fecha_inicio=peticion.fecha_inicio,
         fecha_termino=peticion.fecha_termino,
         inicio_dias=peticion.inicio_dias,

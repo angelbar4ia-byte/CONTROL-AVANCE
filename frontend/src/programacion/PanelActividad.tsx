@@ -28,7 +28,7 @@ import { Sheet } from '@/lib/Sheet';
 import { esFechaDeLoAsignado, puedeProponerReprogramacion } from '@/reprogramaciones/reglas';
 import { EditorDependencias } from './Dependencias';
 import { DependientesAfectadas } from './DependientesAfectadas';
-import type { FilaGantt } from './filas';
+import { lugarDe, type FilaGantt } from './filas';
 import {
   cambiosDeProgramacion,
   conRefuerzos,
@@ -36,6 +36,7 @@ import {
   formularioDeFila,
   hayCambios,
   mueveDependientes,
+  opcionesDeFrente,
   refsDesconocidas,
   soloFechas,
 } from './formulario';
@@ -144,7 +145,10 @@ export function PanelActividad({
 
   const opcionesPredecesoras = actividades
     .filter((otra) => otra.actividadId !== fila.actividadId)
-    .map((otra) => ({ valor: otra.actividadId, etiqueta: otra.descripcion }));
+    .map((otra) => ({
+      valor: otra.actividadId,
+      etiqueta: [otra.descripcion, lugarDe(otra)].filter(Boolean).join(' · '),
+    }));
 
   const diasAMover = Math.trunc(Number(aplazo));
   const puedeMover =
@@ -205,7 +209,7 @@ export function PanelActividad({
   }
 
   return (
-    <Sheet titulo={fila.descripcion} subtitulo={fila.actividadId} onCerrar={onCerrar}>
+    <Sheet titulo={fila.descripcion} subtitulo={lugarDe(fila) || undefined} onCerrar={onCerrar}>
       <div className="sheet__body col gap-16">
         <div className="row gap-4" style={{ flexWrap: 'wrap' }}>
           <span className={`badge badge--${tonoBadgeDeBarra(tono)}`}>{etiquetaTono(tono)}</span>
@@ -503,10 +507,9 @@ export function PanelActividad({
                   value={formulario.frenteId}
                   onChange={(e) => setFormulario((f) => ({ ...f, frenteId: e.target.value }))}
                 >
-                  <option value="">Sin frente</option>
-                  {frentes.map((frente) => (
-                    <option key={frente.id} value={frente.id}>
-                      {frente.clave} · {frente.nombre}
+                  {opcionesDeFrente(fila, frentes).map((opcion) => (
+                    <option key={opcion.valor} value={opcion.valor}>
+                      {opcion.etiqueta}
                     </option>
                   ))}
                 </select>

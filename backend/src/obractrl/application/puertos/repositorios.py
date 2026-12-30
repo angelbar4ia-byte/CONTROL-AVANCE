@@ -172,6 +172,12 @@ class RepositorioActividades(Protocol):
         porque la programación jerárquica pondera con ellos: el reparto de una
         ventana gruesa y el avance de una barra resumen van por importe, no en
         partes iguales (§7.4, `domain.programacion.jerarquia`).
+
+        Vienen en el orden del árbol del prototipo, y eso no es solo para la
+        pantalla: es el orden en que una ventana gruesa las acomoda una tras
+        otra. `frente_id` es el que la actividad trae por su cuenta —el que se
+        reescribe— y `frente_efectivo_id` el que tiene de verdad: el suyo o, si
+        no, `frente_de_etapa_id` (§8.3).
         """
         ...
 

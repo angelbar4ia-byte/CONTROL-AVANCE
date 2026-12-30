@@ -223,6 +223,8 @@ const CONTROL_OBRA: readonly SeccionNav[] = [
       { a: '/config/presupuesto', etiqueta: 'Presupuesto', icono: FileSpreadsheet },
       { a: '/config/creador-obra', etiqueta: 'Creador de obra', icono: Building2 },
       { a: '/config/prototipos', etiqueta: 'Prototipos', icono: Layers },
+      // Qué etapas lleva cada frente: solo Control de obra lo cambia (0045)
+      { a: '/frentes', etiqueta: 'Frentes de obra', icono: Layers },
       { a: '/hojas-de-presupuesto', etiqueta: 'Presupuestos a clientes', icono: FileText },
       // Los precios con sus versiones (0223). Los catálogos de abajo son sus insumos, unidades y altas.
       { a: '/catalogo-global', etiqueta: 'Catálogo global', icono: BookOpen },

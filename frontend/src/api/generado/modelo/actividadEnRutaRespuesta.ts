@@ -7,6 +7,8 @@
  */
 import type { ActividadEnRutaRespuestaDescripcion } from "./actividadEnRutaRespuestaDescripcion";
 import type { ActividadEnRutaRespuestaFrenteId } from "./actividadEnRutaRespuestaFrenteId";
+import type { ActividadEnRutaRespuestaNivelDescripcion } from "./actividadEnRutaRespuestaNivelDescripcion";
+import type { ActividadEnRutaRespuestaEtapaDescripcion } from "./actividadEnRutaRespuestaEtapaDescripcion";
 import type { DependenciaDTO } from "./dependenciaDTO";
 import type { TramoDTO } from "./tramoDTO";
 import type { SucesoraDeEdicionRespuesta } from "./sucesoraDeEdicionRespuesta";
@@ -17,7 +19,10 @@ import type { SucesoraDeEdicionRespuesta } from "./sucesoraDeEdicionRespuesta";
 export interface ActividadEnRutaRespuesta {
   actividad_id: string;
   descripcion: ActividadEnRutaRespuestaDescripcion;
+  /** Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3). */
   frente_id: ActividadEnRutaRespuestaFrenteId;
+  nivel_descripcion?: ActividadEnRutaRespuestaNivelDescripcion;
+  etapa_descripcion?: ActividadEnRutaRespuestaEtapaDescripcion;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   duracion_dias: string;
   dependencias: DependenciaDTO[];

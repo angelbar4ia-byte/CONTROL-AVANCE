@@ -26,6 +26,7 @@ export interface ProgramacionActividadPeticion {
   dependencias?: ProgramacionActividadPeticionDependencias;
   /** Interrupción de la actividad. Una lista vacía le quita la interrupción; mandarla sin `duracion_dias` **deriva** la duración de la suma de los tramos (§7.6). */
   tramos?: ProgramacionActividadPeticionTramos;
+  /** Un frente distinto al de su etapa. Mandarlo vacío (`null`) le quita el propio y la actividad vuelve a ir con el de su etapa. */
   frente_id?: ProgramacionActividadPeticionFrenteId;
   fecha_inicio?: ProgramacionActividadPeticionFechaInicio;
   fecha_termino?: ProgramacionActividadPeticionFechaTermino;

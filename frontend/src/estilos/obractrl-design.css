@@ -1017,6 +1017,14 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
   border-bottom: 1px solid var(--c-line-soft);
   grid-column: 1 / -1;
 }
+/* Dentro de un frente, en qué nivel y etapa va lo que sigue. */
+.gantt__group--lugar {
+  background: none;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--c-text-mute);
+}
 
 /* ===== Tree (Creador de Obra) ============================== */
 .tree {

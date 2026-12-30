@@ -71,6 +71,7 @@ export default function Frentes() {
     mutation: {
       onSuccess: (nuevo) => {
         setError(null);
+        setAviso(null);
         setAlta(null);
         void frentesQ.refetch();
         setElegido((nuevo as FrenteRespuesta).id);
@@ -89,7 +90,6 @@ export default function Frentes() {
   useEffect(() => {
     if (frenteId === null) return;
     setMarcadas(new Set(etapas.filter((e) => e.frente_id === frenteId).map((e) => e.id)));
-    setAviso(null);
   }, [frenteId, etapas]);
 
   if (!sesion) return null;
@@ -202,7 +202,10 @@ export default function Frentes() {
                     key={f.id}
                     type="button"
                     className={`list__item ${frente?.id === f.id ? 'is-active' : ''}`}
-                    onClick={() => setElegido(f.id)}
+                    onClick={() => {
+                      setElegido(f.id);
+                      setAviso(null);
+                    }}
                   >
                     <div className="col gap-2" style={{ alignItems: 'flex-start' }}>
                       <span className="is-key">
