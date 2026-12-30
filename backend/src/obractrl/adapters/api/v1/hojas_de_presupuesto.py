@@ -32,6 +32,7 @@ from obractrl.adapters.api.archivos import (
     Formato,
     entregar_archivo,
     leer_con_tope,
+    nombre_de,
 )
 from obractrl.adapters.api.casos_uso import AVISA_PRECIOS, bus_de_precios
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
@@ -64,6 +65,7 @@ from obractrl.application.casos_uso.hojas_de_presupuesto import (
     SobrecostoMinimo,
     SolicitarPrecio,
 )
+from obractrl.application.puertos.excel_del_cliente import ArchivoDelCliente
 from obractrl.domain.presupuesto.correspondencia import Razon
 from obractrl.domain.presupuesto.cotizacion_de_hoja import EstadoDeCotizacion
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja, TipoRenglon
@@ -533,8 +535,9 @@ _IMPORTACION: dict[int | str, dict[str, Any]] = {
 }
 
 
-async def _libro(archivo: UploadFile, hoja: str | None) -> LibroDelCliente:
-    return await asyncio.to_thread(leer_libro_del_cliente, await leer_con_tope(archivo), hoja or None)
+async def _libro(archivo: UploadFile, hoja: str | None) -> tuple[bytes, LibroDelCliente]:
+    contenido = await leer_con_tope(archivo)
+    return contenido, await asyncio.to_thread(leer_libro_del_cliente, contenido, hoja or None)
 
 
 @router.post(
@@ -546,7 +549,7 @@ async def revisar_catalogo_del_cliente(
     hoja: Annotated[str | None, Form(description="La hoja del Excel. Sin ella, la primera con encabezados.")] = None,
 ) -> dict[str, Any]:
     """Qué trae y a qué concepto del catálogo corresponde cada renglón. No guarda nada."""
-    libro = await _libro(archivo, hoja)
+    _, libro = await _libro(archivo, hoja)
     with errores_de_hoja():
         return {"hojas": libro.hojas, "hoja": libro.hoja, **await caso_uso.revisar(libro.filas)}
 
@@ -566,13 +569,14 @@ async def crear_hoja_del_catalogo_del_cliente(
     caso_uso: ImportarDep,
     cliente: Annotated[str | None, Form(max_length=500)] = None,
 ) -> CreadoRespuesta:
-    """Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo."""
-    libro = await _libro(archivo, hoja)
+    """Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo. El archivo se guarda: con él se le devuelve su
+    propio Excel con los precios de una cotización."""
+    contenido, libro = await _libro(archivo, hoja)
     with errores_de_hoja():
         return CreadoRespuesta(
             id=await caso_uso.crear(
-                libro.filas, elegidos, archivo=(archivo.filename or "sin nombre")[:200], nombre=nombre, cliente=(cliente or "").strip() or None,
-                usuario_id=contexto.usuario_id,
+                libro.filas, elegidos, archivo=ArchivoDelCliente(nombre_de(archivo), libro.hoja, contenido), nombre=nombre,
+                cliente=(cliente or "").strip() or None, usuario_id=contexto.usuario_id,
             )
         )
 

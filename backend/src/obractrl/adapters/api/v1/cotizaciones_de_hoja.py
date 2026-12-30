@@ -12,21 +12,37 @@ from decimal import Decimal
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, Field, StringConstraints
 
 from obractrl.adapters.api.archivos import (
+    CONTENT_TYPE_XLSM,
     RESPUESTAS_DE_ARCHIVO,
     Formato,
     entregar_archivo,
+    entregar_su_excel,
+    leer_con_tope,
+    nombre_de,
 )
 from obractrl.adapters.api.casos_uso import PrepararObraNuevaDep
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.api.idempotencia import Idempotencia
+from obractrl.adapters.excel.relleno import ExcelParaLlenar
 from obractrl.adapters.export.cotizacion_de_hoja import (
     cotizacion_a_pdf,
     cotizacion_a_xlsx,
 )
+from obractrl.adapters.export.xlsx_insumos import CONTENT_TYPE_XLSX
 from obractrl.adapters.repos.clusters_sql import RepositorioClustersSQL
 from obractrl.adapters.repos.configuracion_sql import RepositorioConfiguracionSQL
 from obractrl.adapters.repos.cotizaciones_de_hoja_sql import (
@@ -42,12 +58,17 @@ from obractrl.application.casos_uso.cotizaciones_de_hoja import (
     CotizacionesDeHoja,
     ObraDeCotizacion,
 )
+from obractrl.application.casos_uso.excel_del_cliente import (
+    ComandoExcelDelCliente,
+    ExcelDelCliente,
+)
 from obractrl.application.casos_uso.hojas_de_presupuesto import HojaNoEncontrada
 from obractrl.domain.presupuesto.comparacion import TipoDeCambio
 from obractrl.domain.presupuesto.cotizacion_de_hoja import (
     CotizacionYaResuelta,
     EstadoDeCotizacion,
 )
+from obractrl.domain.presupuesto.excel_del_cliente import Dato
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja
 from obractrl.domain.shared.diccionario import Rol
 
@@ -96,6 +117,7 @@ class CotizacionDeHojaRespuesta(BaseModel):
     respondida_en: datetime | None = None
     obra_id: UUID | None = None
     obra_clave: str | None = None
+    con_excel_del_cliente: bool = Field(default=False, description="Se guardó el Excel con que empezó: se puede devolver con estos precios.")
 
 
 class CotizacionComparableRespuesta(BaseModel):
@@ -164,6 +186,65 @@ class CotizarHojaPeticion(BaseModel):
     condiciones: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
 
 
+class ColumnaDelExcelRespuesta(BaseModel):
+    letra: str
+    encabezado: str | None = None
+
+
+class CantidadDistintaRespuesta(BaseModel):
+    fila: int
+    clave: str | None = None
+    descripcion: str
+    unidad: str | None = None
+    suya: Decimal
+    cotizada: Decimal
+
+
+class ConceptoSinPrecioRespuesta(BaseModel):
+    fila: int
+    clave: str | None = None
+    descripcion: str
+    motivo: str
+
+
+class ConceptoFueraDelExcelRespuesta(BaseModel):
+    partida: str | None = None
+    clave: str | None = None
+    descripcion: str
+    unidad: str | None = None
+    cantidad: Decimal
+    importe: Decimal
+
+
+class SumaPorCompletarRespuesta(BaseModel):
+    fila: int
+    texto: str
+    importe: Decimal | None = Field(default=None, description="Lo que sería. Nulo: no se sabe qué suma.")
+
+
+_DONDE = "La letra de su columna, `nueva` si se le agrega o `ninguna`"
+
+
+class ExcelDelClienteRespuesta(BaseModel):
+    archivo: str
+    hojas: list[str]
+    hoja: str
+    columnas: list[ColumnaDelExcelRespuesta] = Field(description="En las que puede ir un precio.")
+    precio: str = Field(description=f"Dónde va el precio unitario. {_DONDE}.")
+    importe: str = Field(description=f"{_DONDE}.")
+    letra: str = Field(description=f"Dónde va el precio unitario con letra. {_DONDE}.")
+    conceptos: int = Field(description="Los que trae su Excel.")
+    con_precio: int
+    ya_traian: int = Field(description="Cuántos traían otra cosa donde va el precio.")
+    sin_cantidad: int = Field(description="En cuántos la dejó en blanco y va la cotizada.")
+    total: Decimal = Field(description="Lo que suman los importes en su Excel, sin IVA.")
+    subtotal_cotizado: Decimal
+    distintas: list[CantidadDistintaRespuesta] = Field(description="Los conceptos cuya cantidad en su Excel no es la cotizada.")
+    sin_precio: list[ConceptoSinPrecioRespuesta]
+    no_estan: list[ConceptoFueraDelExcelRespuesta] = Field(description="Lo cotizado que no viene en su Excel.")
+    por_completar: list[SumaPorCompletarRespuesta] = Field(description="Los renglones de suma que nadie calcula.")
+
+
 class CotizacionCreadaRespuesta(BaseModel):
     id: UUID
 
@@ -201,7 +282,36 @@ def _obra(sesion: SesionRLS) -> ObraDeCotizacion:
     )
 
 
+def _excel(sesion: SesionRLS) -> ExcelDelCliente:
+    return ExcelDelCliente(cotizaciones=_cotizaciones(sesion), hojas=RepositorioHojasSQL(sesion), abrir=ExcelParaLlenar)
+
+
+_Donde = Annotated[str, StringConstraints(pattern="^([A-Z]{1,3}|nueva|ninguna)$")]
+
+
+async def _comando_de_excel(
+    cotizacion_id: UUID,
+    archivo: Annotated[UploadFile | None, File(description="Un Excel del cliente. Sin él, el que se importó.")] = None,
+    hoja: Annotated[str | None, Form(description="La hoja del Excel. Sin ella, la de su catálogo.")] = None,
+    precio: Annotated[_Donde | None, Form(description=f"{_DONDE}. Sin él, donde lo pide su encabezado.")] = None,
+    importe: Annotated[_Donde | None, Form()] = None,
+    letra: Annotated[_Donde | None, Form()] = None,
+    nuestras_cantidades: Annotated[bool, Form(description="Cambia las suyas por las cotizadas.")] = False,
+) -> ComandoExcelDelCliente:
+    pedidas = {Dato.PRECIO: precio, Dato.IMPORTE: importe, Dato.LETRA: letra}
+    return ComandoExcelDelCliente(
+        cotizacion_id, otro=None if archivo is None else (nombre_de(archivo), await leer_con_tope(archivo)), hoja=hoja or None,
+        columnas={d: v for d, v in pedidas.items() if v is not None}, nuestras_cantidades=nuestras_cantidades,
+    )
+
+
 CotizacionesDep = Annotated[CotizacionesDeHoja, Depends(_cotizaciones)]
+ExcelDep = Annotated[ExcelDelCliente, Depends(_excel)]
+ComandoDeExcelDep = Annotated[ComandoExcelDelCliente, Depends(_comando_de_excel)]
+_DEL_EXCEL: dict[int | str, dict[str, Any]] = {
+    404: _RESPUESTAS[404], 413: {"description": "El archivo pesa más de lo permitido."},
+    422: {"description": "No hay archivo, no se puede leer como un catálogo o no es el de esta cotización."},
+}
 
 
 @router.get(
@@ -245,6 +355,27 @@ async def archivo_de_cotizacion(
     return await entregar_archivo(
         lambda: armar(cotizacion, solo_partidas=detalle == "partidas"), nombre=cotizacion["folio"], formato=formato
     )
+
+
+@router.post(
+    "/cotizaciones-de-hoja/{cotizacion_id}/excel-del-cliente", response_model=ExcelDelClienteRespuesta,
+    summary="Revisar cómo queda la cotización en el Excel del cliente", dependencies=[CONSULTA], responses=_DEL_EXCEL,
+)
+async def revisar_excel_del_cliente(comando: ComandoDeExcelDep, caso_uso: ExcelDep) -> dict[str, Any]:
+    """En qué columnas van los precios y qué no coincide. No guarda nada."""
+    with _errores():
+        return await caso_uso.revisar(comando)
+
+
+@router.post(
+    "/cotizaciones-de-hoja/{cotizacion_id}/excel-del-cliente/archivo", summary="El Excel del cliente con los precios de la cotización",
+    dependencies=[CONSULTA], response_class=Response,
+    responses={200: {"content": {CONTENT_TYPE_XLSX: {}, CONTENT_TYPE_XLSM: {}}, "description": "Su mismo archivo."}, **_DEL_EXCEL},
+)
+async def descargar_excel_del_cliente(comando: ComandoDeExcelDep, caso_uso: ExcelDep) -> Response:
+    """Solo cambian los precios, los importes y las sumas: su formato, sus fórmulas y sus otras hojas se quedan como están."""
+    with _errores():
+        return entregar_su_excel(*await caso_uso.llenar(comando))
 
 
 @router.get(

@@ -27,10 +27,11 @@ from obractrl.domain.shared.normalizacion import (
 )
 
 __all__ = [
-    "RENGLONES_MAXIMOS", "CatalogoDelCliente", "CatalogoIlegible", "FilaFuera", "RenglonDelCliente", "columnas_de", "leer_catalogo",
+    "ES_UNA_SUMA", "RENGLONES_MAXIMOS", "CatalogoDelCliente", "CatalogoIlegible", "FilaFuera", "RenglonDelCliente", "columnas_de", "leer_catalogo",
 ]
 
 RENGLONES_MAXIMOS = 5_000
+ES_UNA_SUMA = "Es una suma"
 _UNIDAD_MAXIMA = 40
 _SEIS_DEC = Decimal("0.000001")
 _TOPE_DE_CANTIDAD = Decimal(10) ** 12
@@ -71,6 +72,8 @@ class RenglonDelCliente:
     unidad: str | None = None
     cantidad: Decimal | None = None
     """Nula en un concepto: el cliente no la puso."""
+    fila_del_precio: int = 0
+    """La de su unidad y su cantidad. Es otra si su descripción empieza más arriba."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +104,7 @@ class _Leido:
     unidad: str | None = None
     cantidad: Decimal | None = None
     grupo: str = ""
+    fila_del_precio: int = 0
 
 
 def _campo(celda: object) -> str | None:
@@ -192,7 +196,7 @@ def _separar(filas: Sequence[tuple[int, Sequence[object]]], columnas: dict[str, 
         except ValorNoConvertible as exc:
             motivo = str(exc)
         if not unidad and any(isinstance(c, str) and _SUMA.match(normalizar(c)) for c in celdas):
-            fuera.append(FilaFuera(fila, a_la_vista, "Es una suma", es_error=False))
+            fuera.append(FilaFuera(fila, a_la_vista, ES_UNA_SUMA, es_error=False))
         elif unidad or cantidad is not None or motivo:
             if not descripcion:
                 motivo = "Falta la descripción"
@@ -238,7 +242,7 @@ def _unir(leidos: Sequence[_Leido]) -> list[_Leido]:
         if previo is not None and une:
             previo.texto = f"{previo.texto} {x.texto}"
             if x.tipo is TipoRenglon.CONCEPTO:
-                previo.tipo, previo.unidad, previo.cantidad = x.tipo, x.unidad, x.cantidad
+                previo.tipo, previo.unidad, previo.cantidad, previo.fila_del_precio = x.tipo, x.unidad, x.cantidad, x.fila
         else:
             salida.append(x)
         ultima = x.fila
@@ -332,5 +336,5 @@ def _acomodar(leidos: Sequence[_Leido]) -> tuple[list[RenglonDelCliente], list[F
         padre = lugar.get(padres[i])
         nivel = 0 if padre is None else renglones[padre].nivel + 1
         lugar[i] = len(renglones)
-        renglones.append(RenglonDelCliente(x.fila, x.tipo, padre, nivel, x.clave or None, x.texto, x.unidad, x.cantidad))
+        renglones.append(RenglonDelCliente(x.fila, x.tipo, padre, nivel, x.clave or None, x.texto, x.unidad, x.cantidad, x.fila_del_precio or x.fila))
     return renglones, vacias

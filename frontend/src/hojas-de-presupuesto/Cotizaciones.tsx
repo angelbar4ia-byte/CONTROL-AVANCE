@@ -33,9 +33,10 @@ import { Modal } from '@/lib/Modal';
 import { opcionesCluster } from '@/proyectos/AltaObra';
 import type { Rol as RolDeSesion } from '@/shell/navegacion';
 import { Comparar } from './Comparar';
+import { EnSuExcel } from './EnSuExcel';
 import { estadoDeCotizacion, fmtPct, impideCotizar, leerCotizacion, puedeArmar } from './reglas';
 
-type Paso = { tipo: 'emitir' } | { tipo: 'aceptada' | 'rechazada' | 'obra' | 'comparar'; cotizacion: CotizacionDeHojaRespuesta };
+type Paso = { tipo: 'emitir' } | { tipo: 'aceptada' | 'rechazada' | 'obra' | 'comparar' | 'en-su-excel'; cotizacion: CotizacionDeHojaRespuesta };
 
 export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; readonly rol: RolDeSesion }) {
   const queryClient = useQueryClient();
@@ -123,19 +124,31 @@ export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; read
                       {c.obra_clave && <div className="text-xs">Obra {c.obra_clave}</div>}
                       {c.respuesta && <div className="text-xs">«{c.respuesta}»</div>}
                     </td>
-                    <td className="cell-actions">
-                      <span className="row gap-4" style={{ justifyContent: 'flex-end' }}>
-                        <button type="button" className="btn btn--sm" disabled={bajar.isPending} aria-label={`PDF de ${c.folio}`} onClick={() => bajar.mutate({ id: c.id, formato: 'pdf' })}>
-                          PDF
-                        </button>
-                        <button type="button" className="btn btn--sm" disabled={bajar.isPending} aria-label={`Excel de ${c.folio}`} onClick={() => bajar.mutate({ id: c.id, formato: 'xlsx' })}>
-                          Excel
-                        </button>
+                    <td className="cell-actions" style={{ width: 'auto' }}>
+                      {/* En una pantalla angosta se acomodan en renglones, sin partir un grupo: así ninguno queda fuera de la vista. */}
+                      <span className="row gap-4" style={{ justifyContent: 'flex-end', flexWrap: 'wrap', minWidth: 184 }}>
+                        <span className="row gap-4">
+                          <button type="button" className="btn btn--sm" disabled={bajar.isPending} aria-label={`PDF de ${c.folio}`} onClick={() => bajar.mutate({ id: c.id, formato: 'pdf' })}>
+                            PDF
+                          </button>
+                          <button type="button" className="btn btn--sm" disabled={bajar.isPending} aria-label={`Excel de ${c.folio}`} onClick={() => bajar.mutate({ id: c.id, formato: 'xlsx' })}>
+                            Excel
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--sm"
+                            title="El Excel que mandó el cliente, con estos precios"
+                            aria-label={`En su Excel: ${c.folio}`}
+                            onClick={() => setPaso({ tipo: 'en-su-excel', cotizacion: c })}
+                          >
+                            En su Excel
+                          </button>
+                        </span>
                         <button type="button" className="btn btn--sm" aria-label={`Comparar ${c.folio}`} onClick={() => setPaso({ tipo: 'comparar', cotizacion: c })}>
                           Comparar
                         </button>
                         {arma && c.estado === 'enviada' && (
-                          <>
+                          <span className="row gap-4">
                             {!c.vencida && (
                               <button type="button" className="btn btn--sm" onClick={() => setPaso({ tipo: 'aceptada', cotizacion: c })}>
                                 La aceptó
@@ -144,7 +157,7 @@ export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; read
                             <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPaso({ tipo: 'rechazada', cotizacion: c })}>
                               La rechazó
                             </button>
-                          </>
+                          </span>
                         )}
                         {rol === 'control_obra' && c.estado === 'aceptada' && !c.obra_id && (
                           <button type="button" className="btn btn--primary btn--sm" onClick={() => setPaso({ tipo: 'obra', cotizacion: c })}>
@@ -171,6 +184,7 @@ export function Cotizaciones({ hoja, rol }: { readonly hoja: HojaRespuesta; read
         <Responder cotizacion={paso.cotizacion} respuesta={paso.tipo} onHecho={() => terminar('Se registró la respuesta del cliente.')} onCerrar={() => setPaso(null)} />
       )}
       {paso?.tipo === 'comparar' && <Comparar cotizacion={paso.cotizacion} onCerrar={() => setPaso(null)} />}
+      {paso?.tipo === 'en-su-excel' && <EnSuExcel cotizacion={paso.cotizacion} onCerrar={() => setPaso(null)} />}
       {paso?.tipo === 'obra' && <CrearObra cotizacion={paso.cotizacion} onHecho={terminar} onCerrar={() => setPaso(null)} />}
     </div>
   );

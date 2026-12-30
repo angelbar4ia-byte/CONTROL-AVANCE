@@ -15,10 +15,12 @@ __all__ = ["RepositorioCotizacionesDeHojaSQL"]
 _COLUMNAS = {"estado", "respuesta", "respondida_por", "respondida_en", "obra_id"}
 _RESUMEN = """
     q.id, q.hoja_id, q.folio, q.nombre, q.cliente, q.condiciones, q.vence_en, q.costo_directo, q.subtotal, q.iva_pct, q.iva, q.total,
-    q.estado, q.respuesta, q.creada_en, c.nombre as creada_por, q.respondida_en, r.nombre as respondida_por, q.obra_id, o.clave as obra_clave
+    q.estado, q.respuesta, q.creada_en, c.nombre as creada_por, q.respondida_en, r.nombre as respondida_por, q.obra_id, o.clave as obra_clave,
+    h.archivo_cliente_id is not null as con_excel_del_cliente
 """
 _DESDE = """
     from cotizacion_de_hoja q
+    join hoja_presupuesto h on h.id = q.hoja_id
     left join usuario c on c.id = q.creada_por
     left join usuario r on r.id = q.respondida_por
     left join obra o on o.id = q.obra_id

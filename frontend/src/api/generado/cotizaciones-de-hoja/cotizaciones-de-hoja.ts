@@ -27,12 +27,15 @@ import type {
 
 import type {
   ArchivoDeCotizacionApiV1CotizacionesDeHojaCotizacionIdArchivoGetParams,
+  BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost,
+  BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost,
   ComparacionDeCotizacionesRespuesta,
   CompararCotizacionesApiV1CotizacionesDeHojaCotizacionIdComparacionGetParams,
   CotizacionComparableRespuesta,
   CotizacionCreadaRespuesta,
   CotizacionDeHojaRespuesta,
   CotizarHojaPeticion,
+  ExcelDelClienteRespuesta,
   HTTPValidationError,
   ObraDeCotizacionPeticion,
   ObraDeCotizacionRespuesta,
@@ -1221,6 +1224,420 @@ export function useArchivoDeCotizacionApiV1CotizacionesDeHojaCotizacionIdArchivo
   return query;
 }
 
+/**
+ * En qué columnas van los precios y qué no coincide. No guarda nada.
+ * @summary Revisar cómo queda la cotización en el Excel del cliente
+ */
+export const revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost =
+  (
+    cotizacionId: string,
+    bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost: BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    const formData = new FormData();
+    if (
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.archivo !==
+        undefined &&
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.archivo !==
+        null
+    ) {
+      formData.append(
+        `archivo`,
+        bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.archivo,
+      );
+    }
+    if (
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.hoja !==
+        undefined &&
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.hoja !==
+        null
+    ) {
+      formData.append(
+        `hoja`,
+        bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.hoja,
+      );
+    }
+    if (
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.precio !==
+        undefined &&
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.precio !==
+        null
+    ) {
+      formData.append(
+        `precio`,
+        bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.precio,
+      );
+    }
+    if (
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.importe !==
+        undefined &&
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.importe !==
+        null
+    ) {
+      formData.append(
+        `importe`,
+        bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.importe,
+      );
+    }
+    if (
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.letra !==
+        undefined &&
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.letra !==
+        null
+    ) {
+      formData.append(
+        `letra`,
+        bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.letra,
+      );
+    }
+    if (
+      bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.nuestras_cantidades !==
+      undefined
+    ) {
+      formData.append(
+        `nuestras_cantidades`,
+        bodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost.nuestras_cantidades.toString(),
+      );
+    }
+
+    return peticion<ExcelDelClienteRespuesta>(
+      {
+        url: `/api/v1/cotizaciones-de-hoja/${cotizacionId}/excel-del-cliente`,
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data" },
+        data: formData,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost
+        >
+      >,
+      TError,
+      {
+        cotizacionId: string;
+        data: BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost;
+      },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost
+      >
+    >,
+    TError,
+    {
+      cotizacionId: string;
+      data: BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost;
+    },
+    TContext
+  > => {
+    const mutationKey = [
+      "revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost
+        >
+      >,
+      {
+        cotizacionId: string;
+        data: BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost;
+      }
+    > = (props) => {
+      const { cotizacionId, data } = props ?? {};
+
+      return revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost(
+        cotizacionId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type RevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost
+      >
+    >
+  >;
+export type RevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePostMutationBody =
+  BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost;
+export type RevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePostMutationError =
+  void;
+
+/**
+ * @summary Revisar cómo queda la cotización en el Excel del cliente
+ */
+export const useRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost
+          >
+        >,
+        TError,
+        {
+          cotizacionId: string;
+          data: BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost;
+        },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof revisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost
+      >
+    >,
+    TError,
+    {
+      cotizacionId: string;
+      data: BodyRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePost;
+    },
+    TContext
+  > => {
+    const mutationOptions =
+      getRevisarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClientePostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Solo cambian los precios, los importes y las sumas: su formato, sus fórmulas y sus otras hojas se quedan como están.
+ * @summary El Excel del cliente con los precios de la cotización
+ */
+export const descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost =
+  (
+    cotizacionId: string,
+    bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost: BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    const formData = new FormData();
+    if (
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.archivo !==
+        undefined &&
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.archivo !==
+        null
+    ) {
+      formData.append(
+        `archivo`,
+        bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.archivo,
+      );
+    }
+    if (
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.hoja !==
+        undefined &&
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.hoja !==
+        null
+    ) {
+      formData.append(
+        `hoja`,
+        bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.hoja,
+      );
+    }
+    if (
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.precio !==
+        undefined &&
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.precio !==
+        null
+    ) {
+      formData.append(
+        `precio`,
+        bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.precio,
+      );
+    }
+    if (
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.importe !==
+        undefined &&
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.importe !==
+        null
+    ) {
+      formData.append(
+        `importe`,
+        bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.importe,
+      );
+    }
+    if (
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.letra !==
+        undefined &&
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.letra !==
+        null
+    ) {
+      formData.append(
+        `letra`,
+        bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.letra,
+      );
+    }
+    if (
+      bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.nuestras_cantidades !==
+      undefined
+    ) {
+      formData.append(
+        `nuestras_cantidades`,
+        bodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost.nuestras_cantidades.toString(),
+      );
+    }
+
+    return peticion<unknown>(
+      {
+        url: `/api/v1/cotizaciones-de-hoja/${cotizacionId}/excel-del-cliente/archivo`,
+        method: "POST",
+        headers: { "Content-Type": "multipart/form-data" },
+        data: formData,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost
+        >
+      >,
+      TError,
+      {
+        cotizacionId: string;
+        data: BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost;
+      },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost
+      >
+    >,
+    TError,
+    {
+      cotizacionId: string;
+      data: BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost;
+    },
+    TContext
+  > => {
+    const mutationKey = [
+      "descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost
+        >
+      >,
+      {
+        cotizacionId: string;
+        data: BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost;
+      }
+    > = (props) => {
+      const { cotizacionId, data } = props ?? {};
+
+      return descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost(
+        cotizacionId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type DescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost
+      >
+    >
+  >;
+export type DescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPostMutationBody =
+  BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost;
+export type DescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPostMutationError =
+  void;
+
+/**
+ * @summary El Excel del cliente con los precios de la cotización
+ */
+export const useDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost =
+  <TError = void, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost
+          >
+        >,
+        TError,
+        {
+          cotizacionId: string;
+          data: BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost;
+        },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof descargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost
+      >
+    >,
+    TError,
+    {
+      cotizacionId: string;
+      data: BodyDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPost;
+    },
+    TContext
+  > => {
+    const mutationOptions =
+      getDescargarExcelDelClienteApiV1CotizacionesDeHojaCotizacionIdExcelDelClienteArchivoPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
 /**
  * @summary Con cuáles se puede comparar: las de su hoja y las del mismo cliente
  */

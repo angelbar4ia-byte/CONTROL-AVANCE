@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 from obractrl.application.casos_uso.calcular_cpu import componentes_por_clave
 from obractrl.application.casos_uso.cotizacion_al_cliente import CLAVE_FACTOR
 from obractrl.application.eventos import PreciosPedidos, PublicadorEventos
+from obractrl.application.puertos.excel_del_cliente import ArchivoDelCliente
 from obractrl.application.puertos.hojas_de_presupuesto import RepositorioHojas
 from obractrl.application.puertos.repositorios import (
     RepositorioConceptos,
@@ -112,8 +113,8 @@ def _por_pedir(filas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(pedir.values())
 
 
-_DEL_PROGRAMA = ("semanas", "arranque", "anticipo_pct", "estimaciones_cada", "dias_de_cobro", "tasa_anual_pct")
-"""Lo que una copia conserva además del sobrecosto: cuánto dura y cómo paga el cliente."""
+_TAMBIEN_SE_COPIA = ("semanas", "arranque", "anticipo_pct", "estimaciones_cada", "dias_de_cobro", "tasa_anual_pct", "archivo_cliente_id")
+"""Lo que una copia conserva además del sobrecosto: cuánto dura, cómo paga el cliente y el Excel que mandó."""
 
 
 def _columnas(s: Sobrecosto) -> dict[str, Any]:
@@ -343,25 +344,28 @@ class EditarHoja(SobreUnaHoja):
 
     async def crear(
         self, *, nombre: str, cliente: str | None, usuario_id: UUID, presupuesto_id: UUID | None = None, copiar_de: UUID | None = None,
-        del_cliente: tuple[str, list[dict[str, Any]]] | None = None,
+        del_cliente: tuple[ArchivoDelCliente, list[dict[str, Any]]] | None = None,
     ) -> UUID:
         """Vacía, con las cantidades de un presupuesto cuantificado, como copia de otra hoja (que conserva sus precios) o con los renglones
-        de un catálogo del cliente: de dónde salieron y cuáles son."""
+        de un catálogo del cliente, que se queda guardado para devolvérselo con precios."""
         if presupuesto_id is not None and copiar_de is not None:
             raise ErrorDeHoja("Elige una sola cosa: las cantidades de un presupuesto o la copia de otra hoja.")
-        origen, filas = del_cliente or (None, [])
+        suyo, filas = del_cliente or (None, [])
+        origen = None if suyo is None else f"{suyo.nombre} (catálogo del cliente)"
         # Empieza con el factor con que la organización cotiza; una copia conserva el suyo, pero no lo que se autorizó para la otra.
         minimo = await minimo_de_la_organizacion(self._config)
-        sobrecosto: dict[str, Any] = {"factor": factor_inicial(await self._config.decimal(CLAVE_FACTOR, FACTOR_POR_DEFECTO), minimo)}
+        inicial: dict[str, Any] = {"factor": factor_inicial(await self._config.decimal(CLAVE_FACTOR, FACTOR_POR_DEFECTO), minimo)}
         if presupuesto_id is not None:
             origen, filas = await self._de_lo_cuantificado(presupuesto_id)
         elif copiar_de is not None:
-            origen, filas, sobrecosto = await self._de_otra_hoja(copiar_de)
+            origen, filas, inicial = await self._de_otra_hoja(copiar_de)
         async with self._uow:
             hoja_id = await self._hojas.crear(
                 {"nombre": nombre, "cliente": cliente, "presupuesto_id": presupuesto_id, "origen": origen, "usuario_id": usuario_id}
             )
-            await self._hojas.cambiar(hoja_id, sobrecosto)
+            if suyo is not None:
+                inicial["archivo_cliente_id"] = await self._hojas.guardar_archivo_del_cliente(suyo)
+            await self._hojas.cambiar(hoja_id, inicial)
             await self._hojas.agregar_renglones(hoja_id, filas)
             if copiar_de is None:
                 await self._hojas.tomar_precios(hoja_id, None)
@@ -398,7 +402,7 @@ class EditarHoja(SobreUnaHoja):
         # En el orden en que se leen: cada partida entra antes que lo que lleva dentro.
         en_orden = [filas[c.id] for c in calcular_hoja([renglon_de_dominio(f) for f in filas.values()])[0]]
         copias = [{**f, "id": nuevos[f["id"]], "parent_id": nuevos.get(f["parent_id"])} for f in en_orden]
-        return f"Copia de {hoja['folio']}", copias, _columnas(sobrecosto_de(hoja)) | {c: hoja[c] for c in _DEL_PROGRAMA}
+        return f"Copia de {hoja['folio']}", copias, _columnas(sobrecosto_de(hoja)) | {c: hoja[c] for c in _TAMBIEN_SE_COPIA}
 
     async def fijar_sobrecosto(self, hoja_id: UUID, sobrecosto: Sobrecosto, *, rol: Rol, usuario_id: UUID) -> None:
         """Por debajo del mínimo solo lo guarda Control de obra: con eso autoriza ese piso para esta hoja."""

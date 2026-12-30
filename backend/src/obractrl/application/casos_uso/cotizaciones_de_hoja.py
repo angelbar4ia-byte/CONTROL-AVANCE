@@ -45,7 +45,8 @@ from obractrl.domain.proyectos.reglas import Prototipo
 from obractrl.domain.shared.diccionario import Rol
 from obractrl.domain.shared.normalizacion import normalizar
 
-__all__ = ["ComandoCotizarHoja", "ComandoObraDeCotizacion", "CotizacionesDeHoja", "ObraDeCotizacion"]
+__all__ = ["ComandoCotizarHoja", "ComandoObraDeCotizacion", "CotizacionesDeHoja", "ObraDeCotizacion", "lineas_de"]
+
 
 @dataclass(frozen=True, slots=True)
 class ComandoCotizarHoja:
@@ -93,7 +94,7 @@ class CotizacionesDeHoja:
     async def comparar(self, una: UUID, otra: UUID) -> dict[str, Any]:
         """Qué cambió de la más antigua a la más reciente, se pidan en el orden que se pidan."""
         antes, ahora = sorted([await self._una(una), await self._una(otra)], key=lambda c: (c["creada_en"], c["folio"]))
-        r = comparar(_lineas(antes["renglones"]), _lineas(ahora["renglones"]))
+        r = comparar(lineas_de(antes["renglones"]), lineas_de(ahora["renglones"]))
         return {
             "antes": _lado(antes), "ahora": _lado(ahora), "iguales": r.iguales, "diferencia": r.diferencia,
             **{c: getattr(r, c) for c in ("agregado", "quitado", "por_cantidad", "por_costo", "por_sobrecosto")},
@@ -134,7 +135,8 @@ class CotizacionesDeHoja:
                             **{
                                 k: filas[c.id][k]
                                 for k in (
-                                    "concepto_id", "clave", "descripcion", "unidad", "cantidad", "clave_cliente", "descripcion_cliente", "unidad_cliente",
+                                    "concepto_id", "clave", "descripcion", "unidad", "cantidad",
+                                    "clave_cliente", "descripcion_cliente", "unidad_cliente", "fila_cliente",
                                 )
                             },
                             "costo_unitario": filas[c.id]["precio_unitario"], "costo": c.importe,
@@ -159,7 +161,7 @@ class CotizacionesDeHoja:
             await self._uow.commit()
 
 
-def _lineas(renglones: list[dict[str, Any]]) -> list[Linea]:
+def lineas_de(renglones: list[dict[str, Any]]) -> list[Linea]:
     """`renglones` va en el orden en que se lee la cotización: cada partida antes que lo suyo."""
     ruta: dict[UUID | None, tuple[str, ...]] = {None: ()}
     lineas: list[Linea] = []
