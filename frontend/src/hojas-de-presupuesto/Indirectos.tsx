@@ -5,7 +5,7 @@
  * cuándo paga el cliente. Calcularlos no mueve el precio de venta: eso lo hace el botón, con el mismo guardado del sobrecosto.
  */
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
 import {
@@ -22,7 +22,7 @@ import {
 } from '@/api/generado/indirectos-de-hoja/indirectos-de-hoja';
 import type { Cada, CondicionesDePagoPeticion, FinanciamientoRespuesta, HojaRespuesta, IndirectosDeHojaRespuesta, SobrecostoPeticion } from '@/api/generado/modelo';
 import { puedePreparar } from '@/catalogo-global/reglas';
-import { CampoQueGuarda } from '@/lib/CampoQueGuarda';
+import { CampoQueGuarda, ListaQueGuarda } from '@/lib/CampoQueGuarda';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtMXN } from '@/lib/formato';
 import { PdfOExcel } from '@/lib/PdfOExcel';
@@ -74,6 +74,7 @@ function AsiQueda({ hoja, calculo: c, edita, autoriza, ocupado, onUsar }: Omit<P
   const debajo = p != null && quedaBajoElMinimo(Number(p.sobrecosto_pct), autoriza ? hoja.venta.minimo_de_la_organizacion_pct : hoja.venta.minimo_pct);
   return (
     <section className="card" aria-label="Así queda el precio de venta">
+      <Encabezado titulo="Así queda el precio de venta">Con lo capturado aquí abajo. Nada cambia hasta que lo uses.</Encabezado>
       <div className="card__body col gap-12" style={{ maxWidth: 660 }}>
         {p && <DesgloseDeVenta costo={hoja.total} venta={p.total_venta} desglose={p} />}
         {c.no_cabe && (
@@ -217,7 +218,7 @@ function OficinaCentral({ calculo: { central, indirectos, costo_directo_anual },
   );
 }
 
-function Encabezado({ titulo, children }: { readonly titulo: string; readonly children: React.ReactNode }) {
+function Encabezado({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
   return (
     <div className="card__header">
       <div>
@@ -279,7 +280,7 @@ function TablaDeGastos<C extends CadaGasto>({
           <tbody>
             {gastos.length === 0 && (
               <tr>
-                <td colSpan={6} className="text-mute text-sm">
+                <td colSpan={4 + Number(conVeces) + Number(edita)} className="text-mute text-sm">
                   Sin gastos capturados.
                 </td>
               </tr>
@@ -321,7 +322,7 @@ function TablaDeGastos<C extends CadaGasto>({
                 <td>
                   {edita ? (
                     // Las veces estaban en la otra medida: seis meses no son seis semanas.
-                    <ElegirCada etiqueta={`Cada cuándo se paga ${g.descripcion}`} opciones={opciones} cada={g.cada} onCada={(cada) => void onCambiar(g.id, { cada, ...(conVeces && { veces: null }) })} />
+                    <ElegirCada etiqueta={`Cada cuándo se paga ${g.descripcion}`} opciones={opciones} cada={g.cada} onCada={(cada) => onCambiar(g.id, { cada, ...(conVeces && { veces: null }) })} />
                   ) : (
                     CADA_GASTO[g.cada]
                   )}
@@ -369,15 +370,15 @@ function TablaDeGastos<C extends CadaGasto>({
   );
 }
 
-function ElegirCada<C extends CadaGasto>({ etiqueta, opciones, cada, onCada }: { readonly etiqueta: string; readonly opciones: readonly C[]; readonly cada: C; readonly onCada: (cada: C) => void }) {
+function ElegirCada<C extends CadaGasto>({ etiqueta, opciones, cada, onCada }: { readonly etiqueta: string; readonly opciones: readonly C[]; readonly cada: C; readonly onCada: (cada: C) => Promise<boolean> | void }) {
   return (
-    <select className="select" style={{ width: 'auto' }} aria-label={etiqueta} value={cada} onChange={(e) => onCada(e.target.value as C)}>
+    <ListaQueGuarda className="select" style={{ width: 'auto' }} aria-label={etiqueta} valor={cada} onGuardar={onCada}>
       {opciones.map((c) => (
         <option key={c} value={c}>
           {CADA_GASTO[c]}
         </option>
       ))}
-    </select>
+    </ListaQueGuarda>
   );
 }
 
@@ -461,12 +462,12 @@ function Financiamiento({ hojaId, calculo: { condiciones: c, financiamiento: f }
           {campo('Anticipo (%)', 'Sin anticipo', c.anticipo_pct, numeroEntre(0, 100, 2), (anticipo_pct) => fijar({ anticipo_pct }))}
           <label className="field">
             <span className="field__label">Se estima cada</span>
-            <select
+            <ListaQueGuarda<Cada | ''>
               className="select"
               style={{ width: 130 }}
               disabled={!edita}
-              value={c.estimaciones_cada ?? ''}
-              onChange={(e) => void fijar({ estimaciones_cada: (e.target.value || null) as Cada | null })}
+              valor={c.estimaciones_cada ?? ''}
+              onGuardar={(cada) => fijar({ estimaciones_cada: cada || null })}
             >
               <option value="">Sin capturar</option>
               {(Object.keys(CADA) as Cada[]).map((k) => (
@@ -474,7 +475,7 @@ function Financiamiento({ hojaId, calculo: { condiciones: c, financiamiento: f }
                   {CADA[k]}
                 </option>
               ))}
-            </select>
+            </ListaQueGuarda>
           </label>
           {campo('Días que tarda en pagar', 'Sin capturar', c.dias_de_cobro, numeroEntre(0, 365), (dias) => fijar({ dias_de_cobro: dias === null ? null : Number(dias) }))}
           {campo('Tasa anual (%)', 'Sin capturar', c.tasa_anual_pct, numeroEntre(0, 200, 4), (tasa_anual_pct) => fijar({ tasa_anual_pct }))}

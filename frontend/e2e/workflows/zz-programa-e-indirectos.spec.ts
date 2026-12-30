@@ -113,6 +113,8 @@ test('Presupuesto a un cliente: programa de suministros, indirectos y financiami
 
   // La oficina central es de todos: se quita.
   await oficina.getByRole('button', { name: 'Quitar Renta' }).click();
+  // Con lo que decía, por si fue sin querer, y a la vista aunque se quite desde abajo de la página.
+  await expect(control.getByText('Se quitó «Renta»: $10,000.00 por mes.')).toBeInViewport();
   await expect(oficina.getByText('Sin gastos capturados.')).toBeVisible();
   await capturar(control, 'Costo directo que la empresa construye al año', '');
   await control.reload();

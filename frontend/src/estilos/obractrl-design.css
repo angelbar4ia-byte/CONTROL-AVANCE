@@ -1255,6 +1255,16 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .xls__cell.is-num { text-align: right; font-variant-numeric: tabular-nums; }
 .xls__cell.is-total { background: oklch(92% 0.05 155); font-weight: 600; }
 
+/* Lo que pasó con lo último que se guardó. Se queda a la vista: en una página larga se captura muy abajo de donde empieza. */
+.aviso-pegado { position: sticky; top: 8px; z-index: 5; margin-bottom: 8px; }
+.aviso-pegado--hecho {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 4px 6px 4px 12px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+}
+
 /* ===== Toast =============================================== */
 .toast-wrap {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);

@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { numeroEntre } from '@/hojas-de-presupuesto/reglas';
-import { CampoQueGuarda } from '@/lib/CampoQueGuarda';
+import { CampoQueGuarda, ListaQueGuarda } from '@/lib/CampoQueGuarda';
 
 const leer = numeroEntre(1, 260);
 const campo = () => screen.getByRole<HTMLInputElement>('textbox');
@@ -65,5 +65,29 @@ describe('el campo que guarda', () => {
     rerender(<CampoQueGuarda valor="15" leer={leer} onGuardar={guardar} />);
     rerender(<CampoQueGuarda valor="8" leer={leer} onGuardar={guardar} />);
     expect(campo()).toHaveValue('8');
+  });
+});
+
+describe('la lista que guarda', () => {
+  it('enseña lo elegido mientras se guarda; si no se pudo, vuelve al guardado', async () => {
+    let responder = (_guardado: boolean) => {};
+    const guardar = () => new Promise<boolean>((listo) => (responder = listo));
+    const lista = (valor: string) => (
+      <ListaQueGuarda valor={valor} onGuardar={guardar}>
+        <option value="mes">Mes</option>
+        <option value="semana">Semana</option>
+      </ListaQueGuarda>
+    );
+    const { rerender } = render(lista('mes'));
+    const elegir = () => fireEvent.change(screen.getByRole('combobox'), { target: { value: 'semana' } });
+    elegir();
+    expect(screen.getByRole('combobox')).toHaveValue('semana');
+    await act(async () => responder(false));
+    expect(screen.getByRole('combobox')).toHaveValue('mes');
+    elegir();
+    rerender(lista('semana'));
+    await act(async () => responder(true));
+    rerender(lista('mes'));
+    expect(screen.getByRole('combobox')).toHaveValue('mes');
   });
 });

@@ -6,7 +6,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -171,10 +171,17 @@ export default function Hoja() {
       </div>
 
       {hoja.archivada_en && <p className="text-sm text-mute">Está archivado: se consulta, no se cambia.</p>}
-      {error && <ErrorBanner mensaje={error} />}
+      {error && (
+        <div className="aviso-pegado">
+          <ErrorBanner mensaje={error} />
+        </div>
+      )}
       {aviso && (
-        <div className="text-sm mb-8" role="status">
-          {aviso}
+        <div className="aviso-pegado aviso-pegado--hecho text-sm">
+          <span role="status">{aviso}</span>
+          <button type="button" className="btn btn--ghost btn--sm" aria-label="Ocultar el aviso" onClick={() => setAviso(null)}>
+            <X size={14} aria-hidden />
+          </button>
         </div>
       )}
 
