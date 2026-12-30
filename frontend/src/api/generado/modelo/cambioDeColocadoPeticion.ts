@@ -9,6 +9,7 @@ import type { CambioDeColocadoPeticionTipo } from "./cambioDeColocadoPeticionTip
 import type { CambioDeColocadoPeticionEspacioId } from "./cambioDeColocadoPeticionEspacioId";
 import type { CambioDeColocadoPeticionOpciones } from "./cambioDeColocadoPeticionOpciones";
 import type { CambioDeColocadoPeticionGiroGrados } from "./cambioDeColocadoPeticionGiroGrados";
+import type { CambioDeColocadoPeticionSubidaM } from "./cambioDeColocadoPeticionSubidaM";
 
 export interface CambioDeColocadoPeticion {
   tipo?: CambioDeColocadoPeticionTipo;
@@ -17,4 +18,6 @@ export interface CambioDeColocadoPeticion {
   opciones?: CambioDeColocadoPeticionOpciones;
   /** Hacia dónde mira el símbolo en el plano. */
   giro_grados?: CambioDeColocadoPeticionGiroGrados;
+  /** Metros que sube o baja el tramo, además de lo que mide en planta. */
+  subida_m?: CambioDeColocadoPeticionSubidaM;
 }

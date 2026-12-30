@@ -17,4 +17,5 @@ export const ElementoDeArtefactoRegla = {
   por_metro_de_perimetro: "por_metro_de_perimetro",
   por_metro_de_ancho: "por_metro_de_ancho",
   uno_cada: "uno_cada",
+  por_largo: "por_largo",
 } as const;

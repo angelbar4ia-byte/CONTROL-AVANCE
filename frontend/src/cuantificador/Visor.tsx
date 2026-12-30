@@ -104,6 +104,8 @@ export interface TrazoVisible {
   readonly resaltado?: boolean;
   /** El cuerpo de una línea con grosor (un muro), ya como anillo en coordenadas de plano. */
   readonly banda?: readonly Punto[];
+  /** Tramo de una línea principal (agua o drenaje): se dibuja más grueso y con su color. */
+  readonly lineaPrincipal?: string;
 }
 
 /** Un trazo de la versión anterior del plano, dibujado como fantasma (empalme de versiones). */
@@ -912,6 +914,7 @@ export function Visor({
           t.porRevisar && 'is-por-revisar',
           t.aprobado && 'is-aprobado',
           t.resaltado && 'is-medicion',
+          t.lineaPrincipal && `is-linea-principal is-linea-${t.lineaPrincipal}`,
           // Una línea abierta no se rellena: con 3 o más puntos SVG la cerraría y pintaría un triángulo.
           ['LineString', 'MultiLineString'].includes(String(t.geometry.type)) && 'is-linea',
         ]

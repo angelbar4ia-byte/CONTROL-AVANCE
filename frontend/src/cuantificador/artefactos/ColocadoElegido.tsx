@@ -16,6 +16,8 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 
 import { DondeCuenta } from '../DondeCuenta';
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
+import { LoQueCuentaLaLinea, SubidaDelTramo } from './LineaDelTramo';
+import { metrosQueCubre } from './reglas';
 
 interface Props {
   readonly obraId: string;
@@ -72,6 +74,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
     return hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { opciones: siguientes } }), 'Cambiado.');
   };
   const cosa = colocado.vano_id ?? colocado.trazo_id ?? colocado.en_trazo;
+  const esTramoDeLinea = (ficha.data?.elementos ?? []).some((e) => e.regla === 'por_largo');
 
   return (
     <section className="artefacto-colocado" aria-label="Artefacto colocado" data-testid="artefacto-colocado">
@@ -97,6 +100,17 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
         </label>
       )}
       {error && <ErrorBanner mensaje={error} />}
+      {(colocado.lineas ?? []).map((l) => (
+        <LoQueCuentaLaLinea key={l.uid} linea={l} />
+      ))}
+      {esTramoDeLinea && (
+        <SubidaDelTramo
+          key={`${colocado.id}-${colocado.subida_m ?? 0}`}
+          subida={colocado.subida_m ?? 0}
+          disabled={!puedeEditar || ocupado}
+          onCambiar={(subida_m) => void hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { subida_m } }), 'Subida guardada.')}
+        />
+      )}
       {!ficha.data && <p className="text-mute text-xs">Cargando lo que lleva…</p>}
       <ul aria-label="Elementos de este artefacto">
         {(ficha.data?.elementos ?? []).map((e) => {
@@ -111,7 +125,25 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
                 </span>
               </label>
               {colocado.ya_contados?.[e.uid] && <span className="text-xs text-mute">No suma aquí: {colocado.ya_contados[e.uid]}</span>}
-              {e.conceptos.length > 1 && (
+              {e.regla === 'por_largo' && (
+                <select
+                  className="select"
+                  aria-label={`Cuál se cuenta en ${e.nombre}`}
+                  value={opciones[e.uid]?.concepto_id ?? ''}
+                  disabled={!puedeEditar || ocupado || !va}
+                  onChange={(x) => void conOpcion(e.uid, { concepto_id: x.target.value || null })}
+                >
+                  <option value="">La que cubra el largo</option>
+                  {[...e.conceptos]
+                    .sort((a, b) => Number(a.cubre_m) - Number(b.cubre_m))
+                    .map((c) => (
+                      <option key={c.concepto_id} value={c.concepto_id}>
+                        {metrosQueCubre(c.cubre_m ?? 0)} m · {c.clave}
+                      </option>
+                    ))}
+                </select>
+              )}
+              {e.regla !== 'por_largo' && e.conceptos.length > 1 && (
                 <select
                   className="select"
                   aria-label={`Equivalente de ${e.nombre}`}

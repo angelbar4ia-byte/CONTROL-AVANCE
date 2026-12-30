@@ -10,7 +10,7 @@ import type { ErrorApi } from '@/api/cliente';
 import { useListarArtefactosApiV1ArtefactosGet, usePonerArtefactoEnTrazoApiV1TrazosTrazoIdArtefactoPut } from '@/api/generado/artefactos/artefactos';
 
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
-import { porGrupo, sePuedePoner } from './instalaciones';
+import { esDeInstalacion, porGrupo, sePuedePoner } from './instalaciones';
 import { resumirAvisos } from './propuestas';
 
 interface Props {
@@ -26,7 +26,7 @@ export function PonerMueble({ trazoId, onCambio, onError, sinMuebles }: Props) {
   const poner = usePonerArtefactoEnTrazoApiV1TrazosTrazoIdArtefactoPut<ErrorApi>();
   const [elegido, setElegido] = useState('');
   const [tipo, setTipo] = useState('');
-  const grupos = porGrupo((lista.data ?? []).filter(sePuedePoner));
+  const grupos = porGrupo((lista.data ?? []).filter((a) => esDeInstalacion(a) && sePuedePoner(a)));
   if (lista.isLoading) return null;
   if (grupos.length === 0) return <>{sinMuebles}</>;
   const mueble = grupos.flatMap((g) => g.muebles).find((a) => a.id === elegido) ?? null;

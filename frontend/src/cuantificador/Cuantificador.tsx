@@ -293,8 +293,9 @@ import { PanelVolumen } from './PanelVolumen';
 import { useListarArtefactosApiV1ArtefactosGet } from '@/api/generado/artefactos/artefactos';
 import { ColocadoElegido } from './artefactos/ColocadoElegido';
 import { EditorDeArtefacto } from './artefactos/EditorDeArtefacto';
-import { marcasDeArtefactos } from './artefactos/marcas';
-import { esGeneral, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto, rotuloEnElPlano } from './artefactos/reglas';
+import { marcasDeArtefactos, trazosDeLineas } from './artefactos/marcas';
+import { esGeneral, esPorLargo, GEOMETRIA_DE_LA_FORMA, HERRAMIENTA_DE_LA_FORMA, herramientaDeArtefacto, rotuloEnElPlano } from './artefactos/reglas';
+import { LargoDeLaLinea } from './artefactos/LargoDeLaLinea';
 import { useColocacion } from './artefactos/useColocacion';
 import { GuardarComoJuego } from './artefactos/GuardarComoJuego';
 import { POR_LLAMADA, borrarPorPartes, guardarPorPartes, resumirAvisos, sinLoPuesto } from './artefactos/propuestas';
@@ -1020,9 +1021,13 @@ export function EspacioDeTrazo({
     [featuresVisibles, unidadesPorMetro, trazosDeLaMedicion, coloresDeMedicion],
   );
   // Las marcas de la solicitud se pintan como una capa propia con su color: no son trazos del proyecto.
+  const lineasDelPlano = useMemo(() => trazosDeLineas(colocacion.colocados), [colocacion.colocados]);
   const trazosConMarcas = useMemo<TrazoVisible[]>(
     () => [
-      ...trazosVisibles,
+      ...trazosVisibles.map((t) => {
+        const lineaPrincipal = lineasDelPlano.get(t.id);
+        return lineaPrincipal ? { ...t, lineaPrincipal } : t;
+      }),
       ...marcasDelPlanoSolicitud.map((m) => ({
         id: `marca-${m.id}`,
         geometry: m.geometry as unknown as TrazoVisible['geometry'],
@@ -1032,7 +1037,7 @@ export function EspacioDeTrazo({
         resaltado: true,
       })),
     ],
-    [trazosVisibles, marcasDelPlanoSolicitud],
+    [trazosVisibles, marcasDelPlanoSolicitud, lineasDelPlano],
   );
   const notasConsulta = useNotasDePlanoApiV1PlanosPlanoIdNotasGet<
     NotaPlanoDetalleRespuesta[],
@@ -1825,7 +1830,8 @@ export function EspacioDeTrazo({
 
   /** Elegir un artefacto general (A2) deja lista la herramienta de su forma: cada trazo lo pone, sin ventana. */
   function elegirGeneral(a: Artefacto) {
-    cambiarHerramienta(HERRAMIENTA_DE_LA_FORMA[a.forma]);
+    // Una línea principal se traza siguiendo el recorrido: varios clics, y doble clic o Enter la termina.
+    cambiarHerramienta(esPorLargo(a) ? 'polilinea' : HERRAMIENTA_DE_LA_FORMA[a.forma]);
     setMuroNuevo({ ...muroNuevo, plantillaId: null });
     setGrosorM(null);
     colocacion.elegir(a);
@@ -2480,6 +2486,11 @@ export function EspacioDeTrazo({
       }
       if (borrador.length > 0) setTramosContorno([...tramosContorno, siguienteTramo(tramosContorno, modoContorno)]);
       setBorrador([...borrador, p]);
+      return;
+    }
+    const ultimo = borrador[borrador.length - 1];
+    if (ultimo && colocacion.activo && esPorLargo(colocacion.activo) && Math.hypot(p[0] - ultimo[0], p[1] - ultimo[1]) <= tolerancia / 2) {
+      terminar(); // El segundo clic de un doble clic.
       return;
     }
     const clics = [...borrador, p];
@@ -4757,8 +4768,20 @@ export function EspacioDeTrazo({
                 {(colocacion.activo || colocacion.juego) && (
                   <div className="badge badge--info row" data-testid="trazando-con" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'normal', height: 'auto', maxWidth: '100%' }}>
                     <span>
-                      Trazando con «{colocacion.activo?.nombre ?? colocacion.juego?.nombre}» · {colocacion.puestos === 1 ? '1 puesto' : `${colocacion.puestos} puestos`} · Esc para terminar
+                      Trazando con «{colocacion.activo?.nombre ?? colocacion.juego?.nombre}» ·{' '}
+                      {colocacion.activo && esPorLargo(colocacion.activo)
+                        ? `${colocacion.puestos === 1 ? '1 tramo' : `${colocacion.puestos} tramos`} · doble clic o Enter termina el tramo`
+                        : colocacion.puestos === 1 ? '1 puesto' : `${colocacion.puestos} puestos`}{' '}
+                      · Esc para terminar
                     </span>
+                    {colocacion.activo && esPorLargo(colocacion.activo) && plano && (
+                      <LargoDeLaLinea
+                        artefactoId={colocacion.activo.autorizacion.se_traza_con_id ?? colocacion.activo.id}
+                        planoId={plano.id}
+                        tipo={colocacion.tipo}
+                        enCursoM={largoDe(borrador.length > 0 && cursor ? [...borrador, cursor] : borrador) / unidadesPorMetro}
+                      />
+                    )}
                     {colocacion.activo && colocacion.activo.tipos.length > 0 && (
                       <select
                         className="select"

@@ -7,6 +7,7 @@
  */
 import type { ConceptoEquivalenteEtiqueta } from "./conceptoEquivalenteEtiqueta";
 import type { ConceptoEquivalenteUnidad } from "./conceptoEquivalenteUnidad";
+import type { ConceptoEquivalenteCubreM } from "./conceptoEquivalenteCubreM";
 
 export interface ConceptoEquivalente {
   concepto_id: string;
@@ -15,4 +16,5 @@ export interface ConceptoEquivalente {
   descripcion: string;
   unidad: ConceptoEquivalenteUnidad;
   activo: boolean;
+  cubre_m?: ConceptoEquivalenteCubreM;
 }

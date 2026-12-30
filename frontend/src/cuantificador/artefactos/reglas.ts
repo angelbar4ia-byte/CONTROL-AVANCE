@@ -5,7 +5,7 @@ import type { Artefacto, ArtefactoPeticion, ElementoCosteado } from '@/api/gener
 import type { Herramienta } from '../geometria';
 
 export type Forma = 'punto' | 'linea' | 'area' | 'vano';
-export type Regla = 'por_pieza' | 'por_metro' | 'por_m2' | 'por_metro_de_perimetro' | 'por_metro_de_ancho' | 'uno_cada';
+export type Regla = 'por_pieza' | 'por_metro' | 'por_m2' | 'por_metro_de_perimetro' | 'por_metro_de_ancho' | 'uno_cada' | 'por_largo';
 
 export const GENERAL = 'general:';
 export const GENERAL_NUEVO = `${GENERAL}nuevo`;
@@ -21,10 +21,11 @@ export const NOMBRE_DE_LA_REGLA: Readonly<Record<Regla, string>> = {
   por_metro_de_perimetro: 'por metro de perímetro',
   por_metro_de_ancho: 'por metro de ancho',
   uno_cada: 'uno cada tantos metros',
+  por_largo: 'una, la que cubra el largo',
 };
 export const REGLAS_DE_LA_FORMA: Readonly<Record<Forma, readonly Regla[]>> = {
   punto: ['por_pieza'],
-  linea: ['por_pieza', 'por_metro', 'uno_cada'],
+  linea: ['por_pieza', 'por_metro', 'uno_cada', 'por_largo'],
   area: ['por_pieza', 'por_m2', 'por_metro_de_perimetro', 'uno_cada'],
   vano: ['por_pieza', 'por_metro_de_perimetro', 'por_metro_de_ancho', 'por_m2'],
 };
@@ -35,6 +36,8 @@ export interface ConceptoDelBorrador {
   readonly descripcion: string;
   readonly unidad: string;
   readonly etiqueta: string | null;
+  /** Metros que cubre: solo en «la que cubra el largo». */
+  readonly cubre_m?: string;
 }
 
 export interface ElementoDelBorrador {
@@ -52,6 +55,8 @@ export interface ElementoDelBorrador {
   readonly tipos: readonly string[] | null;
   readonly servicio: 'electrica' | 'hidraulica' | 'sanitaria' | 'gas' | null;
   readonly lados: 3 | 4 | null;
+  /** Los recorridos de las salidas llegan a esta línea. */
+  readonly recibe_recorridos?: boolean;
   readonly conceptos: readonly ConceptoDelBorrador[];
 }
 
@@ -108,12 +113,14 @@ export function borradorDe(a: Artefacto): Borrador {
       tipos: e.tipos ?? null,
       servicio: e.servicio ?? null,
       lados: e.lados === 3 || e.lados === 4 ? e.lados : null,
+      ...(e.regla === 'por_largo' ? { recibe_recorridos: e.recibe_recorridos === true } : {}),
       conceptos: e.conceptos.map((c) => ({
         concepto_id: c.concepto_id,
         clave: c.clave,
         descripcion: c.descripcion,
         unidad: c.unidad ?? '',
         etiqueta: c.etiqueta,
+        ...(e.regla === 'por_largo' ? { cubre_m: sinCeros(c.cubre_m) } : {}),
       })),
     })),
   };
@@ -126,6 +133,10 @@ export function faltaParaGuardar(b: Borrador): string | null {
   if (sinCantidad) return `Falta la cantidad de «${sinCantidad.nombre}».`;
   const sinCada = b.elementos.find((e) => e.regla === 'uno_cada' && !(Number(e.cada_m) > 0));
   if (sinCada) return `Falta cada cuántos metros va «${sinCada.nombre}».`;
+  for (const e of b.elementos.filter((x) => x.regla === 'por_largo')) {
+    const sinMetros = e.conceptos.find((c) => !(Number(c.cubre_m) > 0));
+    if (sinMetros) return `Falta cuántos metros cubre ${sinMetros.clave} en «${e.nombre}».`;
+  }
   return null;
 }
 
@@ -152,7 +163,8 @@ export function peticionDe(b: Borrador): ArtefactoPeticion {
       tipos: e.tipos === null || b.tipos.length === 0 ? null : [...e.tipos],
       servicio: e.servicio,
       lados: e.lados,
-      conceptos: e.conceptos.map((c) => ({ concepto_id: c.concepto_id, etiqueta: c.etiqueta })),
+      ...(e.regla === 'por_largo' ? { recibe_recorridos: e.recibe_recorridos === true } : {}),
+      conceptos: e.conceptos.map((c) => ({ concepto_id: c.concepto_id, etiqueta: c.etiqueta, ...(e.regla === 'por_largo' ? { cubre_m: c.cubre_m } : {}) })),
     })),
   };
 }
@@ -180,6 +192,14 @@ const HERRAMIENTAS_DE_LA_FORMA: Readonly<Record<Forma, readonly Herramienta[]>> 
   area: ['poligono', 'rectangulo', 'circulo', 'elipse', 'contorno', 'rectangulo_l', 'circulo_l', 'elipse_l'],
   vano: ['seleccionar'],
 };
+/** El artefacto es una línea que cuenta una, la que cubra el largo (las líneas principales). */
+export const esPorLargo = (a: Pick<Artefacto, 'forma' | 'elementos'>): boolean => a.forma === 'linea' && a.elementos.some((e) => e.regla === 'por_largo');
+
+/** Un largo en metros, con un decimal: «41.3». */
+export const metros = (m: number): string => m.toFixed(1);
+/** Los metros que cubre un concepto, sin decimales de relleno: «48», «27.5». */
+export const metrosQueCubre = (m: number | string): string => String(Number(Number(m).toFixed(2)));
+
 /** ¿Con esa herramienta se sigue trazando el artefacto? Moverse y acercar no lo sueltan. */
 export const herramientaDeArtefacto = (forma: Forma, herramienta: Herramienta): boolean =>
   herramienta === 'mano' || herramienta === 'zoom' || HERRAMIENTAS_DE_LA_FORMA[forma].includes(herramienta);

@@ -12,6 +12,7 @@ import type { ArtefactoColocadoSimbolo } from "./artefactoColocadoSimbolo";
 import type { ArtefactoColocadoTipo } from "./artefactoColocadoTipo";
 import type { ArtefactoColocadoEspacioId } from "./artefactoColocadoEspacioId";
 import type { ArtefactoColocadoOpciones } from "./artefactoColocadoOpciones";
+import type { LineaDelColocado } from "./lineaDelColocado";
 import type { ArtefactoColocadoAvisoDeRecorrido } from "./artefactoColocadoAvisoDeRecorrido";
 import type { ArtefactoColocadoVersionParaActualizar } from "./artefactoColocadoVersionParaActualizar";
 import type { ArtefactoColocadoYaContados } from "./artefactoColocadoYaContados";
@@ -33,6 +34,9 @@ export interface ArtefactoColocado {
   espacio_id: ArtefactoColocadoEspacioId;
   opciones: ArtefactoColocadoOpciones;
   giro_grados?: number;
+  subida_m?: number;
+  /** Lo que mide y cuenta la línea completa de la que es tramo. */
+  lineas?: LineaDelColocado[];
   /** Los recorridos que salieron con él. */
   recorridos?: string[];
   /** Por qué no trajo recorrido; solo en la respuesta de quien lo cambió. */

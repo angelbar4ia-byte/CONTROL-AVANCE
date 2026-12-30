@@ -9,6 +9,7 @@ import type { ArtefactoEnTrazoPeticionTipo } from "./artefactoEnTrazoPeticionTip
 import type { ArtefactoEnTrazoPeticionEspacioId } from "./artefactoEnTrazoPeticionEspacioId";
 import type { ArtefactoEnTrazoPeticionOpciones } from "./artefactoEnTrazoPeticionOpciones";
 import type { ArtefactoEnTrazoPeticionGiroGrados } from "./artefactoEnTrazoPeticionGiroGrados";
+import type { ArtefactoEnTrazoPeticionSubidaM } from "./artefactoEnTrazoPeticionSubidaM";
 
 export interface ArtefactoEnTrazoPeticion {
   artefacto_id: string;
@@ -21,4 +22,6 @@ export interface ArtefactoEnTrazoPeticion {
   reemplazar?: boolean;
   /** Hacia dónde mira el símbolo en el plano. */
   giro_grados?: ArtefactoEnTrazoPeticionGiroGrados;
+  /** Metros que sube o baja el tramo, además de lo que mide en planta. */
+  subida_m?: ArtefactoEnTrazoPeticionSubidaM;
 }

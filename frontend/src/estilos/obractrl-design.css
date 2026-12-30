@@ -2524,6 +2524,18 @@ html[data-theme="oscuro"] .badge--info { color: var(--c-info); }
 .visor__trazo.is-aprobado path { stroke: var(--c-ok); }
 .visor__trazo.is-aprobado circle { fill: var(--c-ok); stroke: var(--c-ok); }
 .visor__trazo.is-aprobado.is-selected path { stroke: var(--c-ok); stroke-width: 3.5; }
+/* Líneas principales: más gruesas que un recorrido y con color de servicio. La caliente va además a rayas, y cada línea se rotula (AF, AC…). */
+.visor__trazo.is-linea-principal path { stroke: var(--c-linea, #5b6472); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.visor__trazo.is-linea-principal circle { fill: var(--c-linea, #5b6472); stroke: var(--c-linea, #5b6472); }
+.visor__trazo.is-linea-principal.is-selected path { stroke: var(--c-linea, #5b6472); stroke-width: 9; }
+.visor__trazo.is-linea-af { --c-linea: #1f77d0; }
+.visor__trazo.is-linea-ac { --c-linea: #d9482b; }
+.visor__trazo.is-linea-ac path { stroke-dasharray: 12 8; }
+.visor__trazo.is-linea-dr { --c-linea: #8d6235; }
+.visor__trazo.is-linea-ch { --c-linea: #12877c; }
+.visor__trazo.is-linea-ch path { stroke-dasharray: 2 8; }
+.visor__trazo.is-linea-td { --c-linea: #4353b5; }
+.visor__trazo.is-linea-td path { stroke-dasharray: 16 7 2 7; }
 .visor__nota path { fill: var(--c-warn-soft); stroke: var(--c-warn); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .visor__nota.is-selected path { fill: var(--c-warn); stroke: var(--c-text); stroke-width: 3; }
 .visor__nota.is-por-revisar path { stroke-dasharray: 4 3; }
@@ -3533,6 +3545,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .artefacto-general .artefacto-general__regla { width: auto; max-width: 100%; }
 .artefacto-general__mas td { background: var(--c-panel); }
 .artefacto-general__linea { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: var(--fs-sm); }
+.artefacto-general__cubre { display: inline-flex; gap: 4px; align-items: center; }
 .artefacto-general__clave { display: inline-flex; align-items: center; }
 .artefacto-general__casilla { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; font-size: var(--fs-sm); }
 .artefacto-general__total { justify-self: stretch; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; justify-content: flex-end; margin: 0; padding: 8px 0; border-top: 1px solid var(--c-line); }
@@ -3586,6 +3599,7 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .instalaciones__falta { display: block; font-size: var(--fs-xs); color: var(--c-text); opacity: 0.75; }
 .instalaciones__validar li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 130px); gap: 4px 8px; align-items: center; border-bottom: 1px solid var(--c-line); padding-bottom: 4px; }
 .instalaciones__validar li p { grid-column: 1 / -1; margin: 0; }
+.instalaciones__validar li .instalaciones__cubre { overflow-wrap: anywhere; }
 .instalaciones__clave { min-width: 0; width: 100%; }
 .instalaciones__carga p { margin: 0; }
 .instalaciones__barra { gap: 8px; align-items: center; flex-wrap: wrap; white-space: normal; height: auto; max-width: 100%; }

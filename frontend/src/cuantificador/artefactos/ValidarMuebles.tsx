@@ -8,6 +8,17 @@ import type { Artefacto, RevisionParaValidar } from '@/api/generado/modelo';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Sheet } from '@/lib/Sheet';
 
+import { metrosQueCubre } from './reglas';
+
+/** «27 m IHD-02002 · 48 m IHD-02003»: lo que puede contar una línea principal, de menor a mayor. */
+function loQueCubre(artefacto: Artefacto | undefined): string {
+  return (artefacto?.elementos ?? [])
+    .filter((e) => e.regla === 'por_largo')
+    .flatMap((e) => [...e.conceptos].sort((a, b) => Number(a.cubre_m) - Number(b.cubre_m)))
+    .map((c) => `${metrosQueCubre(c.cubre_m ?? 0)} m ${c.clave}`)
+    .join(' · ');
+}
+
 interface Props {
   readonly muebles: readonly Artefacto[];
   readonly onCerrar: () => void;
@@ -64,31 +75,35 @@ export function ValidarMuebles({ muebles, onCerrar, onValidados }: Props) {
         {error && <ErrorBanner mensaje={error} />}
         {!revision && !error && <p className="text-sm">Revisando…</p>}
         <ul className="instalaciones__validar" aria-label="Muebles por validar">
-          {(revision ?? []).map((x) => (
-            <li key={x.artefacto_id} data-mueble={x.nombre}>
-              <label className="artefacto-general__casilla">
+          {(revision ?? []).map((x) => {
+            const cubre = loQueCubre(muebles.find((m) => m.id === x.artefacto_id));
+            return (
+              <li key={x.artefacto_id} data-mueble={x.nombre}>
+                <label className="artefacto-general__casilla">
+                  <input
+                    type="checkbox"
+                    checked={elegidos.has(x.artefacto_id)}
+                    disabled={x.bloqueos.length > 0}
+                    onChange={(e) => alternar(x.artefacto_id, e.target.checked)}
+                  />
+                  <span>{x.nombre}</span>
+                </label>
                 <input
-                  type="checkbox"
-                  checked={elegidos.has(x.artefacto_id)}
-                  disabled={x.bloqueos.length > 0}
-                  onChange={(e) => alternar(x.artefacto_id, e.target.checked)}
+                  className="input instalaciones__clave"
+                  aria-label={`Clave de ${x.nombre}`}
+                  value={claves[x.artefacto_id] ?? ''}
+                  maxLength={40}
+                  onChange={(e) => setClaves({ ...claves, [x.artefacto_id]: e.target.value })}
                 />
-                <span>{x.nombre}</span>
-              </label>
-              <input
-                className="input instalaciones__clave"
-                aria-label={`Clave de ${x.nombre}`}
-                value={claves[x.artefacto_id] ?? ''}
-                maxLength={40}
-                onChange={(e) => setClaves({ ...claves, [x.artefacto_id]: e.target.value })}
-              />
-              {[...x.bloqueos, ...x.avisos].map((t) => (
-                <p key={t} className="artefactos-lista__aviso text-xs">
-                  {t}
-                </p>
-              ))}
-            </li>
-          ))}
+                {cubre && <p className="text-xs text-mute instalaciones__cubre">{cubre}</p>}
+                {[...x.bloqueos, ...x.avisos].map((t) => (
+                  <p key={t} className="artefactos-lista__aviso text-xs">
+                    {t}
+                  </p>
+                ))}
+              </li>
+            );
+          })}
         </ul>
         {conAvisos > 0 && (
           <label className="artefacto-general__casilla">

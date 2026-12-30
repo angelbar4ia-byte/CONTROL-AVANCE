@@ -10,6 +10,7 @@ import type { InstanciaPeticionTipo } from "./instanciaPeticionTipo";
 import type { InstanciaPeticionEspacioId } from "./instanciaPeticionEspacioId";
 import type { InstanciaPeticionOpciones } from "./instanciaPeticionOpciones";
 import type { InstanciaPeticionGiroGrados } from "./instanciaPeticionGiroGrados";
+import type { InstanciaPeticionSubidaM } from "./instanciaPeticionSubidaM";
 
 export interface InstanciaPeticion {
   /** @maxLength 20000 */
@@ -21,4 +22,6 @@ export interface InstanciaPeticion {
   opciones?: InstanciaPeticionOpciones;
   /** Hacia dónde mira el símbolo en el plano. */
   giro_grados?: InstanciaPeticionGiroGrados;
+  /** Metros que sube o baja el tramo, además de lo que mide en planta. */
+  subida_m?: InstanciaPeticionSubidaM;
 }
