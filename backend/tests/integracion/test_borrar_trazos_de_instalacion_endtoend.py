@@ -10,11 +10,7 @@ import pytest
 
 from tests.integracion.casa_de_capas import API, ok
 from tests.integracion.conftest import Escenario
-from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
-    _trazo,
-    control,
-    residente,
-)
+from tests.integracion.test_matriz_de_losa_endtoend import _trazo, control, residente  # noqa: F401
 from tests.integracion.test_muebles_de_instalacion_endtoend import (
     CLAVES,
     Obra,
@@ -24,9 +20,7 @@ from tests.integracion.test_muebles_de_instalacion_endtoend import (
     _sql,
     _trazados,
 )
-from tests.integracion.test_primer_artefacto_muro_endtoend import (
-    presupuesto,  # noqa: F401
-)
+from tests.integracion.test_primer_artefacto_muro_endtoend import presupuesto  # noqa: F401
 from tests.integracion.test_zapata_corrida_endtoend import _calibrar, _zona
 
 # Los conceptos por metro que pagan el exceso de un recorrido, para que lo medido los muestre.

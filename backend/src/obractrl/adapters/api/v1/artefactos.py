@@ -484,6 +484,7 @@ class VanosSinArtefacto(BaseModel):
 
 class PonerEnLosQueYaEstanPeticion(BaseModel):
     vano_ids: list[UUID] | None = Field(default=None, max_length=2000, description="Solo estos; vacío: todos los de la obra que no llevan.")
+    tipo: str | None = Field(default=None, max_length=40, description="El tipo para los vanos cuyo artefacto lo tiene; en los demás, o vacío, el primero.")
 
 
 class QuitarDeVanosPeticion(BaseModel):
@@ -507,7 +508,7 @@ async def vanos_sin_artefacto(obra_id: UUID, caso_uso: ColocarArtefactosDep) -> 
     summary="Poner el artefacto de su tipo a las puertas y ventanas que no llevan ninguno",
 )
 async def poner_en_los_que_ya_estan(obra_id: UUID, peticion: PonerEnLosQueYaEstanPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
-    return await caso_uso.poner_en_los_que_ya_estan(obra_id, peticion.vano_ids, autor_id=ctx.usuario_id)
+    return await caso_uso.poner_en_los_que_ya_estan(obra_id, peticion.vano_ids, tipo=peticion.tipo, autor_id=ctx.usuario_id)
 
 
 @router.post(

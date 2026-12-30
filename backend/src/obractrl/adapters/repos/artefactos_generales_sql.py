@@ -11,7 +11,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from obractrl.domain.cuantificacion.artefacto_general import ErrorDeArtefactoGeneral
+from obractrl.domain.cuantificacion.artefacto_general import (
+    TIPOS_DE_VANO_SIN_ARTEFACTO,
+    ErrorDeArtefactoGeneral,
+)
 
 __all__ = ["RepositorioArtefactosGeneralesSQL"]
 
@@ -292,8 +295,8 @@ class RepositorioArtefactosGeneralesSQL:
     async def asignar_a_los_tipos_sin_artefacto(self, raiz_id: UUID) -> int:
         """Los tipos de vano que no llevan artefacto toman este; los castillos, domos y canceles de baño no llevan ninguno."""
         filas = await self._filas(
-            "update vano_version set artefacto_raiz_id = :r where artefacto_raiz_id is null and tipo not in ('castillo', 'domo', 'cancel_bano') returning id",
-            r=str(raiz_id),
+            "update vano_version set artefacto_raiz_id = :r where artefacto_raiz_id is null and tipo::text <> all(cast(:sin as text[])) returning id",
+            r=str(raiz_id), sin=list(TIPOS_DE_VANO_SIN_ARTEFACTO),
         )
         return len(filas)
 

@@ -13,7 +13,7 @@ export interface ArtefactoDelTipo {
   artefacto_id: string;
   raiz_id: string;
   nombre: string;
-  /** «Con marco de cantera», «Sin marco»… */
+  /** «Marco solo en fachada», «Marco también por dentro», «Sin marco». */
   tipos: TipoDelArtefactoDeVano[];
   puede_trazarse: boolean;
   se_traza_con_id: ArtefactoDelTipoSeTrazaConId;

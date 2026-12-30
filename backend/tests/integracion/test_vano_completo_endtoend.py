@@ -162,6 +162,16 @@ async def test_el_vano_de_un_muro_que_cambia_de_cara_a_lo_largo_y_el_que_la_sigu
     assert await metros(casa) == {"BOQ-INT": 15.3, "BOQ-FAC": 5.1, "BOQ-TOD": 15.3}
 
 
+async def test_un_centimetro_fuera_de_la_losa_no_da_afuera(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    """Las losas se dibujan a mano: que una puerta asome 1 cm de la suya no la vuelve de fachada."""
+    casa = await casa_con_boquillas(control, escenario, presupuesto)
+    a = await artefacto(casa)
+    muro = await casa.muro("pb", (0, -40), (10, -40), nivel=1)
+    await casa.losa("pb", casa.nivel[1], "POLYGON((-1 -42, 5 -42, 5 -38, -1 -38, -1 -42))")
+    await poner(casa, a, await vano(casa, muro, "puerta", "4.56"))  # de 4.11 a 5.01
+    assert await metros(casa) == {"BOQ-INT": 5.1, "BOQ-TOD": 5.1}
+
+
 async def casa_con_fachada(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> CasaDePartidas:
     """Las ramas del presupuesto real: la boquilla de fachada de recambio está en la albañilería de planta alta y la primera, en los acabados de fachada."""
     casa = CasaDePartidas(control, escenario, presupuesto)
@@ -297,7 +307,7 @@ async def test_el_tipo_de_vano_dice_que_artefacto_lleva(control: httpx.AsyncClie
         201,
     )
     sin = (await ok(await control.patch(ruta, json={"artefacto_id": otro["id"]})))["artefacto"]
-    assert (sin["puede_trazarse"], sin["se_traza_con_id"]) == (False, None) and sin["motivo"]
+    assert (sin["puede_trazarse"], sin["se_traza_con_id"], sin["motivo"]) == (False, None, "Falta que Control de obra lo valide y le ponga clave.")
     # Solo artefactos de puerta o ventana; los castillos no llevan ninguno.
     punto = await ok(
         await control.post(
@@ -513,3 +523,22 @@ async def test_se_coloca_con_el_marco_solo_en_fachada_y_se_puede_elegir_tambien_
     assert await medido() == {
         "ACA-01050": 9.9, "ACA-01060": 9.9, "ACA-01052": 4.8, "ACA-01071": 4.8, "ACA-07011": 4.8, "ACA-07012": 5.1, "ACA-08030": 9.9,
     }
+
+
+async def test_ponerlo_en_los_que_ya_estan_usa_el_tipo_elegido(control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any]) -> None:
+    casa = await casa_con_catalogo(control, escenario, presupuesto)
+    await cargar(control)
+    ventana = (await colocar(casa, casa.muros[("pb", 0)], "ventana", "4", sin_artefacto=True))["vano_id"]
+    ruta = f"{API}/obras/{escenario.obra_id}/vanos/artefacto"
+
+    async def marco_de_fachada() -> float:
+        return sum((await casa.por_partida("ACA-07011")).values())
+
+    await ok(await control.post(ruta, json={"tipo": "sin_marco"}))
+    (puesto,) = await puestos(casa)
+    assert (puesto["vano_id"], puesto["tipo"], await marco_de_fachada()) == (ventana, "sin_marco", 0)
+    # Sin decirlo, o con uno que ese artefacto no tiene, el primero.
+    for cuerpo in ({}, {"tipo": "no-existe"}):
+        await ok(await control.post(f"{ruta}/quitar", json={"vano_ids": [ventana]}))
+        await ok(await control.post(ruta, json=cuerpo))
+        assert ((await puestos(casa))[0]["tipo"], await marco_de_fachada()) == ("solo_fachada", 4.8), cuerpo

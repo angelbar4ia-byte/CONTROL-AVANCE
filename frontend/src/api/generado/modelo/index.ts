@@ -3567,6 +3567,7 @@ export type * from "./poligonoDelRellenoPeticion";
 export type * from "./poligonoDelRellenoPeticionEspacioId";
 export type * from "./poligonoDelRellenoPeticionEspesorDeLosaM";
 export type * from "./ponerEnLosQueYaEstanPeticion";
+export type * from "./ponerEnLosQueYaEstanPeticionTipo";
 export type * from "./ponerEnLosQueYaEstanPeticionVanoIds";
 export type * from "./ponerMatrizPeticion";
 export type * from "./ponerMatrizPeticionCantidad";

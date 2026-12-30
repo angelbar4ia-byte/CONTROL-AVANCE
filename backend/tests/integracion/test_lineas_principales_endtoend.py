@@ -19,9 +19,7 @@ from tests.integracion.test_matriz_de_losa_endtoend import (  # noqa: F401
     residente,
 )
 from tests.integracion.test_muebles_de_instalacion_endtoend import Obra
-from tests.integracion.test_primer_artefacto_muro_endtoend import (
-    presupuesto,  # noqa: F401
-)
+from tests.integracion.test_primer_artefacto_muro_endtoend import presupuesto  # noqa: F401
 from tests.integracion.test_rastro_de_artefactos_endtoend import _sql
 
 # Lo que cubre cada línea, en metros.

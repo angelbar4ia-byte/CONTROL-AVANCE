@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PonerEnLosQueYaEstanPeticionVanoIds } from "./ponerEnLosQueYaEstanPeticionVanoIds";
+import type { PonerEnLosQueYaEstanPeticionTipo } from "./ponerEnLosQueYaEstanPeticionTipo";
 
 export interface PonerEnLosQueYaEstanPeticion {
   /** Solo estos; vacío: todos los de la obra que no llevan. */
   vano_ids?: PonerEnLosQueYaEstanPeticionVanoIds;
+  /** El tipo para los vanos cuyo artefacto lo tiene; en los demás, o vacío, el primero. */
+  tipo?: PonerEnLosQueYaEstanPeticionTipo;
 }

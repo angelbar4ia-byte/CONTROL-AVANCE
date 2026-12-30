@@ -23,6 +23,7 @@ from obractrl.adapters.repos.vanos_version_sql import (
     RepositorioVanosVersionSQL,
 )
 from obractrl.application.casos_uso.artefactos_generales import GestionarArtefactos
+from obractrl.domain.cuantificacion.artefacto_general import artefacto_al_copiar
 from obractrl.domain.cuantificacion.carpinteria import (
     TIPOS_DE_PIEZA,
     juego_inicial,
@@ -47,7 +48,6 @@ DESCRIPCION_DEL_CONCEPTO_POR_PIEZA = {
 }
 
 ROLES_QUE_DEFINEN = (Rol.CONTROL_OBRA, Rol.COSTOS)
-_SIN_ARTEFACTO = ("castillo", "domo", "cancel_bano")
 TipoDeVano = Literal["puerta", "ventana", "ventanal", "cancel", "cancel_acceso", "cancel_bano", "domo", "arco", "paso", "castillo"]
 
 
@@ -60,7 +60,7 @@ class ArtefactoDelTipo(BaseModel):
     artefacto_id: UUID
     raiz_id: UUID
     nombre: str
-    tipos: list[TipoDelArtefactoDeVano] = Field(description="«Con marco de cantera», «Sin marco»…")
+    tipos: list[TipoDelArtefactoDeVano] = Field(description="«Marco solo en fachada», «Marco también por dentro», «Sin marco».")
     puede_trazarse: bool
     se_traza_con_id: UUID | None
     motivo: str | None = Field(description="Por qué todavía no se puede usar.")
@@ -147,8 +147,7 @@ async def crear_version(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión a copiar no existe en tu alcance.")
         ancho, alto, antepecho = base["ancho_m"], base["alto_m"], base["antepecho_m"]
         concepto_id, jambas = base["concepto_id"], bool(base["jambas"])
-        if peticion.tipo not in _SIN_ARTEFACTO:
-            artefacto_raiz_id = base["artefacto_raiz_id"]
+        artefacto_raiz_id = artefacto_al_copiar(peticion.tipo, base["artefacto_raiz_id"])
         if base["tipo"] == peticion.tipo:
             concepto_subcontrato_id, propuesta_subcontrato_clave = base["concepto_subcontrato_id"], base["propuesta_subcontrato_clave"]
     prefijo = PREFIJO_DEL_TIPO[peticion.tipo]
@@ -181,9 +180,9 @@ async def cambiar_version(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión no existe en tu alcance.")
     cambios = peticion.model_dump(exclude_none=True, exclude={"artefacto_id"})
     if "artefacto_id" in peticion.model_fields_set:
-        if peticion.artefacto_id is not None and version["tipo"] in _SIN_ARTEFACTO:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Los castillos, domos y canceles de baño no llevan artefacto.")
-        cambios["artefacto_raiz_id"] = None if peticion.artefacto_id is None else await artefactos.raiz_para_tipo_de_vano(peticion.artefacto_id)
+        cambios["artefacto_raiz_id"] = (
+            None if peticion.artefacto_id is None else await artefactos.raiz_para_tipo_de_vano(peticion.artefacto_id, version["tipo"])
+        )
     for campo in ("concepto_id", "concepto_subcontrato_id"):
         if campo in peticion.model_fields_set and getattr(peticion, campo) is None:
             cambios[campo] = None  # quitarlo es un cambio tan válido como ponerlo

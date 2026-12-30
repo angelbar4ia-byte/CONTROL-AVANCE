@@ -44,12 +44,14 @@ from obractrl.domain.cuantificacion.artefacto_general import (
     exigir_elementos,
     exigir_forma,
     exigir_que_edita,
+    exigir_que_el_tipo_lleve_artefacto,
     exigir_que_valida,
     limpiar_opciones,
     limpiar_tipos,
     nombre_del_elemento,
     revisar,
     tipo_del_colocado,
+    tipo_si_lo_tiene,
     va_en_el_colocado,
 )
 from obractrl.domain.cuantificacion.costo_de_artefacto import (
@@ -217,8 +219,9 @@ class GestionarArtefactos:
 
     # -- El artefacto de los tipos de vano (A3) -------------------------------------------------------------------------------------------------
 
-    async def raiz_para_tipo_de_vano(self, artefacto_id: UUID) -> UUID:
+    async def raiz_para_tipo_de_vano(self, artefacto_id: UUID, tipo_de_vano: str) -> UUID:
         """La raíz del artefacto que se le quiere poner a un tipo de vano: de la organización y de puerta o ventana."""
+        exigir_que_el_tipo_lleve_artefacto(tipo_de_vano)
         fila = await self._existente(artefacto_id)
         if str(fila["forma"]) != "vano":
             raise ErrorDeArtefactoGeneral(f"«{fila['nombre']}» no es de puerta o ventana: un tipo de vano solo lleva esos.")
@@ -242,7 +245,7 @@ class GestionarArtefactos:
             listo = estado["se_traza_con_id"] is not None
             salida[raiz] = {
                 "artefacto_id": ficha["id"], "raiz_id": UUID(raiz), "nombre": ficha["nombre"], "tipos": ficha["tipos"], "puede_trazarse": listo,
-                "se_traza_con_id": estado["se_traza_con_id"], "motivo": None if listo else " ".join(estado["falta"]) or estado["aviso"],
+                "se_traza_con_id": estado["se_traza_con_id"], "motivo": None if listo else estado["aviso"],
             }
         return salida
 
@@ -952,12 +955,14 @@ class ColocarArtefactos:
         listos, sin_validar = await self._los_que_faltan(obra_id, None)
         return {"vanos": [{"vano_id": v["id"], "clave": v["clave"], "artefacto": f["nombre"]} for v, f in listos], "sin_validar": sin_validar}
 
-    async def poner_en_los_que_ya_estan(self, obra_id: UUID, vano_ids: Sequence[UUID] | None, *, autor_id: UUID) -> dict[str, Any]:
+    async def poner_en_los_que_ya_estan(
+        self, obra_id: UUID, vano_ids: Sequence[UUID] | None, *, tipo: str | None = None, autor_id: UUID
+    ) -> dict[str, Any]:
         """El artefacto de su tipo a las puertas y ventanas que no llevan ninguno, en una transacción y con una sola sincronización."""
         listos, sin_validar = await self._los_que_faltan(obra_id, vano_ids)
         if listos:
             filas = [
-                {"id": uuid.uuid4(), "vano_id": v["id"], "artefacto_id": f["id"], "tipo": tipo_del_colocado(f["tipos"], None), "opciones": {}, "espacio_id": None}
+                {"id": uuid.uuid4(), "vano_id": v["id"], "artefacto_id": f["id"], "tipo": tipo_si_lo_tiene(f["tipos"], tipo), "opciones": {}, "espacio_id": None}
                 for v, f in listos
             ]
             async with self._uow:

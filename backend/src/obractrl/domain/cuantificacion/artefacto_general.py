@@ -48,6 +48,20 @@ class ErrorDeArtefactoGeneral(ErrorDeCuantificacion):
     """Lo que no se puede escribir en la ficha de un artefacto o en uno colocado."""
 
 
+TIPOS_DE_VANO_SIN_ARTEFACTO = ("castillo", "domo", "cancel_bano")
+"""Los tipos de vano que no llevan artefacto: no son una puerta o ventana con su boquilla y su marco."""
+
+
+def artefacto_al_copiar(tipo_de_vano: str, raiz_id: Any) -> Any:
+    """El artefacto con el que nace la copia de un tipo de vano."""
+    return None if tipo_de_vano in TIPOS_DE_VANO_SIN_ARTEFACTO else raiz_id
+
+
+def exigir_que_el_tipo_lleve_artefacto(tipo_de_vano: str) -> None:
+    if tipo_de_vano in TIPOS_DE_VANO_SIN_ARTEFACTO:
+        raise ErrorDeArtefactoGeneral("Los castillos, domos y canceles de baño no llevan artefacto.")
+
+
 @dataclass(frozen=True)
 class ConceptoDelElemento:
     """Uno de los equivalentes de un elemento, en el orden en que se capturaron."""
@@ -245,6 +259,11 @@ def tipo_del_colocado(tipos: Sequence[Mapping[str, str]], tipo: str | None) -> s
     if all(t["clave"] != tipo for t in tipos):
         raise ErrorDeArtefactoGeneral("Ese tipo no es de este artefacto.")
     return tipo
+
+
+def tipo_si_lo_tiene(tipos: Sequence[Mapping[str, str]], tipo: str | None) -> str | None:
+    """Al poner varios de una vez: el tipo pedido en los artefactos que lo tienen y, en los demás, el primero."""
+    return tipo_del_colocado(tipos, tipo if any(t["clave"] == tipo for t in tipos) else None)
 
 
 def limpiar_opciones(opciones: Mapping[str, Any] | None, elementos: Sequence[ElementoDeArtefacto]) -> dict[str, dict[str, Any]]:

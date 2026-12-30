@@ -50,8 +50,9 @@ __all__ = [
     "pedazos_del_muro",
 ]
 
-_TOCA_M = 0.002
-"""Lo menos que un vano tiene que entrar en una cara para que se diga que da a ella."""
+_TOCA_M = 0.05
+"""Lo menos que un vano tiene que entrar en una cara, a lo largo y a lo alto, para que se diga que da a ella. Las losas se dibujan a mano: que asome unos
+centímetros de la suya no lo cambia de cara."""
 _EPS = 1e-6
 _AL_TECHO_M = 0.02
 """Un muro cuya altura queda a esto del techo de una losa llega a ella."""

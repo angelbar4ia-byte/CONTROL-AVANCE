@@ -219,7 +219,7 @@ def _llano(texto: str) -> str:
 
 
 def _nombra_la_fachada(p: Partida) -> bool:
-    return any(palabra in _FACHADA for n in p.ruta_nombres for palabra in _llano(n).split())
+    return any(palabra in _FACHADA for n in _ramas(p) for palabra in _llano(n).split())
 
 
 def _ramas(p: Partida) -> tuple[str, ...]:

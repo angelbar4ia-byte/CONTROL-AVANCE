@@ -46576,7 +46576,7 @@
             },
             "type": "array",
             "title": "Tipos",
-            "description": "«Con marco de cantera», «Sin marco»…"
+            "description": "«Marco solo en fachada», «Marco también por dentro», «Sin marco»."
           },
           "puede_trazarse": {
             "type": "boolean",
@@ -101129,6 +101129,19 @@
             ],
             "title": "Vano Ids",
             "description": "Solo estos; vacío: todos los de la obra que no llevan."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "El tipo para los vanos cuyo artefacto lo tiene; en los demás, o vacío, el primero."
           }
         },
         "type": "object",
