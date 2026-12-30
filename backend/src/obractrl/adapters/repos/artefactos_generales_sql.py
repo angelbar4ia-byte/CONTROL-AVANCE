@@ -11,7 +11,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from obractrl.domain.cuantificacion.artefacto_general import ErrorDeArtefactoGeneral
+from obractrl.domain.cuantificacion.artefacto_general import (
+    TIPOS_DE_VANO_SIN_ARTEFACTO,
+    ErrorDeArtefactoGeneral,
+)
 
 __all__ = ["RepositorioArtefactosGeneralesSQL"]
 
@@ -70,7 +73,7 @@ class RepositorioArtefactosGeneralesSQL:
             return {}
         filas = await self._filas(
             """
-            select e.artefacto_id, e.uid, e.nombre, e.servicio, e.regla, e.cantidad, e.cada_m, e.con_extremos, e.lados, e.lugar, e.va, e.tipos, e.recibe_recorridos,
+            select e.artefacto_id, e.uid, e.nombre, e.servicio, e.regla, e.cantidad, e.cada_m, e.con_extremos, e.lados, e.cara, e.lugar, e.va, e.tipos, e.recibe_recorridos,
                    ec.concepto_id, ec.etiqueta, ec.cubre_m, c.clave, c.descripcion, u.clave as unidad, c.estatus = 'activo' as activo
               from artefacto_elemento e
               left join artefacto_elemento_concepto ec on ec.elemento_id = e.id
@@ -89,7 +92,7 @@ class RepositorioArtefactosGeneralesSQL:
             if elemento is None:
                 elemento = vistos[llave] = {
                     k: f[k]
-                    for k in ("uid", "nombre", "servicio", "regla", "cantidad", "cada_m", "con_extremos", "lados", "lugar", "va", "tipos", "recibe_recorridos")
+                    for k in ("uid", "nombre", "servicio", "regla", "cantidad", "cada_m", "con_extremos", "lados", "cara", "lugar", "va", "tipos", "recibe_recorridos")
                 } | {"conceptos": []}
                 salida.setdefault(llave[0], []).append(elemento)
             if f["concepto_id"] is not None:
@@ -145,11 +148,11 @@ class RepositorioArtefactosGeneralesSQL:
                 """
                 with e as (
                   insert into artefacto_elemento (org_id, artefacto_id, uid, orden, nombre, servicio, regla, cantidad, cada_m, con_extremos, lados, lugar, va, tipos,
-                                                  recibe_recorridos)
+                                                  recibe_recorridos, cara)
                   select app.current_org_id(), :a, x->>'uid', (x->>'orden')::int, x->>'nombre', x->>'servicio', x->>'regla', (x->>'cantidad')::numeric,
                          (x->>'cada_m')::numeric, (x->>'con_extremos')::boolean, (x->>'lados')::smallint, x->>'lugar', (x->>'va')::boolean,
                          case when jsonb_typeof(x->'tipos') = 'array' then array(select jsonb_array_elements_text(x->'tipos')) end,
-                         coalesce((x->>'recibe_recorridos')::boolean, false)
+                         coalesce((x->>'recibe_recorridos')::boolean, false), x->>'cara'
                     from jsonb_array_elements(cast(:e as jsonb)) x
                   returning id, uid
                 )
@@ -249,6 +252,54 @@ class RepositorioArtefactosGeneralesSQL:
         filas = await self._filas("select distinct obra_id from artefacto_colocado where artefacto_id = :a", a=str(artefacto_id))
         return [UUID(str(f["obra_id"])) for f in filas]
 
+    # -- El artefacto de cada tipo de vano (A3) -------------------------------------------------------------------------------------------------
+
+    async def tipo_del_vano(self, vano_id: UUID) -> dict[str, Any] | None:
+        """La obra de un vano y el artefacto que lleva su tipo (``artefacto_raiz_id``, vacío si ninguno o si es un castillo)."""
+        filas = await self._filas(
+            """
+            select v.id, p.obra_id, v.clave, case when v.tipo <> 'castillo' then vv.artefacto_raiz_id end as artefacto_raiz_id
+              from vano v
+              join trazo t on t.id = v.trazo_id
+              join plano p on p.id = t.plano_id
+              left join vano_version vv on vv.id = v.version_id
+             where v.id = :v
+            """,
+            v=str(vano_id),
+        )
+        return filas[0] if filas else None
+
+    async def vanos_sin_artefacto(self, obra_id: UUID, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:
+        """Las puertas y ventanas de la obra que no llevan artefacto y cuyo tipo sí trae uno."""
+        return await self._filas(
+            """
+            select v.id, v.clave, vv.artefacto_raiz_id
+              from vano v
+              join muro_tramo mt on mt.trazo_id = v.trazo_id
+              join trazo t on t.id = v.trazo_id and t.hueco_de is null and not t.propuesta
+              join plano p on p.id = t.plano_id
+              join vano_version vv on vv.id = v.version_id
+             where p.obra_id = :o and v.tipo <> 'castillo' and vv.artefacto_raiz_id is not null
+               and (cast(:i as uuid[]) is null or v.id = any(cast(:i as uuid[])))
+               and not exists (select 1 from artefacto_colocado ac where ac.vano_id = v.id)
+             order by v.created_at, v.id
+            """,
+            o=str(obra_id), i=_ids(ids) if ids is not None else None,
+        )
+
+    async def colocados_en_vanos(self, obra_id: UUID, vano_ids: Sequence[Any]) -> list[dict[str, Any]]:
+        return await self._filas(
+            "select id, vano_id from artefacto_colocado where obra_id = :o and vano_id = any(cast(:v as uuid[]))", o=str(obra_id), v=_ids(vano_ids)
+        )
+
+    async def asignar_a_los_tipos_sin_artefacto(self, raiz_id: UUID) -> int:
+        """Los tipos de vano que no llevan artefacto toman este; los castillos, domos y canceles de baño no llevan ninguno."""
+        filas = await self._filas(
+            "update vano_version set artefacto_raiz_id = :r where artefacto_raiz_id is null and tipo::text <> all(cast(:sin as text[])) returning id",
+            r=str(raiz_id), sin=list(TIPOS_DE_VANO_SIN_ARTEFACTO),
+        )
+        return len(filas)
+
     # -- Lo colocado ------------------------------------------------------------------------------------------------------------------------------
 
     async def medidos(self, obra_id: UUID, cosa_id: UUID | None = None, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:
@@ -258,7 +309,7 @@ class RepositorioArtefactosGeneralesSQL:
             """
             with puestos as materialized (
               select ac.id, ac.artefacto_id, ac.trazo_id, ac.vano_id, ac.tipo, ac.espacio_id, ac.opciones, ac.subida_m, a.raiz_id, a.version,
-                     coalesce(ac.trazo_id, v.trazo_id) as en_trazo, v.ancho_m, v.alto_m, v.piezas
+                     coalesce(ac.trazo_id, v.trazo_id) as en_trazo, v.ancho_m, v.alto_m, v.piezas, v.llega_al_piso
                 from artefacto_colocado ac
                 join artefacto a on a.id = ac.artefacto_id
                 left join vano v on v.id = ac.vano_id
@@ -283,7 +334,7 @@ class RepositorioArtefactosGeneralesSQL:
                 from trazo t join plano p on p.id = t.plano_id
                where t.id in (select en_trazo from cosas)
             )
-            select c.id, c.artefacto_id, c.trazo_id, c.vano_id, c.en_trazo, c.tipo, c.espacio_id, c.opciones, c.ancho_m, c.alto_m, c.piezas, c.subida_m,
+            select c.id, c.artefacto_id, c.trazo_id, c.vano_id, c.en_trazo, c.tipo, c.espacio_id, c.opciones, c.ancho_m, c.alto_m, c.piezas, c.llega_al_piso, c.subida_m,
                    c.raiz_id, c.version, c.planta, c.plano_id, c.de_linea,
                    ST_Length(m.g) * m.e * sqrt(1 + m.s * m.s) as largo_m, ST_Area(m.g) * m.e * m.e as area_m2, ST_Perimeter(m.g) * m.e as perimetro_m
               from cosas c join medidas m on m.id = c.en_trazo

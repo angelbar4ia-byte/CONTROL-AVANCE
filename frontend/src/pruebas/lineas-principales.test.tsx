@@ -57,12 +57,12 @@ const linea = (id: string, hasta: number) => ({ id: `t-${id}`, geometry: { type:
 
 describe('en el plano', () => {
   it('cada línea lleva una sola etiqueta, en su tramo más largo, con el largo de toda ella', () => {
-    const marcas = marcasDeArtefactos([tramo('corto'), tramo('largo')], [linea('corto', 3), linea('largo', 10)], []);
+    const marcas = marcasDeArtefactos([tramo('corto'), tramo('largo')], [linea('corto', 3), linea('largo', 10)]);
     expect(marcas.map((m) => [m.texto, m.punto])).toEqual([['AF · 41.3 m', [5, 0]]]);
   });
 
   it('en un tramo que se ve vertical la etiqueta va a un lado, también si lo vertical lo pone el giro de la hoja', () => {
-    const [marca] = marcasDeArtefactos([tramo('a')], [linea('a', 10)], []);
+    const [marca] = marcasDeArtefactos([tramo('a')], [linea('a', 10)]);
     const vista = (rotacionGrados: 0 | 90) => transformacionDeVista({ rotacionGrados, volteoH: false, volteoV: false }).anguloEnPantalla;
     expect(marca!.eje).toEqual([[0, 0], [10, 0]]);
     expect(vaAlLado(marca!.eje, vista(0))).toBe(false);

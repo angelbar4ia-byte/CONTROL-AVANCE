@@ -1469,6 +1469,19 @@ class ConceptoDelVanoRespuesta(BaseModel):
     origen: Literal["vano", "tipo"] = Field(description="De dónde sale: de este vano o de su tipo (P-1, V-2…).")
 
 
+class ArtefactoDelVanoPeticion(BaseModel):
+    artefacto_id: UUID | None = Field(default=None, description="Sin él, el de su tipo en la versión que se esté trazando.")
+    tipo: str | None = Field(default=None, max_length=40)
+    espacio_id: UUID | None = None
+    opciones: dict[str, OpcionDeElementoDelVano] | None = None
+    restaurar: bool = Field(default=False, description="Rehacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.")
+
+
+class OpcionDeElementoDelVano(BaseModel):
+    va: bool | None = None
+    concepto_id: UUID | None = None
+
+
 class VanoPeticion(BaseModel):
     """Una puerta, ventana o paso colocado sobre un tramo de la red de muros."""
 
@@ -1491,6 +1504,8 @@ class VanoPeticion(BaseModel):
     version_id: UUID | None = Field(default=None, description="El tipo de vano del catálogo (P-1, V-2…); sin él se busca por la clave. De él salen el concepto por pieza y las jambas.")
     concepto_id: UUID | None = Field(default=None, description="El concepto por pieza propio de este vano (manda sobre el de su tipo).")
     jambas: bool | None = Field(default=None, description="Castillos de jamba propios de este vano; sin valor sigue al tipo.")
+    artefacto: ArtefactoDelVanoPeticion | None = Field(default=None, description="Qué artefacto lleva; sin decirlo, el de su tipo.")
+    sin_artefacto: bool = Field(default=False, description="Colocarlo sin ninguno.")
 
 
 class VanoRespuesta(BaseModel):
@@ -1531,6 +1546,17 @@ class VanoRespuesta(BaseModel):
 class VanoCambiadoRespuesta(BaseModel):
     vano_id: UUID
     recalculos: list[ResultadoRecalculoRespuesta]
+    artefacto: str | None = Field(default=None, description="El nombre del artefacto que se le puso al colocarlo.")
+    aviso_de_artefacto: str | None = Field(default=None, description="Por qué se colocó sin el artefacto de su tipo.")
+
+
+def _artefacto_pedido(pedido: ArtefactoDelVanoPeticion | None) -> dict[str, Any] | None:
+    if pedido is None:
+        return None
+    opciones = None if pedido.opciones is None else {uid: o.model_dump(mode="json", exclude_none=True) for uid, o in pedido.opciones.items()}
+    return {
+        "artefacto_id": pedido.artefacto_id, "tipo": pedido.tipo, "espacio_id": pedido.espacio_id, "opciones": opciones, "restaurar": pedido.restaurar,
+    }
 
 
 @router.get(
@@ -1576,11 +1602,14 @@ async def colocar_vano(
             version_id=peticion.version_id,
             concepto_id=peticion.concepto_id,
             jambas=peticion.jambas,
+            artefacto=_artefacto_pedido(peticion.artefacto),
+            sin_artefacto=peticion.sin_artefacto,
         ),
         detectada_en=datetime.now(UTC),
     )
     return VanoCambiadoRespuesta(
-        vano_id=r.vano_id, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos]
+        vano_id=r.vano_id, recalculos=[ResultadoRecalculoRespuesta.desde_dominio(x) for x in r.recalculos],
+        artefacto=r.artefacto, aviso_de_artefacto=r.aviso_de_artefacto,
     )
 
 

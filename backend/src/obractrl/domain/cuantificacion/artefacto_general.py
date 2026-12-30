@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, Sequence, Set
 from dataclasses import dataclass
 from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal
 from typing import Any
@@ -30,6 +30,8 @@ SERVICIOS = ("hidraulica", "sanitaria", "gas", "electrica")
 SU_NIVEL = "su_nivel"
 DONDE_ARRANCA = "donde_arranca"
 LUGARES = (SU_NIVEL, DONDE_ARRANCA)
+CARAS = ("interior", "fachada")
+"""A qué cara de una puerta o ventana va un elemento (A3); sin cara, va siempre."""
 
 NOMBRE_DE_LA_FORMA = {"punto": "punto", "linea": "línea", "area": "área", "vano": "puerta o ventana"}
 NOMBRE_DE_LA_REGLA = {
@@ -44,6 +46,20 @@ _CUANTO = Decimal("0.000001")
 
 class ErrorDeArtefactoGeneral(ErrorDeCuantificacion):
     """Lo que no se puede escribir en la ficha de un artefacto o en uno colocado."""
+
+
+TIPOS_DE_VANO_SIN_ARTEFACTO = ("castillo", "domo", "cancel_bano")
+"""Los tipos de vano que no llevan artefacto: no son una puerta o ventana con su boquilla y su marco."""
+
+
+def artefacto_al_copiar(tipo_de_vano: str, raiz_id: Any) -> Any:
+    """El artefacto con el que nace la copia de un tipo de vano."""
+    return None if tipo_de_vano in TIPOS_DE_VANO_SIN_ARTEFACTO else raiz_id
+
+
+def exigir_que_el_tipo_lleve_artefacto(tipo_de_vano: str) -> None:
+    if tipo_de_vano in TIPOS_DE_VANO_SIN_ARTEFACTO:
+        raise ErrorDeArtefactoGeneral("Los castillos, domos y canceles de baño no llevan artefacto.")
 
 
 @dataclass(frozen=True)
@@ -76,6 +92,8 @@ class ElementoDeArtefacto:
     servicio: str | None = None
     recibe_recorridos: bool = False
     """Los recorridos automáticos de su servicio terminan en esta línea y no en el origen de la hoja (I2)."""
+    cara: str | None = None
+    """``interior`` o ``fachada``: solo cuenta si el vano da a esa cara."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +106,8 @@ class Medida:
     ancho_m: Decimal | None = None
     alto_m: Decimal | None = None
     piezas: int = 1
+    llega_al_piso: bool = False
+    """La puerta, el cancel o el paso: su perímetro es de 3 lados. Lo dice la base (`vano.llega_al_piso`)."""
 
 
 @dataclass(frozen=True)
@@ -100,6 +120,7 @@ class RenglonDeArtefacto:
     cantidad: Decimal
     lugar: str
     elegido: UUID | None = None
+    cara: str | None = None
 
 
 # -- La ficha --------------------------------------------------------------------------------------------------------------------------------------
@@ -156,6 +177,8 @@ def exigir_elementos(forma: str, elementos: Sequence[ElementoDeArtefacto], tipos
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: solo una línea que se cuenta por su largo recibe los recorridos de las salidas.")
         if e.lados not in (None, 3, 4):
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: el perímetro es de 3 o de 4 lados.")
+        if e.cara is not None and (e.cara not in CARAS or forma != "vano"):
+            raise ErrorDeArtefactoGeneral(f"«{nombre}»: la cara (interior o fachada) solo se dice en puertas y ventanas.")
         if e.lugar not in LUGARES:
             raise ErrorDeArtefactoGeneral(f"«{nombre}»: cuenta en su nivel o en la losa donde se para.")
         if e.servicio is not None and e.servicio not in SERVICIOS:
@@ -238,6 +261,11 @@ def tipo_del_colocado(tipos: Sequence[Mapping[str, str]], tipo: str | None) -> s
     return tipo
 
 
+def tipo_si_lo_tiene(tipos: Sequence[Mapping[str, str]], tipo: str | None) -> str | None:
+    """Al poner varios de una vez: el tipo pedido en los artefactos que lo tienen y, en los demás, el primero."""
+    return tipo_del_colocado(tipos, tipo if any(t["clave"] == tipo for t in tipos) else None)
+
+
 def limpiar_opciones(opciones: Mapping[str, Any] | None, elementos: Sequence[ElementoDeArtefacto]) -> dict[str, dict[str, Any]]:
     """Lo que la persona cambió en uno colocado (quitar o poner un elemento, escoger otro equivalente). Lo que repite a la ficha no se guarda."""
     por_uid = {e.uid: e for e in elementos}
@@ -294,18 +322,25 @@ def _veces(e: ElementoDeArtefacto, forma: str, medida: Medida) -> Decimal | None
         return medida.perimetro_m
     if medida.ancho_m is None or medida.alto_m is None:
         return None
-    anchos = 1 if e.lados == 3 else 2
+    anchos = 1 if (e.lados or (3 if medida.llega_al_piso else 4)) == 3 else 2
     return (anchos * medida.ancho_m + 2 * medida.alto_m) * piezas
 
 
+def aplica_a_las_caras(elemento: ElementoDeArtefacto, caras: Set[str] | None) -> bool:
+    """Si el elemento va en un vano que da a ``caras``. ``None``: no se pregunta por la cara."""
+    return elemento.cara is None or caras is None or elemento.cara in caras
+
+
 def cantidades_del_colocado(
-    forma: str, elementos: Sequence[ElementoDeArtefacto], medida: Medida, tipo: str | None = None, opciones: Mapping[str, Any] | None = None
+    forma: str, elementos: Sequence[ElementoDeArtefacto], medida: Medida, tipo: str | None = None, opciones: Mapping[str, Any] | None = None,
+    caras: Set[str] | None = None,
 ) -> tuple[list[RenglonDeArtefacto], list[ElementoDeArtefacto]]:
-    """``(lo que cuenta, lo que no se puede medir)`` de uno colocado. Un «uno cada» que da cero no aparece en ninguno de los dos."""
+    """``(lo que cuenta, lo que no se puede medir)`` de uno colocado. Un «uno cada» que da cero no aparece en ninguno de los dos; tampoco lo que va en una cara
+    a la que el vano no da (``caras``)."""
     renglones: list[RenglonDeArtefacto] = []
     sin_medida: list[ElementoDeArtefacto] = []
     for e in elementos:
-        if not va_en_el_colocado(e, tipo, opciones) or e.regla == POR_LARGO:
+        if not va_en_el_colocado(e, tipo, opciones) or e.regla == POR_LARGO or not aplica_a_las_caras(e, caras):
             continue
         veces = _veces(e, forma, medida)
         if veces is None:
@@ -315,7 +350,7 @@ def cantidades_del_colocado(
         if cantidad <= 0:
             continue
         elegido = (opciones or {}).get(e.uid, {}).get("concepto_id")
-        renglones.append(RenglonDeArtefacto(e.uid, e.nombre, e.conceptos, cantidad, e.lugar, UUID(str(elegido)) if elegido else None))
+        renglones.append(RenglonDeArtefacto(e.uid, e.nombre, e.conceptos, cantidad, e.lugar, UUID(str(elegido)) if elegido else None, e.cara))
     return renglones, sin_medida
 
 

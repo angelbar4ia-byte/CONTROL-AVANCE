@@ -18,6 +18,7 @@ import type { VersionDeVanoRespuestaSubcontratoDescripcion } from "./versionDeVa
 import type { VersionDeVanoRespuestaSubcontratoUnidad } from "./versionDeVanoRespuestaSubcontratoUnidad";
 import type { VersionDeVanoRespuestaPropuestaSubcontratoClave } from "./versionDeVanoRespuestaPropuestaSubcontratoClave";
 import type { VersionDeVanoRespuestaPropuestaSubcontratoEstado } from "./versionDeVanoRespuestaPropuestaSubcontratoEstado";
+import type { VersionDeVanoRespuestaArtefacto } from "./versionDeVanoRespuestaArtefacto";
 
 export interface VersionDeVanoRespuesta {
   id: string;
@@ -47,4 +48,6 @@ export interface VersionDeVanoRespuesta {
   /** La clave provisional de la matriz de subcontrato propuesta por la bandeja de Control de obra. */
   propuesta_subcontrato_clave?: VersionDeVanoRespuestaPropuestaSubcontratoClave;
   propuesta_subcontrato_estado?: VersionDeVanoRespuestaPropuestaSubcontratoEstado;
+  /** Lo que además cuenta cada vano de este tipo al colocarse. */
+  artefacto?: VersionDeVanoRespuestaArtefacto;
 }

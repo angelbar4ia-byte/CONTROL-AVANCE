@@ -23,6 +23,7 @@ import { useListarElementosParametricosApiV1ElementosParametricosGet } from '@/a
 import { queryClient } from '@/app/queryClient';
 
 import { CampoDecimal } from './CampoDecimal';
+import { LoQueLlevaElVano } from './LoQueLlevaElVano';
 import { numeroTecleado } from './volumen';
 import { TIPOS_DE_VANO, llevaAntepecho, type TipoDeVano } from './vanos';
 
@@ -43,6 +44,8 @@ export interface OpcionesDelVano {
   readonly piezas: number;
   /** Solo castillos: la clave del K del catálogo que se siembra. Vacío = el de la plantilla del muro. */
   readonly elementoRef: string;
+  /** Con cuál de los tipos del artefacto (con o sin marco) se colocan las siguientes; vacío: el primero. */
+  readonly tipoDeArtefacto: string;
 }
 
 export const OPCIONES_DE_VANO_INICIALES: OpcionesDelVano = {
@@ -54,6 +57,7 @@ export const OPCIONES_DE_VANO_INICIALES: OpcionesDelVano = {
   antepechoLinea: 0.9,
   piezas: 1,
   elementoRef: '',
+  tipoDeArtefacto: '',
 };
 
 const NOMBRE_DEL_EJE: Readonly<Record<'i' | 'c' | 'd', string>> = { i: 'izquierda', c: 'centro', d: 'derecha' };
@@ -66,6 +70,8 @@ interface Props {
   readonly hayObjetivo: boolean;
   readonly onAviso: (texto: string) => void;
   readonly onError: (texto: string) => void;
+  readonly obraId: string;
+  readonly onPonerEnLosQueEstan: (tipo: string | null) => void;
 }
 
 /** La versión que se coloca: la elegida o, si no, la primera de su tipo. */
@@ -91,7 +97,7 @@ function ValoresUsuales({ etiqueta, valores, actual, onElegir }: { readonly etiq
   );
 }
 
-export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo, onAviso, onError }: Props) {
+export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo, onAviso, onError, obraId, onPonerEnLosQueEstan }: Props) {
   const lista = useListarVersionesApiV1VanosVersionGet();
   const catalogo = useListarElementosParametricosApiV1ElementosParametricosGet();
   const castillos = (catalogo.data ?? []).filter((e) => e.categoria === 'castillos');
@@ -418,6 +424,18 @@ export function OpcionesDeVano({ opciones, onCambiar, puedeDefinir, hayObjetivo,
             </>
           )}
         </div>
+      )}
+      {version && !['castillo', 'domo', 'cancel_bano'].includes(opciones.tipo) && (
+        <LoQueLlevaElVano
+          obraId={obraId}
+          version={version}
+          tipo={opciones.tipoDeArtefacto}
+          onTipo={(tipoDeArtefacto) => onCambiar({ tipoDeArtefacto })}
+          puedeDefinir={puedeDefinir}
+          onPonerEnLosQueEstan={onPonerEnLosQueEstan}
+          onAviso={onAviso}
+          onError={onError}
+        />
       )}
       <div
         className="text-xs text-mute"

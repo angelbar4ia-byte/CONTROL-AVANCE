@@ -72,18 +72,16 @@ describe('el artefacto general en pantalla', () => {
     expect(herramientaDeArtefacto('punto', 'mano')).toBe(true);
   });
 
-  it('pone la marca en el punto, a media línea y sobre la puerta, con su símbolo o nombre corto', () => {
+  it('pone la marca en el punto y a media línea, con su símbolo o nombre corto; las puertas y ventanas no llevan', () => {
     expect(anclaDe({ type: 'LineString', coordinates: [[0, 0], [4, 0]] })).toEqual([2, 0]);
     expect(rotuloEnElPlano('Cisterna de 3,000 litros', null)).toBe('Cisterna…');
     const puesto = (cambios: Partial<ArtefactoColocado>) => ({ nombre: 'Murete', simbolo: null, vano_id: null, en_trazo: 't1', ...cambios }) as ArtefactoColocado;
     const marcas = marcasDeArtefactos(
       [puesto({}), puesto({ vano_id: 'v1', simbolo: 'V' }), puesto({ en_trazo: 'no-está' })],
       [{ id: 't1', geometry: { type: 'Point', coordinates: [1, 2] } }],
-      [{ id: 'v1', x: 5, y: 6 }],
     );
     expect(marcas).toEqual([
       { tipo: 'artefacto', punto: [1, 2], texto: 'Murete' },
-      { tipo: 'artefacto', punto: [5, 6], texto: 'V' },
     ]);
   });
 });

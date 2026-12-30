@@ -17,9 +17,11 @@ from obractrl.domain.cuantificacion.capas_de_muro import (
     Hueco,
     LadoDelTramo,
     NivelDeCara,
+    Pedazo,
     TramoDelMuro,
     area_de_la_banda,
     capas_que_aplican,
+    caras_del_hueco,
     partida_de_capa,
     pedazos_del_muro,
 )
@@ -229,3 +231,17 @@ def test_un_aporte_con_actividad_se_escribe_solo_en_ella() -> None:
     plan = planear_escritura([aporte], set(), [una, otra], LoMedido())
     assert [(e.actividad_id, e.cantidad) for p in plan.actividades for e in p.escrituras] == [(una.actividad_id, Decimal("12"))]
     assert plan.omitidos == () and avisos_de_tomas_ambiguas([aporte], set(), {}) == []
+
+
+@pytest.mark.parametrize(
+    ("fuera_m", "caras"), [(0.0, {"interior"}), (0.01, {"interior"}), (0.04, {"interior"}), (0.10, {"interior", "fachada"})]
+)
+def test_un_vano_da_a_una_cara_solo_si_entra_en_ella_mas_de_cinco_centimetros(fuera_m: float, caras: set[str]) -> None:
+    def pedazo(cara: str, s0: float, s1: float) -> Pedazo:
+        return Pedazo(lado="a", cara=cara, planta_id=None, piso_m=0, s0=s0, s1=s1, z0=0, tope0=2.5, tope1=2.5, base_m=0)
+
+    muro = [pedazo("interior", 0, 5), pedazo("fachada", 5, 10)]
+    assert caras_del_hueco(muro, 4.1 + fuera_m, 5 + fuera_m, 0, 2.1) == caras
+    # Lo mismo a lo alto: la ventana que asoma arriba de su losa.
+    alto = [Pedazo(lado="a", cara=c, planta_id=None, piso_m=0, s0=0, s1=10, z0=z0, tope0=z1, tope1=z1, base_m=0) for c, z0, z1 in (("interior", 0, 2.5), ("fachada", 2.5, 4))]
+    assert caras_del_hueco(alto, 1, 2, 1.3, 2.5 + fuera_m) == caras

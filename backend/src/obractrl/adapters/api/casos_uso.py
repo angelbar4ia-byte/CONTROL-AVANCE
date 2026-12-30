@@ -174,6 +174,7 @@ from obractrl.adapters.repos.tipos_de_espacio_sql import RepositorioTiposDeEspac
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.adapters.repos.unidades_sql import RepositorioUnidadesSQL
 from obractrl.adapters.repos.usuarios_sql import RepositorioUsuariosSQL
+from obractrl.adapters.repos.vanos_version_sql import RepositorioVanosVersionSQL
 from obractrl.adapters.repos.version_concepto_sql import (
     RepositorioVersionesConceptoSQL,
 )
@@ -256,6 +257,7 @@ from obractrl.application.casos_uso.capas_de_muro import (
     PartidasDeCapa,
 )
 from obractrl.application.casos_uso.capturar_avance import CapturarAvance
+from obractrl.application.casos_uso.cargar_boquillas import CargarBoquillas
 from obractrl.application.casos_uso.carpinteria import (
     GestionarCancelesDeBano,
     GestionarDomos,
@@ -1315,6 +1317,7 @@ def obtener_gestionar_vanos(sesion: SesionRLS, ctx: ContextoActual) -> Gestionar
         tomas=_sincronizador_de_tomas(sesion),
         elementos=RepositorioElementosParametricosSQL(sesion),
         red=_red_de_muros(sesion, ctx),
+        artefactos=obtener_colocar_artefactos(sesion),
     )
 
 
@@ -1460,6 +1463,13 @@ def obtener_colocar_artefactos(sesion: SesionRLS) -> ColocarArtefactos:
     )
 
 
+def obtener_cargar_boquillas(sesion: SesionRLS) -> CargarBoquillas:
+    return CargarBoquillas(
+        artefactos=obtener_gestionar_artefactos(sesion), repo=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion),
+        catalogos=RepositorioCatalogosDeArtefactoSQL(sesion), vanos_version=RepositorioVanosVersionSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
 def obtener_gestionar_juegos(sesion: SesionRLS) -> GestionarJuegos:
     return GestionarJuegos(
         repo=RepositorioArtefactosGeneralesSQL(sesion), muebles=RepositorioMueblesSQL(sesion), colocar=obtener_colocar_artefactos(sesion),
@@ -1476,6 +1486,7 @@ def obtener_cargar_muebles(sesion: SesionRLS) -> CargarMuebles:
 
 GestionarJuegosDep = Annotated[GestionarJuegos, Depends(obtener_gestionar_juegos)]
 CargarMueblesDep = Annotated[CargarMuebles, Depends(obtener_cargar_muebles)]
+CargarBoquillasDep = Annotated[CargarBoquillas, Depends(obtener_cargar_boquillas)]
 GestionarArtefactosDep = Annotated[GestionarArtefactos, Depends(obtener_gestionar_artefactos)]
 ColocarArtefactosDep = Annotated[ColocarArtefactos, Depends(obtener_colocar_artefactos)]
 
@@ -1509,12 +1520,23 @@ def obtener_catalogos_de_artefacto(sesion: SesionRLS) -> CatalogosDeArtefacto:
     return CatalogosDeArtefacto(repo=RepositorioCatalogosDeArtefactoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
-def obtener_gestionar_zonas_de_losa(sesion: SesionRLS) -> GestionarZonasDeLosa:
+def _zonas_de_losa(sesion: SesionRLS, tomas: SincronizarTomas | None = None) -> GestionarZonasDeLosa:
     return GestionarZonasDeLosa(
         zonas=RepositorioZonasDeLosaSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        tomas=tomas,
     )
+
+
+def obtener_gestionar_zonas_de_losa(sesion: SesionRLS) -> GestionarZonasDeLosa:
+    """Sin sincronizador: es la que usan quienes solo leen, entre ellos el propio sincronizador."""
+    return _zonas_de_losa(sesion)
+
+
+def obtener_zonas_de_losa_que_rehacen(sesion: SesionRLS) -> GestionarZonasDeLosa:
+    """La de las rutas, que cambian losas y rehacen la obra."""
+    return _zonas_de_losa(sesion, _sincronizador_de_tomas(sesion))
 
 
 def obtener_consultar_fachada_por_bandas(sesion: SesionRLS) -> ConsultarFachadaPorBandas:
@@ -2404,7 +2426,7 @@ GestionarPlantillasDeMuroDep = Annotated[GestionarPlantillasDeMuro, Depends(obte
 GestionarCapasDeAcabadoDep = Annotated[GestionarCapasDeAcabado, Depends(obtener_gestionar_capas_de_acabado)]
 CapasDelMuroDep = Annotated[CapasDelMuro, Depends(obtener_capas_del_muro)]
 PartidasDeCapaDep = Annotated[PartidasDeCapa, Depends(obtener_partidas_de_capa)]
-GestionarZonasDeLosaDep = Annotated[GestionarZonasDeLosa, Depends(obtener_gestionar_zonas_de_losa)]
+GestionarZonasDeLosaDep = Annotated[GestionarZonasDeLosa, Depends(obtener_zonas_de_losa_que_rehacen)]
 GestionarPropuestasDeLosaDep = Annotated[GestionarPropuestasDeLosa, Depends(obtener_gestionar_propuestas_de_losa)]
 GestionarMatrizDeLosaDep = Annotated[GestionarMatrizDeLosa, Depends(obtener_gestionar_matriz_de_losa)]
 GestionarPropuestasDeRellenoDep = Annotated[GestionarPropuestasDeRelleno, Depends(obtener_gestionar_propuestas_de_relleno)]

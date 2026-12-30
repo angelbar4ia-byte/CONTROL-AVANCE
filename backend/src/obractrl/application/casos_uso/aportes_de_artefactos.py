@@ -75,7 +75,7 @@ def elementos_del_artefacto(filas: Sequence[Mapping[str, Any]]) -> list[Elemento
                 for c in f["conceptos"]
             ),
             cada_m=None if f.get("cada_m") is None else Decimal(str(f["cada_m"])), con_extremos=bool(f.get("con_extremos")),
-            lados=f.get("lados"), lugar=str(f.get("lugar") or "su_nivel"), va=bool(f.get("va", True)),
+            lados=f.get("lados"), cara=f.get("cara"), lugar=str(f.get("lugar") or "su_nivel"), va=bool(f.get("va", True)),
             tipos=None if f.get("tipos") is None else tuple(f["tipos"]), servicio=f.get("servicio"), recibe_recorridos=bool(f.get("recibe_recorridos")),
         )
         for f in filas
@@ -158,12 +158,16 @@ def _otra_que_alcanza(e: ElementoDeArtefacto, otra: CandidatoDeLinea, destino: D
 async def aportes_de_artefactos(
     artefactos: Any, parametrico: Any, obra_id: UUID, *, trazos: Any | None = None, solo: UUID | None = None, ids: Sequence[Any] | None = None,
     ya_contados: dict[str, dict[str, str]] | None = None, de_las_lineas: dict[str, list[dict[str, Any]]] | None = None,
+    medidor: Any | None = None, de_los_vanos: dict[str, dict[str, Any]] | None = None,
 ) -> list[Aporte]:
     """Un aporte por elemento y destino de lo colocado en la obra (con ``solo``, de una sola cosa: su trazo o su puerta). Lo que se cuenta por el largo de una
     línea da un aporte por línea, con todos sus tramos.
 
     En una puerta o ventana no suma el elemento cuyo concepto ella ya cuenta; en ``ya_contados`` queda, por colocado y elemento, cómo decirlo. En
-    ``de_las_lineas`` queda, por colocado, lo que mide y cuenta su línea."""
+    ``de_las_lineas`` queda, por colocado, lo que mide y cuenta su línea.
+
+    Con ``medidor`` (A3), un elemento de cara solo cuenta si el vano da a ella, y cuenta en la partida de esa cara. En ``de_los_vanos`` queda, por
+    colocado sobre un vano, a qué caras da, con cuántos lados se mide y lo que mide cada elemento."""
     colocados = await artefactos.medidos(obra_id, solo, ids)
     if not colocados:
         return []
@@ -180,6 +184,10 @@ async def aportes_de_artefactos(
             suyos = {x for x in conceptos_del_vano(f) if x is not None}
             puertas[str(f["vano_id"])] = ("la ventana" if f["tipo"] == "ventana" else "la puerta", suyos)
     memoria: dict[tuple[UUID, Lugar, bool], tuple[Destino, SinPartida | None]] = {}
+    # A qué cara da cada puerta o ventana: se calcula solo si algún elemento lo pregunta o quien llama lo va a decir.
+    con_cara = {i for i, suyos in elementos.items() if any(e.cara is not None for e in suyos)}
+    preguntar = [str(c["vano_id"]) for c in colocados if c["vano_id"] is not None and (de_los_vanos is not None or str(c["artefacto_id"]) in con_cara)]
+    caras_de = await medidor.caras_de_los_vanos(obra_id, preguntar) if medidor is not None and preguntar else {}
 
     grupos: dict[tuple[str, Lugar, str, UUID | None], dict[str, Any]] = {}
     for c in colocados:
@@ -190,22 +198,31 @@ async def aportes_de_artefactos(
         lugar = replace(armar(c["en_trazo"], espacio_id=c["espacio_id"]), rama=ficha["rama"])
         medida = Medida(
             largo_m=_medida(c["largo_m"]), area_m2=_medida(c["area_m2"]), perimetro_m=_medida(c["perimetro_m"]), ancho_m=_medida(c["ancho_m"]),
-            alto_m=_medida(c["alto_m"]), piezas=int(c["piezas"] or 1),
+            alto_m=_medida(c["alto_m"]), piezas=int(c["piezas"] or 1), llega_al_piso=bool(c["llega_al_piso"]),
         )
         if str(ficha["forma"]) == "linea":
             medida = replace(medida, largo_m=largo_del_tramo(c))
-        renglones, _ = cantidades_del_colocado(str(ficha["forma"]), elementos[artefacto_id], medida, c["tipo"], c["opciones"])
+        caras = caras_de.get(str(c["vano_id"])) if vano else None
+        renglones, _ = cantidades_del_colocado(str(ficha["forma"]), elementos[artefacto_id], medida, c["tipo"], c["opciones"], caras)
+        dicho = None
+        if vano and de_los_vanos is not None:
+            dicho = de_los_vanos[str(c["id"])] = {"caras": sorted(caras, reverse=True) if caras is not None else None, "medidas": []}
         cosa_id = UUID(str(c["vano_id"] if vano else c["trazo_id"]))
         cual, ya = puertas.get(str(c["vano_id"]), ("", set())) if vano else ("", set())
         for r in renglones:
-            if ya:
-                concepto = destino_del_elemento(lugares, lugar, r.conceptos, arranca=r.lugar == DONDE_ARRANCA, elegido=r.elegido, memoria=memoria)[0]
+            lugar_r = replace(lugar, cara=r.cara) if r.cara is not None else lugar
+            if ya or dicho is not None:
+                concepto = destino_del_elemento(lugares, lugar_r, r.conceptos, arranca=r.lugar == DONDE_ARRANCA, elegido=r.elegido, memoria=memoria)[0]
+                if dicho is not None:
+                    dicho["medidas"].append(
+                        {"uid": r.uid, "nombre": r.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "unidad": concepto.unidad, "cantidad": r.cantidad}
+                    )
                 if concepto.concepto_id in ya:
                     if ya_contados is not None:
                         ya_contados.setdefault(str(c["id"]), {})[r.uid] = f"ya lo cuenta {cual}"
                     continue
             g = grupos.setdefault(
-                (artefacto_id, lugar, r.uid, r.elegido), {"renglon": r, "cantidad": Decimal(0), "cosas": [], "trazo": _uuid(c["en_trazo"])}
+                (artefacto_id, lugar_r, r.uid, r.elegido), {"renglon": r, "cantidad": Decimal(0), "cosas": [], "trazo": _uuid(c["en_trazo"])}
             )
             g["cantidad"] += r.cantidad
             g["cosas"].append(cosa_id)

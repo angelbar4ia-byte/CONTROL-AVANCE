@@ -58,6 +58,9 @@ function porCapa(renglones: readonly RenglonDeCapaDelMuro[]): RenglonDeCapaDelMu
 /** El servidor manda también las bandas a las que el muro no llega (cero m²): no se muestran. */
 const conM2 = (renglones: readonly RenglonDeCapaDelMuro[]) => renglones.filter((r) => r.m2 == null || Number(r.m2) > 0);
 
+/** Si el muro enseña sus tarjetas de acabados: ahí es donde se le cambia la cara a un lado. */
+export const tieneAcabados = (datos: CapasDeUnMuro): boolean => datos.lados.some((l) => l.capas.length > 0 || Boolean(l.capas_elegidas) || Boolean(l.cara_elegida));
+
 export function CapasDelMuro({ trazoId, onCambio, onAbrirArtefacto, onMarcar, onElegirPartida }: Props) {
   const consulta = useCapasDelMuroApiV1TrazosTrazoIdMuroCapasGet(trazoId, { query: { refetchOnMount: 'always' } });
   const catalogo = useListarCapasApiV1CapasDeAcabadoGet();
@@ -81,8 +84,7 @@ export function CapasDelMuro({ trazoId, onCambio, onAbrirArtefacto, onMarcar, on
     );
   if (!datos || !datos.plantilla_id) return null;
 
-  const sinAcabados = datos.lados.every((l) => l.capas.length === 0 && !l.capas_elegidas && !l.cara_elegida);
-  if (sinAcabados) {
+  if (!tieneAcabados(datos)) {
     return (
       <div className="capas-muro" role="group" aria-label="Acabados del muro">
         <div className="opciones__titulo">Acabados</div>

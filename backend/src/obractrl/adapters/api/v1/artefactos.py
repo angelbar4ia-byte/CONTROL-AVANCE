@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
 from obractrl.adapters.api.casos_uso import (
+    CargarBoquillasDep,
     CargarMueblesDep,
     ColocarArtefactosDep,
     GestionarArtefactosDep,
@@ -66,7 +67,8 @@ class ElementoDeArtefactoPeticion(BaseModel):
     cantidad: Decimal = Field(gt=0, le=Decimal(100000), description="En la unidad del concepto.")
     cada_m: Decimal | None = Field(default=None, gt=0, le=Decimal(1000))
     con_extremos: bool = False
-    lados: Literal[3, 4] | None = None
+    lados: Literal[3, 4] | None = Field(default=None, description="En puertas y ventanas, vacío: los del vano (3 si llega al piso).")
+    cara: Literal["interior", "fachada"] | None = Field(default=None, description="Solo en puertas y ventanas: cuenta si el vano da a esa cara. Vacío: siempre.")
     lugar: LugarDelElemento = "su_nivel"
     va: bool = Field(default=True, description="¿Viene puesto?")
     tipos: list[str] | None = Field(default=None, description="En qué tipos va; vacío: en todos.")
@@ -106,6 +108,7 @@ class ElementoDeArtefacto(BaseModel):
     cada_m: Decimal | None
     con_extremos: bool
     lados: int | None
+    cara: Literal["interior", "fachada"] | None = None
     lugar: LugarDelElemento
     va: bool
     tipos: list[str] | None
@@ -181,6 +184,14 @@ class ElementoCosteado(BaseModel):
     presupuestado: Decimal | None = Field(default=None, description="El importe que el presupuesto de la obra trae en esa partida.")
 
 
+class CostoDeMuestra(BaseModel):
+    tipo: str | None = Field(description="El tipo del artefacto; vacío si no tiene tipos.")
+    por: str
+    costo: Decimal | None = Field(description="Con lo que sí tiene precio.")
+    completo: bool
+    sin_precio: list[str]
+
+
 class CostoDeArtefacto(BaseModel):
     artefacto_id: UUID
     por: str
@@ -189,6 +200,10 @@ class CostoDeArtefacto(BaseModel):
     sin_precio: list[str]
     avisos: list[str]
     elementos: list[ElementoCosteado]
+    muestras: list[CostoDeMuestra] = Field(
+        default_factory=list,
+        description="Solo puertas y ventanas que distinguen caras: cuánto es una puerta interior y una ventana de fachada, por cada tipo. «costo» es la primera.",
+    )
 
 
 class OpcionPorLargo(BaseModel):
@@ -306,6 +321,15 @@ class LineaDelColocado(BaseModel):
     otra: OtraQueAlcanza | None = None
 
 
+class MedidaDeElemento(BaseModel):
+    uid: str
+    nombre: str
+    concepto_id: UUID
+    clave: str
+    unidad: str
+    cantidad: Decimal
+
+
 class ArtefactoColocado(BaseModel):
     id: UUID
     trazo_id: UUID | None
@@ -328,6 +352,8 @@ class ArtefactoColocado(BaseModel):
     aviso_de_recorrido: str | None = Field(default=None, description="Por qué no trajo recorrido; solo en la respuesta de quien lo cambió.")
     version_para_actualizar: int | None
     ya_contados: dict[str, str] = Field(default_factory=dict, description="Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta.")
+    caras: list[Literal["interior", "fachada"]] | None = Field(default=None, description="En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan.")
+    medidas: list[MedidaDeElemento] = Field(default_factory=list, description="En una puerta o ventana: lo que mide cada elemento que le aplica.")
 
 
 class ActualizacionDeColocados(BaseModel):
@@ -423,6 +449,74 @@ class JuegoColocado(BaseModel):
 )
 async def cargar_muebles(ctx: ContextoActual, caso_uso: CargarMueblesDep) -> Any:
     return await caso_uso.ejecutar(autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+class OmitidoDeBoquillas(BaseModel):
+    elemento: str | None
+    motivo: str
+
+
+class CargaDeBoquillas(BaseModel):
+    artefacto_id: UUID | None
+    creado: bool
+    tipos_de_vano: int = Field(description="En cuántos tipos de vano quedó puesto.")
+    omitidos: list[OmitidoDeBoquillas]
+
+
+@router.post(
+    "/artefactos/boquillas-y-marco", response_model=CargaDeBoquillas, status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))], summary="Dar de alta «Boquillas y marco» y dejarlo en los tipos de vano sin artefacto",
+)
+async def cargar_boquillas(ctx: ContextoActual, caso_uso: CargarBoquillasDep) -> Any:
+    return await caso_uso.ejecutar(autor_id=ctx.usuario_id, rol=ctx.rol)
+
+
+class VanoSinArtefacto(BaseModel):
+    vano_id: UUID
+    clave: str
+    artefacto: str
+
+
+class VanosSinArtefacto(BaseModel):
+    vanos: list[VanoSinArtefacto] = Field(description="Puertas y ventanas sin artefacto a las que se les puede poner el de su tipo.")
+    sin_validar: int = Field(description="Cuántas esperan a que se valide el artefacto de su tipo.")
+
+
+class PonerEnLosQueYaEstanPeticion(BaseModel):
+    vano_ids: list[UUID] | None = Field(default=None, max_length=2000, description="Solo estos; vacío: todos los de la obra que no llevan.")
+    tipo: str | None = Field(default=None, max_length=40, description="El tipo para los vanos cuyo artefacto lo tiene; en los demás, o vacío, el primero.")
+
+
+class QuitarDeVanosPeticion(BaseModel):
+    vano_ids: list[UUID] = Field(min_length=1, max_length=2000)
+
+
+class ArtefactosQuitados(BaseModel):
+    quitados: int
+
+
+@router.get(
+    "/obras/{obra_id}/vanos/artefacto", response_model=VanosSinArtefacto, responses=_NO_ENCONTRADO,
+    summary="A cuántas puertas y ventanas sin artefacto se les puede poner el de su tipo",
+)
+async def vanos_sin_artefacto(obra_id: UUID, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.vanos_sin_artefacto(obra_id)
+
+
+@router.post(
+    "/obras/{obra_id}/vanos/artefacto", response_model=VanosSinArtefacto, responses=_NO_CABE, dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))],
+    summary="Poner el artefacto de su tipo a las puertas y ventanas que no llevan ninguno",
+)
+async def poner_en_los_que_ya_estan(obra_id: UUID, peticion: PonerEnLosQueYaEstanPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.poner_en_los_que_ya_estan(obra_id, peticion.vano_ids, tipo=peticion.tipo, autor_id=ctx.usuario_id)
+
+
+@router.post(
+    "/obras/{obra_id}/vanos/artefacto/quitar", response_model=ArtefactosQuitados, responses=_NO_ENCONTRADO,
+    dependencies=[Depends(exigir_rol(*ROLES_QUE_EDITAN))], summary="Deshacer: quitar el artefacto de esas puertas y ventanas",
+)
+async def quitar_de_vanos(obra_id: UUID, peticion: QuitarDeVanosPeticion, caso_uso: ColocarArtefactosDep) -> Any:
+    return await caso_uso.quitar_de_vanos(obra_id, peticion.vano_ids)
 
 
 @router.post("/artefactos/revisiones", response_model=list[RevisionParaValidar], responses=_NO_ENCONTRADO, summary="Qué revisar antes de validar varios")

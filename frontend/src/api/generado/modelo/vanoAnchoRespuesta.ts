@@ -6,11 +6,17 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ResultadoRecalculoRespuesta } from "./resultadoRecalculoRespuesta";
+import type { VanoAnchoRespuestaArtefacto } from "./vanoAnchoRespuestaArtefacto";
+import type { VanoAnchoRespuestaAvisoDeArtefacto } from "./vanoAnchoRespuestaAvisoDeArtefacto";
 import type { VanoAnchoRespuestaClave } from "./vanoAnchoRespuestaClave";
 
 export interface VanoAnchoRespuesta {
   vano_id: string;
   recalculos: ResultadoRecalculoRespuesta[];
+  /** El nombre del artefacto que se le puso al colocarlo. */
+  artefacto?: VanoAnchoRespuestaArtefacto;
+  /** Por qué se colocó sin el artefacto de su tipo. */
+  aviso_de_artefacto?: VanoAnchoRespuestaAvisoDeArtefacto;
   /** La versión del catálogo a la que quedó el vano. */
   clave?: VanoAnchoRespuestaClave;
   /** Si hubo que crear la versión porque ninguna tenía esas medidas. */

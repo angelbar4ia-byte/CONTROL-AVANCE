@@ -45,7 +45,7 @@ export function DondeCuenta({ obraId, cosaId, vacio }: Props) {
                 etiqueta={`Elegir la partida de ${r.clave}`}
                 opciones={r.opciones}
                 deshabilitado={!puedeElegir || ocupado}
-                onElegir={(nodoId) => void poner({ concepto_id: r.concepto_id, planta_id: r.planta_id, fachada: false }, nodoId)}
+                onElegir={(nodoId) => void poner({ concepto_id: r.concepto_id, planta_id: r.planta_id, fachada: r.fachada ?? false }, nodoId)}
               />
             </>
           )}

@@ -155,6 +155,7 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
             tipos: null,
             servicio: null,
             lados: null,
+            cara: null,
             conceptos: [c],
           },
         ],
@@ -500,6 +501,38 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
                                 </button>
                               )}
                             </span>
+                            {borrador.forma === 'vano' && (
+                              <span className="artefacto-general__linea">
+                                <label>
+                                  Cara
+                                  <select
+                                    className="select"
+                                    aria-label={`Cara de ${e.nombre}`}
+                                    value={e.cara ?? ''}
+                                    onChange={(x) => ponerElemento(e.llave, { cara: x.target.value === 'interior' || x.target.value === 'fachada' ? x.target.value : null })}
+                                  >
+                                    <option value="">Cualquiera</option>
+                                    <option value="interior">Interior</option>
+                                    <option value="fachada">Fachada</option>
+                                  </select>
+                                </label>
+                                {e.regla === 'por_metro_de_perimetro' && (
+                                  <label>
+                                    Lados
+                                    <select
+                                      className="select"
+                                      aria-label={`Lados de ${e.nombre}`}
+                                      value={e.lados ?? ''}
+                                      onChange={(x) => ponerElemento(e.llave, { lados: x.target.value === '3' ? 3 : x.target.value === '4' ? 4 : null })}
+                                    >
+                                      <option value="">Los del vano</option>
+                                      <option value="3">3</option>
+                                      <option value="4">4</option>
+                                    </select>
+                                  </label>
+                                )}
+                              </span>
+                            )}
                             <span className="artefacto-general__linea">
                               <label className="artefacto-general__casilla">
                                 <input
@@ -530,7 +563,7 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
                                       ponerElemento(e.llave, { tipos: siguientes.length === borrador.tipos.length ? null : siguientes });
                                     }}
                                   />
-                                  En {t.nombre}
+                                  En «{t.nombre}»
                                 </label>
                               ))}
                               {puedeEditar && (
@@ -559,13 +592,18 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
             Agregar elemento…
           </button>
         )}
-        {costo && (
-          <p className="artefacto-general__total" data-testid="total-del-artefacto">
-            <span>{cadaQue(costo.por)}</span>
-            {!costo.completo && <span className="badge badge--warn">Incompleto</span>}
-            <strong>{costo.costo === null ? 'Sin precio' : fmtMXN(costo.costo)}</strong>
-          </p>
-        )}
+        {costo &&
+          // Una puerta o ventana que distingue caras no cuesta lo mismo por dentro que en fachada: se dice de las dos, con cada tipo.
+          ((costo.muestras?.length ?? 0) > 0 ? costo.muestras! : [{ ...costo, tipo: null }]).map((m) => (
+            <p key={`${m.tipo}|${m.por}`} className="artefacto-general__total" data-testid="total-del-artefacto">
+              <span>
+                {m.tipo !== null && `${borrador.tipos.find((t) => t.clave === m.tipo)?.nombre ?? m.tipo} · `}
+                {cadaQue(m.por)}
+              </span>
+              {!m.completo && <span className="badge badge--warn">Incompleto</span>}
+              <strong>{m.costo === null ? 'Sin precio' : fmtMXN(m.costo)}</strong>
+            </p>
+          ))}
         <fieldset className="artefacto-general__tipos" disabled={!puedeEditar}>
           <span className="text-xs text-mute">Tipos (opcional)</span>
           {borrador.tipos.map((t) => (

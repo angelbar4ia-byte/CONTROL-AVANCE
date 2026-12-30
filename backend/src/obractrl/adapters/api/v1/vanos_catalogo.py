@@ -6,18 +6,24 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
-from obractrl.adapters.api.casos_uso import FlujoDeConceptosNuevosDep, GestionarVanosDep
+from obractrl.adapters.api.casos_uso import (
+    FlujoDeConceptosNuevosDep,
+    GestionarArtefactosDep,
+    GestionarVanosDep,
+)
 from obractrl.adapters.api.dependencias import ContextoActual, SesionRLS, exigir_rol
 from obractrl.adapters.repos.vanos_version_sql import (
     PREFIJO_DEL_TIPO,
     RepositorioVanosVersionSQL,
 )
+from obractrl.application.casos_uso.artefactos_generales import GestionarArtefactos
+from obractrl.domain.cuantificacion.artefacto_general import artefacto_al_copiar
 from obractrl.domain.cuantificacion.carpinteria import (
     TIPOS_DE_PIEZA,
     juego_inicial,
@@ -45,6 +51,21 @@ ROLES_QUE_DEFINEN = (Rol.CONTROL_OBRA, Rol.COSTOS)
 TipoDeVano = Literal["puerta", "ventana", "ventanal", "cancel", "cancel_acceso", "cancel_bano", "domo", "arco", "paso", "castillo"]
 
 
+class TipoDelArtefactoDeVano(BaseModel):
+    clave: str
+    nombre: str
+
+
+class ArtefactoDelTipo(BaseModel):
+    artefacto_id: UUID
+    raiz_id: UUID
+    nombre: str
+    tipos: list[TipoDelArtefactoDeVano] = Field(description="«Marco solo en fachada», «Marco también por dentro», «Sin marco».")
+    puede_trazarse: bool
+    se_traza_con_id: UUID | None
+    motivo: str | None = Field(description="Por qué todavía no se puede usar.")
+
+
 class VersionDeVanoRespuesta(BaseModel):
     id: UUID
     tipo: TipoDeVano
@@ -65,6 +86,7 @@ class VersionDeVanoRespuesta(BaseModel):
     subcontrato_unidad: str | None = None
     propuesta_subcontrato_clave: str | None = Field(default=None, description="La clave provisional de la matriz de subcontrato propuesta por la bandeja de Control de obra.")
     propuesta_subcontrato_estado: Literal["pendiente", "autorizada", "rechazada"] | None = None
+    artefacto: ArtefactoDelTipo | None = Field(default=None, description="Lo que además cuenta cada vano de este tipo al colocarse.")
 
 
 class VersionNuevaPeticion(BaseModel):
@@ -79,17 +101,26 @@ class VersionCambioPeticion(BaseModel):
     antepecho_m: Decimal | None = Field(default=None, ge=0, le=50)
     jambas: bool | None = Field(default=None, description="Que los vanos de este tipo lleven (o no) castillos de jamba.")
     concepto_id: UUID | None = Field(default=None, description="El concepto por pieza del tipo. Mandar `null` explícito lo quita.")
+    artefacto_id: UUID | None = Field(default=None, description="El artefacto de puerta o ventana que lleva el tipo. Mandar `null` explícito lo quita.")
     concepto_subcontrato_id: UUID | None = Field(default=None, description="La matriz de subcontrato por m² del tipo. Mandar `null` explícito la quita.")
 
 
+async def _versiones(filas: list[dict[str, Any]], artefactos: GestionarArtefactos) -> list[VersionDeVanoRespuesta]:
+    """Cada tipo con lo que dice de su artefacto, leído una sola vez."""
+    de = await artefactos.para_los_tipos_de_vano([f.get("artefacto_raiz_id") for f in filas])
+    return [VersionDeVanoRespuesta.model_validate({**f, "artefacto": de.get(str(f.get("artefacto_raiz_id")))}) for f in filas]
+
+
 @router.get("/vanos-version", response_model=list[VersionDeVanoRespuesta], summary="Las versiones de vano del catálogo")
-async def listar_versiones(sesion: SesionRLS, ctx: ContextoActual, tipo: TipoDeVano | None = None) -> list[VersionDeVanoRespuesta]:
+async def listar_versiones(
+    sesion: SesionRLS, ctx: ContextoActual, artefactos: GestionarArtefactosDep, tipo: TipoDeVano | None = None
+) -> list[VersionDeVanoRespuesta]:
     """Si la organización aún no tiene ninguna, nace con las de partida (P-01…P-03, V-01, V-02, C-01, A-01, PS-01)."""
     repo = RepositorioVanosVersionSQL(sesion)
     if not await repo.hay_alguna():
         await repo.sembrar(ctx.usuario_id)
         await sesion.commit()
-    return [VersionDeVanoRespuesta(**f) for f in await repo.listar(tipo)]
+    return await _versiones(await repo.listar(tipo), artefactos)
 
 
 @router.post(
@@ -100,19 +131,23 @@ async def listar_versiones(sesion: SesionRLS, ctx: ContextoActual, tipo: TipoDeV
     dependencies=[Depends(exigir_rol(*ROLES_QUE_DEFINEN))],
     responses={404: {"description": "La versión a copiar no existe."}},
 )
-async def crear_version(peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: ContextoActual) -> VersionDeVanoRespuesta:
+async def crear_version(
+    peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: ContextoActual, artefactos: GestionarArtefactosDep
+) -> VersionDeVanoRespuesta:
     repo = RepositorioVanosVersionSQL(sesion)
     ancho, alto, antepecho = Decimal("0.9"), Decimal("2.1"), Decimal(0)
     concepto_id: UUID | None = None
     concepto_subcontrato_id: UUID | None = None
     propuesta_subcontrato_clave: str | None = None
     jambas = False
+    artefacto_raiz_id: UUID | None = None
     if peticion.copiar_de is not None:
         base = await repo.obtener(peticion.copiar_de)
         if base is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión a copiar no existe en tu alcance.")
         ancho, alto, antepecho = base["ancho_m"], base["alto_m"], base["antepecho_m"]
         concepto_id, jambas = base["concepto_id"], bool(base["jambas"])
+        artefacto_raiz_id = artefacto_al_copiar(peticion.tipo, base["artefacto_raiz_id"])
         if base["tipo"] == peticion.tipo:
             concepto_subcontrato_id, propuesta_subcontrato_clave = base["concepto_subcontrato_id"], base["propuesta_subcontrato_clave"]
     prefijo = PREFIJO_DEL_TIPO[peticion.tipo]
@@ -123,9 +158,10 @@ async def crear_version(peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: 
     version_id = await repo.crear(
         tipo=peticion.tipo, clave=clave, ancho_m=ancho, alto_m=alto, antepecho_m=antepecho, autor_id=ctx.usuario_id, concepto_id=concepto_id, jambas=jambas,
         concepto_subcontrato_id=concepto_subcontrato_id, propuesta_subcontrato_clave=propuesta_subcontrato_clave,
+        artefacto_raiz_id=artefacto_raiz_id,
     )
     await sesion.commit()
-    return VersionDeVanoRespuesta(**(await repo.obtener(version_id) or {}))
+    return (await _versiones([await repo.obtener(version_id) or {}], artefactos))[0]
 
 
 @router.patch(
@@ -136,12 +172,17 @@ async def crear_version(peticion: VersionNuevaPeticion, sesion: SesionRLS, ctx: 
     responses={404: {"description": "La versión no existe."}, 422: {"description": "Esa clave ya existe."}},
 )
 async def cambiar_version(
-    version_id: UUID, peticion: VersionCambioPeticion, sesion: SesionRLS, ctx: ContextoActual, vanos: GestionarVanosDep
+    version_id: UUID, peticion: VersionCambioPeticion, sesion: SesionRLS, ctx: ContextoActual, vanos: GestionarVanosDep, artefactos: GestionarArtefactosDep
 ) -> VersionDeVanoRespuesta:
     repo = RepositorioVanosVersionSQL(sesion)
-    if await repo.obtener(version_id) is None:
+    version = await repo.obtener(version_id)
+    if version is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "La versión no existe en tu alcance.")
-    cambios = peticion.model_dump(exclude_none=True)
+    cambios = peticion.model_dump(exclude_none=True, exclude={"artefacto_id"})
+    if "artefacto_id" in peticion.model_fields_set:
+        cambios["artefacto_raiz_id"] = (
+            None if peticion.artefacto_id is None else await artefactos.raiz_para_tipo_de_vano(peticion.artefacto_id, version["tipo"])
+        )
     for campo in ("concepto_id", "concepto_subcontrato_id"):
         if campo in peticion.model_fields_set and getattr(peticion, campo) is None:
             cambios[campo] = None  # quitarlo es un cambio tan válido como ponerlo
@@ -161,7 +202,7 @@ async def cambiar_version(
             rol=Rol(ctx.rol),
             detectada_en=datetime.now(UTC),
         )
-    return VersionDeVanoRespuesta(**(await repo.obtener(version_id) or {}))
+    return (await _versiones([await repo.obtener(version_id) or {}], artefactos))[0]
 
 
 @router.delete(

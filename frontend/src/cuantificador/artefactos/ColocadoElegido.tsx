@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
+import { useCapasDelMuroApiV1TrazosTrazoIdMuroCapasGet } from '@/api/generado/acabados-del-muro-por-capas/acabados-del-muro-por-capas';
 import {
   useActualizarArtefactosColocadosApiV1ObrasObraIdArtefactosRaizIdActualizarPost,
   useCambiarArtefactoColocadoApiV1ArtefactosColocadosColocadoIdPut,
@@ -14,6 +15,8 @@ import {
 import type { ArtefactoColocado, OpcionDeElemento } from '@/api/generado/modelo';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 
+import { estadoDe, type EstadoDelArtefacto } from '../artefactosDelVano';
+import { tieneAcabados } from '../CapasDelMuro';
 import { DondeCuenta } from '../DondeCuenta';
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
 import { LoQueCuentaLaLinea, SubidaDelTramo } from './LineaDelTramo';
@@ -24,9 +27,32 @@ interface Props {
   readonly colocado: ArtefactoColocado;
   readonly puedeEditar: boolean;
   readonly onAviso: (aviso: string) => void;
+  /** En una puerta o ventana: lo que cambió, para poder deshacerlo (`despues` nulo: se quitó). */
+  readonly onCambioDelVano?: (antes: EstadoDelArtefacto, despues: EstadoDelArtefacto | null) => void;
+  readonly onIrAlMuro?: () => void;
 }
 
-export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Props) {
+/** A qué dan las caras de un vano, dicho como se lee. */
+const DA_A = (caras: readonly string[]): string => caras.map((c) => (c === 'fachada' ? 'fachada' : 'interior')).join(' y ');
+
+/** Dónde se cambia la cara, si el muro lo permite desde su panel; si no, de dónde salió. */
+function DeDondeSaleLaCara({ trazoId, onIrAlMuro }: { readonly trazoId: string; readonly onIrAlMuro: (() => void) | undefined }) {
+  const capas = useCapasDelMuroApiV1TrazosTrazoIdMuroCapasGet(trazoId);
+  if (!capas.data) return null;
+  if (!capas.data.plantilla_id || !tieneAcabados(capas.data)) return <span className="text-mute text-xs">Sale de las losas dibujadas.</span>;
+  return (
+    <>
+      <span className="text-mute text-xs">Si no es así, la cara se cambia en su muro.</span>
+      {onIrAlMuro && (
+        <button type="button" className="btn btn--sm" style={{ alignSelf: 'flex-start' }} onClick={onIrAlMuro}>
+          Ir al muro
+        </button>
+      )}
+    </>
+  );
+}
+
+export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso, onCambioDelVano, onIrAlMuro }: Props) {
   const qc = useQueryClient();
   const ficha = useVerArtefactoApiV1ArtefactosArtefactoIdGet(colocado.artefacto_id);
   const cambiar = useCambiarArtefactoColocadoApiV1ArtefactosColocadosColocadoIdPut<ErrorApi>();
@@ -36,10 +62,13 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
   const [error, setError] = useState<string | null>(null);
   const ocupado = cambiar.isPending || actualizar.isPending || quitarDelTrazo.isPending || quitarDelVano.isPending;
 
-  async function hacer(accion: () => Promise<unknown>, aviso: string) {
+  async function hacer(accion: () => Promise<unknown>, aviso: string, despues?: Partial<EstadoDelArtefacto> | null) {
     setError(null);
     try {
+      // Lo de pantalla, no lo que se leyó: mientras se vuelve a leer, `colocado` todavía no trae el cambio anterior.
+      const antes = { ...estadoDe(colocado), opciones };
       await accion();
+      if (colocado.vano_id !== null && despues !== undefined) onCambioDelVano?.(antes, despues === null ? null : { ...antes, ...despues });
       await qc.invalidateQueries({ predicate: (q) => ES_DE_ARTEFACTOS(q.queryKey) });
       onAviso(aviso);
     } catch (e) {
@@ -71,17 +100,30 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
   const conOpcion = (uid: string, cambio: OpcionDeElemento) => {
     const siguientes: Record<string, OpcionDeElemento> = { ...opciones, [uid]: { ...opciones[uid], ...cambio } };
     setElegidas(siguientes);
-    return hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { opciones: siguientes } }), 'Cambiado.');
+    return hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { opciones: siguientes } }), 'Cambiado.', { opciones: siguientes });
   };
   const cosa = colocado.vano_id ?? colocado.trazo_id ?? colocado.en_trazo;
+  const enVano = colocado.vano_id !== null;
+  const caras = colocado.caras ?? null;
+  // Lo que no le toca al vano por su cara no se lista.
+  const elementos = (ficha.data?.elementos ?? []).filter((e) => !enVano || !e.cara || !caras || caras.includes(e.cara));
+  const medidaDe = new Map((colocado.medidas ?? []).map((m) => [m.uid, m]));
   const esTramoDeLinea = (ficha.data?.elementos ?? []).some((e) => e.regla === 'por_largo');
 
   return (
     <section className="artefacto-colocado" aria-label="Artefacto colocado" data-testid="artefacto-colocado">
-      <h3 style={{ margin: 0 }}>{colocado.nombre}</h3>
+      <h3 style={{ margin: 0 }}>{enVano ? `Lleva: ${colocado.nombre}` : colocado.nombre}</h3>
       <span className="text-mute text-xs">
         Artefacto · versión {colocado.version}
       </span>
+      {enVano && caras && (
+        <div className="col gap-4" data-testid="caras-del-vano">
+          <span className="text-sm">
+            Da a: <strong>{DA_A(caras)}</strong>
+          </span>
+          <DeDondeSaleLaCara trazoId={colocado.en_trazo} onIrAlMuro={onIrAlMuro} />
+        </div>
+      )}
       {ficha.data && ficha.data.tipos.length > 0 && (
         <label className="text-sm">
           Tipo
@@ -89,7 +131,9 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
             className="select"
             value={colocado.tipo ?? ''}
             disabled={!puedeEditar || ocupado}
-            onChange={(e) => void hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { tipo: e.target.value } }), 'Tipo cambiado.')}
+            onChange={(e) =>
+              void hacer(() => cambiar.mutateAsync({ colocadoId: colocado.id, data: { tipo: e.target.value } }), 'Tipo cambiado.', { tipo: e.target.value })
+            }
           >
             {ficha.data.tipos.map((t) => (
               <option key={t.clave} value={t.clave}>
@@ -113,7 +157,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
       )}
       {!ficha.data && <p className="text-mute text-xs">Cargando lo que lleva…</p>}
       <ul aria-label="Elementos de este artefacto">
-        {(ficha.data?.elementos ?? []).map((e) => {
+        {elementos.map((e) => {
           const deSuTipo = !e.tipos || colocado.tipo === null || e.tipos.includes(colocado.tipo);
           const va = opciones[e.uid]?.va ?? (e.va && deSuTipo);
           return (
@@ -121,7 +165,13 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
               <label className="artefacto-general__casilla">
                 <input type="checkbox" checked={va} disabled={!puedeEditar || ocupado} onChange={(x) => void conOpcion(e.uid, { va: x.target.checked })} />
                 <span>
-                  {e.nombre} {e.regla !== 'por_largo' && <span className="mono text-xs text-mute">{e.conceptos[0]?.clave}</span>}
+                  {e.nombre} {e.regla !== 'por_largo' && <span className="mono text-xs text-mute">{medidaDe.get(e.uid)?.clave ?? e.conceptos[0]?.clave}</span>}
+                  {enVano && medidaDe.has(e.uid) && (
+                    <strong className="mono text-xs">
+                      {' '}
+                      · {Number(medidaDe.get(e.uid)?.cantidad).toFixed(2)} {medidaDe.get(e.uid)?.unidad}
+                    </strong>
+                  )}
                 </span>
               </label>
               {colocado.ya_contados?.[e.uid] && <span className="text-xs text-mute">No suma aquí: {colocado.ya_contados[e.uid]}</span>}
@@ -163,7 +213,8 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
           );
         })}
       </ul>
-      <DondeCuenta obraId={obraId} cosaId={cosa} />
+      {/* En una puerta o ventana lo dice su panel, una sola vez. */}
+      {!enVano && <DondeCuenta obraId={obraId} cosaId={cosa} />}
       {puedeEditar && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {colocado.vano_id === null && ficha.data?.forma === 'punto' && (
@@ -199,6 +250,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
                     ? quitarDelVano.mutateAsync({ vanoId: colocado.vano_id })
                     : quitarDelTrazo.mutateAsync({ trazoId: colocado.en_trazo }),
                 'Artefacto quitado; lo dibujado se queda.',
+                null,
               )
             }
           >

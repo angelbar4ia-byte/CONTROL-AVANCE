@@ -4,7 +4,7 @@
  * apertura), ir al muro o quitarlo. Mover y ensanchar se hace con las asas en el plano: la versión sigue al ancho.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import type { VanoEnPlanoRespuesta } from '@/api/generado/modelo';
 
@@ -32,6 +32,8 @@ interface Props {
   readonly onDistanciaAlNodo: (distancia: number, desde: 'ini' | 'fin') => void;
   readonly onIrAlTrazo: () => void;
   readonly onQuitar: () => void;
+  /** El artefacto que lleva (boquillas, marco…), si lleva uno. */
+  readonly artefacto?: ReactNode;
 }
 
 function Fila({ etiqueta, valor }: { readonly etiqueta: string; readonly valor: string }) {
@@ -45,7 +47,7 @@ function Fila({ etiqueta, valor }: { readonly etiqueta: string; readonly valor: 
   );
 }
 
-export function VanoElegido({ obraId, vano, colocadoEn, caras, puedeEditar, onPiezas, onHoja, conceptos, onConcepto, onJambas, onDistanciaAlNodo, onIrAlTrazo, onQuitar }: Props) {
+export function VanoElegido({ obraId, vano, colocadoEn, caras, puedeEditar, onPiezas, onHoja, conceptos, onConcepto, onJambas, onDistanciaAlNodo, onIrAlTrazo, onQuitar, artefacto }: Props) {
   const tipo = (vano.tipo in TIPOS_DE_VANO ? vano.tipo : 'puerta') as TipoDeVano;
   const datos = TIPOS_DE_VANO[tipo];
   const ancho = Number(vano.ancho_m);
@@ -97,6 +99,8 @@ export function VanoElegido({ obraId, vano, colocadoEn, caras, puedeEditar, onPi
         )}
         {tipo !== 'castillo' && <Fila etiqueta="Castillos en las jambas" valor={vano.con_jambas ? 'sí' : 'no'} />}
       </div>
+
+      {artefacto}
 
       {puedeEditar && (
         <>

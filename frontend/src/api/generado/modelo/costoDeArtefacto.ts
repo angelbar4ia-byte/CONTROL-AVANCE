@@ -7,6 +7,7 @@
  */
 import type { CostoDeArtefactoCosto } from "./costoDeArtefactoCosto";
 import type { ElementoCosteado } from "./elementoCosteado";
+import type { CostoDeMuestra } from "./costoDeMuestra";
 
 export interface CostoDeArtefacto {
   artefacto_id: string;
@@ -17,4 +18,6 @@ export interface CostoDeArtefacto {
   sin_precio: string[];
   avisos: string[];
   elementos: ElementoCosteado[];
+  /** Solo puertas y ventanas que distinguen caras: cuánto es una puerta interior y una ventana de fachada, por cada tipo. «costo» es la primera. */
+  muestras?: CostoDeMuestra[];
 }

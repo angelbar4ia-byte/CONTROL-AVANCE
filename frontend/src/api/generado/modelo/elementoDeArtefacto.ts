@@ -9,6 +9,7 @@ import type { ElementoDeArtefactoServicio } from "./elementoDeArtefactoServicio"
 import type { ElementoDeArtefactoRegla } from "./elementoDeArtefactoRegla";
 import type { ElementoDeArtefactoCadaM } from "./elementoDeArtefactoCadaM";
 import type { ElementoDeArtefactoLados } from "./elementoDeArtefactoLados";
+import type { ElementoDeArtefactoCara } from "./elementoDeArtefactoCara";
 import type { ElementoDeArtefactoLugar } from "./elementoDeArtefactoLugar";
 import type { ElementoDeArtefactoTipos } from "./elementoDeArtefactoTipos";
 import type { ConceptoEquivalente } from "./conceptoEquivalente";
@@ -23,6 +24,7 @@ export interface ElementoDeArtefacto {
   cada_m: ElementoDeArtefactoCadaM;
   con_extremos: boolean;
   lados: ElementoDeArtefactoLados;
+  cara?: ElementoDeArtefactoCara;
   lugar: ElementoDeArtefactoLugar;
   va: boolean;
   tipos: ElementoDeArtefactoTipos;

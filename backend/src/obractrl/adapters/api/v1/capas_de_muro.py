@@ -282,6 +282,7 @@ class DondeCuentaUnConcepto(BaseModel):
     partida: str | None = Field(description="La rama del árbol y la partida donde cuenta.")
     texto: str | None = Field(description="Por qué no cuenta.")
     planta_id: UUID | None
+    fachada: bool = Field(default=False, description="Es de fachada: la elección se manda con `fachada` y sin planta.")
     opciones: list[OpcionDePartidaDeCapa] = Field(description="Entre cuáles elegir, si está en duda.")
 
 

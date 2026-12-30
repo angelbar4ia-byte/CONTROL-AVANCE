@@ -80,6 +80,7 @@ import type {
   ObraRespuesta,
   TrabajoDeObraRespuesta,
   TrazosDePlanoRespuesta,
+  VanoPeticion,
 } from '@/api/generado/modelo';
 import {
   getListarEnlacesDeHojaApiV1PlanosPlanoIdEnlacesGetQueryKey,
@@ -1890,7 +1891,7 @@ export function EspacioDeTrazo({
 
   function proponerMuebles(mueble: Artefacto, tipo: string, centros: readonly Punto[], radio: number) {
     const puestos = colocacion.colocados.flatMap((c) =>
-      marcasDeArtefactos([c], features, vanosVisibles).map((m) => ({ punto: m.punto, nombre: c.nombre, esElMismo: c.raiz_id === mueble.raiz_id })),
+      marcasDeArtefactos([c], features).map((m) => ({ punto: m.punto, nombre: c.nombre, esElMismo: c.raiz_id === mueble.raiz_id })),
     );
     const { libres, aviso } = sinLoPuesto(centros, puestos, radio);
     setPropuestos({ mueble, tipo, puntos: libres });
@@ -2114,29 +2115,43 @@ export function EspacioDeTrazo({
         versionId: null,
       };
     }
+    // El artefacto que lleva: el de su tipo, con o sin marco como se eligió. Por línea no viaja el tipo de vano, así que se dice cuál.
+    const delTipo = versionDelVano(versionesDeVano.data ?? [], o)?.artefacto;
+    const conMarco = delTipo?.tipos.some((t) => t.clave === o.tipoDeArtefacto) ? o.tipoDeArtefacto : null;
+    const artefacto: Pick<VanoPeticion, 'artefacto' | 'sin_artefacto'> =
+      o.tipo === 'castillo'
+        ? {}
+        : o.modo === 'linea'
+          ? delTipo?.se_traza_con_id
+            ? { artefacto: { artefacto_id: delTipo.se_traza_con_id, tipo: conMarco } }
+            : { sin_artefacto: true }
+          : conMarco
+            ? { artefacto: { tipo: conMarco } }
+            : {};
     try {
-      await colocarVano.mutateAsync({
-        trazoId,
-        data: {
-          clave: datos.clave,
-          tipo: o.tipo,
-          ancho_m: datos.ancho,
-          alto_m: datos.alto,
-          antepecho_m: datos.antepecho,
-          piezas: datos.piezas,
-          posicion_m: datos.centro * k,
-          lado_muro: datos.lado as -1 | 0 | 1,
-          // De su tipo salen el concepto por pieza y las jambas (fase 2.3).
-          version_id: datos.versionId,
-          // Un castillo a mano elige su K del catálogo (cada uno de su tipo); sin elegir, el de la plantilla del muro.
-          elemento_ref: o.tipo === 'castillo' && o.elementoRef ? o.elementoRef : null,
-        },
-      });
+      const peticion: VanoPeticion = {
+        clave: datos.clave,
+        tipo: o.tipo,
+        ancho_m: datos.ancho,
+        alto_m: datos.alto,
+        antepecho_m: datos.antepecho,
+        piezas: datos.piezas,
+        posicion_m: datos.centro * k,
+        lado_muro: datos.lado as -1 | 0 | 1,
+        // De su tipo salen el concepto por pieza y las jambas (fase 2.3).
+        version_id: datos.versionId,
+        // Un castillo a mano elige su K del catálogo (cada uno de su tipo); sin elegir, el de la plantilla del muro.
+        elemento_ref: o.tipo === 'castillo' && o.elementoRef ? o.elementoRef : null,
+        ...artefacto,
+      };
+      const hecho = await colocarVano.mutateAsync({ trazoId, data: peticion });
+      accionesDeVano.colocado(trazoId, peticion, hecho.vano_id);
       void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/vanos') });
+      colocacion.refrescar();
       invalidarTrazos();
       const descuento = datos.ancho * datos.alto * datos.piezas;
       setAviso(
-        `${datos.clave} ${datos.ancho} × ${datos.alto} m${datos.piezas > 1 ? ` × ${datos.piezas}` : ''} descontado de ${objetivo.esArea ? 'el área' : 'el muro'}: −${descuento.toFixed(2)} m². Total de vanos: −${total(0, descuento).toFixed(2)} m². Sigue dando clic para otro; Esc termina.`,
+        `${datos.clave} ${datos.ancho} × ${datos.alto} m${datos.piezas > 1 ? ` × ${datos.piezas}` : ''} descontado de ${objetivo.esArea ? 'el área' : 'el muro'}: −${descuento.toFixed(2)} m². Total de vanos: −${total(0, descuento).toFixed(2)} m². Sigue dando clic para otro; Esc termina.${hecho.aviso_de_artefacto ? ` ${hecho.aviso_de_artefacto}` : ''}`,
       );
     } catch (err) {
       setAviso(`No se pudo colocar el vano: ${err instanceof Error ? err.message : 'error'}`);
@@ -2149,6 +2164,7 @@ export function EspacioDeTrazo({
     avisar: setAviso,
     alCambiarMedidas: invalidarTrazos,
     vanos: vanosConsulta.data ?? [],
+    colocados: colocacion.colocados,
   });
   const vanoElegido = (vanosConsulta.data ?? []).find((v) => v.id === vanoElegidoId) ?? null;
   const artefactosParaBuscar = useListarArtefactosApiV1ArtefactosGet({ query: { enabled: zonaDePlantilla !== null } });
@@ -3535,11 +3551,20 @@ export function EspacioDeTrazo({
           </>
         ) : vanoElegido ? (
           <>
-          {colocadoDelVano && (
-            <ColocadoElegido obraId={obraId} colocado={colocadoDelVano} puedeEditar={puedeTrazarArtefactos} onAviso={setAviso} />
-          )}
           <VanoElegido
             obraId={obraId}
+            artefacto={
+              colocadoDelVano && (
+                <ColocadoElegido
+                  obraId={obraId}
+                  colocado={colocadoDelVano}
+                  puedeEditar={puedeTrazarArtefactos}
+                  onAviso={setAviso}
+                  onCambioDelVano={(antes, despues) => accionesDeVano.artefactoCambiado(vanoElegido.id, antes, despues)}
+                  onIrAlMuro={() => irAlTrazoDelVano(vanoElegido.trazo_id)}
+                />
+              )
+            }
             vano={vanoElegido}
             colocadoEn={nombreDeTrazoPorId(vanoElegido.trazo_id)}
             caras={murosDelVano.data?.caras ?? CARAS_POR_DEFECTO}
@@ -4557,6 +4582,8 @@ export function EspacioDeTrazo({
                     hayObjetivo={features.some((f) => ['LineString', 'Polygon'].includes(String(f.geometry.type)))}
                     onAviso={setAviso}
                     onError={setAviso}
+                    obraId={obraId}
+                    onPonerEnLosQueEstan={(tipo) => void accionesDeVano.ponerEnLosQueEstan(obraId, tipo)}
                   />
                 )}
                 {propuestasDelPlano.length > 0 && (
@@ -4704,7 +4731,7 @@ export function EspacioDeTrazo({
                 fantasma={fantasma}
                 etiquetas={[
                   ...etiquetasConZonas,
-                  ...marcasDeArtefactos(colocacion.colocados, features, vanosVisibles),
+                  ...marcasDeArtefactos(colocacion.colocados, features),
                   ...colocacion.pendientes.map((x) => ({
                     tipo: 'artefacto' as const, punto: x.punto, texto: x.de ? rotuloEnElPlano(x.de.nombre, x.de.simbolo) : '…', estado: 'guardando' as const,
                   })),

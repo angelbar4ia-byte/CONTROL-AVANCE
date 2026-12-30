@@ -28069,6 +28069,196 @@
         ]
       }
     },
+    "/api/v1/artefactos/boquillas-y-marco": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Dar de alta «Boquillas y marco» y dejarlo en los tipos de vano sin artefacto",
+        "operationId": "cargar_boquillas_api_v1_artefactos_boquillas_y_marco_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CargaDeBoquillas"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/obras/{obra_id}/vanos/artefacto": {
+      "get": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "A cuántas puertas y ventanas sin artefacto se les puede poner el de su tipo",
+        "operationId": "vanos_sin_artefacto_api_v1_obras__obra_id__vanos_artefacto_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanosSinArtefacto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Poner el artefacto de su tipo a las puertas y ventanas que no llevan ninguno",
+        "operationId": "poner_en_los_que_ya_estan_api_v1_obras__obra_id__vanos_artefacto_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PonerEnLosQueYaEstanPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanosSinArtefacto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "El artefacto no está autorizado, la geometría no es la de su forma, el plano no tiene escala o un dato no vale."
+          }
+        }
+      }
+    },
+    "/api/v1/obras/{obra_id}/vanos/artefacto/quitar": {
+      "post": {
+        "tags": [
+          "artefactos"
+        ],
+        "summary": "Deshacer: quitar el artefacto de esas puertas y ventanas",
+        "operationId": "quitar_de_vanos_api_v1_obras__obra_id__vanos_artefacto_quitar_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "obra_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Obra Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuitarDeVanosPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtefactosQuitados"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/artefactos/revisiones": {
       "post": {
         "tags": [
@@ -46534,6 +46724,33 @@
             "type": "object",
             "title": "Ya Contados",
             "description": "Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta."
+          },
+          "caras": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "interior",
+                    "fachada"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caras",
+            "description": "En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan."
+          },
+          "medidas": {
+            "items": {
+              "$ref": "#/components/schemas/MedidaDeElemento"
+            },
+            "type": "array",
+            "title": "Medidas",
+            "description": "En una puerta o ventana: lo que mide cada elemento que le aplica."
           }
         },
         "type": "object",
@@ -46718,6 +46935,134 @@
           "avisos"
         ],
         "title": "ArtefactoDelRastro"
+      },
+      "ArtefactoDelTipo": {
+        "properties": {
+          "artefacto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Artefacto Id"
+          },
+          "raiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Raiz Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipos": {
+            "items": {
+              "$ref": "#/components/schemas/TipoDelArtefactoDeVano"
+            },
+            "type": "array",
+            "title": "Tipos",
+            "description": "«Marco solo en fachada», «Marco también por dentro», «Sin marco»."
+          },
+          "puede_trazarse": {
+            "type": "boolean",
+            "title": "Puede Trazarse"
+          },
+          "se_traza_con_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Se Traza Con Id"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué todavía no se puede usar."
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "raiz_id",
+          "nombre",
+          "tipos",
+          "puede_trazarse",
+          "se_traza_con_id",
+          "motivo"
+        ],
+        "title": "ArtefactoDelTipo"
+      },
+      "ArtefactoDelVanoPeticion": {
+        "properties": {
+          "artefacto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto Id",
+            "description": "Sin él, el de su tipo en la versión que se esté trazando."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo"
+          },
+          "espacio_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espacio Id"
+          },
+          "opciones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/OpcionDeElementoDelVano"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opciones"
+          },
+          "restaurar": {
+            "type": "boolean",
+            "title": "Restaurar",
+            "description": "Rehacer un borrado: admite la versión que tenía, si ella misma está validada y con clave.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ArtefactoDelVanoPeticion"
       },
       "ArtefactoEnTrazoPeticion": {
         "properties": {
@@ -47213,6 +47558,19 @@
           "forma"
         ],
         "title": "ArtefactoPeticion"
+      },
+      "ArtefactosQuitados": {
+        "properties": {
+          "quitados": {
+            "type": "integer",
+            "title": "Quitados"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quitados"
+        ],
+        "title": "ArtefactosQuitados"
       },
       "AsignacionCreada": {
         "properties": {
@@ -54958,6 +55316,46 @@
           "mezcla_neta_m3"
         ],
         "title": "CaraDelForro"
+      },
+      "CargaDeBoquillas": {
+        "properties": {
+          "artefacto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto Id"
+          },
+          "creado": {
+            "type": "boolean",
+            "title": "Creado"
+          },
+          "tipos_de_vano": {
+            "type": "integer",
+            "title": "Tipos De Vano",
+            "description": "En cuántos tipos de vano quedó puesto."
+          },
+          "omitidos": {
+            "items": {
+              "$ref": "#/components/schemas/OmitidoDeBoquillas"
+            },
+            "type": "array",
+            "title": "Omitidos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artefacto_id",
+          "creado",
+          "tipos_de_vano",
+          "omitidos"
+        ],
+        "title": "CargaDeBoquillas"
       },
       "CargaDeMuebles": {
         "properties": {
@@ -64787,6 +65185,14 @@
             },
             "type": "array",
             "title": "Elementos"
+          },
+          "muestras": {
+            "items": {
+              "$ref": "#/components/schemas/CostoDeMuestra"
+            },
+            "type": "array",
+            "title": "Muestras",
+            "description": "Solo puertas y ventanas que distinguen caras: cuánto es una puerta interior y una ventana de fachada, por cada tipo. «costo» es la primera."
           }
         },
         "type": "object",
@@ -64886,6 +65292,59 @@
         "type": "object",
         "title": "CostoDeJornadaPeticion",
         "description": "Lo que cuesta un día de esta cuadrilla (§7.6, migración 0048).\n\n`null` lo quita: dejar de saberlo es un estado real —una cuadrilla nueva sin\nprecio negociado— y un cero diría que es gratis."
+      },
+      "CostoDeMuestra": {
+        "properties": {
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "El tipo del artefacto; vacío si no tiene tipos."
+          },
+          "por": {
+            "type": "string",
+            "title": "Por"
+          },
+          "costo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo",
+            "description": "Con lo que sí tiene precio."
+          },
+          "completo": {
+            "type": "boolean",
+            "title": "Completo"
+          },
+          "sin_precio": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sin Precio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "por",
+          "costo",
+          "completo",
+          "sin_precio"
+        ],
+        "title": "CostoDeMuestra"
       },
       "CostoDePlantillaDeMuro": {
         "properties": {
@@ -71770,6 +72229,12 @@
             ],
             "title": "Planta Id"
           },
+          "fachada": {
+            "type": "boolean",
+            "title": "Fachada",
+            "description": "Es de fachada: la elección se manda con `fachada` y sin planta.",
+            "default": false
+          },
           "opciones": {
             "items": {
               "$ref": "#/components/schemas/OpcionDePartidaDeCapa"
@@ -73366,6 +73831,21 @@
             ],
             "title": "Lados"
           },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara"
+          },
           "lugar": {
             "type": "string",
             "enum": [
@@ -73530,7 +74010,24 @@
                 "type": "null"
               }
             ],
-            "title": "Lados"
+            "title": "Lados",
+            "description": "En puertas y ventanas, vacío: los del vano (3 si llega al piso)."
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara",
+            "description": "Solo en puertas y ventanas: cuenta si el vano da a esa cara. Vacío: siempre."
           },
           "lugar": {
             "type": "string",
@@ -91280,6 +91777,46 @@
         "title": "MedidaCuantificacion",
         "description": "Qué métrica del trazo alimenta la cantidad (ENLACE_CUANTIFICACION.\nmedida, MODELO.md §1b). `AREA`/`PERIMETRO`/`LONGITUD` se calculan en\nSQL con `ST_Area`/`ST_Perimeter`/`ST_Length` sobre la geometría\n(§12.11: el dominio nunca toca PostGIS); `CONTEO` no es una función de\nPostGIS, es \"este trazo cuenta como una instancia\"."
       },
+      "MedidaDeElemento": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "concepto_id",
+          "clave",
+          "unidad",
+          "cantidad"
+        ],
+        "title": "MedidaDeElemento"
+      },
       "MedidaDeLosRecorridosElectricos": {
         "properties": {
           "medido_m": {
@@ -95603,6 +96140,31 @@
         "title": "OficioDelConceptoPeticion",
         "description": "Con qué oficio se ejecuta este concepto (§8.3, migración 0047).\n\n`null` lo deja sin oficio: quitarlo —\"esto no era carpintería\"— es un cambio\ntan válido como ponerlo, y omitir el campo no podría expresarlo."
       },
+      "OmitidoDeBoquillas": {
+        "properties": {
+          "elemento": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elemento"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "elemento",
+          "motivo"
+        ],
+        "title": "OmitidoDeBoquillas"
+      },
       "OpcionDeCatalogo": {
         "properties": {
           "id": {
@@ -95683,6 +96245,35 @@
         },
         "type": "object",
         "title": "OpcionDeElemento"
+      },
+      "OpcionDeElementoDelVano": {
+        "properties": {
+          "va": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Va"
+          },
+          "concepto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concepto Id"
+          }
+        },
+        "type": "object",
+        "title": "OpcionDeElementoDelVano"
       },
       "OpcionDePartidaDeCapa": {
         "properties": {
@@ -101109,6 +101700,42 @@
         ],
         "title": "PoligonoDelRellenoPeticion"
       },
+      "PonerEnLosQueYaEstanPeticion": {
+        "properties": {
+          "vano_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vano Ids",
+            "description": "Solo estos; vacío: todos los de la obra que no llevan."
+          },
+          "tipo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tipo",
+            "description": "El tipo para los vanos cuyo artefacto lo tiene; en los demás, o vacío, el primero."
+          }
+        },
+        "type": "object",
+        "title": "PonerEnLosQueYaEstanPeticion"
+      },
       "PonerMatrizPeticion": {
         "properties": {
           "cantidad": {
@@ -104013,6 +104640,25 @@
         },
         "type": "object",
         "title": "PuntoDivisoriaPeticion"
+      },
+      "QuitarDeVanosPeticion": {
+        "properties": {
+          "vano_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Vano Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vano_ids"
+        ],
+        "title": "QuitarDeVanosPeticion"
       },
       "RamaParaArtefacto": {
         "properties": {
@@ -113759,6 +114405,24 @@
         ],
         "title": "TipoDeTramoRespuesta"
       },
+      "TipoDelArtefactoDeVano": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "nombre"
+        ],
+        "title": "TipoDelArtefactoDeVano"
+      },
       "TipoElectricoDeLaFicha": {
         "properties": {
           "clave": {
@@ -117790,6 +118454,30 @@
             "type": "array",
             "title": "Recalculos"
           },
+          "artefacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto",
+            "description": "El nombre del artefacto que se le puso al colocarlo."
+          },
+          "aviso_de_artefacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso De Artefacto",
+            "description": "Por qué se colocó sin el artefacto de su tipo."
+          },
           "clave": {
             "anyOf": [
               {
@@ -117829,6 +118517,30 @@
             },
             "type": "array",
             "title": "Recalculos"
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto",
+            "description": "El nombre del artefacto que se le puso al colocarlo."
+          },
+          "aviso_de_artefacto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aviso De Artefacto",
+            "description": "Por qué se colocó sin el artefacto de su tipo."
           }
         },
         "type": "object",
@@ -118334,6 +119046,23 @@
             ],
             "title": "Jambas",
             "description": "Castillos de jamba propios de este vano; sin valor sigue al tipo."
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtefactoDelVanoPeticion"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Qué artefacto lleva; sin decirlo, el de su tipo."
+          },
+          "sin_artefacto": {
+            "type": "boolean",
+            "title": "Sin Artefacto",
+            "description": "Colocarlo sin ninguno.",
+            "default": false
           }
         },
         "type": "object",
@@ -118603,6 +119332,30 @@
         ],
         "title": "VanoRespuesta"
       },
+      "VanoSinArtefacto": {
+        "properties": {
+          "vano_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Vano Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "artefacto": {
+            "type": "string",
+            "title": "Artefacto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vano_id",
+          "clave",
+          "artefacto"
+        ],
+        "title": "VanoSinArtefacto"
+      },
       "VanoTipoPeticion": {
         "properties": {
           "version_id": {
@@ -118617,6 +119370,29 @@
           "version_id"
         ],
         "title": "VanoTipoPeticion"
+      },
+      "VanosSinArtefacto": {
+        "properties": {
+          "vanos": {
+            "items": {
+              "$ref": "#/components/schemas/VanoSinArtefacto"
+            },
+            "type": "array",
+            "title": "Vanos",
+            "description": "Puertas y ventanas sin artefacto a las que se les puede poner el de su tipo."
+          },
+          "sin_validar": {
+            "type": "integer",
+            "title": "Sin Validar",
+            "description": "Cuántas esperan a que se valide el artefacto de su tipo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vanos",
+          "sin_validar"
+        ],
+        "title": "VanosSinArtefacto"
       },
       "VarianteDeAparato": {
         "properties": {
@@ -119268,6 +120044,19 @@
             ],
             "title": "Concepto Id",
             "description": "El concepto por pieza del tipo. Mandar `null` explícito lo quita."
+          },
+          "artefacto_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artefacto Id",
+            "description": "El artefacto de puerta o ventana que lleva el tipo. Mandar `null` explícito lo quita."
           },
           "concepto_subcontrato_id": {
             "anyOf": [
@@ -120135,6 +120924,17 @@
               }
             ],
             "title": "Propuesta Subcontrato Estado"
+          },
+          "artefacto": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArtefactoDelTipo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Lo que además cuenta cada vano de este tipo al colocarse."
           }
         },
         "type": "object",

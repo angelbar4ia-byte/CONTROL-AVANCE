@@ -12,6 +12,7 @@ import type { ElementoDeArtefactoPeticionRegla } from "./elementoDeArtefactoPeti
 import type { ElementoDeArtefactoPeticionCantidad } from "./elementoDeArtefactoPeticionCantidad";
 import type { ElementoDeArtefactoPeticionCadaM } from "./elementoDeArtefactoPeticionCadaM";
 import type { ElementoDeArtefactoPeticionLados } from "./elementoDeArtefactoPeticionLados";
+import type { ElementoDeArtefactoPeticionCara } from "./elementoDeArtefactoPeticionCara";
 import type { ElementoDeArtefactoPeticionLugar } from "./elementoDeArtefactoPeticionLugar";
 import type { ElementoDeArtefactoPeticionTipos } from "./elementoDeArtefactoPeticionTipos";
 import type { ConceptoEquivalentePeticion } from "./conceptoEquivalentePeticion";
@@ -27,7 +28,10 @@ export interface ElementoDeArtefactoPeticion {
   cantidad: ElementoDeArtefactoPeticionCantidad;
   cada_m?: ElementoDeArtefactoPeticionCadaM;
   con_extremos?: boolean;
+  /** En puertas y ventanas, vacío: los del vano (3 si llega al piso). */
   lados?: ElementoDeArtefactoPeticionLados;
+  /** Solo en puertas y ventanas: cuenta si el vano da a esa cara. Vacío: siempre. */
+  cara?: ElementoDeArtefactoPeticionCara;
   lugar?: ElementoDeArtefactoPeticionLugar;
   /** ¿Viene puesto? */
   va?: boolean;

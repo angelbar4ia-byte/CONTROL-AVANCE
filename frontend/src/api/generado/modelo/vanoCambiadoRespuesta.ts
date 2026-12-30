@@ -6,8 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ResultadoRecalculoRespuesta } from "./resultadoRecalculoRespuesta";
+import type { VanoCambiadoRespuestaArtefacto } from "./vanoCambiadoRespuestaArtefacto";
+import type { VanoCambiadoRespuestaAvisoDeArtefacto } from "./vanoCambiadoRespuestaAvisoDeArtefacto";
 
 export interface VanoCambiadoRespuesta {
   vano_id: string;
   recalculos: ResultadoRecalculoRespuesta[];
+  /** El nombre del artefacto que se le puso al colocarlo. */
+  artefacto?: VanoCambiadoRespuestaArtefacto;
+  /** Por qué se colocó sin el artefacto de su tipo. */
+  aviso_de_artefacto?: VanoCambiadoRespuestaAvisoDeArtefacto;
 }

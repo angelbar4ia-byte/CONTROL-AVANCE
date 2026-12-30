@@ -43,12 +43,16 @@ __all__ = [
     "area_de_la_banda",
     "capas_que_aplican",
     "cara_en_la_base",
+    "caras_del_hueco",
     "caras_por_ubicacion",
     "intervalos_frente_a",
     "partida_de_capa",
     "pedazos_del_muro",
 ]
 
+_TOCA_M = 0.05
+"""Lo menos que un vano tiene que entrar en una cara, a lo largo y a lo alto, para que se diga que da a ella. Las losas se dibujan a mano: que asome unos
+centímetros de la suya no lo cambia de cara."""
 _EPS = 1e-6
 _AL_TECHO_M = 0.02
 """Un muro cuya altura queda a esto del techo de una losa llega a ella."""
@@ -320,6 +324,16 @@ def cara_en_la_base(pedazos: Sequence[Pedazo], lado: str) -> str | None:
         if p.lado == lado and p.z0 <= max(p.base_m, p.piso_m) + _EPS:  # con el terreno arriba, la cara empieza en la calle
             largos[p.cara] = largos.get(p.cara, 0.0) + p.s1 - p.s0
     return max(sorted(largos), key=lambda c: largos[c], default=None)
+
+
+def caras_del_hueco(pedazos: Sequence[Pedazo], s0: float, s1: float, z0: float, z1: float) -> frozenset[str]:
+    """A qué da una puerta o ventana (A3): las caras de los pedazos del muro que su rectángulo toca, de los dos lados. Si no toca ninguno (queda arriba del
+    muro), las de su tramo a cualquier altura y, si tampoco, las del muro."""
+    en_largo = [p for p in pedazos if min(s1, p.s1) - max(s0, p.s0) > _TOCA_M]
+    tocadas = {
+        p.cara for p in en_largo if min(z1, max(p.tope(max(s0, p.s0)), p.tope(min(s1, p.s1)))) - max(z0, p.z0) > _TOCA_M
+    }
+    return frozenset(tocadas or {p.cara for p in en_largo} or {p.cara for p in pedazos})
 
 
 def capas_que_aplican(

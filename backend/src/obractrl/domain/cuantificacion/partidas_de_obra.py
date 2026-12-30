@@ -219,7 +219,7 @@ def _llano(texto: str) -> str:
 
 
 def _nombra_la_fachada(p: Partida) -> bool:
-    return any(palabra in _FACHADA for n in p.ruta_nombres for palabra in _llano(n).split())
+    return any(palabra in _FACHADA for n in _ramas(p) for palabra in _llano(n).split())
 
 
 def _ramas(p: Partida) -> tuple[str, ...]:
@@ -335,6 +335,7 @@ def _esta_en_su_lugar(p: Partida, lugar: Lugar, elegida: UUID | None) -> bool:
         or (lugar.espacio_id is not None and p.espacio_id == lugar.espacio_id)
         or (lugar.rama_de_losa is not None and lugar.rama_de_losa in p.ruta)
         or _es_de_su_planta(p, lugar)
+        or (lugar.cara == "fachada" and _nombra_la_fachada(p))  # la rama de fachada es el lugar de lo de fachada, aunque no diga la planta
     )
 
 
@@ -448,15 +449,19 @@ class SinPartida:
     opciones: tuple[Partida, ...] = ()
     retenido: bool = True
     """No se escribe en ninguna parte. Con ``False`` (falta la partida) todavía puede alimentar una matriz interna de otra actividad, como siempre."""
+    fachada: bool = False
+    """Lo medido es de fachada: lo que se elige a mano se guarda para la fachada, sin planta."""
 
 
 def sin_partida_de(destino: Destino, clave: str, lugar: Lugar, planta: str | None = None, *, puede_ir_a_una_matriz: bool = True) -> SinPartida | None:
     """``None`` si cuenta. Un concepto sin ninguna partida puede ser la matriz interna de otra actividad: entonces no se retiene."""
     if destino.cuenta:
         return None
-    donde = planta or next((n for n in lugar.nombres_de_planta if n), "su planta")
+    fachada = lugar.cara == "fachada"
+    donde = "la fachada" if fachada else planta or next((n for n in lugar.nombres_de_planta if n), "su planta")
+    planta_id = None if fachada else lugar.planta_id
     if destino.opciones:
-        return SinPartida(MotivoSinPartida.ELIGE, texto_de_duda(clave, donde, destino.opciones), lugar.planta_id, planta, destino.opciones)
+        return SinPartida(MotivoSinPartida.ELIGE, texto_de_duda(clave, donde, destino.opciones), planta_id, planta, destino.opciones, fachada=fachada)
     if destino.varias:
-        return SinPartida(MotivoSinPartida.VARIAS, texto_de_varias(clave, destino.varias), lugar.planta_id, planta)
-    return SinPartida(MotivoSinPartida.FALTA, texto_de_falta(clave), lugar.planta_id, planta, retenido=not puede_ir_a_una_matriz)
+        return SinPartida(MotivoSinPartida.VARIAS, texto_de_varias(clave, destino.varias), planta_id, planta, fachada=fachada)
+    return SinPartida(MotivoSinPartida.FALTA, texto_de_falta(clave), planta_id, planta, retenido=not puede_ir_a_una_matriz, fachada=fachada)

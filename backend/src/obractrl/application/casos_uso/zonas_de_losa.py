@@ -97,10 +97,21 @@ CONSERVAR_INCLINACION: Any = object()
 
 
 class GestionarZonasDeLosa:
-    def __init__(self, *, zonas: RepositorioZonasDeLosa, trazos: RepositorioTrazos, uow: UnidadDeTrabajo) -> None:
+    def __init__(self, *, zonas: RepositorioZonasDeLosa, trazos: RepositorioTrazos, uow: UnidadDeTrabajo, tomas: Any | None = None) -> None:
         self._zonas = zonas
         self._trazos = trazos
         self._uow = uow
+        # Lo que da a fachada o a interior sale de las losas: al cambiarlas se rehacen las tomas de la obra.
+        self._tomas = tomas
+
+    async def _rehacer_la_obra(self, obra_id: Any) -> None:
+        """Dentro de la transacción de quien llama."""
+        if self._tomas is not None and obra_id is not None:
+            await self._tomas.de_la_obra(UUID(str(obra_id)))
+
+    async def _obra_de_la_zona(self, zona: dict[str, Any]) -> Any:
+        nivel = await self._zonas.nivel_de_obra(UUID(str(zona["nivel_de_obra_id"])))
+        return nivel["obra_id"] if nivel is not None else None
 
     # ── Lectura ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -232,15 +243,18 @@ class GestionarZonasDeLosa:
                 f"La zona «{zona['nombre']}» ya tiene elementos de losa (trabes, nervaduras): quítalos antes de marcarla sin losa."
             )
         await self._exigir_cotas_resueltas(UUID(str(zona["nivel_de_obra_id"])), datos)
+        obra = await self._obra_de_la_zona(zona)
         async with self._uow:
             await self._zonas.actualizar(zona_id, datos)
+            await self._rehacer_la_obra(obra)
             await self._uow.commit()
         return await self._zona_existente(zona_id)
 
     async def eliminar(self, zona_id: UUID) -> None:
-        await self._zona_existente(zona_id)
+        obra = await self._obra_de_la_zona(await self._zona_existente(zona_id))
         async with self._uow:
             await self._zonas.eliminar(zona_id)
+            await self._rehacer_la_obra(obra)
             await self._uow.commit()
 
     async def fijar_losa(self, trazo_id: UUID, *, zona_id: UUID | None, espesor_m: Decimal | None) -> dict[str, Any]:
@@ -266,8 +280,10 @@ class GestionarZonasDeLosa:
                 raise ErrorDeZonaDeLosa("La zona es de otro plano.")
             if espesor_m is not None and not 0 < espesor_m <= ESPESOR_MAXIMO_M:
                 raise ErrorDeZonaDeLosa(f"El espesor de la subzona va de más de 0 a {ESPESOR_MAXIMO_M} m.")
+        hoja = await self._zonas.plano(trazo["plano_id"])
         async with self._uow:
             await self._zonas.fijar_losa(trazo_id, zona_id, espesor_m)
+            await self._rehacer_la_obra(hoja["obra_id"] if hoja is not None else None)
             await self._uow.commit()
         return {"trazo_id": trazo_id, "zona_id": zona_id, "espesor_propio_m": espesor_m}
 

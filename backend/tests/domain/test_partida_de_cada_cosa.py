@@ -256,3 +256,19 @@ def test_una_variante_con_partida_en_su_lugar_gana_a_la_que_solo_cuenta_por_ser_
     assert variante_preferida({"a": en_otra_losa, "b": en_su_lugar}) == "b"
     assert variante_preferida({"a": sin_partida, "b": en_otra_losa}) == "b"
     assert variante_preferida({"a": sin_partida, "b": sin_partida}) is None
+
+
+def test_en_fachada_la_rama_es_la_que_nombra_la_fachada_no_el_nombre_de_la_partida() -> None:
+    """Como en el presupuesto real: «BOQUILLA FINA EN FACHADA» está en la obra gris de planta alta y la de los acabados de fachada no la nombra."""
+    obra_gris = _partida("BOQUILLA FINA EN FACHADA", "OBRA GRIS PA", "PLANTA ALTA", nivel=PA)
+    acabados = _partida("BOQUILLA FINA EXTERIOR", "ACABADOS FACHADAS", "ACABADOS")
+    obra = _obra(obra_gris, acabados)
+    for nivel, nombres in ((PB, ("PB", "PLANTA BAJA")), (PA, ("PA", "PLANTA ALTA"))):
+        assert destino_del_concepto(obra, CONCEPTO, Lugar(cara="fachada", nivel_de_planta=nivel, nombres_de_planta=nombres)).partida == acabados
+
+
+def test_la_pintura_de_fachada_va_a_la_rama_de_fachada_aunque_las_dos_se_llamen_igual() -> None:
+    en_fachada = _partida("PINTURA FACHADA VINÍLICA", "FACHADA", "PINTURA")
+    en_azotea = _partida("PINTURA FACHADA VINÍLICA", "AZOTEA", "PINTURA")
+    obra = _obra(en_azotea, en_fachada)
+    assert destino_del_concepto(obra, CONCEPTO, Lugar(cara="fachada", nivel_de_planta=PB, nombres_de_planta=("PB",))).partida == en_fachada
