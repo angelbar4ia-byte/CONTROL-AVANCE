@@ -138,6 +138,10 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
             prototipo_id: obra.prototipo_id,
             factor,
             nombre: e?.nombre ?? 'Espacio',
+            // Una obra desde cero no tiene prototipo anterior que declarar en la
+            // cohorte del ensamble: componerla es la extrapolación prevista, y se
+            // confirma aquí (y se dice abajo) en vez de rechazarse con un 409.
+            fuera_de_cohorte: true,
           },
         });
       }
@@ -240,6 +244,10 @@ export function NuevaObra({ onCerrar, onCreada, origen }: Props) {
           {arranque === 'cero' && (
             <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="field__label">Ensambles por tipo de espacio</legend>
+              <span className="text-xs text-mute" data-testid="aviso-extrapolacion">
+                Una obra desde cero no pertenece a la cohorte de ningún ensamble: se compone como
+                extrapolación confirmada y las cantidades quedan estimadas hasta que se midan.
+              </span>
               <div className="col gap-8">
                 {(ensambles.data ?? []).length === 0 && (
                   <span className="text-xs text-mute">No hay ensambles en el catálogo.</span>
