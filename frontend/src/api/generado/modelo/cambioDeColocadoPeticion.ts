@@ -8,10 +8,13 @@
 import type { CambioDeColocadoPeticionTipo } from "./cambioDeColocadoPeticionTipo";
 import type { CambioDeColocadoPeticionEspacioId } from "./cambioDeColocadoPeticionEspacioId";
 import type { CambioDeColocadoPeticionOpciones } from "./cambioDeColocadoPeticionOpciones";
+import type { CambioDeColocadoPeticionGiroGrados } from "./cambioDeColocadoPeticionGiroGrados";
 
 export interface CambioDeColocadoPeticion {
   tipo?: CambioDeColocadoPeticionTipo;
   espacio_id?: CambioDeColocadoPeticionEspacioId;
   /** Se reemplazan completas. */
   opciones?: CambioDeColocadoPeticionOpciones;
+  /** Hacia dónde mira el símbolo en el plano. */
+  giro_grados?: CambioDeColocadoPeticionGiroGrados;
 }

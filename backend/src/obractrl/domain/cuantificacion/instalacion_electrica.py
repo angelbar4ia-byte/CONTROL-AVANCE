@@ -53,6 +53,7 @@ __all__ = [
     "EntradaDeRecorrido",
     "EntradaDeSalida",
     "ErrorDeInstalacionElectrica",
+    "cable_del_concepto",
     "calcular_recorrido",
     "calcular_salida",
     "categorias_de_biblioteca",
@@ -60,6 +61,7 @@ __all__ = [
     "conceptos_nuevos_de",
     "definicion_de",
     "elemento_electrico",
+    "es_ranura",
     "evaluar_precedencia",
     "familia_de",
     "normalizar_recorrido",
@@ -841,3 +843,15 @@ PENDIENTES: tuple[dict[str, str], ...] = (
     },
 )
 """Lo que el material del usuario no resuelve y se dejó con valor conservador."""
+
+
+def cable_del_concepto(clave: str) -> list[dict[str, Any]]:
+    """El cable que trae el APU de un cableado, placa o luminaria de las salidas (vacío si el concepto no es de esas partes)."""
+    partes = {parte for ap in APARATOS.values() for t in ap["tipos"] for parte in t[2:4] if parte}
+    if clave not in partes:
+        return []
+    return [{"material": m, "diametro": d, "metros": float(x)} for m, d, x in _CONCEPTOS[clave]["tubo"] if m == "cable"]
+
+
+def es_ranura(clave: str) -> bool:
+    return any(ap["ranura"] == clave for ap in APARATOS.values())

@@ -18,6 +18,10 @@ export interface EtiquetaDeMedida {
   readonly titulo?: string;
   /** El color de la medición a la que pertenece el trazo. */
   readonly color?: string;
+  /** Marcas de artefacto: hacia dónde apunta el símbolo (grados), el trazo que se puede arrastrar y si aún no está guardada. */
+  readonly giro?: number;
+  readonly trazoId?: string;
+  readonly estado?: 'propuesta' | 'guardando';
 }
 
 export interface Cota {

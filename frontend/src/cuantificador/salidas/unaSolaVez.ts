@@ -27,6 +27,16 @@ export function preguntaDeSalidas(salidas: readonly Pick<TrazoQueEsSalida, 'que'
     : `Este punto ya cuenta como ${que}. Si lo enlazas, cuenta también aquí.`;
 }
 
+/** Los puntos de la hoja que son salida. Si no se puede preguntar al servidor, ninguno: borrar no depende de saberlo. */
+export async function puntosDeSalida(planoId: string): Promise<string[]> {
+  try {
+    const salidas = await salidasDelPlanoApiV1PlanosPlanoIdSalidasGet(planoId);
+    return salidas.filter((s) => !s.que.startsWith('Recorrido')).map((s) => s.trazo_id);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * `true` si se puede enlazar: ninguno de esos trazos es salida o la persona lo confirmó. Si no se puede preguntar al servidor se sigue: lo que cuente dos veces aparece
  * después en la lista de la pestaña «Presupuesto».

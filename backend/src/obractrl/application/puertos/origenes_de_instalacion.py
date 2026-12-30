@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID
 
@@ -12,6 +13,10 @@ __all__ = ["RepositorioOrigenesDeInstalacion"]
 class RepositorioOrigenesDeInstalacion(Protocol):
     async def de_la_hoja(self, plano_id: UUID, servicio: str | None = None) -> list[dict[str, Any]]:
         """Los orígenes de la hoja (de un servicio o de todos): `{id, obra_id, plano_id, servicio, trazo_id, nombre, geojson}` en orden de alta."""
+        ...
+
+    async def trazos_con_instalacion(self, trazo_ids: Sequence[UUID]) -> set[UUID]:
+        """De esos trazos, los que son una salida o un recorrido de cualquiera de las instalaciones."""
         ...
 
     async def uno(self, origen_id: UUID) -> dict[str, Any] | None: ...

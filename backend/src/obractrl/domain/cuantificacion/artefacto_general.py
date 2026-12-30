@@ -165,6 +165,22 @@ class HechosDelConcepto:
     en_algun_presupuesto: bool = True
 
 
+def _avisos_del_elemento(e: ElementoDeArtefacto, hechos: Mapping[UUID, HechosDelConcepto]) -> list[str]:
+    """Precio y presupuesto se piden al elemento, no a cada equivalente: basta con que uno de ellos sirva."""
+    de_hechos = [(c, h) for c in e.conceptos if (h := hechos.get(c.concepto_id)) is not None]
+    if not de_hechos:
+        return []
+    claves = ", ".join(c.clave for c, _ in de_hechos)
+    varios = len(de_hechos) > 1
+    avisos = []
+    if not any(h.con_precio for _, h in de_hechos):
+        avisos.append(f"«{e.nombre}»: ninguno de {claves} tiene precio." if varios else f"{claves} no tiene precio.")
+    if not any(h.en_algun_presupuesto for _, h in de_hechos):
+        fin = "en el presupuesto de ninguna obra."
+        avisos.append(f"«{e.nombre}»: ninguno de {claves} está {fin}" if varios else f"{claves} no está {fin}")
+    return avisos
+
+
 def revisar(
     forma: str, elementos: Sequence[ElementoDeArtefacto], hechos: Mapping[UUID, HechosDelConcepto] | None = None
 ) -> tuple[list[str], list[str]]:
@@ -186,12 +202,9 @@ def revisar(
             h = (hechos or {}).get(c.concepto_id)
             if h is None:
                 continue
-            if not h.con_precio:
-                avisos.append(f"{c.clave} no tiene precio.")
             if h.en_solicitud:
                 avisos.append(f"{c.clave} está en solicitud.")
-            if not h.en_algun_presupuesto:
-                avisos.append(f"{c.clave} no está en el presupuesto de ninguna obra.")
+        avisos.extend(_avisos_del_elemento(e, hechos or {}))
     return list(dict.fromkeys(bloqueos)), list(dict.fromkeys(avisos))
 
 

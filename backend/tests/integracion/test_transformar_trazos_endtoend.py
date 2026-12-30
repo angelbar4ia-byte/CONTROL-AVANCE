@@ -104,7 +104,7 @@ async def test_mover_corre_el_trazo_y_su_hueco_y_no_cambia_la_cantidad(
 
     r = await residente.post("/api/v1/trazos/transformar", json={"trazo_ids": [id_], "dx": "5", "dy": "3"})
     assert r.status_code == 200, r.text
-    assert r.json()["trazos"] == [{"trazo_id": id_, "pivote": None}]  # mover no usa pivote
+    assert r.json()["trazos"] == [{"trazo_id": id_, "pivote": None, "rehecho": False}]  # mover no usa pivote
 
     despues = await _feature(residente, plano, id_)
     exterior, hueco = _anillos(despues)
