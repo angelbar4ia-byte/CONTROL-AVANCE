@@ -20,4 +20,6 @@ export interface GenerarDesdeEnsamblePeticion {
   /** Dónde colgar la instancia nueva en el árbol. */
   parent_id?: GenerarDesdeEnsamblePeticionParentId;
   orden?: number;
+  /** Confirma que se genera en un prototipo que no está en la cohorte del ensamble. Sin esto se rechaza con 409: fuera de la cohorte el ensamble no se usa (§5.7). */
+  fuera_de_cohorte?: boolean;
 }

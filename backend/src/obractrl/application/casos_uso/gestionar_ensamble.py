@@ -31,20 +31,24 @@ from obractrl.application.casos_uso.calcular_cpu import (
     ConceptoNoEncontrado,
     componentes_por_clave,
 )
+from obractrl.application.casos_uso.gestionar_partes import PrototipoNoEncontrado
 from obractrl.application.puertos.repositorios import (
     RepositorioConceptos,
     RepositorioEnsambles,
     RepositorioGeneracionDePresupuesto,
+    RepositorioPrototipos,
     UnidadDeTrabajo,
 )
 from obractrl.domain.catalogos.apu import ErrorDeAPU, explotar
 from obractrl.domain.catalogos.ensamble import (
+    AccionResolucion,
     EstadoRenglonGenerado,
     ExplosionEnsambleCalculada,
     PartidaExistente,
     RenglonEnsamble,
     RenglonGenerado,
     ValorPartida,
+    acciones_permitidas,
     explotar_ensamble,
     receta_por_concepto,
     reconciliar_generacion,
@@ -56,15 +60,23 @@ __all__ = [
     "ClaveDeEnsambleEnUso",
     "ComandoExtraerEnsamble",
     "ComandoGenerarDesdeEnsamble",
+    "ComandoResolverPendientes",
     "ConceptoNoEncontrado",
+    "DecisionAplicada",
+    "DecisionDeRenglon",
+    "DecisionNoAplicable",
     "EnsambleCreado",
     "EnsambleNoCoincideConInstancia",
     "EnsambleNoEncontrado",
     "ExplotarEnsamble",
     "ExtraerEnsamble",
+    "FueraDeLaCohorte",
     "GenerarDesdeEnsamble",
     "InstanciaNoEncontrada",
+    "PartidaCambioDesdeQueSeVio",
     "ReporteGeneracion",
+    "ReporteResolucion",
+    "ResolverPendientesDeGeneracion",
     "SubEnsambleNoEncontrado",
 ]
 
@@ -122,6 +134,65 @@ class EnsambleNoCoincideConInstancia(ErrorDeAPU):
         )
         self.prototipo_nodo_id = prototipo_nodo_id
         self.ensamble_id = ensamble_id
+
+
+class FueraDeLaCohorte(ErrorDeAPU):
+    """El prototipo no está en la cohorte declarada del ensamble (§5.7: "fuera
+    de ella no se usa", error nº10 del skill).
+
+    No es un dato inválido sino un choque con la declaración de cohorte, y tiene
+    dos salidas honestas que el mensaje nombra: declarar el prototipo en la
+    cohorte si el ensamble de verdad aplica ahí, o confirmar que se genera fuera
+    de ella a propósito (una obra desde cero no tiene prototipo anterior que
+    declarar, WORKFLOWS §8.9)."""
+
+    def __init__(
+        self, ensamble_clave: str, prototipo_id: UUID, prototipo_clave: str
+    ) -> None:
+        super().__init__(
+            f"El prototipo {prototipo_clave!r} no está en la cohorte declarada del ensamble "
+            f"{ensamble_clave!r}, y fuera de ella el ensamble no se usa (§5.7). Si de verdad "
+            "aplica ahí, decláralo en la cohorte; si generas fuera de ella a propósito "
+            "(por ejemplo, una obra sin prototipo anterior), confírmalo."
+        )
+        self.ensamble_clave = ensamble_clave
+        self.prototipo_id = prototipo_id
+        self.prototipo_clave = prototipo_clave
+
+
+class DecisionNoAplicable(ErrorDeAPU):
+    """Se pidió una acción que ese renglón no admite (o el renglón ya no tiene
+    nada que resolver). Se reporta en vez de ejecutarse a medias."""
+
+    def __init__(
+        self,
+        clave_concepto: str,
+        estado: EstadoRenglonGenerado | None,
+        accion: AccionResolucion,
+        permitidas: frozenset[AccionResolucion],
+    ) -> None:
+        if estado is None:
+            detalle = "no tiene nada que resolver en esta instancia (ya no hay pendiente)"
+        else:
+            admite = ", ".join(sorted(str(a) for a in permitidas)) or "ninguna decisión"
+            detalle = f"está {estado} y solo admite: {admite}"
+        super().__init__(f"No se puede {accion} en {clave_concepto!r}: {detalle}.")
+        self.clave_concepto = clave_concepto
+        self.estado = estado
+        self.accion = accion
+
+
+class PartidaCambioDesdeQueSeVio(ErrorDeAPU):
+    """Quien decidió vio una cifra, pero la partida ya vale otra: alguien la
+    editó en el camino. Escribir encima sería pisar algo que nadie vio, así que
+    no se escribe nada (ni las otras decisiones del mismo lote)."""
+
+    def __init__(self, clave_concepto: str) -> None:
+        super().__init__(
+            f"La partida {clave_concepto!r} cambió desde que se mostró: otra edición se "
+            "habría perdido. No se aplicó ninguna decisión; revisa el reporte de nuevo."
+        )
+        self.clave_concepto = clave_concepto
 
 
 @dataclass(frozen=True, slots=True)
@@ -397,6 +468,27 @@ def _existentes_por_clave(
     return existentes, partida_id_por_clave
 
 
+async def _receta_de_ensamble(
+    *,
+    ensambles: RepositorioEnsambles,
+    conceptos: RepositorioConceptos,
+    ensamble: dict,
+    factor: Decimal,
+) -> tuple[dict[str, ValorPartida], dict[str, tuple[UUID, str]]]:
+    """Lo que el ensamble pide hoy, por concepto hoja, y de dónde sacar el id y
+    la descripción de cada uno. Lo comparten Generación y Resolver: lo que se
+    resuelve tiene que medirse con la misma receta que se generó."""
+    ensamble_id = UUID(str(ensamble["id"]))
+    filas = await ensambles.renglones_recursivos(ensamble_id)
+    calculada = explotar_ensamble(
+        str(ensamble["clave"]),
+        composiciones=_renglones_por_clave(filas),
+        precios_concepto=await _precios_concepto(conceptos, filas),
+        factor=factor,
+    )
+    return receta_por_concepto(calculada.lineas), _concepto_info_por_clave(filas)
+
+
 @dataclass(frozen=True, slots=True)
 class ComandoGenerarDesdeEnsamble:
     presupuesto_id: UUID
@@ -412,6 +504,10 @@ class ComandoGenerarDesdeEnsamble:
     """Dónde colgar la instancia nueva en el árbol. Ignorado si
     `prototipo_nodo_id` ya apunta a una instancia existente."""
     orden: int = 0
+    fuera_de_cohorte: bool = False
+    """Confirma que se genera en un prototipo que no está en la cohorte del
+    ensamble. Sin esto, generar fuera de la cohorte se rechaza
+    (`FueraDeLaCohorte`): es una decisión explícita, no un descuido."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -422,6 +518,8 @@ class ReporteGeneracion:
     pendientes: tuple[RenglonGenerado, ...]
     """DESVINCULADO/CONFLICTO/SOBRA (skill §6, §8 regla 11): ninguno se
     escribió solo — aquí solo para que quien llama decida."""
+    fuera_de_cohorte: bool = False
+    """Se generó como extrapolación confirmada, no dentro de la cohorte."""
 
 
 class GenerarDesdeEnsamble:
@@ -440,31 +538,50 @@ class GenerarDesdeEnsamble:
         ensambles: RepositorioEnsambles,
         conceptos: RepositorioConceptos,
         generacion: RepositorioGeneracionDePresupuesto,
+        prototipos: RepositorioPrototipos,
         uow: UnidadDeTrabajo,
     ) -> None:
         self._ensambles = ensambles
         self._conceptos = conceptos
         self._generacion = generacion
+        self._prototipos = prototipos
         self._uow = uow
+
+    async def _comprobar_cohorte(
+        self, cmd: ComandoGenerarDesdeEnsamble, ensamble: dict
+    ) -> bool:
+        """`True` si se genera fuera de la cohorte **con confirmación**.
+
+        Dentro de la cohorte no hay nada que preguntar. Fuera de ella el
+        ensamble no se usa (§5.7), salvo que quien genera lo confirme: es la
+        salida que necesita una obra desde cero, que no tiene un prototipo
+        anterior que declarar (WORKFLOWS §8.9)."""
+        cohorte = await self._ensambles.cohorte(cmd.ensamble_id)
+        if any(UUID(str(f["prototipo_id"])) == cmd.prototipo_id for f in cohorte):
+            return False
+        prototipo = await self._prototipos.obtener(cmd.prototipo_id)
+        if prototipo is None:
+            raise PrototipoNoEncontrado(
+                f"El prototipo {cmd.prototipo_id} no existe o está fuera de tu alcance."
+            )
+        if not cmd.fuera_de_cohorte:
+            raise FueraDeLaCohorte(
+                str(ensamble["clave"]), cmd.prototipo_id, str(prototipo["clave"])
+            )
+        return True
 
     async def ejecutar(self, cmd: ComandoGenerarDesdeEnsamble) -> ReporteGeneracion:
         ensamble = await self._ensambles.obtener(cmd.ensamble_id)
         if ensamble is None:
             raise EnsambleNoEncontrado(cmd.ensamble_id)
-        ensamble_clave = str(ensamble["clave"])
+        fuera_de_cohorte = await self._comprobar_cohorte(cmd, ensamble)
 
-        filas = await self._ensambles.renglones_recursivos(cmd.ensamble_id)
-        composiciones = _renglones_por_clave(filas)
-        precios_concepto = await _precios_concepto(self._conceptos, filas)
-
-        calculada = explotar_ensamble(
-            ensamble_clave,
-            composiciones=composiciones,
-            precios_concepto=precios_concepto,
+        receta, concepto_info = await _receta_de_ensamble(
+            ensambles=self._ensambles,
+            conceptos=self._conceptos,
+            ensamble=ensamble,
             factor=cmd.factor,
         )
-        receta = receta_por_concepto(calculada.lineas)
-        concepto_info = _concepto_info_por_clave(filas)
 
         async with self._uow:
             instancia_id = await self._resolver_instancia(cmd)
@@ -513,6 +630,7 @@ class GenerarDesdeEnsamble:
             nuevos=tuple(nuevos),
             actualizados=tuple(actualizados),
             pendientes=tuple(pendientes),
+            fuera_de_cohorte=fuera_de_cohorte,
         )
 
     async def _resolver_instancia(self, cmd: ComandoGenerarDesdeEnsamble) -> UUID:
@@ -537,3 +655,168 @@ class GenerarDesdeEnsamble:
         if Decimal(str(instancia["ensamble_factor"])) != cmd.factor:
             await self._generacion.actualizar_factor(instancia_id, cmd.factor)
         return instancia_id
+
+
+# --- Resolver lo que Generación dejó pendiente (skill §6, regla 11) ------
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionDeRenglon:
+    """Lo que el usuario decidió para un concepto pendiente."""
+
+    clave_concepto: str
+    accion: AccionResolucion
+    visto: ValorPartida | None = None
+    """Lo que valía la partida cuando el usuario la vio (la cifra `actual` del
+    reporte). Obligatorio con `USAR_ENSAMBLE`: es lo que permite no pisar una
+    edición que nadie vio."""
+
+
+@dataclass(frozen=True, slots=True)
+class ComandoResolverPendientes:
+    ensamble_id: UUID
+    presupuesto_id: UUID
+    prototipo_nodo_id: UUID
+    decisiones: Sequence[DecisionDeRenglon]
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionAplicada:
+    clave_concepto: str
+    accion: AccionResolucion
+
+
+@dataclass(frozen=True, slots=True)
+class ReporteResolucion:
+    prototipo_nodo_id: UUID
+    aplicadas: tuple[DecisionAplicada, ...]
+    pendientes: tuple[RenglonGenerado, ...]
+    """Lo que sigue sin decidir: nada de esto se tocó. "Conservar" es no
+    decidir, así que un renglón conservado sigue aquí."""
+
+
+class ResolverPendientesDeGeneracion:
+    """`POST /ensambles/{id}/resolver` (Control de obra).
+
+    Aplica, en lote y **todo o nada**, las decisiones que el usuario tomó sobre
+    lo que Generación dejó pendiente. El sistema propuso (el reporte), el
+    usuario decide, y lo decidido es reversible: no hay acción que saque algo
+    del presupuesto (`AccionResolucion`).
+
+    Cada decisión se vuelve a validar contra el estado de **ahora**: el
+    servidor reclasifica la instancia con la receta de hoy y no confía en lo
+    que la pantalla creía. Y la que reemplaza una partida solo se aplica si la
+    partida sigue valiendo lo que el usuario vio.
+    """
+
+    def __init__(
+        self,
+        *,
+        ensambles: RepositorioEnsambles,
+        conceptos: RepositorioConceptos,
+        generacion: RepositorioGeneracionDePresupuesto,
+        uow: UnidadDeTrabajo,
+    ) -> None:
+        self._ensambles = ensambles
+        self._conceptos = conceptos
+        self._generacion = generacion
+        self._uow = uow
+
+    async def ejecutar(self, cmd: ComandoResolverPendientes) -> ReporteResolucion:
+        claves = [d.clave_concepto for d in cmd.decisiones]
+        repetidas = sorted({c for c in claves if claves.count(c) > 1})
+        if repetidas:
+            raise ErrorDeAPU(f"Hay más de una decisión para: {', '.join(repetidas)}.")
+        for decision in cmd.decisiones:
+            if (
+                decision.accion is AccionResolucion.USAR_ENSAMBLE
+                and decision.visto is None
+            ):
+                raise ErrorDeAPU(
+                    f"Para usar el ensamble en {decision.clave_concepto!r} hay que mandar "
+                    "lo que se vio de la partida (cantidad y precio): sin eso no se puede "
+                    "saber si alguien la editó en el camino."
+                )
+
+        ensamble = await self._ensambles.obtener(cmd.ensamble_id)
+        if ensamble is None:
+            raise EnsambleNoEncontrado(cmd.ensamble_id)
+        instancia = await self._generacion.obtener_instancia(cmd.prototipo_nodo_id)
+        if instancia is None:
+            raise InstanciaNoEncontrada(cmd.prototipo_nodo_id)
+        if UUID(str(instancia["ensamble_id"])) != cmd.ensamble_id:
+            raise EnsambleNoCoincideConInstancia(cmd.prototipo_nodo_id, cmd.ensamble_id)
+
+        instancia_id = UUID(str(instancia["id"]))
+        padre = UUID(str(instancia["parent_id"])) if instancia.get("parent_id") else None
+        receta, _ = await _receta_de_ensamble(
+            ensambles=self._ensambles,
+            conceptos=self._conceptos,
+            ensamble=ensamble,
+            factor=Decimal(str(instancia["ensamble_factor"])),
+        )
+
+        async with self._uow:
+            filas = await self._generacion.partidas_de_instancia(
+                presupuesto_id=cmd.presupuesto_id, instancia_id=instancia_id
+            )
+            existentes, partida_por_clave = _existentes_por_clave(filas)
+            nodo_por_clave = {
+                str(f["concepto_clave"]): UUID(str(f["prototipo_nodo_id"]))
+                for f in filas
+                if f.get("partida_id") is not None
+            }
+            clasificados = {
+                r.clave_concepto: r
+                for r in reconciliar_generacion(receta=receta, existentes=existentes)
+            }
+
+            aplicadas: list[DecisionAplicada] = []
+            for decision in cmd.decisiones:
+                clave = decision.clave_concepto
+                renglon = clasificados.get(clave)
+                permitidas = (
+                    acciones_permitidas(renglon.estado)
+                    if renglon is not None
+                    else frozenset()
+                )
+                if decision.accion not in permitidas:
+                    raise DecisionNoAplicable(
+                        clave,
+                        renglon.estado if renglon is not None else None,
+                        decision.accion,
+                        permitidas,
+                    )
+                assert renglon is not None
+
+                if decision.accion is AccionResolucion.USAR_ENSAMBLE:
+                    assert renglon.receta is not None and decision.visto is not None
+                    reemplazada = await self._generacion.reemplazar_partida_vista(
+                        partida_por_clave[clave],
+                        visto_cantidad=decision.visto.cantidad,
+                        visto_precio_unitario=decision.visto.precio_unitario,
+                        cantidad=renglon.receta.cantidad,
+                        precio_unitario=renglon.receta.precio_unitario,
+                        importe=renglon.receta.cantidad * renglon.receta.precio_unitario,
+                    )
+                    if not reemplazada:
+                        raise PartidaCambioDesdeQueSeVio(clave)
+                else:
+                    await self._generacion.dejar_nodo_aparte(
+                        nodo_por_clave[clave], parent_id=padre
+                    )
+                aplicadas.append(DecisionAplicada(clave, decision.accion))
+
+            await self._uow.commit()
+
+        decididas = {a.clave_concepto for a in aplicadas}
+        pendientes = tuple(
+            r
+            for r in clasificados.values()
+            if acciones_permitidas(r.estado) and r.clave_concepto not in decididas
+        )
+        return ReporteResolucion(
+            prototipo_nodo_id=instancia_id,
+            aplicadas=tuple(aplicadas),
+            pendientes=pendientes,
+        )

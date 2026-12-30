@@ -39,36 +39,52 @@ Módulo puro: sin FastAPI, SQLModel ni RLS (§12.11).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
+from types import MappingProxyType
 
 from obractrl.domain.catalogos.apu import (
     CicloEnExplosion,
     ErrorDeAPU,
     ProfundidadExcedida,
 )
-from obractrl.domain.shared.diccionario import OrigenCantidadEnsamble, TipoHijoEnsamble
+from obractrl.domain.shared.diccionario import (
+    ModoCantidad,
+    OrigenCantidadEnsamble,
+    TipoHijoEnsamble,
+)
 from obractrl.domain.shared.valores import Dinero, PrecioUnitario
 
 __all__ = [
+    "MODOS_CIRCULARES",
+    "MODOS_POR_DEFECTO",
+    "AccionResolucion",
     "CohorteInsuficiente",
     "EstadoRenglonGenerado",
     "ExplosionEnsambleCalculada",
     "GrupoContratacion",
     "LineaEnsamble",
+    "MotivoDescarte",
+    "ObservacionDescartada",
     "ObservacionTasa",
+    "ObservacionUsada",
+    "PartidaDePrototipo",
     "PartidaExistente",
+    "PropuestaTasa",
     "RenglonEnsamble",
     "RenglonGenerado",
     "TasaCalculada",
     "ValorPartida",
+    "acciones_permitidas",
     "agrupar_contratacion",
     "calcular_tasa",
     "explotar_ensamble",
+    "proponer_tasa",
     "receta_por_concepto",
     "reconciliar_generacion",
+    "validar_modos_aceptados",
 ]
 
 _SEIS_DEC = Decimal("0.000001")
@@ -655,3 +671,271 @@ def reconciliar_generacion(
             )
 
     return tuple(sorted(resultado, key=lambda r: r.clave_concepto))
+
+
+# --- Resolver lo pendiente de una generación (skill §6, regla 11) --------
+#
+# `reconciliar_generacion` clasifica; esto dice **qué se le puede hacer** a
+# cada clase que no se escribe sola. La regla de oro del usuario —"el
+# sistema propone, el usuario decide, y que sea reversible"— se traduce en
+# una asimetría deliberada: no hay acción "quitar". Nada sale del
+# presupuesto por esta vía; lo más que se hace es **dejar aparte** (el nodo
+# sale de la instancia y sigue en el presupuesto, con su partida intacta) o
+# **usar el ensamble** (la partida toma lo que pide la receta de hoy).
+# "Conservar" no es una acción del sistema: es no decidir nada, y por eso no
+# viaja al servidor.
+
+
+class AccionResolucion(StrEnum):
+    USAR_ENSAMBLE = "usar_ensamble"
+    """La partida toma la cantidad y el precio que pide la receta de hoy, y su
+    snapshot avanza con ella: es ahora, de nuevo, una partida generada."""
+
+    DEJAR_APARTE = "dejar_aparte"
+    """El nodo sale de la instancia (cuelga del padre de la instancia) y la
+    partida no se toca. El ensamble ya no la reclama como suya."""
+
+
+_ACCIONES_POR_ESTADO: Mapping[EstadoRenglonGenerado, frozenset[AccionResolucion]] = (
+    MappingProxyType(
+        {
+            # Editada a mano sobre una partida generada: se puede descartar la
+            # edición (usar el ensamble). Dejarla aparte duplicaría el concepto
+            # en la próxima regeneración, que lo crearía de nuevo como NUEVO.
+            EstadoRenglonGenerado.DESVINCULADO: frozenset({AccionResolucion.USAR_ENSAMBLE}),
+            # Capturada a mano con la misma clave que pide la receta: o es la
+            # misma cosa (usar el ensamble) o es otra (dejarla aparte).
+            EstadoRenglonGenerado.CONFLICTO: frozenset(
+                {AccionResolucion.USAR_ENSAMBLE, AccionResolucion.DEJAR_APARTE}
+            ),
+            # Ya no está en la receta: no hay nada que usar. Solo se puede
+            # soltar de la instancia (el residuo es lo que mide cobertura).
+            EstadoRenglonGenerado.SOBRA: frozenset({AccionResolucion.DEJAR_APARTE}),
+        }
+    )
+)
+
+
+def acciones_permitidas(estado: EstadoRenglonGenerado) -> frozenset[AccionResolucion]:
+    """Lo que el servidor acepta hacer con un renglón en `estado`.
+
+    `NUEVO` y `ACTUALIZADO` no piden decisión (se escriben solos), así que no
+    admiten ninguna."""
+    return _ACCIONES_POR_ESTADO.get(estado, frozenset())
+
+
+# --- Tasa con evidencia (skill §5.7, §7, regla 12) -----------------------
+#
+# `calcular_tasa` hace estadística pura sobre lo que ya se decidió confiable.
+# Aquí vive esa decisión: qué prototipos de la cohorte entran y con qué
+# cantidades. La regla 12 del skill —"no construir el corpus paramétrico
+# sobre cantidades capturadas y llamarlo estadística"— se vuelve política:
+#
+#   · `medida` y `cargada` cuentan por defecto: las produjo un trazo sobre un
+#     plano o una ingeniería real.
+#   · `capturada` solo si quien publica lo pide, a sabiendas, y queda escrito
+#     en la evidencia de la tasa.
+#   · `heredada` y `estimada` **nunca**: son una copia o la salida del propio
+#     motor paramétrico, y aprender de ellas es circular.
+#
+# Y lo que no entra no desaparece: cada prototipo de la cohorte que se queda
+# fuera lo dice, con su motivo. "Un precio paramétrico sin su dispersión es un
+# número disfrazado de certeza"; una dispersión sin saber de cuántos
+# prototipos y de qué origen salió es lo mismo un piso más abajo.
+
+MODOS_POR_DEFECTO: tuple[ModoCantidad, ...] = (ModoCantidad.CARGADA, ModoCantidad.MEDIDA)
+"""Los orígenes de cantidad que son evidencia sin que nadie lo pida."""
+
+MODOS_CIRCULARES: frozenset[ModoCantidad] = frozenset(
+    {ModoCantidad.HEREDADA, ModoCantidad.ESTIMADA}
+)
+"""Nunca son evidencia: aprender de ellos es circular."""
+
+
+def validar_modos_aceptados(modos: Collection[ModoCantidad | str]) -> tuple[ModoCantidad, ...]:
+    """Normaliza los orígenes que quien publica acepta como evidencia.
+
+    Devuelve los modos sin repetir y en orden fijo (no en el de los clics), de
+    modo que la misma elección escriba siempre la misma evidencia. Rechaza una
+    lista vacía, un origen que no existe y los circulares."""
+    if not modos:
+        raise ErrorDeAPU(
+            "Hace falta al menos un origen de cantidad que cuente como evidencia."
+        )
+    normalizados: set[ModoCantidad] = set()
+    for modo in modos:
+        try:
+            normalizados.add(ModoCantidad(str(modo)))
+        except ValueError:
+            raise ErrorDeAPU(f"{str(modo)!r} no es un origen de cantidad conocido.") from None
+    circulares = normalizados & MODOS_CIRCULARES
+    if circulares:
+        nombres = ", ".join(sorted(str(m) for m in circulares))
+        raise ErrorDeAPU(
+            f"Una cantidad {nombres} no puede ser evidencia de una tasa: es una copia o "
+            "la salida del propio paramétrico, y aprender de ella es circular."
+        )
+    return tuple(sorted(normalizados, key=str))
+
+
+class MotivoDescarte(StrEnum):
+    """Por qué un prototipo de la cohorte no entró a medir la tasa."""
+
+    SIN_PRESUPUESTO = "sin_presupuesto"
+    SIN_DIVISOR = "sin_divisor"
+    FALTAN_CONCEPTOS = "faltan_conceptos"
+    CANTIDAD_SIN_EVIDENCIA = "cantidad_sin_evidencia"
+
+
+@dataclass(frozen=True, slots=True)
+class PartidaDePrototipo:
+    """Una partida del presupuesto vigente de un prototipo, con el origen de
+    su cantidad (el `modo_cantidad` de su nodo)."""
+
+    concepto_clave: str
+    cantidad: Decimal
+    importe: Decimal
+    modo_cantidad: ModoCantidad | None
+    """`None`: la partida no cuelga de un nodo del prototipo, así que no se
+    sabe de dónde salió su cantidad — y lo que no se sabe no es evidencia."""
+
+
+@dataclass(frozen=True, slots=True)
+class ObservacionUsada:
+    """Un prototipo que sí entró: lo que costó el ensamble ahí, entre su
+    divisor, y de qué origen eran las cantidades de ambos."""
+
+    prototipo_clave: str
+    numerador: Decimal
+    divisor: Decimal
+    modos: tuple[ModoCantidad, ...]
+
+    @property
+    def razon(self) -> Decimal:
+        return self.numerador / self.divisor
+
+
+@dataclass(frozen=True, slots=True)
+class ObservacionDescartada:
+    prototipo_clave: str
+    motivo: MotivoDescarte
+    detalle: str
+
+
+@dataclass(frozen=True, slots=True)
+class PropuestaTasa:
+    """Lo que saldría de medir hoy la tasa del ensamble, con todo lo que la
+    sostiene. Es una propuesta: no se escribió nada."""
+
+    calculada: TasaCalculada | None
+    """`None` si entraron menos de dos prototipos: con uno solo la dispersión
+    no es 0%, es indefinida (`CohorteInsuficiente`)."""
+    usadas: tuple[ObservacionUsada, ...]
+    descartadas: tuple[ObservacionDescartada, ...]
+    modos_aceptados: tuple[ModoCantidad, ...]
+    cohorte_declarada: int
+
+
+def proponer_tasa(
+    prototipos: Mapping[str, Sequence[PartidaDePrototipo] | None],
+    *,
+    claves_del_ensamble: Collection[str],
+    clave_divisor: str,
+    modos_aceptados: Collection[ModoCantidad | str] = MODOS_POR_DEFECTO,
+) -> PropuestaTasa:
+    """Mide la tasa de un ensamble sobre su cohorte (skill §5.7): por cada
+    prototipo, el costo del ensamble en **su** presupuesto vigente entre el
+    valor de **su** divisor.
+
+    `prototipos` mapea la clave de cada prototipo de la cohorte a las partidas
+    de su presupuesto vigente, o a `None` si no tiene. `claves_del_ensamble`
+    son los conceptos hoja que el ensamble compone (los de todos sus
+    sub-ensambles). Un prototipo entra solo si tiene presupuesto, tiene el
+    divisor, trae **todos** los conceptos del ensamble (si le falta uno el
+    costo sale a la baja y la tasa también) y todas las cantidades que
+    intervienen —las del ensamble y las del divisor— son evidencia.
+    """
+    aceptados = validar_modos_aceptados(modos_aceptados)
+    del_ensamble = frozenset(claves_del_ensamble)
+
+    usadas: list[ObservacionUsada] = []
+    descartadas: list[ObservacionDescartada] = []
+
+    def descartar(clave: str, motivo: MotivoDescarte, detalle: str) -> None:
+        descartadas.append(ObservacionDescartada(clave, motivo, detalle))
+
+    for clave in sorted(prototipos):
+        partidas = prototipos[clave]
+        if partidas is None:
+            descartar(
+                clave, MotivoDescarte.SIN_PRESUPUESTO, "No tiene un presupuesto vigente."
+            )
+            continue
+
+        del_divisor = [p for p in partidas if p.concepto_clave == clave_divisor]
+        divisor = sum((p.cantidad for p in del_divisor), Decimal(0))
+        if divisor <= 0:
+            descartar(
+                clave,
+                MotivoDescarte.SIN_DIVISOR,
+                f"Su presupuesto no trae el divisor {clave_divisor} con una cantidad mayor a cero.",
+            )
+            continue
+
+        del_costo = [p for p in partidas if p.concepto_clave in del_ensamble]
+        faltan = sorted(del_ensamble - {p.concepto_clave for p in del_costo})
+        if faltan:
+            descartar(
+                clave,
+                MotivoDescarte.FALTAN_CONCEPTOS,
+                "Su presupuesto no trae todos los conceptos del ensamble; le faltan: "
+                + ", ".join(faltan)
+                + ". Con ellos de menos el costo sale a la baja, y la tasa con él.",
+            )
+            continue
+
+        modos = {p.modo_cantidad for p in (*del_costo, *del_divisor)}
+        sin_evidencia = sorted(
+            {
+                "de origen desconocido" if m is None else str(m)
+                for m in modos
+                if m is None or m not in aceptados
+            }
+        )
+        if sin_evidencia:
+            descartar(
+                clave,
+                MotivoDescarte.CANTIDAD_SIN_EVIDENCIA,
+                "Sus cantidades son " + ", ".join(sin_evidencia) + ": no cuentan como evidencia "
+                "(se aceptan: " + ", ".join(str(m) for m in aceptados) + ").",
+            )
+            continue
+
+        usadas.append(
+            ObservacionUsada(
+                prototipo_clave=clave,
+                numerador=sum((p.importe for p in del_costo), Decimal(0)),
+                divisor=divisor,
+                modos=tuple(sorted((m for m in modos if m is not None), key=str)),
+            )
+        )
+
+    calculada = (
+        calcular_tasa(
+            [
+                ObservacionTasa(
+                    prototipo_clave=u.prototipo_clave, numerador=u.numerador, divisor=u.divisor
+                )
+                for u in usadas
+            ]
+        )
+        if len(usadas) >= 2
+        else None
+    )
+    return PropuestaTasa(
+        calculada=calculada,
+        usadas=tuple(usadas),
+        descartadas=tuple(descartadas),
+        modos_aceptados=aceptados,
+        cohorte_declarada=len(prototipos),
+    )

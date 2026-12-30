@@ -115,7 +115,15 @@ class RepositorioGeneracionDePresupuestoSQL:
                 text(
                     """
                     select n.id, n.prototipo_id, p.clave as prototipo_clave,
-                           n.parent_id, n.nombre, n.ensamble_factor, n.orden
+                           n.parent_id, n.nombre, n.ensamble_factor, n.orden,
+                           -- Se calcula al leer, no se guarda: si el prototipo se
+                           -- declara después en la cohorte, deja de estar "fuera"
+                           -- sin que nadie tenga que acordarse de actualizarlo.
+                           not exists (
+                               select 1 from ensamble_cohorte ec
+                                where ec.ensamble_id = n.ensamble_id
+                                  and ec.prototipo_id = n.prototipo_id
+                           ) as fuera_de_cohorte
                       from prototipo_nodo n
                       join prototipo p on p.id = n.prototipo_id
                      where n.ensamble_id = cast(:ensamble_id as uuid)
@@ -273,4 +281,77 @@ class RepositorioGeneracionDePresupuestoSQL:
                 """
             ),
             {"id": str(partida_id), "cantidad": cantidad},
+        )
+
+    async def reemplazar_partida_vista(
+        self,
+        partida_id: UUID,
+        *,
+        visto_cantidad: Decimal,
+        visto_precio_unitario: Decimal,
+        cantidad: Decimal,
+        precio_unitario: Decimal,
+        importe: Decimal,
+    ) -> bool:
+        # La condición del WHERE ES la guarda: leer primero y escribir después
+        # dejaría una ventana en la que una edición ajena se pisaría sin que
+        # nadie la hubiera visto.
+        fila = (
+            await self._sesion.execute(
+                text(
+                    """
+                    update partida_presupuesto
+                       set cantidad = cast(:cantidad as numeric),
+                           precio_unitario = cast(:precio_unitario as numeric),
+                           importe = cast(:importe as numeric),
+                           cantidad_generada = cast(:cantidad as numeric),
+                           precio_unitario_generado = cast(:precio_unitario as numeric)
+                     where id = cast(:id as uuid)
+                       and cantidad = cast(:visto_cantidad as numeric)
+                       and precio_unitario = cast(:visto_precio as numeric)
+                    returning id
+                    """
+                ),
+                {
+                    "id": str(partida_id),
+                    "cantidad": cantidad,
+                    "precio_unitario": precio_unitario,
+                    "importe": importe,
+                    "visto_cantidad": visto_cantidad,
+                    "visto_precio": visto_precio_unitario,
+                },
+            )
+        ).first()
+        if fila is None:
+            return False
+        # Misma regla que `actualizar_partida_generada`: la cantidad que compone el
+        # ensamble es una estimación, y el nodo de la partida la lleva también.
+        await self._sesion.execute(
+            text(
+                """
+                update prototipo_nodo n
+                   set cantidad = cast(:cantidad as numeric), modo_cantidad = 'estimada'
+                  from partida_presupuesto p
+                 where p.id = cast(:id as uuid) and n.id = p.prototipo_nodo_id
+                """
+            ),
+            {"id": str(partida_id), "cantidad": cantidad},
+        )
+        return True
+
+    async def dejar_nodo_aparte(
+        self, prototipo_nodo_id: UUID, *, parent_id: UUID | None
+    ) -> None:
+        await self._sesion.execute(
+            text(
+                """
+                update prototipo_nodo
+                   set parent_id = cast(:parent_id as uuid)
+                 where id = cast(:id as uuid) and tipo = 'concepto'
+                """
+            ),
+            {
+                "id": str(prototipo_nodo_id),
+                "parent_id": str(parent_id) if parent_id else None,
+            },
         )

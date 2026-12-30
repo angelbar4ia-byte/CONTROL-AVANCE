@@ -96,9 +96,12 @@ from obractrl.application.casos_uso.gestionar_cierre_de_obra import (
 from obractrl.application.casos_uso.gestionar_desviaciones import DesviacionNoEncontrada
 from obractrl.application.casos_uso.gestionar_ensamble import (
     ClaveDeEnsambleEnUso,
+    DecisionNoAplicable,
     EnsambleNoCoincideConInstancia,
     EnsambleNoEncontrado,
+    FueraDeLaCohorte,
     InstanciaNoEncontrada,
+    PartidaCambioDesdeQueSeVio,
     SubEnsambleNoEncontrado,
 )
 from obractrl.application.casos_uso.gestionar_estimacion import EstimacionNoEncontrada
@@ -128,6 +131,10 @@ from obractrl.application.casos_uso.recintos import NoEncontradoDeRecintos
 from obractrl.application.casos_uso.red_de_muros import NodoNoEncontrado
 from obractrl.application.casos_uso.registrar_salida_almacen import (
     MotivoAlmacenNoEncontrado,
+)
+from obractrl.application.casos_uso.tasa_de_ensamble import (
+    EnsambleSinDivisor,
+    TasaNoPublicable,
 )
 from obractrl.application.casos_uso.versiones_de_prototipo import VersionNoEncontrada
 from obractrl.application.casos_uso.zonas_de_losa import ZonaDeLosaNoEncontrada
@@ -1453,6 +1460,68 @@ def _registrar_manejadores_de_error(app: FastAPI) -> None:
             tipo="ensamble-no-coincide-con-instancia",
             titulo="La instancia pertenece a otro ensamble",
             detalle=str(exc),
+        )
+
+    @app.exception_handler(FueraDeLaCohorte)
+    async def _fuera_de_la_cohorte(request: Request, exc: FueraDeLaCohorte) -> JSONResponse:
+        # 409 y no 422: el dato es válido, choca con la cohorte declarada. Lleva
+        # las claves para que la pantalla ofrezca las dos salidas (declarar el
+        # prototipo, o confirmar que se genera fuera a propósito).
+        return _problema(
+            request,
+            status=409,
+            tipo="fuera-de-la-cohorte",
+            titulo="El prototipo está fuera de la cohorte del ensamble",
+            detalle=str(exc),
+            ensamble_clave=exc.ensamble_clave,
+            prototipo_id=str(exc.prototipo_id),
+            prototipo_clave=exc.prototipo_clave,
+        )
+
+    @app.exception_handler(DecisionNoAplicable)
+    async def _decision_no_aplicable(request: Request, exc: DecisionNoAplicable) -> JSONResponse:
+        return _problema(
+            request,
+            status=409,
+            tipo="decision-no-aplicable",
+            titulo="La decisión ya no se puede aplicar",
+            detalle=str(exc),
+            clave_concepto=exc.clave_concepto,
+        )
+
+    @app.exception_handler(PartidaCambioDesdeQueSeVio)
+    async def _partida_cambio(request: Request, exc: PartidaCambioDesdeQueSeVio) -> JSONResponse:
+        return _problema(
+            request,
+            status=409,
+            tipo="partida-cambio-desde-que-se-vio",
+            titulo="La partida cambió desde que se mostró",
+            detalle=str(exc),
+            clave_concepto=exc.clave_concepto,
+        )
+
+    @app.exception_handler(EnsambleSinDivisor)
+    async def _ensamble_sin_divisor(request: Request, exc: EnsambleSinDivisor) -> JSONResponse:
+        return _problema(
+            request,
+            status=409,
+            tipo="ensamble-sin-divisor",
+            titulo="El ensamble no tiene divisor",
+            detalle=str(exc),
+            clave=exc.clave,
+        )
+
+    @app.exception_handler(TasaNoPublicable)
+    async def _tasa_no_publicable(request: Request, exc: TasaNoPublicable) -> JSONResponse:
+        return _problema(
+            request,
+            status=409,
+            tipo="tasa-no-publicable",
+            titulo="No hay con qué publicar la tasa",
+            detalle=str(exc),
+            usables=exc.usables,
+            descartadas=exc.descartadas,
+            declarados=exc.declarados,
         )
 
     @app.exception_handler(ErrorDeEvaluacion)
