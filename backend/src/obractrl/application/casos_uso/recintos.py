@@ -121,6 +121,12 @@ class SincronizarRecintos:
         datos = await self._recintos.segmentos(plano_id, version_plano)
         return plano, datos, detectar_recintos(_segmentos(datos), _escala(plano))
 
+    async def al_calibrar(self, plano_id: UUID) -> None:
+        """La escala de la hoja cambió: los m² guardados de sus espacios y subzonas se vuelven a medir. Dentro de la transacción de quien llama."""
+        for version in await self._recintos.versiones_con_cuartos(plano_id):
+            await self(plano_id, version)
+        await self._recintos.reescalar_lo_dibujado(plano_id)
+
     async def __call__(self, plano_id: UUID, version_plano: int) -> ResultadoDeSincronizacion:
         resultado = ResultadoDeSincronizacion()
         confirmados = await self._recintos.confirmados(plano_id, version_plano)

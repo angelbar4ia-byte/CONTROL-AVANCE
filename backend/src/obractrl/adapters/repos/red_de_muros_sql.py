@@ -29,6 +29,23 @@ class RepositorioRedDeMurosSQL:
         ).mappings().one_or_none()
         return dict(fila) if fila else None
 
+    async def versiones_con_red(self, plano_id: UUID) -> list[int]:
+        filas: list[Any] = list((
+            await self._sesion.execute(
+                text("select distinct version_plano from muro_nodo where plano_id = :p order by version_plano"), {"p": str(plano_id)}
+            )
+        ).scalars().all())
+        return [int(v) for v in filas]
+
+    async def hojas_con_red(self, obra_id: UUID) -> list[UUID]:
+        filas: list[Any] = list((
+            await self._sesion.execute(
+                text("select p.id from plano p where p.obra_id = :o and exists (select 1 from muro_nodo n where n.plano_id = p.id) order by p.id"),
+                {"o": str(obra_id)},
+            )
+        ).scalars().all())
+        return [UUID(str(i)) for i in filas]
+
     @recordada
     async def red(self, plano_id: UUID, version_plano: int) -> dict[str, Any]:
         nodos = (

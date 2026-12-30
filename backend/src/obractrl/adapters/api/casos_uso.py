@@ -12,9 +12,9 @@ router solo conoce el caso de uso (aplicación), no `adapters.repos`.
 from __future__ import annotations
 
 import inspect
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
@@ -1403,7 +1403,20 @@ def obtener_calibrar_escala(sesion: SesionRLS, ctx: ContextoActual) -> CalibrarE
         uow=UnidadDeTrabajoSQL(sesion),
         matrices=RepositorioMatricesSQL(sesion),
         tomas=_sincronizador_de_tomas(sesion),
+        al_cambiar_la_escala=_medir_de_nuevo(sesion, ctx),
     )
+
+
+def _medir_de_nuevo(sesion: SesionRLS, ctx: ContextoActual) -> Callable[[UUID], Awaitable[None]]:
+    """Lo guardado en metros que sigue a la escala de una hoja: los m² de sus espacios y subzonas, y sus castillos por regla."""
+    recintos = SincronizarRecintos(recintos=RepositorioRecintosSQL(sesion))
+    red = _red_de_muros(sesion, ctx)
+
+    async def medir(plano_id: UUID) -> None:
+        await recintos.al_calibrar(plano_id)
+        await red.reponer_castillos_de_la_hoja(plano_id)
+
+    return medir
 
 
 def obtener_gestionar_elementos_parametricos(sesion: SesionRLS) -> GestionarElementosParametricos:
@@ -2094,12 +2107,19 @@ def obtener_gestionar_numero_de_nivel(sesion: SesionRLS) -> GestionarNumeroDeNiv
     return GestionarNumeroDeNivel(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
-def _drivers(sesion: SesionRLS, tomas: SincronizarTomas | None = None) -> GestionarDrivers:
-    return GestionarDrivers(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=tomas)
+def _drivers(
+    sesion: SesionRLS, tomas: SincronizarTomas | None = None, reponer_castillos: Callable[[UUID], Awaitable[None]] | None = None
+) -> GestionarDrivers:
+    return GestionarDrivers(parametrico=RepositorioParametricoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion), tomas=tomas, reponer_castillos=reponer_castillos)
 
 
 def obtener_gestionar_drivers(sesion: SesionRLS) -> GestionarDrivers:
-    return _drivers(sesion, _sincronizador_de_tomas(sesion))
+    red = _red_de_muros(sesion, None)
+
+    async def reponer(obra_id: UUID) -> None:
+        await red.reponer_castillos_de_la_obra(obra_id, datetime.now(UTC))
+
+    return _drivers(sesion, _sincronizador_de_tomas(sesion), reponer)
 
 
 class DriversDeObraPerezosos:

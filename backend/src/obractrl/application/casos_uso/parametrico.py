@@ -12,6 +12,7 @@ Paramétrico ya no decide qué concepto paga un elemento ni una plantilla; los c
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -128,10 +129,14 @@ _DRIVERS_QUE_MIDEN = frozenset({"separacion_castillos"})
 
 
 class GestionarDrivers:
-    def __init__(self, *, parametrico: Any, uow: UnidadDeTrabajo, tomas: Any | None = None) -> None:
+    def __init__(
+        self, *, parametrico: Any, uow: UnidadDeTrabajo, tomas: Any | None = None, reponer_castillos: Callable[[UUID], Awaitable[None]] | None = None
+    ) -> None:
         self._p = parametrico
         self._uow = uow
         self._tomas = tomas
+        # La separación de castillos de la obra los coloca en la red: al cambiarla se vuelven a colocar.
+        self._reponer_castillos = reponer_castillos
 
     async def _obra(self, obra_id: UUID) -> None:
         if not await self._p.obra_visible(obra_id):
@@ -194,9 +199,12 @@ class GestionarDrivers:
             assert obra_id is not None and p.valor is not None
             await self._p.guardar_de_obra(obra_id, d.clave, p.valor, usuario_id)
         # Lo propio de una obra que las tomas leen se rehace al aplicarse. El valor global toca todas las obras y no se rehace aquí.
-        if p.alcance != "global" and d.clave in _DRIVERS_QUE_MIDEN and self._tomas is not None:
+        if p.alcance != "global" and d.clave in _DRIVERS_QUE_MIDEN:
             assert obra_id is not None
-            await self._tomas.de_la_obra(obra_id)
+            if self._reponer_castillos is not None:
+                await self._reponer_castillos(obra_id)
+            if self._tomas is not None:
+                await self._tomas.de_la_obra(obra_id)
 
     async def _proponer(
         self, d: DefinicionDeDriver, p: PropuestaValidada, obra_id: UUID | None, *, usuario_id: UUID, rol: str

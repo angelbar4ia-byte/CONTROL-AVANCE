@@ -11,9 +11,10 @@ import pytest
 from obractrl.application.casos_uso.tomas_de_elemento import SincronizarTomas
 from tests.integracion.casa_de_capas import API, ok
 from tests.integracion.casa_de_partidas import CasaDePartidas
-from tests.integracion.conftest import Escenario
+from tests.integracion.conftest import ContextoSesion, Escenario
 from tests.integracion.test_primer_artefacto_muro_endtoend import control, presupuesto
 from tests.integracion.test_rastro_de_artefactos_endtoend import _sincronizar, _sql
+from tests.integracion.test_recintos_endtoend import _cliente
 
 __all__ = ["control", "presupuesto"]
 
@@ -337,3 +338,158 @@ async def test_lo_guardado_es_lo_que_da_rehacer_la_obra(
     assert cambio, "el gesto no cambia nada medido: la prueba no probaría nada"
     assert not viejo, f"quedó {sorted(despues.values())} · a mano {sorted(a_mano.values())}"
     assert hechas == 1
+
+
+# ── Lo guardado en metros sigue a la escala ──────────────────────────────────────────────────────────
+
+# Los contornos van en unidades del plano; con la hoja sin escala, una unidad es un metro. Al calibrar 10 unidades = 12 m, los m² se multiplican por 1.44.
+DIBUJADO = [(20, 0), (24, 0), (24, 3), (20, 3)]  # 4 × 3 = 12 m² → 17.28
+SUBZONA = [(20, 0), (22, 0), (22, 1), (20, 1)]  # 2 × 1 = 2 m² → 2.88
+AJUSTADO = [(30, 0), (34, 0), (34, 3), (30, 3)]
+
+
+async def espacio_dibujado(casa: CasaDePartidas, nombre: str, tipo: str, vertices: list[tuple[int, int]], hoja: str | None = None) -> str:
+    cuerpo = {"nombre": nombre, "tipo": tipo}
+    espacio = str((await ok(await casa.c.post(f"{API}/obras/{casa.e.obra_id}/espacios", json=cuerpo), 201))["id"])
+    contorno = {"plano_id": hoja or casa.hoja["pb"], "version_plano": 1, "vertices": vertices}
+    await ok(await casa.c.put(f"{API}/espacios/{espacio}/contorno", json=contorno))
+    return espacio
+
+
+async def metros(casa: CasaDePartidas) -> dict[str, tuple[float | None, ...]]:
+    """`nombre → (m², m² a ejes, m² a paño)` tal como está guardado."""
+    filas = await _sql("select nombre, area_m2, area_ejes_m2, area_pano_m2 from espacio where obra_id = :o", o=str(casa.e.obra_id))
+    return {f["nombre"]: tuple(None if f[k] is None else float(f[k]) for k in ("area_m2", "area_ejes_m2", "area_pano_m2")) for f in filas}
+
+
+async def de_subzonas(casa: CasaDePartidas) -> list[float]:
+    return [float(f["area_m2"]) for f in await _sql("select area_m2 from espacio_subzona where obra_id = :o", o=str(casa.e.obra_id))]
+
+
+async def del_piso(casa: CasaDePartidas) -> float:
+    """Los m² de piso de cerámica que hoy están guardados en sus partidas, sin sincronizar."""
+    guardado = await medido(casa)
+    return round(sum(guardado.get(a, 0) for llave, a in casa.actividad.items() if llave.endswith("|ACA-02010")), 2)
+
+
+async def test_al_calibrar_los_m2_guardados_siguen_a_la_escala(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], contexto_residente: ContextoSesion
+) -> None:
+    casa = await casa_viva(control, escenario, presupuesto)
+    await con_bano(casa)  # el cuarto de la red: 9 × 5 a ejes, muros de 15 cm
+    dibujado = await espacio_dibujado(casa, "Dibujado", "bano", DIBUJADO)
+    await ok(await control.post(f"{API}/espacios/{dibujado}/subzonas", json={"nombre": "Charola", "vertices": SUBZONA}), 201)
+    ajustado = await espacio_dibujado(casa, "Ajustado", "recamara", AJUSTADO)
+    await ok(await control.put(f"{API}/espacios/{ajustado}", json={"nombre": "Ajustado", "tipo": "recamara", "area_m2": "7.5"}))
+    await _sincronizar(control, escenario)
+    antes = await metros(casa)
+    assert antes["Cuarto"] == (42.92, 45.0, 42.92) and antes["Dibujado"] == (12.0, None, 12.0) and antes["Ajustado"] == (7.5, None, 12.0)
+    assert await de_subzonas(casa) == [2.0]
+    assert await del_piso(casa) == 52.92  # 42.92 del cuarto + 12 del dibujado − 2 de su subzona
+    # Una hoja sin un solo trazo, solo con un cuarto dibujado.
+    hoja = str((await ok(await control.post(f"{API}/obras/{escenario.obra_id}/planos", json={"nombre": "SIN MUROS", "archivo_url": "e2e/p.pdf"}), 201))["id"])
+    await ok(await control.put(f"{API}/planos/{hoja}/nivel", json={"nivel_de_obra_id": casa.planta["pb"]}))
+    await espacio_dibujado(casa, "Suelto", "bano", [(0, 0), (2, 0), (2, 2), (0, 2)], hoja)
+    await _sincronizar(control, escenario)
+    assert await del_piso(casa) == 56.92
+
+    def calibrar(cliente: httpx.AsyncClient, plano: str, metros_de_10: str) -> Awaitable[Any]:
+        return cliente.put(f"{API}/planos/{plano}/escala", json={"punto_a": [0, 0], "punto_b": [10, 0], "distancia_m": metros_de_10})
+
+    # Calibra un residente: también a él le deben seguir los contornos, aunque no edite espacios.
+    async with _cliente(contexto_residente) as residente:
+        await ok(await calibrar(residente, casa.hoja["pb"], "12"))
+
+    despues = await metros(casa)
+    assert despues["Cuarto"] == (62.30, 64.80, 62.30)  # (10.8 − 0.15) × (6 − 0.15) a paño
+    assert despues["Dibujado"] == (17.28, None, 17.28)
+    assert despues["Ajustado"] == (7.5, None, 12.0)  # los 7.5 los escribió una persona: la fila no se toca
+    assert await de_subzonas(casa) == [2.88]
+    assert await del_piso(casa) == 80.70  # 62.30 + (17.28 − 2.88) + 4 de la hoja sin muros
+    await ok(await calibrar(control, hoja, "12"))
+    assert (await metros(casa))["Suelto"] == (5.76, None, 5.76)
+    assert await del_piso(casa) == 82.46
+
+    # Recalibra Costos, que tampoco edita espacios: 10 unidades son 15 m, los m² son 2.25 veces los del dibujo.
+    usuario = await _sql(
+        "insert into usuario (id, org_id, nombre, email, rol) values (gen_random_uuid(), :o, 'Costos', :m, 'costos') returning id",
+        o=str(escenario.org_id), m=f"costos-{escenario.org_id}@prueba.mx",
+    )
+    contexto = ContextoSesion(org_id=escenario.org_id, usuario_id=usuario[0]["id"], rol="costos")
+    async with _cliente(contexto) as costos:
+        await ok(await calibrar(costos, casa.hoja["pb"], "15"))
+    despues = await metros(casa)
+    assert despues["Cuarto"] == (98.12, 101.25, 98.12) and despues["Dibujado"] == (27.0, None, 27.0) and despues["Ajustado"] == (7.5, None, 12.0)
+    assert await de_subzonas(casa) == [4.5]
+    assert await del_piso(casa) == 126.38  # 98.12 + (27 − 4.5) + 5.76
+    guardado = await medido(casa)
+    await _sincronizar(control, escenario)
+    assert await medido(casa) == guardado
+
+
+async def muro_suelto(casa: CasaDePartidas, y: int, plantilla: str | None = None) -> str:
+    """Un muro de la red de 9 unidades, aparte de la casa."""
+    cuerpo = {
+        "version_plano": 1, "grosor_m": "0.15", "alineacion": "centro", "enlaces": [], "desde": {"x": 0, "y": y}, "hasta": {"x": 9, "y": y},
+        **({"muro_plantilla_id": plantilla} if plantilla else {}),
+    }
+    return str((await ok(await casa.c.post(f"{API}/planos/{casa.hoja['pb']}/red-de-muros/tramos", json=cuerpo), 201))["trazo_id"])
+
+
+async def castillos(casa: CasaDePartidas, y: int) -> list[dict[str, Any]]:
+    hoja = await ok(await casa.c.get(f"{API}/planos/{casa.hoja['pb']}/castillos", params={"version_plano": 1}))
+    return [c for c in hoja["castillos"] if c["y"] is not None and abs(c["y"] - y) < 0.01 and not c["suprimido"]]
+
+
+async def test_los_castillos_por_regla_siguen_a_la_separacion(
+    control: httpx.AsyncClient, escenario: Escenario, presupuesto: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    casa = await casa_viva(control, escenario, presupuesto)
+    con_separacion = await casa.artefacto("Por separación", TRES, TRES, elementos=[{"ref": "K-1", "regla": "separacion"}])
+    await muro_suelto(casa, -20)  # sin artefacto: manda la regla de la hoja
+    await muro_suelto(casa, -25, con_separacion)  # manda la separación de la obra
+    a_mano = await muro_suelto(casa, -30)
+    reglas = f"{API}/planos/{casa.hoja['pb']}/castillos/reglas"
+    await ok(await control.put(reglas, params={"version_plano": 1}, json={"separacion_max_m": "3"}))
+    await ok(await control.put(f"{API}/obras/{escenario.obra_id}/drivers/separacion_castillos", json={"valor": "3"}))
+    # Uno movido y uno agregado a mano: se conservan donde quedaron.
+    movido = next(c for c in await castillos(casa, -30) if c["tramo_id"] and abs(float(c["distancia_m"]) - 3) < 0.01)
+    await ok(await control.patch(f"{API}/castillos/{movido['id']}", json={"tramo_id": a_mano, "distancia_m": "2.5"}))
+    nuevo = {"version_plano": 1, "tramo_id": a_mano, "distancia_m": "4"}
+    await ok(await control.post(f"{API}/planos/{casa.hoja['pb']}/castillos", json=nuevo), 201)
+    await _sincronizar(control, escenario)
+
+    async def piezas() -> tuple[int, int]:
+        return len(await castillos(casa, -20)), len(await castillos(casa, -25))
+
+    async def conservados() -> list[tuple[str, float]]:
+        return sorted((c["id"], float(c["distancia_m"])) for c in await castillos(casa, -30) if c["origen"] == "manual" or c["movido"])
+
+    hechos = await conservados()
+    assert [d for _, d in sorted(hechos, key=lambda h: h[1])] == [2.5, 4.0]
+    veces: list[Any] = []
+    original = SincronizarTomas.de_la_obra
+
+    async def contada(self: SincronizarTomas, obra_id: Any) -> None:
+        veces.append(obra_id)
+        await original(self, obra_id)
+
+    monkeypatch.setattr(SincronizarTomas, "de_la_obra", contada)
+
+    async def gesto(pedir: Awaitable[Any], esperadas: tuple[int, int]) -> None:
+        veces.clear()
+        antes = await medido(casa)
+        await ok(await pedir)
+        assert len(veces) == 1 and await piezas() == esperadas and await conservados() == hechos
+        guardado = await medido(casa)
+        assert guardado != antes
+        # Es la misma cuenta que guardar las reglas de la hoja: volver a guardarlas no mueve nada.
+        await ok(await control.put(reglas, params={"version_plano": 1}, json={"separacion_max_m": "3"}))
+        assert await piezas() == esperadas and await medido(casa) == guardado
+
+    assert await piezas() == (4, 4)  # 9 m cada 3: los dos extremos y dos intermedios
+    # 9 m cada 0.50: los dos extremos y 17 intermedios. La regla de la hoja no cambia.
+    await gesto(control.put(f"{API}/obras/{escenario.obra_id}/drivers/separacion_castillos", json={"valor": "0.50"}), (4, 19))
+    # 10 unidades pasan a 12 m: el muro mide 10.8 m; cada 3 son 3 intermedios y cada 0.50, 20.
+    cuerpo = {"punto_a": [0, 0], "punto_b": [10, 0], "distancia_m": "12"}
+    await gesto(control.put(f"{API}/planos/{casa.hoja['pb']}/escala", json=cuerpo), (5, 22))

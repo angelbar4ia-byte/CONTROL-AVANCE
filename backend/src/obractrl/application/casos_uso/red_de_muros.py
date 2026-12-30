@@ -291,6 +291,25 @@ class GestionarRedDeMuros:
         dominio = red_de_dominio(await self._red.red(plano_id, version))
         return await rehacer_castillos(self._castillos, plano_id, version, dominio, _escala(plano))
 
+    async def reponer_castillos_de_la_hoja(self, plano_id: UUID) -> list[UUID]:
+        """Cambió algo de lo que depende la separación (la escala): deja los castillos de cada versión de la hoja como dicen sus reglas, con la misma cuenta que al
+        guardarlas. Los movidos, quitados y hechos a mano se conservan. Devuelve los tramos cuyo ancho cargado cambió. Dentro de la transacción de quien llama."""
+        if self._castillos is None:
+            return []
+        plano = await self._plano(plano_id)
+        cambiados: list[UUID] = []
+        for version in await self._red.versiones_con_red(plano_id):
+            dominio = red_de_dominio(await self._red.red(plano_id, version))
+            cambiados.extend(await rehacer_castillos(self._castillos, plano_id, version, dominio, _escala(plano)))
+        return cambiados
+
+    async def reponer_castillos_de_la_obra(self, obra_id: UUID, detectada_en: datetime) -> None:
+        """Cambió la separación de la obra: repone los castillos de todas sus hojas y recalcula lo que miden los tramos que cambiaron. Las tomas las rehace quien llama."""
+        cambiados: list[UUID] = []
+        for plano_id in await self._red.hojas_con_red(obra_id):
+            cambiados.extend(await self.reponer_castillos_de_la_hoja(plano_id))
+        await self.recalcular(await self.nodos_de_cuantificacion(cambiados), detectada_en)
+
     async def castillos_que_carga(self, trazo_id: UUID) -> list[dict[str, Any]] | None:
         """Los castillos de la planta que carga este muro, por tipo: `[{ref, piezas}]`. `None` si el trazo no es un tramo de la red (sus castillos no están en la planta)."""
         tramo = await self._red.tramo(trazo_id)

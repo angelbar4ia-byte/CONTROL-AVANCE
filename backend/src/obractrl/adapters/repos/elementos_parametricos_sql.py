@@ -381,10 +381,14 @@ class RepositorioElementosParametricosSQL:
         return dict(fila) if fila else None
 
     async def obra_del_plano_con_trazos(self, plano_id: UUID) -> UUID | None:
-        """La obra de la hoja, si tiene algo trazado: cambiarle la escala cambia lo que mide."""
+        """La obra de la hoja, si tiene algo trazado o algún espacio con su contorno en ella: cambiarle la escala cambia lo que mide."""
         obra = (
             await self._sesion.execute(
-                text("select p.obra_id from plano p where p.id = :p and exists (select 1 from trazo t where t.plano_id = p.id)"), {"p": str(plano_id)}
+                text(
+                    "select p.obra_id from plano p where p.id = :p and (exists (select 1 from trazo t where t.plano_id = p.id) "
+                    "or exists (select 1 from espacio e where e.plano_id = p.id))"
+                ),
+                {"p": str(plano_id)},
             )
         ).scalar()
         return UUID(str(obra)) if obra is not None else None

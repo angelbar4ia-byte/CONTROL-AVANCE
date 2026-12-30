@@ -1267,6 +1267,7 @@ class CalibrarEscalaDePlano:
         uow: UnidadDeTrabajo,
         matrices: RepositorioMatrices | None = None,
         tomas: Any | None = None,
+        al_cambiar_la_escala: Callable[[UUID], Awaitable[None]] | None = None,
     ) -> None:
         self._planos = planos
         self._enlaces = enlaces
@@ -1277,6 +1278,8 @@ class CalibrarEscalaDePlano:
         self._matrices = matrices
         # Lo que un artefacto colocado mide (su largo, su área) cambia con esto: se rehace (0231).
         self._tomas = tomas
+        # Lo guardado en metros que sale del dibujo (m² de cuartos y subzonas, castillos por regla) se vuelve a medir con la escala nueva.
+        self._al_cambiar_la_escala = al_cambiar_la_escala
 
     async def ejecutar(
         self, cmd: ComandoCalibrarEscala, *, detectada_en: datetime
@@ -1310,6 +1313,9 @@ class CalibrarEscalaDePlano:
                 },
                 usuario_id=cmd.usuario_id,
             )
+            # Antes de recalcular y de rehacer las tomas: las dos leen lo que aquí se vuelve a medir.
+            if self._al_cambiar_la_escala is not None:
+                await self._al_cambiar_la_escala(cmd.plano_id)
             recalculos = tuple(
                 [
                     await _recalcular_nodo(
