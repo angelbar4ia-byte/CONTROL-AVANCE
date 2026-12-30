@@ -1652,6 +1652,7 @@ export function EspacioDeTrazo({
         });
         void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/recintos') });
         void queryClient.invalidateQueries({ predicate: (q) => JSON.stringify(q.queryKey).includes('/lineas-divisorias') });
+        invalidarTrazos();
         setAviso('Línea divisoria trazada: cierra recintos, no genera muro ni cantidad.');
       } catch (err) {
         setAviso(`No se pudo trazar la línea divisoria: ${err instanceof Error ? err.message : 'error'}`);
@@ -4126,6 +4127,7 @@ export function EspacioDeTrazo({
                     .then((r) => {
                       refrescarNiveles();
                       refrescarNivelesDePisoATecho();
+                      invalidarTrazos();
                       const sueltan = r.muros_sin_nivel ?? 0;
                       const base = nivelId === null ? 'La hoja quedó sin planta.' : 'La hoja quedó asignada a la planta.';
                       setAviso(

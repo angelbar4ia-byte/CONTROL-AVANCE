@@ -24,6 +24,7 @@ import {
   useRechazarPropuestaDeDriverApiV1DriversPropuestasPropuestaIdRechazarPost,
 } from '@/api/generado/parametrico/parametrico';
 import type { DriverRespuesta, PropuestaDeDriver } from '@/api/generado/modelo';
+import { getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey } from '@/api/generado/cuantificacion/cuantificacion';
 import { queryClient } from '@/app/queryClient';
 
 interface Props {
@@ -112,6 +113,8 @@ export function TablaDeDrivers({ obraId, obraClave, puedeEditar, puedeAutorizar 
   const recargar = async () => {
     await queryClient.invalidateQueries({ queryKey: getDriversDeObraApiV1ObrasObraIdDriversGetQueryKey(obraId) });
     await queryClient.invalidateQueries({ queryKey: getPropuestasDeDriversApiV1DriversPropuestasGetQueryKey({ obra_id: obraId }) });
+    // Un driver propio de la obra cambia cantidades: lo medido se vuelve a leer.
+    await queryClient.invalidateQueries({ queryKey: getEstadoDeCuantificacionApiV1ObrasObraIdCuantificacionGetQueryKey(obraId) });
   };
   async function intentar(accion: () => Promise<unknown>) {
     setError(null);
