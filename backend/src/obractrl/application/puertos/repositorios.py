@@ -1436,11 +1436,37 @@ class RepositorioEnsambles(Protocol):
 
     async def agregar_cohorte(self, ensamble_id: UUID, prototipo_ids: Sequence[UUID]) -> None: ...
 
+    async def quitar_de_cohorte(self, ensamble_id: UUID, prototipo_id: UUID) -> bool:
+        """Retira un prototipo de la cohorte declarada. `False` si no estaba.
+
+        Solo cambia la declaración: lo que el ensamble ya generó en ese
+        prototipo no se toca."""
+        ...
+
+    async def partidas_de_cohorte(self, ensamble_id: UUID) -> list[dict]:
+        """Las partidas del presupuesto **vigente** de cada prototipo de la
+        cohorte, con el origen de su cantidad (`prototipo_nodo.modo_cantidad`).
+
+        Una fila por (prototipo, partida): `prototipo_id`, `prototipo_clave`,
+        `presupuesto_id` (nulo si el prototipo no tiene presupuesto vigente),
+        `concepto_clave`, `cantidad`, `importe` y `modo_cantidad` (nulo si la
+        partida no cuelga de un nodo). Un prototipo con presupuesto pero sin
+        partidas trae una sola fila con `concepto_clave` nulo. Es la materia
+        prima de `domain.catalogos.ensamble.proponer_tasa`."""
+        ...
+
     async def publicar_tasa(
-        self, ensamble_id: UUID, *, tasa: Decimal, dispersion: Decimal
+        self,
+        ensamble_id: UUID,
+        *,
+        tasa: Decimal,
+        dispersion: Decimal,
+        n: int,
+        evidencia: dict,
     ) -> None:
-        """Fija `tasa`/`dispersion`/`tasa_calculada_en` (§5.7: las dos
-        cifras siempre juntas, nunca una sin la otra)."""
+        """Fija `tasa`/`dispersion`/`tasa_n`/`tasa_evidencia`/
+        `tasa_calculada_en` (§5.7: las cifras siempre juntas, nunca una sin
+        la otra, y nunca una tasa sin lo que la sostiene)."""
         ...
 
 
@@ -1488,7 +1514,9 @@ class RepositorioGeneracionDePresupuesto(Protocol):
 
         Es lo que deja **regenerar** desde la pantalla: sin esta lista nadie
         sabría qué nodo pasarle a `GenerarDesdeEnsamble` como
-        `prototipo_nodo_id`."""
+        `prototipo_nodo_id`. Cada fila trae `fuera_de_cohorte`, calculado al
+        leer: si el prototipo se declara después en la cohorte, deja de estar
+        "fuera" sin que nadie tenga que acordarse de actualizarlo."""
         ...
 
     async def partidas_de_instancia(
@@ -1538,6 +1566,32 @@ class RepositorioGeneracionDePresupuesto(Protocol):
         (`EstadoRenglonGenerado.ACTUALIZADO`): `cantidad`/`precio_unitario`/
         `importe` Y su snapshot avanzan juntos al valor de hoy — ese valor
         es ahora "lo que tenía al generarse" para la próxima regeneración."""
+        ...
+
+    async def reemplazar_partida_vista(
+        self,
+        partida_id: UUID,
+        *,
+        visto_cantidad: Decimal,
+        visto_precio_unitario: Decimal,
+        cantidad: Decimal,
+        precio_unitario: Decimal,
+        importe: Decimal,
+    ) -> bool:
+        """Como `actualizar_partida_generada`, pero **solo si la partida sigue
+        valiendo lo que vio quien decide**. `False` si cambió en el camino:
+        escribir encima sería pisar una edición que nadie vio.
+
+        La comprobación y la escritura son una sola sentencia (compare-and-
+        set), no leer y luego escribir: entre las dos habría una ventana."""
+        ...
+
+    async def dejar_nodo_aparte(
+        self, prototipo_nodo_id: UUID, *, parent_id: UUID | None
+    ) -> None:
+        """Cuelga el nodo hoja de `parent_id` (el padre de la instancia) en vez
+        de la instancia. La partida y el nodo siguen en el presupuesto, tal
+        cual; solo dejan de ser "lo que el ensamble compone"."""
         ...
 
 

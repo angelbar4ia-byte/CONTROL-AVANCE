@@ -13,18 +13,40 @@
  * de 480px y una tabla de cinco columnas dejaba fuera de la vista justo las
  * dos cifras que se comparan.
  *
+ * Si quien lo abre pasa `onDecidir`, cada tarjeta ofrece lo que su estado admite
+ * (`opcionesDeDecision`). Elegir **no escribe nada**: las elecciones se juntan y
+ * se aplican en lote con un botón explícito, y "conservar" es no decidir.
+ *
  * Todo viene calculado del backend: aquí no se compara ni se recalcula nada.
  */
 
-import type { RenglonGeneradoRespuesta, ReporteGeneracionRespuesta } from '@/api/generado/modelo';
+import type {
+  RenglonGeneradoRespuesta,
+  ReporteGeneracionRespuesta,
+  ReporteResolucionRespuesta,
+} from '@/api/generado/modelo';
 import { fmtMXN, fmtNum } from '@/lib/formato';
-import { etiquetaEstadoRenglon, explicacionEstado, tonoEstadoRenglon } from './reglas';
+import {
+  etiquetaAccionAplicada,
+  etiquetaEstadoRenglon,
+  explicacionEstado,
+  opcionesDeDecision,
+  tonoEstadoRenglon,
+  type Eleccion,
+  type Elecciones,
+} from './reglas';
 
 interface Props {
   readonly reporte: ReporteGeneracionRespuesta;
+  /** Lo elegido hasta ahora. Solo se usa junto con `onDecidir`. */
+  readonly decisiones?: Elecciones;
+  /** Si no viene, el reporte es solo de lectura (no hay nada que decidir aquí). */
+  readonly onDecidir?: (claveConcepto: string, eleccion: Eleccion) => void;
+  /** Lo que se aplicó la última vez, para decirlo en vez de dejarlo en silencio. */
+  readonly resolucion?: ReporteResolucionRespuesta | null;
 }
 
-export function ReporteGeneracion({ reporte }: Props) {
+export function ReporteGeneracion({ reporte, decisiones = {}, onDecidir, resolucion = null }: Props) {
   const pendientes = reporte.pendientes;
 
   return (
@@ -39,6 +61,8 @@ export function ReporteGeneracion({ reporte }: Props) {
         <Conteo etiqueta="Por decidir" valor={pendientes.length} nota="No se tocaron" />
       </div>
 
+      {resolucion !== null && <ResumenResolucion resolucion={resolucion} />}
+
       {pendientes.length === 0 ? (
         <div className="text-mute text-sm" role="status">
           No hay nada por decidir: todo lo que pedía el ensamble se escribió o se refrescó.
@@ -50,7 +74,12 @@ export function ReporteGeneracion({ reporte }: Props) {
             con la partida en el presupuesto.
           </div>
           {pendientes.map((renglon) => (
-            <TarjetaPendiente key={renglon.clave_concepto} renglon={renglon} />
+            <TarjetaPendiente
+              key={renglon.clave_concepto}
+              renglon={renglon}
+              eleccion={decisiones[renglon.clave_concepto]}
+              onDecidir={onDecidir}
+            />
           ))}
         </section>
       )}
@@ -92,8 +121,50 @@ function Conteo({
   );
 }
 
-function TarjetaPendiente({ renglon }: { readonly renglon: RenglonGeneradoRespuesta }) {
+/**
+ * Lo que sí se aplicó, dicho con las palabras del usuario. Se enfoca al
+ * aparecer: el botón que lo provoca está al pie de un modal con scroll y, sin
+ * esto, el resultado queda fuera de la vista.
+ */
+function ResumenResolucion({ resolucion }: { readonly resolucion: ReporteResolucionRespuesta }) {
+  return (
+    <div
+      className="card"
+      data-testid="resumen-resolucion"
+      role="status"
+      ref={(nodo) => nodo?.scrollIntoView?.({ block: 'nearest' })}
+    >
+      <div className="card__header">
+        <span className="badge badge--ok">Decisiones aplicadas</span>
+      </div>
+      <div className="card__body col gap-4 text-sm">
+        {resolucion.aplicadas.map((aplicada) => (
+          <div key={aplicada.clave_concepto}>
+            <span className="mono is-key">{aplicada.clave_concepto}</span> ·{' '}
+            {etiquetaAccionAplicada(aplicada.accion)}
+          </div>
+        ))}
+        <div className="text-mute text-xs">
+          {resolucion.pendientes.length === 0
+            ? 'No queda nada por decidir.'
+            : `Quedan ${resolucion.pendientes.length} por decidir: no se tocaron.`}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TarjetaPendiente({
+  renglon,
+  eleccion,
+  onDecidir,
+}: {
+  readonly renglon: RenglonGeneradoRespuesta;
+  readonly eleccion: Eleccion | undefined;
+  readonly onDecidir: ((claveConcepto: string, eleccion: Eleccion) => void) | undefined;
+}) {
   const existente = renglon.existente;
+  const opciones = onDecidir === undefined ? [] : opcionesDeDecision(renglon.estado);
   // Una partida capturada a mano nunca se generó: no tiene "lo que tenía al
   // generarse", y fingir una cifra ahí sería inventar historial.
   const capturada = existente != null && existente.snapshot == null;
@@ -128,6 +199,29 @@ function TarjetaPendiente({ renglon }: { readonly renglon: RenglonGeneradoRespue
           />
         </div>
         <div className="text-mute text-xs">{explicacionEstado(renglon.estado)}</div>
+        {opciones.length > 0 && (
+          <fieldset className="col gap-4" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="text-xs text-mute" style={{ textTransform: 'uppercase' }}>
+              Qué hacer con esta partida
+            </legend>
+            {opciones.map((opcion) => (
+              <label key={opcion.valor} className="row gap-4" style={{ alignItems: 'flex-start' }}>
+                <input
+                  type="radio"
+                  name={`decision-${renglon.clave_concepto}`}
+                  checked={eleccion === opcion.valor}
+                  onChange={() => onDecidir?.(renglon.clave_concepto, opcion.valor)}
+                />
+                <span className="text-sm">
+                  {opcion.etiqueta}
+                  <span className="text-mute text-xs" style={{ display: 'block' }}>
+                    {opcion.ayuda}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
       </div>
     </div>
   );

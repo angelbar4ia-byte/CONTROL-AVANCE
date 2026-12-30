@@ -14,18 +14,36 @@
  *
  * El factor es cuántas veces entra el ensamble completo en esta instancia
  * ("2 recámaras tipo A"); **no** es el divisor de la tasa (§2 vs §5.7).
+ *
+ * ## La cohorte
+ *
+ * Un ensamble se usa dentro de su cohorte declarada (§5.7). Los prototipos de
+ * la cohorte salen primero; elegir uno de fuera es una extrapolación y pide una
+ * casilla explícita (el servidor la rechaza con 409 si no viene). Para una obra
+ * "desde cero", sin prototipo anterior que declarar, es la salida prevista.
+ *
+ * ## Decidir lo pendiente
+ *
+ * El reporte deja tres clases sin tocar. Aquí se eligen por tarjeta y se
+ * aplican **en lote** con un botón aparte: elegir no escribe nada, y el lote se
+ * aplica entero o no se aplica.
  */
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-import { useExplotarEnsambleApiV1EnsamblesEnsambleIdExplosionGet } from '@/api/generado/ensambles/ensambles';
-import { useGenerarDesdeEnsambleApiV1EnsamblesEnsambleIdGenerarPost } from '@/api/generado/ensambles/ensambles';
+import {
+  useExplotarEnsambleApiV1EnsamblesEnsambleIdExplosionGet,
+  useGenerarDesdeEnsambleApiV1EnsamblesEnsambleIdGenerarPost,
+  useListarCohorteApiV1EnsamblesEnsambleIdCohorteGet,
+  useResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost,
+} from '@/api/generado/ensambles/ensambles';
 import { usePresupuestoDePrototipoApiV1PrototiposPrototipoIdPresupuestoGet } from '@/api/generado/presupuesto/presupuesto';
 import {
   useListarNodosDePrototipoApiV1PrototiposPrototipoIdNodosGet,
   useListarPrototiposApiV1PrototiposGet,
 } from '@/api/generado/proyectos/proyectos';
 import type {
+  CohorteItemRespuesta,
   EnsambleRespuesta,
   ExplosionEnsambleRespuesta,
   InstanciaEnsambleRespuesta,
@@ -33,14 +51,24 @@ import type {
   PresupuestoRespuesta,
   PrototipoRespuesta,
   ReporteGeneracionRespuesta,
+  ReporteResolucionRespuesta,
 } from '@/api/generado/modelo';
 import type { ErrorApi } from '@/api/cliente';
-import { CampoSelect, CampoTexto } from '@/catalogos/Campos';
+import { CampoCheck, CampoSelect, CampoTexto } from '@/catalogos/Campos';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Modal } from '@/lib/Modal';
 import { fmtMXN } from '@/lib/formato';
 import { ReporteGeneracion } from './ReporteGeneracion';
-import { factorValido } from './reglas';
+import {
+  factorValido,
+  hayDecisionesPorAplicar,
+  peticionDecisiones,
+  prototiposPorCohorte,
+  renglonesSinElegir,
+  requiereConfirmarExtrapolacion,
+  type Eleccion,
+  type Elecciones,
+} from './reglas';
 
 interface Props {
   readonly ensamble: EnsambleRespuesta;
@@ -60,6 +88,15 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
   const [padreId, setPadreId] = useState(instancia?.parent_id ?? '');
   const [reporte, setReporte] = useState<ReporteGeneracionRespuesta | null>(null);
   const [error, setError] = useState<{ mensaje: string; campo?: string } | null>(null);
+  const [confirmaFuera, setConfirmaFuera] = useState(false);
+  const [decisiones, setDecisiones] = useState<Elecciones>({});
+  const [resolucion, setResolucion] = useState<ReporteResolucionRespuesta | null>(null);
+  const errorRef = useRef<HTMLDivElement | null>(null);
+
+  // Un error dentro de un modal con scroll queda fuera de la vista: se trae.
+  useEffect(() => {
+    if (error !== null) errorRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
 
   const prototiposQ = useListarPrototiposApiV1PrototiposGet<PrototipoRespuesta[], ErrorApi>();
 
@@ -67,6 +104,15 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
     PresupuestoRespuesta,
     ErrorApi
   >(prototipoId, { query: { enabled: prototipoId !== '', retry: false } });
+
+  const cohorteQ = useListarCohorteApiV1EnsamblesEnsambleIdCohorteGet<
+    CohorteItemRespuesta[],
+    ErrorApi
+  >(ensamble.id);
+  const cohorte = cohorteQ.data ?? [];
+  // Solo se exige confirmar cuando ya se sabe cuál es la cohorte: sin haberla
+  // leído no se puede decir que un prototipo "está fuera".
+  const fuera = cohorteQ.isSuccess && requiereConfirmarExtrapolacion(cohorte, prototipoId);
 
   const nodosQ = useListarNodosDePrototipoApiV1PrototiposPrototipoIdNodosGet<
     NodoPrototipoRespuesta[],
@@ -90,12 +136,29 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
     },
   });
 
+  const resolver = useResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost<ErrorApi>({
+    mutation: {
+      onSuccess: (respuesta) => {
+        setError(null);
+        setResolucion(respuesta);
+        setDecisiones({});
+        // Lo que sigue pendiente llega con las cifras de ahora: son las que
+        // el usuario debe ver para decidir lo que queda.
+        setReporte((anterior) =>
+          anterior === null ? anterior : { ...anterior, pendientes: respuesta.pendientes },
+        );
+      },
+      onError: (err) => setError({ mensaje: err.message, campo: err.campo }),
+    },
+  });
+
   const presupuesto = presupuestoQ.data;
   const puedeEnviar =
     presupuesto !== undefined &&
     prototipoId !== '' &&
     nombre.trim() !== '' &&
     factorOk &&
+    (!fuera || confirmaFuera) &&
     !generar.isPending;
 
   // Solo los niveles/etapas pueden agrupar la instancia; un concepto es hoja.
@@ -113,6 +176,29 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
         nombre: nombre.trim(),
         prototipo_nodo_id: instancia?.id ?? null,
         parent_id: regenera || padreId === '' ? null : padreId,
+        fuera_de_cohorte: fuera && confirmaFuera,
+      },
+    });
+  }
+
+  function decidir(claveConcepto: string, eleccion: Eleccion) {
+    setDecisiones((previas) => ({ ...previas, [claveConcepto]: eleccion }));
+  }
+
+  const pendientes = reporte?.pendientes ?? [];
+  const hayQueAplicar = hayDecisionesPorAplicar(pendientes, decisiones);
+  const sinElegir = renglonesSinElegir(pendientes, decisiones);
+
+  function aplicarDecisiones() {
+    if (reporte === null || !hayQueAplicar || resolver.isPending) return;
+    const presupuestoId = presupuesto?.id;
+    if (presupuestoId === undefined) return;
+    resolver.mutate({
+      ensambleId: ensamble.id,
+      data: {
+        presupuesto_id: presupuestoId,
+        prototipo_nodo_id: reporte.prototipo_nodo_id,
+        decisiones: peticionDecisiones(pendientes, decisiones),
       },
     });
   }
@@ -126,7 +212,25 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
         <div className="sheet__body" style={{ maxHeight: '70vh' }}>
          <div className="col gap-12">
           {reporte !== null ? (
-            <ReporteGeneracion reporte={reporte} />
+            <>
+              {reporte.fuera_de_cohorte && (
+                <div className="text-sm" role="status">
+                  <span className="badge badge--warn">Fuera de la cohorte</span> Se generó como
+                  extrapolación confirmada: este prototipo no está en la cohorte del ensamble.
+                </div>
+              )}
+              <ReporteGeneracion
+                reporte={reporte}
+                decisiones={decisiones}
+                onDecidir={decidir}
+                resolucion={resolucion}
+              />
+              {error && (
+                <div ref={errorRef}>
+                  <ErrorBanner mensaje={error.mensaje} campo={error.campo} />
+                </div>
+              )}
+            </>
           ) : (
             <>
               <CampoSelect
@@ -137,10 +241,7 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
                   setPrototipoId(valor);
                   setPadreId('');
                 }}
-                opciones={(prototiposQ.data ?? []).map((p) => ({
-                  valor: p.id,
-                  etiqueta: `${p.clave} · ${p.nombre}`,
-                }))}
+                opciones={prototiposPorCohorte(prototiposQ.data ?? [], cohorte)}
                 vacio="Elige un prototipo…"
                 requerido
                 pista={
@@ -152,6 +253,25 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
               {regenera && (
                 // Una instancia regenerada se queda en su prototipo.
                 <div className="text-mute text-xs">Instancia: {instancia.nombre}</div>
+              )}
+
+              {fuera && (
+                <div className="card" data-testid="aviso-fuera-de-cohorte">
+                  <div className="card__body col gap-8">
+                    <div className="text-sm">
+                      <span className="badge badge--warn">Fuera de la cohorte</span> Este
+                      prototipo no está en la cohorte de {ensamble.clave}: fuera de ella el
+                      ensamble no se usa a menos que lo confirmes.
+                    </div>
+                    <CampoCheck
+                      id="gen-confirma-fuera"
+                      etiqueta="Confirmo que es una extrapolación: este prototipo no está en la cohorte"
+                      valor={confirmaFuera}
+                      onCambio={setConfirmaFuera}
+                      pista="Para una obra sin prototipo anterior, o si lo vas a declarar después."
+                    />
+                  </div>
+                </div>
               )}
 
               {prototipoId !== '' && (
@@ -236,7 +356,11 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
                 </div>
               )}
 
-              {error && <ErrorBanner mensaje={error.mensaje} campo={error.campo} />}
+              {error && (
+                <div ref={errorRef}>
+                  <ErrorBanner mensaje={error.mensaje} campo={error.campo} />
+                </div>
+              )}
             </>
           )}
          </div>
@@ -244,9 +368,27 @@ export function GenerarEnsamble({ ensamble, instancia, onCerrar, onGenerado }: P
 
         <div className="sheet__footer">
           {reporte !== null ? (
-            <button key="cerrar" type="button" className="btn btn--primary" onClick={onCerrar}>
-              Cerrar
-            </button>
+            <>
+              {pendientes.length > 0 && (
+                <span className="text-mute text-xs" style={{ marginRight: 'auto' }}>
+                  {sinElegir > 0 ? `${sinElegir} sin mirar` : 'Todo visto'}
+                </span>
+              )}
+              {pendientes.length > 0 && (
+                <button
+                  key="aplicar"
+                  type="button"
+                  className="btn btn--accent"
+                  disabled={!hayQueAplicar || resolver.isPending}
+                  onClick={aplicarDecisiones}
+                >
+                  {resolver.isPending ? 'Aplicando…' : 'Aplicar decisiones'}
+                </button>
+              )}
+              <button key="cerrar" type="button" className="btn btn--primary" onClick={onCerrar}>
+                Cerrar
+              </button>
+            </>
           ) : (
             <>
               <button key="cancelar" type="button" className="btn" onClick={onCerrar}>

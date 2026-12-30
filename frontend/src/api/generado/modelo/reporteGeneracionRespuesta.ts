@@ -15,4 +15,6 @@ export interface ReporteGeneracionRespuesta {
   actualizados: string[];
   /** DESVINCULADO/CONFLICTO/SOBRA (§6, §8 regla 11): ninguno se escribió solo — hace falta una decisión para cada uno. */
   pendientes: RenglonGeneradoRespuesta[];
+  /** Se generó como extrapolación confirmada: el prototipo no está en la cohorte. */
+  fuera_de_cohorte?: boolean;
 }

@@ -25,4 +25,6 @@ export interface InstanciaEnsambleRespuesta {
    */
   factor: string;
   orden: number;
+  /** El prototipo no está (hoy) en la cohorte declarada del ensamble: la instancia es una extrapolación confirmada (§5.7). */
+  fuera_de_cohorte?: boolean;
 }
