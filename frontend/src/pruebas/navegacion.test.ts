@@ -172,6 +172,13 @@ describe('precio por m² y entrega al ERP en el menú (ajustes después de S6)',
   });
 });
 
+describe('frentes de obra en el menú (0045)', () => {
+  it('Control de obra, que es quien reparte las etapas, lo tiene en Configuración', () => {
+    const configuracion = navegacionDe('control_obra').find((s) => s.titulo === 'Configuración');
+    expect(configuracion?.items.map((i) => i.a)).toContain('/frentes');
+  });
+});
+
 describe('control de cambio y materiales de la semana en el menú', () => {
   it('el residente consulta su control de cambio, sin resolverlo', () => {
     const item = navegacionDe('residente')

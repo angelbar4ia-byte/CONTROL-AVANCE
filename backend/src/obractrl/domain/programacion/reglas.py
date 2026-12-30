@@ -536,6 +536,7 @@ def editar_programacion(
     duracion_dias: Decimal | None = None,
     dependencias: Sequence[Dependencia] | None = None,
     frente_id: str | None = None,
+    quitar_frente: bool = False,
     fecha_inicio: date | None = None,
     fecha_termino: date | None = None,
     tramos: Sequence[Tramo] | None = None,
@@ -553,6 +554,10 @@ def editar_programacion(
     **deriva** de los tramos —es el gesto natural del editor gráfico, arrastrar
     los pedazos—, y mandar las dos cosas en desacuerdo es un error del cliente
     que se rechaza en vez de resolverse a favor de una de las dos.
+
+    `quitar_frente` le borra el frente que trae por su cuenta, y entonces va con
+    el de su etapa (§8.3): es la única forma de deshacer un cambio a mano, porque
+    un `frente_id` vacío significa que no se tocó.
 
     `refs_de_la_obra` son los ids de actividad del cronograma; una dependencia
     fuera de ese conjunto se rechaza en vez de ignorarse. El motor tolera
@@ -629,7 +634,7 @@ def editar_programacion(
         actividad_id=actual.id,
         duracion_dias=nueva_duracion,
         dependencias=nuevas_deps,
-        frente_id=actual.frente_id if frente_id is None else frente_id,
+        frente_id=None if quitar_frente else (frente_id or actual.frente_id),
         fecha_inicio=nuevo_inicio,
         fecha_termino=nuevo_termino,
         tramos=nuevos_tramos,

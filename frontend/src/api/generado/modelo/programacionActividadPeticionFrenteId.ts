@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Un frente distinto al de su etapa. Mandarlo vacío (`null`) le quita el propio y la actividad vuelve a ir con el de su etapa.
+ */
 export type ProgramacionActividadPeticionFrenteId = string | null;

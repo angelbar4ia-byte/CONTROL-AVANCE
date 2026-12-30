@@ -15,4 +15,5 @@ export interface FrenteRespuesta {
   etapa?: FrenteRespuestaEtapa;
   orden?: number;
   color?: FrenteRespuestaColor;
+  estatus?: string;
 }

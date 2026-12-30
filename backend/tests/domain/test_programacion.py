@@ -524,6 +524,11 @@ class TestEditarProgramacion:
         nueva = editar_programacion(self._actual(), dependencias=[])
         assert nueva.dependencias == ()
 
+    def test_el_frente_propio_solo_se_va_si_se_pide(self) -> None:
+        """Vacío es «no lo tocaron»; quitarlo la deja con el de su etapa (§8.3)."""
+        assert editar_programacion(self._actual(), duracion_dias=Decimal(4)).frente_id == "frente-1"
+        assert editar_programacion(self._actual(), quitar_frente=True).frente_id is None
+
     def test_duracion_no_positiva_se_rechaza(self) -> None:
         with pytest.raises(ErrorDeProgramacion, match="positiva"):
             editar_programacion(self._actual(), duracion_dias=Decimal(0))

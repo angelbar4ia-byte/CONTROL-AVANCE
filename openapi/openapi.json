@@ -42447,7 +42447,30 @@
                 "type": "null"
               }
             ],
-            "title": "Frente Id"
+            "title": "Frente Id",
+            "description": "Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3)."
+          },
+          "nivel_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Descripcion"
+          },
+          "etapa_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Descripcion"
           },
           "duracion_dias": {
             "type": "string",
@@ -42708,7 +42731,21 @@
                 "type": "null"
               }
             ],
-            "title": "Frente Id"
+            "title": "Frente Id",
+            "description": "Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3)."
+          },
+          "frente_de_etapa_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frente De Etapa Id",
+            "description": "El de su etapa. Si `frente_id` es otro, la actividad trae uno propio."
           },
           "etapa_id": {
             "anyOf": [
@@ -42722,6 +42759,17 @@
             ],
             "title": "Etapa Id"
           },
+          "etapa_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa Descripcion"
+          },
           "nivel_id": {
             "anyOf": [
               {
@@ -42733,6 +42781,17 @@
               }
             ],
             "title": "Nivel Id"
+          },
+          "nivel_descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nivel Descripcion"
           },
           "duracion_dias": {
             "type": "string",
@@ -80090,6 +80149,11 @@
               }
             ],
             "title": "Color"
+          },
+          "estatus": {
+            "type": "string",
+            "title": "Estatus",
+            "default": "activo"
           }
         },
         "type": "object",
@@ -101663,7 +101727,8 @@
                 "type": "null"
               }
             ],
-            "title": "Frente Id"
+            "title": "Frente Id",
+            "description": "Un frente distinto al de su etapa. Mandarlo vacío (`null`) le quita el propio y la actividad vuelve a ir con el de su etapa."
           },
           "fecha_inicio": {
             "anyOf": [

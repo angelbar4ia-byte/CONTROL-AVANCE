@@ -19,20 +19,23 @@
  * dependencia del proyecto, para que el árbol del DOM no crezca con la obra.
  */
 
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { fmtFecha, fmtNum, fmtPct } from '@/lib/formato';
 import type { Escala } from './escala';
 import { ANCHO_SEMANA, posicionDeFecha, tramoDeBarra, tramoDeHolgura } from './escala';
-import type { FilaGantt, GrupoGantt } from './filas';
+import { lugarDe, type FilaGantt, type GrupoGantt } from './filas';
 import type { FilaJerarquia } from './jerarquia';
 import { claseBarra, etiquetaTono, tonoBarra } from './reglas';
 import { finDe, spanDe } from './tramos';
 
-/** Alturas de `.gantt__row` y `.gantt__group` en el sistema de diseño. */
-const ALTO_FILA = 36;
-const ALTO_GRUPO = 33;
+/**
+ * Lo que suele medir un renglón y un encabezado. Es para arrancar: cada uno se mide al
+ * dibujarse, porque el texto de una actividad ocupa dos o tres líneas según lo que diga.
+ */
+const ALTO_FILA = 64;
+const ALTO_GRUPO = 31;
 
 /** A partir de aquí se virtualiza; por debajo el DOM completo es más simple. */
 const UMBRAL_VIRTUAL = 80;
@@ -42,6 +45,7 @@ const ALTO_VISIBLE = 560;
 
 type Renglon =
   | { readonly tipo: 'grupo'; readonly grupo: GrupoGantt }
+  | { readonly tipo: 'lugar'; readonly clave: string; readonly titulo: string }
   | { readonly tipo: 'fila'; readonly fila: FilaGantt }
   | { readonly tipo: 'nodo'; readonly nodo: FilaJerarquia };
 
@@ -88,7 +92,15 @@ export function Gantt({
     const lista: Renglon[] = [];
     for (const grupo of grupos ?? []) {
       lista.push({ tipo: 'grupo', grupo });
-      for (const fila of grupo.filas) lista.push({ tipo: 'fila', fila });
+      let lugar = '';
+      for (const fila of grupo.filas) {
+        if (lugarDe(fila) !== lugar) {
+          lugar = lugarDe(fila);
+          const clave = `${grupo.clave}:${fila.actividadId}`;
+          lista.push({ tipo: 'lugar', clave, titulo: lugar === '' ? 'Sin etapa' : lugar });
+        }
+        lista.push({ tipo: 'fila', fila });
+      }
     }
     return lista;
   }, [grupos, jerarquia]);
@@ -96,10 +108,22 @@ export function Gantt({
   const contenedor = useRef<HTMLDivElement>(null);
   const virtualiza = renglones.length > UMBRAL_VIRTUAL;
 
+  // Fija mientras no cambien los renglones: con una nueva en cada dibujo se olvidarían las medidas.
+  const claveDeItem = useCallback(
+    (indice: number) => {
+      const renglon = renglones[indice];
+      return renglon ? claveDeRenglon(renglon) : indice;
+    },
+    [renglones],
+  );
   const virtualizador = useVirtualizer({
     count: virtualiza ? renglones.length : 0,
     getScrollElement: () => contenedor.current,
-    estimateSize: (indice) => (renglones[indice]?.tipo === 'grupo' ? ALTO_GRUPO : ALTO_FILA),
+    estimateSize: (indice) => {
+      const tipo = renglones[indice]?.tipo;
+      return tipo === 'grupo' || tipo === 'lugar' ? ALTO_GRUPO : ALTO_FILA;
+    },
+    getItemKey: claveDeItem,
     overscan: 8,
   });
 
@@ -149,6 +173,8 @@ export function Gantt({
             return (
               <div
                 key={item.key}
+                ref={virtualizador.measureElement}
+                data-index={item.index}
                 style={{
                   position: 'absolute',
                   top: 0,
@@ -194,6 +220,7 @@ export function Gantt({
 
 function claveDeRenglon(renglon: Renglon): string {
   if (renglon.tipo === 'grupo') return `g:${renglon.grupo.clave}`;
+  if (renglon.tipo === 'lugar') return `l:${renglon.clave}`;
   if (renglon.tipo === 'nodo') return `n:${renglon.nodo.nodoId}`;
   return renglon.fila.actividadId;
 }
@@ -219,6 +246,13 @@ function PintarRenglon({
 }) {
   if (renglon.tipo === 'grupo') {
     return <EncabezadoGrupo grupo={renglon.grupo} />;
+  }
+  if (renglon.tipo === 'lugar') {
+    return (
+      <div className="gantt__group gantt__group--lugar" role="heading" aria-level={4}>
+        {renglon.titulo}
+      </div>
+    );
   }
   if (renglon.tipo === 'nodo') {
     return (

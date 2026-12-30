@@ -311,6 +311,8 @@ class ComandoEditarProgramacion:
     duracion_dias: Decimal | None = None
     dependencias: tuple[Dependencia, ...] | None = None
     frente_id: UUID | None = None
+    quitar_frente: bool = False
+    """Le quita el frente que trae por su cuenta: vuelve a ir con el de su etapa."""
     fecha_inicio: date | None = None
     fecha_termino: date | None = None
     tramos: tuple[Tramo, ...] | None = None
@@ -341,6 +343,7 @@ class ActividadEnRuta:
     actividad_id: UUID
     descripcion: str | None
     frente_id: UUID | None
+    """El suyo o, si no tiene, el de su etapa (§8.3)."""
     duracion_dias: Decimal
     dependencias: tuple[Dependencia, ...]
     inicio_temprano: date
@@ -356,6 +359,9 @@ class ActividadEnRuta:
     cuadrillas: int = 1
     sucesoras: tuple[SucesoraAfectada, ...] = ()
     """Qué les pasó a las que dependen de ella. Solo lo llena una edición."""
+    nivel_descripcion: str | None = None
+    etapa_descripcion: str | None = None
+    """En qué parte de la obra va: un frente repite el mismo concepto en cada nivel."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -603,7 +609,7 @@ def _ensamblar_ruta(
         ActividadEnRuta(
             actividad_id=fila["id"],
             descripcion=fila["descripcion"],
-            frente_id=fila["frente_id"],
+            frente_id=fila["frente_efectivo_id"],
             duracion_dias=Decimal(str(fila["duracion_dias"])),
             dependencias=tuple(
                 Dependencia.desde_jsonb(dep) for dep in (fila["dependencias"] or [])
@@ -619,6 +625,8 @@ def _ensamblar_ruta(
             avance_pct=Decimal(str(fila["avance_pct"] or 0)),
             tramos=tuple(Tramo.desde_jsonb(t) for t in (fila["tramos"] or [])),
             cuadrillas=int(fila.get("cuadrillas") or 1),
+            nivel_descripcion=fila["nivel_descripcion"],
+            etapa_descripcion=fila["etapa_descripcion"],
         )
         for fila in filas
         if (resultado := resultados.get(str(fila["id"]))) is not None
@@ -1289,6 +1297,7 @@ class EditarProgramacionActividad:
             duracion_dias=cmd.duracion_dias,
             dependencias=cmd.dependencias,
             frente_id=str(cmd.frente_id) if cmd.frente_id else None,
+            quitar_frente=cmd.quitar_frente,
             fecha_inicio=cmd.fecha_inicio,
             fecha_termino=cmd.fecha_termino,
             tramos=cmd.tramos,
@@ -1459,11 +1468,12 @@ def _a_columnas(campos: dict) -> dict:
 
 
 def _campos_pedidos(cmd: ComandoEditarProgramacion) -> tuple[str, ...]:
-    """Los campos que el cliente mandó (lo que no es `None`)."""
+    """Los campos que el cliente mandó (lo que no es `None`, y el frente si lo quita)."""
     return tuple(
         campo
         for campo in (*CAMPOS_DE_ESTRUCTURA, *CAMPOS_DE_FECHAS)
         if getattr(cmd, campo) is not None
+        or (campo == "frente_id" and cmd.quitar_frente)
     )
 
 
@@ -1503,7 +1513,7 @@ def _cambios(
         # aunque el cliente no la haya mandado: dejar la columna con el valor
         # viejo la desincronizaría del detalle que sí se guardó.
         cambios["duracion_dias"] = programacion.duracion_dias
-    if cmd.frente_id is not None:
+    if cmd.frente_id is not None or cmd.quitar_frente:
         cambios["frente_id"] = programacion.frente_id
     if cmd.fecha_inicio is not None:
         cambios["fecha_inicio"] = programacion.fecha_inicio

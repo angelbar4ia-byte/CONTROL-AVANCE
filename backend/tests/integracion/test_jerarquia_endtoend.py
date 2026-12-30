@@ -162,11 +162,10 @@ async def _armar_arbol(escenario: Escenario) -> Arbol:
                     insert into actividad
                         (id, org_id, obra_id, prototipo_nodo_id, concepto_id,
                          descripcion, cant_base, cant_programada,
-                         precio_unitario, created_at)
+                         precio_unitario)
                     values
                         (:id, :org, :obra, :nodo, :concepto, :desc,
-                         :cantidad, :cantidad, :precio,
-                         now() + make_interval(secs => :orden))
+                         :cantidad, :cantidad, :precio)
                     """
                 ),
                 {
@@ -178,7 +177,6 @@ async def _armar_arbol(escenario: Escenario) -> Arbol:
                     "desc": clave,
                     "cantidad": cantidad,
                     "precio": precio,
-                    "orden": orden,
                 },
             )
     await admin.dispose()

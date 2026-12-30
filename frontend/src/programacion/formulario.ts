@@ -15,7 +15,11 @@
  * "límpialo" (`null` / `[]`).
  */
 
-import type { DependenciaDTO, ProgramacionActividadPeticion } from '@/api/generado/modelo';
+import type {
+  DependenciaDTO,
+  FrenteRespuesta,
+  ProgramacionActividadPeticion,
+} from '@/api/generado/modelo';
 import type { FilaGantt } from './filas';
 import { trabajoDe, type Tramo } from './tramos';
 
@@ -51,6 +55,33 @@ export function formularioDeFila(fila: FilaGantt): FormularioProgramacion {
     tramos: fila.tramos,
     cuadrillas: String(fila.cuadrillas ?? 1),
   };
+}
+
+/** Lo que se puede elegir como frente: primero el de su etapa —o ninguno— y luego los demás. */
+export function opcionesDeFrente(
+  fila: FilaGantt,
+  frentes: readonly FrenteRespuesta[],
+): readonly { readonly valor: string; readonly etiqueta: string }[] {
+  const rotulo = (frente: FrenteRespuesta) => `${frente.clave} · ${frente.nombre}`;
+  const deEtapaId = fila.frenteDeEtapaId ?? '';
+  const deEtapa = frentes.find((frente) => frente.id === deEtapaId);
+  return [
+    {
+      valor: deEtapaId,
+      etiqueta:
+        deEtapaId === ''
+          ? 'Sin frente'
+          : `El de su etapa${deEtapa ? `: ${rotulo(deEtapa)}` : ''}`,
+    },
+    // Uno dado de baja ya no se elige; si es el que tiene puesto, sí se ve.
+    ...frentes
+      .filter(
+        (frente) =>
+          frente.id !== deEtapaId &&
+          (frente.estatus !== 'inactivo' || frente.id === fila.frenteId),
+      )
+      .map((frente) => ({ valor: frente.id, etiqueta: rotulo(frente) })),
+  ];
 }
 
 function textoOpcional(valor: string): string | null {
@@ -131,7 +162,10 @@ export function cambiosDeProgramacion(
   if (duracion !== null && duracion !== fila.duracionDias) cambios.duracion_dias = duracion;
 
   const frenteId = textoOpcional(formulario.frenteId);
-  if (frenteId !== fila.frenteId) cambios.frente_id = frenteId;
+  // Volver al de su etapa es quitarle el propio, no copiárselo: si lo copiara, dejaría
+  // de seguir a su etapa cuando esta cambie de frente.
+  if (frenteId !== fila.frenteId)
+    cambios.frente_id = frenteId === (fila.frenteDeEtapaId ?? null) ? null : frenteId;
 
   const dependencias = dependenciasDelFormulario(formulario.dependencias);
   if (!mismasDependencias(fila.dependencias, dependencias)) {

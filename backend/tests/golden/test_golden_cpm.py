@@ -288,7 +288,7 @@ def test_el_golden_no_depende_del_orden_de_entrada(golden) -> None:
 
     No es una obviedad: un CPM que dependiera del orden de la lista en vez de
     del orden topológico daría fechas distintas según cómo venga la consulta —y
-    `programacion_de_obra` no promete ningún orden en particular.
+    el programa llega en el orden del árbol de la obra, no en el de sus dependencias.
     """
     al_reves = list(reversed(_cronograma()))
     resultados = calcular_cpm(al_reves, INICIO, fecha_corte=CORTE)

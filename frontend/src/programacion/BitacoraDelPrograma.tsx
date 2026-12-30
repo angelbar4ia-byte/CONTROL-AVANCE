@@ -8,7 +8,7 @@
  */
 
 import { useListarEdicionesDelProgramaApiV1ObrasObraIdProgramaEdicionesGet } from '@/api/generado/programacion/programacion';
-import type { EdicionDeProgramaRespuesta } from '@/api/generado/modelo';
+import type { EdicionDeProgramaRespuesta, FrenteRespuesta } from '@/api/generado/modelo';
 import type { ErrorApi } from '@/api/cliente';
 import { etiquetaRol } from '@/equipo/reglas';
 import { fmtFecha } from '@/lib/formato';
@@ -31,30 +31,54 @@ const ROTULO_TIPO: Readonly<Record<string, string>> = {
 };
 
 /** Un valor de la bitácora en una línea legible. */
-export function valorDeBitacora(campo: string, valor: unknown): string {
+export function valorDeBitacora(
+  campo: string,
+  valor: unknown,
+  frentes: readonly FrenteRespuesta[] = [],
+): string {
   if (campo === 'reprogramacion_id') return valor ? 'sí' : 'no';
+  if (campo === 'frente_id') {
+    if (!valor) return 'el de su etapa';
+    return frentes.find((frente) => frente.id === valor)?.nombre ?? 'otro frente';
+  }
   if (valor === null || valor === undefined || valor === '') return '—';
   if (campo === 'fecha_inicio' || campo === 'fecha_termino') return fmtFecha(String(valor));
   if (Array.isArray(valor)) return valor.length === 0 ? 'ninguna' : `${valor.length}`;
   return String(valor);
 }
 
-function Cambios({ edicion }: { readonly edicion: EdicionDeProgramaRespuesta }) {
+function Cambios({
+  edicion,
+  frentes,
+}: {
+  readonly edicion: EdicionDeProgramaRespuesta;
+  readonly frentes: readonly FrenteRespuesta[];
+}) {
   return (
     <ul className="col gap-4" style={{ margin: 0, paddingLeft: 16 }}>
       {Object.keys(edicion.despues).map((campo) => (
         <li key={campo} className="text-sm">
           <span className="text-mute">{ROTULO_CAMPO[campo] ?? campo}: </span>
-          <span className="mono tnum">{valorDeBitacora(campo, edicion.antes[campo])}</span>
+          <span className="mono tnum">
+            {valorDeBitacora(campo, edicion.antes[campo], frentes)}
+          </span>
           {' → '}
-          <span className="mono tnum">{valorDeBitacora(campo, edicion.despues[campo])}</span>
+          <span className="mono tnum">
+            {valorDeBitacora(campo, edicion.despues[campo], frentes)}
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
-export function BitacoraDelPrograma({ obraId }: { readonly obraId: string }) {
+export function BitacoraDelPrograma({
+  obraId,
+  frentes,
+}: {
+  readonly obraId: string;
+  readonly frentes: readonly FrenteRespuesta[];
+}) {
   const consulta = useListarEdicionesDelProgramaApiV1ObrasObraIdProgramaEdicionesGet<
     EdicionDeProgramaRespuesta[],
     ErrorApi
@@ -104,7 +128,7 @@ export function BitacoraDelPrograma({ obraId }: { readonly obraId: string }) {
                     <span className="badge badge--outline">{ROTULO_TIPO[e.tipo] ?? e.tipo}</span>
                   </td>
                   <td>
-                    <Cambios edicion={e} />
+                    <Cambios edicion={e} frentes={frentes} />
                   </td>
                 </tr>
               ))}
