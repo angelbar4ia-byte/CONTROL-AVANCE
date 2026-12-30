@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
 
 /**
  * Los muebles de instalación completos (I1), de punta a punta:
@@ -68,6 +68,13 @@ async function capturar(page: Page, que: string, mirar: Locator): Promise<void> 
   }
   await page.evaluate(() => (document.documentElement.dataset.theme = 'claro'));
   await page.setViewportSize(antes);
+}
+
+/** Antes de medir sobre el plano: la barra de niveles llega después que los trazos, pasa a otro renglón y lo baja. */
+async function planoQuieto(page: Page, lienzo: Locator): Promise<void> {
+  await expect(lienzo).toHaveAttribute('data-encuadre', 'listo');
+  await expect(page.getByTestId('barra-de-niveles').locator('button[aria-pressed]').first()).toBeVisible();
+  await cajaEstable(page, lienzo);
 }
 
 test.use({ deviceScaleFactor: 2 });
@@ -167,7 +174,7 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await llamarApi(request, 'control', 'POST', `/planos/${e.planoId}/origenes-de-instalacion`, { servicio: 'electrica', trazo_id: origen.trazo_id, nombre: '' });
     await page.reload();
     await expect(marcas).toHaveCount(2);
-    await expect(lienzo).toHaveAttribute('data-encuadre', 'listo');
+    await planoQuieto(page, lienzo);
     await expect.poll(async () => (await trazos()).filter((t) => t.geometry.type === 'LineString').length).toBe(4);
     const antes = await dibujo();
 
@@ -198,10 +205,14 @@ test.describe('Cuantificador · muebles de instalación', () => {
 
     // 5. Un punto ya dibujado recibe su mueble.
     await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Punto', exact: true }).click();
+    const previos = new Set((await trazos()).map((t) => t.id));
+    const nuevos = async () => (await trazos()).filter((t) => !previos.has(t.id));
     await clic(0.75, 0.6);
     await page.getByRole('dialog').getByRole('button', { name: 'Guardar sin partida' }).click();
+    await expect.poll(async () => (await nuevos()).length).toBe(1);
+    const punto = lienzo.locator(`[data-trazo-id="${(await nuevos())[0]!.id}"]`);
     await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Seleccionar', exact: true }).click();
-    await clic(0.75, 0.6);
+    await pulsarMarca(page, punto);
     const poner = page.getByTestId('poner-un-mueble');
     await capturar(page, '6-poner-un-mueble', poner);
     await poner.getByLabel('Mueble para este punto', { exact: true }).selectOption({ label: 'WC' });
@@ -247,7 +258,7 @@ test.describe('Cuantificador · muebles de instalación', () => {
     const imagen = page.getByRole('img', { name: 'Plano con sus trazos' }).locator('image');
     await expect(imagen).toHaveCount(1);
     await expect(page.getByTestId('marca-de-artefacto')).toHaveCount(2);
-    await expect(page.getByRole('img', { name: 'Plano con sus trazos' })).toHaveAttribute('data-encuadre', 'listo');
+    await planoQuieto(page, page.getByRole('img', { name: 'Plano con sus trazos' }));
     const caja = (await imagen.boundingBox())!;
     const clic = (ix: number, iy: number) => page.mouse.click(caja.x + (ix * caja.width) / 600, caja.y + (iy * caja.height) / 400);
     await page.getByRole('region', { name: 'Paletas de herramientas' }).getByRole('button', { name: 'Conteo automático', exact: true }).click();
@@ -287,8 +298,8 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(`/cuantificador?obra=${e.obraId}&plano=${e.planoId}`);
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
-    await expect(lienzo).toHaveAttribute('data-encuadre', 'listo');
     await expect(lienzo.locator('[data-trazo-id]')).toHaveCount(203);
+    await planoQuieto(page, lienzo);
     const caja = await lienzo.evaluate((svg) => {
       const cajas = [...svg.querySelectorAll('[data-trazo-id]')].map((n) => n.getBoundingClientRect()).filter((c) => c.width > 0 && c.height < 100);
       return { x0: Math.min(...cajas.map((c) => c.left)), y0: Math.min(...cajas.map((c) => c.top)), x1: Math.max(...cajas.map((c) => c.right)), y1: Math.max(...cajas.map((c) => c.bottom)) };
