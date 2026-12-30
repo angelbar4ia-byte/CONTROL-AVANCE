@@ -97,9 +97,20 @@ export const peticion = async <T>(
   // de web porque todas ejercitan reglas puras y ninguna sale por la red.
   const url = new URL(`${BASE}${config.url}`, window.location.origin);
   for (const [clave, valor] of Object.entries(config.params ?? {})) {
-    if (valor !== undefined && valor !== null) {
-      url.searchParams.set(clave, String(valor));
+    if (valor === undefined || valor === null) continue;
+    if (Array.isArray(valor)) {
+      // Un arreglo viaja como parámetro repetido (`?modos=a&modos=b`), que es lo
+      // que FastAPI espera de un `list[...]`. Con `String(valor)` salía
+      // `modos=a,b`: un solo valor que no es ninguno de los dos, y un 422.
+      // Un arreglo vacío no manda nada: el servidor usa su valor por defecto.
+      for (const elemento of valor) {
+        if (elemento !== undefined && elemento !== null) {
+          url.searchParams.append(clave, String(elemento));
+        }
+      }
+      continue;
     }
+    url.searchParams.set(clave, String(valor));
   }
 
   // Un `FormData` se manda tal cual y **sin** `Content-Type`: el navegador lo

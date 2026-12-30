@@ -1,4 +1,4 @@
--- 0237 · El vano completo: la cara del elemento, el artefacto del tipo de vano (de la misma organización) y que borrar el artefacto no borra el tipo.
+-- 0238 · El vano completo: la cara del elemento, el artefacto del tipo de vano (de la misma organización) y que borrar el artefacto no borra el tipo.
 \set ON_ERROR_STOP on
 begin;
 

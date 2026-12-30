@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0237 · El vano completo: la puerta o ventana que al colocarse cuenta también su boquilla, su marco y su sellado (A3).
+-- ObraCtrl · 0238 · El vano completo: la puerta o ventana que al colocarse cuenta también su boquilla, su marco y su sellado (A3).
 --
 --   artefacto_elemento.cara          · a qué cara del vano va el elemento (interior o fachada); vacío: siempre. Solo en artefactos de puerta o ventana.
 --   vano_version.artefacto_raiz_id   · el artefacto que lleva cada tipo de vano. Se guarda la raíz: se coloca la versión que se esté trazando. Si el

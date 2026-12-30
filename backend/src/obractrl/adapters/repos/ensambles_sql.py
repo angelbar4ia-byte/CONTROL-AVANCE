@@ -11,6 +11,7 @@ de uso no tenga que ir y venir entre los dos mundos.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
@@ -27,7 +28,12 @@ cinturón de seguridad para que el CTE termine, no una regla de negocio."""
 
 _COLUMNAS = """
     id, clave, nombre, divisor_concepto_id, divisor_nombre, tasa,
-    dispersion, tasa_calculada_en, estatus
+    dispersion, tasa_calculada_en, estatus, tasa_n, tasa_evidencia,
+    -- La cohorte de hoy, para saber si la tasa publicada se midió sobre otra.
+    coalesce((select array_agg(p.clave order by p.clave)
+                from ensamble_cohorte ec
+                join prototipo p on p.id = ec.prototipo_id
+               where ec.ensamble_id = ensamble.id), '{}') as cohorte_claves
 """
 
 _ALCANCE = f"""
@@ -235,17 +241,74 @@ class RepositorioEnsamblesSQL:
                 {"ensamble_id": str(ensamble_id), "prototipo_id": str(prototipo_id)},
             )
 
+    async def quitar_de_cohorte(self, ensamble_id: UUID, prototipo_id: UUID) -> bool:
+        resultado = await self._sesion.execute(
+            text(
+                """
+                delete from ensamble_cohorte
+                 where ensamble_id = cast(:ensamble_id as uuid)
+                   and prototipo_id = cast(:prototipo_id as uuid)
+                returning prototipo_id
+                """
+            ),
+            {"ensamble_id": str(ensamble_id), "prototipo_id": str(prototipo_id)},
+        )
+        return resultado.first() is not None
+
+    async def partidas_de_cohorte(self, ensamble_id: UUID) -> list[dict[str, Any]]:
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    select p.id            as prototipo_id,
+                           p.clave         as prototipo_clave,
+                           pre.id          as presupuesto_id,
+                           c.clave         as concepto_clave,
+                           pp.cantidad     as cantidad,
+                           pp.importe      as importe,
+                           cast(n.modo_cantidad as text) as modo_cantidad
+                      from ensamble_cohorte ec
+                      join prototipo p on p.id = ec.prototipo_id
+                      left join presupuesto pre
+                        on pre.prototipo_id = p.id and pre.vigente
+                      left join partida_presupuesto pp on pp.presupuesto_id = pre.id
+                      left join concepto c on c.id = pp.concepto_id
+                      left join prototipo_nodo n on n.id = pp.prototipo_nodo_id
+                     where ec.ensamble_id = cast(:ensamble_id as uuid)
+                     order by p.clave, c.clave
+                    """
+                ),
+                {"ensamble_id": str(ensamble_id)},
+            )
+        ).mappings().all()
+        return [dict(fila) for fila in filas]
+
     async def publicar_tasa(
-        self, ensamble_id: UUID, *, tasa: Decimal, dispersion: Decimal
+        self,
+        ensamble_id: UUID,
+        *,
+        tasa: Decimal,
+        dispersion: Decimal,
+        n: int,
+        evidencia: dict[str, Any],
     ) -> None:
         await self._sesion.execute(
             text(
                 """
                 update ensamble
                    set tasa = :tasa, dispersion = :dispersion,
+                       tasa_n = :n, tasa_evidencia = cast(:evidencia as jsonb),
                        tasa_calculada_en = now()
                  where id = cast(:ensamble_id as uuid)
                 """
             ),
-            {"ensamble_id": str(ensamble_id), "tasa": tasa, "dispersion": dispersion},
+            {
+                "ensamble_id": str(ensamble_id),
+                "tasa": tasa,
+                "dispersion": dispersion,
+                "n": n,
+                # `default=str`: los Decimal de la evidencia viajan como texto
+                # exacto, sin pasar por un float.
+                "evidencia": json.dumps(evidencia, default=str, ensure_ascii=False),
+            },
         )

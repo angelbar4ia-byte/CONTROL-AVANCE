@@ -20,19 +20,30 @@ from obractrl.domain.catalogos.apu import (
     ProfundidadExcedida,
 )
 from obractrl.domain.catalogos.ensamble import (
+    MODOS_POR_DEFECTO,
+    AccionResolucion,
     CohorteInsuficiente,
     EstadoRenglonGenerado,
+    MotivoDescarte,
     ObservacionTasa,
+    PartidaDePrototipo,
     PartidaExistente,
     RenglonEnsamble,
     ValorPartida,
+    acciones_permitidas,
     agrupar_contratacion,
     calcular_tasa,
     explotar_ensamble,
+    proponer_tasa,
     receta_por_concepto,
     reconciliar_generacion,
+    validar_modos_aceptados,
 )
-from obractrl.domain.shared.diccionario import OrigenCantidadEnsamble, TipoHijoEnsamble
+from obractrl.domain.shared.diccionario import (
+    ModoCantidad,
+    OrigenCantidadEnsamble,
+    TipoHijoEnsamble,
+)
 from obractrl.domain.shared.valores import Dinero, PrecioUnitario
 
 
@@ -407,3 +418,272 @@ class TestReconciliarGeneracion:
             ("EST-MURO", EstadoRenglonGenerado.NUEVO),
             ("EST-PISO", EstadoRenglonGenerado.ACTUALIZADO),
         ]
+
+
+class TestAccionesPermitidas:
+    """Qué se le puede hacer a cada renglón que no se escribe solo.
+
+    La asimetría es la regla: no existe una acción que saque algo del
+    presupuesto. Lo más que se hace es dejarlo aparte o usar el ensamble."""
+
+    def test_lo_que_se_escribe_solo_no_admite_ninguna_decision(self) -> None:
+        assert acciones_permitidas(EstadoRenglonGenerado.NUEVO) == frozenset()
+        assert acciones_permitidas(EstadoRenglonGenerado.ACTUALIZADO) == frozenset()
+
+    def test_una_partida_editada_a_mano_solo_puede_volver_al_ensamble(self) -> None:
+        """Dejarla aparte duplicaría el concepto: la regeneración lo crearía
+        de nuevo como NUEVO. Conservar su valor es no decidir nada."""
+        assert acciones_permitidas(EstadoRenglonGenerado.DESVINCULADO) == {
+            AccionResolucion.USAR_ENSAMBLE
+        }
+
+    def test_una_partida_capturada_puede_ser_la_misma_cosa_o_otra(self) -> None:
+        assert acciones_permitidas(EstadoRenglonGenerado.CONFLICTO) == {
+            AccionResolucion.USAR_ENSAMBLE,
+            AccionResolucion.DEJAR_APARTE,
+        }
+
+    def test_lo_que_ya_no_esta_en_la_receta_solo_se_puede_soltar(self) -> None:
+        """No hay receta que usar. Y no hay "quitar": el residuo es lo que
+        mide cobertura y nada sale del presupuesto sin que el usuario decida."""
+        assert acciones_permitidas(EstadoRenglonGenerado.SOBRA) == {
+            AccionResolucion.DEJAR_APARTE
+        }
+
+    def test_ningun_estado_ofrece_quitar_ni_borrar(self) -> None:
+        todas = {a for e in EstadoRenglonGenerado for a in acciones_permitidas(e)}
+        assert {a.value for a in todas} == {"usar_ensamble", "dejar_aparte"}
+
+
+class TestModosQueSonEvidencia:
+    def test_por_defecto_cuentan_las_medidas_y_las_cargadas(self) -> None:
+        assert set(MODOS_POR_DEFECTO) == {ModoCantidad.MEDIDA, ModoCantidad.CARGADA}
+
+    def test_se_normalizan_sin_repetir_y_en_orden_fijo(self) -> None:
+        assert validar_modos_aceptados(["medida", "cargada", "medida"]) == (
+            ModoCantidad.CARGADA,
+            ModoCantidad.MEDIDA,
+        )
+
+    def test_la_capturada_se_acepta_si_se_pide(self) -> None:
+        assert ModoCantidad.CAPTURADA in validar_modos_aceptados(["capturada", "medida"])
+
+    @pytest.mark.parametrize("circular", ["heredada", "estimada"])
+    def test_lo_circular_nunca_es_evidencia(self, circular: str) -> None:
+        with pytest.raises(ErrorDeAPU, match="circular"):
+            validar_modos_aceptados(["medida", circular])
+
+    def test_sin_ninguno_no_hay_con_que_medir(self) -> None:
+        with pytest.raises(ErrorDeAPU, match="al menos un origen"):
+            validar_modos_aceptados([])
+
+    def test_un_origen_desconocido_se_rechaza(self) -> None:
+        with pytest.raises(ErrorDeAPU, match="no es un origen"):
+            validar_modos_aceptados(["inventada"])
+
+
+def partida(
+    clave: str, cantidad: str, importe: str, modo: ModoCantidad | None = ModoCantidad.MEDIDA
+) -> PartidaDePrototipo:
+    return PartidaDePrototipo(
+        concepto_clave=clave,
+        cantidad=Decimal(cantidad),
+        importe=Decimal(importe),
+        modo_cantidad=modo,
+    )
+
+
+def prototipo_de_cimentacion(desplante: str, costo: str, modo: ModoCantidad | None = ModoCantidad.MEDIDA):
+    return [
+        partida("CIM-01", "1", costo, modo),
+        partida("DESPLANTE", desplante, "0", modo),
+    ]
+
+
+class TestProponerTasa:
+    def _proponer(self, prototipos, **kw):
+        return proponer_tasa(
+            prototipos, claves_del_ensamble={"CIM-01"}, clave_divisor="DESPLANTE", **kw
+        )
+
+    def test_reproduce_el_cv_de_los_siete_prototipos_desde_sus_presupuestos(self) -> None:
+        """Mismos siete $/m² de desplante del skill (CV 6.0%), pero ahora
+        saliendo de partidas reales: cada prototipo con su propio desplante y
+        su propio costo, no del cociente ya hecho."""
+        razones = {
+            "Zafiro 1.0": ("1039", "170"),
+            "Rubi": ("1048", "185"),
+            "Zafiro Plus": ("1078", "190"),
+            "Jade": ("1053", "160"),
+            "Diamante -": ("1206", "140"),
+            "Diamante +": ("1201", "145"),
+            "Oro": ("1082", "200"),
+        }
+        prototipos = {
+            clave: prototipo_de_cimentacion(desplante, str(Decimal(razon) * Decimal(desplante)))
+            for clave, (razon, desplante) in razones.items()
+        }
+        propuesta = self._proponer(prototipos)
+        assert propuesta.calculada is not None
+        assert propuesta.calculada.n == 7
+        assert propuesta.calculada.tasa == Decimal("1101.000000")
+        assert round(propuesta.calculada.dispersion, 1) == Decimal("6.0")
+        assert propuesta.descartadas == ()
+        assert propuesta.cohorte_declarada == 7
+
+    def test_cada_prototipo_se_normaliza_con_su_propio_divisor(self) -> None:
+        propuesta = self._proponer(
+            {
+                "A": prototipo_de_cimentacion("100", "100000"),
+                "B": prototipo_de_cimentacion("200", "200000"),
+            }
+        )
+        assert propuesta.calculada is not None
+        assert propuesta.calculada.tasa == Decimal("1000.000000")
+        assert propuesta.calculada.dispersion == Decimal("0.0000")
+        assert [u.razon for u in propuesta.usadas] == [Decimal(1000), Decimal(1000)]
+
+    def test_un_prototipo_sin_presupuesto_se_descarta_y_dice_por_que(self) -> None:
+        propuesta = self._proponer(
+            {
+                "A": prototipo_de_cimentacion("100", "100000"),
+                "B": prototipo_de_cimentacion("100", "110000"),
+                "C": None,
+            }
+        )
+        assert [d.prototipo_clave for d in propuesta.descartadas] == ["C"]
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.SIN_PRESUPUESTO
+        assert propuesta.calculada is not None and propuesta.calculada.n == 2
+
+    @pytest.mark.parametrize("desplante", ["0", "-5"])
+    def test_sin_divisor_util_no_entra(self, desplante: str) -> None:
+        propuesta = self._proponer(
+            {
+                "A": prototipo_de_cimentacion("100", "100000"),
+                "B": prototipo_de_cimentacion(desplante, "110000"),
+            }
+        )
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.SIN_DIVISOR
+
+    def test_un_prototipo_que_no_trae_el_divisor_no_entra(self) -> None:
+        propuesta = self._proponer({"A": [partida("CIM-01", "1", "100")]})
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.SIN_DIVISOR
+
+    def test_si_le_falta_un_concepto_del_ensamble_no_entra(self) -> None:
+        """Con un concepto de menos el costo sale a la baja, y la tasa con él."""
+        propuesta = proponer_tasa(
+            {
+                "A": [
+                    partida("CIM-01", "1", "100000"),
+                    partida("CIM-02", "1", "20000"),
+                    partida("DESPLANTE", "100", "0"),
+                ],
+                "B": [partida("CIM-01", "1", "100000"), partida("DESPLANTE", "100", "0")],
+            },
+            claves_del_ensamble={"CIM-01", "CIM-02"},
+            clave_divisor="DESPLANTE",
+        )
+        assert [u.prototipo_clave for u in propuesta.usadas] == ["A"]
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.FALTAN_CONCEPTOS
+        assert "CIM-02" in propuesta.descartadas[0].detalle
+
+    def test_sumar_conceptos_del_ensamble_para_el_costo(self) -> None:
+        propuesta = proponer_tasa(
+            {
+                "A": [
+                    partida("CIM-01", "1", "60000"),
+                    partida("CIM-02", "1", "40000"),
+                    partida("DESPLANTE", "100", "0"),
+                ],
+                "B": [
+                    partida("CIM-01", "1", "120000"),
+                    partida("CIM-02", "1", "80000"),
+                    partida("DESPLANTE", "200", "0"),
+                ],
+            },
+            claves_del_ensamble={"CIM-01", "CIM-02"},
+            clave_divisor="DESPLANTE",
+        )
+        assert [u.numerador for u in propuesta.usadas] == [Decimal(100000), Decimal(200000)]
+        assert propuesta.calculada is not None
+        assert propuesta.calculada.tasa == Decimal("1000.000000")
+
+    def test_lo_capturado_no_es_evidencia_por_defecto(self) -> None:
+        propuesta = self._proponer(
+            {
+                "A": prototipo_de_cimentacion("100", "100000"),
+                "B": prototipo_de_cimentacion("100", "110000"),
+                "C": prototipo_de_cimentacion("100", "90000", ModoCantidad.CAPTURADA),
+            }
+        )
+        assert [u.prototipo_clave for u in propuesta.usadas] == ["A", "B"]
+        descartada = propuesta.descartadas[0]
+        assert descartada.motivo is MotivoDescarte.CANTIDAD_SIN_EVIDENCIA
+        assert "capturada" in descartada.detalle
+
+    def test_lo_capturado_entra_si_se_acepta_a_sabiendas(self) -> None:
+        propuesta = self._proponer(
+            {
+                "A": prototipo_de_cimentacion("100", "100000"),
+                "B": prototipo_de_cimentacion("100", "110000"),
+                "C": prototipo_de_cimentacion("100", "90000", ModoCantidad.CAPTURADA),
+            },
+            modos_aceptados=["medida", "cargada", "capturada"],
+        )
+        assert propuesta.descartadas == ()
+        assert propuesta.calculada is not None and propuesta.calculada.n == 3
+        assert ModoCantidad.CAPTURADA in propuesta.modos_aceptados
+        assert ModoCantidad.CAPTURADA in propuesta.usadas[2].modos
+
+    @pytest.mark.parametrize("modo", [ModoCantidad.HEREDADA, ModoCantidad.ESTIMADA])
+    def test_lo_circular_no_entra_aunque_se_pida(self, modo: ModoCantidad) -> None:
+        with pytest.raises(ErrorDeAPU, match="circular"):
+            self._proponer(
+                {"A": prototipo_de_cimentacion("100", "100000", modo)},
+                modos_aceptados=["medida", modo],
+            )
+
+    @pytest.mark.parametrize("modo", [ModoCantidad.HEREDADA, ModoCantidad.ESTIMADA])
+    def test_una_cantidad_circular_en_un_prototipo_lo_deja_fuera(self, modo: ModoCantidad) -> None:
+        propuesta = self._proponer(
+            {
+                "A": prototipo_de_cimentacion("100", "100000"),
+                "B": prototipo_de_cimentacion("100", "110000"),
+                "C": prototipo_de_cimentacion("100", "999999", modo),
+            }
+        )
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.CANTIDAD_SIN_EVIDENCIA
+
+    def test_una_cantidad_de_origen_desconocido_no_es_evidencia(self) -> None:
+        propuesta = self._proponer({"A": prototipo_de_cimentacion("100", "100000", None)})
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.CANTIDAD_SIN_EVIDENCIA
+        assert "desconocido" in propuesta.descartadas[0].detalle
+
+    def test_basta_con_que_una_cantidad_del_divisor_no_sea_evidencia(self) -> None:
+        mezcla = [
+            partida("CIM-01", "1", "100000", ModoCantidad.MEDIDA),
+            partida("DESPLANTE", "100", "0", ModoCantidad.CAPTURADA),
+        ]
+        propuesta = self._proponer({"A": mezcla})
+        assert propuesta.descartadas[0].motivo is MotivoDescarte.CANTIDAD_SIN_EVIDENCIA
+
+    def test_con_un_solo_prototipo_no_hay_dispersion_que_medir(self) -> None:
+        propuesta = self._proponer({"A": prototipo_de_cimentacion("100", "100000")})
+        assert propuesta.calculada is None
+        assert len(propuesta.usadas) == 1
+
+    def test_una_cohorte_vacia_no_calcula_nada(self) -> None:
+        propuesta = self._proponer({})
+        assert propuesta.calculada is None
+        assert propuesta.cohorte_declarada == 0
+
+    def test_los_prototipos_salen_ordenados_por_clave(self) -> None:
+        propuesta = self._proponer(
+            {
+                "ZZZ": prototipo_de_cimentacion("100", "100000"),
+                "AAA": prototipo_de_cimentacion("100", "100000"),
+                "MMM": None,
+            }
+        )
+        assert [u.prototipo_clave for u in propuesta.usadas] == ["AAA", "ZZZ"]
+        assert [d.prototipo_clave for d in propuesta.descartadas] == ["MMM"]

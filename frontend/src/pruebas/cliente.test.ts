@@ -105,6 +105,24 @@ describe('la ruta que se pide', () => {
     expect(url).not.toContain('tipo=');
     expect(url).not.toContain('otro=');
   });
+
+  it("un arreglo viaja como parámetro repetido, no como 'a,b'", async () => {
+    // FastAPI lee `list[...]` de `?modos=a&modos=b`. `String(['a','b'])` daba
+    // `modos=a,b`: un único valor que no es ninguno de los dos → 422.
+    responderCon({ ok: true });
+    await peticion({
+      url: '/api/v1/ensambles/x/tasa/propuesta',
+      method: 'GET',
+      params: { modos: ['medida', 'cargada'], vacio: [] },
+    });
+
+    const url = llamadas[0]?.url ?? '';
+    const parametros = new URL(url).searchParams;
+    expect(parametros.getAll('modos')).toEqual(['medida', 'cargada']);
+    expect(url).not.toContain('%2C');
+    // Un arreglo vacío no manda nada: el servidor usa su valor por defecto.
+    expect(parametros.has('vacio')).toBe(false);
+  });
 });
 
 describe('cabeceras por llamada', () => {

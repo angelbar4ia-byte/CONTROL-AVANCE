@@ -28,6 +28,7 @@ import type {
 import type {
   CohorteItemRespuesta,
   CrearEnsamblePeticion,
+  DeclararCohortePeticion,
   EnsambleCreadoRespuesta,
   EnsambleRespuesta,
   ExplosionEnsambleRespuesta,
@@ -36,8 +37,13 @@ import type {
   HTTPValidationError,
   InstanciaEnsambleRespuesta,
   ListarEnsamblesApiV1EnsamblesGetParams,
+  ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  PropuestaTasaRespuesta,
+  PublicarTasaPeticion,
   RenglonEnsambleRespuesta,
   ReporteGeneracionRespuesta,
+  ReporteResolucionRespuesta,
+  ResolverPendientesPeticion,
 } from ".././modelo";
 
 import { peticion } from "../../cliente";
@@ -1736,6 +1742,119 @@ export function useListarCohorteApiV1EnsamblesEnsambleIdCohorteGet<
 }
 
 /**
+ * La cohorte se declara a mano, nunca se deriva (§5.7). Idempotente.
+ * @summary Declarar prototipos en la cohorte del ensamble
+ */
+export const declararCohorteApiV1EnsamblesEnsambleIdCohortePost = (
+  ensambleId: string,
+  declararCohortePeticion: DeclararCohortePeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<CohorteItemRespuesta[]>(
+    {
+      url: `/api/v1/ensambles/${ensambleId}/cohorte`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: declararCohortePeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getDeclararCohorteApiV1EnsamblesEnsambleIdCohortePostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof declararCohorteApiV1EnsamblesEnsambleIdCohortePost>
+      >,
+      TError,
+      { ensambleId: string; data: DeclararCohortePeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof declararCohorteApiV1EnsamblesEnsambleIdCohortePost>
+    >,
+    TError,
+    { ensambleId: string; data: DeclararCohortePeticion },
+    TContext
+  > => {
+    const mutationKey = ["declararCohorteApiV1EnsamblesEnsambleIdCohortePost"];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<typeof declararCohorteApiV1EnsamblesEnsambleIdCohortePost>
+      >,
+      { ensambleId: string; data: DeclararCohortePeticion }
+    > = (props) => {
+      const { ensambleId, data } = props ?? {};
+
+      return declararCohorteApiV1EnsamblesEnsambleIdCohortePost(
+        ensambleId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type DeclararCohorteApiV1EnsamblesEnsambleIdCohortePostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof declararCohorteApiV1EnsamblesEnsambleIdCohortePost>
+    >
+  >;
+export type DeclararCohorteApiV1EnsamblesEnsambleIdCohortePostMutationBody =
+  DeclararCohortePeticion;
+export type DeclararCohorteApiV1EnsamblesEnsambleIdCohortePostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Declarar prototipos en la cohorte del ensamble
+ */
+export const useDeclararCohorteApiV1EnsamblesEnsambleIdCohortePost = <
+  TError = void | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<typeof declararCohorteApiV1EnsamblesEnsambleIdCohortePost>
+      >,
+      TError,
+      { ensambleId: string; data: DeclararCohortePeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof declararCohorteApiV1EnsamblesEnsambleIdCohortePost>
+  >,
+  TError,
+  { ensambleId: string; data: DeclararCohortePeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getDeclararCohorteApiV1EnsamblesEnsambleIdCohortePostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
  * @summary Instancias que este ensamble ya generó (para regenerarlas)
  */
 export const listarInstanciasApiV1EnsamblesEnsambleIdInstanciasGet = (
@@ -2838,6 +2957,928 @@ export const useGenerarDesdeEnsambleApiV1EnsamblesEnsambleIdGenerarPost = <
 > => {
   const mutationOptions =
     getGenerarDesdeEnsambleApiV1EnsamblesEnsambleIdGenerarPostMutationOptions(
+      options,
+    );
+
+  return useMutation(mutationOptions, queryClient);
+};
+/**
+ * Aplica las decisiones del usuario sobre DESVINCULADO/CONFLICTO/SOBRA.
+
+El sistema propuso (el reporte de `generar`), el usuario decide. No existe
+una acción que saque algo del presupuesto: `usar_ensamble` pone en la
+partida lo que pide la receta de hoy y `dejar_aparte` suelta el nodo de la
+instancia sin tocar su partida. "Conservar" no viaja aquí: es no decidir.
+Todo el lote se aplica o no se aplica nada.
+ * @summary Resolver lo que Generación dejó pendiente, en lote
+ */
+export const resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost =
+  (
+    ensambleId: string,
+    resolverPendientesPeticion: ResolverPendientesPeticion,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ReporteResolucionRespuesta>(
+      {
+        url: `/api/v1/ensambles/${ensambleId}/resolver`,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        data: resolverPendientesPeticion,
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPostMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost
+        >
+      >,
+      TError,
+      { ensambleId: string; data: ResolverPendientesPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost
+      >
+    >,
+    TError,
+    { ensambleId: string; data: ResolverPendientesPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost
+        >
+      >,
+      { ensambleId: string; data: ResolverPendientesPeticion }
+    > = (props) => {
+      const { ensambleId, data } = props ?? {};
+
+      return resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost(
+        ensambleId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type ResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost
+      >
+    >
+  >;
+export type ResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPostMutationBody =
+  ResolverPendientesPeticion;
+export type ResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPostMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Resolver lo que Generación dejó pendiente, en lote
+ */
+export const useResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost =
+  <TError = void | HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost
+          >
+        >,
+        TError,
+        { ensambleId: string; data: ResolverPendientesPeticion },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof resolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPost
+      >
+    >,
+    TError,
+    { ensambleId: string; data: ResolverPendientesPeticion },
+    TContext
+  > => {
+    const mutationOptions =
+      getResolverPendientesDeGeneracionApiV1EnsamblesEnsambleIdResolverPostMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Solo cambia la declaración: lo ya generado en ese prototipo no se toca.
+Idempotente.
+ * @summary Retirar un prototipo de la cohorte del ensamble
+ */
+export const retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete =
+  (
+    ensambleId: string,
+    prototipoId: string,
+    options?: SecondParameter<typeof peticion>,
+  ) => {
+    return peticion<CohorteItemRespuesta[]>(
+      {
+        url: `/api/v1/ensambles/${ensambleId}/cohorte/${prototipoId}`,
+        method: "DELETE",
+      },
+      options,
+    );
+  };
+
+export const getRetirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDeleteMutationOptions =
+  <TError = void | HTTPValidationError, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete
+        >
+      >,
+      TError,
+      { ensambleId: string; prototipoId: string },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<
+        typeof retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete
+      >
+    >,
+    TError,
+    { ensambleId: string; prototipoId: string },
+    TContext
+  > => {
+    const mutationKey = [
+      "retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete
+        >
+      >,
+      { ensambleId: string; prototipoId: string }
+    > = (props) => {
+      const { ensambleId, prototipoId } = props ?? {};
+
+      return retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete(
+        ensambleId,
+        prototipoId,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type RetirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDeleteMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete
+      >
+    >
+  >;
+
+export type RetirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDeleteMutationError =
+  void | HTTPValidationError;
+
+/**
+ * @summary Retirar un prototipo de la cohorte del ensamble
+ */
+export const useRetirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete =
+  <TError = void | HTTPValidationError, TContext = unknown>(
+    options?: {
+      mutation?: UseMutationOptions<
+        Awaited<
+          ReturnType<
+            typeof retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete
+          >
+        >,
+        TError,
+        { ensambleId: string; prototipoId: string },
+        TContext
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+    queryClient?: QueryClient,
+  ): UseMutationResult<
+    Awaited<
+      ReturnType<
+        typeof retirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDelete
+      >
+    >,
+    TError,
+    { ensambleId: string; prototipoId: string },
+    TContext
+  > => {
+    const mutationOptions =
+      getRetirarDeCohorteApiV1EnsamblesEnsambleIdCohortePrototipoIdDeleteMutationOptions(
+        options,
+      );
+
+    return useMutation(mutationOptions, queryClient);
+  };
+/**
+ * Por cada prototipo de la cohorte, el costo del ensamble en **su**
+presupuesto vigente entre el valor de **su** divisor (§5.7). Muestra todo lo
+que la sostiene —qué prototipos entraron y cuáles se descartaron y por qué—
+y no escribe nada: publicarla es otra decisión.
+ * @summary Mide hoy la tasa del ensamble sobre su cohorte (sin publicar)
+ */
+export const proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet = (
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<PropuestaTasaRespuesta>(
+    {
+      url: `/api/v1/ensambles/${ensambleId}/tasa/propuesta`,
+      method: "GET",
+      params,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfiniteQueryKey =
+  (
+    ensambleId?: string,
+    params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  ) => {
+    return [
+      "infinite",
+      `/api/v1/ensambles/${ensambleId}/tasa/propuesta`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetQueryKey =
+  (
+    ensambleId?: string,
+    params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  ) => {
+    return [
+      `/api/v1/ensambles/${ensambleId}/tasa/propuesta`,
+      ...(params ? [params] : []),
+    ] as const;
+  };
+
+export const getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+        >
+      >
+    >,
+    TError = void,
+  >(
+    ensambleId: string,
+    params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfiniteQueryKey(
+        ensambleId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+        >
+      >
+    > = ({ signal }) =>
+      proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet(
+        ensambleId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!ensambleId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >
+  >;
+export type ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfiniteQueryError =
+  void;
+
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params:
+    | undefined
+    | ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Mide hoy la tasa del ensamble sobre su cohorte (sin publicar)
+ */
+
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetInfiniteQueryOptions(
+      ensambleId,
+      params,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >,
+    TError = void,
+  >(
+    ensambleId: string,
+    params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetQueryKey(
+        ensambleId,
+        params,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+        >
+      >
+    > = ({ signal }) =>
+      proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet(
+        ensambleId,
+        params,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!ensambleId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+      >
+    >
+  >;
+export type ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetQueryError =
+  void;
+
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params:
+    | undefined
+    | ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Mide hoy la tasa del ensamble sobre su cohorte (sin publicar)
+ */
+
+export function useProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+    >
+  >,
+  TError = void,
+>(
+  ensambleId: string,
+  params?: ProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof proponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getProponerTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPropuestaGetQueryOptions(
+      ensambleId,
+      params,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+/**
+ * Recalcula en el servidor —nunca acepta cifras de la pantalla— con los
+orígenes que se aceptaron, y escribe tasa, dispersión, n y evidencia
+juntas (regla 9). Devuelve lo que se publicó.
+ * @summary Publica la tasa del ensamble con su dispersión y su evidencia
+ */
+export const publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost = (
+  ensambleId: string,
+  publicarTasaPeticion: PublicarTasaPeticion,
+  options?: SecondParameter<typeof peticion>,
+  signal?: AbortSignal,
+) => {
+  return peticion<PropuestaTasaRespuesta>(
+    {
+      url: `/api/v1/ensambles/${ensambleId}/tasa`,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      data: publicarTasaPeticion,
+      signal,
+    },
+    options,
+  );
+};
+
+export const getPublicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPostMutationOptions =
+  <TError = void, TContext = unknown>(options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost
+        >
+      >,
+      TError,
+      { ensambleId: string; data: PublicarTasaPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  }): UseMutationOptions<
+    Awaited<
+      ReturnType<typeof publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost>
+    >,
+    TError,
+    { ensambleId: string; data: PublicarTasaPeticion },
+    TContext
+  > => {
+    const mutationKey = [
+      "publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost",
+    ];
+    const { mutation: mutationOptions, request: requestOptions } = options
+      ? options.mutation &&
+        "mutationKey" in options.mutation &&
+        options.mutation.mutationKey
+        ? options
+        : { ...options, mutation: { ...options.mutation, mutationKey } }
+      : { mutation: { mutationKey }, request: undefined };
+
+    const mutationFn: MutationFunction<
+      Awaited<
+        ReturnType<
+          typeof publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost
+        >
+      >,
+      { ensambleId: string; data: PublicarTasaPeticion }
+    > = (props) => {
+      const { ensambleId, data } = props ?? {};
+
+      return publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost(
+        ensambleId,
+        data,
+        requestOptions,
+      );
+    };
+
+    return { mutationFn, ...mutationOptions };
+  };
+
+export type PublicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPostMutationResult =
+  NonNullable<
+    Awaited<
+      ReturnType<typeof publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost>
+    >
+  >;
+export type PublicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPostMutationBody =
+  PublicarTasaPeticion;
+export type PublicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPostMutationError =
+  void;
+
+/**
+ * @summary Publica la tasa del ensamble con su dispersión y su evidencia
+ */
+export const usePublicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost = <
+  TError = void,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<
+        ReturnType<
+          typeof publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost
+        >
+      >,
+      TError,
+      { ensambleId: string; data: PublicarTasaPeticion },
+      TContext
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<
+    ReturnType<typeof publicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPost>
+  >,
+  TError,
+  { ensambleId: string; data: PublicarTasaPeticion },
+  TContext
+> => {
+  const mutationOptions =
+    getPublicarTasaDelEnsambleApiV1EnsamblesEnsambleIdTasaPostMutationOptions(
       options,
     );
 

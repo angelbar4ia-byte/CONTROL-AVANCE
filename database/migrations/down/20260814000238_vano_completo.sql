@@ -1,4 +1,4 @@
--- Baja de 0237 · el vano completo. Los tipos de vano dejan de llevar artefacto y los elementos dejan de distinguir la cara; lo colocado se queda.
+-- Baja de 0238 · el vano completo. Los tipos de vano dejan de llevar artefacto y los elementos dejan de distinguir la cara; lo colocado se queda.
 -- Se borran los elementos con cara: sin la columna, la versión anterior contaría la boquilla y el marco de fachada también en las puertas interiores.
 -- Después de bajar, «Boquillas y marco» no cuenta nada, como antes de subir.
 alter table vano_version drop constraint if exists fk_vano_version_artefacto;

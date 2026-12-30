@@ -391,6 +391,10 @@ from obractrl.application.casos_uso.gestionar_cierre_de_obra import (
     ConsultarCierreDeObra,
     Participar,
 )
+from obractrl.application.casos_uso.gestionar_cohorte_ensamble import (
+    DeclararCohorte,
+    RetirarDeCohorte,
+)
 from obractrl.application.casos_uso.gestionar_control_cambio import (
     ResolverControlDeCambio,
     SolicitarControlDeCambio,
@@ -403,6 +407,7 @@ from obractrl.application.casos_uso.gestionar_ensamble import (
     ExplotarEnsamble,
     ExtraerEnsamble,
     GenerarDesdeEnsamble,
+    ResolverPendientesDeGeneracion,
 )
 from obractrl.application.casos_uso.gestionar_estimacion import (
     ConsultarPorEstimar,
@@ -593,6 +598,7 @@ from obractrl.application.casos_uso.solicitud_en_plano import (
     QuitarMarcaDeSolicitud,
 )
 from obractrl.application.casos_uso.subzonas_de_espacio import GestionarSubzonasDeEspacio
+from obractrl.application.casos_uso.tasa_de_ensamble import ProponerTasa, PublicarTasa
 from obractrl.application.casos_uso.tipos_de_espacio import GestionarTiposDeEspacio
 from obractrl.application.casos_uso.tomas_de_cadenas_de_desplante import (
     TomasDeCadenasDeDesplante,
@@ -730,6 +736,7 @@ __all__ = [
     "CrearUnidadDep",
     "CrearUsuarioDep",
     "DarDeAltaExtraDep",
+    "DeclararCohorteDep",
     "DeclararPerdidaDeExcedenteDep",
     "DriversDeObraDep",
     "EditarNivelesYRecamarasDep",
@@ -821,8 +828,10 @@ __all__ = [
     "ProgramarIncidenciaDep",
     "ProgramarNodoDelArbolDep",
     "ProponerReprogramacionDep",
+    "ProponerTasaDep",
     "ProponerTrazosDep",
     "PublicarDisenoDePrototipoDep",
+    "PublicarTasaDep",
     "PublicarVersionCPUDep",
     "QuitarHuecoDep",
     "RecalcularIngenieriaDep",
@@ -844,7 +853,9 @@ __all__ = [
     "ReplicarProgramaEnObrasDep",
     "ResetearContrasenaDep",
     "ResolverPendienteDep",
+    "ResolverPendientesDeGeneracionDep",
     "ResponderCotizacionDep",
+    "RetirarDeCohorteDep",
     "RevertirCargaDep",
     "RevertirCargaEnCadenaDep",
     "RevertirGeneracionDeObraDep",
@@ -2694,6 +2705,47 @@ def obtener_generar_desde_ensamble(sesion: SesionRLS) -> GenerarDesdeEnsamble:
         ensambles=RepositorioEnsamblesSQL(sesion),
         conceptos=RepositorioConceptosSQL(sesion),
         generacion=RepositorioGeneracionDePresupuestoSQL(sesion),
+        prototipos=RepositorioPrototiposSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_resolver_pendientes_de_generacion(
+    sesion: SesionRLS,
+) -> ResolverPendientesDeGeneracion:
+    return ResolverPendientesDeGeneracion(
+        ensambles=RepositorioEnsamblesSQL(sesion),
+        conceptos=RepositorioConceptosSQL(sesion),
+        generacion=RepositorioGeneracionDePresupuestoSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_declarar_cohorte(sesion: SesionRLS) -> DeclararCohorte:
+    return DeclararCohorte(
+        ensambles=RepositorioEnsamblesSQL(sesion),
+        prototipos=RepositorioPrototiposSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
+    )
+
+
+def obtener_retirar_de_cohorte(sesion: SesionRLS) -> RetirarDeCohorte:
+    return RetirarDeCohorte(
+        ensambles=RepositorioEnsamblesSQL(sesion), uow=UnidadDeTrabajoSQL(sesion)
+    )
+
+
+def obtener_proponer_tasa(sesion: SesionRLS) -> ProponerTasa:
+    return ProponerTasa(
+        ensambles=RepositorioEnsamblesSQL(sesion),
+        conceptos=RepositorioConceptosSQL(sesion),
+    )
+
+
+def obtener_publicar_tasa(sesion: SesionRLS) -> PublicarTasa:
+    return PublicarTasa(
+        ensambles=RepositorioEnsamblesSQL(sesion),
+        conceptos=RepositorioConceptosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 
@@ -2703,6 +2755,13 @@ ExtraerEnsambleDep = Annotated[ExtraerEnsamble, Depends(obtener_extraer_ensamble
 GenerarDesdeEnsambleDep = Annotated[
     GenerarDesdeEnsamble, Depends(obtener_generar_desde_ensamble)
 ]
+ResolverPendientesDeGeneracionDep = Annotated[
+    ResolverPendientesDeGeneracion, Depends(obtener_resolver_pendientes_de_generacion)
+]
+DeclararCohorteDep = Annotated[DeclararCohorte, Depends(obtener_declarar_cohorte)]
+RetirarDeCohorteDep = Annotated[RetirarDeCohorte, Depends(obtener_retirar_de_cohorte)]
+ProponerTasaDep = Annotated[ProponerTasa, Depends(obtener_proponer_tasa)]
+PublicarTasaDep = Annotated[PublicarTasa, Depends(obtener_publicar_tasa)]
 
 
 # --- Insumos programados (§11.2) -----------------------------------------

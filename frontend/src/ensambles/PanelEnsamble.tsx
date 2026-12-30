@@ -7,9 +7,12 @@
  *     de una instancia hipotética (C, SI);
  *   - `GET /ensambles/{id}/renglones` — la receta directa, con el **origen**
  *     de cada cantidad (C, SI);
- *   - `GET /ensambles/{id}/cohorte` — los prototipos declarados (C, SI);
+ *   - `GET /ensambles/{id}/cohorte` — los prototipos declarados (C, SI), que
+ *     Control de obra declara y retira;
  *   - `GET /ensambles/{id}/instancias` — lo ya generado, para regenerarlo;
- *   - `POST /ensambles/{id}/generar` — generar o regenerar (solo C).
+ *   - `POST /ensambles/{id}/generar` — generar o regenerar (solo C);
+ *   - `GET /ensambles/{id}/tasa/propuesta` · `POST /ensambles/{id}/tasa` — medir
+ *     la tasa y publicarla con su dispersión y su evidencia.
  *
  * ## Dos explosiones sobre el mismo documento (skill §4)
  *
@@ -25,12 +28,11 @@ import { useState } from 'react';
 
 import {
   useExplotarEnsambleApiV1EnsamblesEnsambleIdExplosionGet,
-  useListarCohorteApiV1EnsamblesEnsambleIdCohorteGet,
   useListarInstanciasApiV1EnsamblesEnsambleIdInstanciasGet,
   useListarRenglonesApiV1EnsamblesEnsambleIdRenglonesGet,
+  useObtenerEnsambleApiV1EnsamblesEnsambleIdGet,
 } from '@/api/generado/ensambles/ensambles';
 import type {
-  CohorteItemRespuesta,
   EnsambleRespuesta,
   ExplosionEnsambleRespuesta,
   InstanciaEnsambleRespuesta,
@@ -41,8 +43,16 @@ import { ErrorBanner } from '@/lib/ErrorBanner';
 import { Sheet } from '@/lib/Sheet';
 import { fmtMXN, fmtNum } from '@/lib/formato';
 import type { Rol } from '@/shell/navegacion';
+import { CohorteEnsamble } from './CohorteEnsamble';
 import { GenerarEnsamble } from './GenerarEnsamble';
-import { etiquetaOrigen, factorValido, puedeEscribirEnsambles, tasaPublicada } from './reglas';
+import { TasaEnsamble } from './TasaEnsamble';
+import {
+  descripcionDeLaEvidencia,
+  etiquetaOrigen,
+  factorValido,
+  puedeEscribirEnsambles,
+  tasaPublicada,
+} from './reglas';
 
 interface Props {
   readonly ensamble: EnsambleRespuesta;
@@ -50,8 +60,18 @@ interface Props {
   readonly onCerrar: () => void;
 }
 
-export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
+export function PanelEnsamble({ ensamble: inicial, rol, onCerrar }: Props) {
   const [factor, setFactor] = useState('1');
+  const [midiendo, setMidiendo] = useState(false);
+
+  // El ensamble que llega de la lista es el punto de partida; al publicar una
+  // tasa o cambiar la cohorte se vuelve a leer, porque lo que cambia (la tasa,
+  // su evidencia, si quedó desactualizada) viene de la fila y no de la lista.
+  const ensambleQ = useObtenerEnsambleApiV1EnsamblesEnsambleIdGet<EnsambleRespuesta, ErrorApi>(
+    inicial.id,
+    { query: { initialData: inicial } },
+  );
+  const ensamble = ensambleQ.data ?? inicial;
   const [generando, setGenerando] = useState<{ instancia?: InstanciaEnsambleRespuesta } | null>(
     null,
   );
@@ -63,10 +83,6 @@ export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
   >(ensamble.id, { factor }, { query: { enabled: factorOk, retry: false } });
   const renglonesQ = useListarRenglonesApiV1EnsamblesEnsambleIdRenglonesGet<
     RenglonEnsambleRespuesta[],
-    ErrorApi
-  >(ensamble.id);
-  const cohorteQ = useListarCohorteApiV1EnsamblesEnsambleIdCohorteGet<
-    CohorteItemRespuesta[],
     ErrorApi
   >(ensamble.id);
   const instanciasQ = useListarInstanciasApiV1EnsamblesEnsambleIdInstanciasGet<
@@ -98,6 +114,11 @@ export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
                   : 'Sin divisor declarado: todavía no se puede medir una tasa (§5.7).'}
               </div>
             </div>
+            {escribe && ensamble.divisor_concepto_id != null && (
+              <button type="button" className="btn btn--accent" onClick={() => setMidiendo(true)}>
+                {tasaPublicada(ensamble.tasa, ensamble.dispersion) ? 'Recalcular tasa' : 'Calcular tasa'}
+              </button>
+            )}
           </div>
           <div className="card__body">
             {tasaPublicada(ensamble.tasa, ensamble.dispersion) ? (
@@ -117,6 +138,18 @@ export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
               <div className="text-mute text-sm">
                 Sin tasa publicada. Una tasa nunca se muestra sin su dispersión: un precio
                 paramétrico sin ella es un número disfrazado de certeza (§5.7).
+              </div>
+            )}
+            {descripcionDeLaEvidencia(ensamble) !== null && (
+              <div className="text-mute text-xs" style={{ marginTop: 8 }}>
+                {descripcionDeLaEvidencia(ensamble)}
+              </div>
+            )}
+            {ensamble.tasa_desactualizada === true && (
+              <div className="text-sm" role="alert" style={{ marginTop: 8 }}>
+                <span className="badge badge--warn">Desactualizada</span> La cohorte declarada hoy
+                no es la que había al medir esta tasa. Se sigue mostrando la publicada; recalcúlala
+                para que coincida.
               </div>
             )}
           </div>
@@ -215,30 +248,7 @@ export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
         </section>
 
         {/* ── Cohorte ─────────────────────────────────────────────── */}
-        <section className="card">
-          <div className="card__header">
-            <div>
-              <h3 className="card__title">Cohorte declarada</h3>
-              <div className="card__sub">
-                Los prototipos sobre los que se mide la tasa; se declaran a mano (§5.7).
-              </div>
-            </div>
-            <span className="badge badge--outline tnum">{cohorteQ.data?.length ?? 0}</span>
-          </div>
-          <div className="card__body">
-            {(cohorteQ.data ?? []).length === 0 ? (
-              <div className="text-mute text-sm">Sin cohorte declarada.</div>
-            ) : (
-              <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
-                {(cohorteQ.data ?? []).map((item) => (
-                  <span key={item.prototipo_id} className="badge badge--outline mono">
-                    {item.prototipo_clave}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+        <CohorteEnsamble ensamble={ensamble} escribe={escribe} />
 
         {/* ── Instancias ──────────────────────────────────────────── */}
         <section className="card">
@@ -276,7 +286,14 @@ export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
                     <tbody>
                       {(instanciasQ.data ?? []).map((instancia) => (
                         <tr key={instancia.id}>
-                          <td className="is-key">{instancia.nombre}</td>
+                          <td className="is-key">
+                            {instancia.nombre}
+                            {instancia.fuera_de_cohorte && (
+                              <span className="badge badge--warn" style={{ marginLeft: 8 }}>
+                                fuera de la cohorte
+                              </span>
+                            )}
+                          </td>
                           <td className="mono text-xs">{instancia.prototipo_clave}</td>
                           <td className="is-num">{fmtNum(instancia.factor)}</td>
                           {escribe && (
@@ -302,6 +319,8 @@ export function PanelEnsamble({ ensamble, rol, onCerrar }: Props) {
         </section>
        </div>
       </div>
+
+      {midiendo && <TasaEnsamble ensamble={ensamble} onCerrar={() => setMidiendo(false)} />}
 
       {generando !== null && (
         <GenerarEnsamble

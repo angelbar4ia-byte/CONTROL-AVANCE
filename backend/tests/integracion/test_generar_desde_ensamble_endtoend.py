@@ -23,6 +23,7 @@ from obractrl.adapters.repos.ensambles_sql import RepositorioEnsamblesSQL
 from obractrl.adapters.repos.generacion_ensamble_sql import (
     RepositorioGeneracionDePresupuestoSQL,
 )
+from obractrl.adapters.repos.prototipos_sql import RepositorioPrototiposSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.application.casos_uso.gestionar_ensamble import (
     ComandoExtraerEnsamble,
@@ -60,10 +61,16 @@ async def _crear_presupuesto(escenario: Escenario) -> uuid.UUID:
 
 
 async def _sembrar_ensamble(
-    sesion: AsyncSession, *, clave_concepto: str = "EST-MURO", cantidad: str = "4"
+    sesion: AsyncSession,
+    escenario: Escenario,
+    *,
+    clave_concepto: str = "EST-MURO",
+    cantidad: str = "4",
 ) -> dict[str, uuid.UUID]:
     """RECAMARA-A: 1 renglón (clave_concepto × cantidad), CPU capturado
-    100.00/40.00 (sin APU: prueba el camino "precio capturado", §10.1)."""
+    100.00/40.00 (sin APU: prueba el camino "precio capturado", §10.1). El
+    prototipo del escenario queda declarado en su cohorte: generar fuera de
+    ella se rechaza, y eso se prueba aparte."""
     conceptos = RepositorioConceptosSQL(sesion)
     muro = await conceptos.crear(
         {"tipo": "concepto", "clave": clave_concepto, "descripcion": "Muro de block"}
@@ -93,6 +100,7 @@ async def _sembrar_ensamble(
                     clave_concepto=clave_concepto,
                 )
             ],
+            cohorte_prototipo_ids=[escenario.prototipo_id],
         )
     )
     return {"concepto": muro, "ensamble": creado.id}
@@ -103,6 +111,7 @@ def _caso_uso(sesion: AsyncSession) -> GenerarDesdeEnsamble:
         ensambles=RepositorioEnsamblesSQL(sesion),
         conceptos=RepositorioConceptosSQL(sesion),
         generacion=RepositorioGeneracionDePresupuestoSQL(sesion),
+        prototipos=RepositorioPrototiposSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
     )
 
@@ -112,7 +121,7 @@ async def test_primera_generacion_crea_instancia_y_partidas_nuevas(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
         await sesion.commit()
 
     async with sesion_con_rls(contexto_control) as sesion:
@@ -151,7 +160,7 @@ async def test_regenerar_sin_tocar_nada_refresca_el_precio_del_catalogo(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
         await sesion.commit()
 
     cmd = ComandoGenerarDesdeEnsamble(
@@ -206,7 +215,7 @@ async def test_regenerar_no_pisa_una_partida_editada_a_mano(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
         await sesion.commit()
 
     async with sesion_con_rls(contexto_control) as sesion:
@@ -266,7 +275,7 @@ async def test_concepto_que_ya_no_esta_en_la_receta_es_sobra_y_no_se_borra(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
         await sesion.commit()
 
     async with sesion_con_rls(contexto_control) as sesion:
@@ -316,7 +325,7 @@ async def test_partida_capturada_sin_generar_es_conflicto(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
         piso = await RepositorioConceptosSQL(sesion).crear(
             {"tipo": "concepto", "clave": "EST-PISO", "descripcion": "Piso"}
         )
@@ -401,7 +410,7 @@ async def test_regenerar_con_otro_ensamble_se_rechaza(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
 
         otro = await RepositorioConceptosSQL(sesion).crear(
             {"tipo": "concepto", "clave": "EST-OTRO", "descripcion": "Otro concepto"}
@@ -421,6 +430,7 @@ async def test_regenerar_con_otro_ensamble_se_rechaza(
                         clave_concepto="EST-OTRO",
                     )
                 ],
+                cohorte_prototipo_ids=[escenario.prototipo_id],
             )
         )
         assert otro
@@ -473,7 +483,7 @@ async def test_instancia_inexistente_se_rechaza(
 ) -> None:
     presupuesto_id = await _crear_presupuesto(escenario)
     async with sesion_con_rls(contexto_control) as sesion:
-        ids = await _sembrar_ensamble(sesion)
+        ids = await _sembrar_ensamble(sesion, escenario)
         await sesion.commit()
 
     with pytest.raises(InstanciaNoEncontrada):

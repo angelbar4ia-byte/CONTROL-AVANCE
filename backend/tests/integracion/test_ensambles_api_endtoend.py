@@ -104,6 +104,12 @@ def _cuerpo_ensamble(clave: str = "RECAMARA-A", **extra: object) -> dict[str, ob
     }
 
 
+def _en_la_cohorte(escenario: Escenario) -> dict[str, object]:
+    """Declara en la cohorte al prototipo del escenario: generar fuera de ella
+    se rechaza (§5.7), y eso se prueba en `test_cohorte_ensamble_endtoend.py`."""
+    return {"cohorte_prototipo_ids": [str(escenario.prototipo_id)]}
+
+
 async def test_extraer_y_leer_el_ensamble_por_http(
     escenario: Escenario, contexto_control: ContextoSesion, cliente_control: httpx.AsyncClient
 ) -> None:
@@ -217,7 +223,9 @@ async def test_generar_y_regenerar_por_http(
     await _sembrar_concepto(contexto_control)
     presupuesto_id = await _crear_presupuesto(escenario)
     ensamble_id = (
-        await cliente_control.post("/api/v1/ensambles", json=_cuerpo_ensamble())
+        await cliente_control.post(
+            "/api/v1/ensambles", json=_cuerpo_ensamble(**_en_la_cohorte(escenario))
+        )
     ).json()["id"]
     cuerpo = {
         "presupuesto_id": str(presupuesto_id),
@@ -263,7 +271,9 @@ async def test_las_instancias_generadas_se_listan_para_regenerarlas(
     await _sembrar_concepto(contexto_control)
     presupuesto_id = await _crear_presupuesto(escenario)
     ensamble_id = (
-        await cliente_control.post("/api/v1/ensambles", json=_cuerpo_ensamble())
+        await cliente_control.post(
+            "/api/v1/ensambles", json=_cuerpo_ensamble(**_en_la_cohorte(escenario))
+        )
     ).json()["id"]
     sin_instancias = await cliente_control.get(f"/api/v1/ensambles/{ensamble_id}/instancias")
     assert sin_instancias.status_code == 200
@@ -295,8 +305,17 @@ async def test_regenerar_con_otro_ensamble_es_409(
 ) -> None:
     await _sembrar_concepto(contexto_control)
     presupuesto_id = await _crear_presupuesto(escenario)
-    a = (await cliente_control.post("/api/v1/ensambles", json=_cuerpo_ensamble("ENS-A"))).json()
-    b = (await cliente_control.post("/api/v1/ensambles", json=_cuerpo_ensamble("ENS-B"))).json()
+    cohorte = _en_la_cohorte(escenario)
+    a = (
+        await cliente_control.post(
+            "/api/v1/ensambles", json=_cuerpo_ensamble("ENS-A", **cohorte)
+        )
+    ).json()
+    b = (
+        await cliente_control.post(
+            "/api/v1/ensambles", json=_cuerpo_ensamble("ENS-B", **cohorte)
+        )
+    ).json()
     cuerpo = {
         "presupuesto_id": str(presupuesto_id),
         "prototipo_id": str(escenario.prototipo_id),
@@ -321,7 +340,9 @@ async def test_instancia_inexistente_es_404(
     await _sembrar_concepto(contexto_control)
     presupuesto_id = await _crear_presupuesto(escenario)
     ensamble_id = (
-        await cliente_control.post("/api/v1/ensambles", json=_cuerpo_ensamble())
+        await cliente_control.post(
+            "/api/v1/ensambles", json=_cuerpo_ensamble(**_en_la_cohorte(escenario))
+        )
     ).json()["id"]
 
     respuesta = await cliente_control.post(
