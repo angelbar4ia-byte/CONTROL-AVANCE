@@ -70,7 +70,7 @@ class RepositorioArtefactosGeneralesSQL:
             return {}
         filas = await self._filas(
             """
-            select e.artefacto_id, e.uid, e.nombre, e.servicio, e.regla, e.cantidad, e.cada_m, e.con_extremos, e.lados, e.lugar, e.va, e.tipos, e.recibe_recorridos,
+            select e.artefacto_id, e.uid, e.nombre, e.servicio, e.regla, e.cantidad, e.cada_m, e.con_extremos, e.lados, e.cara, e.lugar, e.va, e.tipos, e.recibe_recorridos,
                    ec.concepto_id, ec.etiqueta, ec.cubre_m, c.clave, c.descripcion, u.clave as unidad, c.estatus = 'activo' as activo
               from artefacto_elemento e
               left join artefacto_elemento_concepto ec on ec.elemento_id = e.id
@@ -89,7 +89,7 @@ class RepositorioArtefactosGeneralesSQL:
             if elemento is None:
                 elemento = vistos[llave] = {
                     k: f[k]
-                    for k in ("uid", "nombre", "servicio", "regla", "cantidad", "cada_m", "con_extremos", "lados", "lugar", "va", "tipos", "recibe_recorridos")
+                    for k in ("uid", "nombre", "servicio", "regla", "cantidad", "cada_m", "con_extremos", "lados", "cara", "lugar", "va", "tipos", "recibe_recorridos")
                 } | {"conceptos": []}
                 salida.setdefault(llave[0], []).append(elemento)
             if f["concepto_id"] is not None:
@@ -145,11 +145,11 @@ class RepositorioArtefactosGeneralesSQL:
                 """
                 with e as (
                   insert into artefacto_elemento (org_id, artefacto_id, uid, orden, nombre, servicio, regla, cantidad, cada_m, con_extremos, lados, lugar, va, tipos,
-                                                  recibe_recorridos)
+                                                  recibe_recorridos, cara)
                   select app.current_org_id(), :a, x->>'uid', (x->>'orden')::int, x->>'nombre', x->>'servicio', x->>'regla', (x->>'cantidad')::numeric,
                          (x->>'cada_m')::numeric, (x->>'con_extremos')::boolean, (x->>'lados')::smallint, x->>'lugar', (x->>'va')::boolean,
                          case when jsonb_typeof(x->'tipos') = 'array' then array(select jsonb_array_elements_text(x->'tipos')) end,
-                         coalesce((x->>'recibe_recorridos')::boolean, false)
+                         coalesce((x->>'recibe_recorridos')::boolean, false), x->>'cara'
                     from jsonb_array_elements(cast(:e as jsonb)) x
                   returning id, uid
                 )
@@ -258,7 +258,7 @@ class RepositorioArtefactosGeneralesSQL:
             """
             with puestos as materialized (
               select ac.id, ac.artefacto_id, ac.trazo_id, ac.vano_id, ac.tipo, ac.espacio_id, ac.opciones, ac.subida_m, a.raiz_id, a.version,
-                     coalesce(ac.trazo_id, v.trazo_id) as en_trazo, v.ancho_m, v.alto_m, v.piezas
+                     coalesce(ac.trazo_id, v.trazo_id) as en_trazo, v.ancho_m, v.alto_m, v.piezas, v.llega_al_piso
                 from artefacto_colocado ac
                 join artefacto a on a.id = ac.artefacto_id
                 left join vano v on v.id = ac.vano_id
@@ -283,7 +283,7 @@ class RepositorioArtefactosGeneralesSQL:
                 from trazo t join plano p on p.id = t.plano_id
                where t.id in (select en_trazo from cosas)
             )
-            select c.id, c.artefacto_id, c.trazo_id, c.vano_id, c.en_trazo, c.tipo, c.espacio_id, c.opciones, c.ancho_m, c.alto_m, c.piezas, c.subida_m,
+            select c.id, c.artefacto_id, c.trazo_id, c.vano_id, c.en_trazo, c.tipo, c.espacio_id, c.opciones, c.ancho_m, c.alto_m, c.piezas, c.llega_al_piso, c.subida_m,
                    c.raiz_id, c.version, c.planta, c.plano_id, c.de_linea,
                    ST_Length(m.g) * m.e * sqrt(1 + m.s * m.s) as largo_m, ST_Area(m.g) * m.e * m.e as area_m2, ST_Perimeter(m.g) * m.e as perimetro_m
               from cosas c join medidas m on m.id = c.en_trazo

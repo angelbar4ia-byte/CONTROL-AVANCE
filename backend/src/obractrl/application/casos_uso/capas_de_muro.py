@@ -316,7 +316,7 @@ class PartidasDeCapa:
         for a in aportes:
             sin = a.sin_partida
             if a.fuente is not FuenteDeAporte.CAPA and sin is not None and sin.motivo is MotivoSinPartida.ELIGE and a.cantidad > 0:
-                de_cosas.setdefault((str(a.concepto_id), sin.planta_id, False), []).append(a)
+                de_cosas.setdefault((str(a.concepto_id), sin.planta_id, sin.fachada), []).append(a)
         llaves = sorted({*de_capas, *de_cosas}, key=str)
         fichas = await self._repo.conceptos_por_id([llave[0] for llave in llaves]) if llaves else {}
         salida = []
@@ -383,6 +383,7 @@ class PartidasDeCapa:
             if sin is None and donde is None:
                 donde = " › ".join(reversed(partida.ruta_nombres)) if partida is not None else (suelta.nombre if suelta is not None else None)
             renglones[(str(a.concepto_id), donde, sin)] = {
+                "fachada": sin.fachada if sin is not None else False,
                 "concepto_id": a.concepto_id, "clave": str(ficha.get("clave") or a.concepto_clave or ""), "descripcion": str(ficha.get("descripcion") or ""),
                 "cuenta": sin is None, "partida": donde, "texto": texto,
                 "planta_id": sin.planta_id if sin is not None else None,

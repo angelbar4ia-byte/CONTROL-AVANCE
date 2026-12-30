@@ -16,6 +16,8 @@ import type { LineaDelColocado } from "./lineaDelColocado";
 import type { ArtefactoColocadoAvisoDeRecorrido } from "./artefactoColocadoAvisoDeRecorrido";
 import type { ArtefactoColocadoVersionParaActualizar } from "./artefactoColocadoVersionParaActualizar";
 import type { ArtefactoColocadoYaContados } from "./artefactoColocadoYaContados";
+import type { ArtefactoColocadoCaras } from "./artefactoColocadoCaras";
+import type { MedidaDeElemento } from "./medidaDeElemento";
 
 export interface ArtefactoColocado {
   id: string;
@@ -44,4 +46,8 @@ export interface ArtefactoColocado {
   version_para_actualizar: ArtefactoColocadoVersionParaActualizar;
   /** Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta. */
   ya_contados?: ArtefactoColocadoYaContados;
+  /** En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan. */
+  caras?: ArtefactoColocadoCaras;
+  /** En una puerta o ventana: lo que mide cada elemento que le aplica. */
+  medidas?: MedidaDeElemento[];
 }

@@ -8,9 +8,10 @@ la ficha de un muro. Las lecturas por hoja se hacen una vez.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence, Set
+from collections.abc import Awaitable, Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
+from functools import partial
 from itertools import pairwise
 from typing import Any
 from uuid import UUID
@@ -29,6 +30,7 @@ from obractrl.domain.cuantificacion.capas_de_muro import (
     area_de_la_banda,
     capas_que_aplican,
     cara_en_la_base,
+    caras_del_hueco,
     caras_por_ubicacion,
     intervalos_frente_a,
     partida_de_capa,
@@ -129,8 +131,35 @@ class MuroMedido:
 
 
 @dataclass
-class _Obra:
+class _Geometria:
+    """Lo que de una obra decide a qué da cada cara de un muro."""
+
     niveles: dict[str, NivelDePisoATecho]
+    nivel_del_muro: dict[str, NivelDePisoATecho | None]
+    caras: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
+    cerradas: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
+    """Como ``caras``, solo lo que da a un espacio cerrado por muros."""
+    hojas: dict[str, tuple[Any, Any, Any]] = field(default_factory=dict)
+    """``plano → (zonas, losas, puntos de nivel)``: se leen una vez por hoja."""
+
+
+@dataclass(frozen=True)
+class _DelMuro:
+    """Un muro clasificado: sus tramos y los pedazos de cada cara, antes de quitarle huecos y ponerle capas."""
+
+    linea: list[tuple[float, float]]
+    largo: float
+    tramos: list[TramoDelMuro]
+    con_losas: bool
+    niveles: dict[str, NivelDeCara]
+    por_ubicacion: Mapping[str, str] | None
+    pedazos: list[Pedazo]
+    pedazos_sin_mano: list[Pedazo]
+    """Como ``pedazos``, sin contar la cara fijada a mano."""
+
+
+@dataclass(kw_only=True)
+class _Obra(_Geometria):
     plantas: dict[str, dict[str, Any]]
     partidas: list[Partida]
     nodos_con_actividad: set[UUID]
@@ -138,14 +167,8 @@ class _Obra:
     elegidas: dict[tuple[str, str | None, bool], UUID]
     conceptos: dict[str, dict[str, Any]]
     espacios: dict[str, dict[str, Any]]
-    nivel_del_muro: dict[str, NivelDePisoATecho | None]
     vanos: dict[str, list[dict[str, Any]]]
     revestimientos: dict[str, list[dict[str, Any]]]
-    caras: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
-    cerradas: dict[tuple[str, int], dict[tuple[str, str], tuple[tuple[float, float], ...]]]
-    """Como ``caras``, solo lo que da a un espacio cerrado por muros."""
-    hojas: dict[str, tuple[Any, Any, Any]] = field(default_factory=dict)
-    """``plano → (zonas, losas, puntos de nivel)``: se leen una vez por hoja."""
 
 
 class MedidorDeCapas:
@@ -209,10 +232,41 @@ class MedidorDeCapas:
 
     # ── Lo que se lee ────────────────────────────────────────────────────────────────────────────
 
+    async def _recordado(self, clave: tuple[str, ...], armar: Callable[[], Awaitable[Any]]) -> Any:
+        recordado = getattr(self._repo, "recordado", None)
+        return await (armar() if recordado is None else recordado(clave, armar))
+
+    async def _leer_geometria(self, obra_id: UUID, filas: Sequence[Mapping[str, Any]]) -> _Geometria:
+        niveles = await self._niveles.niveles(obra_id)
+        por_muro = nivel_de_cada_muro(niveles, await self._niveles.muros_de_la_obra(obra_id, [str(f["trazo_id"]) for f in filas]))
+        # La red de cada hoja, una vez: todas sus caras a paño (cortan también los muros sin capas).
+        escalas = {str(f["plano_id"]): float(f["escala"]) for f in filas if f["escala"] is not None and float(f["escala"]) > 0}
+        caras: dict[tuple[str, int], Any] = {}
+        cerradas: dict[tuple[str, int], Any] = {}
+        for plano, escala in escalas.items():
+            suyas = await self._recordado(("red", plano), partial(self._red_a_pano, plano, escala))
+            for version, (todas, solo_cerradas) in suyas.items():
+                caras[(plano, version)], cerradas[(plano, version)] = todas, solo_cerradas
+        return _Geometria(
+            niveles={n.id: n for n in niveles if n.id is not None}, nivel_del_muro={t: n for t, (n, _) in por_muro.items()}, caras=caras, cerradas=cerradas,
+        )
+
+    async def _red_a_pano(self, plano_id: str, escala: float) -> dict[int, tuple[Any, Any]]:
+        """``versión del plano → (caras a paño de su red, solo las que dan a un espacio cerrado)``."""
+        segmentos: dict[int, list[Segmento]] = {}
+        for t in await self._repo.red_de_los_planos([UUID(plano_id)]):
+            linea = t["geojson"]["coordinates"]
+            segmentos.setdefault(int(t["version_plano"]), []).append(
+                Segmento(
+                    str(t["trazo_id"]), (float(linea[0][0]), float(linea[0][1])), (float(linea[-1][0]), float(linea[-1][1])),
+                    float(t["grosor_m"] or 0), str(t["alineacion"] or "centro"),
+                )
+            )
+        return {v: (caras_a_pano(lista, escala), caras_a_pano(lista, escala, solo_cerradas=True)) for v, lista in segmentos.items()}
+
     async def _leer(self, obra_id: UUID, filas: Sequence[Mapping[str, Any]]) -> _Obra:
         trazos = [f["trazo_id"] for f in filas]
-        niveles = await self._niveles.niveles(obra_id)
-        por_muro = nivel_de_cada_muro(niveles, await self._niveles.muros_de_la_obra(obra_id, [str(t) for t in trazos]))
+        geometria = await self._leer_geometria(obra_id, filas)
         ids = {str(x["concepto_id"]) for f in filas for lista in (f["capas"] or {}).values() for c in lista for x in c["conceptos"]}
         ids |= {
             str(x["concepto_id"])
@@ -228,17 +282,6 @@ class MedidorDeCapas:
         for r in await self._repo.revestimientos_de_los_muros(trazos):
             revestimientos.setdefault(str(r["muro_id"]), []).append(r)
 
-        # La red de cada hoja, una vez: todas sus caras a paño (cortan también los muros sin capas).
-        escalas = {str(f["plano_id"]): float(f["escala"]) for f in filas if f["escala"] is not None and float(f["escala"]) > 0}
-        segmentos: dict[tuple[str, int], list[Segmento]] = {}
-        for t in await self._repo.red_de_los_planos([UUID(p) for p in escalas]):
-            linea = t["geojson"]["coordinates"]
-            segmentos.setdefault((str(t["plano_id"]), int(t["version_plano"])), []).append(
-                Segmento(
-                    str(t["trazo_id"]), (float(linea[0][0]), float(linea[0][1])), (float(linea[-1][0]), float(linea[-1][1])),
-                    float(t["grosor_m"] or 0), str(t["alineacion"] or "centro"),
-                )
-            )
         con_espacio = any(f["en_la_red"] for f in filas)
         actividades = await self._repo.actividades_de_la_obra(obra_id)
         return _Obra(
@@ -248,7 +291,7 @@ class MedidorDeCapas:
                 for a in actividades
                 if a["prototipo_nodo_id"] is None and a["concepto_id"] is not None
             ],
-            niveles={n.id: n for n in niveles if n.id is not None},
+            **vars(geometria),
             plantas=await self._repo.plantas(obra_id),
             partidas=[_a_partida(f) for f in await self._parametrico.partidas(obra_id)],
             elegidas={
@@ -257,11 +300,8 @@ class MedidorDeCapas:
             },
             conceptos=await self._repo.conceptos_por_id(sorted(ids)),
             espacios={str(e["id"]): e for e in await self._espacios.espacios(obra_id)} if con_espacio else {},
-            nivel_del_muro={t: n for t, (n, _) in por_muro.items()},
             vanos=vanos,
             revestimientos=revestimientos,
-            caras={hoja: caras_a_pano(lista, escalas[hoja[0]]) for hoja, lista in segmentos.items()},
-            cerradas={hoja: caras_a_pano(lista, escalas[hoja[0]], solo_cerradas=True) for hoja, lista in segmentos.items()},
         )
 
     @staticmethod
@@ -295,14 +335,16 @@ class MedidorDeCapas:
             return [(0.0, largo, float(conversion["alt"]), None)]
         return [(0.0, largo, float(await self._trazos.altura_base_de_trazo(UUID(str(f["trazo_id"])))), None)]
 
-    async def _tramos(self, f: Mapping[str, Any], obra: _Obra, linea: Sequence[tuple[float, float]], largo: float) -> tuple[list[TramoDelMuro], bool]:
+    async def _tramos(self, f: Mapping[str, Any], obra: _Geometria, linea: Sequence[tuple[float, float]], largo: float) -> tuple[list[TramoDelMuro], bool]:
         """Los tramos del muro con su base, su altura y lo que hay a cada lado, y si la hoja tiene losas dibujadas."""
         plano_id = UUID(str(f["plano_id"]))
         escala = float(f["escala"])
         if str(plano_id) not in obra.hojas:
-            obra.hojas[str(plano_id)] = (
-                await self._zonas.zonas(plano_id), await self._zonas.losas(plano_id), await self._zonas.puntos_de_nivel(plano_id)
-            )
+
+            async def leer_la_hoja() -> tuple[Any, Any, Any]:
+                return await self._zonas.zonas(plano_id), await self._zonas.losas(plano_id), await self._zonas.puntos_de_nivel(plano_id)
+
+            obra.hojas[str(plano_id)] = await self._recordado(("hoja", str(plano_id)), leer_la_hoja)
         zonas_filas, todas, puntos_de_la_hoja = obra.hojas[str(plano_id)]
 
         def poligonos(geojson: Mapping[str, Any]) -> Any:
@@ -401,7 +443,39 @@ class MedidorDeCapas:
 
     # ── Medir un muro ────────────────────────────────────────────────────────────────────────────
 
-    async def _medir(self, f: Mapping[str, Any], obra: _Obra) -> MuroMedido:
+    async def caras_de_los_vanos(self, obra_id: UUID, vano_ids: Sequence[Any]) -> dict[str, frozenset[str]]:
+        """``vano → a qué caras da`` (A3): la misma clasificación que las capas, mirando solo los pedazos que su rectángulo toca. No se guarda."""
+        vanos = await self._repo.vanos_por_id(vano_ids)
+        if not vanos:
+            return {}
+        filas = await self._repo.muros_de_vanos(obra_id, sorted({str(v["trazo_id"]) for v in vanos}))
+        geo = await self._leer_geometria(obra_id, filas)
+        por_muro = {str(f["trazo_id"]): f for f in filas}
+        salida: dict[str, frozenset[str]] = {}
+        for v in vanos:
+            f = por_muro.get(str(v["trazo_id"]))
+            if f is None:
+                continue
+            muro = None
+            if f["escala"] is not None and float(f["escala"]) > 0:
+                try:
+                    muro = await self._del_muro(f, geo)
+                except ErrorDeCuantificacion:
+                    muro = None
+            if muro is None:  # no se puede medir: lo que diga su ubicación
+                ubicacion = caras_por_ubicacion(str(f["ubicacion"] or "personalizada"), f["muro_partes"] or f["partes_de_plantilla"] or [])
+                a_mano = f["muro_capas"] or {}
+                salida[str(v["id"])] = frozenset((a_mano.get(lado) or {}).get("cara") or ubicacion[lado] for lado in LADOS_DE_MURO)
+                continue
+            (hueco,) = self._vanos([v], muro.tramos, muro.largo)
+            salida[str(v["id"])] = caras_del_hueco(muro.pedazos, hueco.s0, hueco.s1, hueco.z0, hueco.z1)
+        return salida
+
+    async def _del_muro(self, f: Mapping[str, Any], geo: _Geometria) -> _DelMuro:
+        """La clasificación de un muro, una vez por recálculo aunque la pidan sus capas y sus puertas."""
+        return await self._recordado(("muro", str(f["trazo_id"])), partial(self._clasificar, f, geo))
+
+    async def _clasificar(self, f: Mapping[str, Any], obra: _Geometria) -> _DelMuro:
         trazo = str(f["trazo_id"])
         escala = float(f["escala"])
         linea = [(float(p[0]) * escala, float(p[1]) * escala) for p in f["geojson"]["coordinates"]]
@@ -420,7 +494,7 @@ class MedidorDeCapas:
         ubicacion = str(f["ubicacion"] or "")
         por_ubicacion = None
         if ubicacion == "pretil" or not con_losas:
-            por_ubicacion = caras_por_ubicacion(ubicacion, f["muro_partes"] or f["partes_de_plantilla"] or [])
+            por_ubicacion = caras_por_ubicacion(ubicacion or "personalizada", f["muro_partes"] or f["partes_de_plantilla"] or [])
             if del_muro is not None and del_muro.id is not None:
                 tramos = [
                     TramoDelMuro(
@@ -440,11 +514,22 @@ class MedidorDeCapas:
         a_mano = {lado: (ajustes.get(lado) or {}).get("cara") for lado in LADOS_DE_MURO}
         planta_hoja = str(f["planta_id"]) if f["planta_id"] else None
         pedazos = pedazos_del_muro(tramos, intervalos, niveles, planta_hoja=planta_hoja, por_ubicacion=por_ubicacion, cara_a_mano=a_mano)
-        cara_base = {lado: cara_en_la_base(pedazos, lado) for lado in LADOS_DE_MURO}
-        geometria = cara_base
+        sin_mano = pedazos
         if any(a_mano.values()):
             sin_mano = pedazos_del_muro(tramos, intervalos, niveles, planta_hoja=planta_hoja, por_ubicacion=por_ubicacion)
-            geometria = {lado: cara_en_la_base(sin_mano, lado) for lado in LADOS_DE_MURO}
+        return _DelMuro(linea, largo, tramos, con_losas, niveles, por_ubicacion, pedazos, sin_mano)
+
+    async def _medir(self, f: Mapping[str, Any], obra: _Obra) -> MuroMedido:
+        trazo = str(f["trazo_id"])
+        escala = float(f["escala"])
+        muro = await self._del_muro(f, obra)
+        linea, largo, tramos, niveles, pedazos, por_ubicacion, con_losas = (
+            muro.linea, muro.largo, muro.tramos, muro.niveles, muro.pedazos, muro.por_ubicacion, muro.con_losas
+        )
+        ajustes = f["muro_capas"] or {}
+        planta_hoja = str(f["planta_id"]) if f["planta_id"] else None
+        cara_base = {lado: cara_en_la_base(pedazos, lado) for lado in LADOS_DE_MURO}
+        geometria = {lado: cara_en_la_base(muro.pedazos_sin_mano, lado) for lado in LADOS_DE_MURO}
         espacio_de = {"a": f["espacio_izq_id"], "b": f["espacio_der_id"]}
 
         medido = MuroMedido(UUID(trazo), UUID(str(f["plantilla_id"])), str(f["plantilla"]), {})

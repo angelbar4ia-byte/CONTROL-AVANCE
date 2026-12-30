@@ -66,7 +66,8 @@ class ElementoDeArtefactoPeticion(BaseModel):
     cantidad: Decimal = Field(gt=0, le=Decimal(100000), description="En la unidad del concepto.")
     cada_m: Decimal | None = Field(default=None, gt=0, le=Decimal(1000))
     con_extremos: bool = False
-    lados: Literal[3, 4] | None = None
+    lados: Literal[3, 4] | None = Field(default=None, description="En puertas y ventanas, vacío: los del vano (3 si llega al piso).")
+    cara: Literal["interior", "fachada"] | None = Field(default=None, description="Solo en puertas y ventanas: cuenta si el vano da a esa cara. Vacío: siempre.")
     lugar: LugarDelElemento = "su_nivel"
     va: bool = Field(default=True, description="¿Viene puesto?")
     tipos: list[str] | None = Field(default=None, description="En qué tipos va; vacío: en todos.")
@@ -106,6 +107,7 @@ class ElementoDeArtefacto(BaseModel):
     cada_m: Decimal | None
     con_extremos: bool
     lados: int | None
+    cara: Literal["interior", "fachada"] | None = None
     lugar: LugarDelElemento
     va: bool
     tipos: list[str] | None
@@ -306,6 +308,15 @@ class LineaDelColocado(BaseModel):
     otra: OtraQueAlcanza | None = None
 
 
+class MedidaDeElemento(BaseModel):
+    uid: str
+    nombre: str
+    concepto_id: UUID
+    clave: str
+    unidad: str
+    cantidad: Decimal
+
+
 class ArtefactoColocado(BaseModel):
     id: UUID
     trazo_id: UUID | None
@@ -328,6 +339,8 @@ class ArtefactoColocado(BaseModel):
     aviso_de_recorrido: str | None = Field(default=None, description="Por qué no trajo recorrido; solo en la respuesta de quien lo cambió.")
     version_para_actualizar: int | None
     ya_contados: dict[str, str] = Field(default_factory=dict, description="Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta.")
+    caras: list[Literal["interior", "fachada"]] | None = Field(default=None, description="En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan.")
+    medidas: list[MedidaDeElemento] = Field(default_factory=list, description="En una puerta o ventana: lo que mide cada elemento que le aplica.")
 
 
 class ActualizacionDeColocados(BaseModel):

@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * En puertas y ventanas, vacío: los del vano (3 si llega al piso).
+ */
 export type ElementoDeArtefactoPeticionLados = 3 | 4 | null;

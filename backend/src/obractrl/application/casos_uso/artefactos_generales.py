@@ -148,7 +148,7 @@ def _comparable(datos: Mapping[str, Any]) -> tuple[Any, ...]:
             e["uid"], e["nombre"], e.get("servicio"), e["regla"], numero(e["cantidad"]), numero(e.get("cada_m")), bool(e.get("con_extremos")), e.get("lados"),
             e.get("lugar") or SU_NIVEL, bool(e.get("va", True)), tuple(e["tipos"]) if e.get("tipos") is not None else None,
             tuple((str(c["concepto_id"]), c.get("etiqueta"), numero(c.get("cubre_m"))) for c in e["conceptos"]),
-            bool(e.get("recibe_recorridos")),
+            bool(e.get("recibe_recorridos")), e.get("cara"),
         )
         for e in datos["elementos"]
     )
@@ -224,7 +224,7 @@ class GestionarArtefactos:
                     "uid": str(e.get("uid") or uuid.uuid4().hex[:12]),
                     "nombre": _texto_corto(e.get("nombre")) or (nombre_del_elemento(None, conceptos[0]["descripcion"]) if conceptos else ""),
                     "servicio": e.get("servicio"), "regla": str(e.get("regla") or ""), "cantidad": e.get("cantidad"), "cada_m": e.get("cada_m"),
-                    "con_extremos": bool(e.get("con_extremos")), "lados": e.get("lados"), "lugar": e.get("lugar") or SU_NIVEL,
+                    "con_extremos": bool(e.get("con_extremos")), "lados": e.get("lados"), "cara": e.get("cara"), "lugar": e.get("lugar") or SU_NIVEL,
                     "va": e.get("va") is not False, "tipos": list(e["tipos"]) if e.get("tipos") is not None else None, "conceptos": conceptos,
                     "recibe_recorridos": bool(e.get("recibe_recorridos")),
                 }
@@ -719,13 +719,13 @@ class ColocarArtefactos:
         versiones: dict[Any, list[dict[str, Any]]] = {}
         for v in await self._repo.todas_las_versiones():
             versiones.setdefault(v["raiz_id"], []).append(v)
-        ya: dict[str, dict[str, str]] = {}
+        de_vanos: dict[str, dict[str, Any]] = {}
         en_vanos: dict[str, list[Any]] = {}
         for c in colocados:
             if c["vano_id"] is not None:
                 en_vanos.setdefault(str(c["obra_id"]), []).append(c["id"])
         for obra, ids in en_vanos.items():
-            ya.update(await self._tomas.elementos_que_ya_cuenta_su_puerta(UUID(obra), ids))
+            de_vanos.update(await self._tomas.lo_de_sus_vanos(UUID(obra), ids))
         recorridos = await self._muebles.de_colocados([c["id"] for c in colocados])
         lineas = await self._lineas(colocados)
         salida = []
@@ -736,7 +736,8 @@ class ColocarArtefactos:
                 {
                     **c, "nombre": ficha["nombre"], "forma": ficha["forma"], "simbolo": ficha["simbolo"],
                     "version_para_actualizar": con if con and con > c["version"] else None,
-                    "ya_contados": ya.get(str(c["id"]), {}),
+                    "ya_contados": de_vanos.get(str(c["id"]), {}).get("ya_contados", {}),
+                    "caras": de_vanos.get(str(c["id"]), {}).get("caras"), "medidas": de_vanos.get(str(c["id"]), {}).get("medidas", []),
                     "recorridos": recorridos.get(str(c["id"]), []), "aviso_de_recorrido": None, "lineas": lineas.get(str(c["id"]), []),
                 }
             )

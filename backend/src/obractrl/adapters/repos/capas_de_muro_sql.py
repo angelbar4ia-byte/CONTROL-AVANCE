@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from obractrl.adapters.repos.memoria_de_lectura import una_vez_sin_copia
 from obractrl.domain.cuantificacion.capas_de_acabado import ErrorDeCapa
 
 __all__ = ["RepositorioCapasDeMuroSQL"]
@@ -161,8 +162,30 @@ class RepositorioCapasDeMuroSQL:
     async def muros_con_capas(self, obra_id: UUID, trazo_id: UUID | None = None) -> list[dict[str, Any]]:
         """Los muros de la obra cuyo artefacto trae capas (o que tienen capas puestas a mano), con lo que decide qué miden. Con ``trazo_id``, ese muro
         aunque no traiga capas."""
+        return await self._muros(
+            "join muro_plantilla mp on mp.id = t.muro_plantilla_id",
+            "and (cast(:t as uuid) is null and (mp.capas is not null or t.muro_capas is not null) or t.id = cast(:t as uuid))",
+            o=str(obra_id), t=str(trazo_id) if trazo_id else None,
+        )
+
+    async def muros_de_vanos(self, obra_id: UUID, trazo_ids: Sequence[Any]) -> list[dict[str, Any]]:
+        """Esos muros de la obra, tengan o no artefacto: a qué dan sus puertas y ventanas se sabe igual (A3)."""
+        return await self._muros(
+            "left join muro_plantilla mp on mp.id = t.muro_plantilla_id", "and t.id = any(cast(:ids as uuid[]))", o=str(obra_id), ids=[str(i) for i in trazo_ids]
+        )
+
+    async def vanos_por_id(self, ids: Sequence[Any]) -> list[dict[str, Any]]:
+        return await self._filas(
+            "select id, trazo_id, tipo, ancho_m, alto_m, antepecho_m, posicion_m, piezas from vano where id = any(cast(:ids as uuid[]))", ids=[str(i) for i in ids]
+        )
+
+    async def recordado(self, clave: tuple[str, ...], armar: Callable[[], Awaitable[Any]]) -> Any:
+        """Lo ya medido de un muro o de una hoja, una sola vez mientras dure la memoria de lectura (las capas y los vanos miran los mismos muros). No se cambia."""
+        return await una_vez_sin_copia(self._sesion, ("muro_medido", *clave), armar)
+
+    async def _muros(self, unir_la_plantilla: str, condicion: str, **p: Any) -> list[dict[str, Any]]:
         filas = await self._filas(
-            """
+            f"""
             select t.id as trazo_id, t.plano_id, p.nivel_de_obra_id as planta_id, p.escala_m_por_unidad as escala, t.version_plano,
                    ST_AsGeoJSON(t.geometria, 9, 0) as geojson, t.grosor_m, t.alineacion, t.muro_altura_m, t.muro_partes, t.muro_capas,
                    t.muro_plantilla_id as plantilla_id, mp.nombre as plantilla, mp.capas, coalesce(t.muro_ubicacion, mp.ubicacion) as ubicacion,
@@ -172,15 +195,14 @@ class RepositorioCapasDeMuroSQL:
                      order by e.created_at, e.id limit 1) as conversion
               from trazo t
               join plano p on p.id = t.plano_id
-              join muro_plantilla mp on mp.id = t.muro_plantilla_id
+              {unir_la_plantilla}
               left join muro_tramo mt on mt.trazo_id = t.id
              where p.obra_id = :o and geometrytype(t.geometria) = 'LINESTRING' and t.grosor_m is not null and t.hueco_de is null
                and not t.propuesta and t.revestimiento_de is null
-               and (cast(:t as uuid) is null and (mp.capas is not null or t.muro_capas is not null) or t.id = cast(:t as uuid))
+               {condicion}
              order by t.created_at, t.id
-            """,
-            o=str(obra_id),
-            t=str(trazo_id) if trazo_id else None,
+            """,  # noqa: S608
+            **p,
         )
         for f in filas:
             for k in ("geojson", "muro_partes", "muro_capas", "capas", "partes_de_plantilla", "conversion"):

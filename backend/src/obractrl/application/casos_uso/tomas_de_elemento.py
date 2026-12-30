@@ -531,7 +531,7 @@ class SincronizarTomas:
     async def _tomas_de_artefactos(self, obra_id: UUID, solo: UUID | None = None) -> list[Aporte]:
         if self._artefactos is None or self._parametrico is None:
             return []
-        return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, solo=solo)
+        return await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, solo=solo, medidor=self._capas_de_muro)
 
     async def lineas_de_los_colocados(self, obra_id: UUID, colocados: Sequence[Any]) -> dict[str, list[dict[str, Any]]]:
         """Por colocado, lo que mide y cuenta la línea de la que es tramo (I2). Solo lee."""
@@ -540,13 +540,18 @@ class SincronizarTomas:
             await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ids=colocados, de_las_lineas=lineas)
         return lineas
 
-    async def elementos_que_ya_cuenta_su_puerta(self, obra_id: UUID, colocados: Sequence[Any]) -> dict[str, dict[str, str]]:
-        """Por colocado y elemento, lo que no suma porque su puerta o ventana ya lo cuenta. ``colocados``: solo los que están sobre una; los demás nunca lo
-        necesitan. Solo lee."""
+    async def lo_de_sus_vanos(self, obra_id: UUID, colocados: Sequence[Any]) -> dict[str, dict[str, Any]]:
+        """De cada colocado sobre una puerta o ventana: a qué caras da, lo que mide cada elemento y, en ``ya_contados``, lo que no suma porque su puerta o ventana
+        ya lo cuenta. ``colocados``: solo los que están sobre una; los demás nunca lo necesitan. Solo lee."""
+        vanos: dict[str, dict[str, Any]] = {}
         ya: dict[str, dict[str, str]] = {}
         if self._artefactos is not None and self._parametrico is not None:
-            await aportes_de_artefactos(self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ids=colocados, ya_contados=ya)
-        return ya
+            with recordando_lecturas(self._elementos):
+                await aportes_de_artefactos(
+                    self._artefactos, self._parametrico, obra_id, trazos=self._trazos, ids=colocados, ya_contados=ya, medidor=self._capas_de_muro,
+                    de_los_vanos=vanos,
+                )
+        return {i: {**v, "ya_contados": ya.get(i, {})} for i, v in vanos.items()}
 
     async def _tomas_de_castillos_de_la_red(
         self, obra_id: UUID, plantilla_de: dict[Any, Any], omisiones: list[Omision] | None = None

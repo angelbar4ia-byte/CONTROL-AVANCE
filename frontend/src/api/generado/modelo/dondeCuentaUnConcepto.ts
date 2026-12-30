@@ -20,6 +20,8 @@ export interface DondeCuentaUnConcepto {
   /** Por qué no cuenta. */
   texto: DondeCuentaUnConceptoTexto;
   planta_id: DondeCuentaUnConceptoPlantaId;
+  /** Es de fachada: la elección se manda con `fachada` y sin planta. */
+  fachada?: boolean;
   /** Entre cuáles elegir, si está en duda. */
   opciones: OpcionDePartidaDeCapa[];
 }

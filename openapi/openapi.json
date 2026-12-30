@@ -46152,6 +46152,33 @@
             "type": "object",
             "title": "Ya Contados",
             "description": "Por elemento: lo que no suma porque su puerta o ventana ya lo cuenta."
+          },
+          "caras": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "interior",
+                    "fachada"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caras",
+            "description": "En una puerta o ventana: a qué caras da; los elementos de otra cara no cuentan."
+          },
+          "medidas": {
+            "items": {
+              "$ref": "#/components/schemas/MedidaDeElemento"
+            },
+            "type": "array",
+            "title": "Medidas",
+            "description": "En una puerta o ventana: lo que mide cada elemento que le aplica."
           }
         },
         "type": "object",
@@ -71325,6 +71352,12 @@
             ],
             "title": "Planta Id"
           },
+          "fachada": {
+            "type": "boolean",
+            "title": "Fachada",
+            "description": "Es de fachada: la elección se manda con `fachada` y sin planta.",
+            "default": false
+          },
           "opciones": {
             "items": {
               "$ref": "#/components/schemas/OpcionDePartidaDeCapa"
@@ -72921,6 +72954,21 @@
             ],
             "title": "Lados"
           },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara"
+          },
           "lugar": {
             "type": "string",
             "enum": [
@@ -73085,7 +73133,24 @@
                 "type": "null"
               }
             ],
-            "title": "Lados"
+            "title": "Lados",
+            "description": "En puertas y ventanas, vacío: los del vano (3 si llega al piso)."
+          },
+          "cara": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "interior",
+                  "fachada"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cara",
+            "description": "Solo en puertas y ventanas: cuenta si el vano da a esa cara. Vacío: siempre."
           },
           "lugar": {
             "type": "string",
@@ -90777,6 +90842,46 @@
         ],
         "title": "MedidaCuantificacion",
         "description": "Qué métrica del trazo alimenta la cantidad (ENLACE_CUANTIFICACION.\nmedida, MODELO.md §1b). `AREA`/`PERIMETRO`/`LONGITUD` se calculan en\nSQL con `ST_Area`/`ST_Perimeter`/`ST_Length` sobre la geometría\n(§12.11: el dominio nunca toca PostGIS); `CONTEO` no es una función de\nPostGIS, es \"este trazo cuenta como una instancia\"."
+      },
+      "MedidaDeElemento": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "concepto_id",
+          "clave",
+          "unidad",
+          "cantidad"
+        ],
+        "title": "MedidaDeElemento"
       },
       "MedidaDeLosRecorridosElectricos": {
         "properties": {
