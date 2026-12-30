@@ -66,24 +66,19 @@ function tramoDeLaEtiqueta(colocados: readonly ArtefactoColocado[], geometrias: 
 export function marcasDeArtefactos(
   colocados: readonly ArtefactoColocado[],
   trazos: readonly { readonly id?: unknown; readonly geometry: unknown }[],
-  vanos: readonly { readonly id: string; readonly x: number; readonly y: number }[],
 ): EtiquetaDeMedida[] {
   const geometrias = new Map(trazos.map((t) => [String(t.id), t.geometry as Parameters<typeof partesDe>[0]]));
   const conEtiqueta = tramoDeLaEtiqueta(colocados, geometrias);
   return colocados.flatMap((c) => {
+    // Lo que lleva una puerta o ventana se ve al elegirla: una casa tiene veinte o treinta y una marca en cada una taparía el plano.
+    if (c.vano_id !== null) return [];
     const linea = c.lineas?.[0];
     if (linea && !conEtiqueta.has(c.id)) return [];
-    let punto: Punto | null = null;
-    if (c.vano_id !== null) {
-      const v = vanos.find((x) => x.id === c.vano_id);
-      punto = v ? [v.x, v.y] : null;
-    } else {
-      const g = geometrias.get(c.en_trazo);
-      punto = g ? anclaDe(g) : null;
-    }
+    const g = geometrias.get(c.en_trazo);
+    const punto = g ? anclaDe(g) : null;
     if (!punto) return [];
     // Solo un punto se arrastra: una línea o un área se mueven con la herramienta Mover.
-    const esPunto = c.vano_id === null && c.trazo_id !== null && partesDe(geometrias.get(c.en_trazo)!).some((p) => p.tipo !== 'anillo' && p.puntos.length === 1);
+    const esPunto = c.trazo_id !== null && partesDe(geometrias.get(c.en_trazo)!).some((p) => p.tipo !== 'anillo' && p.puntos.length === 1);
     const eje = linea ? ejeDe(geometrias.get(c.en_trazo)!) : undefined;
     return [{
       ...(eje ? { eje } : {}),

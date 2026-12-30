@@ -1891,7 +1891,7 @@ export function EspacioDeTrazo({
 
   function proponerMuebles(mueble: Artefacto, tipo: string, centros: readonly Punto[], radio: number) {
     const puestos = colocacion.colocados.flatMap((c) =>
-      marcasDeArtefactos([c], features, vanosVisibles).map((m) => ({ punto: m.punto, nombre: c.nombre, esElMismo: c.raiz_id === mueble.raiz_id })),
+      marcasDeArtefactos([c], features).map((m) => ({ punto: m.punto, nombre: c.nombre, esElMismo: c.raiz_id === mueble.raiz_id })),
     );
     const { libres, aviso } = sinLoPuesto(centros, puestos, radio);
     setPropuestos({ mueble, tipo, puntos: libres });
@@ -4583,7 +4583,7 @@ export function EspacioDeTrazo({
                     onAviso={setAviso}
                     onError={setAviso}
                     obraId={obraId}
-                    onPonerEnLosQueEstan={() => void accionesDeVano.ponerEnLosQueEstan(obraId)}
+                    onPonerEnLosQueEstan={(tipo) => void accionesDeVano.ponerEnLosQueEstan(obraId, tipo)}
                   />
                 )}
                 {propuestasDelPlano.length > 0 && (
@@ -4731,7 +4731,7 @@ export function EspacioDeTrazo({
                 fantasma={fantasma}
                 etiquetas={[
                   ...etiquetasConZonas,
-                  ...marcasDeArtefactos(colocacion.colocados, features, vanosVisibles),
+                  ...marcasDeArtefactos(colocacion.colocados, features),
                   ...colocacion.pendientes.map((x) => ({
                     tipo: 'artefacto' as const, punto: x.punto, texto: x.de ? rotuloEnElPlano(x.de.nombre, x.de.simbolo) : '…', estado: 'guardando' as const,
                   })),

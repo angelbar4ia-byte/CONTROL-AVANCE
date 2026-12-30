@@ -299,9 +299,9 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
   }
 
   /** A las puertas y ventanas sin artefacto, el de su tipo. */
-  async function ponerEnLosQueEstan(obraId: string) {
+  async function ponerEnLosQueEstan(obraId: string, tipo: string | null) {
     try {
-      const r = await ponerEnVarios.mutateAsync({ obraId, data: {} });
+      const r = await ponerEnVarios.mutateAsync({ obraId, data: { tipo } });
       const ids = r.vanos.map((v) => v.vano_id);
       if (ids.length > 0) {
         historial.registrar({
@@ -311,7 +311,7 @@ export function useAccionesDeVano({ historial, alCambiarHistorial, avisar, alCam
             refrescar();
           },
           rehacer: async () => {
-            await ponerEnVarios.mutateAsync({ obraId, data: { vano_ids: ids.map(vigente) } });
+            await ponerEnVarios.mutateAsync({ obraId, data: { vano_ids: ids.map(vigente), tipo } });
             refrescar();
           },
         });

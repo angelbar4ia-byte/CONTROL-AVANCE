@@ -563,7 +563,7 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
                                       ponerElemento(e.llave, { tipos: siguientes.length === borrador.tipos.length ? null : siguientes });
                                     }}
                                   />
-                                  En {t.nombre}
+                                  En «{t.nombre}»
                                 </label>
                               ))}
                               {puedeEditar && (
@@ -592,13 +592,18 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
             Agregar elemento…
           </button>
         )}
-        {costo && (
-          <p className="artefacto-general__total" data-testid="total-del-artefacto">
-            <span>{cadaQue(costo.por)}</span>
-            {!costo.completo && <span className="badge badge--warn">Incompleto</span>}
-            <strong>{costo.costo === null ? 'Sin precio' : fmtMXN(costo.costo)}</strong>
-          </p>
-        )}
+        {costo &&
+          // Una puerta o ventana que distingue caras no cuesta lo mismo por dentro que en fachada: se dice de las dos, con cada tipo.
+          ((costo.muestras?.length ?? 0) > 0 ? costo.muestras! : [{ ...costo, tipo: null }]).map((m) => (
+            <p key={`${m.tipo}|${m.por}`} className="artefacto-general__total" data-testid="total-del-artefacto">
+              <span>
+                {m.tipo !== null && `${borrador.tipos.find((t) => t.clave === m.tipo)?.nombre ?? m.tipo} · `}
+                {cadaQue(m.por)}
+              </span>
+              {!m.completo && <span className="badge badge--warn">Incompleto</span>}
+              <strong>{m.costo === null ? 'Sin precio' : fmtMXN(m.costo)}</strong>
+            </p>
+          ))}
         <fieldset className="artefacto-general__tipos" disabled={!puedeEditar}>
           <span className="text-xs text-mute">Tipos (opcional)</span>
           {borrador.tipos.map((t) => (

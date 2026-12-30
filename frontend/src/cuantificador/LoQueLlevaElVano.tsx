@@ -23,7 +23,8 @@ interface Props {
   readonly tipo: string;
   readonly onTipo: (tipo: string) => void;
   readonly puedeDefinir: boolean;
-  readonly onPonerEnLosQueEstan: () => void;
+  /** Con el tipo elegido arriba. */
+  readonly onPonerEnLosQueEstan: (tipo: string | null) => void;
   readonly onAviso: (texto: string) => void;
   readonly onError: (texto: string) => void;
 }
@@ -114,8 +115,8 @@ export function LoQueLlevaElVano({ obraId, version, tipo, onTipo, puedeDefinir, 
         </button>
       )}
       {puedeDefinir && porPoner > 0 && (
-        <button type="button" className="btn btn--sm" onClick={onPonerEnLosQueEstan}>
-          {porPoner === 1 ? 'Ponerlo en el que ya está' : `Ponerlos en los ${porPoner} que ya están`}
+        <button type="button" className="btn btn--sm" onClick={() => onPonerEnLosQueEstan(tipoElegido ?? null)}>
+          {porPoner === 1 ? 'Ponerlo en el vano que ya está' : `Ponerlo en los ${porPoner} vanos que ya están`}
         </button>
       )}
     </div>

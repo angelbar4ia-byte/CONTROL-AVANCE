@@ -3545,6 +3545,8 @@ html[data-theme="oscuro"] .corte-capas__capa[data-dibujo="azulejo"] { --color: #
 .artefacto-general__tabla .is-num { white-space: nowrap; }
 .artefacto-general__que { width: 46%; }
 .artefacto-general__detalle { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+/* Un tipo de nombre largo («solo en Marco solo en fachada…») parte su renglón: entero, ensancha la tabla y el panel en un teléfono. */
+.artefacto-general__detalle .badge { white-space: normal; }
 .artefacto-general .artefacto-general__cuanto { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .artefacto-general .artefacto-general__numero { width: 76px; }
 .artefacto-general .artefacto-general__regla { width: auto; max-width: 100%; }

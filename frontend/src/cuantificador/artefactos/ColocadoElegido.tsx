@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import type { ErrorApi } from '@/api/cliente';
+import { useCapasDelMuroApiV1TrazosTrazoIdMuroCapasGet } from '@/api/generado/acabados-del-muro-por-capas/acabados-del-muro-por-capas';
 import {
   useActualizarArtefactosColocadosApiV1ObrasObraIdArtefactosRaizIdActualizarPost,
   useCambiarArtefactoColocadoApiV1ArtefactosColocadosColocadoIdPut,
@@ -15,6 +16,7 @@ import type { ArtefactoColocado, OpcionDeElemento } from '@/api/generado/modelo'
 import { ErrorBanner } from '@/lib/ErrorBanner';
 
 import { estadoDe, type EstadoDelArtefacto } from '../artefactosDelVano';
+import { tieneAcabados } from '../CapasDelMuro';
 import { DondeCuenta } from '../DondeCuenta';
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
 import { LoQueCuentaLaLinea, SubidaDelTramo } from './LineaDelTramo';
@@ -33,6 +35,23 @@ interface Props {
 /** A qué dan las caras de un vano, dicho como se lee. */
 const DA_A = (caras: readonly string[]): string => caras.map((c) => (c === 'fachada' ? 'fachada' : 'interior')).join(' y ');
 
+/** Dónde se cambia la cara, si el muro lo permite desde su panel; si no, de dónde salió. */
+function DeDondeSaleLaCara({ trazoId, onIrAlMuro }: { readonly trazoId: string; readonly onIrAlMuro: (() => void) | undefined }) {
+  const capas = useCapasDelMuroApiV1TrazosTrazoIdMuroCapasGet(trazoId);
+  if (!capas.data) return null;
+  if (!capas.data.plantilla_id || !tieneAcabados(capas.data)) return <span className="text-mute text-xs">Sale de las losas dibujadas.</span>;
+  return (
+    <>
+      <span className="text-mute text-xs">Si no es así, la cara se cambia en su muro.</span>
+      {onIrAlMuro && (
+        <button type="button" className="btn btn--sm" style={{ alignSelf: 'flex-start' }} onClick={onIrAlMuro}>
+          Ir al muro
+        </button>
+      )}
+    </>
+  );
+}
+
 export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso, onCambioDelVano, onIrAlMuro }: Props) {
   const qc = useQueryClient();
   const ficha = useVerArtefactoApiV1ArtefactosArtefactoIdGet(colocado.artefacto_id);
@@ -46,7 +65,8 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso, onCamb
   async function hacer(accion: () => Promise<unknown>, aviso: string, despues?: Partial<EstadoDelArtefacto> | null) {
     setError(null);
     try {
-      const antes = estadoDe(colocado);
+      // Lo de pantalla, no lo que se leyó: mientras se vuelve a leer, `colocado` todavía no trae el cambio anterior.
+      const antes = { ...estadoDe(colocado), opciones };
       await accion();
       if (colocado.vano_id !== null && despues !== undefined) onCambioDelVano?.(antes, despues === null ? null : { ...antes, ...despues });
       await qc.invalidateQueries({ predicate: (q) => ES_DE_ARTEFACTOS(q.queryKey) });
@@ -101,12 +121,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso, onCamb
           <span className="text-sm">
             Da a: <strong>{DA_A(caras)}</strong>
           </span>
-          <span className="text-mute text-xs">Si no es así, la cara se cambia en su muro.</span>
-          {onIrAlMuro && (
-            <button type="button" className="btn btn--sm" onClick={onIrAlMuro}>
-              Ir al muro
-            </button>
-          )}
+          <DeDondeSaleLaCara trazoId={colocado.en_trazo} onIrAlMuro={onIrAlMuro} />
         </div>
       )}
       {ficha.data && ficha.data.tipos.length > 0 && (

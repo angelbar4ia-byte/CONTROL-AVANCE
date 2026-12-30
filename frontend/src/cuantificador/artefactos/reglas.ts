@@ -235,6 +235,12 @@ export function contraElPresupuesto(elementos: readonly ElementoCosteado[]): { r
 /** «Cada una» para lo que va por pieza; en lo demás, la unidad en que se cuesta. */
 export const cadaQue = (por: string): string => (por === 'por pieza' ? 'Cada una' : `${por.charAt(0).toUpperCase()}${por.slice(1)}`);
 
+/** Nombres de tipos en una frase: entre comillas, porque traen palabras como «solo en» o «Sin» que se confunden con ella. */
+function entreComillas(nombres: readonly string[]): string {
+  const citados = nombres.map((n) => `«${n}»`);
+  return citados.length < 2 ? (citados[0] ?? '') : `${citados.slice(0, -1).join(', ')} y ${citados[citados.length - 1]}`;
+}
+
 /** Lo que de un elemento no es lo normal: se ve sin abrir «Más». */
 export function loQueNoEsNormal(e: ElementoDelBorrador, tipos: Borrador['tipos']): string[] {
   const salida: string[] = [];
@@ -242,7 +248,7 @@ export function loQueNoEsNormal(e: ElementoDelBorrador, tipos: Borrador['tipos']
   if (e.lugar === 'donde_arranca') salida.push('en la losa donde se para');
   if (e.cara) salida.push(e.cara === 'interior' ? 'cara interior' : 'cara de fachada');
   if (e.lados !== null) salida.push(`${e.lados} lados`);
-  if (e.tipos !== null && tipos.length > 0) salida.push(`solo en ${tipos.filter((t) => e.tipos?.includes(t.clave)).map((t) => t.nombre).join(', ') || 'ningún tipo'}`);
+  if (e.tipos !== null && tipos.length > 0) salida.push(`solo en ${entreComillas(tipos.filter((t) => e.tipos?.includes(t.clave)).map((t) => t.nombre)) || 'ningún tipo'}`);
   if (e.conceptos.length > 1) salida.push(e.conceptos.length === 2 ? '1 equivalente' : `${e.conceptos.length - 1} equivalentes`);
   if (e.regla === 'uno_cada' && e.con_extremos) salida.push('con los extremos');
   return salida;

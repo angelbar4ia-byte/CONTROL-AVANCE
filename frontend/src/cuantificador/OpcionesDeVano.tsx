@@ -71,7 +71,7 @@ interface Props {
   readonly onAviso: (texto: string) => void;
   readonly onError: (texto: string) => void;
   readonly obraId: string;
-  readonly onPonerEnLosQueEstan: () => void;
+  readonly onPonerEnLosQueEstan: (tipo: string | null) => void;
 }
 
 /** La versión que se coloca: la elegida o, si no, la primera de su tipo. */
