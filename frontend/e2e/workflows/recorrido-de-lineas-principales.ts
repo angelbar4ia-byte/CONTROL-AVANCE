@@ -1,6 +1,6 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, planoQuieto, test } from '../infraestructura';
 
 /**
  * Las líneas principales de agua y drenaje (I2), de punta a punta:
@@ -9,12 +9,10 @@ import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestruc
  *  3. Al pasarse de lo que cubre lo mayor se dice cuánto falta.
  *  4. Se elige otra a mano y se le pone subida; se borra un tramo y se deshace sin perder ninguna de las dos.
  *
- * Se llama `zzz-` porque carga artefactos de instalación en la organización, como `zzz-muebles-de-instalacion`.
+ * No es un spec: lo registra `zzz-muebles-de-instalacion`, después de sus pruebas. Los dos usan «Cargar muebles de instalación», que carga la biblioteca de toda
+ * la organización con los conceptos que existan en ese momento: en dos archivos correrían a la vez y uno dejaría a medias lo que usa el otro.
  * Rango de alto de castillo reservado: 45.0 (no crea muros ni castillos).
  * Con `E2E_CAPTURAS=<carpeta>` guarda las pantallas en 1440, 720 y 390, en claro y oscuro.
- *
- * Corre al final (`zzzz-`): «Cargar muebles de instalación» carga la biblioteca entera para la organización, con los elementos cuyos conceptos existan en ese
- * momento. Antes de `zzz-muebles-de-instalacion` dejaría a medias los muebles que ese recorrido usa.
  */
 
 const CLAVES = [
@@ -91,19 +89,8 @@ async function capturar(page: Page, que: string, mirar: Locator): Promise<void> 
   await page.setViewportSize(antes);
 }
 
-/** Antes de medir sobre el plano: la barra de niveles llega después que los trazos, pasa a otro renglón y lo baja. */
-async function planoQuieto(page: Page, lienzo: Locator): Promise<void> {
-  await expect(lienzo).toHaveAttribute('data-encuadre', 'listo');
-  await expect(page.getByTestId('barra-de-niveles').locator('button[aria-pressed]').first()).toBeVisible();
-  await cajaEstable(page, lienzo);
-}
-
-test.use({ deviceScaleFactor: 2 });
-
-test.describe('Cuantificador · líneas principales', () => {
-  test.setTimeout(150_000);
-
-  test('cargar, validar, trazar en dos tramos, pasarse del largo, elegir a mano, borrar un tramo y deshacer', async ({ page, request }) => {
+export function recorridoDeLineasPrincipales(): void {
+  test('líneas principales: cargar, validar, trazar en dos tramos, pasarse del largo, elegir a mano, borrar un tramo y deshacer', async ({ page, request }) => {
     const e = await prepararEscena(request);
     const puestos = () => llamarApi<Puesto[]>(request, 'control', 'GET', `/planos/${e.planoId}/artefactos`);
     const laLinea = async () => (await puestos())[0]?.lineas[0];
@@ -226,4 +213,4 @@ test.describe('Cuantificador · líneas principales', () => {
     expect(despues.largo_m).toBeCloseTo(antes.largo_m, 2);
     expect((await puestos()).map((p) => p.subida_m).sort()).toEqual([0, 2.7]);
   });
-});
+}

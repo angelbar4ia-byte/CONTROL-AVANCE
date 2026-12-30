@@ -1,6 +1,8 @@
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, planoQuieto, pulsarMarca, test } from '../infraestructura';
+
+import { recorridoDeLineasPrincipales } from './recorrido-de-lineas-principales';
 
 /**
  * Los muebles de instalación completos (I1), de punta a punta:
@@ -9,6 +11,7 @@ import { cajaEstable, entrarComo, expect, llamarApi, pulsarMarca, test } from '.
  *  3. Tres contactos seguidos, quitar el último, girar uno y mover, borrar y deshacer dos veces con sus recorridos.
  *  4. Un punto ya dibujado recibe su mueble.
  *  5. «Buscar los iguales» propone un mueble sin contarlo, dice lo que ya está puesto y lo aceptado se puede deshacer.
+ *  6. Las líneas principales (I2), que se cargan con la misma biblioteca: van en `recorrido-de-lineas-principales.ts`.
  *
  * Se llama `zzz-` porque corre al final: cargados los muebles en la organización, un punto ofrece «Poner un mueble» en lugar de las salidas.
  * Rango de alto de castillo reservado: 44.0 (no crea muros ni castillos).
@@ -68,13 +71,6 @@ async function capturar(page: Page, que: string, mirar: Locator): Promise<void> 
   }
   await page.evaluate(() => (document.documentElement.dataset.theme = 'claro'));
   await page.setViewportSize(antes);
-}
-
-/** Antes de medir sobre el plano: la barra de niveles llega después que los trazos, pasa a otro renglón y lo baja. */
-async function planoQuieto(page: Page, lienzo: Locator): Promise<void> {
-  await expect(lienzo).toHaveAttribute('data-encuadre', 'listo');
-  await expect(page.getByTestId('barra-de-niveles').locator('button[aria-pressed]').first()).toBeVisible();
-  await cajaEstable(page, lienzo);
 }
 
 test.use({ deviceScaleFactor: 2 });
@@ -200,6 +196,7 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await page.keyboard.press('Control+z');
     await expect.poll(async () => (await puestos()).length, { timeout: 30_000 }).toBe(2);
     await expect.poll(async () => (await trazos()).filter((t) => t.geometry.type === 'LineString').length).toBe(4);
+    await expect(page.getByText(/^Deshecho: /)).toBeVisible(); // mientras deshace, la pantalla ignora la tecla
     await page.keyboard.press('Control+z');
     await expect.poll(dibujo, { timeout: 30_000 }).toEqual(antes);
 
@@ -322,5 +319,6 @@ test.describe('Cuantificador · muebles de instalación', () => {
     await page.keyboard.press('Control+z');
     await expect.poll(cuantos, { timeout: 90_000 }).toBe(203);
   });
-});
 
+  recorridoDeLineasPrincipales();
+});

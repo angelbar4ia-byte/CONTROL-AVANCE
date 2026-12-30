@@ -477,6 +477,19 @@ export async function cajaEstable(
 }
 
 /**
+ * Espera a que el plano de una obra con niveles deje de moverse, antes de pulsar en él por coordenadas.
+ *
+ * La barra de niveles llega después que el plano, pasa a otro renglón y lo baja 39 px. Si llega entre medir el lienzo y pulsar, el clic
+ * cae fuera del trazo y la prueba se queda esperando un detalle que no abre. `cajaEstable` sola no lo ve si la barra tarda más.
+ * Una hoja sin imagen ni trazos (`vacio`) no se encuadra: sigue «pendiente» hasta que tenga algo.
+ */
+export async function planoQuieto(page: Page, lienzo: Locator, { vacio = false }: { vacio?: boolean } = {}): Promise<void> {
+  await expect(lienzo).toHaveAttribute('data-encuadre', vacio ? 'pendiente' : 'listo');
+  await expect(page.getByTestId('barra-de-niveles').locator('button[aria-pressed]').first()).toBeVisible();
+  await cajaEstable(page, lienzo);
+}
+
+/**
  * Un alto de castillo propio de cada spec: la firma anti-duplicados (M-29) rechaza un elemento idéntico a otro, y todos los specs comparten la
  * base. Cada spec reserva un rango de 0.1 m que NINGÚN otro usa (la firma redondea a 1e-6):
  *   0.5 zz-elementos-clasificacion · 2.0 zj-colocar-elemento · 2.5 zz-colocar-plantilla · 3.0 zs-toma-de-elementos · 3.1 zz-insumos-del-elemento · 7.0 zz-muro-de-sillar ·
@@ -516,7 +529,7 @@ export async function cajaEstable(
  *   41.0 zz-cada-cosa-en-su-partida (reservado: el spec no crea castillos, sus muros son de tabique; si coloca uno lo hace con `altoPropio(41)`).
  *   43.0 zz-salidas-una-sola-vez (reservado: el spec no crea muros ni castillos; si coloca uno lo hace con `altoPropio(43)`).
  *   44.0 zzz-muebles-de-instalacion (reservado: el spec no crea muros ni castillos; si coloca uno lo hace con `altoPropio(44)`).
- *   45.0 zzzz-lineas-principales (reservado: el spec no crea muros ni castillos; si coloca uno lo hace con `altoPropio(45)`).
+ *   45.0 recorrido-de-lineas-principales (reservado: no crea muros ni castillos; si coloca uno lo hace con `altoPropio(45)`).
  * Un spec nuevo que cree castillos con alto aleatorio toma un rango libre (p. ej. 7.0, 8.0) y lo anota aquí. Los castillos con `largo` propio
  * (0.15 + n/1e4 en zz-artefacto y zz-drivers; 0.40 a 0.41 en los de prototipos) tienen su propio espacio.
  */

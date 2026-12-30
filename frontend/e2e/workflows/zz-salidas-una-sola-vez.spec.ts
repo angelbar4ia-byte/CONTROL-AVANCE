@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
-import { entrarComo, expect, llamarApi, test } from '../infraestructura';
+import { entrarComo, expect, llamarApi, planoQuieto, test } from '../infraestructura';
 
 /**
  * Cada salida de instalación cuenta una sola vez (D1), de punta a punta:
@@ -115,7 +115,7 @@ test.describe('Cuantificador · cada salida cuenta una sola vez', () => {
     await entrarComo(page, 'control');
     await page.goto(`/cuantificador?obra=${e.obraId}&plano=${e.planoId}`);
     const lienzo = page.getByRole('img', { name: 'Plano con sus trazos' });
-    await expect(lienzo).toBeVisible();
+    await planoQuieto(page, lienzo, { vacio: true });
     const barra = page.getByRole('region', { name: 'Paletas de herramientas' });
     const clic = async (fx: number, fy: number) => {
       const caja = (await lienzo.boundingBox())!;

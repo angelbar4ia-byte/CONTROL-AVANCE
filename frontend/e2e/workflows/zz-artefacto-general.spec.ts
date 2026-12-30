@@ -176,6 +176,8 @@ test.describe('Cuantificador · Artefacto general', () => {
       await expect(page.getByTestId('trazando-con')).toContainText(`«${nombre}»`);
       await pulsarMarca(page, zona);
       await expect(page.getByText('Artefacto puesto en la puerta o ventana.')).toBeVisible();
+      // Ese aviso es igual las dos veces: «Deshacer» dice cuál fue el último.
+      await expect(page.getByRole('button', { name: 'Deshacer', exact: true })).toHaveAttribute('title', new RegExp(`^Deshacer: ${nombre} `));
       await page.keyboard.press('Escape');
       await expect(page.getByTestId('trazando-con')).toHaveCount(0);
     };
@@ -186,12 +188,17 @@ test.describe('Cuantificador · Artefacto general', () => {
     await expect.poll(puestos).not.toEqual([primero]);
     const [segundo] = await puestos();
 
+    // Mientras deshace o rehace, la pantalla ignora la tecla, y el servidor tiene el cambio antes de que ella acabe: su aviso dice cuándo seguir.
+    const aviso = page.getByRole('status');
     await page.keyboard.press('Control+z'); // vuelve el que había
     await expect.poll(puestos).toEqual([primero]);
+    await expect(aviso).toContainText(`Deshecho: ${nombres[1]}`);
     await page.keyboard.press('Control+z'); // y la puerta queda sin artefacto
     await expect.poll(puestos).toEqual([]);
+    await expect(aviso).toContainText(`Deshecho: ${nombres[0]}`);
     await page.keyboard.press('Control+y');
     await expect.poll(puestos).toEqual([primero]);
+    await expect(aviso).toContainText(`Rehecho: ${nombres[0]}`);
     await page.keyboard.press('Control+y');
     await expect.poll(puestos).toEqual([segundo]);
   });
