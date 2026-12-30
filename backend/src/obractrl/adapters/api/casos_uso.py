@@ -1509,12 +1509,23 @@ def obtener_catalogos_de_artefacto(sesion: SesionRLS) -> CatalogosDeArtefacto:
     return CatalogosDeArtefacto(repo=RepositorioCatalogosDeArtefactoSQL(sesion), uow=UnidadDeTrabajoSQL(sesion))
 
 
-def obtener_gestionar_zonas_de_losa(sesion: SesionRLS) -> GestionarZonasDeLosa:
+def _zonas_de_losa(sesion: SesionRLS, tomas: SincronizarTomas | None = None) -> GestionarZonasDeLosa:
     return GestionarZonasDeLosa(
         zonas=RepositorioZonasDeLosaSQL(sesion),
         trazos=RepositorioTrazosSQL(sesion),
         uow=UnidadDeTrabajoSQL(sesion),
+        tomas=tomas,
     )
+
+
+def obtener_gestionar_zonas_de_losa(sesion: SesionRLS) -> GestionarZonasDeLosa:
+    """Sin sincronizador: es la que usan quienes solo leen, entre ellos el propio sincronizador."""
+    return _zonas_de_losa(sesion)
+
+
+def obtener_zonas_de_losa_que_rehacen(sesion: SesionRLS) -> GestionarZonasDeLosa:
+    """La de las rutas, que cambian losas y rehacen la obra."""
+    return _zonas_de_losa(sesion, _sincronizador_de_tomas(sesion))
 
 
 def obtener_consultar_fachada_por_bandas(sesion: SesionRLS) -> ConsultarFachadaPorBandas:
@@ -2404,7 +2415,7 @@ GestionarPlantillasDeMuroDep = Annotated[GestionarPlantillasDeMuro, Depends(obte
 GestionarCapasDeAcabadoDep = Annotated[GestionarCapasDeAcabado, Depends(obtener_gestionar_capas_de_acabado)]
 CapasDelMuroDep = Annotated[CapasDelMuro, Depends(obtener_capas_del_muro)]
 PartidasDeCapaDep = Annotated[PartidasDeCapa, Depends(obtener_partidas_de_capa)]
-GestionarZonasDeLosaDep = Annotated[GestionarZonasDeLosa, Depends(obtener_gestionar_zonas_de_losa)]
+GestionarZonasDeLosaDep = Annotated[GestionarZonasDeLosa, Depends(obtener_zonas_de_losa_que_rehacen)]
 GestionarPropuestasDeLosaDep = Annotated[GestionarPropuestasDeLosa, Depends(obtener_gestionar_propuestas_de_losa)]
 GestionarMatrizDeLosaDep = Annotated[GestionarMatrizDeLosa, Depends(obtener_gestionar_matriz_de_losa)]
 GestionarPropuestasDeRellenoDep = Annotated[GestionarPropuestasDeRelleno, Depends(obtener_gestionar_propuestas_de_relleno)]

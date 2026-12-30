@@ -729,9 +729,11 @@ class SincronizarTomas:
         return obra
 
     async def del_trazo_con_artefacto(self, trazo_id: UUID) -> None:
-        """Rehace la obra si el trazo lleva un artefacto: su largo o su área cambiaron (dentro de la transacción de quien llama)."""
+        """Rehace la obra si el trazo lleva un artefacto o es una losa: su largo o su área cambiaron (dentro de la transacción de quien llama)."""
         if self._artefactos is not None and (puesto := await self._artefactos.colocado_en(trazo_id=trazo_id)) is not None:
             await self.de_la_obra(UUID(str(puesto["obra_id"])))
+        elif (trazo := await self._elementos.trazo_de(trazo_id)) is not None and trazo.get("es_losa"):
+            await self.de_la_obra(await self._elementos.obra_del_trazo(trazo_id))
 
     async def del_plano_con_artefactos(self, plano_id: UUID) -> None:
         """Lo mismo para todo un plano: se le cambió la escala."""
@@ -739,11 +741,12 @@ class SincronizarTomas:
             await self.de_la_obra(UUID(str(puestos[0]["obra_id"])))
 
     async def obra_si_es_elemento(self, trazo_id: UUID) -> UUID | None:
-        """La obra del trazo, si lo que toma depende de él: un elemento, un muro con plantilla o un tramo de la red (aunque no tenga artefacto, lleva los castillos de la regla de
-        la hoja y esos suman). Es lo que se rehace al trazarlo, moverlo, cambiarle la altura o borrarlo. Un muro suelto sin plantilla no lleva castillos: `None`."""
+        """La obra del trazo, si lo que toma depende de él: un elemento, una losa (dice qué da a fachada), un muro con plantilla o un tramo de la red (aunque no tenga artefacto,
+        lleva los castillos de la regla de la hoja y esos suman). Es lo que se rehace al trazarlo, moverlo, cambiarle la altura o borrarlo. Un muro suelto sin plantilla no lleva castillos: `None`."""
         trazo = await self._elementos.trazo_de(trazo_id)
         if trazo is None or (
             trazo["elemento_parametrico_id"] is None and not trazo.get("muro_plantilla_id") and not trazo.get("es_tramo") and not trazo.get("con_artefacto")
+            and not trazo.get("es_losa")
         ):
             return None
         return await self._elementos.obra_del_trazo(trazo_id)
