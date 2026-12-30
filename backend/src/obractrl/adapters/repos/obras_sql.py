@@ -246,11 +246,13 @@ class RepositorioObrasSQL:
 
         `orden` solo es comparable **dentro** de un mismo padre (es una
         columna por nivel, no una posición global), así que un `ORDER BY
-        orden` plano intercalaría ramas distintas. El CTE recursivo arma la
-        ruta de "orden"s desde la raíz (`array[orden_raíz, orden_hijo, …]`) y
-        ordena por esa ruta —lo que da el recorrido en profundidad,
-        padre-antes-que-hijos, que necesita el workflow A (§11.3) para crear
-        las `Actividad` en el orden correcto del árbol.
+        orden` plano intercalaría ramas distintas: se recorre en profundidad,
+        padre-antes-que-hijos, que es lo que necesita el workflow A (§11.3).
+
+        Dos hermanos pueden traer el mismo `orden` —un ensamble agrega los
+        suyos con 0— y entonces van por nombre, cada uno con su rama entera.
+        `RepositorioActividades.programacion_de_obra` recorre igual: la lista y
+        el árbol del programa no pueden contradecirse.
         """
         filas = (
             await self._sesion.execute(
@@ -259,8 +261,7 @@ class RepositorioObrasSQL:
                     with recursive arbol as (
                         select id, parent_id, tipo, nombre, clave,
                                concepto_id, nivel_id, etapa_id, orden,
-                               cantidad, ponderacion,
-                               array[orden] as ruta
+                               cantidad, ponderacion
                         from prototipo_nodo
                         where prototipo_id = :prototipo_id
                           and parent_id is null
@@ -269,11 +270,10 @@ class RepositorioObrasSQL:
 
                         select h.id, h.parent_id, h.tipo, h.nombre, h.clave,
                                h.concepto_id, h.nivel_id, h.etapa_id, h.orden,
-                               h.cantidad, h.ponderacion,
-                               a.ruta || h.orden
+                               h.cantidad, h.ponderacion
                         from prototipo_nodo h
                         join arbol a on h.parent_id = a.id
-                    )
+                    ) search depth first by orden, nombre, id set ruta
                     select id, parent_id, tipo, nombre, clave, concepto_id,
                            nivel_id, etapa_id, orden, cantidad, ponderacion
                     from arbol

@@ -37,10 +37,15 @@ import type { Tramo } from './tramos';
 export interface FilaGantt {
   readonly actividadId: string;
   readonly descripcion: string;
+  /** El suyo o, si no tiene, el de su etapa (§8.3). */
   readonly frenteId: string | null;
+  /** El de su etapa: si `frenteId` es otro, la actividad trae uno propio. Solo en el programa. */
+  readonly frenteDeEtapaId?: string | null;
   /** Solo lo trae el programa; la ruta crítica no expone etapa. */
   readonly etapaId: string | null;
   readonly nivelId: string | null;
+  readonly nivel?: string | null;
+  readonly etapa?: string | null;
   /** `YYYY-MM-DD` o `null` si la actividad todavía no tiene fechas. */
   readonly inicio: string | null;
   readonly fin: string | null;
@@ -65,6 +70,14 @@ export interface FilaGantt {
   readonly cuadrillas?: number;
 }
 
+/**
+ * En qué parte de la obra va: su nivel y su etapa. Un frente repite el mismo concepto en cada
+ * nivel, y sin esto los castillos de planta baja y los de planta alta se leen iguales.
+ */
+export function lugarDe(fila: FilaGantt): string {
+  return [fila.nivel, fila.etapa].filter(Boolean).join(' · ');
+}
+
 /** Decimal del contrato (cadena) → número; `null` si no viene o no es finito. */
 function aNumero(valor: string | number | null | undefined): number | null {
   if (valor === null || valor === undefined || valor === '') return null;
@@ -85,8 +98,11 @@ function filaDePrograma(actividad: ActividadProgramadaRespuesta): FilaGantt {
     actividadId: actividad.id,
     descripcion: actividad.descripcion ?? actividad.id,
     frenteId: actividad.frente_id ?? null,
+    frenteDeEtapaId: actividad.frente_de_etapa_id ?? null,
     etapaId: actividad.etapa_id ?? null,
     nivelId: actividad.nivel_id ?? null,
+    nivel: actividad.nivel_descripcion ?? null,
+    etapa: actividad.etapa_descripcion ?? null,
     inicio: actividad.fecha_inicio ?? null,
     fin: actividad.fecha_termino ?? null,
     origenFechas: tieneFechas ? 'programa' : 'sin_fecha',
@@ -111,6 +127,8 @@ function filaDeRuta(actividad: ActividadEnRutaRespuesta): FilaGantt {
     frenteId: actividad.frente_id ?? null,
     etapaId: null,
     nivelId: null,
+    nivel: actividad.nivel_descripcion ?? null,
+    etapa: actividad.etapa_descripcion ?? null,
     inicio: actividad.inicio_temprano,
     fin: actividad.fin_temprano,
     origenFechas: 'cpm',
@@ -196,14 +214,12 @@ const SIN_FRENTE = '__sin_frente__';
  * Agrupa por **frente**, y dentro del título se antepone la **etapa** que el
  * catálogo de frentes ya trae (`FrenteRespuesta.etapa`, §8.3).
  *
- * Se agrupa por frente y no por `etapa_id` de la actividad porque `etapa_id`
- * solo viaja en `GET /obras/{id}/programa` —que Residente y Super intendente
- * no pueden pedir (§11.2)— y el contrato no expone un catálogo de etapas con
- * el que resolver su nombre. El frente sí lo traen las dos respuestas y
- * `GET /frentes` es de todos los roles.
+ * Se agrupa por frente porque así se contrata la obra (0045, 0046). La etapa y
+ * el nivel de cada actividad son los encabezados que pone el Gantt adentro.
  *
- * El orden de los grupos es el `orden` del catálogo (§8.3); las filas dentro
- * de cada grupo conservan el orden en que llegaron del servidor.
+ * El orden de los grupos es el del catálogo —`orden` y, si se repite, la clave,
+ * como en «Frentes de obra»—; las filas dentro de cada grupo conservan el orden
+ * en que llegaron del servidor, que es el del árbol de la obra (§7.4).
  */
 export function agruparPorFrente(
   filas: readonly FilaGantt[],
@@ -229,15 +245,21 @@ export function agruparPorFrente(
     });
   }
 
-  grupos.sort((a, b) => ordenDe(a.clave, porId) - ordenDe(b.clave, porId));
+  grupos.sort(
+    (a, b) =>
+      ordenDe(a.clave, porId) - ordenDe(b.clave, porId) ||
+      (porId.get(a.clave)?.clave ?? '').localeCompare(porId.get(b.clave)?.clave ?? ''),
+  );
   return grupos;
 }
 
 function tituloDeGrupo(clave: string, frente: FrenteRespuesta | undefined): string {
   if (clave === SIN_FRENTE) return 'Sin frente asignado';
-  if (!frente) return clave;
+  if (!frente) return 'Frente que no está en el catálogo';
   const etapa = frente.etapa ?? null;
-  return etapa === null ? `${frente.clave} · ${frente.nombre}` : `${etapa} · ${frente.nombre}`;
+  const titulo =
+    etapa === null ? `${frente.clave} · ${frente.nombre}` : `${etapa} · ${frente.nombre}`;
+  return frente.estatus === 'inactivo' ? `${titulo} (dado de baja)` : titulo;
 }
 
 /** Frentes desconocidos y el cajón "sin frente" van al final, en ese orden. */

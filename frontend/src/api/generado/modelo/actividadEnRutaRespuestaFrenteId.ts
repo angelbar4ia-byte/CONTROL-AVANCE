@@ -6,4 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3).
+ */
 export type ActividadEnRutaRespuestaFrenteId = string | null;

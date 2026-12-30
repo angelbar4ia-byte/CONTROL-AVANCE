@@ -373,6 +373,8 @@ Fuente única de verdad para nomenclatura, tipos, enumeraciones, unidades y tér
 ### 8.3 Frentes canónicos (catálogo base)
 `PRE` Preliminares · `CIM` Cimentación · `EST` Estructura · `ALB` Albañilería · `HID` Hidrosanitaria · `ELE` Eléctrica · `ACA` Acabados · `HER` Herrería / carpintería.
 
+Un frente agrupa varias etapas constructivas y cada etapa pertenece a uno solo (0045). El frente de una actividad es el suyo, si trae uno propio, o el de su etapa. El programa de obra se lee por frentes y, dentro de cada uno, en el orden del árbol del prototipo (§7.4).
+
 ### 8.4 Unidades canónicas (semilla)
 `m2` · `m3` · `ml` · `pza` · `kg` · `ton` · `lote` · `jornal` · `global` · `viaje` · `%`.
 

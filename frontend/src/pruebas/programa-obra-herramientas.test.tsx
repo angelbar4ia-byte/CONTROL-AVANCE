@@ -189,16 +189,18 @@ describe('filtro en el árbol', () => {
 });
 
 describe('exportar CSV', () => {
-  it('nombra predecesoras, escapa y neutraliza fórmulas', () => {
+  it('dice en qué parte de la obra va, nombra predecesoras, escapa y neutraliza fórmulas', () => {
     const previa = fila({ actividadId: 'p', descripcion: 'Trazo, nivel' });
     const f = fila({
       descripcion: '=SUMA(A1)',
+      nivel: 'PLANTA BAJA',
+      etapa: 'Estructura PB',
       dependencias: [{ ref: 'p', tipo: 'FS', lag_dias: 2 }],
     });
     const lineas = programaACsv([f], [previa, f], () => 'Cimentación').split('\r\n');
-    expect(lineas[0]).toMatch(/^\uFEFFActividad,Frente/);
+    expect(lineas[0]).toMatch(/^\uFEFFActividad,Frente,Nivel,Etapa,Inicio/);
     expect(lineas[1]).toBe(
-      `'=SUMA(A1),Cimentación,2026-03-02,2026-03-07,5,0,0,0,Sí,No,"Trazo, nivel (FS +2 d)"`,
+      `'=SUMA(A1),Cimentación,PLANTA BAJA,Estructura PB,2026-03-02,2026-03-07,5,0,0,0,Sí,No,"Trazo, nivel (FS +2 d)"`,
     );
   });
 });

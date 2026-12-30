@@ -35,20 +35,21 @@ from obractrl.domain.programacion.cpm import Dependencia, NodoCPM, Tramo
 __all__ = ["ActividadNoModificada", "RepositorioActividadesSQL"]
 
 _COLUMNAS_PROGRAMACION = """
-    id, prototipo_nodo_id, frente_id, etapa_id, nivel_id, descripcion,
-    duracion_dias, cuadrillas, dependencias, tramos, inicio_dias,
-    fecha_inicio, fecha_termino, fecha_real_termino,
-    avance_pct, estatus, bloqueada, es_critica, holgura, desfase,
-    cant_base, precio_unitario,
+    act.id, act.prototipo_nodo_id, act.frente_id, act.etapa_id, act.nivel_id,
+    act.descripcion, act.duracion_dias, act.cuadrillas, act.dependencias,
+    act.tramos, act.inicio_dias, act.fecha_inicio, act.fecha_termino,
+    act.fecha_real_termino, act.avance_pct, act.estatus, act.bloqueada,
+    act.es_critica, act.holgura, act.desfase, act.cant_base, act.precio_unitario,
+    niv.descripcion as nivel_descripcion, eta.descripcion as etapa_descripcion,
+    -- El frente se captura en la etapa (0045), y `act.frente_id` casi siempre
+    -- está vacío: solo lo trae quien lo recibió del programa base, de un extra
+    -- o a mano. Va aparte porque es el que se reescribe al instanciar; si ahí
+    -- se escribiera el de la etapa, la actividad dejaría de seguirla.
+    eta.frente_id as frente_de_etapa_id,
+    coalesce(act.frente_id, eta.frente_id) as frente_efectivo_id,
     -- Lo asignado (P-4): el contratista del trato del frente en esta obra (la
     -- planeación, `frente_obra`) o, si la actividad lo trae directo, ese.
-    coalesce(
-        contratista_id,
-        (select fo.contratista_id
-           from frente_obra fo
-          where fo.obra_id = actividad.obra_id
-            and fo.frente_id = actividad.frente_id)
-    ) as contratista_id
+    coalesce(act.contratista_id, fo.contratista_id) as contratista_id
 """
 """Lo que el cronograma y el Gantt necesitan de una actividad (§7.6, §11.2).
 
@@ -63,6 +64,14 @@ reparto de una ventana gruesa y el avance de una barra resumen
 porque la actividad ya **es** el registro que la obra guarda de ese importe —lo
 copió el workflow A del CPU vigente (§11.3 A.2)—, y cruzar al contexto
 Presupuesto por un dato que ya está en la fila sobraría (§11.1).
+"""
+
+_TABLAS_PROGRAMACION = """
+    actividad act
+    left join nivel niv on niv.id = act.nivel_id
+    left join etapa_constructiva eta on eta.id = act.etapa_id
+    left join frente_obra fo
+      on fo.obra_id = act.obra_id and fo.frente_id = act.frente_id
 """
 
 _CAMPOS_PROGRAMACION = {
@@ -408,20 +417,50 @@ class RepositorioActividadesSQL:
     async def programacion_de_obra(self, obra_id: UUID) -> list[dict[str, Any]]:
         """Cronograma completo de la obra (§11.2 `GET /obras/{id}/ruta-critica`).
 
-        Orden estable por antigüedad: la `actividad` no tiene columna de
-        orden propia, y el workflow A las inserta en el recorrido en
-        profundidad del árbol del prototipo (§11.3 A.2), así que `created_at`
-        preserva ese recorrido. El `id` desempata los inserts del mismo lote,
-        que comparten `created_at` al milisegundo.
+        En el **orden del árbol** del que nacieron las actividades (§7.4), el
+        mismo de `RepositorioObras.arbol_prototipo`. No sale de `created_at`:
+        una obra se genera en una sola transacción, así que todas comparten esa
+        fecha y el `id` que desempataba es al azar.
+
+        El árbol se busca por los nodos de las actividades y no por el prototipo
+        de la obra: si la obra estrenó uno propio después de generarse, las que
+        ya tenía siguen colgadas del anterior.
+
+        Lo que no nació del árbol —un extra, un concepto agregado en obra— va
+        después de lo último de su etapa; sin etapa, al final.
         """
         filas = (
             await self._sesion.execute(
                 text(
                     f"""
+                    with recursive arbol as (
+                        select n.id, n.orden, n.nombre
+                          from prototipo_nodo n
+                         where n.parent_id is null
+                           and n.prototipo_id in (
+                               select nodo.prototipo_id
+                                 from actividad a
+                                 join prototipo_nodo nodo
+                                   on nodo.id = a.prototipo_nodo_id
+                                where a.obra_id = :obra_id)
+
+                        union all
+
+                        select h.id, h.orden, h.nombre
+                          from prototipo_nodo h
+                          join arbol p on h.parent_id = p.id
+                    ) search depth first by orden, nombre, id set ruta,
+                    recorrido as (
+                        select id, row_number() over (order by ruta) as lugar
+                          from arbol
+                    )
                     select {_COLUMNAS_PROGRAMACION}
-                    from actividad
-                    where obra_id = :obra_id
-                    order by created_at, id
+                      from {_TABLAS_PROGRAMACION}
+                      left join recorrido r on r.id = act.prototipo_nodo_id
+                     where act.obra_id = :obra_id
+                     order by coalesce(r.lugar, max(r.lugar) over (
+                                  partition by act.nivel_id, act.etapa_id)) nulls last,
+                              r.lugar nulls last, act.created_at, act.id
                     """
                 ),
                 {"obra_id": str(obra_id)},
@@ -531,10 +570,10 @@ class RepositorioActividadesSQL:
             await self._sesion.execute(
                 text(
                     f"""
-                    select obra_id, programa_obra_id,
+                    select act.obra_id, act.programa_obra_id,
                            {_COLUMNAS_PROGRAMACION}
-                    from actividad
-                    where id = :id
+                    from {_TABLAS_PROGRAMACION}
+                    where act.id = :id
                     """
                 ),
                 {"id": str(actividad_id)},

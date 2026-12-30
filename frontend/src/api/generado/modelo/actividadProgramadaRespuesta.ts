@@ -7,8 +7,11 @@
  */
 import type { ActividadProgramadaRespuestaDescripcion } from "./actividadProgramadaRespuestaDescripcion";
 import type { ActividadProgramadaRespuestaFrenteId } from "./actividadProgramadaRespuestaFrenteId";
+import type { ActividadProgramadaRespuestaFrenteDeEtapaId } from "./actividadProgramadaRespuestaFrenteDeEtapaId";
 import type { ActividadProgramadaRespuestaEtapaId } from "./actividadProgramadaRespuestaEtapaId";
+import type { ActividadProgramadaRespuestaEtapaDescripcion } from "./actividadProgramadaRespuestaEtapaDescripcion";
 import type { ActividadProgramadaRespuestaNivelId } from "./actividadProgramadaRespuestaNivelId";
+import type { ActividadProgramadaRespuestaNivelDescripcion } from "./actividadProgramadaRespuestaNivelDescripcion";
 import type { DependenciaDTO } from "./dependenciaDTO";
 import type { TramoDTO } from "./tramoDTO";
 import type { ActividadProgramadaRespuestaInicioDias } from "./actividadProgramadaRespuestaInicioDias";
@@ -23,9 +26,14 @@ import type { ActividadProgramadaRespuestaDesfase } from "./actividadProgramadaR
 export interface ActividadProgramadaRespuesta {
   id: string;
   descripcion: ActividadProgramadaRespuestaDescripcion;
+  /** Su frente: el suyo o, si no tiene uno propio, el de su etapa (§8.3). */
   frente_id: ActividadProgramadaRespuestaFrenteId;
+  /** El de su etapa. Si `frente_id` es otro, la actividad trae uno propio. */
+  frente_de_etapa_id?: ActividadProgramadaRespuestaFrenteDeEtapaId;
   etapa_id: ActividadProgramadaRespuestaEtapaId;
+  etapa_descripcion?: ActividadProgramadaRespuestaEtapaDescripcion;
   nivel_id: ActividadProgramadaRespuestaNivelId;
+  nivel_descripcion?: ActividadProgramadaRespuestaNivelDescripcion;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   duracion_dias: string;
   dependencias: DependenciaDTO[];

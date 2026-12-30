@@ -25,7 +25,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import {
   getListarEdicionesDelProgramaApiV1ObrasObraIdProgramaEdicionesGetQueryKey,
@@ -48,6 +48,7 @@ import { useSesion } from '@/app/sesion';
 import { descargarCsv } from '@/lib/csv';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtEntero, fmtFecha } from '@/lib/formato';
+import { puedeAdministrarObras } from '@/proyectos/reglas';
 import type { Rol } from '@/shell/navegacion';
 import { BarraHerramientasObra } from './BarraHerramientasObra';
 import { ANCHO_SEMANA, construirEscala } from './escala';
@@ -117,7 +118,10 @@ export default function Programacion() {
   const [nodoAProgramar, setNodoAProgramar] = useState<FilaJerarquia | null>(null);
 
   const obrasQ = useListarObrasApiV1ObrasGet<ObraRespuesta[], ErrorApi>({});
-  const frentesQ = useListarFrentesApiV1FrentesGet<FrenteRespuesta[], ErrorApi>({});
+  // También los dados de baja: una etapa puede seguir en uno, y su grupo lleva nombre.
+  const frentesQ = useListarFrentesApiV1FrentesGet<FrenteRespuesta[], ErrorApi>({
+    incluir_inactivos: true,
+  });
 
   const obras = useMemo(() => obrasQ.data ?? [], [obrasQ.data]);
   // La primera obra del alcance es el valor por defecto: sin selección la
@@ -208,13 +212,18 @@ export default function Programacion() {
     () => visiblesEnJerarquia(nodosFiltrados, colapsadosEfectivos),
     [nodosFiltrados, colapsadosEfectivos],
   );
-  // Lo que se exporta: lo filtrado, aunque su rama del árbol esté cerrada.
+  // Lo que se exporta: lo filtrado, en el orden de la pantalla y aunque su rama del
+  // árbol esté cerrada.
   const filasAExportar = useMemo<readonly FilaGantt[]>(
     () =>
       vistaArbol
         ? nodosFiltrados.flatMap((nodo) => (nodo.fila === null ? [] : [nodo.fila]))
-        : visibles,
-    [vistaArbol, nodosFiltrados, visibles],
+        : grupos.flatMap((grupo) => grupo.filas),
+    [vistaArbol, nodosFiltrados, grupos],
+  );
+  const nSinFrente = useMemo(
+    () => filas.filter((fila) => fila.frenteId === null).length,
+    [filas],
   );
 
   const fechaCorteEfectiva = rutaQ.data?.fecha_corte ?? programaQ.data?.fecha_corte ?? null;
@@ -408,6 +417,24 @@ export default function Programacion() {
         </div>
       )}
 
+      {!vistaArbol && nSinFrente > 0 && (
+        <div className="row gap-8 mt-8 mb-8" style={{ flexWrap: 'wrap' }} role="note">
+          <span className="badge badge--warn">
+            {fmtEntero(nSinFrente)} actividad(es) sin frente
+          </span>
+          <span className="text-sm text-mute">
+            {puedeAdministrarObras(rol)
+              ? 'El frente sale de la etapa: di qué etapas lleva cada uno.'
+              : 'El frente sale de la etapa, y Control de obra dice cuáles lleva cada uno.'}
+          </span>
+          {puedeAdministrarObras(rol) && (
+            <Link className="btn btn--sm" to="/frentes">
+              Frentes de obra
+            </Link>
+          )}
+        </div>
+      )}
+
       <div className="kpi-grid mb-8">
         <Kpi etiqueta="Actividades" valor={fmtEntero(resumen.nActividades)} />
         <Kpi
@@ -459,7 +486,10 @@ export default function Programacion() {
       )}
 
       <div ref={lienzo}>
-      {rutaQ.isLoading || (verCronograma && programaQ.isLoading) || (vistaArbol && arbolQ.isLoading) ? (
+      {rutaQ.isLoading ||
+      frentesQ.isLoading ||
+      (verCronograma && programaQ.isLoading) ||
+      (vistaArbol && arbolQ.isLoading) ? (
         <div className="text-mute text-sm" style={{ padding: '24px 12px' }}>
           Cargando cronograma…
         </div>
@@ -504,7 +534,7 @@ export default function Programacion() {
         </div>
       )}
 
-      {obraId !== '' && <BitacoraDelPrograma obraId={obraId} />}
+      {obraId !== '' && <BitacoraDelPrograma obraId={obraId} frentes={frentes} />}
 
       {filaAbierta && (
         <PanelActividad

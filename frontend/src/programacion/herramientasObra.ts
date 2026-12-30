@@ -91,6 +91,8 @@ export function terminoSegunDuracion(
 const ENCABEZADO_CSV = [
   'Actividad',
   'Frente',
+  'Nivel',
+  'Etapa',
   'Inicio',
   'Término',
   'Duración (días)',
@@ -112,6 +114,8 @@ export function programaACsv(
   const renglones = filas.map((fila) => [
     fila.descripcion,
     nombreDeFrente(fila.frenteId),
+    fila.nivel ?? '',
+    fila.etapa ?? '',
     fila.inicio,
     fila.fin,
     fila.duracionDias,
