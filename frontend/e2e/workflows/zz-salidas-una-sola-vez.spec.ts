@@ -137,6 +137,8 @@ test.describe('Cuantificador · cada salida cuenta una sola vez', () => {
     await alta.getByRole('button', { name: 'Guardar sin partida' }).click();
     await expect(page.getByRole('status')).toContainText('Trazo guardado, todavía sin enlace');
     expect(await trazos()).toHaveLength(1);
+    // El aviso sale antes de que el plano pinte el punto: sin esperarlo, el clic cae en vacío.
+    await expect(page.locator('.visor__trazo')).toHaveCount(1);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await clic(0.35, 0.4);
     await salidaDeContacto();
@@ -152,6 +154,7 @@ test.describe('Cuantificador · cada salida cuenta una sola vez', () => {
     await alta.getByLabel('Medida').selectOption('conteo');
     await alta.getByRole('button', { name: 'Guardar trazo' }).click();
     await expect.poll(() => medido(e.ventana)).toBe(1);
+    await expect(page.locator('.visor__trazo')).toHaveCount(2);
     await barra.getByRole('button', { name: 'Seleccionar', exact: true }).click();
     await clic(0.6, 0.4);
     await salidaDeContacto();
