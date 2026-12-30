@@ -16,8 +16,12 @@ from uuid import UUID
 from obractrl.application.casos_uso.aportes_de_artefactos import (
     destino_del_elemento,
     elementos_del_artefacto,
+    fijado_de_la_linea,
+    largo_del_tramo,
+    por_linea,
 )
 from obractrl.application.casos_uso.cuantificar import (
+    GobiernoDeCuantificacionInvalido,
     MedicionNoEncontrada,
     PlanoNoEncontrado,
     PlanoSinEscala,
@@ -28,11 +32,13 @@ from obractrl.application.casos_uso.lugares_de_obra import LugaresDeLaObra
 from obractrl.application.puertos.repositorios import UnidadDeTrabajo
 from obractrl.domain.cuantificacion.artefacto_general import (
     DONDE_ARRANCA,
+    POR_LARGO,
     SU_NIVEL,
     ElementoDeArtefacto,
     ErrorDeArtefactoGeneral,
     HechosDelConcepto,
     Medida,
+    RenglonDeArtefacto,
     cantidades_del_colocado,
     exigir_elementos,
     exigir_forma,
@@ -43,6 +49,7 @@ from obractrl.domain.cuantificacion.artefacto_general import (
     nombre_del_elemento,
     revisar,
     tipo_del_colocado,
+    va_en_el_colocado,
 )
 from obractrl.domain.cuantificacion.costo_de_artefacto import (
     PartidaConPrecio,
@@ -56,14 +63,23 @@ from obractrl.domain.cuantificacion.dejar_de_contar import (
 from obractrl.domain.cuantificacion.donde_se_paran_las_salidas import (
     CONCEPTOS_EN_LA_LOSA_DE_ARRANQUE,
 )
+from obractrl.domain.cuantificacion.lineas_principales import (
+    CandidatoDeLinea,
+    elegir_la_que_cubre,
+    opciones_por_largo,
+)
 from obractrl.domain.cuantificacion.muro_plantilla import (
     autorizacion_del_artefacto,
     esta_autorizado,
     exigir_que_se_pueda_trazar,
     validar_que_fija_la_clave,
 )
-from obractrl.domain.cuantificacion.partidas_de_obra import Destino, Lugar
-from obractrl.domain.shared.diccionario import TipoNodoCuantificacion
+from obractrl.domain.cuantificacion.partidas_de_obra import (
+    Destino,
+    Lugar,
+    grado_de_la_variante,
+)
+from obractrl.domain.shared.diccionario import Rol, TipoNodoCuantificacion
 
 __all__ = ["ArtefactoNoEncontrado", "ColocarArtefactos", "GestionarArtefactos", "TrazoYaCuenta"]
 
@@ -74,6 +90,7 @@ MAXIMO_DE_UNA_VEZ = 200
 _CENT = Decimal("0.01")
 _SEIS = Decimal("0.000001")
 
+_MILIMETRO = Decimal("0.001")
 _MUESTRAS: dict[str, tuple[Medida, Decimal, str]] = {
     "punto": (Medida(), Decimal(1), "por pieza"),
     "linea": (Medida(largo_m=Decimal(10)), Decimal(10), "por metro (con una línea de 10 m)"),
@@ -81,6 +98,24 @@ _MUESTRAS: dict[str, tuple[Medida, Decimal, str]] = {
     "vano": (Medida(ancho_m=Decimal("0.9"), alto_m=Decimal("2.1")), Decimal(1), "por puerta o ventana (de 0.90 × 2.10 m)"),
 }
 """Con qué medida se cuesta cada forma, y entre cuánto se divide para decir el costo por unidad."""
+
+
+def _candidatos(
+    lugares: LugaresDeLaObra | None, lugar: Lugar, e: ElementoDeArtefacto, memoria: dict[Any, Any]
+) -> tuple[list[CandidatoDeLinea], dict[UUID, tuple[Any, Any]]]:
+    """Cada equivalente de una línea con su grado y su destino, visto desde un solo lugar (una hoja, o la obra sin lugar al costear)."""
+    candidatos, destinos = [], {}
+    for c in e.conceptos:
+        grado = 1
+        if lugares is not None:
+            _, destino, sin = destino_del_elemento(lugares, lugar, (c,), arranca=e.lugar == DONDE_ARRANCA, memoria=memoria)
+            grado, destinos[c.concepto_id] = grado_de_la_variante(destino), (destino, sin)
+        candidatos.append(CandidatoDeLinea(c.concepto_id, c.cubre_m or Decimal(0), grado))
+    return candidatos, destinos
+
+
+_RECORRIDO_DE_AGUA = "un recorrido de agua o drenaje"
+"""Como lo dice el repositorio al preguntar qué es un trazo."""
 
 
 class ArtefactoNoEncontrado(MedicionNoEncontrada):
@@ -112,7 +147,8 @@ def _comparable(datos: Mapping[str, Any]) -> tuple[Any, ...]:
         (
             e["uid"], e["nombre"], e.get("servicio"), e["regla"], numero(e["cantidad"]), numero(e.get("cada_m")), bool(e.get("con_extremos")), e.get("lados"),
             e.get("lugar") or SU_NIVEL, bool(e.get("va", True)), tuple(e["tipos"]) if e.get("tipos") is not None else None,
-            tuple((str(c["concepto_id"]), c.get("etiqueta")) for c in e["conceptos"]),
+            tuple((str(c["concepto_id"]), c.get("etiqueta"), numero(c.get("cubre_m"))) for c in e["conceptos"]),
+            bool(e.get("recibe_recorridos")),
         )
         for e in datos["elementos"]
     )
@@ -182,7 +218,7 @@ class GestionarArtefactos:
                 ficha = fichas.get(str(c["concepto_id"]))
                 if ficha is None or ficha["tipo"] != "concepto":
                     raise ErrorDeArtefactoGeneral("Ese concepto no está en el catálogo de tu organización.")
-                conceptos.append({**ficha, "concepto_id": ficha["id"], "etiqueta": _texto_corto(c.get("etiqueta"))})
+                conceptos.append({**ficha, "concepto_id": ficha["id"], "etiqueta": _texto_corto(c.get("etiqueta")), "cubre_m": c.get("cubre_m")})
             elementos.append(
                 {
                     "uid": str(e.get("uid") or uuid.uuid4().hex[:12]),
@@ -190,6 +226,7 @@ class GestionarArtefactos:
                     "servicio": e.get("servicio"), "regla": str(e.get("regla") or ""), "cantidad": e.get("cantidad"), "cada_m": e.get("cada_m"),
                     "con_extremos": bool(e.get("con_extremos")), "lados": e.get("lados"), "lugar": e.get("lugar") or SU_NIVEL,
                     "va": e.get("va") is not False, "tipos": list(e["tipos"]) if e.get("tipos") is not None else None, "conceptos": conceptos,
+                    "recibe_recorridos": bool(e.get("recibe_recorridos")),
                 }
             )
         exigir_elementos(forma, elementos_del_artefacto(elementos), tipos)
@@ -424,6 +461,17 @@ class GestionarArtefactos:
             # En la tabla salen todos, también los que no vienen puestos o son de otro tipo: esos no entran al total.
             todos = [replace(e, va=True, tipos=None) for e in elementos]
             renglones, _ = cantidades_del_colocado(str(a["forma"]), todos, medida, tipo)
+            # Lo que se cuenta por línea no se reparte por metro: se cuesta la que cubriría la línea de muestra.
+            de_linea = {e.uid: e for e in todos if e.regla == POR_LARGO}
+            solo_linea = bool(de_linea) and len(de_linea) == len(todos)
+            por = _MUESTRAS[str(a["forma"])][2]
+            for e in de_linea.values():
+                candidatos, _ = _candidatos(lugares, Lugar(rama=a["rama"]), e, memoria)
+                eleccion = elegir_la_que_cubre(candidatos, medida.largo_m or Decimal(0))
+                concepto = next(c for c in e.conceptos if c.concepto_id == eleccion.concepto_id)
+                renglones.append(RenglonDeArtefacto(e.uid, e.nombre, (concepto,), e.cantidad, e.lugar, None))
+                if solo_linea:
+                    unidades, por = Decimal(1), f"por línea de hasta {eleccion.cubre_m.normalize():f} m"
             incluidos = {e.uid for e in elementos if e.va and (e.tipos is None or tipo in e.tipos)}
             filas = []
             for r in renglones:
@@ -433,8 +481,8 @@ class GestionarArtefactos:
                         lugares, Lugar(rama=a["rama"]), r.conceptos, arranca=r.lugar == DONDE_ARRANCA, memoria=memoria
                     )
                 claves.add(concepto.clave.upper())
-                filas.append((r, concepto, destino, sin, r.uid in incluidos))
-            preparados.append((a, unidades, filas))
+                filas.append((r, concepto, destino, sin, r.uid in incluidos, r.uid in de_linea))
+            preparados.append((a, unidades, por, solo_linea, filas))
         fichas: dict[str, dict[str, Any]] = {}
         partidas: dict[str, list[PartidaConPrecio]] = {}
         # Lo que el presupuesto de la obra trae en cada partida, para decir si lo del artefacto es lo mismo.
@@ -447,11 +495,14 @@ class GestionarArtefactos:
             if f["hay_partida"]:
                 partidas.setdefault(f["clave"], []).append(PartidaConPrecio(f["precio_de_obra"], f["numero_de_nivel"], f["nodo_id"]))
         salida = []
-        for a, unidades, filas in preparados:
+        for a, unidades, por, solo_linea, filas in preparados:
             avisos: list[str] = []
             a_costear: list[RenglonACostear] = []
             detalle = []
-            for r, concepto, destino, sin, va in filas:
+            for r, concepto, destino, sin, va, una_por_linea in filas:
+                # Junto a lo que va por metro, la línea no entra a la suma: se dice.
+                aparte = una_por_linea and not solo_linea
+                divisor = Decimal(1) if una_por_linea else unidades
                 clave = concepto.clave.upper()
                 nodo = destino.partida.id if destino is not None and destino.partida is not None else None
                 precio, origen, aviso = elegir_precio(
@@ -459,14 +510,16 @@ class GestionarArtefactos:
                 )
                 if aviso and va:
                     avisos.append(aviso)
-                if va:
+                if va and aparte:
+                    avisos.append(f"«{r.nombre}» ({concepto.clave}) se cuenta por línea, no por metro: no entra a este costo.")
+                elif va:
                     a_costear.append(RenglonACostear(concepto.clave, r.nombre, concepto.descripcion, concepto.unidad, r.cantidad, precio, origen))
                 detalle.append(
                     {
                         "uid": r.uid, "nombre": r.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave,
                         "descripcion": concepto.descripcion, "unidad": concepto.unidad, "va": va,
-                        "cantidad": (r.cantidad / unidades).quantize(_SEIS), "precio": precio, "origen_precio": origen,
-                        "importe": None if precio is None else (r.cantidad * Decimal(str(precio)) / unidades).quantize(_CENT, ROUND_HALF_UP),
+                        "cantidad": (r.cantidad / divisor).quantize(_SEIS), "por_linea": una_por_linea, "precio": precio, "origen_precio": origen,
+                        "importe": None if precio is None else (r.cantidad * Decimal(str(precio)) / divisor).quantize(_CENT, ROUND_HALF_UP),
                         "partida": _ruta(destino) if destino is not None and destino.cuenta else None,
                         "texto": sin.texto if sin is not None else None,
                         "partida_id": nodo if destino is not None and destino.cuenta else None,
@@ -478,13 +531,13 @@ class GestionarArtefactos:
             costo = costear(a_costear, unidades)
             salida.append(
                 {
-                    "artefacto_id": a["id"], "por": _MUESTRAS[str(a["forma"])][2], "costo": costo.costo_m2, "completo": costo.completo,
+                    "artefacto_id": a["id"], "por": por, "costo": costo.costo_m2, "completo": costo.completo,
                     "sin_precio": list(costo.sin_precio), "avisos": list(dict.fromkeys(avisos)), "elementos": detalle,
                 }
             )
         return salida
 
-    async def alcance(self, artefacto_id: UUID, plano_id: UUID) -> dict[str, Any]:
+    async def alcance(self, artefacto_id: UUID, plano_id: UUID, tipo: str | None = None) -> dict[str, Any]:
         """Qué conceptos cuenta en esa hoja y en qué partida. No escribe nada."""
         a = await self.obtener(artefacto_id)
         plano = await self._repo.plano(plano_id)
@@ -493,23 +546,46 @@ class GestionarArtefactos:
         lugares = await LugaresDeLaObra.de(self._parametrico, UUID(str(plano["obra_id"])))
         lugar = replace(lugares.de_hoja(plano["planta_id"]), rama=a["rama"])
         conceptos = []
+        tramos: list[dict[str, Any]] | None = None
         for e in elementos_del_artefacto(a["elementos"]):
-            concepto, destino, sin = destino_del_elemento(lugares, lugar, e.conceptos, arranca=e.lugar == DONDE_ARRANCA)
+            linea = None
+            if e.regla == POR_LARGO:
+                if tramos is None:
+                    tramos = await self._tramos_en(a, plano, tipo_del_colocado(a["tipos"], tipo))
+                suyos = [m for c in tramos if va_en_el_colocado(e, c["tipo"], c["opciones"]) and (m := largo_del_tramo(c)) is not None]
+                largo = sum(suyos, Decimal(0))
+                candidatos, destinos = _candidatos(lugares, lugar, e, {})
+                fijado = fijado_de_la_linea(tramos, e)
+                elegida = elegir_la_que_cubre(candidatos, largo, fijado).concepto_id
+                claves = {c.concepto_id: c.clave for c in e.conceptos}
+                concepto, destino, sin = next(c for c in e.conceptos if c.concepto_id == elegida), *destinos[elegida]
+                linea = {
+                    "largo_m": float(largo.quantize(_MILIMETRO, ROUND_HALF_UP)), "tramos": len(suyos),
+                    "opciones": [{"clave": claves[c.concepto_id], "cubre_m": float(c.cubre_m)} for c in opciones_por_largo(candidatos, fijado)],
+                }
+            else:
+                concepto, destino, sin = destino_del_elemento(lugares, lugar, e.conceptos, arranca=e.lugar == DONDE_ARRANCA)
             conceptos.append(
                 {
                     "uid": e.uid, "nombre": e.nombre, "concepto_id": concepto.concepto_id, "clave": concepto.clave, "descripcion": concepto.descripcion,
                     "unidad": concepto.unidad, "cuenta": destino.cuenta, "partida": _ruta(destino) if destino.cuenta else None,
-                    "texto": sin.texto if sin is not None else None,
+                    "texto": sin.texto if sin is not None else None, "linea": linea,
                 }
             )
         return {"artefacto_id": artefacto_id, "plano_id": plano_id, "conceptos": conceptos}
+
+    async def _tramos_en(self, artefacto: Mapping[str, Any], plano: Mapping[str, Any], tipo: str | None) -> list[dict[str, Any]]:
+        """Los tramos que ya tiene la línea de ese artefacto en la planta de esa hoja."""
+        planta = str(plano["planta_id"] or plano["id"])
+        _, lineas = por_linea(await self._repo.medidos(UUID(str(plano["obra_id"]))))
+        return lineas.get((str(artefacto["raiz_id"]), tipo, planta), [])
 
 
 class ColocarArtefactos:
     """Poner, cambiar y quitar artefactos en el plano. Cada gesto es una transacción con **una sola** sincronización al final."""
 
     def __init__(
-        self, *, artefactos: Any, uow: UnidadDeTrabajo, tomas: Any, dejar_de_contar: Any, muebles: Any,
+        self, *, artefactos: Any, uow: UnidadDeTrabajo, tomas: Any, dejar_de_contar: Any, muebles: Any, autotrazo: Any,
     ) -> None:
         self._repo = artefactos
         self._uow = uow
@@ -517,6 +593,11 @@ class ColocarArtefactos:
         self._dejar = dejar_de_contar
         # Los recorridos que salen con lo puesto en un punto (I1).
         self._muebles = muebles
+        # Poner, cambiar o quitar una línea principal rehace los recorridos que llegan a ella (I2).
+        self._autotrazo = autotrazo
+
+    async def _rehacer_lineas(self, ids: Sequence[Any], *, autor_id: UUID, antes: set[tuple[UUID, str]] | None = None) -> None:
+        await self._autotrazo.rehacer_lineas((antes or set()) | await self._autotrazo.lineas_tocadas(colocados=ids), autor_id=autor_id)
 
     async def _ficha(self, artefacto_id: UUID, *, restaurar: bool = False) -> tuple[dict[str, Any], list[ElementoDeArtefacto]]:
         """El artefacto que se quiere poner: solo se traza lo autorizado (D-661), y se revisa antes de escribir nada.
@@ -566,6 +647,7 @@ class ColocarArtefactos:
             {
                 "artefacto_id": p, "tipo": tipo_del_colocado(fichas[p][0]["tipos"], i.get("tipo")),
                 "opciones": limpiar_opciones(i.get("opciones"), fichas[p][1]), "espacio_id": i.get("espacio_id"), "giro_grados": i.get("giro_grados"),
+                "subida_m": None if i.get("subida_m") is None else str(i["subida_m"]),
             }
             for i, p in zip(instancias, pedidos, strict=True)
         ]
@@ -583,10 +665,44 @@ class ColocarArtefactos:
                 {**d, "id": uuid.uuid4(), "trazo_id": t, "espacio_id": d["espacio_id"] or en.get(str(t))} for t, d in zip(trazos, datos, strict=True)
             ]
             await self._repo.colocar(obra_id, filas, autor_id=autor_id)
+            await self._elegir_en_la_linea([f["id"] for f in filas])
             trazado = await self._muebles.sincronizar([f["id"] for f in filas], autor_id=autor_id)
+            await self._rehacer_lineas([f["id"] for f in filas], autor_id=autor_id)
             await self._tomas.de_la_obra(UUID(str(obra_id)))
             await self._uow.commit()
         return await self._como_quedaron([f["id"] for f in filas], trazado)
+
+    async def _elegir_en_la_linea(self, ids: Sequence[Any], *, mandan: bool = False) -> None:
+        """El concepto fijado a mano es de toda la línea. Con ``mandan``, lo de estos (lo que la persona acaba de cambiar) pasa a todos sus tramos; sin él,
+        estos acaban de entrar y toman lo que ya tenía su línea. Lo demás de cada tramo (qué elementos lleva) es suyo."""
+        tramos = await self._repo.tramos_de_sus_lineas(ids)
+        if not tramos:
+            return
+        guardados = await self._repo.elementos_de(sorted({str(t["artefacto_id"]) for t in tramos}))
+        dados = {str(i) for i in ids}
+        lineas: dict[tuple[str, str | None, str], list[dict[str, Any]]] = {}
+        for t in tramos:
+            lineas.setdefault((str(t["raiz_id"]), t["tipo"], str(t["planta"])), []).append(t)
+        cambiados: list[tuple[Any, dict[str, Any]]] = []
+        for suyos in lineas.values():
+            nueva = max(suyos, key=lambda t: int(t["version"]))["artefacto_id"]
+            los_dados = [t for t in suyos if str(t["id"]) in dados]
+            manda = los_dados if mandan else [t for t in suyos if str(t["id"]) not in dados] or los_dados
+            for e in elementos_del_artefacto(guardados.get(str(nueva), [])):
+                if e.regla != POR_LARGO:
+                    continue
+                fijado = fijado_de_la_linea(manda, e)
+                for t in suyos:
+                    antes = dict((t["opciones"] or {}).get(e.uid, {}))
+                    despues = {k: v for k, v in antes.items() if k != "concepto_id"}
+                    if fijado is not None:
+                        despues["concepto_id"] = str(fijado)
+                    if despues == antes:
+                        continue
+                    opciones = {k: v for k, v in (t["opciones"] or {}).items() if k != e.uid}
+                    t["opciones"] = {**opciones, e.uid: despues} if despues else opciones
+                    cambiados.append((t["id"], t["opciones"]))
+        await self._repo.cambiar_opciones(cambiados)
 
     async def _como_quedaron(self, ids: Sequence[Any], trazado: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
         """En el orden en que se pidieron, cada uno con lo que pasó con sus recorridos."""
@@ -611,6 +727,7 @@ class ColocarArtefactos:
         for obra, ids in en_vanos.items():
             ya.update(await self._tomas.elementos_que_ya_cuenta_su_puerta(UUID(obra), ids))
         recorridos = await self._muebles.de_colocados([c["id"] for c in colocados])
+        lineas = await self._lineas(colocados)
         salida = []
         for c in colocados:
             ficha = fichas[c["artefacto_id"]]
@@ -620,10 +737,23 @@ class ColocarArtefactos:
                     **c, "nombre": ficha["nombre"], "forma": ficha["forma"], "simbolo": ficha["simbolo"],
                     "version_para_actualizar": con if con and con > c["version"] else None,
                     "ya_contados": ya.get(str(c["id"]), {}),
-                    "recorridos": recorridos.get(str(c["id"]), []), "aviso_de_recorrido": None,
+                    "recorridos": recorridos.get(str(c["id"]), []), "aviso_de_recorrido": None, "lineas": lineas.get(str(c["id"]), []),
                 }
             )
         return salida
+
+    async def _lineas(self, colocados: Sequence[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+        """Lo de las líneas, leído solo si alguno de los colocados es tramo de una."""
+        guardados = await self._repo.elementos_de(sorted({str(c["artefacto_id"]) for c in colocados}))
+        con_linea = {i for i, suyos in guardados.items() if any(e["regla"] == POR_LARGO for e in suyos)}
+        por_obra: dict[str, list[Any]] = {}
+        for c in colocados:
+            if str(c["artefacto_id"]) in con_linea:
+                por_obra.setdefault(str(c["obra_id"]), []).append(c["id"])
+        lineas: dict[str, list[dict[str, Any]]] = {}
+        for obra, ids in por_obra.items():
+            lineas.update(await self._tomas.lineas_de_los_colocados(UUID(obra), ids))
+        return lineas
 
     async def del_plano(self, plano_id: UUID) -> list[dict[str, Any]]:
         if await self._repo.plano(plano_id) is None:
@@ -641,7 +771,7 @@ class ColocarArtefactos:
 
     async def poner_en_trazo(
         self, trazo_id: UUID, artefacto_id: UUID, *, tipo: str | None, espacio_id: UUID | None, opciones: Mapping[str, Any] | None, reemplazar: bool,
-        autor_id: UUID, restaurar: bool = False, giro_grados: Any = None,
+        autor_id: UUID, rol: str, restaurar: bool = False, giro_grados: Any = None, subida_m: Any = None,
     ) -> dict[str, Any]:
         trazo = await self._repo.trazo(trazo_id)
         if trazo is None:
@@ -653,7 +783,12 @@ class ColocarArtefactos:
         if trazo["salida_clave"]:
             nombre = nombre_de_la_instalacion(trazo["salida_clave"], trazo["salida_aparato"])
             ya_es = f"una {nombre[:1].lower()}{nombre[1:]}"
-        if ya_es:
+        # Una línea principal puede ocupar el lugar de un recorrido ya dibujado: el trazo deja de ser recorrido, nunca cuentan los dos (I2).
+        era_recorrido = ya_es == _RECORRIDO_DE_AGUA and any(e.regla == POR_LARGO for e in elementos)
+        if era_recorrido and reemplazar:
+            if rol != Rol.CONTROL_OBRA.value:
+                raise GobiernoDeCuantificacionInvalido("Solo Control de obra convierte un recorrido ya dibujado en una línea principal.")
+        elif ya_es:
             raise TrazoYaCuenta(f"{este} ya es {ya_es}: con un artefacto se contaría dos veces.")
         if trazo["geometria"] != _GEOMETRIA_DE_LA_FORMA.get(forma):
             raise ErrorDeArtefactoGeneral(f"Este artefacto se traza {_COMO_SE_TRAZA[forma]}.")
@@ -674,13 +809,20 @@ class ColocarArtefactos:
         puesto = await self._repo.colocado_en(trazo_id=trazo_id)
         if giro_grados is not None:
             datos["giro_grados"] = giro_grados
+        if subida_m is not None:
+            datos["subida_m"] = str(subida_m)
+        antes = await self._autotrazo.lineas_tocadas(trazos=[trazo_id])
         async with self._uow:
+            if era_recorrido:
+                await self._repo.quitar_recorrido_de_agua(trazo_id)
             if enlaces:
                 await self._dejar.del_trazo(trazo_id)
             if not espacio_id:
                 datos["espacio_id"] = (await self._repo.espacios_de([trazo_id])).get(str(trazo_id))
             colocado_id = await self._escribir(puesto, obra_id=trazo["obra_id"], cosa={"trazo_id": trazo_id}, datos=datos, autor_id=autor_id)
+            await self._elegir_en_la_linea([colocado_id])
             trazado = await self._muebles.sincronizar([colocado_id], autor_id=autor_id)
+            await self._rehacer_lineas([colocado_id], autor_id=autor_id, antes=antes)
             await self._tomas.de_la_obra(UUID(str(trazo["obra_id"])))
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id], trazado))[0]
@@ -708,14 +850,16 @@ class ColocarArtefactos:
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id]))[0]
 
-    async def quitar(self, *, trazo_id: UUID | None = None, vano_id: UUID | None = None) -> None:
+    async def quitar(self, *, autor_id: UUID, trazo_id: UUID | None = None, vano_id: UUID | None = None) -> None:
         """Quita el artefacto; lo dibujado se queda."""
         puesto = await self._repo.colocado_en(trazo_id=trazo_id, vano_id=vano_id)
         if puesto is None:
             raise ArtefactoNoEncontrado("Ahí no hay ningún artefacto.")
+        antes = await self._autotrazo.lineas_tocadas(colocados=[puesto["id"]])
         async with self._uow:
             await self._muebles.retirar([puesto["id"]])
             await self._repo.quitar(puesto["id"])
+            await self._autotrazo.rehacer_lineas(antes, autor_id=autor_id)
             await self._tomas.de_la_obra(UUID(str(puesto["obra_id"])))
             await self._uow.commit()
 
@@ -738,14 +882,17 @@ class ColocarArtefactos:
         espacio = cambios.get("espacio_id", puesto["espacio_id"])
         if "espacio_id" in cambios and espacio:
             await self._exigir_espacios(puesto["obra_id"], [espacio])
+        antes = await self._autotrazo.lineas_tocadas(colocados=[colocado_id])
         async with self._uow:
             await self._repo.cambiar_colocado(
                 colocado_id, artefacto_id=puesto["artefacto_id"], tipo=tipo_del_colocado(ficha["tipos"], cambios.get("tipo") or puesto["tipo"]),
                 espacio_id=espacio,
                 opciones=limpiar_opciones(cambios["opciones"], elementos) if cambios.get("opciones") is not None else puesto["opciones"],
-                giro_grados=cambios.get("giro_grados"),
+                giro_grados=cambios.get("giro_grados"), subida_m=cambios.get("subida_m"),
             )
+            await self._elegir_en_la_linea([colocado_id], mandan=cambios.get("opciones") is not None)
             trazado = await self._muebles.sincronizar([colocado_id], autor_id=autor_id)
+            await self._rehacer_lineas([colocado_id], autor_id=autor_id, antes=antes)
             await self._tomas.de_la_obra(UUID(str(puesto["obra_id"])))
             await self._uow.commit()
         return (await self._como_quedaron([colocado_id], trazado))[0]
@@ -763,6 +910,7 @@ class ColocarArtefactos:
         claves_de_tipo = {t["clave"] for t in ficha["tipos"]}
         viejos = await self._repo.colocados_de_versiones_viejas(obra_id, raiz_id, destino)
         if viejos:
+            antes = await self._autotrazo.lineas_tocadas(colocados=[c["id"] for c in viejos])
             async with self._uow:
                 for c in viejos:
                     opciones = {}
@@ -777,7 +925,9 @@ class ColocarArtefactos:
                         c["id"], artefacto_id=destino, tipo=tipo_del_colocado(ficha["tipos"], tipo), espacio_id=c["espacio_id"],
                         opciones=limpiar_opciones(opciones, elementos),
                     )
+                await self._elegir_en_la_linea([c["id"] for c in viejos])
                 await self._muebles.sincronizar([c["id"] for c in viejos], autor_id=autor_id)
+                await self._rehacer_lineas([c["id"] for c in viejos], autor_id=autor_id, antes=antes)
                 await self._tomas.de_la_obra(obra_id)
                 await self._uow.commit()
         return {"actualizados": len(viejos), "version": next(v["version"] for v in versiones if str(v["id"]) == str(destino))}

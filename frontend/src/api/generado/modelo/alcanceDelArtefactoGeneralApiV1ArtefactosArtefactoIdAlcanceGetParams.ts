@@ -9,4 +9,5 @@
 export type AlcanceDelArtefactoGeneralApiV1ArtefactosArtefactoIdAlcanceGetParams =
   {
     plano_id: string;
+    tipo?: string | null;
   };

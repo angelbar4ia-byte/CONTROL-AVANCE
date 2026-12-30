@@ -135,5 +135,71 @@ class RepositorioOrigenesDeInstalacionSQL:
             "tramos": [(str(t["trazo_id"]), str(t["nodo_ini_id"]), str(t["nodo_fin_id"])) for t in tramos],
         }
 
+    async def lineas_que_reciben(self, plano_id: UUID, servicio: str) -> list[list[tuple[float, float]]]:
+        """Un tramo cuenta si lleva puesto el elemento que recibe recorridos, según la versión más nueva puesta en la hoja de su artefacto y tipo."""
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    with hoja as materialized (
+                      select t.id from trazo t
+                       where t.plano_id = :p and not t.propuesta and t.hueco_de is null and geometrytype(t.geometria) = 'LINESTRING'
+                    ), colocados as materialized (
+                      -- Como arreglo: lo puesto se recorre una vez, aunque el planificador crea que las tablas están vacías.
+                      select ac.tipo, ac.opciones, ac.artefacto_id, ac.trazo_id from artefacto_colocado ac where ac.trazo_id = any(array(select id from hoja))
+                    ), puestos as materialized (
+                      select c.tipo, c.opciones, c.artefacto_id, c.trazo_id, a.raiz_id, a.version
+                        from colocados c join artefacto a on a.id = c.artefacto_id and a.forma = 'linea'
+                    ), nuevas as materialized (
+                      select distinct on (raiz_id, tipo) raiz_id, tipo, artefacto_id from puestos order by raiz_id, tipo, version desc
+                    ), receptores as materialized (
+                      select n.raiz_id, n.tipo, e.uid, e.tipos, e.va
+                        from nuevas n join artefacto_elemento e on e.artefacto_id = n.artefacto_id
+                       where e.recibe_recorridos and e.servicio = :s
+                    ), reciben as materialized (
+                      select distinct d.trazo_id
+                        from puestos d join receptores e on e.raiz_id = d.raiz_id and e.tipo is not distinct from d.tipo
+                       where (e.tipos is null or d.tipo = any(e.tipos)) and coalesce((d.opciones -> e.uid ->> 'va')::boolean, e.va)
+                    )
+                    select ST_AsGeoJSON(app.geometria_efectiva(t.id, t.geometria), 9, 0) as geojson
+                      from reciben r join trazo t on t.id = r.trazo_id
+                     order by r.trazo_id
+                    """
+                ),
+                {"p": str(plano_id), "s": servicio},
+            )
+        ).mappings().all()
+        return [[(float(x), float(y)) for x, y, *_ in json.loads(f["geojson"])["coordinates"]] for f in filas]
+
+    async def hojas_con_linea(self, *, colocados: Sequence[Any] = (), trazos: Sequence[Any] = ()) -> list[tuple[UUID, str]]:
+        if not colocados and not trazos:
+            return []
+        filas = (
+            await self._sesion.execute(
+                text(
+                    """
+                    with puestos as materialized (
+                      select ac.artefacto_id, ac.trazo_id from artefacto_colocado ac where ac.id = any(cast(:c as uuid[]))
+                      union
+                      select ac.artefacto_id, ac.trazo_id from artefacto_colocado ac where ac.trazo_id = any(cast(:t as uuid[]))
+                    ), lineas as materialized (
+                      select distinct a.raiz_id, t.plano_id
+                        from puestos u
+                        join artefacto a on a.id = u.artefacto_id and a.forma = 'linea'
+                        join trazo t on t.id = u.trazo_id
+                    )
+                    select distinct l.plano_id, e.servicio
+                      from lineas l
+                      join artefacto v on v.raiz_id = l.raiz_id
+                      join artefacto_elemento e on e.artefacto_id = v.id
+                     where e.recibe_recorridos and e.servicio is not null
+                     order by 1, 2
+                    """
+                ),
+                {"c": [str(x) for x in colocados], "t": [str(x) for x in trazos]},
+            )
+        ).mappings().all()
+        return [(f["plano_id"], f["servicio"]) for f in filas]
+
     async def alineacion_de_la_hoja(self, plano_id: UUID) -> dict[str, Any] | None:
         return await RepositorioAlineacionDeHojasSQL(self._sesion).de_la_hoja(plano_id)

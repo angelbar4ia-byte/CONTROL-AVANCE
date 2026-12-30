@@ -33,6 +33,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { renglonesDeRotulos, type CastilloEnPlanta } from './castillosDeLaRed';
 import type { Cota, EtiquetaDeMedida } from './etiquetas';
+import { vaAlLado } from './artefactos/marcas';
 import type { Forma as FormaPrevia } from './dibujo';
 import { NOMBRE_DE_REFERENCIA, type Referencia } from './referencias';
 import { cajaTransformada, transformacionDeVista, VISTA_NORMAL, vistaDeCaja, type VistaDelPlano } from './vista';
@@ -104,6 +105,8 @@ export interface TrazoVisible {
   readonly resaltado?: boolean;
   /** El cuerpo de una línea con grosor (un muro), ya como anillo en coordenadas de plano. */
   readonly banda?: readonly Punto[];
+  /** Tramo de una línea principal (agua o drenaje): se dibuja más grueso y con su color. */
+  readonly lineaPrincipal?: string;
 }
 
 /** Un trazo de la versión anterior del plano, dibujado como fantasma (empalme de versiones). */
@@ -912,6 +915,7 @@ export function Visor({
           t.porRevisar && 'is-por-revisar',
           t.aprobado && 'is-aprobado',
           t.resaltado && 'is-medicion',
+          t.lineaPrincipal && `is-linea-principal is-linea-${t.lineaPrincipal}`,
           // Una línea abierta no se rellena: con 3 o más puntos SVG la cerraría y pintaría un triángulo.
           ['LineString', 'MultiLineString'].includes(String(t.geometry.type)) && 'is-linea',
         ]
@@ -1232,6 +1236,7 @@ export function Visor({
                 e={e}
                 px={px}
                 contragiro={T.contragiro(e.punto[0], e.punto[1])}
+                aLado={vaAlLado(e.eje, T.anguloEnPantalla)}
                 arrastre={arrastreMarca !== null && arrastreMarca.trazoId === e.trazoId ? arrastreMarca : null}
                 onEmpezar={onMoverMarca && herramienta === 'seleccionar' && e.trazoId !== undefined && e.estado === undefined ? empezarArrastreMarca : null}
                 onQuitar={onQuitarPropuesta && e.estado === 'propuesta' && e.trazoId !== undefined ? () => onQuitarPropuesta(e.trazoId!) : null}
@@ -1345,10 +1350,12 @@ function MarcaDeArtefacto({
   e,
   px,
   contragiro,
+  aLado,
   arrastre,
   onEmpezar,
   onQuitar,
 }: {
+  readonly aLado: boolean;
   readonly onQuitar: (() => void) | null;
   readonly e: EtiquetaDeMedida;
   readonly px: number;
@@ -1375,7 +1382,15 @@ function MarcaDeArtefacto({
     >
       {e.giro !== undefined && <line x1={x} y1={y} x2={x + 10 * px} y2={y} transform={`rotate(${e.giro} ${x} ${y})`} vectorEffect="non-scaling-stroke" />}
       <circle cx={x} cy={y} r={5 * px} vectorEffect="non-scaling-stroke" />
-      <text x={x} y={y - 13 * px} textAnchor="middle" fontSize={11 * px} style={{ strokeWidth: 3 * px }} transform={contragiro}>
+      <text
+        x={aLado ? x + 10 * px : x}
+        y={aLado ? y : y - 13 * px}
+        textAnchor={aLado ? 'start' : 'middle'}
+        dominantBaseline={aLado ? 'central' : undefined}
+        fontSize={11 * px}
+        style={{ strokeWidth: 3 * px }}
+        transform={contragiro}
+      >
         {e.texto}
       </text>
     </g>

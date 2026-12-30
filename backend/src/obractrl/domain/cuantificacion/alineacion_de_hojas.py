@@ -29,6 +29,7 @@ from obractrl.domain.cuantificacion.ruteo_por_muros import (
     Punto,
     RutaPorMuros,
     pie_en_la_red,
+    ruta_a_la_linea,
     ruta_por_muros,
 )
 
@@ -47,6 +48,7 @@ __all__ = [
     "evaluar",
     "hoja_base_sugerida",
     "motivo_de_invalidez",
+    "ruta_a_la_linea_por_alineacion",
     "ruta_por_alineacion",
     "transformar_red",
 ]
@@ -268,6 +270,32 @@ def ruta_por_alineacion(
     if lejos > DISTANCIA_MAXIMA_AL_MURO_M:
         return RutaAlineada(None, "lejos_de_los_muros", lejos)
     ruta = ruta_por_muros(desde, hasta, nodos, tramos_base)
+    if ruta is None:
+        return RutaAlineada(None, "sin_camino")
+    return RutaAlineada(ruta, "")
+
+
+def ruta_a_la_linea_por_alineacion(
+    desde: Punto,
+    lineas: Sequence[Sequence[Punto]],
+    nodos_base: Mapping[str, Punto],
+    tramos_base: Sequence[tuple[str, str, str]],
+    semejanza: Semejanza,
+    *,
+    escala_hoja_m_por_unidad: Decimal | float,
+) -> RutaAlineada:
+    """Como `ruta_por_alineacion`, pero hasta una línea principal (I2), que ya está en las coordenadas de la hoja de instalaciones. Lo único que se compara contra
+    los muros para saber si la alineación está mal es la salida."""
+    if not tramos_base:
+        return RutaAlineada(None, "sin_muros")
+    nodos = transformar_red(nodos_base, semejanza)
+    pie = pie_en_la_red(desde, nodos, tramos_base)
+    if pie is None:
+        return RutaAlineada(None, "sin_muros")
+    lejos = math.hypot(pie[2][0] - desde[0], pie[2][1] - desde[1]) * float(escala_hoja_m_por_unidad)
+    if lejos > DISTANCIA_MAXIMA_AL_MURO_M:
+        return RutaAlineada(None, "lejos_de_los_muros", lejos)
+    ruta = ruta_a_la_linea(desde, lineas, nodos, tramos_base)
     if ruta is None:
         return RutaAlineada(None, "sin_camino")
     return RutaAlineada(ruta, "")

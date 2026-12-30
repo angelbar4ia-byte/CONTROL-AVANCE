@@ -28477,6 +28477,22 @@
               "format": "uuid",
               "title": "Plano Id"
             }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tipo"
+            }
           }
         ],
         "responses": {
@@ -46084,6 +46100,19 @@
             "title": "Giro Grados",
             "default": 0
           },
+          "subida_m": {
+            "type": "number",
+            "title": "Subida M",
+            "default": 0
+          },
+          "lineas": {
+            "items": {
+              "$ref": "#/components/schemas/LineaDelColocado"
+            },
+            "type": "array",
+            "title": "Lineas",
+            "description": "Lo que mide y cuenta la línea completa de la que es tramo."
+          },
           "recorridos": {
             "items": {
               "type": "string",
@@ -46382,6 +46411,24 @@
             ],
             "title": "Giro Grados",
             "description": "Hacia dónde mira el símbolo en el plano."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "Metros que sube o baja el tramo, además de lo que mide en planta."
           }
         },
         "type": "object",
@@ -52089,6 +52136,24 @@
             ],
             "title": "Giro Grados",
             "description": "Hacia dónde mira el símbolo en el plano."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "Metros que sube o baja el tramo, además de lo que mide en planta."
           }
         },
         "type": "object",
@@ -60741,6 +60806,16 @@
               }
             ],
             "title": "Texto"
+          },
+          "linea": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineaDeLaHoja"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -60797,6 +60872,17 @@
           "activo": {
             "type": "boolean",
             "title": "Activo"
+          },
+          "cubre_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cubre M"
           }
         },
         "type": "object",
@@ -60828,6 +60914,24 @@
               }
             ],
             "title": "Etiqueta"
+          },
+          "cubre_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cubre M",
+            "description": "Hasta cuántos metros cubre; solo en la regla «por_largo»."
           }
         },
         "type": "object",
@@ -72683,6 +72787,12 @@
             ],
             "title": "Partida"
           },
+          "por_linea": {
+            "type": "boolean",
+            "title": "Por Linea",
+            "description": "Se cuenta una por línea y no por unidad del artefacto.",
+            "default": false
+          },
           "texto": {
             "anyOf": [
               {
@@ -72774,7 +72884,8 @@
               "por_m2",
               "por_metro_de_perimetro",
               "por_metro_de_ancho",
-              "uno_cada"
+              "uno_cada",
+              "por_largo"
             ],
             "title": "Regla"
           },
@@ -72842,6 +72953,11 @@
             },
             "type": "array",
             "title": "Conceptos"
+          },
+          "recibe_recorridos": {
+            "type": "boolean",
+            "title": "Recibe Recorridos",
+            "default": false
           }
         },
         "type": "object",
@@ -72914,7 +73030,8 @@
               "por_m2",
               "por_metro_de_perimetro",
               "por_metro_de_ancho",
-              "uno_cada"
+              "uno_cada",
+              "por_largo"
             ],
             "title": "Regla"
           },
@@ -73009,6 +73126,12 @@
             "minItems": 1,
             "title": "Conceptos",
             "description": "Los equivalentes, en orden."
+          },
+          "recibe_recorridos": {
+            "type": "boolean",
+            "title": "Recibe Recorridos",
+            "description": "Los recorridos de las salidas de su servicio terminan en esta línea; solo en «por_largo».",
+            "default": false
           }
         },
         "type": "object",
@@ -84656,6 +84779,24 @@
             ],
             "title": "Giro Grados",
             "description": "Hacia dónde mira el símbolo en el plano."
+          },
+          "subida_m": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subida M",
+            "description": "Metros que sube o baja el tramo, además de lo que mide en planta."
           }
         },
         "type": "object",
@@ -87538,6 +87679,33 @@
         ],
         "title": "LineaDeDiferenciaRespuesta"
       },
+      "LineaDeLaHoja": {
+        "properties": {
+          "largo_m": {
+            "type": "number",
+            "title": "Largo M"
+          },
+          "tramos": {
+            "type": "integer",
+            "title": "Tramos"
+          },
+          "opciones": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionPorLargo"
+            },
+            "type": "array",
+            "title": "Opciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "largo_m",
+          "tramos",
+          "opciones"
+        ],
+        "title": "LineaDeLaHoja",
+        "description": "Lo que ya mide la línea de la planta de esa hoja y lo que puede salir al alargarla: de menor a mayor, cuenta la primera que cubra y, si ninguna, la última."
+      },
       "LineaDeMaterialPeticion": {
         "properties": {
           "insumo_id": {
@@ -88130,6 +88298,95 @@
           "justificacion"
         ],
         "title": "LineaDeSolicitudRespuesta"
+      },
+      "LineaDelColocado": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid",
+            "description": "El elemento que se cuenta por el largo de la línea."
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tramos": {
+            "type": "integer",
+            "title": "Tramos"
+          },
+          "largo_m": {
+            "type": "number",
+            "title": "Largo M"
+          },
+          "concepto_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concepto Id"
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "cubre_m": {
+            "type": "number",
+            "title": "Cubre M"
+          },
+          "faltan_m": {
+            "type": "number",
+            "title": "Faltan M"
+          },
+          "quedan_m": {
+            "type": "number",
+            "title": "Quedan M"
+          },
+          "elegida": {
+            "type": "boolean",
+            "title": "Elegida",
+            "description": "Alguien la fijó a mano."
+          },
+          "cuenta": {
+            "type": "boolean",
+            "title": "Cuenta"
+          },
+          "texto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto",
+            "description": "Por qué no cuenta en el presupuesto de la obra."
+          },
+          "otra": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OtraQueAlcanza"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "nombre",
+          "tramos",
+          "largo_m",
+          "concepto_id",
+          "clave",
+          "cubre_m",
+          "faltan_m",
+          "quedan_m",
+          "elegida",
+          "cuenta",
+          "texto"
+        ],
+        "title": "LineaDelColocado"
       },
       "LineaEnsambleRespuesta": {
         "properties": {
@@ -94890,6 +95147,24 @@
         ],
         "title": "OpcionDeSolicitud"
       },
+      "OpcionPorLargo": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "cubre_m": {
+            "type": "number",
+            "title": "Cubre M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "cubre_m"
+        ],
+        "title": "OpcionPorLargo"
+      },
       "OpcionesDeSolicitudRespuesta": {
         "properties": {
           "unidades": {
@@ -95123,6 +95398,29 @@
           "corona"
         ],
         "title": "OrigenDeLasCotasDelCimiento"
+      },
+      "OtraQueAlcanza": {
+        "properties": {
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "cubre_m": {
+            "type": "number",
+            "title": "Cubre M"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "cubre_m",
+          "texto"
+        ],
+        "title": "OtraQueAlcanza"
       },
       "PaginaBitacora": {
         "properties": {

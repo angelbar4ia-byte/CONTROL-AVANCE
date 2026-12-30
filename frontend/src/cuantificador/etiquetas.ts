@@ -22,6 +22,8 @@ export interface EtiquetaDeMedida {
   readonly giro?: number;
   readonly trazoId?: string;
   readonly estado?: 'propuesta' | 'guardando';
+  /** El segmento de línea sobre el que va la marca: si en pantalla va más vertical que horizontal, el texto se pone a un lado. */
+  readonly eje?: readonly [Punto, Punto];
 }
 
 export interface Cota {

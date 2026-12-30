@@ -210,6 +210,8 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
 
   const bloqueos = revision.data?.bloqueos ?? [];
   const reglas = REGLAS_DE_LA_FORMA[borrador.forma];
+  const ponerCubre = (e: ElementoDelBorrador, conceptoId: string, cubre: string) =>
+    ponerElemento(e.llave, { conceptos: e.conceptos.map((k) => (k.concepto_id === conceptoId ? { ...k, cubre_m: cubre } : k)) });
   const ocupado = crear.isPending || cambiar.isPending || validar.isPending;
   const comparado = obraId ? contraElPresupuesto(costo?.elementos ?? []) : null;
   const alternar = (llave: string) =>
@@ -403,7 +405,11 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
                               className="select artefacto-general__regla"
                               aria-label={`Cómo se cuenta ${e.nombre}`}
                               value={e.regla}
-                              onChange={(x) => ponerElemento(e.llave, { regla: x.target.value as Regla })}
+                              onChange={(x) => {
+                                const regla = x.target.value as Regla;
+                                // De «la que cubra el largo» se cuenta una por línea: la cantidad es un entero.
+                                ponerElemento(e.llave, regla === 'por_largo' ? { regla, cantidad: '1' } : { regla });
+                              }}
                             >
                               {reglas.map((r) => (
                                 <option key={r} value={r}>
@@ -437,6 +443,36 @@ export function EditorDeArtefacto({ seleccion, obraId, onElegir }: Props) {
                         <strong>{c?.importe != null ? fmtMXN(c.importe) : '—'}</strong>
                       </td>
                     </tr>
+                    {e.regla === 'por_largo' && (
+                      <tr className="artefacto-general__mas" data-testid="cubre-del-elemento">
+                        <td colSpan={4}>
+                          <fieldset disabled={!puedeEditar}>
+                            <span className="artefacto-general__linea">
+                              {e.conceptos.map((k) => (
+                                <label key={k.concepto_id} className="artefacto-general__cubre" title={k.descripcion}>
+                                  <span className="mono">{k.clave}</span> cubre
+                                  <input
+                                    className="input artefacto-general__numero"
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    inputMode="decimal"
+                                    aria-label={`Metros que cubre ${k.clave}`}
+                                    value={k.cubre_m ?? ''}
+                                    onChange={(x) => ponerCubre(e, k.concepto_id, x.target.value)}
+                                  />
+                                  m
+                                </label>
+                              ))}
+                            </span>
+                            <label className="artefacto-general__casilla">
+                              <input type="checkbox" checked={e.recibe_recorridos === true} onChange={(x) => ponerElemento(e.llave, { recibe_recorridos: x.target.checked })} />
+                              Los recorridos de las salidas llegan a esta línea
+                            </label>
+                          </fieldset>
+                        </td>
+                      </tr>
+                    )}
                     {abierto && (
                       <tr className="artefacto-general__mas" data-testid="mas-del-elemento">
                         <td colSpan={4}>

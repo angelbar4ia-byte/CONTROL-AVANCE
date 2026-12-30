@@ -31,6 +31,8 @@ export interface ElementoCosteado {
   origen_precio: ElementoCosteadoOrigenPrecio;
   importe: ElementoCosteadoImporte;
   partida: ElementoCosteadoPartida;
+  /** Se cuenta una por línea y no por unidad del artefacto. */
+  por_linea?: boolean;
   /** Por qué no cuenta en el presupuesto de la obra. */
   texto: ElementoCosteadoTexto;
   partida_id?: ElementoCosteadoPartidaId;

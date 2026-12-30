@@ -31,6 +31,9 @@ class OrigenesConMemoria(_ConMemoria):
     async def de_la_hoja(self, plano_id: UUID, servicio: str | None = None) -> Any:
         return await self._una_vez("de_la_hoja", plano_id, servicio)
 
+    async def lineas_que_reciben(self, plano_id: UUID, servicio: str) -> Any:
+        return await self._una_vez("lineas_que_reciben", plano_id, servicio)
+
     async def alineacion_de_la_hoja(self, plano_id: UUID) -> Any:
         return await self._una_vez("alineacion_de_la_hoja", plano_id)
 

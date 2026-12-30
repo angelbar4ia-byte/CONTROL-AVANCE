@@ -41,6 +41,7 @@ from obractrl.application.puertos.repositorios import (
 )
 from obractrl.domain.cuantificacion.alineacion_de_hojas import (
     Semejanza,
+    ruta_a_la_linea_por_alineacion,
     ruta_por_alineacion,
 )
 from obractrl.domain.cuantificacion.recorrido_automatico import (
@@ -53,7 +54,12 @@ from obractrl.domain.cuantificacion.recorrido_automatico import (
     wkt_de_linea,
 )
 from obractrl.domain.cuantificacion.reglas import ErrorDeCuantificacion
-from obractrl.domain.cuantificacion.ruteo_por_muros import RutaPorMuros, ruta_por_muros
+from obractrl.domain.cuantificacion.ruteo_por_muros import (
+    RutaPorMuros,
+    punto_mas_cercano_de_la_linea,
+    ruta_a_la_linea,
+    ruta_por_muros,
+)
 
 __all__ = [
     "AutotrazoDeInstalaciones",
@@ -82,6 +88,12 @@ class ErrorDeOrigenDeInstalacion(ErrorDeCuantificacion):
 
 class OrigenNoEncontrado(MedicionNoEncontrada):
     """El origen no existe o salió del alcance (RLS): indistinguibles a propósito (§12.4)."""
+
+
+def _misma_linea(geojson: dict[str, Any] | None, puntos: Sequence[tuple[float, float]]) -> bool:
+    if not geojson or geojson.get("type") != "LineString" or len(geojson["coordinates"]) != len(puntos):
+        return False
+    return all(math.isclose(a[0], b[0], abs_tol=1e-6) and math.isclose(a[1], b[1], abs_tol=1e-6) for a, b in zip(geojson["coordinates"], puntos, strict=True))
 
 
 def _horizontal_primero(geojson: dict[str, Any] | None) -> bool:
@@ -160,19 +172,38 @@ class TrazoAutomaticoDeRecorridos:
         enlace = s.get("enlace")
         lo_suyo = await (enlace.recorridos() if enlace is not None else self._instalaciones.recorridos_de_la_salida(s["id"]))
         existentes = {r["elemento_clave"]: r for r in lo_suyo}
-        origenes = [(o, p) for o in await self._origenes.de_la_hoja(zona["plano_id"], perfil.servicio) if (p := punto_de_geojson(o.get("geojson"))) is not None]
-        origen = origen_mas_cercano(punto, origenes) if punto is not None else None
-        if origen is None:
+        lineas = await self._origenes.lineas_que_reciben(zona["plano_id"], perfil.servicio) if perfil.linea and punto is not None else []
+        origen = None
+        if not lineas:
+            origenes = [
+                (o, p) for o in await self._origenes.de_la_hoja(zona["plano_id"], perfil.servicio) if (p := punto_de_geojson(o.get("geojson"))) is not None
+            ]
+            origen = origen_mas_cercano(punto, origenes) if punto is not None else None
+        if origen is None and not lineas:
             for r in existentes.values():
                 if r["trazado"] == "auto":
                     await self._quitar_recorrido_automatico(r)
             if punto is not None:
                 cosa = "la salida" if enlace is None else "el mueble"
-                resultado["aviso"] = f"Falta marcar {perfil.origen} en esta hoja: {cosa} no trae recorrido. Marca ese origen y el recorrido se traza solo."
+                if perfil.linea:
+                    falta, como = f"{perfil.origen}, o trazar {perfil.linea},", "Marca ese origen o traza la línea"
+                else:
+                    falta, como = perfil.origen, "Marca ese origen"
+                resultado["aviso"] = f"Falta marcar {falta} en esta hoja: {cosa} no trae recorrido. {como} y el recorrido se traza solo."
             return resultado
-        destino = punto_de_geojson(origen["geojson"])
-        assert punto is not None and destino is not None
-        ruteo = await self._ruta_por_muros(s, punto, destino, perfil.origen)
+        assert punto is not None
+        if lineas:
+            ruteo = await self._ruta_por_muros(s, punto, lineas, "la línea")
+            # Sin muros se va con un codo al punto de la línea más cercano a ejes.
+            destino = punto_mas_cercano_de_la_linea(punto, lineas, a_ejes=True)
+            sin_recorrido = "La salida está sobre la línea: no necesita recorrido."
+        else:
+            assert origen is not None
+            destino = punto_de_geojson(origen["geojson"])
+            assert destino is not None
+            ruteo = await self._ruta_por_muros(s, punto, destino, perfil.origen)
+            sin_recorrido = "La salida está sobre su origen: no necesita recorrido."
+        assert destino is not None
         traza_alguno = False
         for clave in perfil.recorridos:
             previo = existentes.get(clave)
@@ -182,15 +213,17 @@ class TrazoAutomaticoDeRecorridos:
             actual = await self._instalaciones.uno(previo["id"]) if previo is not None else None
             hp = horizontal_primero if horizontal_primero is not None else (_horizontal_primero(actual["geojson"]) if actual is not None else True)
             ruta = list(ruteo.ruta.puntos) if ruteo.ruta is not None else ruta_ortogonal(punto, destino, horizontal_primero=hp)
-            if not ruta:
-                resultado["aviso"] = "La salida está sobre su origen: no necesita recorrido."
+            if len(ruta) < 2:
+                resultado["aviso"] = sin_recorrido
                 if previo is not None and previo["trazado"] == "auto":
                     await self._quitar_recorrido_automatico(previo)
                 continue
             traza_alguno = True
             wkt = wkt_de_linea(ruta)
             if previo is not None:
-                await self._origenes.reemplazar_linea(previo["trazo_id"], wkt)
+                # Solo se escribe la que cambió de forma.
+                if actual is None or not _misma_linea(actual["geojson"], ruta):
+                    await self._origenes.reemplazar_linea(previo["trazo_id"], wkt)
                 if previo["trazado"] != "auto":
                     await self._instalaciones.fijar_trazado(previo["id"], "auto")
                 if str(previo.get("espacio_id") or "") != str(s.get("espacio_id") or ""):
@@ -222,18 +255,28 @@ class TrazoAutomaticoDeRecorridos:
                 resultado["aviso"] = ruteo.aviso
         return resultado
 
-    async def _ruta_por_muros(self, s: dict[str, Any], punto: tuple[float, float], destino: tuple[float, float], origen: str) -> RuteoDelRecorrido:
+    async def _ruta_por_muros(
+        self, s: dict[str, Any], punto: tuple[float, float], destino: tuple[float, float] | list[list[tuple[float, float]]], origen: str
+    ) -> RuteoDelRecorrido:
         """Por dónde se rutea el recorrido (prioridad pedida por el usuario; un recorrido a mano nunca llega aquí: `_trazar_de_la_salida` lo salta):
 
         1. **Alineación confirmada y vigente** de la hoja de la salida con su hoja base: se leen los muros de la hoja base, se llevan a las coordenadas de esta hoja y se corre el mismo Dijkstra.
         2. Si la alineación no da camino (o no hay alineación, o está invalidada): los muros de la PROPIA hoja de la salida, exactamente como antes de las alineaciones.
         3. Si tampoco hay camino: `ruta = None` (el codo de siempre) y un `aviso` con la causa concreta de cada paso que falló.
 
+        ``destino`` es el origen de la hoja o, si hay líneas principales que reciben, sus polilíneas: se llega al punto de ellas con menos tubo (I2).
+
         No se combinan los muros de las dos hojas: son dos redes con nodos distintos que no se tocan entre sí (cada hoja dibuja su propia versión de los mismos muros), así que un camino que saltara de
         una a otra cruzaría por donde no hay muro y la longitud no tendría explicación."""
         assert self._origenes is not None
-        if math.isclose(punto[0], destino[0], abs_tol=1e-9) and math.isclose(punto[1], destino[1], abs_tol=1e-9):
-            return RuteoDelRecorrido(None, "codo")
+        lineas = destino if isinstance(destino, list) else None
+        if isinstance(destino, tuple):
+            if math.isclose(punto[0], destino[0], abs_tol=1e-9) and math.isclose(punto[1], destino[1], abs_tol=1e-9):
+                return RuteoDelRecorrido(None, "codo")
+        else:
+            a_la_linea = punto_mas_cercano_de_la_linea(punto, destino)
+            if a_la_linea is not None and math.dist(punto, a_la_linea) <= 1e-7:
+                return RuteoDelRecorrido(RutaPorMuros((punto,), ()), "codo")
         hoja = await self._origenes.plano_del_trazo(s["trazo_id"])
         if hoja is None:
             raise TrazoNoEncontrado(f"El trazo {s['trazo_id']} no existe o no está en tu alcance.")
@@ -246,9 +289,15 @@ class TrazoAutomaticoDeRecorridos:
             else:
                 red_base = await self._origenes.red_de_muros(alin["plano_base_id"], alin["version_base"])
                 semejanza = Semejanza(alin["escala"], alin["giro_rad"], alin["tx"], alin["ty"])
-                alineada = ruta_por_alineacion(
-                    punto, destino, red_base["nodos"], red_base["tramos"], semejanza, escala_hoja_m_por_unidad=alin["escala_plano_m_por_unidad"]
-                )
+                if lineas is None:
+                    assert isinstance(destino, tuple)
+                    alineada = ruta_por_alineacion(
+                        punto, destino, red_base["nodos"], red_base["tramos"], semejanza, escala_hoja_m_por_unidad=alin["escala_plano_m_por_unidad"]
+                    )
+                else:
+                    alineada = ruta_a_la_linea_por_alineacion(
+                        punto, lineas, red_base["nodos"], red_base["tramos"], semejanza, escala_hoja_m_por_unidad=alin["escala_plano_m_por_unidad"]
+                    )
                 if alineada.ruta is not None:
                     return RuteoDelRecorrido(alineada.ruta, "alineacion", hoja_base_id=alin["plano_base_id"])
                 if alineada.causa == "sin_muros":
@@ -264,7 +313,11 @@ class TrazoAutomaticoDeRecorridos:
         if not red["tramos"]:
             propia = "Esta hoja no tiene muros trazados: el recorrido se trazó con un codo, sin ruteo por muros. Traza los muros y vuelve a trazar."
         else:
-            ruta = ruta_por_muros(punto, destino, red["nodos"], red["tramos"])
+            if lineas is None:
+                assert isinstance(destino, tuple)
+                ruta = ruta_por_muros(punto, destino, red["nodos"], red["tramos"])
+            else:
+                ruta = ruta_a_la_linea(punto, lineas, red["nodos"], red["tramos"])
             if ruta is not None:
                 aviso = f"{causa_de_la_alineacion} El recorrido va por los muros de esta hoja." if causa_de_la_alineacion else ""
                 return RuteoDelRecorrido(ruta, "muros_de_la_hoja", aviso)
@@ -477,7 +530,19 @@ class AutotrazoDeInstalaciones:
     async def mide_algo(self, trazo_id: UUID) -> bool:
         return any([await g._instalaciones.de_trazo(trazo_id) for g in self._gestores])
 
-    async def retrazar_servicio(self, plano_id: UUID, servicio: str, *, autor_id: UUID) -> None:
+    async def lineas_tocadas(self, *, colocados: Sequence[Any] = (), trazos: Sequence[Any] = ()) -> set[tuple[UUID, str]]:
+        """``(hoja, servicio)`` de las líneas principales que reciben recorridos entre esos colocados o trazos: se pide antes de quitarlas y después de ponerlas."""
+        return set(await self._origenes.hojas_con_linea(colocados=colocados, trazos=trazos))
+
+    async def rehacer_lineas(self, hojas: set[tuple[UUID, str]], *, autor_id: UUID) -> None:
+        """Rehace los recorridos de esas hojas, sin confirmar ni sincronizar la obra: quien llama la rehace una sola vez."""
+        for plano_id, servicio in sorted(hojas, key=str):
+            await self.retrazar_servicio(plano_id, servicio, autor_id=autor_id, sincronizar=False)
+
+    async def obra_del_plano(self, plano_id: UUID) -> UUID | None:
+        return await self._origenes.obra_del_plano(plano_id)
+
+    async def retrazar_servicio(self, plano_id: UUID, servicio: str, *, autor_id: UUID, sincronizar: bool = True) -> None:
         """Rehace los recorridos automáticos de las salidas del servicio en la hoja (sin confirmar: lo hace quien llama) y las tomas de la obra."""
         g = self._de(servicio)
         if g is None:
@@ -485,7 +550,8 @@ class AutotrazoDeInstalaciones:
         await g._retrazar_la_hoja_sin_commit(plano_id, servicio, autor_id=autor_id)
         if self._muebles is not None:
             await self._muebles.retrazar_hoja(plano_id, servicio=servicio, autor_id=autor_id)
-        await self._resincronizar(plano_id)
+        if sincronizar:
+            await self._resincronizar(plano_id)
 
     async def retrazar_hoja(self, plano_id: UUID, *, autor_id: UUID) -> None:
         """Rehace los recorridos automáticos de TODAS las salidas de la hoja, de los cuatro servicios (sin confirmar: lo hace quien llama). Los recorridos a mano no se tocan."""

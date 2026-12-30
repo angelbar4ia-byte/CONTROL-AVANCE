@@ -39,4 +39,6 @@ export interface ElementoDeArtefactoPeticion {
    * @maxItems 20
    */
   conceptos: ConceptoEquivalentePeticion[];
+  /** Los recorridos de las salidas de su servicio terminan en esta línea; solo en «por_largo». */
+  recibe_recorridos?: boolean;
 }

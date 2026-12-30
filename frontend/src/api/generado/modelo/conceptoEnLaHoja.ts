@@ -7,6 +7,7 @@
  */
 import type { ConceptoEnLaHojaPartida } from "./conceptoEnLaHojaPartida";
 import type { ConceptoEnLaHojaTexto } from "./conceptoEnLaHojaTexto";
+import type { ConceptoEnLaHojaLinea } from "./conceptoEnLaHojaLinea";
 
 export interface ConceptoEnLaHoja {
   uid: string;
@@ -18,4 +19,5 @@ export interface ConceptoEnLaHoja {
   cuenta: boolean;
   partida: ConceptoEnLaHojaPartida;
   texto: ConceptoEnLaHojaTexto;
+  linea?: ConceptoEnLaHojaLinea;
 }

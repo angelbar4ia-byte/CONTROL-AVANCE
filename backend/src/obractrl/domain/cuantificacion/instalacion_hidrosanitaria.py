@@ -12,7 +12,8 @@ Decisiones del usuario (2026-12-03):
    sanitario de 2", 3", 4" y 6".
 5. Las líneas hidráulicas quedan **sin mano de obra** (sin destajo): no se inventa ninguno. Lo mismo el recorrido sanitario.
 6. Las anomalías del catálogo las revisa el usuario: este módulo **no depende** de ``IHD-02050`` (ranura de regadera a $1,000.64), ``ISN-02050`` (sin APU útil), ``ISN-02061``
-   (sin APU y en $0), los pares duplicados ``ISN-02002/02004``, ``ISN-02001/02005`` e ``IHD-02202/02203`` ni de ninguna «línea principal» de desarrollo fijo; no propone correcciones.
+   (sin APU y en $0), los pares duplicados ``ISN-02002/02004``, ``ISN-02001/02005`` e ``IHD-02202/02203``; no propone correcciones. Las líneas principales de desarrollo fijo
+   no se miden aquí: se miden como artefactos (`lineas_principales.py`, I2), una por planta, y los recorridos de las salidas llegan a ellas.
 
 Hidráulica y sanitaria son elementos **separados** (D-453): cada uno trae su ``servicio`` y sus claves; la fusión «Hidrosanitarias» (B-91) podrá agruparlos después sin reescribir
 estos (todo cuelga de ``servicio`` y de la tabla de aparatos). Funciones puras, sin base de datos y sin precios.
@@ -650,8 +651,9 @@ PENDIENTES: tuple[dict[str, str], ...] = (
     },
     {
         "clave": "H4",
-        "texto": "Por las anomalías del catálogo que revisa el usuario NO se usan IHD-02050 (ranura de regadera), ISN-02050, ISN-02061, ni las líneas principales de desarrollo fijo (ISN-02001…05, "
-        "IHD-02001…03/02101…03/02201…03). La regadera queda sin ranura y la tarja usa ISN-02060. No se proponen correcciones.",
+        "texto": "Por las anomalías del catálogo que revisa el usuario NO se usan IHD-02050 (ranura de regadera), ISN-02050 ni ISN-02061. "
+        "La regadera queda sin ranura y la tarja usa ISN-02060. No se proponen correcciones. Las líneas principales (ISN-02001…05, IHD-02001…03/02101…03/02201…03) ya se miden, "
+        "como artefactos; falta revisar los metros que no coinciden entre la descripción y el análisis de precio.",
     },
     {
         "clave": "H5",

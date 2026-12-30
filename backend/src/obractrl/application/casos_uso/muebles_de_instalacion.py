@@ -19,6 +19,10 @@ from obractrl.domain.cuantificacion.artefacto_general import (
     ErrorDeArtefactoGeneral,
     exigir_que_edita,
 )
+from obractrl.domain.cuantificacion.lineas_principales_datos import (
+    GRUPO_DE_LAS_LINEAS,
+    LINEAS,
+)
 from obractrl.domain.cuantificacion.muebles import acomodar
 from obractrl.domain.cuantificacion.muebles_de_instalacion_datos import JUEGOS, MUEBLES
 from obractrl.domain.cuantificacion.muro_plantilla import autorizacion_del_artefacto
@@ -27,7 +31,7 @@ __all__ = ["CargarMuebles", "GestionarJuegos"]
 
 
 class CargarMuebles:
-    """Da de alta los que falten en la organización. Se puede repetir: lo que ya está (por su clave) no se toca."""
+    """Da de alta los muebles y las líneas principales que falten en la organización. Se puede repetir: lo que ya está (por su clave) no se toca."""
 
     def __init__(self, *, artefactos: Any, repo: Any, muebles: Any, juegos: GestionarJuegos, catalogos: Any, uow: Any) -> None:
         # El catálogo de unidades y familias de artefacto: el grupo de la paleta es la familia.
@@ -45,11 +49,11 @@ class CargarMuebles:
         for a in await self._repo.listar():
             ya.update(str(x).upper() for x in (a["clave"], a["clave_propuesta"]) if x)
             nombres.add(str(a["nombre"]).casefold())
-        claves = sorted({c for m in MUEBLES for e in m[5] for c, _ in e[5]})
+        claves = sorted({c for m in MUEBLES for e in m[5] for c, _ in e[5]} | {c for x in LINEAS for c, _ in x[5]})
         catalogo = await self._muebles.conceptos_por_clave(claves)
         async with self._uow:
             await self._catalogos.asegurar_unidad("pza", "Pieza", autor_id)
-            for grupo in dict.fromkeys(m[2] for m in MUEBLES):
+            for grupo in (*dict.fromkeys(m[2] for m in MUEBLES), GRUPO_DE_LAS_LINEAS):
                 await self._catalogos.asegurar_familia(grupo, autor_id)
             await self._uow.commit()
         creados: list[dict[str, Any]] = []
@@ -92,6 +96,33 @@ class CargarMuebles:
                 autor_id=autor_id, rol=rol,
             )
             creados.append({"id": creado["id"], "nombre": nombre, "grupo": grupo})
+        for propuesta, nombre, simbolo, servicio, recibe, equivalentes in LINEAS:
+            if propuesta in ya:
+                existentes += 1
+                continue
+            if nombre.casefold() in nombres:
+                motivo = f"Ya hay un artefacto llamado «{nombre}»: no se dio de alta. Cámbiale el nombre y vuelve a cargar."
+                omitidos.append({"mueble": nombre, "elemento": None, "motivo": motivo})
+                continue
+            conceptos = [
+                {"concepto_id": f["id"], "cubre_m": Decimal(metros)} for clave, metros in equivalentes
+                if (f := catalogo.get(clave)) is not None and f["activo"]
+            ]
+            if not conceptos:
+                omitidos.append({"mueble": nombre, "elemento": None, "motivo": "No se dio de alta: ninguno de sus conceptos está en el catálogo."})
+                continue
+            linea = {
+                "nombre": nombre, "servicio": servicio, "lugar": "donde_arranca", "regla": "por_largo", "cantidad": Decimal(1),
+                "recibe_recorridos": recibe, "conceptos": conceptos,
+            }
+            creado = await self._artefactos.crear(
+                {
+                    "nombre": nombre, "forma": "linea", "elementos": [linea], "simbolo": simbolo, "clave_propuesta": propuesta, "unidad": "pza",
+                    "familia": GRUPO_DE_LAS_LINEAS,
+                },
+                autor_id=autor_id, rol=rol,
+            )
+            creados.append({"id": creado["id"], "nombre": nombre, "grupo": GRUPO_DE_LAS_LINEAS})
         juegos, sin_armar = await self._juegos.sembrar(autor_id=autor_id)
         return {"creados": creados, "existentes": existentes, "omitidos": omitidos + sin_armar, "juegos_creados": juegos}
 

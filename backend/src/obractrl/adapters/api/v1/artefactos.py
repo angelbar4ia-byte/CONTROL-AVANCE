@@ -39,7 +39,7 @@ _NO_CABE: dict[int | str, dict[str, Any]] = {
 }
 
 Forma = Literal["punto", "linea", "area", "vano"]
-Regla = Literal["por_pieza", "por_metro", "por_m2", "por_metro_de_perimetro", "por_metro_de_ancho", "uno_cada"]
+Regla = Literal["por_pieza", "por_metro", "por_m2", "por_metro_de_perimetro", "por_metro_de_ancho", "uno_cada", "por_largo"]
 Servicio = Literal["electrica", "hidraulica", "sanitaria", "gas"]
 LugarDelElemento = Literal["su_nivel", "donde_arranca"]
 
@@ -55,6 +55,7 @@ class TipoDeArtefacto(BaseModel):
 class ConceptoEquivalentePeticion(BaseModel):
     concepto_id: UUID
     etiqueta: str | None = Field(default=None, max_length=60)
+    cubre_m: Decimal | None = Field(default=None, gt=0, le=Decimal(10000), description="Hasta cuántos metros cubre; solo en la regla «por_largo».")
 
 
 class ElementoDeArtefactoPeticion(BaseModel):
@@ -70,6 +71,7 @@ class ElementoDeArtefactoPeticion(BaseModel):
     va: bool = Field(default=True, description="¿Viene puesto?")
     tipos: list[str] | None = Field(default=None, description="En qué tipos va; vacío: en todos.")
     conceptos: list[ConceptoEquivalentePeticion] = Field(min_length=1, max_length=20, description="Los equivalentes, en orden.")
+    recibe_recorridos: bool = Field(default=False, description="Los recorridos de las salidas de su servicio terminan en esta línea; solo en «por_largo».")
 
 
 class ArtefactoPeticion(BaseModel):
@@ -92,6 +94,7 @@ class ConceptoEquivalente(BaseModel):
     descripcion: str
     unidad: str | None
     activo: bool
+    cubre_m: float | None = None
 
 
 class ElementoDeArtefacto(BaseModel):
@@ -107,6 +110,7 @@ class ElementoDeArtefacto(BaseModel):
     va: bool
     tipos: list[str] | None
     conceptos: list[ConceptoEquivalente]
+    recibe_recorridos: bool = False
 
 
 class AutorizacionDeArtefacto(BaseModel):
@@ -171,6 +175,7 @@ class ElementoCosteado(BaseModel):
     origen_precio: str | None
     importe: Decimal | None
     partida: str | None
+    por_linea: bool = Field(default=False, description="Se cuenta una por línea y no por unidad del artefacto.")
     texto: str | None = Field(description="Por qué no cuenta en el presupuesto de la obra.")
     partida_id: UUID | None = None
     presupuestado: Decimal | None = Field(default=None, description="El importe que el presupuesto de la obra trae en esa partida.")
@@ -186,6 +191,19 @@ class CostoDeArtefacto(BaseModel):
     elementos: list[ElementoCosteado]
 
 
+class OpcionPorLargo(BaseModel):
+    clave: str
+    cubre_m: float
+
+
+class LineaDeLaHoja(BaseModel):
+    """Lo que ya mide la línea de la planta de esa hoja y lo que puede salir al alargarla: de menor a mayor, cuenta la primera que cubra y, si ninguna, la última."""
+
+    largo_m: float
+    tramos: int
+    opciones: list[OpcionPorLargo]
+
+
 class ConceptoEnLaHoja(BaseModel):
     uid: str
     nombre: str
@@ -196,6 +214,7 @@ class ConceptoEnLaHoja(BaseModel):
     cuenta: bool
     partida: str | None
     texto: str | None
+    linea: LineaDeLaHoja | None = None
 
 
 class AlcanceDeArtefactoGeneral(BaseModel):
@@ -232,6 +251,7 @@ class InstanciaPeticion(BaseModel):
     espacio_id: UUID | None = None
     opciones: dict[str, OpcionDeElemento] | None = None
     giro_grados: Decimal | None = Field(default=None, ge=0, lt=360, description="Hacia dónde mira el símbolo en el plano.")
+    subida_m: Decimal | None = Field(default=None, ge=0, le=30, description="Metros que sube o baja el tramo, además de lo que mide en planta.")
 
 
 class ColocarArtefactosPeticion(BaseModel):
@@ -253,6 +273,7 @@ class ArtefactoEnVanoPeticion(BaseModel):
 class ArtefactoEnTrazoPeticion(ArtefactoEnVanoPeticion):
     reemplazar: bool = Field(default=False, description="Quitar lo que el trazo ya cuenta en una partida (nunca una salida ni un muro).")
     giro_grados: Decimal | None = Field(default=None, ge=0, lt=360, description="Hacia dónde mira el símbolo en el plano.")
+    subida_m: Decimal | None = Field(default=None, ge=0, le=30, description="Metros que sube o baja el tramo, además de lo que mide en planta.")
 
 
 class CambioDeColocadoPeticion(BaseModel):
@@ -260,6 +281,29 @@ class CambioDeColocadoPeticion(BaseModel):
     espacio_id: UUID | None = None
     opciones: dict[str, OpcionDeElemento] | None = Field(default=None, description="Se reemplazan completas.")
     giro_grados: Decimal | None = Field(default=None, ge=0, lt=360, description="Hacia dónde mira el símbolo en el plano.")
+    subida_m: Decimal | None = Field(default=None, ge=0, le=30, description="Metros que sube o baja el tramo, además de lo que mide en planta.")
+
+
+class OtraQueAlcanza(BaseModel):
+    clave: str
+    cubre_m: float
+    texto: str
+
+
+class LineaDelColocado(BaseModel):
+    uid: str = Field(description="El elemento que se cuenta por el largo de la línea.")
+    nombre: str
+    tramos: int
+    largo_m: float
+    concepto_id: UUID
+    clave: str
+    cubre_m: float
+    faltan_m: float
+    quedan_m: float
+    elegida: bool = Field(description="Alguien la fijó a mano.")
+    cuenta: bool
+    texto: str | None = Field(description="Por qué no cuenta en el presupuesto de la obra.")
+    otra: OtraQueAlcanza | None = None
 
 
 class ArtefactoColocado(BaseModel):
@@ -278,6 +322,8 @@ class ArtefactoColocado(BaseModel):
     espacio_id: UUID | None
     opciones: dict[str, OpcionDeElemento]
     giro_grados: float = 0
+    subida_m: float = 0
+    lineas: list[LineaDelColocado] = Field(default_factory=list, description="Lo que mide y cuenta la línea completa de la que es tramo.")
     recorridos: list[UUID] = Field(default_factory=list, description="Los recorridos que salieron con él.")
     aviso_de_recorrido: str | None = Field(default=None, description="Por qué no trajo recorrido; solo en la respuesta de quien lo cambió.")
     version_para_actualizar: int | None
@@ -496,8 +542,10 @@ async def validar_artefacto(
     "/artefactos/{artefacto_id}/alcance", response_model=AlcanceDeArtefactoGeneral, responses=_NO_ENCONTRADO,
     summary="Qué conceptos cuenta en una hoja y en qué partida",
 )
-async def alcance_del_artefacto_general(artefacto_id: UUID, plano_id: UUID, caso_uso: GestionarArtefactosDep) -> Any:
-    return await caso_uso.alcance(artefacto_id, plano_id)
+async def alcance_del_artefacto_general(
+    artefacto_id: UUID, plano_id: UUID, caso_uso: GestionarArtefactosDep, tipo: str | None = None
+) -> Any:
+    return await caso_uso.alcance(artefacto_id, plano_id, tipo)
 
 
 @router.get(
@@ -543,7 +591,7 @@ async def colocar_artefactos(plano_id: UUID, peticion: ColocarArtefactosPeticion
 async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPeticion, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Any:
     return await caso_uso.poner_en_trazo(
         trazo_id, peticion.artefacto_id, tipo=peticion.tipo, espacio_id=peticion.espacio_id, opciones=_opciones(peticion.opciones),
-        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, restaurar=peticion.restaurar, giro_grados=peticion.giro_grados,
+        reemplazar=peticion.reemplazar, autor_id=ctx.usuario_id, rol=ctx.rol, restaurar=peticion.restaurar, giro_grados=peticion.giro_grados, subida_m=peticion.subida_m,
     )
 
 
@@ -551,8 +599,8 @@ async def poner_artefacto_en_trazo(trazo_id: UUID, peticion: ArtefactoEnTrazoPet
     "/trazos/{trazo_id}/artefacto", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_ENCONTRADO,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Quitar el artefacto de un trazo",
 )
-async def quitar_artefacto_del_trazo(trazo_id: UUID, caso_uso: ColocarArtefactosDep) -> Response:
-    await caso_uso.quitar(trazo_id=trazo_id)
+async def quitar_artefacto_del_trazo(trazo_id: UUID, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Response:
+    await caso_uso.quitar(trazo_id=trazo_id, autor_id=ctx.usuario_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -571,8 +619,8 @@ async def poner_artefacto_en_vano(vano_id: UUID, peticion: ArtefactoEnVanoPetici
     "/vanos/{vano_id}/artefacto", status_code=status.HTTP_204_NO_CONTENT, responses=_NO_ENCONTRADO,
     dependencies=[Depends(exigir_rol(*ROLES_QUE_TRAZAN))], summary="Quitar el artefacto de una puerta o ventana",
 )
-async def quitar_artefacto_del_vano(vano_id: UUID, caso_uso: ColocarArtefactosDep) -> Response:
-    await caso_uso.quitar(vano_id=vano_id)
+async def quitar_artefacto_del_vano(vano_id: UUID, ctx: ContextoActual, caso_uso: ColocarArtefactosDep) -> Response:
+    await caso_uso.quitar(vano_id=vano_id, autor_id=ctx.usuario_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ConceptoEquivalentePeticionEtiqueta } from "./conceptoEquivalentePeticionEtiqueta";
+import type { ConceptoEquivalentePeticionCubreM } from "./conceptoEquivalentePeticionCubreM";
 
 export interface ConceptoEquivalentePeticion {
   concepto_id: string;
   etiqueta?: ConceptoEquivalentePeticionEtiqueta;
+  /** Hasta cuántos metros cubre; solo en la regla «por_largo». */
+  cubre_m?: ConceptoEquivalentePeticionCubreM;
 }

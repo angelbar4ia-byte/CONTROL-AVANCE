@@ -27,4 +27,5 @@ export interface ElementoDeArtefacto {
   va: boolean;
   tipos: ElementoDeArtefactoTipos;
   conceptos: ConceptoEquivalente[];
+  recibe_recorridos?: boolean;
 }

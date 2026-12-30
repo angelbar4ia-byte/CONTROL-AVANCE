@@ -70,8 +70,8 @@ class RepositorioArtefactosGeneralesSQL:
             return {}
         filas = await self._filas(
             """
-            select e.artefacto_id, e.uid, e.nombre, e.servicio, e.regla, e.cantidad, e.cada_m, e.con_extremos, e.lados, e.lugar, e.va, e.tipos,
-                   ec.concepto_id, ec.etiqueta, c.clave, c.descripcion, u.clave as unidad, c.estatus = 'activo' as activo
+            select e.artefacto_id, e.uid, e.nombre, e.servicio, e.regla, e.cantidad, e.cada_m, e.con_extremos, e.lados, e.lugar, e.va, e.tipos, e.recibe_recorridos,
+                   ec.concepto_id, ec.etiqueta, ec.cubre_m, c.clave, c.descripcion, u.clave as unidad, c.estatus = 'activo' as activo
               from artefacto_elemento e
               left join artefacto_elemento_concepto ec on ec.elemento_id = e.id
               left join concepto c on c.id = ec.concepto_id
@@ -88,11 +88,12 @@ class RepositorioArtefactosGeneralesSQL:
             elemento = vistos.get(llave)
             if elemento is None:
                 elemento = vistos[llave] = {
-                    k: f[k] for k in ("uid", "nombre", "servicio", "regla", "cantidad", "cada_m", "con_extremos", "lados", "lugar", "va", "tipos")
+                    k: f[k]
+                    for k in ("uid", "nombre", "servicio", "regla", "cantidad", "cada_m", "con_extremos", "lados", "lugar", "va", "tipos", "recibe_recorridos")
                 } | {"conceptos": []}
                 salida.setdefault(llave[0], []).append(elemento)
             if f["concepto_id"] is not None:
-                elemento["conceptos"].append({k: f[k] for k in ("concepto_id", "etiqueta", "clave", "descripcion", "unidad", "activo")})
+                elemento["conceptos"].append({k: f[k] for k in ("concepto_id", "etiqueta", "cubre_m", "clave", "descripcion", "unidad", "activo")})
         return salida
 
     async def conceptos(self, ids: Sequence[Any]) -> dict[str, dict[str, Any]]:
@@ -143,15 +144,17 @@ class RepositorioArtefactosGeneralesSQL:
             text(
                 """
                 with e as (
-                  insert into artefacto_elemento (org_id, artefacto_id, uid, orden, nombre, servicio, regla, cantidad, cada_m, con_extremos, lados, lugar, va, tipos)
+                  insert into artefacto_elemento (org_id, artefacto_id, uid, orden, nombre, servicio, regla, cantidad, cada_m, con_extremos, lados, lugar, va, tipos,
+                                                  recibe_recorridos)
                   select app.current_org_id(), :a, x->>'uid', (x->>'orden')::int, x->>'nombre', x->>'servicio', x->>'regla', (x->>'cantidad')::numeric,
                          (x->>'cada_m')::numeric, (x->>'con_extremos')::boolean, (x->>'lados')::smallint, x->>'lugar', (x->>'va')::boolean,
-                         case when jsonb_typeof(x->'tipos') = 'array' then array(select jsonb_array_elements_text(x->'tipos')) end
+                         case when jsonb_typeof(x->'tipos') = 'array' then array(select jsonb_array_elements_text(x->'tipos')) end,
+                         coalesce((x->>'recibe_recorridos')::boolean, false)
                     from jsonb_array_elements(cast(:e as jsonb)) x
                   returning id, uid
                 )
-                insert into artefacto_elemento_concepto (org_id, elemento_id, concepto_id, orden, etiqueta)
-                select app.current_org_id(), e.id, (c->>'concepto_id')::uuid, n::int, c->>'etiqueta'
+                insert into artefacto_elemento_concepto (org_id, elemento_id, concepto_id, orden, etiqueta, cubre_m)
+                select app.current_org_id(), e.id, (c->>'concepto_id')::uuid, n::int, c->>'etiqueta', (c->>'cubre_m')::numeric
                   from jsonb_array_elements(cast(:e as jsonb)) x
                   join e on e.uid = x->>'uid'
                   cross join lateral jsonb_array_elements(x->'conceptos') with ordinality as q(c, n)
@@ -249,22 +252,39 @@ class RepositorioArtefactosGeneralesSQL:
     # -- Lo colocado ------------------------------------------------------------------------------------------------------------------------------
 
     async def medidos(self, obra_id: UUID, cosa_id: UUID | None = None, ids: Sequence[Any] | None = None) -> list[dict[str, Any]]:
-        """Lo colocado en la obra (o en una sola cosa: su trazo o su puerta) con lo que mide, en una consulta. La geometría de cada trazo se calcula una vez."""
+        """Lo colocado en la obra con lo que mide, en una consulta. Con ``cosa_id`` (su trazo o su puerta) o ``ids``, solo eso y, si es un tramo de una línea que
+        se cuenta por su largo, la línea completa. La geometría de cada trazo se calcula una vez."""
         return await self._filas(
             """
-            with cosas as materialized (
-              select ac.id, ac.artefacto_id, ac.trazo_id, ac.vano_id, ac.tipo, ac.espacio_id, ac.opciones, coalesce(ac.trazo_id, v.trazo_id) as en_trazo,
-                     v.ancho_m, v.alto_m, v.piezas
-                from artefacto_colocado ac left join vano v on v.id = ac.vano_id
-               where ac.obra_id = :o and (cast(:c as uuid) is null or ac.trazo_id = cast(:c as uuid) or ac.vano_id = cast(:c as uuid)
-                                          or ac.id = cast(:c as uuid))
-                 and (cast(:i as uuid[]) is null or ac.id = any(cast(:i as uuid[])))
+            with puestos as materialized (
+              select ac.id, ac.artefacto_id, ac.trazo_id, ac.vano_id, ac.tipo, ac.espacio_id, ac.opciones, ac.subida_m, a.raiz_id, a.version,
+                     coalesce(ac.trazo_id, v.trazo_id) as en_trazo, v.ancho_m, v.alto_m, v.piezas
+                from artefacto_colocado ac
+                join artefacto a on a.id = ac.artefacto_id
+                left join vano v on v.id = ac.vano_id
+               where ac.obra_id = :o
+            ), largos as materialized (
+              select distinct a.raiz_id from artefacto a join artefacto_elemento e on e.artefacto_id = a.id
+               where e.regla = 'por_largo' and a.id in (select artefacto_id from puestos)
+            ), hojas as materialized (
+              select c.*, p.id as plano_id, coalesce(p.nivel_de_obra_id, p.id) as planta, c.raiz_id in (select raiz_id from largos) as de_linea
+                from puestos c join trazo t on t.id = c.en_trazo join plano p on p.id = t.plano_id
+               where t.hueco_de is null and not t.propuesta
+            ), pedidos as materialized (
+              select * from hojas h
+               where (cast(:c as uuid) is null or h.trazo_id = cast(:c as uuid) or h.vano_id = cast(:c as uuid) or h.id = cast(:c as uuid))
+                 and (cast(:i as uuid[]) is null or h.id = any(cast(:i as uuid[])))
+            ), cosas as materialized (
+              select * from pedidos
+              union
+              select h.* from hojas h join pedidos p on p.de_linea and h.raiz_id = p.raiz_id and h.planta = p.planta and h.tipo is not distinct from p.tipo
             ), medidas as materialized (
               select t.id, app.geometria_efectiva(t.id, t.geometria) as g, p.escala_m_por_unidad as e, coalesce(t.pendiente_pct, 0) / 100 as s
                 from trazo t join plano p on p.id = t.plano_id
-               where t.id in (select en_trazo from cosas) and t.hueco_de is null and not t.propuesta
+               where t.id in (select en_trazo from cosas)
             )
-            select c.id, c.artefacto_id, c.trazo_id, c.vano_id, c.en_trazo, c.tipo, c.espacio_id, c.opciones, c.ancho_m, c.alto_m, c.piezas,
+            select c.id, c.artefacto_id, c.trazo_id, c.vano_id, c.en_trazo, c.tipo, c.espacio_id, c.opciones, c.ancho_m, c.alto_m, c.piezas, c.subida_m,
+                   c.raiz_id, c.version, c.planta, c.plano_id, c.de_linea,
                    ST_Length(m.g) * m.e * sqrt(1 + m.s * m.s) as largo_m, ST_Area(m.g) * m.e * m.e as area_m2, ST_Perimeter(m.g) * m.e as perimetro_m
               from cosas c join medidas m on m.id = c.en_trazo
              order by c.artefacto_id, c.id
@@ -276,7 +296,7 @@ class RepositorioArtefactosGeneralesSQL:
         return await self._filas(
             """
             select ac.id, ac.obra_id, ac.trazo_id, ac.vano_id, coalesce(ac.trazo_id, v.trazo_id) as en_trazo, t.plano_id, ac.artefacto_id, a.raiz_id,
-                   a.version, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados
+                   a.version, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados, ac.subida_m
               from artefacto_colocado ac
               join artefacto a on a.id = ac.artefacto_id
               left join vano v on v.id = ac.vano_id
@@ -292,7 +312,7 @@ class RepositorioArtefactosGeneralesSQL:
         filas = await self._filas(
             """
             select ac.id, ac.obra_id, ac.trazo_id, ac.vano_id, coalesce(ac.trazo_id, v.trazo_id) as en_trazo, t.plano_id, ac.artefacto_id, a.raiz_id,
-                   a.version, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados
+                   a.version, ac.tipo, ac.espacio_id, ac.opciones, ac.giro_grados, ac.subida_m
               from artefacto_colocado ac
               join artefacto a on a.id = ac.artefacto_id
               left join vano v on v.id = ac.vano_id
@@ -336,9 +356,9 @@ class RepositorioArtefactosGeneralesSQL:
     async def colocar(self, obra_id: UUID, filas: Sequence[dict[str, Any]], *, autor_id: UUID) -> list[UUID]:
         nuevas = await self._filas(
             """
-            insert into artefacto_colocado (id, org_id, obra_id, trazo_id, vano_id, artefacto_id, tipo, espacio_id, opciones, giro_grados, autor_id)
+            insert into artefacto_colocado (id, org_id, obra_id, trazo_id, vano_id, artefacto_id, tipo, espacio_id, opciones, giro_grados, subida_m, autor_id)
             select (x->>'id')::uuid, app.current_org_id(), :o, (x->>'trazo_id')::uuid, (x->>'vano_id')::uuid, (x->>'artefacto_id')::uuid, x->>'tipo',
-                   (x->>'espacio_id')::uuid, coalesce(x->'opciones', '{}'::jsonb), coalesce((x->>'giro_grados')::numeric, 0), :u
+                   (x->>'espacio_id')::uuid, coalesce(x->'opciones', '{}'::jsonb), coalesce((x->>'giro_grados')::numeric, 0), coalesce((x->>'subida_m')::numeric, 0), :u
               from jsonb_array_elements(cast(:f as jsonb)) x
             returning id
             """,
@@ -346,17 +366,54 @@ class RepositorioArtefactosGeneralesSQL:
         )
         return [f["id"] for f in nuevas]
 
+    async def tramos_de_sus_lineas(self, ids: Sequence[Any]) -> list[dict[str, Any]]:
+        """De los colocados que son tramo de una línea (se cuentan por su largo), todos los tramos de su línea: mismo artefacto y tipo en la misma planta."""
+        return await self._filas(
+            """
+            with puestos as materialized (
+              select ac.artefacto_id, ac.obra_id, ac.tipo, ac.trazo_id from artefacto_colocado ac where ac.id = any(cast(:i as uuid[]))
+            ), mios as materialized (
+              select distinct a.raiz_id, u.obra_id, u.tipo, coalesce(p.nivel_de_obra_id, p.id) as planta
+                from puestos u
+                join artefacto a on a.id = u.artefacto_id and a.forma = 'linea'
+                join trazo t on t.id = u.trazo_id
+                join plano p on p.id = t.plano_id
+            )
+            select ac.id, ac.artefacto_id, ac.opciones, a.raiz_id, a.version, ac.tipo, m.planta
+              from mios m
+              join artefacto a on a.raiz_id = m.raiz_id
+              join artefacto_colocado ac on ac.artefacto_id = a.id and ac.obra_id = m.obra_id and ac.tipo is not distinct from m.tipo
+              join trazo t on t.id = ac.trazo_id
+              join plano p on p.id = t.plano_id and coalesce(p.nivel_de_obra_id, p.id) = m.planta
+             where not t.propuesta and t.hueco_de is null
+             order by ac.id
+            """,
+            i=_ids(ids),
+        )
+
+    async def cambiar_opciones(self, filas: Sequence[tuple[Any, dict[str, Any]]]) -> None:
+        if not filas:
+            return
+        await self._sesion.execute(
+            text(
+                "update artefacto_colocado c set opciones = x.opciones from jsonb_to_recordset(cast(:f as jsonb)) as x(id uuid, opciones jsonb) "
+                "where c.id = x.id"
+            ),
+            {"f": json.dumps([{"id": str(i), "opciones": o} for i, o in filas])},
+        )
+
     async def cambiar_colocado(
-        self, colocado_id: UUID, *, artefacto_id: Any, tipo: str | None, espacio_id: Any, opciones: dict[str, Any], giro_grados: Any = None
+        self, colocado_id: UUID, *, artefacto_id: Any, tipo: str | None, espacio_id: Any, opciones: dict[str, Any], giro_grados: Any = None,
+        subida_m: Any = None,
     ) -> None:
         await self._sesion.execute(
             text(
                 "update artefacto_colocado set artefacto_id = :a, tipo = :t, espacio_id = :e, opciones = cast(:op as jsonb), "
-                "giro_grados = coalesce(cast(:g as numeric), giro_grados) where id = :i"
+                "giro_grados = coalesce(cast(:g as numeric), giro_grados), subida_m = coalesce(cast(:s as numeric), subida_m) where id = :i"
             ),
             {
                 "i": str(colocado_id), "a": str(artefacto_id), "t": tipo, "e": str(espacio_id) if espacio_id else None, "op": json.dumps(opciones),
-                "g": giro_grados,
+                "g": giro_grados, "s": subida_m,
             },
         )
 
@@ -365,7 +422,7 @@ class RepositorioArtefactosGeneralesSQL:
 
     async def colocados_de_versiones_viejas(self, obra_id: UUID, raiz_id: UUID, a_la_version: UUID) -> list[dict[str, Any]]:
         return await self._filas(
-            "select ac.id, ac.tipo, ac.espacio_id, ac.opciones from artefacto_colocado ac join artefacto a on a.id = ac.artefacto_id "
+            "select ac.id, ac.tipo, ac.espacio_id, ac.opciones, ac.trazo_id from artefacto_colocado ac join artefacto a on a.id = ac.artefacto_id "
             "where ac.obra_id = :o and a.raiz_id = :r and ac.artefacto_id <> :n and a.version < (select version from artefacto where id = :n)",
             o=str(obra_id), r=str(raiz_id), n=str(a_la_version),
         )
@@ -414,6 +471,12 @@ class RepositorioArtefactosGeneralesSQL:
             t=str(trazo_id),
         )
         return filas[0] if filas else None
+
+    async def quitar_recorrido_de_agua(self, trazo_id: UUID) -> None:
+        """La línea dibujada deja de ser un recorrido de agua o drenaje (su unión con la salida se borra sola). El trazo se queda."""
+        await self._sesion.execute(
+            text("delete from instalacion_hidrosanitaria_zona where trazo_id = :t and elemento_clave like 'REC-%'"), {"t": str(trazo_id)}
+        )
 
     async def enlaces_del_trazo(self, trazo_id: UUID) -> list[dict[str, Any]]:
         """Los enlaces vigentes del trazo, con el nombre de su partida."""

@@ -85,15 +85,19 @@ export async function borrarPorPartes(
 }
 
 // La frase del servidor por cada origen sin marcar (`autotrazo_de_instalaciones.py`).
-const FALTA_ORIGEN = /Falta marcar (.+?) en esta hoja: el mueble no trae recorrido\. Marca ese origen y el recorrido se traza solo\./g;
+// Agua y drenaje también se resuelven trazando su línea principal (I2): el servidor lo dice en la misma frase.
+const FALTA_ORIGEN =
+  /Falta marcar (.+?)(?:, o trazar (la línea de (?:agua|drenaje)),)? en esta hoja: el mueble no trae recorrido\. Marca ese origen(?: o traza la línea)? y el recorrido se traza solo\./g;
 const ORDEN_DE_ORIGENES = ['toma o hidroneumático', 'bajada de aguas negras', 'centro de carga', 'tanque de gas'];
 
 /** Al poner varios, los orígenes que faltan se dicen juntos y una sola vez; lo demás queda como vino, sin repetirse. */
 export function resumirAvisos(avisos: readonly string[]): string[] {
   const faltan = new Set<string>();
   const resto = new Set<string>();
+  const lineas = new Set<string>();
   for (const aviso of avisos) {
-    const sobra = aviso.replace(FALTA_ORIGEN, (_, origen: string) => {
+    const sobra = aviso.replace(FALTA_ORIGEN, (_, origen: string, linea: string | undefined) => {
+      if (linea) lineas.add(linea);
       faltan.add(origen.replace(/^(el|la) /, '').replace(' o el ', ' o '));
       return '';
     });
@@ -107,5 +111,6 @@ export function resumirAvisos(avisos: readonly string[]): string[] {
     origenes.length === 0
       ? `Falta un origen en esta hoja: ${ultimo}. Márcalo y los recorridos se trazan solos.`
       : `Faltan orígenes en esta hoja: ${origenes.join(', ')} y ${ultimo}. Márcalos y los recorridos se trazan solos.`;
-  return [junto, ...resto];
+  const tambien = lineas.size === 0 ? [] : [`También sirve trazar ${[...lineas].sort().join(' y ')}.`];
+  return [junto, ...tambien, ...resto];
 }

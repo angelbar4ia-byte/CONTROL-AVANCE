@@ -15,7 +15,8 @@ import { useSesion } from '@/app/sesion';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 
 import { ES_DE_ARTEFACTOS } from './EditorDeArtefacto';
-import { porGrupo, sePuedePoner } from './instalaciones';
+import { esLineaPrincipal, porGrupo, sePuedePoner } from './instalaciones';
+import { claseDeLinea } from './marcas';
 import { rotuloEnElPlano } from './reglas';
 import { ValidarMuebles } from './ValidarMuebles';
 
@@ -69,7 +70,7 @@ export function PaletaDeInstalaciones({ elegido, juegoElegido, onElegir, onElegi
         )}
         {puedeValidar && sinValidar.length > 0 && (
           <button type="button" className="btn btn--sm btn--primary" onClick={() => setValidando(true)}>
-            Validar muebles ({sinValidar.length})
+            {sinValidar.some(esLineaPrincipal) ? 'Validar muebles y líneas' : 'Validar muebles'} ({sinValidar.length})
           </button>
         )}
       </div>
@@ -77,7 +78,7 @@ export function PaletaDeInstalaciones({ elegido, juegoElegido, onElegir, onElegi
       {carga && (
         <div className="instalaciones__carga text-xs" role="status">
           <p>
-            {carga.creados.length === 1 ? '1 mueble nuevo' : `${carga.creados.length} muebles nuevos`}
+            {carga.creados.length === 1 ? '1 artefacto nuevo' : `${carga.creados.length} artefactos nuevos`}
             {carga.existentes > 0 && ` · ${carga.existentes} ya estaban`}
           </p>
           {carga.omitidos.length > 0 && (
@@ -141,7 +142,9 @@ export function PaletaDeInstalaciones({ elegido, juegoElegido, onElegir, onElegi
                   disabled={!sePuedePoner(a)}
                   onClick={() => onElegir(a)}
                 >
-                  <span className="instalaciones__simbolo">{rotuloEnElPlano(a.nombre, a.simbolo)}</span>
+                  <span className={esLineaPrincipal(a) ? `instalaciones__simbolo is-linea-principal is-linea-${claseDeLinea(a.simbolo)}` : 'instalaciones__simbolo'}>
+                    {rotuloEnElPlano(a.nombre, a.simbolo)}
+                  </span>
                   <span>
                     {a.nombre}
                     {!sePuedePoner(a) && <span className="instalaciones__falta">{a.autorizacion.aviso ?? 'Falta validarlo.'}</span>}
