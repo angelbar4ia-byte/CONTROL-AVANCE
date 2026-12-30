@@ -70,10 +70,14 @@ class GestionarEspacios:
 
     async def cambiar(self, espacio_id: UUID, *, rol: str, nombre: str, tipo: str | None, nivel_id: UUID | None, area_m2: Any) -> dict[str, Any]:
         validar_que_edita(rol)
-        exigir_que_no_herede(await self._espacio(espacio_id))
+        antes = await self._espacio(espacio_id)
+        exigir_que_no_herede(antes)
         datos = {**validar_espacio(nombre=nombre, tipo=tipo, area_m2=area_m2, tipos_validos=await self._espacios.claves_de_tipos()), "nivel_id": nivel_id}
         async with self._uow:
             await self._espacios.actualizar(espacio_id, datos)
+            # El nombre no cambia nada medido; el tipo, el nivel y los m² sí pueden.
+            if any(str(antes.get(k)) != str(datos[k]) for k in ("tipo", "nivel_id", "area_m2")):
+                await self._resincronizar(UUID(str(antes["obra_id"])))
             await self._uow.commit()
         return await self._espacio(espacio_id)
 

@@ -912,9 +912,9 @@ class RegistrarTrazoConEnlaces:
                 # Un muro con plantilla y sin actividad elegida: el artefacto enlaza su mampostería por material y nivel, en medida Eje (F2).
                 await self._mamposteria.asegurar(trazo_id, detectada_en=detectada_en)
             obra_sincronizada: UUID | None = None
-            if (cmd.muro_plantilla_id is not None or cmd.tramo is not None) and self._tomas is not None:
+            if (cmd.muro_plantilla_id is not None or cmd.tramo is not None or cmd.revestimiento_muro_id is not None) and self._tomas is not None:
                 # Registrar un muro con plantilla, o un tramo de la red (sin artefacto lleva los castillos de la hoja), cambia lo que toman sus castillos y cadenas:
-                # se rehace dentro de la transacción (F3).
+                # se rehace dentro de la transacción (F3). Un revestimiento quita a su muro el acabado de esa cara.
                 obra_sincronizada = await self._tomas.del_trazo_si_aplica(trazo_id)
             if vecinos:
                 # El tramo recortó (o dejó de recortar) a sus vecinos: lo que ellos miden cambió y se recalcula con la misma función de aportes.
@@ -1328,7 +1328,7 @@ class CalibrarEscalaDePlano:
                 ]
             )
             if self._tomas is not None:
-                await self._tomas.del_plano_con_artefactos(cmd.plano_id)
+                await self._tomas.del_plano(cmd.plano_id)
             await self._uow.commit()
 
         return EscalaCalibrada(escala_m_por_unidad=escala, recalculos=recalculos)
@@ -2007,6 +2007,7 @@ class GestionarVanos(AgregarHuecoATrazo):
         if muro_id is None:
             async with self._uow:
                 await self._trazos.ligar_revestimiento(trazo_id=trazo_id, muro_id=None, cara=None)
+                await self._rehacer_por_el_revestimiento(trazo_id)
                 await self._uow.commit()
             return {"muro_id": None, "cara": None}
         if cara not in ("interior", "fachada"):
@@ -2024,8 +2025,14 @@ class GestionarVanos(AgregarHuecoATrazo):
             raise ErrorDeCuantificacion("Un revestimiento no puede ser el muro de otro revestimiento.")
         async with self._uow:
             await self._trazos.ligar_revestimiento(trazo_id=trazo_id, muro_id=muro_id, cara=cara)
+            await self._rehacer_por_el_revestimiento(trazo_id)
             await self._uow.commit()
         return {"muro_id": muro_id, "cara": cara}
+
+    async def _rehacer_por_el_revestimiento(self, trazo_id: UUID) -> None:
+        """Ligar o soltar un revestimiento cambia el acabado que mide su muro: se rehace la obra dentro de la transacción."""
+        if self._tomas is not None:
+            await self._tomas.de_la_obra_del_trazo(trazo_id)
 
     async def clasificacion(self, trazo_id: UUID) -> dict[str, Any]:
         """Tipo de muro y acabado del trazo; el acabado ya completo (lo que falta, el defecto)."""
