@@ -1,4 +1,4 @@
--- 0235 · Líneas principales: la regla «por largo», los metros que cubre cada concepto, la subida de cada tramo, y que sigan siendo de su organización.
+-- 0236 · Líneas principales: la regla «por largo», los metros que cubre cada concepto, la subida de cada tramo, y que sigan siendo de su organización.
 \set ON_ERROR_STOP on
 begin;
 
@@ -64,4 +64,4 @@ begin
 end $$;
 
 rollback;
-\echo 'OK: líneas principales (0235)'
+\echo 'OK: líneas principales (0236)'

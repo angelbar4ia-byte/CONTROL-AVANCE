@@ -1,5 +1,5 @@
 -- ============================================================
--- ObraCtrl · 0235 · Las líneas principales de agua y drenaje se miden por su largo (I2)
+-- ObraCtrl · 0236 · Las líneas principales de agua y drenaje se miden por su largo (I2)
 --
 -- Se traza el recorrido y cuenta **una** línea del presupuesto: la que cubra el largo. Son artefactos generales de forma línea; no hay tablas nuevas.
 --
@@ -25,9 +25,9 @@ alter table artefacto_colocado add column if not exists subida_m numeric(6,3) no
 alter table artefacto_colocado drop constraint if exists ck_artefacto_colocado_subida;
 alter table artefacto_colocado add constraint ck_artefacto_colocado_subida check (subida_m between 0 and 30);
 
-comment on column artefacto_elemento_concepto.cubre_m is 'Hasta cuántos metros cubre este equivalente; solo en la regla por_largo (0235).';
-comment on column artefacto_elemento.recibe_recorridos is 'Los recorridos automáticos de su servicio terminan en esta línea (0235).';
-comment on column artefacto_colocado.subida_m is 'Metros que sube o baja este tramo, además de lo que mide en planta (0235).';
+comment on column artefacto_elemento_concepto.cubre_m is 'Hasta cuántos metros cubre este equivalente; solo en la regla por_largo (0236).';
+comment on column artefacto_elemento.recibe_recorridos is 'Los recorridos automáticos de su servicio terminan en esta línea (0236).';
+comment on column artefacto_colocado.subida_m is 'Metros que sube o baja este tramo, además de lo que mide en planta (0236).';
 
 -- Poner o quitar una línea rehace los recorridos automáticos, y lo puede hacer quien traza. La 0233 ya le deja escribir el recorrido automático; falta unirlo
 -- con su salida cuando una salida que no tenía recorrido lo gana. Solo a un recorrido automático: los demás enlaces siguen siendo de Control de obra.

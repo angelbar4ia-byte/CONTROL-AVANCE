@@ -1,4 +1,4 @@
--- Baja de 0235 · las líneas principales por su largo. Se pierden los metros que cubre cada concepto, la subida de cada tramo y los elementos «por_largo».
+-- Baja de 0236 · las líneas principales por su largo. Se pierden los metros que cubre cada concepto, la subida de cada tramo y los elementos «por_largo».
 delete from artefacto_elemento where regla = 'por_largo';
 drop policy if exists instalacion_hidrosanitaria_conexion_auto_alta on instalacion_hidrosanitaria_conexion;
 
