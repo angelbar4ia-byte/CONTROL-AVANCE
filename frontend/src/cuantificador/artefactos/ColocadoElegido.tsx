@@ -121,7 +121,7 @@ export function ColocadoElegido({ obraId, colocado, puedeEditar, onAviso }: Prop
               <label className="artefacto-general__casilla">
                 <input type="checkbox" checked={va} disabled={!puedeEditar || ocupado} onChange={(x) => void conOpcion(e.uid, { va: x.target.checked })} />
                 <span>
-                  {e.nombre} <span className="mono text-xs text-mute">{e.conceptos[0]?.clave}</span>
+                  {e.nombre} {e.regla !== 'por_largo' && <span className="mono text-xs text-mute">{e.conceptos[0]?.clave}</span>}
                 </span>
               </label>
               {colocado.ya_contados?.[e.uid] && <span className="text-xs text-mute">No suma aquí: {colocado.ya_contados[e.uid]}</span>}
