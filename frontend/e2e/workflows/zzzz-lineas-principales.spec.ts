@@ -12,6 +12,9 @@ import { cajaEstable, entrarComo, expect, llamarApi, test } from '../infraestruc
  * Se llama `zzz-` porque carga artefactos de instalación en la organización, como `zzz-muebles-de-instalacion`.
  * Rango de alto de castillo reservado: 45.0 (no crea muros ni castillos).
  * Con `E2E_CAPTURAS=<carpeta>` guarda las pantallas en 1440, 720 y 390, en claro y oscuro.
+ *
+ * Corre al final (`zzzz-`): «Cargar muebles de instalación» carga la biblioteca entera para la organización, con los elementos cuyos conceptos existan en ese
+ * momento. Antes de `zzz-muebles-de-instalacion` dejaría a medias los muebles que ese recorrido usa.
  */
 
 const CLAVES = [
