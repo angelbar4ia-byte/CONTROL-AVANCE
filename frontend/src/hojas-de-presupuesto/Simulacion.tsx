@@ -22,9 +22,11 @@ import type {
   SimularPeticion,
 } from '@/api/generado/modelo';
 import { BotonDeHistorial, HistorialDeInsumo } from '@/catalogos/HistorialDeCosto';
+import { CampoQueGuarda } from '@/lib/CampoQueGuarda';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { conSigno, fmtMXN } from '@/lib/formato';
-import { CATEGORIAS, fmtCantidad, fmtPct, leerCambio, porCategoria } from './reglas';
+import { BuscarInsumo, TipoDeInsumo } from './PiezasDeInsumos';
+import { buscarInsumos, CATEGORIAS, fmtCantidad, fmtPct, leerCambio } from './reglas';
 
 export function Simulacion({ hoja }: { readonly hoja: HojaRespuesta }) {
   /** Por clave de insumo, el porcentaje que se le cambia. */
@@ -53,13 +55,7 @@ export function Simulacion({ hoja }: { readonly hoja: HojaRespuesta }) {
 
   const resultado = hay ? simulacion.data : undefined;
   const movidos = new Map(resultado?.insumos.map((i) => [i.clave, i]));
-  const buscado = texto.trim().toLowerCase();
-  const filas = insumos.filter(
-    (i) =>
-      `${i.clave} ${i.descripcion ?? ''}`.toLowerCase().includes(buscado) &&
-      (!categoria || i.categoria === categoria) &&
-      (!soloCambian || movidos.has(i.clave) || cambios.has(i.clave)),
-  );
+  const filas = buscarInsumos(insumos, texto, categoria).filter((i) => !soloCambian || movidos.has(i.clave) || cambios.has(i.clave));
   // A lo que no tiene costo no se le puede subir un porcentaje, salvo que hoy sí lo tenga en el catálogo.
   const seCambia = (i: InsumoDeHojaRespuesta) => i.costo != null || deHoy;
   const alcanza = filas.filter(seCambia);
@@ -92,15 +88,8 @@ export function Simulacion({ hoja }: { readonly hoja: HojaRespuesta }) {
             cambiar(alcanza.map((i) => i.clave), leido);
           }}
         >
-          <input type="search" className="input" style={{ flex: 1, minWidth: 180 }} aria-label="Buscar insumo" placeholder="Buscar por clave o descripción: acero" value={texto} onChange={(e) => setTexto(e.target.value)} />
-          <select className="select" style={{ width: 'auto' }} aria-label="Tipo de insumo" value={categoria} onChange={(e) => setCategoria(e.target.value as CategoriaExplosion | '')}>
-            <option value="">Todos los tipos</option>
-            {porCategoria(insumos).map((c) => (
-              <option key={c.categoria} value={c.categoria}>
-                {CATEGORIAS[c.categoria]}
-              </option>
-            ))}
-          </select>
+          <BuscarInsumo texto={texto} onTexto={setTexto} />
+          <TipoDeInsumo insumos={insumos} categoria={categoria} onCategoria={setCategoria} />
           <label className="row gap-4 text-sm">
             Cambiar
             <input
@@ -257,7 +246,17 @@ function FilaDeInsumo({
         {i.varios_costos && <div className="text-xs text-mute">promedio</div>}
       </td>
       <td className="is-num">
-        <Porcentaje key={cambio} valor={cambio} etiqueta={`Cambio de ${i.clave} en porcentaje`} editable={editable} onGuardar={onCambio} />
+        <CampoQueGuarda
+          className="input mono"
+          style={{ width: 80, textAlign: 'right' }}
+          inputMode="decimal"
+          aria-label={`Cambio de ${i.clave} en porcentaje`}
+          title={editable ? 'Sube con 10, baja con -10; vacío lo quita' : 'No tiene costo que cambiar'}
+          disabled={!editable}
+          valor={cambio}
+          leer={(escrito) => (escrito.trim() === '' ? null : (leerCambio(escrito) ?? undefined))}
+          onGuardar={onCambio}
+        />
       </td>
       <td className="is-num mono">{movido ? <strong>{fmtMXN(movido.costo_ahora)}</strong> : '—'}</td>
       <td className="is-num mono">{i.costo == null ? '—' : fmtMXN(i.importe)}</td>
@@ -272,43 +271,6 @@ function FilaDeInsumo({
         )}
       </td>
     </tr>
-  );
-}
-
-/** Se aplica al salir del campo o con Enter; vacío quita el cambio y Esc regresa al que estaba. */
-function Porcentaje({
-  valor,
-  etiqueta,
-  editable,
-  onGuardar,
-}: {
-  readonly valor: string;
-  readonly etiqueta: string;
-  readonly editable: boolean;
-  readonly onGuardar: (pct: string | null) => void;
-}) {
-  const [texto, setTexto] = useState(valor);
-  const leido = texto.trim() === '' ? '' : leerCambio(texto);
-  return (
-    <input
-      className="input mono"
-      style={{ width: 80, textAlign: 'right' }}
-      inputMode="decimal"
-      aria-label={etiqueta}
-      aria-invalid={leido === null}
-      title={editable ? 'Sube con 10, baja con -10' : 'No tiene costo que cambiar'}
-      disabled={!editable}
-      value={texto}
-      onChange={(e) => setTexto(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') setTexto(valor);
-      }}
-      onBlur={() => {
-        if (leido === null) setTexto(valor);
-        else if (leido !== valor) onGuardar(leido === '' ? null : leido);
-      }}
-    />
   );
 }
 

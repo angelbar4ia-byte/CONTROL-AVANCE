@@ -99,6 +99,9 @@ from obractrl.adapters.api.v1.hojas_de_presupuesto import (
 )
 from obractrl.adapters.api.v1.identidad import router as router_identidad
 from obractrl.adapters.api.v1.incidencias import router as router_incidencias
+from obractrl.adapters.api.v1.indirectos_de_hoja import (
+    router as router_indirectos_de_hoja,
+)
 from obractrl.adapters.api.v1.ingenieria_de_solicitud import (
     router as router_ingenieria_de_solicitud,
 )
@@ -141,6 +144,9 @@ from obractrl.adapters.api.v1.precio_m2_de_la_obra import (
 )
 from obractrl.adapters.api.v1.presupuesto import router as router_presupuesto
 from obractrl.adapters.api.v1.procesos import router as router_procesos
+from obractrl.adapters.api.v1.programa_de_hoja import (
+    router as router_programa_de_hoja,
+)
 from obractrl.adapters.api.v1.programacion import router as router_programacion
 from obractrl.adapters.api.v1.propuestas import router as router_propuestas
 from obractrl.adapters.api.v1.proyectos import router as router_proyectos
@@ -188,6 +194,8 @@ api_v1.include_router(router_catalogos)
 api_v1.include_router(router_catalogo_global)
 api_v1.include_router(router_hojas_de_presupuesto)
 api_v1.include_router(router_cotizaciones_de_hoja)
+api_v1.include_router(router_programa_de_hoja)
+api_v1.include_router(router_indirectos_de_hoja)
 api_v1.include_router(router_rastro_de_artefactos)
 api_v1.include_router(router_ensambles)
 api_v1.include_router(router_obras)

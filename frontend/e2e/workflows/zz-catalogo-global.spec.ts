@@ -22,7 +22,7 @@ test('Catálogo global: Costos prepara, Control de obra autoriza y Proyectos con
     await expect(page.getByRole('heading', { name: 'Catálogo global' })).toBeVisible();
     await page.getByLabel('Buscar concepto').fill(CLAVE);
     const fila = page.getByRole('row', { name: new RegExp(`^${CLAVE}`) });
-    await expect(page.locator('tbody tr')).toHaveCount(1);
+    await expect(page.getByRole('table', { name: 'Conceptos del catálogo' }).locator('tbody tr')).toHaveCount(1);
     return { page, fila, panel: page.getByRole('dialog', { name: CLAVE }) };
   };
 

@@ -5640,6 +5640,819 @@
         }
       }
     },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/programa": {
+      "get": {
+        "tags": [
+          "programa-de-hoja"
+        ],
+        "summary": "Cuándo se hace cada renglón de la hoja",
+        "operationId": "programa_de_hoja_api_v1_hojas_de_presupuesto__hoja_id__programa_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "cada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Cada",
+              "description": "De qué tamaño son los periodos. Un mes son 30 días.",
+              "default": "mes"
+            },
+            "description": "De qué tamaño son los periodos. Un mes son 30 días."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramaDeHojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "programa-de-hoja"
+        ],
+        "summary": "Decir cuántas semanas dura la obra y cuándo empieza",
+        "description": "No puede durar menos que un renglón ya programado.",
+        "operationId": "programar_hoja_api_v1_hojas_de_presupuesto__hoja_id__programa_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramarHojaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/renglones/{renglon_id}/programa": {
+      "put": {
+        "tags": [
+          "programa-de-hoja"
+        ],
+        "summary": "Decir en qué semanas se hace un renglón",
+        "description": "Las de una partida son para los conceptos que lleva dentro y no tienen las suyas.",
+        "operationId": "programar_renglon_api_v1_hojas_de_presupuesto__hoja_id__renglones__renglon_id__programa_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "renglon_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Renglon Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColocarRenglonPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/suministros": {
+      "get": {
+        "tags": [
+          "programa-de-hoja"
+        ],
+        "summary": "Qué insumos pide la hoja en cada periodo",
+        "description": "La explosión de la hoja repartida según su programa: los totales son los mismos.",
+        "operationId": "suministros_de_hoja_api_v1_hojas_de_presupuesto__hoja_id__suministros_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "cada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Cada",
+              "description": "De qué tamaño son los periodos. Un mes son 30 días.",
+              "default": "mes"
+            },
+            "description": "De qué tamaño son los periodos. Un mes son 30 días."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuministrosRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La hoja todavía no se programa."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/programa/archivo": {
+      "get": {
+        "tags": [
+          "programa-de-hoja"
+        ],
+        "summary": "El programa de obra y el de suministros en PDF o Excel",
+        "description": "Lleva costos: no es la cotización.",
+        "operationId": "archivo_del_programa_api_v1_hojas_de_presupuesto__hoja_id__programa_archivo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx"
+              ],
+              "type": "string",
+              "default": "pdf",
+              "title": "Formato"
+            }
+          },
+          {
+            "name": "cada",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Cada",
+              "description": "De qué tamaño son los periodos. Un mes son 30 días.",
+              "default": "mes"
+            },
+            "description": "De qué tamaño son los periodos. Un mes son 30 días."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo.",
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "503": {
+            "description": "El servidor no tiene con qué generar PDF."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "La hoja no se programa todavía o el PDF sería enorme."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/indirectos": {
+      "get": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Los indirectos y el financiamiento de la hoja",
+        "description": "Si falta algo dice qué, y no da un porcentaje a medias.",
+        "operationId": "indirectos_de_hoja_api_v1_hojas_de_presupuesto__hoja_id__indirectos_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndirectosDeHojaRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/indirectos/archivo": {
+      "get": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "El cálculo de indirectos y financiamiento en PDF o Excel",
+        "operationId": "archivo_de_indirectos_api_v1_hojas_de_presupuesto__hoja_id__indirectos_archivo_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "formato",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx"
+              ],
+              "type": "string",
+              "default": "pdf",
+              "title": "Formato"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El archivo.",
+            "content": {
+              "application/pdf": {},
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {}
+            }
+          },
+          "503": {
+            "description": "El servidor no tiene con qué generar PDF."
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/gastos-de-campo": {
+      "post": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Agregar un gasto indirecto de la obra",
+        "operationId": "agregar_gasto_de_campo_api_v1_hojas_de_presupuesto__hoja_id__gastos_de_campo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GastoDeCampoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/gastos-de-campo/{gasto_id}": {
+      "patch": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Cambiar un gasto indirecto de la obra",
+        "operationId": "cambiar_gasto_de_campo_api_v1_hojas_de_presupuesto__hoja_id__gastos_de_campo__gasto_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "gasto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Gasto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarGastoDeCampoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Quitar un gasto indirecto de la obra",
+        "operationId": "quitar_gasto_de_campo_api_v1_hojas_de_presupuesto__hoja_id__gastos_de_campo__gasto_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          },
+          {
+            "name": "gasto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Gasto Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/hojas-de-presupuesto/{hoja_id}/condiciones-de-pago": {
+      "patch": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Decir cómo paga el cliente",
+        "description": "Con ellas y con el programa se calcula el financiamiento.",
+        "operationId": "fijar_condiciones_de_pago_api_v1_hojas_de_presupuesto__hoja_id__condiciones_de_pago_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Hoja Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CondicionesDePagoPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "409": {
+            "description": "El concepto ya tiene precio o la solicitud ya se resolvió."
+          },
+          "422": {
+            "description": "Lo que se pide no puede quedar en la hoja."
+          }
+        }
+      }
+    },
+    "/api/v1/oficina-central/gastos": {
+      "post": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Agregar un gasto de la oficina central",
+        "operationId": "agregar_gasto_de_oficina_api_v1_oficina_central_gastos_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GastoDeOficinaPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreadoRespuesta"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/oficina-central/gastos/{gasto_id}": {
+      "patch": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Cambiar un gasto de la oficina central",
+        "operationId": "cambiar_gasto_de_oficina_api_v1_oficina_central_gastos__gasto_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gasto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Gasto Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarGastoDeOficinaPeticion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Quitar un gasto de la oficina central",
+        "operationId": "quitar_gasto_de_oficina_api_v1_oficina_central_gastos__gasto_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "gasto_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Gasto Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/oficina-central/costo-anual": {
+      "put": {
+        "tags": [
+          "indirectos-de-hoja"
+        ],
+        "summary": "Decir cuánto costo directo construye la empresa al año",
+        "description": "Los porcentajes ya usados en un precio de venta no cambian.",
+        "operationId": "fijar_costo_directo_anual_api_v1_oficina_central_costo_anual_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostoAnualPeticion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/obras/{obra_id}/artefactos/rastro": {
       "get": {
         "tags": [
@@ -47278,6 +48091,15 @@
         ],
         "title": "CPURespuesta"
       },
+      "Cada": {
+        "type": "string",
+        "enum": [
+          "semana",
+          "catorcena",
+          "mes"
+        ],
+        "title": "Cada"
+      },
       "CadenaDeLaSemilla": {
         "properties": {
           "elemento": {
@@ -50496,6 +51318,126 @@
           "estatus"
         ],
         "title": "CambiarEstatusPeticion"
+      },
+      "CambiarGastoDeCampoPeticion": {
+        "properties": {
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "cada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "semana",
+                  "mes",
+                  "obra"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada"
+          },
+          "veces": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,6}|(?=[\\d.]{1,9}0*$)\\d{0,6}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Veces",
+            "description": "Cuántas semanas, meses o veces. Nulo: todo lo que dure la obra, o una vez si es por obra."
+          }
+        },
+        "type": "object",
+        "title": "CambiarGastoDeCampoPeticion",
+        "description": "Solo cambia lo que se manda."
+      },
+      "CambiarGastoDeOficinaPeticion": {
+        "properties": {
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "cada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mes",
+                  "anio"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada"
+          }
+        },
+        "type": "object",
+        "title": "CambiarGastoDeOficinaPeticion",
+        "description": "Solo cambia lo que se manda."
       },
       "CambiarHojaPeticion": {
         "properties": {
@@ -55630,6 +56572,44 @@
           "geometria_wkt"
         ],
         "title": "ColocarJuegoPeticion"
+      },
+      "ColocarRenglonPeticion": {
+        "properties": {
+          "semana": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 260.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semana",
+            "description": "En la que empieza. Si solo se manda una de las dos, la otra se queda como estaba."
+          },
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 260.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Cuántas dura. Las dos nulas: vuelve a las de su partida o a toda la obra."
+          }
+        },
+        "type": "object",
+        "required": [
+          "semana",
+          "semanas"
+        ],
+        "title": "ColocarRenglonPeticion"
       },
       "ComparacionDeCotizacionesRespuesta": {
         "properties": {
@@ -60992,6 +61972,123 @@
         ],
         "title": "ConcretoPorUso"
       },
+      "CondicionesDePagoPeticion": {
+        "properties": {
+          "anticipo_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,6}0*$)\\d{0,3}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anticipo Pct",
+            "description": "Sin él se calcula sin anticipo."
+          },
+          "estimaciones_cada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dias_de_cobro": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 365.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dias De Cobro",
+            "description": "Del corte de una estimación a que el cliente la paga."
+          },
+          "tasa_anual_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 200.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,3}|(?=[\\d.]{1,8}0*$)\\d{0,3}\\.\\d{0,4}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa Anual Pct"
+          }
+        },
+        "type": "object",
+        "title": "CondicionesDePagoPeticion",
+        "description": "Solo cambia lo que se manda. Nulo: se quita."
+      },
+      "CondicionesDePagoRespuesta": {
+        "properties": {
+          "anticipo_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anticipo Pct"
+          },
+          "estimaciones_cada": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cada"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dias_de_cobro": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dias De Cobro"
+          },
+          "tasa_anual_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasa Anual Pct"
+          }
+        },
+        "type": "object",
+        "title": "CondicionesDePagoRespuesta"
+      },
       "ConexionDeMuro": {
         "properties": {
           "extremo": {
@@ -62650,6 +63747,32 @@
           "excede_maximo"
         ],
         "title": "CorteDelBaston"
+      },
+      "CostoAnualPeticion": {
+        "properties": {
+          "costo_directo_anual": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,13}|(?=[\\d.]{1,16}0*$)\\d{0,13}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Directo Anual",
+            "description": "El costo directo que la empresa construye al año. Nulo: se quita."
+          }
+        },
+        "type": "object",
+        "required": [
+          "costo_directo_anual"
+        ],
+        "title": "CostoAnualPeticion"
       },
       "CostoDeArtefacto": {
         "properties": {
@@ -65313,6 +66436,16 @@
         ],
         "title": "DarDeAltaExtraPeticion",
         "description": "Trabajo que apareció en obra y no estaba en el prototipo (§11.2)."
+      },
+      "DeQuien": {
+        "type": "string",
+        "enum": [
+          "propia",
+          "partida",
+          "obra"
+        ],
+        "title": "DeQuien",
+        "description": "De dónde salen las semanas de un renglón."
       },
       "DecisionDeLineaPeticion": {
         "properties": {
@@ -77642,6 +78775,60 @@
         ],
         "title": "FiltroDelDren"
       },
+      "FinanciamientoRespuesta": {
+        "properties": {
+          "pct": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pct",
+            "description": "Sobre el costo directo más indirectos."
+          },
+          "interes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Interes"
+          },
+          "anticipo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Anticipo",
+            "description": "Ya está en lo cobrado del primer periodo."
+          },
+          "pone": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Pone",
+            "description": "Lo más que la empresa llega a poner de su bolsa."
+          },
+          "pone_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pone En"
+          },
+          "flujo": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodoDeFlujoRespuesta"
+            },
+            "type": "array",
+            "title": "Flujo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pct",
+          "interes",
+          "anticipo",
+          "pone",
+          "flujo"
+        ],
+        "title": "FinanciamientoRespuesta"
+      },
       "FormaDeTrazo": {
         "properties": {
           "tipo": {
@@ -78288,6 +79475,213 @@
           "formula"
         ],
         "title": "GanchoDelBaston"
+      },
+      "GastoDeCampoPeticion": {
+        "properties": {
+          "descripcion": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Descripcion"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Importe"
+          },
+          "cada": {
+            "type": "string",
+            "enum": [
+              "semana",
+              "mes",
+              "obra"
+            ],
+            "title": "Cada"
+          },
+          "veces": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,6}|(?=[\\d.]{1,9}0*$)\\d{0,6}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Veces",
+            "description": "Cuántas semanas, meses o veces. Nulo: todo lo que dure la obra, o una vez si es por obra."
+          }
+        },
+        "type": "object",
+        "required": [
+          "descripcion",
+          "importe",
+          "cada"
+        ],
+        "title": "GastoDeCampoPeticion"
+      },
+      "GastoDeCampoRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "cada": {
+            "type": "string",
+            "enum": [
+              "semana",
+              "mes",
+              "obra"
+            ],
+            "title": "Cada"
+          },
+          "veces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Veces",
+            "description": "Las que alguien capturó. Nulo: lo que dure la obra."
+          },
+          "veces_en_la_obra": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Veces En La Obra",
+            "description": "Las que se cuentan. Nulo: falta saber cuánto dura la obra."
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "descripcion",
+          "importe",
+          "cada"
+        ],
+        "title": "GastoDeCampoRespuesta"
+      },
+      "GastoDeOficinaPeticion": {
+        "properties": {
+          "descripcion": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Descripcion"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)"
+              }
+            ],
+            "title": "Importe"
+          },
+          "cada": {
+            "type": "string",
+            "enum": [
+              "mes",
+              "anio"
+            ],
+            "title": "Cada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "descripcion",
+          "importe",
+          "cada"
+        ],
+        "title": "GastoDeOficinaPeticion"
+      },
+      "GastoDeOficinaRespuesta": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "cada": {
+            "type": "string",
+            "enum": [
+              "mes",
+              "anio"
+            ],
+            "title": "Cada"
+          },
+          "al_anio": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Al Anio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "descripcion",
+          "importe",
+          "cada",
+          "al_anio"
+        ],
+        "title": "GastoDeOficinaRespuesta"
       },
       "GenerarDesdeEnsamblePeticion": {
         "properties": {
@@ -79704,6 +81098,31 @@
             "title": "Por Pedir",
             "description": "Conceptos sin precio que nadie ha pedido."
           },
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Lo que dura la obra. Nulo: todavía no se programa."
+          },
+          "arranque": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque",
+            "description": "El primer día de la semana 1. Nulo: sin fecha."
+          },
           "renglones": {
             "items": {
               "$ref": "#/components/schemas/RenglonDeHojaRespuesta"
@@ -80249,6 +81668,218 @@
         ],
         "title": "InclinacionDeLaLosa",
         "description": "Una losa inclinada se captura de tres formas y las tres se guardan igual (fase 1.2c). Las alturas son libres: del piso terminado al nivel bajo de la losa."
+      },
+      "IndirectosCalculadosRespuesta": {
+        "properties": {
+          "campo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campo"
+          },
+          "campo_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campo Pct"
+          },
+          "central_al_anio": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Central Al Anio"
+          },
+          "central_pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central Pct"
+          },
+          "central": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Central",
+            "description": "Lo que le toca a esta obra de la oficina central."
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct",
+            "description": "Sobre el costo directo. Nulo: falta algo."
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "falta": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Falta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "central_al_anio",
+          "falta"
+        ],
+        "title": "IndirectosCalculadosRespuesta"
+      },
+      "IndirectosDeHojaRespuesta": {
+        "properties": {
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Lo que dura la obra. Nulo: la hoja todavía no se programa."
+          },
+          "costo_directo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Directo"
+          },
+          "sin_precio": {
+            "type": "integer",
+            "title": "Sin Precio",
+            "description": "Conceptos que todavía no suman al costo directo."
+          },
+          "costo_directo_anual": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Directo Anual",
+            "description": "El que la empresa construye al año."
+          },
+          "campo": {
+            "items": {
+              "$ref": "#/components/schemas/GastoDeCampoRespuesta"
+            },
+            "type": "array",
+            "title": "Campo"
+          },
+          "central": {
+            "items": {
+              "$ref": "#/components/schemas/GastoDeOficinaRespuesta"
+            },
+            "type": "array",
+            "title": "Central"
+          },
+          "indirectos": {
+            "$ref": "#/components/schemas/IndirectosCalculadosRespuesta"
+          },
+          "condiciones": {
+            "$ref": "#/components/schemas/CondicionesDePagoRespuesta"
+          },
+          "financiamiento": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FinanciamientoRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "falta_para_financiar": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Falta Para Financiar"
+          },
+          "propuesta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropuestaRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nula: todavía no hay nada calculado o no cabe en el factor."
+          },
+          "no_cabe": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Cabe",
+            "description": "Por qué no se puede usar lo calculado."
+          },
+          "ya_se_usa": {
+            "type": "boolean",
+            "title": "Ya Se Usa",
+            "description": "El precio de venta ya lleva estos porcentajes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "costo_directo",
+          "sin_precio",
+          "campo",
+          "central",
+          "indirectos",
+          "condiciones",
+          "falta_para_financiar",
+          "ya_se_usa"
+        ],
+        "title": "IndirectosDeHojaRespuesta"
       },
       "IngenieriaDeSolicitudRespuesta": {
         "properties": {
@@ -95837,6 +97468,97 @@
         "title": "PerfilRespuesta",
         "description": "Perfil, rol y alcance del usuario del token (§11.2 `GET /me`)."
       },
+      "PeriodoDeFlujoRespuesta": {
+        "properties": {
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta"
+          },
+          "costo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo"
+          },
+          "indirectos": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Indirectos"
+          },
+          "estimado": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Estimado",
+            "description": "El trabajo del periodo a precio de venta, sin IVA."
+          },
+          "cobrado": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cobrado"
+          },
+          "saldo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Saldo",
+            "description": "Lo cobrado menos lo gastado desde el arranque."
+          },
+          "interes": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Interes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "etiqueta",
+          "costo",
+          "indirectos",
+          "estimado",
+          "cobrado",
+          "saldo",
+          "interes"
+        ],
+        "title": "PeriodoDeFlujoRespuesta"
+      },
+      "PeriodoDeProgramaRespuesta": {
+        "properties": {
+          "etiqueta": {
+            "type": "string",
+            "title": "Etiqueta",
+            "description": "«Mes 1»: se cuentan desde el arranque."
+          },
+          "desde": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Desde",
+            "description": "Nulo: la hoja no tiene fecha de arranque."
+          },
+          "hasta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hasta",
+            "description": "El último día, inclusive."
+          }
+        },
+        "type": "object",
+        "required": [
+          "etiqueta"
+        ],
+        "title": "PeriodoDeProgramaRespuesta"
+      },
       "PiezaDeJuego": {
         "properties": {
           "raiz_id": {
@@ -98700,6 +100422,71 @@
         ],
         "title": "ProgramaBaseRespuesta"
       },
+      "ProgramaDeHojaRespuesta": {
+        "properties": {
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Lo que dura la obra. Nulo: todavía no se programa."
+          },
+          "arranque": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque"
+          },
+          "periodos": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodoDeProgramaRespuesta"
+            },
+            "type": "array",
+            "title": "Periodos"
+          },
+          "renglones": {
+            "items": {
+              "$ref": "#/components/schemas/RenglonProgramadoRespuesta"
+            },
+            "type": "array",
+            "title": "Renglones",
+            "description": "En el orden en que se leen."
+          },
+          "costo": {
+            "items": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "array",
+            "title": "Costo",
+            "description": "Costo directo por periodo. No incluye los conceptos sin precio."
+          },
+          "sin_programar": {
+            "type": "integer",
+            "title": "Sin Programar",
+            "description": "Conceptos que toman toda la obra porque nadie ha dicho cuándo se hacen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "periodos",
+          "renglones",
+          "costo",
+          "sin_programar"
+        ],
+        "title": "ProgramaDeHojaRespuesta"
+      },
       "ProgramaInstanciadoRespuesta": {
         "properties": {
           "programa_obra_id": {
@@ -98940,6 +100727,40 @@
         "type": "object",
         "title": "ProgramacionActividadPeticion",
         "description": "§11.2 `PATCH /actividades/{id}/programacion`.\n\nSolo se cambia lo que llega. Una lista vacía de `dependencias` **sí** es un\ncambio: deja la actividad sin predecesoras; una de `tramos`, sin\ninterrupción."
+      },
+      "ProgramarHojaPeticion": {
+        "properties": {
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 260.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Cuántas dura la obra. Nulo: las que tenía."
+          },
+          "arranque": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque",
+            "description": "Solo dice en qué día cae cada periodo. Nulo: se quita."
+          }
+        },
+        "type": "object",
+        "title": "ProgramarHojaPeticion",
+        "description": "Solo cambia lo que se manda."
       },
       "ProgramarIncidenciaPeticion": {
         "properties": {
@@ -99949,6 +101770,74 @@
           "wkt"
         ],
         "title": "PropuestaPeticion"
+      },
+      "PropuestaRespuesta": {
+        "properties": {
+          "modo": {
+            "$ref": "#/components/schemas/ModoDeSobrecosto"
+          },
+          "factor": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Factor"
+          },
+          "ajusta": {
+            "$ref": "#/components/schemas/ConceptoDeSobrecosto"
+          },
+          "capturados": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ConceptoDeSobrecosto"
+            },
+            "type": "object",
+            "title": "Capturados"
+          },
+          "total_venta": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total Venta"
+          },
+          "sobrecosto_pct": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Sobrecosto Pct"
+          },
+          "cargos": {
+            "items": {
+              "$ref": "#/components/schemas/CargoRespuesta"
+            },
+            "type": "array",
+            "title": "Cargos"
+          },
+          "redondeo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Redondeo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "modo",
+          "factor",
+          "ajusta",
+          "capturados",
+          "total_venta",
+          "sobrecosto_pct",
+          "cargos",
+          "redondeo"
+        ],
+        "title": "PropuestaRespuesta",
+        "description": "El sobrecosto de la hoja con los porcentajes calculados: es lo que se manda para usarlo."
       },
       "PropuestasAceptadasRespuesta": {
         "properties": {
@@ -104180,6 +106069,46 @@
           "rezagado"
         ],
         "title": "RenglonPorEstimarRespuesta"
+      },
+      "RenglonProgramadoRespuesta": {
+        "properties": {
+          "semana": {
+            "type": "integer",
+            "title": "Semana"
+          },
+          "semanas": {
+            "type": "integer",
+            "title": "Semanas"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "de_quien": {
+            "$ref": "#/components/schemas/DeQuien",
+            "description": "De dónde salen sus semanas: las suyas, las de su partida o todas las de la obra."
+          },
+          "propia": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VentanaRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Las que alguien le capturó. Las de una partida son para lo que no tiene las suyas; ella va de lo primero a lo último."
+          }
+        },
+        "type": "object",
+        "required": [
+          "semana",
+          "semanas",
+          "id",
+          "de_quien"
+        ],
+        "title": "RenglonProgramadoRespuesta"
       },
       "RenglonRespuesta": {
         "properties": {
@@ -109089,6 +111018,185 @@
           "contratista"
         ],
         "title": "SujetoEvaluacion"
+      },
+      "SuministroRespuesta": {
+        "properties": {
+          "insumo_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insumo Id",
+            "description": "Nulo: ya no está en el catálogo."
+          },
+          "clave": {
+            "type": "string",
+            "title": "Clave"
+          },
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/CategoriaExplosion"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "costo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo",
+            "description": "El promedio, si entra con varios. Nulo: sin costo."
+          },
+          "varios_costos": {
+            "type": "boolean",
+            "title": "Varios Costos"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos"
+          },
+          "cantidades": {
+            "items": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "array",
+            "title": "Cantidades",
+            "description": "Una por periodo."
+          },
+          "importes": {
+            "items": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "array",
+            "title": "Importes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clave",
+          "categoria",
+          "cantidad",
+          "varios_costos",
+          "importe",
+          "conceptos",
+          "cantidades",
+          "importes"
+        ],
+        "title": "SuministroRespuesta"
+      },
+      "SuministrosRespuesta": {
+        "properties": {
+          "periodos": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodoDeProgramaRespuesta"
+            },
+            "type": "array",
+            "title": "Periodos"
+          },
+          "suministros": {
+            "items": {
+              "$ref": "#/components/schemas/SuministroRespuesta"
+            },
+            "type": "array",
+            "title": "Suministros",
+            "description": "Primero el que más cuesta."
+          },
+          "de_insumos": {
+            "items": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "array",
+            "title": "De Insumos",
+            "description": "Lo que suman por periodo."
+          },
+          "de_sin_desglose": {
+            "items": {
+              "type": "string",
+              "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+            },
+            "type": "array",
+            "title": "De Sin Desglose",
+            "description": "Por periodo, los conceptos con precio y sin matriz: se gasta, pero no se sabe en qué."
+          },
+          "sin_desglose": {
+            "items": {
+              "$ref": "#/components/schemas/SinDesgloseRespuesta"
+            },
+            "type": "array",
+            "title": "Sin Desglose"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "description": "Insumos más lo que no se desglosó."
+          },
+          "costo_directo": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Costo Directo"
+          },
+          "diferencia": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Diferencia",
+            "description": "Costo directo menos lo anterior: precios capturados, matrices internas que cambiaron y redondeo."
+          }
+        },
+        "type": "object",
+        "required": [
+          "periodos",
+          "suministros",
+          "de_insumos",
+          "de_sin_desglose",
+          "sin_desglose",
+          "total",
+          "costo_directo",
+          "diferencia"
+        ],
+        "title": "SuministrosRespuesta"
       },
       "SustitucionDelDiseno": {
         "properties": {
@@ -115158,6 +117266,24 @@
           "redondeo"
         ],
         "title": "VentaRespuesta"
+      },
+      "VentanaRespuesta": {
+        "properties": {
+          "semana": {
+            "type": "integer",
+            "title": "Semana"
+          },
+          "semanas": {
+            "type": "integer",
+            "title": "Semanas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "semana",
+          "semanas"
+        ],
+        "title": "VentanaRespuesta"
       },
       "VersionALaQueSeActualiza": {
         "properties": {

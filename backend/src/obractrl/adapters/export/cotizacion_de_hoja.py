@@ -12,13 +12,14 @@ from io import BytesIO
 from typing import Any
 
 from openpyxl import Workbook  # type: ignore[import-untyped, unused-ignore]
-from openpyxl.styles import Font  # type: ignore[import-untyped, unused-ignore]
 
 from obractrl.adapters.export.formato import (
     FORMATO_CANTIDAD,
     FORMATO_MXN,
+    NEGRITA,
     cantidad,
     dia_en_mexico,
+    encabezar,
     escribir,
     fecha,
     html_a_pdf,
@@ -113,24 +114,15 @@ def cotizacion_a_xlsx(c: dict[str, Any], *, solo_partidas: bool = False) -> byte
     hoja = libro.active
     assert hoja is not None  # noqa: S101 — Workbook() siempre crea una hoja
     hoja.title = c["folio"]
-    negrita = Font(bold=True)
-
-    escribir(hoja, 1, 1, c["organizacion"] or "", fuente=negrita)
-    escribir(hoja, 2, 1, f"Cotización {c['folio']}", fuente=Font(bold=True, size=14))
-    fila = 3
-    for k, v in _datos(c):
-        escribir(hoja, fila, 1, k)
-        escribir(hoja, fila, 2, v)
-        fila += 1
+    fila = encabezar(hoja, titulo=f"Cotización {c['folio']}", organizacion=c["organizacion"], datos=_datos(c))
     encabezados = ["Nº", "Concepto", "Importe"] if solo_partidas else ["Nº", "Concepto", "Clave", "Unidad", "Cantidad", "Precio unitario", "Importe"]
     ultima = len(encabezados)
-    fila += 1
     for i, titulo in enumerate(encabezados, start=1):
-        escribir(hoja, fila, i, titulo, fuente=negrita)
+        escribir(hoja, fila, i, titulo, fuente=NEGRITA)
     hoja.freeze_panes = hoja.cell(row=fila + 1, column=1)
     for r in _renglones(c, solo_partidas=solo_partidas):
         fila += 1
-        fuente = negrita if r["tipo"] == "partida" and not solo_partidas else None
+        fuente = NEGRITA if r["tipo"] == "partida" and not solo_partidas else None
         escribir(hoja, fila, 1, r["numero"], fuente=fuente)
         escribir(hoja, fila, 2, r["descripcion"], fuente=fuente, en_varias_lineas=True)
         if not solo_partidas:
@@ -143,10 +135,10 @@ def cotizacion_a_xlsx(c: dict[str, Any], *, solo_partidas: bool = False) -> byte
     fila += 1
     for k, valor in _totales(c):
         fila += 1
-        escribir(hoja, fila, ultima - 1, k, fuente=negrita)
-        escribir(hoja, fila, ultima, valor, fuente=negrita, formato=FORMATO_MXN)
+        escribir(hoja, fila, ultima - 1, k, fuente=NEGRITA)
+        escribir(hoja, fila, ultima, valor, fuente=NEGRITA, formato=FORMATO_MXN)
     if c["condiciones"]:
-        escribir(hoja, fila + 2, 1, "Condiciones", fuente=negrita)
+        escribir(hoja, fila + 2, 1, "Condiciones", fuente=NEGRITA)
         escribir(hoja, fila + 3, 2, c["condiciones"], en_varias_lineas=True)
     for letra, ancho in zip("ABCDEFG", (12, 60, 18, 16, 14, 18, 18), strict=True):
         hoja.column_dimensions[letra].width = ancho

@@ -163,7 +163,7 @@ export default function CatalogoGlobal() {
 
       <div className="table-wrap">
         <div className="table-scroll" ref={virtual.ref} style={virtual.estilo}>
-          <table className="table">
+          <table className="table" aria-label="Conceptos del catálogo">
             <thead>
               <tr>
                 <th>Clave</th>

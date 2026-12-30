@@ -21,7 +21,7 @@ from obractrl.domain.catalogos.apu import (
 from obractrl.domain.presupuesto.hoja import importe
 from obractrl.domain.shared.diccionario import CategoriaExplosion, TipoHijoExplosion
 
-__all__ = ["ExplosionDeHoja", "InsumoDeHoja", "RenglonAExplotar", "SinDesglose", "explotar_hoja", "insumos_de"]
+__all__ = ["Desglosado", "ExplosionDeHoja", "InsumoDeHoja", "RenglonAExplotar", "SinDesglose", "explotar_hoja", "insumos_de", "sumar_insumos"]
 
 _CENTAVO = Decimal("0.01")
 
@@ -95,18 +95,25 @@ def insumos_de(
     return [x for x in lineas if x.tipo_hijo is TipoHijoExplosion.INSUMO]
 
 
+Desglosado = tuple[RenglonAExplotar, list[LineaExplosion] | str]
+"""Un renglón y lo que dio `insumos_de`."""
+
+
 def explotar_hoja(
     renglones: Sequence[RenglonAExplotar], composiciones: Mapping[str, Sequence[Componente]], costos: Mapping[str, Decimal]
 ) -> ExplosionDeHoja:
     """`composiciones` trae las matrices que están dentro de otras; `costos`, el de catálogo de los insumos que no traen el suyo."""
+    return sumar_insumos([(r, insumos_de(r, composiciones, costos)) for r in renglones])
+
+
+def sumar_insumos(desglosados: Sequence[Desglosado]) -> ExplosionDeHoja:
     insumos: dict[str, _Acumulado] = {}
     sin_desglose: list[SinDesglose] = []
     directo = Decimal(0)
     aparte = Decimal(0)
-    for r in renglones:
+    for r, lineas in desglosados:
         valor = importe(r.cantidad, r.precio)
         directo += valor or Decimal(0)
-        lineas = insumos_de(r, composiciones, costos)
         if isinstance(lineas, str):
             sin_desglose.append(SinDesglose(r.clave, r.descripcion, r.cantidad, valor, lineas))
             aparte += valor or Decimal(0)

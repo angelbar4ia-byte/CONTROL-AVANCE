@@ -1,4 +1,4 @@
-"""Hojas de presupuesto y solicitudes de precio (0225). El alcance lo ponen las políticas de RLS."""
+"""Hojas de presupuesto, sus gastos indirectos y las solicitudes de precio (0225, 0234). El alcance lo ponen las políticas de RLS."""
 
 from __future__ import annotations
 
@@ -23,12 +23,15 @@ _DEL_CATALOGO = """
 """
 
 _SOBRECOSTO = ("sobrecosto_modo", "factor", "ajusta", "pct_indirectos", "pct_financiamiento", "pct_utilidad", "pct_cargos")
+_PROGRAMA = ("semanas", "arranque", "anticipo_pct", "estimaciones_cada", "dias_de_cobro", "tasa_anual_pct")
 _COLUMNAS_HOJA = {
-    "nombre", "cliente", "notas", "archivada_en", *_SOBRECOSTO, "minimo_autorizado_pct", "minimo_autorizado_por", "minimo_autorizado_en",
+    "nombre", "cliente", "notas", "archivada_en", *_SOBRECOSTO, *_PROGRAMA,
+    "minimo_autorizado_pct", "minimo_autorizado_por", "minimo_autorizado_en",
 }
 _COLUMNAS_RENGLON = {
     "parent_id", "orden", "concepto_id", "clave", "descripcion", "unidad", "cantidad",
     "version_id", "version_fija", "precio_unitario", "precio_destajo", "clave_cliente", "descripcion_cliente", "unidad_cliente",
+    "semana", "semanas",
 }
 _COLUMNAS_SOLICITUD = {"concepto_id", "estado", "respuesta", "resuelta_por", "resuelta_en"}
 
@@ -82,7 +85,7 @@ class RepositorioHojasSQL:
 
     _HOJA = f"""
         select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivada_en, h.updated_at, h.created_at, u.nombre as creada_por,
-               {", ".join(f"h.{c}" for c in _SOBRECOSTO)}, h.minimo_autorizado_pct, h.minimo_autorizado_en, m.nombre as minimo_autorizado_por,
+               {", ".join(f"h.{c}" for c in (*_SOBRECOSTO, *_PROGRAMA))}, h.minimo_autorizado_pct, h.minimo_autorizado_en, m.nombre as minimo_autorizado_por,
                (select g.nombre from organizacion g where g.id = h.org_id) as organizacion
           from hoja_presupuesto h left join usuario u on u.id = h.creada_por left join usuario m on m.id = h.minimo_autorizado_por
     """
@@ -106,7 +109,7 @@ class RepositorioHojasSQL:
         return await self._filas(
             f"""
             select r.id, r.hoja_id, r.parent_id, r.tipo, r.orden, r.concepto_id, r.clave, r.descripcion, r.unidad, r.cantidad,
-                   r.clave_cliente, r.descripcion_cliente, r.unidad_cliente,
+                   r.clave_cliente, r.descripcion_cliente, r.unidad_cliente, r.semana, r.semanas,
                    r.version_id, r.version_fija, propia.version, r.precio_unitario, r.precio_destajo,
                    hoy.id as catalogo_version_id, hoy.version as catalogo_version, hoy.pu as catalogo_precio,
                    case when s.estado = 'pendiente' then s.id end as solicitud_id,
@@ -156,9 +159,10 @@ class RepositorioHojasSQL:
                 """
                 insert into hoja_renglon (id, org_id, hoja_id, parent_id, tipo, orden, concepto_id, clave, descripcion, unidad, cantidad,
                                           version_id, version_fija, precio_unitario, precio_destajo, clave_cliente, descripcion_cliente,
-                                          unidad_cliente)
+                                          unidad_cliente, semana, semanas)
                 values (:id, app.current_org_id(), :hoja_id, :parent_id, :tipo, :orden, :concepto_id, :clave, :descripcion, :unidad, :cantidad,
-                        :version_id, :version_fija, :precio_unitario, :precio_destajo, :clave_cliente, :descripcion_cliente, :unidad_cliente)
+                        :version_id, :version_fija, :precio_unitario, :precio_destajo, :clave_cliente, :descripcion_cliente, :unidad_cliente,
+                        :semana, :semanas)
                 """
             ),
             [
@@ -168,7 +172,7 @@ class RepositorioHojasSQL:
                         c: _valor(f.get(c))
                         for c in (
                             "parent_id", "concepto_id", "clave", "unidad", "cantidad", "version_id", "precio_unitario", "precio_destajo",
-                            "clave_cliente", "descripcion_cliente", "unidad_cliente",
+                            "clave_cliente", "descripcion_cliente", "unidad_cliente", "semana", "semanas",
                         )
                     },
                     "id": str(f.get("id") or uuid4()),
@@ -304,3 +308,44 @@ class RepositorioHojasSQL:
 
     async def cambiar_solicitud(self, solicitud_id: UUID, cambios: dict[str, Any]) -> None:
         await self._cambiar("solicitud_precio", solicitud_id, cambios, _COLUMNAS_SOLICITUD)
+
+    # --- Gastos indirectos (0234) ------------------------------------------------------------------------------
+
+    _GASTO = "select id, hoja_id, descripcion, importe, cada, veces from gasto_indirecto"
+
+    async def gastos(self, hoja_id: UUID | None) -> list[dict[str, Any]]:
+        return await self._filas(f"{self._GASTO} where hoja_id is not distinct from cast(:hoja as uuid) order by created_at, id", hoja=hoja_id)
+
+    async def gasto(self, gasto_id: UUID) -> dict[str, Any] | None:
+        return await self._una(f"{self._GASTO} where id = :id", id=gasto_id)
+
+    async def crear_gasto(self, hoja_id: UUID | None, datos: dict[str, Any]) -> UUID:
+        fila = await self._una(
+            """
+            insert into gasto_indirecto (org_id, hoja_id, descripcion, importe, cada, veces)
+            values (app.current_org_id(), cast(:hoja_id as uuid), :descripcion, :importe, :cada, :veces)
+            returning id
+            """,
+            hoja_id=hoja_id,
+            **datos,
+        )
+        assert fila is not None
+        return UUID(str(fila["id"]))
+
+    async def cambiar_gasto(self, gasto_id: UUID, cambios: dict[str, Any]) -> None:
+        await self._cambiar("gasto_indirecto", gasto_id, cambios, {"descripcion", "importe", "cada", "veces"})
+
+    async def borrar_gasto(self, gasto_id: UUID) -> None:
+        await self._sesion.execute(text("delete from gasto_indirecto where id = :id"), {"id": str(gasto_id)})
+
+    async def copiar_gastos(self, *, de: UUID, a: UUID) -> None:
+        # Con su fecha, que es lo que les da el orden.
+        await self._sesion.execute(
+            text(
+                """
+                insert into gasto_indirecto (org_id, hoja_id, descripcion, importe, cada, veces, created_at)
+                select org_id, :a, descripcion, importe, cada, veces, created_at from gasto_indirecto where hoja_id = :de
+                """
+            ),
+            {"a": str(a), "de": str(de)},
+        )

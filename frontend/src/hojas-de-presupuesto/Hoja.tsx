@@ -6,7 +6,7 @@
  */
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -28,6 +28,7 @@ import {
 import type { AgregarRenglonPeticion, ConceptoGlobalRespuesta, HojaRespuesta, RenglonDeHojaRespuesta, SobrecostoPeticion } from '@/api/generado/modelo';
 import { useSesion } from '@/app/sesion';
 import { BuscarConcepto } from '@/catalogo-global/BuscarConcepto';
+import { CampoQueGuarda } from '@/lib/CampoQueGuarda';
 import { descargarCsv } from '@/lib/csv';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtMXN } from '@/lib/formato';
@@ -35,17 +36,19 @@ import { Cotizaciones } from './Cotizaciones';
 import { EditarRenglon } from './EditarRenglon';
 import { Explosion } from './Explosion';
 import { ImprimirAnalisis } from './ImprimirAnalisis';
+import { Indirectos } from './Indirectos';
 import { ContraElMinimo, DesgloseDeVenta, EditorDeSobrecosto } from './PrecioDeVenta';
-import { destinosDe, fmtCantidad, fmtPct, formaDeVenta, hojaACsv, leerCantidad, leerSobrecosto, nombreDe, puedeArmar } from './reglas';
+import { ProgramaDeLaHoja } from './Programa';
+import { destinosDe, fmtCantidad, fmtPct, formaDeVenta, hojaACsv, leerCantidad, leerSobrecosto, nombreDe, puedeArmar, type Hacer } from './reglas';
 import { Simulacion } from './Simulacion';
 
-type Accion = () => Promise<unknown>;
-
-type Vista = 'costo' | 'venta' | 'insumos' | 'simular' | 'cotizaciones';
+type Vista = 'costo' | 'venta' | 'indirectos' | 'insumos' | 'programa' | 'simular' | 'cotizaciones';
 const VISTAS: readonly (readonly [Vista, string])[] = [
   ['costo', 'Costo directo'],
   ['venta', 'Precio de venta'],
+  ['indirectos', 'Indirectos y financiamiento'],
   ['insumos', 'Explosión de insumos'],
+  ['programa', 'Programa de suministros'],
   ['simular', '¿Qué pasa si…?'],
   ['cotizaciones', 'Cotizaciones'],
 ];
@@ -63,9 +66,15 @@ export default function Hoja() {
   const [cerradas, setCerradas] = useState<ReadonlySet<string>>(new Set());
   const consulta = useVerHojaApiV1HojasDePresupuestoHojaIdGet<HojaRespuesta, ErrorApi>(hojaId);
   const catalogo = useListarCatalogoGlobalApiV1CatalogoGlobalGet<ConceptoGlobalRespuesta[], ErrorApi>();
-  const accion = useMutation<unknown, ErrorApi, { hacer: Accion; aviso?: string }>({
-    mutationFn: ({ hacer }) => hacer(),
-    onMutate: () => setAviso(null),
+  // Aparte de la mutación, que solo recuerda la última: al capturar de corrido, el error de una llega cuando ya se hace otra.
+  const [error, setError] = useState<string | null>(null);
+  const accion = useMutation<unknown, ErrorApi, { cambio: () => Promise<unknown>; aviso?: string }>({
+    mutationFn: ({ cambio }) => cambio(),
+    onMutate: () => {
+      setAviso(null);
+      setError(null);
+    },
+    onError: (e) => setError(e.message),
     // Una acción puede contar lo que hizo: devuelve el texto.
     onSuccess: (hecho, { aviso: texto }) => setAviso(texto ?? (typeof hecho === 'string' ? hecho : null)),
     onSettled: () => queryClient.invalidateQueries({ predicate: (q) => /hojas-de-presupuesto|solicitudes-de-precio/.test(String(q.queryKey[0])) }),
@@ -85,12 +94,21 @@ export default function Hoja() {
   const edita = arma && !hoja.archivada_en;
   const autoriza = sesion.rol === 'control_obra';
   const guardado = leerSobrecosto(formaDeVenta(hoja.venta));
-  const hacer = (h: Accion, texto?: string) => accion.mutate({ hacer: h, aviso: texto });
+  const hacer: Hacer = (cambio, aviso) =>
+    accion.mutateAsync({ cambio, aviso }).then(
+      () => true,
+      () => false,
+    );
   const guardarSobrecosto = (peticion: SobrecostoPeticion, texto: string) =>
     hacer(async () => {
       await fijarSobrecosto(hoja.id, peticion);
       setAjustando(false);
     }, texto);
+  const alternar = (partidaId: string) => {
+    const otras = new Set(cerradas);
+    if (!otras.delete(partidaId)) otras.add(partidaId);
+    setCerradas(otras);
+  };
   const ocultos = new Set<string>();
   const visibles = hoja.renglones.filter((r) => {
     const oculto = r.parent_id != null && (cerradas.has(r.parent_id) || ocultos.has(r.parent_id));
@@ -153,10 +171,17 @@ export default function Hoja() {
       </div>
 
       {hoja.archivada_en && <p className="text-sm text-mute">Está archivado: se consulta, no se cambia.</p>}
-      {accion.error && <ErrorBanner mensaje={accion.error.message} />}
+      {error && (
+        <div className="aviso-pegado">
+          <ErrorBanner mensaje={error} />
+        </div>
+      )}
       {aviso && (
-        <div className="text-sm mb-8" role="status">
-          {aviso}
+        <div className="aviso-pegado aviso-pegado--hecho text-sm">
+          <span role="status">{aviso}</span>
+          <button type="button" className="btn btn--ghost btn--sm" aria-label="Ocultar el aviso" onClick={() => setAviso(null)}>
+            <X size={14} aria-hidden />
+          </button>
         </div>
       )}
 
@@ -231,13 +256,24 @@ export default function Hoja() {
         ))}
       </div>
 
+      {vista === 'indirectos' && (
+        <Indirectos
+          hoja={hoja}
+          rol={sesion.rol}
+          edita={edita}
+          ocupado={accion.isPending}
+          hacer={hacer}
+          onUsar={(peticion) => void guardarSobrecosto(peticion, 'Se guardó el sobrecosto.')}
+        />
+      )}
       {vista === 'insumos' && <Explosion hoja={hoja} />}
+      {vista === 'programa' && <ProgramaDeLaHoja hoja={hoja} visibles={visibles} cerradas={cerradas} onAlternar={alternar} edita={edita} hacer={hacer} />}
       {vista === 'simular' && <Simulacion hoja={hoja} />}
       {vista === 'cotizaciones' && <Cotizaciones hoja={hoja} rol={sesion.rol} />}
       {vista === 'venta' && (
         <section className="card mb-8" aria-label="Sobrecosto">
           <div className="card__body col gap-8" style={{ maxWidth: 660 }}>
-            <DesgloseDeVenta hoja={hoja} />
+            <DesgloseDeVenta costo={hoja.total} venta={hoja.total_venta} desglose={hoja.venta} />
             <ContraElMinimo hoja={hoja} />
             {edita && (
               <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
@@ -301,11 +337,7 @@ export default function Hoja() {
                       edita={edita}
                       ocupado={accion.isPending}
                       cerrada={cerradas.has(r.id)}
-                      onAlternar={() => {
-                        const otras = new Set(cerradas);
-                        if (!otras.delete(r.id)) otras.add(r.id);
-                        setCerradas(otras);
-                      }}
+                      onAlternar={() => alternar(r.id)}
                       onCantidad={(cantidad) => hacer(() => cambiarRenglon(hoja.id, r.id, { cantidad }))}
                       onMover={(direccion) => hacer(() => mover(hoja.id, r.id, { direccion }))}
                       onPedir={() => hacer(() => pedirPrecio(hoja.id, r.id, {}), `Se pidió a Costos el precio de ${nombreDe(r)}.`)}
@@ -325,10 +357,10 @@ export default function Hoja() {
           hoja={hoja}
           autoriza={autoriza}
           ocupado={accion.isPending}
-          error={accion.error?.message ?? null}
+          error={error}
           onGuardar={(peticion) => guardarSobrecosto(peticion, 'Se guardó el sobrecosto.')}
           onCerrar={() => {
-            accion.reset();
+            setError(null);
             setAjustando(false);
           }}
         />
@@ -375,7 +407,7 @@ function Fila({
   readonly ocupado: boolean;
   readonly cerrada: boolean;
   readonly onAlternar: () => void;
-  readonly onCantidad: (cantidad: string) => void;
+  readonly onCantidad: (cantidad: string) => Promise<boolean>;
   readonly onMover: (direccion: 'arriba' | 'abajo') => void;
   readonly onPedir: () => void;
   readonly onAbrir: () => void;
@@ -423,7 +455,16 @@ function Fila({
         {partida ? (
           ''
         ) : edita ? (
-          <Cantidad key={r.cantidad} valor={r.cantidad ?? '0'} etiqueta={`Cantidad de ${nombre}`} onGuardar={onCantidad} />
+          <CampoQueGuarda
+            className="input mono"
+            style={{ width: 110, textAlign: 'right' }}
+            inputMode="decimal"
+            aria-label={`Cantidad de ${nombre}`}
+            title="Hasta seis decimales"
+            valor={String(Number(r.cantidad ?? 0))}
+            leer={(texto) => leerCantidad(texto) ?? undefined}
+            onGuardar={(cantidad) => onCantidad(cantidad!)}
+          />
         ) : (
           fmtCantidad(r.cantidad)
         )}
@@ -484,41 +525,6 @@ function Fila({
         </span>
       </td>
     </tr>
-  );
-}
-
-/** Se guarda al salir del campo o con Enter; Esc regresa a la que estaba. */
-function Cantidad({
-  valor,
-  etiqueta,
-  onGuardar,
-}: {
-  readonly valor: string;
-  readonly etiqueta: string;
-  readonly onGuardar: (cantidad: string) => void;
-}) {
-  const original = String(Number(valor));
-  const [texto, setTexto] = useState(original);
-  const leida = leerCantidad(texto);
-  return (
-    <input
-      className="input mono"
-      style={{ width: 110, textAlign: 'right' }}
-      inputMode="decimal"
-      aria-label={etiqueta}
-      aria-invalid={leida === null}
-      title={leida === null ? 'Escribe una cantidad de hasta seis decimales' : undefined}
-      value={texto}
-      onChange={(e) => setTexto(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') setTexto(original);
-      }}
-      onBlur={() => {
-        if (leida === null) setTexto(original);
-        else if (Number(leida) !== Number(valor)) onGuardar(leida);
-      }}
-    />
   );
 }
 
