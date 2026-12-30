@@ -18,12 +18,18 @@ El motor razona siempre sobre el **span** —lo que la barra ocupa de ES a EF—
 `duracion_dias` sigue siendo los días de trabajo, que es lo que miran costo,
 recursos y destajo. Sin tramos las dos cifras coinciden y nada cambia.
 
+**Fechas capturadas.** Son un piso, no una orden: la actividad no empieza antes de
+la fecha de inicio que alguien capturó, ni termina antes de la de término, pero una
+predecesora que termina más tarde sí la empuja (`_colocar`). Sin ellas la ruta
+contradecía a la pantalla, que dibuja lo capturado.
+
 **Días vs. fechas.** Todo lo que hay entre las dos pasadas es aritmética sobre
 **índices de día**: la actividad arranca en el día 12 y ocupa 5. El calendario
-—semana laboral o natural, `CalendarioLaboral`— entra en un solo punto, al
-final, cuando esos índices se vuelven fechas. Por eso los cuatro tipos de
-dependencia, los lags, los tramos y la holgura no cambian de fórmula al cambiar
-de calendario: cambia a qué fecha corresponde el día 12, no cuál es el día 12.
+—semana laboral o natural, `CalendarioLaboral`— entra solo en los bordes, cuando
+una fecha capturada se vuelve índice y cuando los índices se vuelven fechas. Por
+eso los cuatro tipos de dependencia, los lags, los tramos y la holgura no cambian de
+fórmula al cambiar de calendario: cambia a qué fecha corresponde el día 12, no cuál
+es el día 12.
 Lo que sí cambia es qué **mide** un día: con semana natural son días corridos y
 con semana laboral son días de trabajo, y eso vale para `duracion_dias`, el
 `lag_dias` de cada dependencia, el `offset_dias` de cada tramo, la holgura y el
@@ -35,7 +41,7 @@ Módulo puro: recibe y devuelve dataclasses, no toca la BD (§12.11).
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -47,11 +53,13 @@ from obractrl.domain.programacion.calendario import (
 __all__ = [
     "CicloEnGrafoError",
     "Dependencia",
+    "Lugar",
     "NodoCPM",
     "ResultadoCPM",
     "TipoDependencia",
     "Tramo",
     "calcular_cpm",
+    "pasada_adelante",
     "span_de",
     "trabajo_de",
 ]
@@ -219,9 +227,13 @@ class NodoCPM:
     bloqueada: bool = False
     tramos: tuple[Tramo, ...] = ()
     inicio_dias: float | None = None
-    """Ancla de arranque: el día en que la actividad empieza pase lo que pase
-    con sus predecesoras. `None` = el arranque lo deriva el motor, que es el
-    caso de siempre. Ver el forward pass de `calcular_cpm`."""
+    """Ancla de arranque: la actividad empieza ese día pase lo que pase con sus
+    predecesoras. `None` = el arranque lo deriva el motor, que es el caso de
+    siempre. Ver `_colocar`."""
+    inicio_capturado: date | None = None
+    """No empieza antes de esta fecha. Es la que alguien capturó, no una calculada."""
+    termino_capturado: date | None = None
+    """No termina antes de esta fecha, aunque su duración sea más corta."""
 
     @property
     def span(self) -> float:
@@ -247,11 +259,22 @@ class ResultadoCPM:
         return self.desfase > 0
 
 
+@dataclass(frozen=True, slots=True)
+class Lugar:
+    """Dónde deja el forward pass a una actividad, en días desde el arranque."""
+
+    empuje: float
+    """A qué día la mandan sus predecesoras, sin contar su fecha ni su ancla."""
+    inicio: float
+    termino: float
+
+
 @dataclass(slots=True)
 class _Calculo:
     """Estado mutable interno de la pasada."""
 
     nodo: NodoCPM
+    empuje: float = 0.0
     es: float = 0.0  # inicio temprano, en días desde el arranque
     ef: float = 0.0
     ls: float = 0.0
@@ -281,6 +304,133 @@ def _orden_topologico(calcs: dict[str, _Calculo]) -> list[str]:
         raise CicloEnGrafoError([r for r in calcs if r not in set(orden)])
 
     return orden
+
+
+def _armar(nodos: Sequence[NodoCPM]) -> tuple[dict[str, _Calculo], list[str]]:
+    """El grafo con sus aristas en los dos sentidos y el orden en que se recorre."""
+    calcs: dict[str, _Calculo] = {n.ref: _Calculo(nodo=n) for n in nodos}
+    for ref, calc in calcs.items():
+        for dep in calc.nodo.dependencias:
+            if dep.ref in calcs:
+                calcs[dep.ref].sucesoras.append(ref)
+    return calcs, _orden_topologico(calcs)
+
+
+def _empujar(nodo: NodoCPM, calcs: dict[str, _Calculo]) -> float:
+    """El día más temprano que le dejan sus predecesoras.
+
+    Las cuatro relaciones son restricciones sobre el ES de la sucesora, con `span`
+    (no `duracion_dias`) como el largo de la barra:
+
+      FS  ES_suc >= EF_pred + lag
+      SS  ES_suc >= ES_pred + lag
+      FF  EF_suc >= EF_pred + lag  ->  ES_suc >= EF_pred + lag - span_suc
+      SF  EF_suc >= ES_pred + lag  ->  ES_suc >= ES_pred + lag - span_suc
+    """
+    span = nodo.span
+    # Arrancar en 0 clampea el resultado al inicio del proyecto. Con FF/SF el
+    # candidato puede salir negativo (una sucesora larga que solo debe *terminar*
+    # después de su predecesora corta querría empezar antes del día 0); el clamp no
+    # rompe la relación porque las cuatro son desigualdades `>=`: retrasar la
+    # sucesora las sigue cumpliendo, solo deja de ser el caso apretado.
+    es = 0.0
+    for dep in nodo.dependencias:
+        pred = calcs.get(dep.ref)
+        if pred is None:
+            continue
+        if dep.tipo == TipoDependencia.INICIO_INICIO:
+            candidato = pred.es + dep.lag_dias
+        elif dep.tipo == TipoDependencia.FIN_FIN:
+            candidato = pred.ef + dep.lag_dias - span
+        elif dep.tipo == TipoDependencia.INICIO_FIN:
+            candidato = pred.es + dep.lag_dias - span
+        else:  # FIN_INICIO, y cualquier tipo desconocido del jsonb
+            candidato = pred.ef + dep.lag_dias
+        es = max(es, candidato)
+    return es
+
+
+def _colocar(
+    nodo: NodoCPM, empuje: float, indice: Callable[[date], float]
+) -> tuple[float, float]:
+    """Inicio y fin tempranos de una actividad a la que sus predecesoras mandan a `empuje`.
+
+    La fecha de inicio capturada es el "No comenzar antes del" de MS Project: la
+    actividad la espera, y una predecesora que termina después la empuja.
+
+    El ancla (`inicio_dias`) es el "Debe comenzar el" y sí le gana a las
+    predecesoras: si fuera un piso, una que se alargara arrastraría la actividad, que
+    es justo lo que el ancla existe para impedir ("el inicio manda sobre la
+    predecesora"). La relación queda entonces sin cumplirse y eso se ve en el lag
+    negativo que la pantalla muestra; soltarla es cosa de quien edita, no del motor.
+
+    Con las dos, el ancla dice que no la empujan y la fecha capturada dice el día: es
+    la que se dibuja, y el ancla pudo quedarse con otro porque programar la etapa
+    completa no la reescribe y volver a bajar el programa base trae la de la
+    plantilla. Si la fecha quedó antes del arranque de la obra ya no dice ningún día,
+    y vale el ancla, que se cuenta desde él.
+
+    El término capturado es un piso igual. Importa cuando la ventana es más larga que
+    la duración, y al repartir una etapa entre sus conceptos: a cada uno le tocan
+    fracciones de día que una fecha no guarda, y sin él la etapa cerraba un día antes.
+    """
+    capturado = None if nodo.inicio_capturado is None else indice(nodo.inicio_capturado)
+    if nodo.inicio_dias is None:
+        es = empuje if capturado is None else max(empuje, capturado)
+    elif capturado is not None and capturado >= 0:
+        es = capturado
+    else:
+        es = max(0.0, nodo.inicio_dias)
+
+    ef = es + nodo.span
+    if nodo.termino_capturado is not None:
+        ef = max(ef, indice(nodo.termino_capturado))
+    return es, ef
+
+
+def _adelante(
+    calcs: dict[str, _Calculo],
+    orden: Sequence[str],
+    indice: Callable[[date], float],
+    ajustar: Callable[[NodoCPM, float], NodoCPM] | None = None,
+) -> None:
+    for ref in orden:
+        calc = calcs[ref]
+        calc.empuje = _empujar(calc.nodo, calcs)
+        if ajustar is not None:
+            calc.nodo = ajustar(calc.nodo, calc.empuje)
+        calc.es, calc.ef = _colocar(calc.nodo, calc.empuje, indice)
+
+
+def _indice_desde(
+    fecha_inicio: date, calendario: CalendarioLaboral
+) -> Callable[[date], float]:
+    """De fecha a índice de día: la inversa de `CalendarioLaboral.conversor`."""
+    dia_cero = calendario.primer_habil(fecha_inicio)
+    return lambda dia: float(calendario.dias_entre(dia_cero, dia))
+
+
+def pasada_adelante(
+    nodos: Sequence[NodoCPM],
+    fecha_inicio: date,
+    *,
+    calendario: CalendarioLaboral = SEMANA_NATURAL,
+    ajustar: Callable[[NodoCPM, float], NodoCPM] | None = None,
+) -> dict[str, Lugar]:
+    """Solo el forward pass: dónde queda cada actividad y a dónde la mandan las demás.
+
+    `ajustar` recibe cada actividad con el día al que la mandan sus predecesoras y
+    devuelve la que hay que colocar. Es como la cascada recorre una fecha capturada
+    lo mismo que se recorrió lo que va antes (`cascada.recorrer_sucesoras`).
+
+    Raises:
+        CicloEnGrafoError: si las dependencias forman un ciclo.
+    """
+    calcs, orden = _armar(nodos)
+    _adelante(calcs, orden, _indice_desde(fecha_inicio, calendario), ajustar)
+    return {
+        ref: Lugar(empuje=c.empuje, inicio=c.es, termino=c.ef) for ref, c in calcs.items()
+    }
 
 
 def calcular_cpm(
@@ -319,59 +469,10 @@ def calcular_cpm(
     if not nodos:
         return {}
 
-    calcs: dict[str, _Calculo] = {n.ref: _Calculo(nodo=n) for n in nodos}
-
-    for ref, calc in calcs.items():
-        for dep in calc.nodo.dependencias:
-            if dep.ref in calcs:
-                calcs[dep.ref].sucesoras.append(ref)
-
-    orden = _orden_topologico(calcs)
+    calcs, orden = _armar(nodos)
 
     # --- Forward pass: inicio y fin tempranos ---------------------------
-    #
-    # Las cuatro relaciones son restricciones sobre el ES de la sucesora, con
-    # `span` (no `duracion_dias`) como el largo de la barra:
-    #   FS  ES_suc >= EF_pred + lag
-    #   SS  ES_suc >= ES_pred + lag
-    #   FF  EF_suc >= EF_pred + lag  ->  ES_suc >= EF_pred + lag - span_suc
-    #   SF  EF_suc >= ES_pred + lag  ->  ES_suc >= ES_pred + lag - span_suc
-    for ref in orden:
-        calc = calcs[ref]
-        span = calc.nodo.span
-        # Arrancar en 0 clampea el resultado al inicio del proyecto. Con FF/SF
-        # el candidato puede salir negativo (una sucesora larga que solo debe
-        # *terminar* después de su predecesora corta querría empezar antes del
-        # día 0); el clamp no rompe la relación porque las cuatro son
-        # desigualdades `>=`: retrasar la sucesora las sigue cumpliendo, solo
-        # deja de ser el caso apretado.
-        es = 0.0
-        for dep in calc.nodo.dependencias:
-            pred = calcs.get(dep.ref)
-            if pred is None:
-                continue
-            if dep.tipo == TipoDependencia.INICIO_INICIO:
-                candidato = pred.es + dep.lag_dias
-            elif dep.tipo == TipoDependencia.FIN_FIN:
-                candidato = pred.ef + dep.lag_dias - span
-            elif dep.tipo == TipoDependencia.INICIO_FIN:
-                candidato = pred.es + dep.lag_dias - span
-            else:  # FIN_INICIO, y cualquier tipo desconocido del jsonb
-                candidato = pred.ef + dep.lag_dias
-            es = max(es, candidato)
-
-        # El ancla gana sobre todo lo anterior. Es el "Debe comenzar el" de MS
-        # Project, no el "No comenzar antes del": si fuera un piso —`max(es,
-        # ancla)`— una predecesora que se alargara arrastraría la actividad,
-        # que es justo lo que el ancla existe para impedir ("el inicio manda
-        # sobre la predecesora"). La relación queda entonces sin cumplirse y
-        # eso se ve en el lag negativo que la pantalla muestra; soltarla es
-        # cosa de quien edita, no del motor.
-        if calc.nodo.inicio_dias is not None:
-            es = max(0.0, calc.nodo.inicio_dias)
-
-        calc.es = es
-        calc.ef = es + span
+    _adelante(calcs, orden, _indice_desde(fecha_inicio, calendario))
 
     duracion_proyecto = max(c.ef for c in calcs.values())
 
@@ -382,9 +483,13 @@ def calcular_cpm(
     #   SS  LS_pred <= LS_suc - lag  ->  LF_pred <= LS_suc - lag + span_pred
     #   FF  LF_pred <= LF_suc - lag
     #   SF  LS_pred <= LF_suc - lag  ->  LF_pred <= LF_suc - lag + span_pred
+    #
+    # `span_pred` es aquí lo que la barra ocupó en el forward pass: con un término
+    # capturado puede ser más que el span de la actividad, y restar el corto le daría
+    # holgura a la que marca el fin del proyecto.
     for ref in reversed(orden):
         calc = calcs[ref]
-        span = calc.nodo.span
+        span = calc.ef - calc.es
         # El fin del proyecto acota a TODOS los nodos, no solo a los
         # terminales. Con FS/SS la cota nunca manda —la sucesora siempre da un
         # LF menor—, pero con un lag negativo sí: un `FF` de −2 días deja que
@@ -417,10 +522,9 @@ def calcular_cpm(
 
     # --- Ensamble: fechas reales, holgura, desfase ----------------------
     #
-    # El único punto donde el calendario entra. Hasta aquí todo fueron índices
-    # de día; `fecha_de` los ancla al arranque del cronograma y salta los días
-    # que no se trabajan. Con `SEMANA_NATURAL` es literalmente la suma de
-    # `timedelta` que este bloque hacía antes (`calendario.conversor`).
+    # Aquí los índices de día se vuelven fechas: `fecha_de` los ancla al arranque
+    # del cronograma y salta los días que no se trabajan. Con `SEMANA_NATURAL` es
+    # literalmente una suma de `timedelta` (`calendario.conversor`).
     corte = fecha_corte or date.today()
     fecha_de = calendario.conversor(fecha_inicio)
     resultados: dict[str, ResultadoCPM] = {}

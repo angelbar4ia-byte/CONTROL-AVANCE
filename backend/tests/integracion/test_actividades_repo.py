@@ -197,6 +197,9 @@ async def test_nodos_cpm_de_obra_parsea_dependencias_jsonb(
     # La real, no `fecha_termino`, que es la planeada (§6, 0214).
     assert nodo.fecha_real_termino is not None
     assert nodo.fecha_real_termino.isoformat() == "2026-03-15"
+    # La planeada va aparte: es un piso para la ruta, no lo que pasó.
+    assert nodo.termino_capturado == date(2026, 3, 10)
+    assert nodo.inicio_capturado is None
 
     # La actividad original sigue en 0% -> no tiene fecha real todavía.
     assert por_ref[str(escenario.actividad_id)].fecha_real_termino is None

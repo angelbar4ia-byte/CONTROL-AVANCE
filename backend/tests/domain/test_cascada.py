@@ -28,7 +28,7 @@ ARRANQUE = date(2026, 3, 2)  # lunes
 LUNES_A_VIERNES = CalendarioLaboral((1, 2, 3, 4, 5))
 
 
-def act(id_: str, dias: int, *preds: str, **campos) -> ActividadProgramable:  # type: ignore[no-untyped-def]
+def act(id_: str, dias: int | Decimal, *preds: str, **campos) -> ActividadProgramable:  # type: ignore[no-untyped-def]
     return ActividadProgramable(
         id=id_,
         duracion_dias=Decimal(dias),
@@ -140,6 +140,17 @@ def test_la_duracion_no_cambia_si_el_termino_se_capturo_contando_el_ultimo_dia()
     assert "duracion_dias" not in mover(obra, dia(9), dia(13)).cambios["a"]
 
 
+def test_capturar_la_ventana_que_ya_tenia_no_cambia_la_duracion() -> None:
+    # Solo tiene capturado el inicio y x termina una semana después: en la ruta va del 12
+    # al 15, y eso es lo que se captura.
+    empujada = [act("x", 10), act("a", 3, "x", fecha_inicio=dia(5))]
+    r = mover(empujada, dia(12), dia(15))
+    assert r.cambios["a"] == {"fecha_inicio": dia(12), "fecha_termino": dia(15)}
+    # Con fracciones de día la barra se ve del 4 al 7: recorrerla no la alarga.
+    con_fracciones = [act("x", Decimal("2.4")), act("a", Decimal("2.7"), "x")]
+    assert "duracion_dias" not in mover(con_fracciones, dia(9), dia(12)).cambios["a"]
+
+
 def test_estirar_una_interrumpida_alarga_el_ultimo_tramo() -> None:
     tramos = (Tramo(duracion_dias=2), Tramo(duracion_dias=3, offset_dias=5))
     obra = [act("a", 5, tramos=tramos, fecha_inicio=dia(2), fecha_termino=dia(10))]
@@ -172,15 +183,111 @@ def test_adelantar_tambien_recorre_y_avisa() -> None:
     ]
 
 
-def test_sin_arranque_solo_se_mueven_las_fechas_capturadas() -> None:
+def test_sin_arranque_no_se_escriben_anclas_y_lo_que_sigue_se_recorre_igual() -> None:
     obra = [
         act("a", 5),
         act("b", 5, "a", fecha_inicio=dia(7), fecha_termino=dia(12)),
         act("c", 5, "a"),
     ]
     r = mover(obra, dia(9), fijar_anclas=False)
-    assert all("inicio_dias" not in c for c in r.cambios.values())
-    assert [s.actividad_id for s in r.sucesoras] == ["b"]
+    assert r.cambios == {
+        "a": {"fecha_inicio": dia(9)},
+        "b": {"fecha_inicio": dia(14), "fecha_termino": dia(19)},
+    }
+    # c no tiene fecha: la fecha nueva de a la recorre en la ruta, sin escribirle nada.
+    assert inicios(obra, r) == {"a": dia(9), "b": dia(14), "c": dia(14)}
+    assert r.sucesoras == (
+        SucesoraAfectada("b", dia(7), dia(14)),
+        SucesoraAfectada("c", dia(7), dia(14)),
+    )
+
+
+# --- Con fechas capturadas en medio (la ruta las toma en cuenta, §6) ----------
+
+
+def test_lo_que_cuelga_de_una_capturada_se_avisa_donde_va_a_quedar() -> None:
+    # b espera su fecha cinco días después de a; c no tiene fecha y va detrás de b.
+    obra = [
+        act("a", 5),
+        act("b", 3, "a", fecha_inicio=dia(12), fecha_termino=dia(15)),
+        act("c", 2, "b"),
+    ]
+    r = mover(obra, dia(5))
+    assert inicios(obra, r) == {"a": dia(5), "b": dia(15), "c": dia(18)}
+    assert r.sucesoras == (
+        SucesoraAfectada("b", dia(12), dia(15)),
+        SucesoraAfectada("c", dia(15), dia(18)),
+    )
+
+
+def test_adelantar_tambien_recorre_las_capturadas() -> None:
+    obra = [
+        act("a", 5, fecha_inicio=dia(12), fecha_termino=dia(17), inicio_dias=Decimal(10)),
+        act("b", 3, "a", fecha_inicio=dia(17), fecha_termino=dia(20)),
+        act("c", 2, "b"),
+    ]
+    r = mover(obra, dia(5), dia(10))
+    assert r.cambios["b"] == {"fecha_inicio": dia(10), "fecha_termino": dia(13)}
+    assert inicios(obra, r) == {"a": dia(5), "b": dia(10), "c": dia(13)}
+
+
+def test_no_se_recorre_la_que_espera_a_otra_capturada_mas_tarde() -> None:
+    # z no depende de a y su fecha capturada es lo que detiene a b.
+    obra = [
+        act("a", 5),
+        act("z", 3, fecha_inicio=dia(20), fecha_termino=dia(23)),
+        act("b", 3, "a", "z", fecha_inicio=dia(23), fecha_termino=dia(26)),
+    ]
+    r = mover(obra, dia(9))
+    assert r.sucesoras == ()
+    assert set(r.cambios) == {"a"}
+
+
+def test_se_avisa_la_asignada_que_va_detras_de_una_capturada() -> None:
+    obra = [
+        act("a", 5),
+        act("b", 3, "a", fecha_inicio=dia(12), fecha_termino=dia(15)),
+        act("c", 2, "b", fecha_inicio=dia(15), fecha_termino=dia(17)),
+    ]
+    r = mover(obra, dia(5), asignadas=frozenset({"c"}))
+    assert r.sucesoras == (
+        SucesoraAfectada("b", dia(12), dia(15)),
+        SucesoraAfectada("c", dia(15), dia(18), MotivoDeQuedarse.ASIGNADA),
+    )
+    assert inicios(obra, r)["c"] == dia(15)
+
+
+def test_ninguna_queda_encima_de_su_predecesora_capturada() -> None:
+    # Sin contar fechas, a d la detiene z, que no se mueve. Pero c está capturada más
+    # tarde: es la que de verdad la detiene, y si c se recorre d va con ella.
+    obra = [
+        act("a", 5),
+        act("z", 10),
+        act("c", 2, "a", fecha_inicio=dia(20), fecha_termino=dia(22)),
+        act("d", 3, "z", "c", fecha_inicio=dia(22), fecha_termino=dia(25)),
+    ]
+    r = mover(obra, dia(5))
+    assert r.cambios["c"] == {"fecha_inicio": dia(23), "fecha_termino": dia(25)}
+    assert r.cambios["d"] == {"fecha_inicio": dia(25), "fecha_termino": dia(28)}
+
+
+def test_reforzar_la_empezada_adelanta_su_termino_capturado() -> None:
+    obra = [
+        act("a", 5),
+        act(
+            "b",
+            6,
+            "a",
+            avance_pct=Decimal(50),
+            fecha_inicio=dia(7),
+            fecha_termino=dia(13),
+        ),
+        act("c", 2, "b"),
+    ]
+    # b no se mueve; con el doble de gente lo que le falta (3 días) sale en uno y medio.
+    r = mover(obra, dia(3), refuerzos={"b": 2})
+    assert r.cambios["b"]["fecha_termino"] == dia(12)
+    assert inicios(obra, r) == {"a": dia(3), "b": dia(7), "c": dia(12)}
 
 
 # --- Reforzar con más cuadrillas (0218) --------------------------------------

@@ -502,6 +502,23 @@ class TestNodosCPM:
         )
         assert nodos_cpm([concluida])[0].fecha_real_termino == date(2026, 3, 17)
 
+    def test_las_fechas_capturadas_llegan_al_motor(self) -> None:
+        """Las de la actividad y, si se está evaluando una propuesta, las de ella."""
+        actual = ActividadProgramable(
+            id=ACT_A, fecha_inicio=date(2026, 4, 1), fecha_termino=date(2026, 4, 13)
+        )
+        [nodo] = nodos_cpm([actual])
+        assert (nodo.inicio_capturado, nodo.termino_capturado) == (
+            date(2026, 4, 1),
+            date(2026, 4, 13),
+        )
+        propuesta = editar_programacion(actual, fecha_inicio=date(2026, 4, 6))
+        [nodo] = nodos_cpm([actual], {ACT_A: propuesta})
+        assert (nodo.inicio_capturado, nodo.termino_capturado) == (
+            date(2026, 4, 6),
+            date(2026, 4, 13),
+        )
+
 
 class TestEditarProgramacion:
     def _actual(self) -> ActividadProgramable:

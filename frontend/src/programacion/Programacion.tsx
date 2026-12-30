@@ -88,6 +88,12 @@ const ENCABEZADO: Record<Rol, { readonly eyebrow: string; readonly titulo: strin
   proyectos: { eyebrow: 'Presupuesto', titulo: 'Ruta crítica' },
 };
 
+/**
+ * El programa cambia desde otras pantallas —qué etapas lleva cada frente, quién lo lleva, el
+ * avance—: al abrirlo se vuelve a pedir, y no se enseña lo de hace cinco minutos.
+ */
+const AL_DIA = { staleTime: 0 } as const;
+
 export default function Programacion() {
   const { sesion } = useSesion();
   const { pathname } = useLocation();
@@ -119,9 +125,10 @@ export default function Programacion() {
 
   const obrasQ = useListarObrasApiV1ObrasGet<ObraRespuesta[], ErrorApi>({});
   // También los dados de baja: una etapa puede seguir en uno, y su grupo lleva nombre.
-  const frentesQ = useListarFrentesApiV1FrentesGet<FrenteRespuesta[], ErrorApi>({
-    incluir_inactivos: true,
-  });
+  const frentesQ = useListarFrentesApiV1FrentesGet<FrenteRespuesta[], ErrorApi>(
+    { incluir_inactivos: true },
+    { query: AL_DIA },
+  );
 
   const obras = useMemo(() => obrasQ.data ?? [], [obrasQ.data]);
   // La primera obra del alcance es el valor por defecto: sin selección la
@@ -134,12 +141,12 @@ export default function Programacion() {
   const rutaQ = useObtenerRutaCriticaApiV1ObrasObraIdRutaCriticaGet<
     RutaCriticaRespuesta,
     ErrorApi
-  >(obraId, { fecha_corte: corte }, { query: { enabled: obraId !== '' } });
+  >(obraId, { fecha_corte: corte }, { query: { ...AL_DIA, enabled: obraId !== '' } });
 
   const programaQ = useObtenerProgramaDeObraApiV1ObrasObraIdProgramaGet<
     ProgramaObraRespuesta,
     ErrorApi
-  >(obraId, { query: { enabled: obraId !== '' && verCronograma } });
+  >(obraId, { query: { ...AL_DIA, enabled: obraId !== '' && verCronograma } });
 
   // El árbol WBS con sus barras resumen (§7.4). Es de **todos los roles**, como
   // la ruta crítica: el residente lee el resumen de su obra aunque no pueda
@@ -148,7 +155,11 @@ export default function Programacion() {
   const arbolQ = useObtenerArbolDelProgramaApiV1ObrasObraIdProgramaArbolGet<
     ArbolDeProgramaRespuesta,
     ErrorApi
-  >(obraId, { fecha_corte: corte }, { query: { enabled: obraId !== '' && vistaArbol } });
+  >(
+    obraId,
+    { fecha_corte: corte },
+    { query: { ...AL_DIA, enabled: obraId !== '' && vistaArbol } },
+  );
 
   const recalcular = useRecalcularRutaCriticaApiV1ObrasObraIdRutaCriticaRecalcularPost<ErrorApi>(
     {
@@ -176,7 +187,11 @@ export default function Programacion() {
     return soloConAtraso ? soloAtrasadas(criticas) : criticas;
   }, [filas, texto, soloRutaCritica, soloConAtraso]);
 
-  const grupos = useMemo(() => agruparPorFrente(visibles, frentes), [visibles, frentes]);
+  const resumenes = rutaQ.data?.frentes;
+  const grupos = useMemo(
+    () => agruparPorFrente(visibles, frentes, resumenes),
+    [visibles, frentes, resumenes],
+  );
   const resumen = useMemo(() => resumirPrograma(filas), [filas]);
 
   const nodos = useMemo(
@@ -231,14 +246,14 @@ export default function Programacion() {
   const escala = useMemo(
     () =>
       construirEscala(
-        (vistaArbol ? nodosVisibles : visibles).map((fila) => ({
-          inicio: fila.inicio,
-          fin: fila.fin,
-        })),
+        // Con un filtro, el frente llega más allá de los renglones que se ven.
+        vistaArbol
+          ? nodosVisibles
+          : [...visibles, ...grupos.flatMap((grupo) => grupo.resumen ?? [])],
         fechaCorteEfectiva,
         zoom,
       ),
-    [vistaArbol, nodosVisibles, visibles, fechaCorteEfectiva, zoom],
+    [vistaArbol, nodosVisibles, visibles, grupos, fechaCorteEfectiva, zoom],
   );
 
   const filaAbierta = filas.find((fila) => fila.actividadId === abierta) ?? null;

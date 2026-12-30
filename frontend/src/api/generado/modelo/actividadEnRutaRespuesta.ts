@@ -9,6 +9,8 @@ import type { ActividadEnRutaRespuestaDescripcion } from "./actividadEnRutaRespu
 import type { ActividadEnRutaRespuestaFrenteId } from "./actividadEnRutaRespuestaFrenteId";
 import type { ActividadEnRutaRespuestaNivelDescripcion } from "./actividadEnRutaRespuestaNivelDescripcion";
 import type { ActividadEnRutaRespuestaEtapaDescripcion } from "./actividadEnRutaRespuestaEtapaDescripcion";
+import type { ActividadEnRutaRespuestaFechaInicio } from "./actividadEnRutaRespuestaFechaInicio";
+import type { ActividadEnRutaRespuestaFechaTermino } from "./actividadEnRutaRespuestaFechaTermino";
 import type { DependenciaDTO } from "./dependenciaDTO";
 import type { TramoDTO } from "./tramoDTO";
 import type { SucesoraDeEdicionRespuesta } from "./sucesoraDeEdicionRespuesta";
@@ -23,6 +25,10 @@ export interface ActividadEnRutaRespuesta {
   frente_id: ActividadEnRutaRespuestaFrenteId;
   nivel_descripcion?: ActividadEnRutaRespuestaNivelDescripcion;
   etapa_descripcion?: ActividadEnRutaRespuestaEtapaDescripcion;
+  /** La capturada. Vacía = vale `inicio_temprano`, la que calcula el motor. */
+  fecha_inicio?: ActividadEnRutaRespuestaFechaInicio;
+  /** La capturada. Vacía = vale `fin_temprano`. */
+  fecha_termino?: ActividadEnRutaRespuestaFechaTermino;
   /** @pattern ^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$ */
   duracion_dias: string;
   dependencias: DependenciaDTO[];

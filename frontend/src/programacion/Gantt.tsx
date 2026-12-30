@@ -35,7 +35,8 @@ import { finDe, spanDe } from './tramos';
  * dibujarse, porque el texto de una actividad ocupa dos o tres líneas según lo que diga.
  */
 const ALTO_FILA = 64;
-const ALTO_GRUPO = 31;
+const ALTO_FRENTE = 84;
+const ALTO_LUGAR = 31;
 
 /** A partir de aquí se virtualiza; por debajo el DOM completo es más simple. */
 const UMBRAL_VIRTUAL = 80;
@@ -121,7 +122,8 @@ export function Gantt({
     getScrollElement: () => contenedor.current,
     estimateSize: (indice) => {
       const tipo = renglones[indice]?.tipo;
-      return tipo === 'grupo' || tipo === 'lugar' ? ALTO_GRUPO : ALTO_FILA;
+      if (tipo === 'grupo') return ALTO_FRENTE;
+      return tipo === 'lugar' ? ALTO_LUGAR : ALTO_FILA;
     },
     getItemKey: claveDeItem,
     overscan: 8,
@@ -245,11 +247,11 @@ function PintarRenglon({
   readonly onProgramarNodo?: (nodo: FilaJerarquia) => void;
 }) {
   if (renglon.tipo === 'grupo') {
-    return <EncabezadoGrupo grupo={renglon.grupo} />;
+    return <EncabezadoDeFrente grupo={renglon.grupo} escala={escala} corte={corte} />;
   }
   if (renglon.tipo === 'lugar') {
     return (
-      <div className="gantt__group gantt__group--lugar" role="heading" aria-level={4}>
+      <div className="gantt__group" role="heading" aria-level={4}>
         {renglon.titulo}
       </div>
     );
@@ -322,9 +324,6 @@ function RenglonDelArbol({
     );
   }
 
-  const barra = tramoDeBarra(escala, nodo.inicio, nodo.fin);
-  const avance = Math.min(100, Math.max(0, nodo.avancePct));
-
   return (
     <div className="gantt__row">
       <div className="gantt__label" style={{ paddingLeft: 8 + sangria }}>
@@ -381,60 +380,89 @@ function RenglonDelArbol({
         </small>
       </div>
 
-      <div className="gantt__track">
-        {corte !== null && (
+      <PistaResumen
+        escala={escala}
+        corte={corte}
+        inicio={nodo.inicio}
+        fin={nodo.fin}
+        avancePct={nodo.avancePct}
+        titulo={`${nodo.nombre} · ${fmtNum(nodo.duracionDias)} d`}
+      />
+    </div>
+  );
+}
+
+/** La pista de lo que es derivado —una etapa, un nivel, un frente—, con su barra resumen. */
+function PistaResumen({
+  escala,
+  corte,
+  inicio,
+  fin,
+  avancePct,
+  titulo,
+}: {
+  readonly escala: Escala;
+  readonly corte: number | null;
+  readonly inicio: string | null;
+  readonly fin: string | null;
+  readonly avancePct: number;
+  readonly titulo: string;
+}) {
+  const barra = tramoDeBarra(escala, inicio, fin);
+  const avance = Math.min(100, Math.max(0, avancePct));
+
+  return (
+    <div className="gantt__track">
+      {corte !== null && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: `${corte}%`,
+            width: 1,
+            background: 'var(--c-accent-strong)',
+            opacity: 0.45,
+          }}
+        />
+      )}
+
+      {barra ? (
+        // La barra resumen se dibuja como el corchete de MS Project —fina y
+        // sin relleno de avance en el cuerpo— para que se lea distinta de una
+        // actividad: es derivada y no se captura sobre ella.
+        <div
+          aria-hidden
+          title={`${titulo} · avance ${fmtPct(avancePct)} (ponderado por importe)`}
+          style={{
+            position: 'absolute',
+            top: 13,
+            height: 10,
+            left: `${barra.izquierda}%`,
+            width: `${barra.ancho}%`,
+            background: 'var(--c-line-strong)',
+            borderRadius: 2,
+            overflow: 'hidden',
+          }}
+        >
           <div
-            aria-hidden
             style={{
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: `${corte}%`,
-              width: 1,
+              height: '100%',
+              width: `${avance}%`,
               background: 'var(--c-accent-strong)',
-              opacity: 0.45,
+              opacity: 0.75,
             }}
           />
-        )}
-
-        {barra ? (
-          // La barra resumen se dibuja como el corchete de MS Project —fina y
-          // sin relleno de avance en el cuerpo— para que se lea distinta de una
-          // actividad: es derivada y no se captura sobre ella.
-          <div
-            aria-hidden
-            title={`${nodo.nombre} · ${fmtNum(nodo.duracionDias)} d · avance ${fmtPct(
-              nodo.avancePct,
-            )} (ponderado por importe)`}
-            style={{
-              position: 'absolute',
-              top: 13,
-              height: 10,
-              left: `${barra.izquierda}%`,
-              width: `${barra.ancho}%`,
-              background: 'var(--c-line-strong)',
-              borderRadius: 2,
-              overflow: 'hidden',
-            }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${avance}%`,
-                background: 'var(--c-accent-strong)',
-                opacity: 0.75,
-              }}
-            />
-          </div>
-        ) : (
-          <span
-            className="text-faint text-xs mono"
-            style={{ position: 'absolute', left: 8, top: 10 }}
-          >
-            sin fechas
-          </span>
-        )}
-      </div>
+        </div>
+      ) : (
+        <span
+          className="text-faint text-xs mono"
+          style={{ position: 'absolute', left: 8, top: 10 }}
+        >
+          sin fechas
+        </span>
+      )}
     </div>
   );
 }
@@ -455,14 +483,48 @@ function pausasDe(
   });
 }
 
-function EncabezadoGrupo({ grupo }: { readonly grupo: GrupoGantt }) {
+/** Un frente: cuándo empieza y termina, cuánto lleva y quién lo hace (§8.3). */
+function EncabezadoDeFrente({
+  grupo,
+  escala,
+  corte,
+}: {
+  readonly grupo: GrupoGantt;
+  readonly escala: Escala;
+  readonly corte: number | null;
+}) {
+  const { resumen } = grupo;
+  const visibles = grupo.filas.length;
+  const total = resumen?.nActividades ?? visibles;
+
   return (
-    <div className="gantt__group" role="heading" aria-level={3}>
-      {grupo.titulo}
-      <span className="mono tnum text-faint" style={{ marginLeft: 8, textTransform: 'none' }}>
-        {grupo.filas.length} act.
-        {grupo.nCriticas > 0 && ` · ${grupo.nCriticas} en ruta crítica`}
-      </span>
+    <div className="gantt__row gantt__row--frente">
+      <div className="gantt__label" role="heading" aria-level={3}>
+        <span>{grupo.titulo}</span>
+        {resumen && (
+          <small className="tnum">
+            {fmtFecha(resumen.inicio)} → {fmtFecha(resumen.fin)} · avance{' '}
+            {fmtPct(resumen.avancePct)}
+          </small>
+        )}
+        {resumen?.contratista && <small>{resumen.contratista}</small>}
+        <small className="tnum">
+          {visibles < total ? `${visibles} de ${total}` : visibles} act.
+          {grupo.nCriticas > 0 && ` · ${grupo.nCriticas} en ruta crítica`}
+        </small>
+      </div>
+      {resumen ? (
+        <PistaResumen
+          escala={escala}
+          corte={corte}
+          inicio={resumen.inicio}
+          fin={resumen.fin}
+          avancePct={resumen.avancePct}
+          titulo={grupo.titulo}
+        />
+      ) : (
+        <div className="gantt__track" />
+      )}
     </div>
   );
 }

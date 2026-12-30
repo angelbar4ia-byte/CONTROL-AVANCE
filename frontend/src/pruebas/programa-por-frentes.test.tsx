@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   ActividadProgramadaRespuesta,
+  FrenteDelProgramaRespuesta,
   FrenteRespuesta,
   ProgramaObraRespuesta,
   RutaCriticaRespuesta,
@@ -164,7 +165,7 @@ describe('el programa por frentes', () => {
     abrir();
     expect(renglones()).toEqual(EN_PANTALLA);
     // Se piden también los dados de baja: si no, el grupo no tendría nombre.
-    expect(m.frentes).toHaveBeenCalledWith({ incluir_inactivos: true });
+    expect(m.frentes.mock.lastCall?.[0]).toEqual({ incluir_inactivos: true });
   });
 
   it('el CSV sale en el orden de la pantalla', () => {
@@ -246,6 +247,100 @@ describe('el programa por frentes', () => {
   it('un frente que no llegó en el catálogo se dice, sin enseñar su identificador', () => {
     const [grupo] = agruparPorFrente(construirFilas(PROGRAMA, null).slice(0, 1), []);
     expect(grupo?.titulo).toBe('Frente que no está en el catálogo');
+  });
+});
+
+describe('el encabezado de cada frente', () => {
+  const resumen = (
+    frente_id: string | null,
+    n_actividades: number,
+    contratistas: string[],
+    cambios: Partial<FrenteDelProgramaRespuesta> = {},
+  ): FrenteDelProgramaRespuesta => ({
+    frente_id,
+    n_actividades,
+    fecha_inicio: '2026-03-02',
+    fecha_termino: '2026-04-16',
+    avance_pct: '36.30',
+    contratistas,
+    ...cambios,
+  });
+  const CON_RESUMEN = {
+    ...RUTA,
+    frentes: [
+      resumen('f-est', 5, ['Estructuras del Norte']),
+      resumen('f-alb', 1, []),
+      resumen('f-hid', 2, ['Hidro Uno', 'Plomería Dos']),
+      resumen(null, 1, [], { fecha_inicio: null, fecha_termino: null, avance_pct: '0.00' }),
+    ],
+  };
+  const encabezado = (nombre: RegExp) => screen.getByRole('heading', { level: 3, name: nombre });
+
+  beforeEach(() => m.ruta.mockReturnValue({ data: CON_RESUMEN }));
+
+  it('dice cuándo empieza y termina, cuánto lleva y quién lo hace', () => {
+    abrir();
+    expect(encabezado(/^EST/).textContent).toBe(
+      'EST · Estructura02 mar 26 → 16 abr 26 · avance 36.3%Contratista: Estructuras del Norte5 act.',
+    );
+    expect(encabezado(/^HID/).textContent).toContain('Contratistas: Hidro Uno · Plomería Dos');
+    // Y su barra, con el mismo avance.
+    expect(
+      screen.getByTitle('EST · Estructura · avance 36.3% (ponderado por importe)'),
+    ).toBeInTheDocument();
+  });
+
+  it('dice cuando nadie lo lleva, pero no a lo que ni siquiera tiene frente', () => {
+    abrir();
+    expect(encabezado(/^ALB/).textContent).toContain('Sin contratista');
+    const sinFrente = encabezado(/^Sin frente asignado/);
+    expect(sinFrente.textContent).not.toContain('contratista');
+    // Sin fechas no hay barra que dibujar, y se dice.
+    expect(sinFrente.textContent).toContain('— → —');
+    expect(sinFrente.parentElement?.textContent).toContain('sin fechas');
+  });
+
+  it('un filtro esconde renglones, no cambia el resumen del frente ni recorta su barra', () => {
+    const largo = resumen('f-est', 5, [], { fecha_termino: '2026-09-30' });
+    m.ruta.mockReturnValue({ data: { ...RUTA, frentes: [largo] } });
+    abrir();
+    fireEvent.change(screen.getByLabelText('Buscar actividad por descripción'), {
+      target: { value: 'castillos' },
+    });
+    expect(encabezado(/^EST/).textContent).toContain('2 de 5 act.');
+    expect(encabezado(/^EST/).textContent).toContain('02 mar 26 → 30 sep 26 · avance 36.3%');
+    const { left, width } = screen.getByTitle(/^EST · Estructura · avance/).style;
+    expect(parseFloat(left) + parseFloat(width)).toBeLessThan(100);
+  });
+
+  it('si la ruta crítica no se pudo leer, no inventa nada', () => {
+    m.ruta.mockReturnValue({});
+    abrir();
+    expect(encabezado(/^EST/).textContent).toBe('EST · Estructura5 act.');
+  });
+
+  it('quien solo lee la ruta crítica ve las fechas capturadas, no las del motor', () => {
+    const [cimbra, tuberia] = PROGRAMA.actividades.map(({ id, ...a }) => ({
+      ...a,
+      actividad_id: id,
+      inicio_temprano: '2026-01-05',
+      fin_temprano: '2026-01-07',
+    }));
+    m.programa.mockReturnValue({});
+    m.ruta.mockReturnValue({
+      data: {
+        ...CON_RESUMEN,
+        actividades: [cimbra, { ...tuberia, fecha_inicio: null, fecha_termino: null }],
+      },
+    });
+    abrir('super_intendente');
+    expect(screen.getByRole('button', { name: /^Cimbra/ }).textContent).toContain(
+      '02 mar 26 → 04 mar 26',
+    );
+    // Sin capturar vale la que calculó el motor.
+    expect(screen.getByRole('button', { name: /^Tubería/ }).textContent).toContain(
+      '05 ene 26 → 07 ene 26',
+    );
   });
 });
 

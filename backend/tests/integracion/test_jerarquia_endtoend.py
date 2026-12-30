@@ -22,8 +22,8 @@ El árbol de las pruebas es el del pedido:
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -680,3 +680,47 @@ async def test_la_ruta_guardada_respeta_el_arranque_fijo(
         return {a.actividad_id: (a.inicio_temprano, a.holgura, a.es_critica) for a in ruta.actividades}
 
     assert resumen(resultado.ruta) == resumen(releida)
+
+
+@pytest.mark.parametrize("ancla", [None, 3])
+async def test_la_ruta_empieza_y_termina_donde_se_programo_la_etapa(
+    escenario: Escenario, contexto_control: ContextoSesion, ancla: int | None
+) -> None:
+    """La ruta contaba desde el arranque de la obra aunque la etapa se programara un mes
+    después: «Fin programado» decía una fecha y la barra otra, y todo salía atrasado. Un
+    concepto con un arranque fijo de antes tampoco se queda atrás."""
+    arbol = await _armar_arbol(escenario)
+    if ancla is not None:
+        admin = create_async_engine(DATABASE_URL_ADMIN)
+        async with admin.begin() as conn:
+            await conn.execute(
+                text("update actividad set inicio_dias = :ancla where id = :id"),
+                {"ancla": ancla, "id": str(arbol.muro)},
+            )
+        await admin.dispose()
+
+    inicio = ARRANQUE + timedelta(days=30)
+    async with sesion_con_rls(contexto_control) as sesion:
+        programada = await _programar(sesion).ejecutar(
+            replace(
+                _ventana(escenario, arbol),
+                fecha_inicio=inicio,
+                duracion_dias=Decimal(13),
+            )
+        )
+    fin = programada.fecha_termino
+    assert (fin - inicio).days == 13
+
+    async with sesion_con_rls(contexto_control) as sesion:
+        ruta = await ConsultarRutaCritica(
+            actividades=RepositorioActividadesSQL(sesion),
+            obras=RepositorioObrasSQL(sesion),
+            programas=RepositorioProgramasSQL(sesion),
+        ).ejecutar(escenario.obra_id, fecha_corte=fin)
+    de_la_etapa = [a for a in ruta.actividades if a.actividad_id in arbol.actividades]
+
+    assert ruta.fin_programado == fin
+    for a in de_la_etapa:
+        assert (a.inicio_temprano, a.fin_temprano) == (a.fecha_inicio, a.fecha_termino)
+    ultima = max(de_la_etapa, key=lambda a: a.fin_temprano)
+    assert (ultima.es_critica, ultima.desfase) == (True, 0)

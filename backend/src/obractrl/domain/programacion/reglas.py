@@ -684,6 +684,8 @@ def nodos_cpm(
                 inicio_dias=_a_float(
                     plan.inicio_dias if plan else actividad.inicio_dias
                 ),
+                inicio_capturado=plan.fecha_inicio if plan else actividad.fecha_inicio,
+                termino_capturado=plan.fecha_termino if plan else actividad.fecha_termino,
             )
         )
 
