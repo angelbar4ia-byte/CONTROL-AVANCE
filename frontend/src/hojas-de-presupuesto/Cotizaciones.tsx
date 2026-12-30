@@ -15,6 +15,7 @@ import {
   crearObraDeCotizacionApiV1CotizacionesDeHojaCotizacionIdObraPost as crearObra,
   responderCotizacionDeHojaApiV1CotizacionesDeHojaCotizacionIdRespuestaPost as responder,
   useListarCotizacionesDeHojaApiV1HojasDePresupuestoHojaIdCotizacionesGet,
+  useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet,
 } from '@/api/generado/cotizaciones-de-hoja/cotizaciones-de-hoja';
 import {
   Rol,
@@ -22,6 +23,7 @@ import {
   type CotizacionDeHojaRespuesta,
   type HojaRespuesta,
   type ObraDeCotizacionRespuesta,
+  type ProgramaParaLaObraRespuesta,
   type ProyectoRespuesta,
   type UsuarioRespuesta,
 } from '@/api/generado/modelo';
@@ -30,11 +32,13 @@ import { useListarUsuariosApiV1UsuariosGet } from '@/api/generado/usuarios/usuar
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { Modal } from '@/lib/Modal';
+import { alternarDia, SEMANA_LABORAL } from '@/programacion/calendario';
+import { DiasHabiles } from '@/programacion/DiasHabiles';
 import { opcionesCluster } from '@/proyectos/AltaObra';
 import type { Rol as RolDeSesion } from '@/shell/navegacion';
 import { Comparar } from './Comparar';
 import { EnSuExcel } from './EnSuExcel';
-import { estadoDeCotizacion, fmtPct, impideCotizar, leerCotizacion, puedeArmar } from './reglas';
+import { estadoDeCotizacion, fmtPct, impideCotizar, leerCotizacion, loQueTieneSemanas, obraCreada, puedeArmar } from './reglas';
 
 type Paso = { tipo: 'emitir' } | { tipo: 'aceptada' | 'rechazada' | 'obra' | 'comparar' | 'en-su-excel'; cotizacion: CotizacionDeHojaRespuesta };
 
@@ -302,28 +306,37 @@ function CrearObra({ cotizacion, onHecho, onCerrar }: { readonly cotizacion: Cot
   const [clave, setClave] = useState('');
   const [plantas, setPlantas] = useState('');
   const [residenteId, setResidenteId] = useState('');
+  /** Nulo: nadie la ha tocado y vale la del presupuesto. */
+  const [fecha, setFecha] = useState<string | null>(null);
+  const [conSemanas, setConSemanas] = useState(true);
+  const [dias, setDias] = useState(SEMANA_LABORAL);
   // Una clave por intento: un doble clic no deja dos obras.
   const idem = useMemo(claveDeIdempotencia, []);
   const proyectos = useListarProyectosApiV1ProyectosGet<ProyectoRespuesta[], ErrorApi>();
   const clusters = useListarClustersApiV1ClustersGet<ClusterRespuesta[], ErrorApi>();
   const residentes = useListarUsuariosApiV1UsuariosGet<UsuarioRespuesta[], ErrorApi>({ rol: Rol.residente });
+  // Siempre el de hoy: el programa se pudo mover después de cotizar.
+  const programa = useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet<ProgramaParaLaObraRespuesta, ErrorApi>(cotizacion.id, {
+    query: { staleTime: 0, gcTime: 0 },
+  });
+  const arranque = fecha ?? programa.data?.arranque ?? '';
+  const conPrograma = conSemanas && programa.data?.semanas != null;
   const crear = useMutation<ObraDeCotizacionRespuesta, ErrorApi>({
     mutationFn: () =>
       crearObra(
         cotizacion.id,
-        { cluster_id: clusterId, clave: clave.trim(), plantas: plantas ? Number(plantas) : null, residente_id: residenteId || null },
+        {
+          cluster_id: clusterId,
+          clave: clave.trim(),
+          plantas: plantas ? Number(plantas) : null,
+          residente_id: residenteId || null,
+          fecha_inicio: arranque || null,
+          con_programa: conPrograma,
+          dias_habiles: [...dias],
+        },
         { headers: { 'Idempotency-Key': idem } },
       ),
-    onSuccess: (r) =>
-      onHecho(
-        [
-          `Obra ${clave.trim()} creada con ${r.actividades_generadas} actividades.`,
-          r.motivo_sin_generar && `No se generaron: ${r.motivo_sin_generar}`,
-          r.partidas_sin_lugar.length > 0 && `Sin etapa del catálogo: ${r.partidas_sin_lugar.join(', ')}.`,
-        ]
-          .filter(Boolean)
-          .join(' '),
-      ),
+    onSuccess: (r) => onHecho(obraCreada(clave.trim(), r)),
   });
   return (
     <Modal titulo="Crear la obra" onCerrar={onCerrar}>
@@ -354,6 +367,31 @@ function CrearObra({ cotizacion, onHecho, onCerrar }: { readonly cotizacion: Cot
           <input className="input mono" placeholder="FRESNO 01" value={clave} onChange={(e) => setClave(e.target.value)} />
         </label>
         <label className="field">
+          <span className="field__label">Arranque (opcional)</span>
+          <input className="input mono" type="date" min="2000-01-01" max="2099-12-31" value={arranque} onChange={(e) => setFecha(e.target.value)} />
+          <span className="text-xs text-mute">Sin fecha se cuenta desde hoy. Al iniciar la obra, el programa se recorre a ese día.</span>
+        </label>
+        {programa.error && <ErrorBanner mensaje={`No se pudo leer el programa del presupuesto y la obra nacería sin él. ${programa.error.message}`} />}
+        {programa.data?.semanas === null && <div className="text-sm text-mute">El presupuesto no tiene programa: las actividades nacen sin semanas.</div>}
+        {programa.data?.semanas != null && (
+          <div className="col gap-8">
+            <label className="row gap-8 text-sm" style={{ alignItems: 'center' }}>
+              <input type="checkbox" checked={conSemanas} onChange={(e) => setConSemanas(e.target.checked)} />
+              Con las semanas del presupuesto
+            </label>
+            {conSemanas && (
+              <>
+                <div className="text-sm">{loQueTieneSemanas(programa.data)}</div>
+                <div className="row gap-8 text-sm" style={{ alignItems: 'center' }}>
+                  Se trabaja
+                  <DiasHabiles dias={dias} onAlternar={(dia) => setDias(alternarDia(dias, dia))} />
+                </div>
+                <div className="text-xs text-mute">Cada actividad nace con arranque fijo. Los vínculos entre ellas se ponen en el programa de la obra.</div>
+              </>
+            )}
+          </div>
+        )}
+        <label className="field">
           <span className="field__label">Plantas (opcional)</span>
           <select className="select" value={plantas} onChange={(e) => setPlantas(e.target.value)}>
             <option value="">Sin decir</option>
@@ -374,7 +412,7 @@ function CrearObra({ cotizacion, onHecho, onCerrar }: { readonly cotizacion: Cot
               ))}
           </select>
         </label>
-        <button type="submit" className="btn btn--primary" disabled={!clusterId || !clave.trim() || crear.isPending}>
+        <button type="submit" className="btn btn--primary" disabled={!clusterId || !clave.trim() || programa.isLoading || crear.isPending}>
           Crear la obra
         </button>
       </form>

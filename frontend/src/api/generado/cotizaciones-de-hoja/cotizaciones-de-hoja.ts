@@ -39,6 +39,7 @@ import type {
   HTTPValidationError,
   ObraDeCotizacionPeticion,
   ObraDeCotizacionRespuesta,
+  ProgramaParaLaObraRespuesta,
   ResponderCotizacionPeticion,
 } from ".././modelo";
 
@@ -2813,6 +2814,517 @@ export const useResponderCotizacionDeHojaApiV1CotizacionesDeHojaCotizacionIdResp
 
     return useMutation(mutationOptions, queryClient);
   };
+/**
+ * Las semanas son las que hoy tiene el presupuesto, de lo que se cotizó.
+ * @summary Con qué programa nacería su obra
+ */
+export const programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet =
+  (
+    cotizacionId: string,
+    options?: SecondParameter<typeof peticion>,
+    signal?: AbortSignal,
+  ) => {
+    return peticion<ProgramaParaLaObraRespuesta>(
+      {
+        url: `/api/v1/cotizaciones-de-hoja/${cotizacionId}/programa`,
+        method: "GET",
+        signal,
+      },
+      options,
+    );
+  };
+
+export const getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfiniteQueryKey =
+  (cotizacionId?: string) => {
+    return [
+      "infinite",
+      `/api/v1/cotizaciones-de-hoja/${cotizacionId}/programa`,
+    ] as const;
+  };
+
+export const getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetQueryKey =
+  (cotizacionId?: string) => {
+    return [`/api/v1/cotizaciones-de-hoja/${cotizacionId}/programa`] as const;
+  };
+
+export const getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfiniteQueryOptions =
+  <
+    TData = InfiniteData<
+      Awaited<
+        ReturnType<
+          typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+        >
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    cotizacionId: string,
+    options?: {
+      query?: Partial<
+        UseInfiniteQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfiniteQueryKey(
+        cotizacionId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+        >
+      >
+    > = ({ signal }) =>
+      programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet(
+        cotizacionId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!cotizacionId,
+      ...queryOptions,
+    } as UseInfiniteQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfiniteQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >
+  >;
+export type ProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfiniteQueryError =
+  void | HTTPValidationError;
+
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options: {
+    query: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Con qué programa nacería su obra
+ */
+
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfinite<
+  TData = InfiniteData<
+    Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseInfiniteQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetInfiniteQueryOptions(
+      cotizacionId,
+      options,
+    );
+
+  const query = useInfiniteQuery(
+    queryOptions,
+    queryClient,
+  ) as UseInfiniteQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
+export const getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetQueryOptions =
+  <
+    TData = Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >,
+    TError = void | HTTPValidationError,
+  >(
+    cotizacionId: string,
+    options?: {
+      query?: Partial<
+        UseQueryOptions<
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >,
+          TError,
+          TData
+        >
+      >;
+      request?: SecondParameter<typeof peticion>;
+    },
+  ) => {
+    const { query: queryOptions, request: requestOptions } = options ?? {};
+
+    const queryKey =
+      queryOptions?.queryKey ??
+      getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetQueryKey(
+        cotizacionId,
+      );
+
+    const queryFn: QueryFunction<
+      Awaited<
+        ReturnType<
+          typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+        >
+      >
+    > = ({ signal }) =>
+      programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet(
+        cotizacionId,
+        requestOptions,
+        signal,
+      );
+
+    return {
+      queryKey,
+      queryFn,
+      enabled: !!cotizacionId,
+      ...queryOptions,
+    } as UseQueryOptions<
+      Awaited<
+        ReturnType<
+          typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+        >
+      >,
+      TError,
+      TData
+    > & { queryKey: DataTag<QueryKey, TData, TError> };
+  };
+
+export type ProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetQueryResult =
+  NonNullable<
+    Awaited<
+      ReturnType<
+        typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+      >
+    >
+  >;
+export type ProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetQueryError =
+  void | HTTPValidationError;
+
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >,
+          TError,
+          Awaited<
+            ReturnType<
+              typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+            >
+          >
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Con qué programa nacería su obra
+ */
+
+export function useProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet<
+  TData = Awaited<
+    ReturnType<
+      typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+    >
+  >,
+  TError = void | HTTPValidationError,
+>(
+  cotizacionId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<
+          ReturnType<
+            typeof programaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGet
+          >
+        >,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof peticion>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions =
+    getProgramaParaLaObraApiV1CotizacionesDeHojaCotizacionIdProgramaGetQueryOptions(
+      cotizacionId,
+      options,
+    );
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey;
+
+  return query;
+}
+
 /**
  * Nace con su propio árbol y su presupuesto a costo directo, y se generan sus actividades. Si no se pueden generar, dice por qué.
  * @summary Crear la obra de una cotización aceptada

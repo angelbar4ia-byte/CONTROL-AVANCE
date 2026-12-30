@@ -45,6 +45,12 @@ def test_un_concepto_se_hace_en_sus_semanas_en_las_de_su_partida_o_en_toda_la_ob
     assert (p[muros.id].de_quien, p[obra.id].de_quien) == (DeQuien.PROPIA, DeQuien.OBRA)
 
 
+def test_en_dias_de_trabajo_una_semana_son_los_que_se_trabajan() -> None:
+    # De lunes a sábado, la semana 3 empieza después de 12 días de trabajo; el primero es el día 0.
+    assert Ventana(3, 2).en_dias(6) == (12, 12)
+    assert (Ventana(1, 1).en_dias(5), Ventana(3, 2).en_dias(7)) == ((0, 5), (14, 14))
+
+
 def test_una_partida_vacia_tiene_la_suya() -> None:
     vacia = _partida()
     assert programar([vacia], {vacia.id: Ventana(2, 3)}, 10)[vacia.id].ventana == Ventana(2, 3)

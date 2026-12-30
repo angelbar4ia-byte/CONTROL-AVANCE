@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -24,6 +25,7 @@ from obractrl.application.puertos.repositorios import (
     RepositorioClusters,
     RepositorioConfiguracion,
     RepositorioObras,
+    RepositorioProgramas,
     RepositorioPrototipos,
     UnidadDeTrabajo,
 )
@@ -39,8 +41,18 @@ from obractrl.domain.presupuesto.cotizacion_de_hoja import (
     validar_respuesta,
     vencida,
 )
-from obractrl.domain.presupuesto.hoja import ErrorDeHoja, TipoRenglon
+from obractrl.domain.presupuesto.hoja import ErrorDeHoja, Renglon, TipoRenglon
+from obractrl.domain.presupuesto.programa import (
+    DeQuien,
+    Programado,
+    Ventana,
+    programar,
+)
 from obractrl.domain.presupuesto.sobrecosto import minimo_que_rige, validar_minimo
+from obractrl.domain.programacion.calendario import (
+    SEMANA_LABORAL,
+    CalendarioLaboral,
+)
 from obractrl.domain.proyectos.reglas import Prototipo
 from obractrl.domain.shared.diccionario import Rol
 from obractrl.domain.shared.normalizacion import normalizar
@@ -204,20 +216,51 @@ class ComandoObraDeCotizacion:
     clave: str
     plantas: int | None = None
     residente_id: UUID | None = None
+    fecha_inicio: date | None = None
+    con_programa: bool = False
+    """Con las semanas que hoy tiene el programa del presupuesto."""
+    calendario: CalendarioLaboral = SEMANA_LABORAL
+    """Los días que se trabajan. Solo cuenta con programa."""
 
 
 class ObraDeCotizacion:
-    """La obra nace con árbol propio: las partidas y conceptos que aceptó el cliente, y su presupuesto a costo directo."""
+    """La obra nace con árbol propio: las partidas y conceptos que aceptó el cliente, su presupuesto a costo directo y, si se pide, las
+    semanas en que se programó cada uno."""
 
     def __init__(
-        self, *, cotizaciones: RepositorioCotizacionesDeHoja, obras: RepositorioObras, clusters: RepositorioClusters,
-        prototipos: RepositorioPrototipos, uow: UnidadDeTrabajo,
+        self, *, cotizaciones: RepositorioCotizacionesDeHoja, hojas: RepositorioHojas, obras: RepositorioObras, clusters: RepositorioClusters,
+        prototipos: RepositorioPrototipos, programas: RepositorioProgramas, uow: UnidadDeTrabajo,
     ) -> None:
         self._cotizaciones = cotizaciones
+        self._hojas = hojas
         self._obras = obras
         self._clusters = clusters
         self._prototipos = prototipos
+        self._programas = programas
         self._uow = uow
+
+    async def programa(self, cotizacion_id: UUID) -> dict[str, Any]:
+        """Con el que nacería la obra si se creara hoy. Sin programa en el presupuesto, `semanas` nula."""
+        c = await self._cotizaciones.obtener(cotizacion_id)
+        if c is None:
+            raise HojaNoEncontrada(f"No existe la cotización {cotizacion_id} o está fuera de tu alcance.")
+        return (await self._programar(c))[0]
+
+    async def _programar(self, c: dict[str, Any]) -> tuple[dict[str, Any], dict[UUID, Programado]]:
+        """La cotización no guarda semanas: son las que hoy tiene la hoja. Lo que ya se quitó de ella toma las de su partida."""
+        hoja = await self._hojas.obtener(c["hoja_id"])
+        assert hoja is not None
+        programa: dict[UUID, Programado] = {}
+        if hoja["semanas"] is not None:
+            propias = {f["id"]: Ventana(f["semana"], f["semanas"]) for f in await self._hojas.renglones(hoja["id"]) if f["semana"] is not None}
+            renglones = [Renglon(r["id"], r["parent_id"], TipoRenglon(r["tipo"]), i) for i, r in enumerate(c["renglones"])]
+            programa = programar(renglones, propias, hoja["semanas"])
+        de = Counter(programa[r["id"]].de_quien for r in c["renglones"] if programa and r["tipo"] == TipoRenglon.CONCEPTO)
+        resumen = {
+            "semanas": hoja["semanas"], "arranque": hoja["arranque"],
+            "propias": de[DeQuien.PROPIA], "de_su_partida": de[DeQuien.PARTIDA], "en_toda_la_obra": de[DeQuien.OBRA],
+        }
+        return resumen, programa
 
     async def ejecutar(self, cmd: ComandoObraDeCotizacion) -> dict[str, Any]:
         cluster = await self._clusters.obtener(cmd.cluster_id)
@@ -234,6 +277,9 @@ class ObraDeCotizacion:
                 raise CotizacionYaResuelta(f"De esta cotización ya nació la obra {c['obra_clave']}.")
             if await self._cotizaciones.existe_obra(str(prototipo.clave)):
                 raise ErrorDeHoja(f"Ya existe la obra {prototipo.clave}: usa otra clave.")
+            resumen, programa = await self._programar(c) if cmd.con_programa else (None, {})
+            if cmd.con_programa and not programa:
+                raise ErrorDeHoja("El presupuesto no tiene programa: di cuántas semanas dura la obra o créala sin él.")
             nodos = await self._nodos(c["renglones"])
             prototipo_id = await self._prototipos.crear(
                 {
@@ -242,9 +288,11 @@ class ObraDeCotizacion:
                 }
             )
             await self._cotizaciones.crear_arbol_y_presupuesto(prototipo_id, nodos, nota=f"De la cotización {c['folio']}")
+            if programa:
+                await self._crear_programa(prototipo_id, c, nodos, programa, cmd.calendario)
             obra = Obra.crear(
                 cluster_id=str(cmd.cluster_id), clave=cmd.clave, prototipo_id=str(prototipo_id),
-                residente_id=str(cmd.residente_id) if cmd.residente_id else None,
+                residente_id=str(cmd.residente_id) if cmd.residente_id else None, fecha_inicio=cmd.fecha_inicio,
             )
             obra_id = await self._obras.crear(
                 {
@@ -254,7 +302,25 @@ class ObraDeCotizacion:
             )
             await self._cotizaciones.cambiar(cmd.cotizacion_id, {"obra_id": obra_id})
             await self._uow.commit()
-        return {"obra_id": obra_id, "partidas_sin_lugar": [n["nombre"] for n in nodos if n["tipo"] == "agrupador"]}
+        return {"obra_id": obra_id, "partidas_sin_lugar": [n["nombre"] for n in nodos if n["tipo"] == "agrupador"], "programa": resumen}
+
+    async def _crear_programa(
+        self, prototipo_id: UUID, c: dict[str, Any], nodos: list[dict[str, Any]], programa: dict[UUID, Programado], calendario: CalendarioLaboral
+    ) -> None:
+        """El programa base del que se generan las actividades. Una semana son los días que se trabajan en ella, y cada actividad queda con
+        su arranque fijo: un presupuesto no dice qué va después de qué."""
+        base_id = await self._programas.crear_base(
+            {
+                "prototipo_id": prototipo_id, "nombre": f"Del presupuesto {c['nombre']}", "dias_habiles": calendario.a_lista(),
+                "profundidad_captura": "concepto",
+            }
+        )
+        items = []
+        for r, n in zip(c["renglones"], nodos, strict=True):
+            if n["tipo"] == "concepto":
+                inicio, duracion = programa[r["id"]].ventana.en_dias(len(calendario.dias_habiles))
+                items.append({"prototipo_nodo_id": n["id"], "inicio_dias": inicio, "duracion_dias": duracion, "orden": n["orden"]})
+        await self._programas.agregar_items_base(base_id, items)
 
     async def _nodos(self, renglones: list[dict[str, Any]]) -> list[dict[str, Any]]:
         conceptos = [r for r in renglones if r["tipo"] == TipoRenglon.CONCEPTO]

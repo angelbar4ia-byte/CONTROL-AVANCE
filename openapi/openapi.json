@@ -5675,6 +5675,58 @@
         }
       }
     },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/programa": {
+      "get": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Con qué programa nacería su obra",
+        "description": "Las semanas son las que hoy tiene el presupuesto, de lo que se cotizó.",
+        "operationId": "programa_para_la_obra_api_v1_cotizaciones_de_hoja__cotizacion_id__programa_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramaParaLaObraRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/obra": {
       "post": {
         "tags": [
@@ -94013,6 +94065,36 @@
               }
             ],
             "title": "Residente Id"
+          },
+          "fecha_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicio",
+            "description": "El arranque de la obra. Se puede fijar después."
+          },
+          "con_programa": {
+            "type": "boolean",
+            "title": "Con Programa",
+            "description": "Las actividades nacen con las semanas que hoy tiene el programa del presupuesto.",
+            "default": false
+          },
+          "dias_habiles": {
+            "items": {
+              "type": "integer",
+              "maximum": 7.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Dias Habiles",
+            "description": "Los días que se trabajan, de 1 (lunes) a 7 (domingo). Solo cuentan con programa."
           }
         },
         "type": "object",
@@ -94051,6 +94133,17 @@
               }
             ],
             "title": "Motivo Sin Generar"
+          },
+          "programa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramaParaLaObraRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Con el que nació, si se pidió."
           }
         },
         "type": "object",
@@ -101164,6 +101257,56 @@
         ],
         "title": "ProgramaObraRespuesta",
         "description": "§11.2 `GET /obras/{id}/programa`: el cronograma vigente y su historial."
+      },
+      "ProgramaParaLaObraRespuesta": {
+        "properties": {
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Lo que dura la obra. Nulo: el presupuesto no tiene programa."
+          },
+          "arranque": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque"
+          },
+          "propias": {
+            "type": "integer",
+            "title": "Propias",
+            "description": "Conceptos cotizados que tienen sus semanas."
+          },
+          "de_su_partida": {
+            "type": "integer",
+            "title": "De Su Partida",
+            "description": "Los que toman las de su partida."
+          },
+          "en_toda_la_obra": {
+            "type": "integer",
+            "title": "En Toda La Obra",
+            "description": "Los que nadie programó: duran toda la obra."
+          }
+        },
+        "type": "object",
+        "required": [
+          "propias",
+          "de_su_partida",
+          "en_toda_la_obra"
+        ],
+        "title": "ProgramaParaLaObraRespuesta"
       },
       "ProgramacionActividadPeticion": {
         "properties": {

@@ -50,6 +50,7 @@ from obractrl.adapters.repos.cotizaciones_de_hoja_sql import (
 )
 from obractrl.adapters.repos.hojas_de_presupuesto_sql import RepositorioHojasSQL
 from obractrl.adapters.repos.obras_sql import RepositorioObrasSQL
+from obractrl.adapters.repos.programas_sql import RepositorioProgramasSQL
 from obractrl.adapters.repos.prototipos_sql import RepositorioPrototiposSQL
 from obractrl.adapters.repos.unidad_de_trabajo import UnidadDeTrabajoSQL
 from obractrl.application.casos_uso.cotizaciones_de_hoja import (
@@ -70,6 +71,7 @@ from obractrl.domain.presupuesto.cotizacion_de_hoja import (
 )
 from obractrl.domain.presupuesto.excel_del_cliente import Dato
 from obractrl.domain.presupuesto.hoja import ErrorDeHoja
+from obractrl.domain.programacion.calendario import SEMANA_LABORAL, CalendarioLaboral
 from obractrl.domain.shared.diccionario import Rol
 
 router = APIRouter(tags=["cotizaciones-de-hoja"])
@@ -259,6 +261,19 @@ class ObraDeCotizacionPeticion(BaseModel):
     clave: str = Field(min_length=1)
     plantas: Annotated[int, Field(ge=1, le=2)] | None = None
     residente_id: UUID | None = None
+    fecha_inicio: date | None = Field(default=None, description="El arranque de la obra. Se puede fijar después.")
+    con_programa: bool = Field(default=False, description="Las actividades nacen con las semanas que hoy tiene el programa del presupuesto.")
+    dias_habiles: list[Annotated[int, Field(ge=1, le=7)]] = Field(
+        default_factory=SEMANA_LABORAL.a_lista, min_length=1, description="Los días que se trabajan, de 1 (lunes) a 7 (domingo). Solo cuentan con programa."
+    )
+
+
+class ProgramaParaLaObraRespuesta(BaseModel):
+    semanas: int | None = Field(default=None, description="Lo que dura la obra. Nulo: el presupuesto no tiene programa.")
+    arranque: date | None = None
+    propias: int = Field(description="Conceptos cotizados que tienen sus semanas.")
+    de_su_partida: int = Field(description="Los que toman las de su partida.")
+    en_toda_la_obra: int = Field(description="Los que nadie programó: duran toda la obra.")
 
 
 class ObraDeCotizacionRespuesta(BaseModel):
@@ -266,6 +281,7 @@ class ObraDeCotizacionRespuesta(BaseModel):
     partidas_sin_lugar: list[str] = Field(description="Las que no se llaman como ningún nivel ni etapa del catálogo: solo agrupan.")
     actividades_generadas: int
     motivo_sin_generar: str | None = None
+    programa: ProgramaParaLaObraRespuesta | None = Field(default=None, description="Con el que nació, si se pidió.")
 
 
 def _cotizaciones(sesion: SesionRLS) -> CotizacionesDeHoja:
@@ -277,8 +293,9 @@ def _cotizaciones(sesion: SesionRLS) -> CotizacionesDeHoja:
 
 def _obra(sesion: SesionRLS) -> ObraDeCotizacion:
     return ObraDeCotizacion(
-        cotizaciones=RepositorioCotizacionesDeHojaSQL(sesion), obras=RepositorioObrasSQL(sesion), clusters=RepositorioClustersSQL(sesion),
-        prototipos=RepositorioPrototiposSQL(sesion), uow=UnidadDeTrabajoSQL(sesion),
+        cotizaciones=RepositorioCotizacionesDeHojaSQL(sesion), hojas=RepositorioHojasSQL(sesion), obras=RepositorioObrasSQL(sesion),
+        clusters=RepositorioClustersSQL(sesion), prototipos=RepositorioPrototiposSQL(sesion), programas=RepositorioProgramasSQL(sesion),
+        uow=UnidadDeTrabajoSQL(sesion),
     )
 
 
@@ -306,6 +323,7 @@ async def _comando_de_excel(
 
 
 CotizacionesDep = Annotated[CotizacionesDeHoja, Depends(_cotizaciones)]
+ObraDep = Annotated[ObraDeCotizacion, Depends(_obra)]
 ExcelDep = Annotated[ExcelDelCliente, Depends(_excel)]
 ComandoDeExcelDep = Annotated[ComandoExcelDelCliente, Depends(_comando_de_excel)]
 _DEL_EXCEL: dict[int | str, dict[str, Any]] = {
@@ -409,14 +427,27 @@ async def responder_cotizacion_de_hoja(
         await caso_uso.responder(cotizacion_id, EstadoDeCotizacion(peticion.respuesta), usuario_id=contexto.usuario_id, nota=peticion.nota)
 
 
+@router.get(
+    "/cotizaciones-de-hoja/{cotizacion_id}/programa", response_model=ProgramaParaLaObraRespuesta,
+    summary="Con qué programa nacería su obra", dependencies=[CONSULTA], responses={404: _RESPUESTAS[404]},
+)
+async def programa_para_la_obra(cotizacion_id: UUID, caso_uso: ObraDep) -> dict[str, Any]:
+    """Las semanas son las que hoy tiene el presupuesto, de lo que se cotizó."""
+    with _errores():
+        return await caso_uso.programa(cotizacion_id)
+
+
 @router.post(
     "/cotizaciones-de-hoja/{cotizacion_id}/obra", response_model=ObraDeCotizacionRespuesta, status_code=status.HTTP_201_CREATED,
     summary="Crear la obra de una cotización aceptada", dependencies=[Depends(exigir_rol(Rol.CONTROL_OBRA)), Idempotencia], responses=_RESPUESTAS,
 )
 async def crear_obra_de_cotizacion(
-    cotizacion_id: UUID, peticion: ObraDeCotizacionPeticion, caso_uso: Annotated[ObraDeCotizacion, Depends(_obra)], preparar: PrepararObraNuevaDep
+    cotizacion_id: UUID, peticion: ObraDeCotizacionPeticion, caso_uso: ObraDep, preparar: PrepararObraNuevaDep
 ) -> ObraDeCotizacionRespuesta:
     """Nace con su propio árbol y su presupuesto a costo directo, y se generan sus actividades. Si no se pueden generar, dice por qué."""
+    calendario = CalendarioLaboral.de(peticion.dias_habiles)
     with _errores():
-        creada = await caso_uso.ejecutar(ComandoObraDeCotizacion(cotizacion_id=cotizacion_id, **peticion.model_dump()))
+        creada = await caso_uso.ejecutar(
+            ComandoObraDeCotizacion(cotizacion_id=cotizacion_id, calendario=calendario, **peticion.model_dump(exclude={"dias_habiles"}))
+        )
     return ObraDeCotizacionRespuesta(**creada, **await preparar.ejecutar(creada["obra_id"], "cotizacion"))
