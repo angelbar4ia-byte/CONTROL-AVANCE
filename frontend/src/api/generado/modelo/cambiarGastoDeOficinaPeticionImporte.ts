@@ -6,9 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Nulo: la hoja no tiene fecha de arranque.
- */
-export type ObractrlAdaptersApiV1ProgramaDeHojaPeriodoRespuestaDesde =
-  | string
-  | null;
+export type CambiarGastoDeOficinaPeticionImporte = number | string | null;

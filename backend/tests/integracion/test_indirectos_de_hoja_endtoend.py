@@ -82,10 +82,13 @@ async def test_de_los_gastos_y_la_forma_de_pago_al_precio_de_venta(base: dict[st
     assert (i["indirectos"]["central"], i["indirectos"]["pct"]) == ("18000.00", "10.0000")
 
     # Cambiar y quitar.
-    assert (await proyectos.put(f"{gastos}/{gasto}", json={**residente, "importe": "6000", "veces": "2"})).status_code == 204
+    assert (await proyectos.patch(f"{gastos}/{gasto}", json={"importe": "6000", "veces": "2"})).status_code == 204
     assert (await _indirectos(proyectos, hoja))["campo"][0]["total"] == "12000.00"
+    # Un nulo quita las veces y no toca lo demás: 2.8 meses de $6,000.
+    assert (await proyectos.patch(f"{gastos}/{gasto}", json={"veces": None, "descripcion": None})).status_code == 204
+    assert [(await _indirectos(proyectos, hoja))["campo"][0][c] for c in ("descripcion", "importe", "total")] == ["Residente de obra", "6000.00", "16800.00"]
     assert (await proyectos.delete(f"{gastos}/{gasto}")).status_code == 204
-    assert (await costos.put(f"{O}/gastos/{oficina}", json={**renta, "importe": "1800000", "cada": "anio"})).status_code == 204
+    assert (await costos.patch(f"{O}/gastos/{oficina}", json={"importe": "1800000", "cada": "anio"})).status_code == 204
     i = await _indirectos(proyectos, hoja)
     assert ([g["descripcion"] for g in i["campo"]], i["indirectos"]["pct"]) == (["Fianzas"], "6.5000")
     assert (await costos.delete(f"{O}/gastos/{oficina}")).status_code == 204
@@ -156,10 +159,10 @@ async def test_quien_captura_y_que_no_se_puede(escenario: Escenario, base: dict[
     hoja, otra = await _crear(proyectos), await _crear(proyectos)
     gasto = {"descripcion": "Velador", "importe": "2500", "cada": "semana"}
     ajeno = (await proyectos.post(f"{H}/{otra}/gastos-de-campo", json=gasto)).json()["id"]
-    for r in (await proyectos.put(f"{H}/{hoja}/gastos-de-campo/{ajeno}", json=gasto), await proyectos.delete(f"{H}/{hoja}/gastos-de-campo/{ajeno}")):
+    for r in (await proyectos.patch(f"{H}/{hoja}/gastos-de-campo/{ajeno}", json={"importe": "1"}), await proyectos.delete(f"{H}/{hoja}/gastos-de-campo/{ajeno}")):
         assert r.status_code == 404
     # Uno de campo no se edita como de la oficina central.
-    assert (await control.put(f"{O}/gastos/{ajeno}", json={"descripcion": "Renta", "importe": "1", "cada": "mes"})).status_code == 404
+    assert (await control.patch(f"{O}/gastos/{ajeno}", json={"importe": "1"})).status_code == 404
     for mal in ({"importe": "0"}, {"cada": "anio"}, {"descripcion": " "}, {"veces": "0"}):
         assert (await proyectos.post(f"{H}/{hoja}/gastos-de-campo", json={**gasto, **mal})).status_code == 422
     for mal in ({"dias_de_cobro": -1}, {"anticipo_pct": "101"}, {"estimaciones_cada": "año"}):

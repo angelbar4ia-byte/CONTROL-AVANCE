@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type CondicionesDePagoOutputTasaAnualPct = string | null;
+export type CambiarGastoDeCampoPeticionDescripcion = string | null;

@@ -6,7 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Nulo es lo mismo que sin anticipo.
- */
-export type CondicionesDePagoOutputAnticipoPct = string | null;
+export type CambiarGastoDeCampoPeticionImporte = number | string | null;

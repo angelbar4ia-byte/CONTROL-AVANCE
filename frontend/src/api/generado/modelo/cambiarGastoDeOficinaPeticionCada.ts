@@ -6,4 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type CondicionesDePagoInputTasaAnualPct = number | string | null;
+export type CambiarGastoDeOficinaPeticionCada = "mes" | "anio" | null;

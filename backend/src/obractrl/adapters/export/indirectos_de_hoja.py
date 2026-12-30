@@ -49,7 +49,6 @@ class _Tabla:
 
 def _tablas(c: dict[str, Any]) -> list[_Tabla]:
     i = c["indirectos"]
-    falta = "Falta algo"
     tablas = [
         _Tabla(
             "Gastos de la obra", (("Gasto", "texto"), ("Importe", "mxn"), ("Cada", "texto"), ("Veces", "cantidad"), ("Total", "mxn")),
@@ -69,10 +68,10 @@ def _tablas(c: dict[str, Any]) -> list[_Tabla]:
         _Tabla(
             "Indirectos", (("De", "texto"), ("Importe", "mxn"), ("Sobre el costo directo", "pct")),
             [
-                ("La obra", _o(i["campo"], falta), _o(i["campo_pct"], falta)),
-                ("La oficina central", _o(i["central"], falta), _o(i["central_pct"], falta)),
+                ("La obra", *_parte(c["campo"], i["campo"], i["campo_pct"])),
+                ("La oficina central", *_parte(c["central"], i["central"], i["central_pct"])),
             ],
-            total=("Indirectos", _o(i["importe"], falta), _o(i["pct"], falta)),
+            total=("Indirectos", *_parte(True, i["importe"], i["pct"])),
             notas=(f"Costo directo: {mxn(c['costo_directo'])}.", *_sin_precio(c), *_faltan(i["falta"])),
         ),
         _financiamiento(c),
@@ -82,8 +81,10 @@ def _tablas(c: dict[str, Any]) -> list[_Tabla]:
     return tablas
 
 
-def _o(valor: Decimal | None, si_no: str) -> Decimal | str:
-    return si_no if valor is None else valor
+def _parte(capturado: object, *valores: Decimal | None) -> tuple[Decimal | str, ...]:
+    if not capturado:
+        return ("Sin capturar",) * len(valores)
+    return tuple("Falta algo" if v is None else v for v in valores)
 
 
 def _faltan(falta: Sequence[str]) -> list[str]:

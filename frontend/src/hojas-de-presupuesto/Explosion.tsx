@@ -10,7 +10,8 @@ import { BotonDeHistorial, HistorialDeInsumo } from '@/catalogos/HistorialDeCost
 import { descargarCsv } from '@/lib/csv';
 import { ErrorBanner } from '@/lib/ErrorBanner';
 import { fmtMXN } from '@/lib/formato';
-import { CATEGORIAS, explosionACsv, fmtCantidad, porCategoria } from './reglas';
+import { BuscarInsumo, SobreLaExplosion } from './PiezasDeInsumos';
+import { buscarInsumos, CATEGORIAS, explosionACsv, fmtCantidad, porCategoria } from './reglas';
 
 export function Explosion({ hoja }: { readonly hoja: HojaRespuesta }) {
   const [texto, setTexto] = useState('');
@@ -19,9 +20,7 @@ export function Explosion({ hoja }: { readonly hoja: HojaRespuesta }) {
   if (consulta.error) return <ErrorBanner mensaje={consulta.error.message} />;
   const e = consulta.data;
   if (!e) return <div className="text-mute text-sm">Cargando…</div>;
-  const buscado = texto.trim().toLowerCase();
-  const filas = e.insumos.filter((i) => `${i.clave} ${i.descripcion ?? ''}`.toLowerCase().includes(buscado));
-  const sinCosto = e.insumos.filter((i) => i.costo == null).length;
+  const filas = buscarInsumos(e.insumos, texto);
 
   return (
     <div className="col gap-12">
@@ -35,20 +34,10 @@ export function Explosion({ hoja }: { readonly hoja: HojaRespuesta }) {
           </div>
         ))}
       </div>
-      {sinCosto > 0 && (
-        <p className="text-sm">
-          <span className="badge badge--danger">{sinCosto} sin costo</span> No suman al importe.
-        </p>
-      )}
-      {Math.abs(Number(e.diferencia)) >= 0.01 && (
-        <p className="text-sm text-mute">
-          La explosión suma {fmtMXN(e.total)} y el costo directo es {fmtMXN(e.costo_directo)}. La diferencia de {fmtMXN(e.diferencia)} viene de
-          precios capturados a mano, matrices internas que cambiaron después o redondeo.
-        </p>
-      )}
+      <SobreLaExplosion insumos={e.insumos} total={e.total} costoDirecto={e.costo_directo} diferencia={e.diferencia} />
       <div>
         <div className="filterbar">
-          <input type="search" className="input" style={{ flex: 1 }} aria-label="Buscar insumo" placeholder="Buscar por clave o descripción" value={texto} onChange={(ev) => setTexto(ev.target.value)} />
+          <BuscarInsumo texto={texto} onTexto={setTexto} />
           <button
             type="button"
             className="btn btn--sm"

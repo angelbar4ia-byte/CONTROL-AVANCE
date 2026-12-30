@@ -27,6 +27,8 @@ import type {
 
 import type {
   ArchivoDeIndirectosApiV1HojasDePresupuestoHojaIdIndirectosArchivoGetParams,
+  CambiarGastoDeCampoPeticion,
+  CambiarGastoDeOficinaPeticion,
   CondicionesDePagoPeticion,
   CostoAnualPeticion,
   CreadoRespuesta,
@@ -1220,49 +1222,49 @@ export const useAgregarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoPos
 /**
  * @summary Cambiar un gasto indirecto de la obra
  */
-export const cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut =
+export const cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch =
   (
     hojaId: string,
     gastoId: string,
-    gastoDeCampoPeticion: GastoDeCampoPeticion,
+    cambiarGastoDeCampoPeticion: CambiarGastoDeCampoPeticion,
     options?: SecondParameter<typeof peticion>,
   ) => {
     return peticion<void>(
       {
         url: `/api/v1/hojas-de-presupuesto/${hojaId}/gastos-de-campo/${gastoId}`,
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        data: gastoDeCampoPeticion,
+        data: cambiarGastoDeCampoPeticion,
       },
       options,
     );
   };
 
-export const getCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPutMutationOptions =
+export const getCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatchMutationOptions =
   <TError = void, TContext = unknown>(options?: {
     mutation?: UseMutationOptions<
       Awaited<
         ReturnType<
-          typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut
+          typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch
         >
       >,
       TError,
-      { hojaId: string; gastoId: string; data: GastoDeCampoPeticion },
+      { hojaId: string; gastoId: string; data: CambiarGastoDeCampoPeticion },
       TContext
     >;
     request?: SecondParameter<typeof peticion>;
   }): UseMutationOptions<
     Awaited<
       ReturnType<
-        typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut
+        typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch
       >
     >,
     TError,
-    { hojaId: string; gastoId: string; data: GastoDeCampoPeticion },
+    { hojaId: string; gastoId: string; data: CambiarGastoDeCampoPeticion },
     TContext
   > => {
     const mutationKey = [
-      "cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut",
+      "cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch",
     ];
     const { mutation: mutationOptions, request: requestOptions } = options
       ? options.mutation &&
@@ -1275,14 +1277,14 @@ export const getCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGas
     const mutationFn: MutationFunction<
       Awaited<
         ReturnType<
-          typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut
+          typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch
         >
       >,
-      { hojaId: string; gastoId: string; data: GastoDeCampoPeticion }
+      { hojaId: string; gastoId: string; data: CambiarGastoDeCampoPeticion }
     > = (props) => {
       const { hojaId, gastoId, data } = props ?? {};
 
-      return cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut(
+      return cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch(
         hojaId,
         gastoId,
         data,
@@ -1293,33 +1295,33 @@ export const getCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGas
     return { mutationFn, ...mutationOptions };
   };
 
-export type CambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPutMutationResult =
+export type CambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatchMutationResult =
   NonNullable<
     Awaited<
       ReturnType<
-        typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut
+        typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch
       >
     >
   >;
-export type CambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPutMutationBody =
-  GastoDeCampoPeticion;
-export type CambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPutMutationError =
+export type CambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatchMutationBody =
+  CambiarGastoDeCampoPeticion;
+export type CambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatchMutationError =
   void;
 
 /**
  * @summary Cambiar un gasto indirecto de la obra
  */
-export const useCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut =
+export const useCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch =
   <TError = void, TContext = unknown>(
     options?: {
       mutation?: UseMutationOptions<
         Awaited<
           ReturnType<
-            typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut
+            typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch
           >
         >,
         TError,
-        { hojaId: string; gastoId: string; data: GastoDeCampoPeticion },
+        { hojaId: string; gastoId: string; data: CambiarGastoDeCampoPeticion },
         TContext
       >;
       request?: SecondParameter<typeof peticion>;
@@ -1328,15 +1330,15 @@ export const useCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGas
   ): UseMutationResult<
     Awaited<
       ReturnType<
-        typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPut
+        typeof cambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatch
       >
     >,
     TError,
-    { hojaId: string; gastoId: string; data: GastoDeCampoPeticion },
+    { hojaId: string; gastoId: string; data: CambiarGastoDeCampoPeticion },
     TContext
   > => {
     const mutationOptions =
-      getCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPutMutationOptions(
+      getCambiarGastoDeCampoApiV1HojasDePresupuestoHojaIdGastosDeCampoGastoIdPatchMutationOptions(
         options,
       );
 
@@ -1699,47 +1701,47 @@ export const useAgregarGastoDeOficinaApiV1OficinaCentralGastosPost = <
 /**
  * @summary Cambiar un gasto de la oficina central
  */
-export const cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut = (
+export const cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch = (
   gastoId: string,
-  gastoDeOficinaPeticion: GastoDeOficinaPeticion,
+  cambiarGastoDeOficinaPeticion: CambiarGastoDeOficinaPeticion,
   options?: SecondParameter<typeof peticion>,
 ) => {
   return peticion<void>(
     {
       url: `/api/v1/oficina-central/gastos/${gastoId}`,
-      method: "PUT",
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      data: gastoDeOficinaPeticion,
+      data: cambiarGastoDeOficinaPeticion,
     },
     options,
   );
 };
 
-export const getCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutationOptions =
+export const getCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatchMutationOptions =
   <TError = void | HTTPValidationError, TContext = unknown>(options?: {
     mutation?: UseMutationOptions<
       Awaited<
         ReturnType<
-          typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut
+          typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch
         >
       >,
       TError,
-      { gastoId: string; data: GastoDeOficinaPeticion },
+      { gastoId: string; data: CambiarGastoDeOficinaPeticion },
       TContext
     >;
     request?: SecondParameter<typeof peticion>;
   }): UseMutationOptions<
     Awaited<
       ReturnType<
-        typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut
+        typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch
       >
     >,
     TError,
-    { gastoId: string; data: GastoDeOficinaPeticion },
+    { gastoId: string; data: CambiarGastoDeOficinaPeticion },
     TContext
   > => {
     const mutationKey = [
-      "cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut",
+      "cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch",
     ];
     const { mutation: mutationOptions, request: requestOptions } = options
       ? options.mutation &&
@@ -1752,14 +1754,14 @@ export const getCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutation
     const mutationFn: MutationFunction<
       Awaited<
         ReturnType<
-          typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut
+          typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch
         >
       >,
-      { gastoId: string; data: GastoDeOficinaPeticion }
+      { gastoId: string; data: CambiarGastoDeOficinaPeticion }
     > = (props) => {
       const { gastoId, data } = props ?? {};
 
-      return cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut(
+      return cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch(
         gastoId,
         data,
         requestOptions,
@@ -1769,23 +1771,23 @@ export const getCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutation
     return { mutationFn, ...mutationOptions };
   };
 
-export type CambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutationResult =
+export type CambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatchMutationResult =
   NonNullable<
     Awaited<
       ReturnType<
-        typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut
+        typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch
       >
     >
   >;
-export type CambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutationBody =
-  GastoDeOficinaPeticion;
-export type CambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutationError =
+export type CambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatchMutationBody =
+  CambiarGastoDeOficinaPeticion;
+export type CambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatchMutationError =
   void | HTTPValidationError;
 
 /**
  * @summary Cambiar un gasto de la oficina central
  */
-export const useCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut = <
+export const useCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch = <
   TError = void | HTTPValidationError,
   TContext = unknown,
 >(
@@ -1793,11 +1795,11 @@ export const useCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut = <
     mutation?: UseMutationOptions<
       Awaited<
         ReturnType<
-          typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut
+          typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch
         >
       >,
       TError,
-      { gastoId: string; data: GastoDeOficinaPeticion },
+      { gastoId: string; data: CambiarGastoDeOficinaPeticion },
       TContext
     >;
     request?: SecondParameter<typeof peticion>;
@@ -1805,14 +1807,16 @@ export const useCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut = <
   queryClient?: QueryClient,
 ): UseMutationResult<
   Awaited<
-    ReturnType<typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPut>
+    ReturnType<
+      typeof cambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatch
+    >
   >,
   TError,
-  { gastoId: string; data: GastoDeOficinaPeticion },
+  { gastoId: string; data: CambiarGastoDeOficinaPeticion },
   TContext
 > => {
   const mutationOptions =
-    getCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPutMutationOptions(
+    getCambiarGastoDeOficinaApiV1OficinaCentralGastosGastoIdPatchMutationOptions(
       options,
     );
 

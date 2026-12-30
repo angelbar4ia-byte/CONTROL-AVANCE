@@ -6,7 +6,4 @@
  * OpenAPI spec version: 0.1.0
  */
 
-/**
- * Del corte de una estimación a que el cliente la paga.
- */
-export type CondicionesDePagoInputDiasDeCobro = number | null;
+export type CambiarGastoDeOficinaPeticionDescripcion = string | null;

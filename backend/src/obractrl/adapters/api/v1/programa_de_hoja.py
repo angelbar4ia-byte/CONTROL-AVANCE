@@ -23,6 +23,7 @@ from obractrl.adapters.api.v1.hojas_de_presupuesto import (
     InsumoDeHojaRespuesta,
     SinDesgloseRespuesta,
     errores_de_hoja,
+    lo_que_cambia,
 )
 from obractrl.adapters.export.programa_de_hoja import (
     programa_a_pdf,
@@ -131,8 +132,7 @@ async def programa_de_hoja(hoja_id: UUID, caso_uso: ConsultarDep, cada: CadaQuer
 async def programar_hoja(hoja_id: UUID, peticion: ProgramarHojaPeticion, caso_uso: ProgramarDep) -> None:
     """No puede durar menos que un renglón ya programado."""
     with errores_de_hoja():
-        # La duración se cambia pero no se quita; la fecha, sí.
-        await caso_uso.fijar(hoja_id, {c: v for c, v in peticion.model_dump(exclude_unset=True).items() if c == "arranque" or v is not None})
+        await caso_uso.fijar(hoja_id, lo_que_cambia(peticion, "arranque"))
 
 
 @router.put(

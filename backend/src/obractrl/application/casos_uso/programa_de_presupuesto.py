@@ -135,8 +135,7 @@ class ProgramarHoja(SobreUnaHoja):
                         if filas[c.id]["semana"] is not None
                     ),
                 )
-            if cambios:
-                await self._hojas.cambiar(hoja_id, cambios)
+            await self._hojas.cambiar(hoja_id, cambios)
             await self._hojas.tocar(hoja_id)
             await self._uow.commit()
 

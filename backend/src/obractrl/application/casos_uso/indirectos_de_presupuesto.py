@@ -154,11 +154,11 @@ class EditarIndirectos(SobreUnaHoja):
             await self._uow.commit()
         return gasto_id
 
-    async def cambiar(self, hoja_id: UUID | None, gasto_id: UUID, datos: dict[str, Any]) -> None:
+    async def cambiar(self, hoja_id: UUID | None, gasto_id: UUID, cambios: dict[str, Any]) -> None:
         async with self._uow:
             await self._tocar(hoja_id)
             await self._es_de(hoja_id, gasto_id)
-            await self._hojas.cambiar_gasto(gasto_id, datos)
+            await self._hojas.cambiar_gasto(gasto_id, cambios)
             await self._uow.commit()
 
     async def quitar(self, hoja_id: UUID | None, gasto_id: UUID) -> None:
@@ -171,8 +171,7 @@ class EditarIndirectos(SobreUnaHoja):
     async def fijar_condiciones(self, hoja_id: UUID, cambios: dict[str, Any]) -> None:
         async with self._uow:
             await self._tocar(hoja_id)
-            if cambios:
-                await self._hojas.cambiar(hoja_id, cambios)
+            await self._hojas.cambiar(hoja_id, cambios)
             await self._uow.commit()
 
     async def fijar_costo_anual(self, costo: Decimal | None) -> None:

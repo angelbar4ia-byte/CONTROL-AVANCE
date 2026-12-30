@@ -9,30 +9,37 @@
 
 import { useState } from 'react';
 
-import type { ConceptoDeSobrecosto, HojaRespuesta, SobrecostoPeticion } from '@/api/generado/modelo';
+import type { ConceptoDeSobrecosto, HojaRespuesta, SobrecostoPeticion, VentaRespuesta } from '@/api/generado/modelo';
 import { fmtFecha, fmtMXN } from '@/lib/formato';
 import { Sheet } from '@/lib/Sheet';
 import { CARGOS, fmtPct, formaDeVenta, leerSobrecosto, quedaBajoElMinimo, sobreElCosto, sobrecostoDe, type FormaDeSobrecosto } from './reglas';
 
-/** El desglose tal como está guardado. */
-export function DesgloseDeVenta({ hoja }: { readonly hoja: HojaRespuesta }) {
-  const { venta } = hoja;
+/** El guardado o uno que todavía es propuesta. */
+export function DesgloseDeVenta({
+  costo,
+  venta,
+  desglose,
+}: {
+  readonly costo: string;
+  readonly venta: string;
+  readonly desglose: Pick<VentaRespuesta, 'cargos' | 'sobrecosto_pct' | 'redondeo'>;
+}) {
   return (
-    <table className="table" aria-label="Del costo directo al precio de venta">
+    <table className="table tabla-desglose" aria-label="Del costo directo al precio de venta">
       <tbody>
         <tr>
           <td>Costo directo</td>
           <td className="is-num" />
-          <td className="is-num mono">{fmtMXN(hoja.total)}</td>
+          <td className="is-num mono">{fmtMXN(costo)}</td>
         </tr>
-        {venta.cargos.length === 0 ? (
+        {desglose.cargos.length === 0 ? (
           <tr>
             <td>Sobrecosto sin desglosar</td>
-            <td className="is-num mono">{fmtPct(venta.sobrecosto_pct)}</td>
-            <td className="is-num mono">{fmtMXN(Number(hoja.total_venta) - Number(hoja.total) - Number(venta.redondeo))}</td>
+            <td className="is-num mono">{fmtPct(desglose.sobrecosto_pct)}</td>
+            <td className="is-num mono">{fmtMXN(Number(venta) - Number(costo) - Number(desglose.redondeo))}</td>
           </tr>
         ) : (
-          venta.cargos.map((c) => (
+          desglose.cargos.map((c) => (
             <tr key={c.concepto}>
               <td>
                 {CARGOS[c.concepto]}
@@ -43,20 +50,20 @@ export function DesgloseDeVenta({ hoja }: { readonly hoja: HojaRespuesta }) {
             </tr>
           ))
         )}
-        {Number(venta.redondeo) !== 0 && (
+        {Number(desglose.redondeo) !== 0 && (
           <tr>
             <td>Redondeo de los precios unitarios a centavos</td>
             <td className="is-num" />
-            <td className="is-num mono">{fmtMXN(venta.redondeo)}</td>
+            <td className="is-num mono">{fmtMXN(desglose.redondeo)}</td>
           </tr>
         )}
         <tr>
           <td>
             <strong>Precio de venta</strong>
           </td>
-          <td className="is-num mono">{fmtPct(venta.sobrecosto_pct)}</td>
+          <td className="is-num mono">{fmtPct(desglose.sobrecosto_pct)}</td>
           <td className="is-num mono">
-            <strong>{fmtMXN(hoja.total_venta)}</strong>
+            <strong>{fmtMXN(venta)}</strong>
           </td>
         </tr>
       </tbody>
@@ -84,6 +91,16 @@ export function ContraElMinimo({ hoja }: { readonly hoja: HojaRespuesta }) {
         ? `Control de obra autorizó bajar hasta ${fmtPct(venta.minimo_pct!)} (${venta.minimo_autorizado_por ?? 'sin nombre'}, ${fmtFecha(venta.minimo_autorizado_en)}). El mínimo de la organización es ${fmtPct(venta.minimo_de_la_organizacion_pct)}.`
         : `El sobrecosto mínimo es ${fmtPct(venta.minimo_de_la_organizacion_pct)}.`}
     </span>
+  );
+}
+
+/** Antes de guardar un sobrecosto que queda debajo. */
+export function AvisoDelMinimo({ autoriza }: { readonly autoriza: boolean }) {
+  return (
+    <div className="text-sm">
+      <span className="badge badge--warn">Bajo el mínimo</span>{' '}
+      {autoriza ? 'Al guardar lo autorizas para este presupuesto.' : 'Solo Control de obra puede bajar de ahí.'}
+    </div>
   );
 }
 
@@ -165,12 +182,7 @@ export function EditorDeSobrecosto({ hoja, autoriza, ocupado, error, onGuardar, 
           {!porFactor && quedaria !== null && ` En total, ${fmtPct(quedaria)} sobre el costo directo.`}
           {minimo != null && ` El mínimo es ${fmtPct(minimo)}.`}
         </p>
-        {debajo && (
-          <p className="text-sm">
-            <span className="badge badge--warn">Bajo el mínimo</span>{' '}
-            {autoriza ? 'Al guardar lo autorizas para este presupuesto.' : 'Solo Control de obra puede bajar de ahí.'}
-          </p>
-        )}
+        {debajo && <AvisoDelMinimo autoriza={autoriza} />}
         {(error ?? (typeof leido === 'string' ? leido : null)) && (
           <p className="text-sm" role="alert">
             {typeof leido === 'string' ? leido : error}

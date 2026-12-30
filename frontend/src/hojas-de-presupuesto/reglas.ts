@@ -1,6 +1,7 @@
 /** Lo que las pantallas de presupuestos a clientes muestran. Importes, numeración y precios son del servidor (`domain/presupuesto/hoja.py`). */
 
 import type {
+  Cada,
   CambioDeCotizacionRespuesta,
   CategoriaExplosion,
   ComparacionDeCotizacionesRespuesta,
@@ -11,15 +12,21 @@ import type {
   ExplosionDeHojaRespuesta,
   HojaRespuesta,
   InsumoDeHojaRespuesta,
+  PeriodoDeProgramaRespuesta,
   Razon,
   RenglonDeHojaRespuesta,
   RenglonDelClienteRespuesta,
   SobrecostoPeticion,
   TipoDeCambio,
+  VentanaRespuesta,
   VentaRespuesta,
 } from '@/api/generado/modelo';
 import type { Rol } from '@/shell/navegacion';
 import { aCsv } from '@/lib/csv';
+import { fmtFecha } from '@/lib/formato';
+
+/** Hace un cambio en la hoja y la vuelve a leer. Promete si se guardó: el error ya lo enseña la página. */
+export type Hacer = (cambio: () => Promise<unknown>, aviso?: string) => Promise<boolean>;
 
 export const puedeArmar = (rol: Rol): boolean => rol === 'proyectos' || rol === 'costos' || rol === 'control_obra';
 
@@ -167,6 +174,12 @@ export const CATEGORIAS: Record<CategoriaExplosion, string> = {
   flete: 'Fletes',
 };
 
+/** Los insumos de ese tipo que llevan el texto en su clave o en su descripción. */
+export function buscarInsumos<T extends Pick<InsumoDeHojaRespuesta, 'clave' | 'descripcion' | 'categoria'>>(insumos: readonly T[], texto: string, categoria: CategoriaExplosion | '' = ''): T[] {
+  const buscado = texto.trim().toLowerCase();
+  return insumos.filter((i) => (!categoria || i.categoria === categoria) && `${i.clave} ${i.descripcion ?? ''}`.toLowerCase().includes(buscado));
+}
+
 /** Cuánto suma cada tipo de insumo, de mayor a menor. */
 export function porCategoria(insumos: readonly InsumoDeHojaRespuesta[]): { categoria: CategoriaExplosion; importe: number }[] {
   const sumas = new Map<CategoriaExplosion, number>();
@@ -300,4 +313,69 @@ export function conQueEntra(r: RenglonDelClienteRespuesta, decisiones: Decisione
 export function estadoDeLoPedido(r: RenglonDelClienteRespuesta, decisiones: Decisiones): EstadoDeLoPedido {
   if (conQueEntra(r, decisiones) !== null) return 'ligado';
   return r.sugerencias.length > 0 && !decisiones.has(loQuePide(r)) ? 'por_revisar' : 'fuera';
+}
+
+/** Cómo se lee un campo de números con esos límites: `null` si está vacío y `undefined` si no se entiende o se sale. Acepta `$`, `%` y la coma de miles. */
+export const numeroEntre =
+  (desde: number, hasta: number, decimales = 0) =>
+  (texto: string): string | null | undefined => {
+    const limpio = texto.trim().replace(/^\$\s*|\s*%$|,/g, '');
+    if (limpio === '') return null;
+    const [, entero = '', fraccion = ''] = /^(\d*)(?:\.(\d*))?$/.exec(limpio) ?? [];
+    if (entero + fraccion === '' || fraccion.length > decimales) return undefined;
+    return Number(limpio) >= desde && Number(limpio) <= hasta ? limpio : undefined;
+  };
+
+/** Lo que el servidor deja durar a una obra. */
+export const leerSemanas = numeroEntre(1, 260);
+export const leerPesos = numeroEntre(0.01, 999_999_999_999.99, 2);
+export const leerVeces = numeroEntre(0.01, 999_999.99, 2);
+
+/** Un número guardado, como se escribe en su campo: sin ceros de relleno y con la coma de miles. */
+export const enSuCampo = (valor: string | number | null | undefined): string =>
+  valor == null ? '' : Number(valor).toLocaleString('es-MX', { maximumFractionDigits: 6 });
+
+export const CADA: Record<Cada, string> = { semana: 'Semana', catorcena: 'Catorcena', mes: 'Mes' };
+
+const DIAS: Record<Cada, number> = { semana: 7, catorcena: 14, mes: 30 };
+
+/** Dónde se pinta una barra, en porcentaje del ancho de los periodos. El último periodo puede pasar del final de la obra. */
+export function lugarDe({ semana, semanas }: VentanaRespuesta, periodos: number, cada: Cada): { left: string; width: string } {
+  const dias = periodos * DIAS[cada];
+  return { left: `${((semana - 1) * 700) / dias}%`, width: `${(semanas * 700) / dias}%` };
+}
+
+export function cuandoSeHace({ semana, semanas }: VentanaRespuesta, arranque: string | null | undefined): string {
+  const enSemanas = semanas === 1 ? `Semana ${semana}` : `Semana ${semana} a la ${semana + semanas - 1}`;
+  if (!arranque) return enSemanas;
+  const dia = (cuantos: number) => {
+    const d = new Date(`${arranque}T00:00:00`);
+    d.setDate(d.getDate() + cuantos);
+    return fmtFecha(d);
+  };
+  return `${enSemanas}, del ${dia((semana - 1) * 7)} al ${dia((semana + semanas - 1) * 7 - 1)}`;
+}
+
+export const fechasDe = (p: PeriodoDeProgramaRespuesta): string | undefined => (p.desde ? `Del ${fmtFecha(p.desde)} al ${fmtFecha(p.hasta)}` : undefined);
+
+const enCentavos = (monto: string | number): number => Math.round(Number(monto) * 100);
+
+/** Lo que se lleva sumado en cada periodo. En centavos, para no arrastrar los errores de sumar con decimales. */
+export function acumulado(montos: readonly (string | number)[]): number[] {
+  let centavos = 0;
+  return montos.map((m) => (centavos += enCentavos(m)) / 100);
+}
+
+/** De varias listas con un monto por periodo, una con lo que suman. */
+export function sumaPorPeriodo(listas: readonly (readonly string[])[]): number[] {
+  const centavos: number[] = [];
+  for (const lista of listas) lista.forEach((m, i) => (centavos[i] = (centavos[i] ?? 0) + enCentavos(m)));
+  return centavos.map((c) => c / 100);
+}
+
+/** A dos decimales, que un tercio de saco no se mide mejor; lo que no llega a uno, a cuatro. Como en el PDF. */
+export function fmtDelPeriodo(cantidad: string): string {
+  const n = Number(cantidad);
+  if (n > 0 && n < 0.00005) return fmtCantidad(cantidad);
+  return n.toLocaleString('es-MX', { maximumFractionDigits: n < 1 ? 4 : 2 });
 }

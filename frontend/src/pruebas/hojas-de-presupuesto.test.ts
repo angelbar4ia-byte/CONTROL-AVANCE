@@ -10,15 +10,20 @@ import type {
   VentaRespuesta,
 } from '@/api/generado/modelo';
 import {
+  acumulado,
+  buscarInsumos,
   comparacionACsv,
   conCualComparar,
   conQueEntra,
+  cuandoSeHace,
   destinosDe,
+  enSuCampo,
   estadoDeCotizacion,
   estadoDeLoPedido,
   explosionACsv,
   factorDe,
   fmtCantidad,
+  fmtDelPeriodo,
   fmtPct,
   formaDeVenta,
   hojaACsv,
@@ -27,14 +32,18 @@ import {
   leerCantidad,
   leerCotizacion,
   leerMinimo,
+  leerPesos,
   leerSobrecosto,
   loQuePide,
+  lugarDe,
   nombreDe,
+  numeroEntre,
   porCategoria,
   puedeArmar,
   quedaBajoElMinimo,
   sobrecostoDe,
   sobreElCosto,
+  sumaPorPeriodo,
   type FormaDeSobrecosto,
 } from '@/hojas-de-presupuesto/reglas';
 
@@ -206,6 +215,45 @@ describe('la hoja de presupuesto', () => {
     expect(leerCotizacion({ ...f, vigencia: '15', iva: '0' })).toMatchObject({ vigencia_dias: 15, iva_pct: '0' });
     for (const mala of [{ cliente: '' }, { vigencia: '0' }, { vigencia: '400' }, { iva: '101' }, { iva: '-1' }]) expect(typeof leerCotizacion({ ...f, ...mala })).toBe('string');
     expect(estadoDeCotizacion({ estado: 'enviada', vencida: true }).texto).toBe('Vencida');
+  });
+
+  it('un campo de números acepta como se escribe el dinero, y avisa de lo que se sale', () => {
+    expect(leerPesos(' $24,000.50 ')).toBe('24000.50');
+    expect(leerPesos('')).toBeNull();
+    expect(['0', '-5', '1.234', '1 000', 'mil', '.'].map(leerPesos)).toEqual(Array(6).fill(undefined));
+    expect(numeroEntre(0, 100, 2)('16.5 %')).toBe('16.5');
+    expect(numeroEntre(1, 8)('9')).toBeUndefined();
+    expect([enSuCampo('24000.5000'), enSuCampo(0), enSuCampo(null)]).toEqual(['24,000.5', '0', '']);
+  });
+
+  it('la barra ocupa sus semanas aunque el último mes pase del final de la obra', () => {
+    // Ocho semanas son 56 días de los 60 que miden dos meses.
+    const barra = lugarDe({ semana: 1, semanas: 8 }, 2, 'mes');
+    expect(barra.left).toBe('0%');
+    expect(parseFloat(barra.width)).toBeCloseTo(93.33, 2);
+    expect(lugarDe({ semana: 3, semanas: 2 }, 4, 'catorcena')).toEqual({ left: '25%', width: '25%' });
+    expect(cuandoSeHace({ semana: 3, semanas: 1 }, null)).toBe('Semana 3');
+    expect(cuandoSeHace({ semana: 3, semanas: 4 }, '2027-01-04')).toBe('Semana 3 a la 6, del 18 ene 27 al 14 feb 27');
+  });
+
+  it('suma por periodo sin arrastrar los errores de los decimales', () => {
+    expect(acumulado(['0.10', '0.20', '0.30'])).toEqual([0.1, 0.3, 0.6]);
+    expect(sumaPorPeriodo([['0.10', '1.00'], ['0.20', '2.00']])).toEqual([0.3, 3]);
+    expect(sumaPorPeriodo([])).toEqual([]);
+  });
+
+  it('una cantidad chica del periodo no se ve como cero', () => {
+    expect([fmtDelPeriodo('1234.5678'), fmtDelPeriodo('0.0333'), fmtDelPeriodo('0.000012'), fmtDelPeriodo('0')]).toEqual(['1,234.57', '0.0333', '0.000012', '0']);
+  });
+
+  it('busca un insumo por clave o descripción, y por tipo', () => {
+    const insumos = [
+      { clave: 'MAT-CEM', descripcion: 'Cemento gris', categoria: 'material' as const },
+      { clave: 'MO-OFI', descripcion: null, categoria: 'mano_obra' as const },
+    ];
+    expect(buscarInsumos(insumos, ' GRIS ').map((i) => i.clave)).toEqual(['MAT-CEM']);
+    expect(buscarInsumos(insumos, 'mo-').map((i) => i.clave)).toEqual(['MO-OFI']);
+    expect(buscarInsumos(insumos, 'm', 'mano_obra').map((i) => i.clave)).toEqual(['MO-OFI']);
   });
 
   it('Super intendente consulta y no arma', () => {

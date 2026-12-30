@@ -5,6 +5,8 @@
  * Control de avance de obra para vivienda en serie. REST + OpenAPI; los hooks de TanStack Query se autogeneran con Orval desde este esquema (§12.2).
  * OpenAPI spec version: 0.1.0
  */
-import type { Cada } from "./cada";
 
-export type CondicionesDePagoOutputEstimacionesCada = Cada | null;
+/**
+ * Cuántas semanas, meses o veces. Nulo: todo lo que dure la obra, o una vez si es por obra.
+ */
+export type CambiarGastoDeCampoPeticionVeces = number | string | null;

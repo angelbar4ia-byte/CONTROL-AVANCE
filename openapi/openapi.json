@@ -6113,12 +6113,12 @@
       }
     },
     "/api/v1/hojas-de-presupuesto/{hoja_id}/gastos-de-campo/{gasto_id}": {
-      "put": {
+      "patch": {
         "tags": [
           "indirectos-de-hoja"
         ],
         "summary": "Cambiar un gasto indirecto de la obra",
-        "operationId": "cambiar_gasto_de_campo_api_v1_hojas_de_presupuesto__hoja_id__gastos_de_campo__gasto_id__put",
+        "operationId": "cambiar_gasto_de_campo_api_v1_hojas_de_presupuesto__hoja_id__gastos_de_campo__gasto_id__patch",
         "security": [
           {
             "HTTPBearer": []
@@ -6151,7 +6151,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GastoDeCampoPeticion"
+                "$ref": "#/components/schemas/CambiarGastoDeCampoPeticion"
               }
             }
           }
@@ -6318,12 +6318,12 @@
       }
     },
     "/api/v1/oficina-central/gastos/{gasto_id}": {
-      "put": {
+      "patch": {
         "tags": [
           "indirectos-de-hoja"
         ],
         "summary": "Cambiar un gasto de la oficina central",
-        "operationId": "cambiar_gasto_de_oficina_api_v1_oficina_central_gastos__gasto_id__put",
+        "operationId": "cambiar_gasto_de_oficina_api_v1_oficina_central_gastos__gasto_id__patch",
         "security": [
           {
             "HTTPBearer": []
@@ -6346,7 +6346,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/GastoDeOficinaPeticion"
+                "$ref": "#/components/schemas/CambiarGastoDeOficinaPeticion"
               }
             }
           }
@@ -50935,6 +50935,126 @@
           "estatus"
         ],
         "title": "CambiarEstatusPeticion"
+      },
+      "CambiarGastoDeCampoPeticion": {
+        "properties": {
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "cada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "semana",
+                  "mes",
+                  "obra"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada"
+          },
+          "veces": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,6}|(?=[\\d.]{1,9}0*$)\\d{0,6}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Veces",
+            "description": "Cuántas semanas, meses o veces. Nulo: todo lo que dure la obra, o una vez si es por obra."
+          }
+        },
+        "type": "object",
+        "title": "CambiarGastoDeCampoPeticion",
+        "description": "Solo cambia lo que se manda."
+      },
+      "CambiarGastoDeOficinaPeticion": {
+        "properties": {
+          "descripcion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descripcion"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "cada": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "mes",
+                  "anio"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cada"
+          }
+        },
+        "type": "object",
+        "title": "CambiarGastoDeOficinaPeticion",
+        "description": "Solo cambia lo que se manda."
       },
       "CambiarHojaPeticion": {
         "properties": {

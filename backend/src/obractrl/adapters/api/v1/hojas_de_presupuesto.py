@@ -106,6 +106,11 @@ def errores_de_hoja() -> Iterator[None]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
+def lo_que_cambia(peticion: BaseModel, *se_quitan: str) -> dict[str, Any]:
+    """Lo que se mandó. Un nulo solo cuenta en lo que se puede quitar; en lo demás es como no mandarlo."""
+    return {c: v for c, v in peticion.model_dump(exclude_unset=True).items() if v is not None or c in se_quitan}
+
+
 class OrigenDeHojaRespuesta(BaseModel):
     presupuesto_id: UUID
     version: int

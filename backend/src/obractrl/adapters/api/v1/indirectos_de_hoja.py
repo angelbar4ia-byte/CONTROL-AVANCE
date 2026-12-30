@@ -28,6 +28,7 @@ from obractrl.adapters.api.v1.hojas_de_presupuesto import (
     CreadoRespuesta,
     Texto,
     errores_de_hoja,
+    lo_que_cambia,
 )
 from obractrl.adapters.export.indirectos_de_hoja import (
     indirectos_a_pdf,
@@ -50,21 +51,40 @@ from obractrl.domain.presupuesto.sobrecosto import (
 router = APIRouter(tags=["indirectos-de-hoja"])
 
 Pesos = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)]
+Veces = Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)]
+CadaDeCampo = Literal["semana", "mes", "obra"]
+CadaDeOficina = Literal["mes", "anio"]
+_VECES = "Cuántas semanas, meses o veces. Nulo: todo lo que dure la obra, o una vez si es por obra."
 
 
 class GastoDeCampoPeticion(BaseModel):
     descripcion: Texto
     importe: Pesos
-    cada: Literal["semana", "mes", "obra"]
-    veces: Annotated[Decimal, Field(gt=0, max_digits=8, decimal_places=2)] | None = Field(
-        default=None, description="Cuántas semanas, meses o veces. Nulo: todo lo que dure la obra, o una vez si es por obra."
-    )
+    cada: CadaDeCampo
+    veces: Veces | None = Field(default=None, description=_VECES)
+
+
+class CambiarGastoDeCampoPeticion(BaseModel):
+    """Solo cambia lo que se manda."""
+
+    descripcion: Texto | None = None
+    importe: Pesos | None = None
+    cada: CadaDeCampo | None = None
+    veces: Veces | None = Field(default=None, description=_VECES)
 
 
 class GastoDeOficinaPeticion(BaseModel):
     descripcion: Texto
     importe: Pesos
-    cada: Literal["mes", "anio"]
+    cada: CadaDeOficina
+
+
+class CambiarGastoDeOficinaPeticion(BaseModel):
+    """Solo cambia lo que se manda."""
+
+    descripcion: Texto | None = None
+    importe: Pesos | None = None
+    cada: CadaDeOficina | None = None
 
 
 class CostoAnualPeticion(BaseModel):
@@ -95,7 +115,7 @@ class GastoDeCampoRespuesta(BaseModel):
     id: UUID
     descripcion: str
     importe: Decimal
-    cada: Literal["semana", "mes", "obra"]
+    cada: CadaDeCampo
     veces: Decimal | None = Field(default=None, description="Las que alguien capturó. Nulo: lo que dure la obra.")
     veces_en_la_obra: Decimal | None = Field(default=None, description="Las que se cuentan. Nulo: falta saber cuánto dura la obra.")
     total: Decimal | None = None
@@ -105,7 +125,7 @@ class GastoDeOficinaRespuesta(BaseModel):
     id: UUID
     descripcion: str
     importe: Decimal
-    cada: Literal["mes", "anio"]
+    cada: CadaDeOficina
     al_anio: Decimal
 
 
@@ -212,13 +232,13 @@ async def agregar_gasto_de_campo(hoja_id: UUID, peticion: GastoDeCampoPeticion, 
         return CreadoRespuesta(id=await caso_uso.agregar(hoja_id, peticion.model_dump()))
 
 
-@router.put(
+@router.patch(
     "/hojas-de-presupuesto/{hoja_id}/gastos-de-campo/{gasto_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Cambiar un gasto indirecto de la obra",
     dependencies=[ARMA], responses=RESPUESTAS_DE_HOJA,
 )
-async def cambiar_gasto_de_campo(hoja_id: UUID, gasto_id: UUID, peticion: GastoDeCampoPeticion, caso_uso: EditarDep) -> None:
+async def cambiar_gasto_de_campo(hoja_id: UUID, gasto_id: UUID, peticion: CambiarGastoDeCampoPeticion, caso_uso: EditarDep) -> None:
     with errores_de_hoja():
-        await caso_uso.cambiar(hoja_id, gasto_id, peticion.model_dump())
+        await caso_uso.cambiar(hoja_id, gasto_id, lo_que_cambia(peticion, "veces"))
 
 
 @router.delete(
@@ -248,13 +268,13 @@ async def agregar_gasto_de_oficina(peticion: GastoDeOficinaPeticion, caso_uso: E
     return CreadoRespuesta(id=await caso_uso.agregar(None, {**peticion.model_dump(), "veces": None}))
 
 
-@router.put(
+@router.patch(
     "/oficina-central/gastos/{gasto_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Cambiar un gasto de la oficina central",
     dependencies=[RESUELVE], responses={404: RESPUESTAS_DE_HOJA[404]},
 )
-async def cambiar_gasto_de_oficina(gasto_id: UUID, peticion: GastoDeOficinaPeticion, caso_uso: EditarDep) -> None:
+async def cambiar_gasto_de_oficina(gasto_id: UUID, peticion: CambiarGastoDeOficinaPeticion, caso_uso: EditarDep) -> None:
     with errores_de_hoja():
-        await caso_uso.cambiar(None, gasto_id, peticion.model_dump())
+        await caso_uso.cambiar(None, gasto_id, lo_que_cambia(peticion))
 
 
 @router.delete(
