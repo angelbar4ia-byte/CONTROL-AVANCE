@@ -7,6 +7,7 @@
  */
 import type { ObraDeCotizacionPeticionPlantas } from "./obraDeCotizacionPeticionPlantas";
 import type { ObraDeCotizacionPeticionResidenteId } from "./obraDeCotizacionPeticionResidenteId";
+import type { ObraDeCotizacionPeticionFechaInicio } from "./obraDeCotizacionPeticionFechaInicio";
 
 export interface ObraDeCotizacionPeticion {
   cluster_id: string;
@@ -14,4 +15,13 @@ export interface ObraDeCotizacionPeticion {
   clave: string;
   plantas?: ObraDeCotizacionPeticionPlantas;
   residente_id?: ObraDeCotizacionPeticionResidenteId;
+  /** El arranque de la obra. Se puede fijar después. */
+  fecha_inicio?: ObraDeCotizacionPeticionFechaInicio;
+  /** Las actividades nacen con las semanas que hoy tiene el programa del presupuesto. */
+  con_programa?: boolean;
+  /**
+   * Los días que se trabajan, de 1 (lunes) a 7 (domingo). Solo cuentan con programa.
+   * @minItems 1
+   */
+  dias_habiles?: number[];
 }

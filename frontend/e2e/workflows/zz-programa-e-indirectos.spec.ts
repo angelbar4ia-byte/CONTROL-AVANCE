@@ -3,11 +3,12 @@ import type { Page } from '@playwright/test';
 import { entrarComo, expect, test } from '../infraestructura';
 
 /**
- * Cuándo se usa cada insumo y cuánto cuesta llevar y financiar la obra de un presupuesto, con dos roles.
+ * Cuándo se usa cada insumo, cuánto cuesta llevar y financiar la obra de un presupuesto, y la obra que nace con esas semanas.
  *
  *  1. Proyectos dice cuánto dura la obra y cuándo se hace un concepto: sale cuánto se necesita de su insumo en cada periodo.
  *  2. Proyectos captura lo que cuesta llevar la obra y cómo paga el cliente; Control de obra, la oficina central. Salen los dos
  *     porcentajes y se usan en el precio de venta.
+ *  3. El cliente acepta y Control de obra crea la obra: sus actividades quedan en las semanas del presupuesto.
  *
  * La oficina central es de toda la organización: se quita al final. De E2E-CGL solo se comprueba lo que no depende de su precio, que
  * cambia en `zz-catalogo-global.spec.ts`.
@@ -19,7 +20,7 @@ const capturar = async (page: Page, etiqueta: string, valor: string) => {
   await campo.press('Enter');
 };
 
-test('Presupuesto a un cliente: programa de suministros, indirectos y financiamiento', async ({ browser }) => {
+test('Presupuesto a un cliente: programa de suministros, indirectos, financiamiento y la obra con sus semanas', async ({ browser }) => {
   test.setTimeout(90_000);
   const abrir = async (rol: 'control' | 'proyectos') => {
     const page = await (await browser.newContext()).newPage();
@@ -120,4 +121,39 @@ test('Presupuesto a un cliente: programa de suministros, indirectos y financiami
   await control.reload();
   await verTab(control, 'Indirectos y financiamiento');
   await expect(control.getByLabel('Costo directo que la empresa construye al año')).toHaveValue('');
+
+  // --- 3. La obra, con las semanas del presupuesto -----------------------------------------------------
+  await verTab(proyectos, 'Programa de suministros');
+  await proyectos.getByRole('button', { name: 'Cuándo se hace' }).click();
+  await proyectos.getByLabel('Cuándo empieza la obra').fill('2031-03-03');
+  await capturar(proyectos, 'Semana en que empieza E2E-PLA', '3');
+  await capturar(proyectos, 'Semanas que dura E2E-PLA', '4');
+  await verTab(proyectos, 'Cotizaciones');
+  await proyectos.getByRole('button', { name: 'Emitir cotización' }).click();
+  const emitir = proyectos.getByRole('dialog', { name: 'Emitir cotización' });
+  await emitir.getByLabel('Cliente', { exact: true }).fill('Familia Encino');
+  await emitir.getByRole('button', { name: 'Emitir', exact: true }).click();
+  await proyectos.getByRole('button', { name: 'La aceptó' }).click();
+  await proyectos.getByRole('dialog', { name: 'El cliente la aceptó' }).getByRole('button', { name: 'Registrar' }).click();
+  await expect(proyectos.getByRole('row', { name: /^COT-/ })).toContainText('Aceptada');
+
+  await control.reload();
+  await verTab(control, 'Cotizaciones');
+  await control.getByRole('button', { name: 'Crear la obra' }).click();
+  const nueva = control.getByRole('dialog', { name: 'Crear la obra' });
+  // Lo que quedó en cantidad 0 no se cotizó.
+  await expect(nueva.getByText('Dura 8 semanas. Conceptos: 1 con sus semanas.')).toBeVisible();
+  await expect(nueva.getByLabel(/^Arranque/)).toHaveValue('2031-03-03');
+  await nueva.getByLabel('Cluster').selectOption({ index: 1 });
+  await nueva.getByLabel('Clave de la obra').fill('ENCINO 01');
+  await nueva.getByRole('button', { name: 'Crear la obra' }).click();
+  await expect(control.getByText('Obra ENCINO 01 creada con 1 actividad. Van en las semanas del presupuesto.')).toBeVisible();
+
+  await control.goto('/programas');
+  await control.getByLabel('Obra', { exact: true }).selectOption({ label: 'ENCINO 01' });
+  await control.getByRole('button', { name: /Plantilla/ }).first().click();
+  const actividad = control.getByRole('dialog');
+  // La semana 3, de lunes a sábado: 24 días de trabajo.
+  await expect(actividad.getByLabel('Inicio')).toHaveValue('2031-03-17');
+  await expect(actividad.getByLabel('Término')).toHaveValue('2031-04-14');
 });

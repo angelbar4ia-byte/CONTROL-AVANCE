@@ -43,4 +43,6 @@ export interface CotizacionDeHojaRespuesta {
   respondida_en?: CotizacionDeHojaRespuestaRespondidaEn;
   obra_id?: CotizacionDeHojaRespuestaObraId;
   obra_clave?: CotizacionDeHojaRespuestaObraClave;
+  /** Se guardó el Excel con que empezó: se puede devolver con estos precios. */
+  con_excel_del_cliente?: boolean;
 }

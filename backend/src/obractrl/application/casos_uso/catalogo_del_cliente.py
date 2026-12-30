@@ -17,6 +17,7 @@ from obractrl.application.casos_uso.hojas_de_presupuesto import (
     EditarHoja,
     unidades_del_catalogo,
 )
+from obractrl.application.puertos.excel_del_cliente import ArchivoDelCliente
 from obractrl.application.puertos.hojas_de_presupuesto import RepositorioHojas
 from obractrl.application.puertos.repositorios import RepositorioUnidades
 from obractrl.application.puertos.versiones_de_concepto import RepositorioCatalogoGlobal
@@ -74,16 +75,15 @@ class ImportarCatalogoDelCliente:
         }
 
     async def crear(
-        self, filas: Filas, elegidos: Mapping[int, UUID | None], *, archivo: str, nombre: str, cliente: str | None, usuario_id: UUID
+        self, filas: Filas, elegidos: Mapping[int, UUID | None], *, archivo: ArchivoDelCliente, nombre: str, cliente: str | None, usuario_id: UUID
     ) -> UUID:
-        """`elegidos`: por la fila de cada concepto, el nuestro; nulo, fuera de catálogo. Van todos: si falta alguno, el archivo ya es otro."""
+        """`elegidos`: por la fila de cada concepto, el nuestro; nulo, fuera de catálogo. Van todos: si falta alguno, el archivo ya es otro.
+        `archivo` se guarda para devolvérselo con precios."""
         leido = leer_catalogo(filas)
         if elegidos.keys() != {r.fila for r in leido.renglones if r.tipo is TipoRenglon.CONCEPTO}:
             raise ErrorDeHoja("El archivo ya no es el que revisaste: súbelo otra vez.")
         renglones = await self._renglones(leido, elegidos)
-        return await self._editar.crear(
-            nombre=nombre, cliente=cliente, usuario_id=usuario_id, del_cliente=(f"{archivo} (catálogo del cliente)", renglones)
-        )
+        return await self._editar.crear(nombre=nombre, cliente=cliente, usuario_id=usuario_id, del_cliente=(archivo, renglones))
 
     async def _renglones(self, leido: CatalogoDelCliente, elegidos: Mapping[int, UUID | None]) -> list[dict[str, Any]]:
         conceptos = await self._hojas.conceptos(sorted({c for c in elegidos.values() if c is not None}))
@@ -96,7 +96,9 @@ class ImportarCatalogoDelCliente:
                 "descripcion": r.descripcion, "clave_cliente": r.clave, "descripcion_cliente": r.descripcion, "unidad_cliente": r.unidad,
             }
             if r.tipo is TipoRenglon.CONCEPTO:
-                renglon |= {"unidad": unidades.propia(r.unidad) or r.unidad, "cantidad": r.cantidad or Decimal(0)}
+                renglon |= {
+                    "unidad": unidades.propia(r.unidad) or r.unidad, "cantidad": r.cantidad or Decimal(0), "fila_cliente": r.fila_del_precio,
+                }
                 if (elegido := elegidos[r.fila]) is not None:
                     concepto = conceptos.get(elegido)
                     if concepto is None:

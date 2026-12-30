@@ -4169,7 +4169,7 @@
           "hojas-de-presupuesto"
         ],
         "summary": "Crear una hoja con el catálogo que mandó un cliente",
-        "description": "Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo.",
+        "description": "Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo. El archivo se guarda: con él se le devuelve su\npropio Excel con los precios de una cotización.",
         "operationId": "crear_hoja_del_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_post",
         "requestBody": {
           "content": {
@@ -5396,6 +5396,117 @@
         }
       }
     },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/excel-del-cliente": {
+      "post": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Revisar cómo queda la cotización en el Excel del cliente",
+        "description": "En qué columnas van los precios y qué no coincide. No guarda nada.",
+        "operationId": "revisar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_revisar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcelDelClienteRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "413": {
+            "description": "El archivo pesa más de lo permitido."
+          },
+          "422": {
+            "description": "No hay archivo, no se puede leer como un catálogo o no es el de esta cotización."
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/excel-del-cliente/archivo": {
+      "post": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "El Excel del cliente con los precios de la cotización",
+        "description": "Solo cambian los precios, los importes y las sumas: su formato, sus fórmulas y sus otras hojas se quedan como están.",
+        "operationId": "descargar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_archivo_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_descargar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_archivo_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Su mismo archivo.",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+              "application/vnd.ms-excel.sheet.macroEnabled.12": {}
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "413": {
+            "description": "El archivo pesa más de lo permitido."
+          },
+          "422": {
+            "description": "No hay archivo, no se puede leer como un catálogo o no es el de esta cotización."
+          }
+        }
+      }
+    },
     "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/comparables": {
       "get": {
         "tags": [
@@ -5560,6 +5671,58 @@
           },
           "422": {
             "description": "Le falta algo a la hoja o la cotización venció."
+          }
+        }
+      }
+    },
+    "/api/v1/cotizaciones-de-hoja/{cotizacion_id}/programa": {
+      "get": {
+        "tags": [
+          "cotizaciones-de-hoja"
+        ],
+        "summary": "Con qué programa nacería su obra",
+        "description": "Las semanas son las que hoy tiene el presupuesto, de lo que se cotizó.",
+        "operationId": "programa_para_la_obra_api_v1_cotizaciones_de_hoja__cotizacion_id__programa_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cotizacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Cotizacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramaParaLaObraRespuesta"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe o está fuera de tu alcance."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -47800,6 +47963,80 @@
         ],
         "title": "Body_crear_hoja_del_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_post"
       },
+      "Body_descargar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_archivo_post": {
+        "properties": {
+          "archivo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivo",
+            "description": "Un Excel del cliente. Sin él, el que se importó."
+          },
+          "hoja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja",
+            "description": "La hoja del Excel. Sin ella, la de su catálogo."
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([A-Z]{1,3}|nueva|ninguna)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio",
+            "description": "La letra de su columna, `nueva` si se le agrega o `ninguna`. Sin él, donde lo pide su encabezado."
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([A-Z]{1,3}|nueva|ninguna)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "letra": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([A-Z]{1,3}|nueva|ninguna)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letra"
+          },
+          "nuestras_cantidades": {
+            "type": "boolean",
+            "title": "Nuestras Cantidades",
+            "description": "Cambia las suyas por las cotizadas.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Body_descargar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_archivo_post"
+      },
       "Body_revisar_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_vista_previa_post": {
         "properties": {
           "archivo": {
@@ -47826,6 +48063,80 @@
           "archivo"
         ],
         "title": "Body_revisar_catalogo_del_cliente_api_v1_hojas_de_presupuesto_importacion_vista_previa_post"
+      },
+      "Body_revisar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_post": {
+        "properties": {
+          "archivo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivo",
+            "description": "Un Excel del cliente. Sin él, el que se importó."
+          },
+          "hoja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja",
+            "description": "La hoja del Excel. Sin ella, la de su catálogo."
+          },
+          "precio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([A-Z]{1,3}|nueva|ninguna)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precio",
+            "description": "La letra de su columna, `nueva` si se le agrega o `ninguna`. Sin él, donde lo pide su encabezado."
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([A-Z]{1,3}|nueva|ninguna)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe"
+          },
+          "letra": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([A-Z]{1,3}|nueva|ninguna)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Letra"
+          },
+          "nuestras_cantidades": {
+            "type": "boolean",
+            "title": "Nuestras Cantidades",
+            "description": "Cambia las suyas por las cotizadas.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Body_revisar_excel_del_cliente_api_v1_cotizaciones_de_hoja__cotizacion_id__excel_del_cliente_post"
       },
       "Body_subir_carga_api_v1_cargas_post": {
         "properties": {
@@ -53257,6 +53568,58 @@
         ],
         "title": "CantidadDelInsumoPeticion"
       },
+      "CantidadDistintaRespuesta": {
+        "properties": {
+          "fila": {
+            "type": "integer",
+            "title": "Fila"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "suya": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Suya"
+          },
+          "cotizada": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cotizada"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fila",
+          "descripcion",
+          "suya",
+          "cotizada"
+        ],
+        "title": "CantidadDistintaRespuesta"
+      },
       "CapaDeAcabado": {
         "properties": {
           "id": {
@@ -56610,6 +56973,30 @@
           "semanas"
         ],
         "title": "ColocarRenglonPeticion"
+      },
+      "ColumnaDelExcelRespuesta": {
+        "properties": {
+          "letra": {
+            "type": "string",
+            "title": "Letra"
+          },
+          "encabezado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encabezado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "letra"
+        ],
+        "title": "ColumnaDelExcelRespuesta"
       },
       "ComparacionDeCotizacionesRespuesta": {
         "properties": {
@@ -60449,6 +60836,64 @@
         ],
         "title": "ConceptoEquivalentePeticion"
       },
+      "ConceptoFueraDelExcelRespuesta": {
+        "properties": {
+          "partida": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partida"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "unidad": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unidad"
+          },
+          "cantidad": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cantidad"
+          },
+          "importe": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Importe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "descripcion",
+          "cantidad",
+          "importe"
+        ],
+        "title": "ConceptoFueraDelExcelRespuesta"
+      },
       "ConceptoGlobalRespuesta": {
         "properties": {
           "concepto_id": {
@@ -61346,6 +61791,40 @@
           "importe_ahora"
         ],
         "title": "ConceptoSimuladoRespuesta"
+      },
+      "ConceptoSinPrecioRespuesta": {
+        "properties": {
+          "fila": {
+            "type": "integer",
+            "title": "Fila"
+          },
+          "clave": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clave"
+          },
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fila",
+          "descripcion",
+          "motivo"
+        ],
+        "title": "ConceptoSinPrecioRespuesta"
       },
       "ConceptoTomaPeticion": {
         "properties": {
@@ -64664,6 +65143,12 @@
               }
             ],
             "title": "Obra Clave"
+          },
+          "con_excel_del_cliente": {
+            "type": "boolean",
+            "title": "Con Excel Del Cliente",
+            "description": "Se guardó el Excel con que empezó: se puede devolver con estos precios.",
+            "default": false
           }
         },
         "type": "object",
@@ -76920,6 +77405,130 @@
           "cant_excedente"
         ],
         "title": "ExcedentePendiente"
+      },
+      "ExcelDelClienteRespuesta": {
+        "properties": {
+          "archivo": {
+            "type": "string",
+            "title": "Archivo"
+          },
+          "hojas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hojas"
+          },
+          "hoja": {
+            "type": "string",
+            "title": "Hoja"
+          },
+          "columnas": {
+            "items": {
+              "$ref": "#/components/schemas/ColumnaDelExcelRespuesta"
+            },
+            "type": "array",
+            "title": "Columnas",
+            "description": "En las que puede ir un precio."
+          },
+          "precio": {
+            "type": "string",
+            "title": "Precio",
+            "description": "Dónde va el precio unitario. La letra de su columna, `nueva` si se le agrega o `ninguna`."
+          },
+          "importe": {
+            "type": "string",
+            "title": "Importe",
+            "description": "La letra de su columna, `nueva` si se le agrega o `ninguna`."
+          },
+          "letra": {
+            "type": "string",
+            "title": "Letra",
+            "description": "Dónde va el precio unitario con letra. La letra de su columna, `nueva` si se le agrega o `ninguna`."
+          },
+          "conceptos": {
+            "type": "integer",
+            "title": "Conceptos",
+            "description": "Los que trae su Excel."
+          },
+          "con_precio": {
+            "type": "integer",
+            "title": "Con Precio"
+          },
+          "ya_traian": {
+            "type": "integer",
+            "title": "Ya Traian",
+            "description": "Cuántos traían otra cosa donde va el precio."
+          },
+          "sin_cantidad": {
+            "type": "integer",
+            "title": "Sin Cantidad",
+            "description": "En cuántos la dejó en blanco y va la cotizada."
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "description": "Lo que suman los importes en su Excel, sin IVA."
+          },
+          "subtotal_cotizado": {
+            "type": "string",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Subtotal Cotizado"
+          },
+          "distintas": {
+            "items": {
+              "$ref": "#/components/schemas/CantidadDistintaRespuesta"
+            },
+            "type": "array",
+            "title": "Distintas",
+            "description": "Los conceptos cuya cantidad en su Excel no es la cotizada."
+          },
+          "sin_precio": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoSinPrecioRespuesta"
+            },
+            "type": "array",
+            "title": "Sin Precio"
+          },
+          "no_estan": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptoFueraDelExcelRespuesta"
+            },
+            "type": "array",
+            "title": "No Estan",
+            "description": "Lo cotizado que no viene en su Excel."
+          },
+          "por_completar": {
+            "items": {
+              "$ref": "#/components/schemas/SumaPorCompletarRespuesta"
+            },
+            "type": "array",
+            "title": "Por Completar",
+            "description": "Los renglones de suma que nadie calcula."
+          }
+        },
+        "type": "object",
+        "required": [
+          "archivo",
+          "hojas",
+          "hoja",
+          "columnas",
+          "precio",
+          "importe",
+          "letra",
+          "conceptos",
+          "con_precio",
+          "ya_traian",
+          "sin_cantidad",
+          "total",
+          "subtotal_cotizado",
+          "distintas",
+          "sin_precio",
+          "no_estan",
+          "por_completar"
+        ],
+        "title": "ExcelDelClienteRespuesta"
       },
       "ExpedienteRespuesta": {
         "properties": {
@@ -93456,6 +94065,36 @@
               }
             ],
             "title": "Residente Id"
+          },
+          "fecha_inicio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicio",
+            "description": "El arranque de la obra. Se puede fijar después."
+          },
+          "con_programa": {
+            "type": "boolean",
+            "title": "Con Programa",
+            "description": "Las actividades nacen con las semanas que hoy tiene el programa del presupuesto.",
+            "default": false
+          },
+          "dias_habiles": {
+            "items": {
+              "type": "integer",
+              "maximum": 7.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Dias Habiles",
+            "description": "Los días que se trabajan, de 1 (lunes) a 7 (domingo). Solo cuentan con programa."
           }
         },
         "type": "object",
@@ -93494,6 +94133,17 @@
               }
             ],
             "title": "Motivo Sin Generar"
+          },
+          "programa": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramaParaLaObraRespuesta"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Con el que nació, si se pidió."
           }
         },
         "type": "object",
@@ -100607,6 +101257,56 @@
         ],
         "title": "ProgramaObraRespuesta",
         "description": "§11.2 `GET /obras/{id}/programa`: el cronograma vigente y su historial."
+      },
+      "ProgramaParaLaObraRespuesta": {
+        "properties": {
+          "semanas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semanas",
+            "description": "Lo que dura la obra. Nulo: el presupuesto no tiene programa."
+          },
+          "arranque": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arranque"
+          },
+          "propias": {
+            "type": "integer",
+            "title": "Propias",
+            "description": "Conceptos cotizados que tienen sus semanas."
+          },
+          "de_su_partida": {
+            "type": "integer",
+            "title": "De Su Partida",
+            "description": "Los que toman las de su partida."
+          },
+          "en_toda_la_obra": {
+            "type": "integer",
+            "title": "En Toda La Obra",
+            "description": "Los que nadie programó: duran toda la obra."
+          }
+        },
+        "type": "object",
+        "required": [
+          "propias",
+          "de_su_partida",
+          "en_toda_la_obra"
+        ],
+        "title": "ProgramaParaLaObraRespuesta"
       },
       "ProgramacionActividadPeticion": {
         "properties": {
@@ -111018,6 +111718,37 @@
           "contratista"
         ],
         "title": "SujetoEvaluacion"
+      },
+      "SumaPorCompletarRespuesta": {
+        "properties": {
+          "fila": {
+            "type": "integer",
+            "title": "Fila"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto"
+          },
+          "importe": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Importe",
+            "description": "Lo que sería. Nulo: no se sabe qué suma."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fila",
+          "texto"
+        ],
+        "title": "SumaPorCompletarRespuesta"
       },
       "SuministroRespuesta": {
         "properties": {

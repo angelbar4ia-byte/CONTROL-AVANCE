@@ -1598,7 +1598,8 @@ export const useRevisarCatalogoDelClienteApiV1HojasDePresupuestoImportacionVista
     return useMutation(mutationOptions, queryClient);
   };
 /**
- * Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo.
+ * Los ligados toman el precio del catálogo; los demás entran sin precio, para pedirlo. El archivo se guarda: con él se le devuelve su
+propio Excel con los precios de una cotización.
  * @summary Crear una hoja con el catálogo que mandó un cliente
  */
 export const crearHojaDelCatalogoDelClienteApiV1HojasDePresupuestoImportacionPost =

@@ -1,4 +1,4 @@
-"""Hojas de presupuesto, sus gastos indirectos y las solicitudes de precio (0225, 0234). El alcance lo ponen las políticas de RLS."""
+"""Hojas de presupuesto, sus gastos indirectos, el Excel con que empezaron y las solicitudes de precio (0225, 0234, 0235). El alcance lo ponen las políticas de RLS."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from obractrl.application.puertos.excel_del_cliente import ArchivoDelCliente
 
 __all__ = ["RepositorioHojasSQL"]
 
@@ -25,7 +27,7 @@ _DEL_CATALOGO = """
 _SOBRECOSTO = ("sobrecosto_modo", "factor", "ajusta", "pct_indirectos", "pct_financiamiento", "pct_utilidad", "pct_cargos")
 _PROGRAMA = ("semanas", "arranque", "anticipo_pct", "estimaciones_cada", "dias_de_cobro", "tasa_anual_pct")
 _COLUMNAS_HOJA = {
-    "nombre", "cliente", "notas", "archivada_en", *_SOBRECOSTO, *_PROGRAMA,
+    "nombre", "cliente", "notas", "archivada_en", "archivo_cliente_id", *_SOBRECOSTO, *_PROGRAMA,
     "minimo_autorizado_pct", "minimo_autorizado_por", "minimo_autorizado_en",
 }
 _COLUMNAS_RENGLON = {
@@ -84,7 +86,8 @@ class RepositorioHojasSQL:
         )
 
     _HOJA = f"""
-        select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivada_en, h.updated_at, h.created_at, u.nombre as creada_por,
+        select h.id, h.folio, h.nombre, h.cliente, h.notas, h.origen, h.archivo_cliente_id, h.archivada_en, h.updated_at, h.created_at,
+               u.nombre as creada_por,
                {", ".join(f"h.{c}" for c in (*_SOBRECOSTO, *_PROGRAMA))}, h.minimo_autorizado_pct, h.minimo_autorizado_en, m.nombre as minimo_autorizado_por,
                (select g.nombre from organizacion g where g.id = h.org_id) as organizacion
           from hoja_presupuesto h left join usuario u on u.id = h.creada_por left join usuario m on m.id = h.minimo_autorizado_por
@@ -109,7 +112,7 @@ class RepositorioHojasSQL:
         return await self._filas(
             f"""
             select r.id, r.hoja_id, r.parent_id, r.tipo, r.orden, r.concepto_id, r.clave, r.descripcion, r.unidad, r.cantidad,
-                   r.clave_cliente, r.descripcion_cliente, r.unidad_cliente, r.semana, r.semanas,
+                   r.clave_cliente, r.descripcion_cliente, r.unidad_cliente, r.fila_cliente, r.semana, r.semanas,
                    r.version_id, r.version_fija, propia.version, r.precio_unitario, r.precio_destajo,
                    hoy.id as catalogo_version_id, hoy.version as catalogo_version, hoy.pu as catalogo_precio,
                    case when s.estado = 'pendiente' then s.id end as solicitud_id,
@@ -149,6 +152,20 @@ class RepositorioHojasSQL:
     async def tocar(self, hoja_id: UUID) -> None:
         await self._sesion.execute(text("update hoja_presupuesto set updated_at = now() where id = :id"), {"id": str(hoja_id)})
 
+    async def guardar_archivo_del_cliente(self, archivo: ArchivoDelCliente) -> UUID:
+        [fila] = await self._filas(
+            "insert into archivo_del_cliente (org_id, nombre, hoja, contenido) values (app.current_org_id(), :nombre, :hoja, :contenido) returning id",
+            nombre=archivo.nombre, hoja=archivo.hoja, contenido=archivo.contenido,
+        )
+        return UUID(str(fila["id"]))
+
+    async def archivo_del_cliente(self, hoja_id: UUID) -> ArchivoDelCliente | None:
+        fila = await self._una(
+            "select a.nombre, a.hoja, a.contenido from hoja_presupuesto h join archivo_del_cliente a on a.id = h.archivo_cliente_id where h.id = :id",
+            id=hoja_id,
+        )
+        return None if fila is None else ArchivoDelCliente(**fila)
+
     # --- Renglones --------------------------------------------------------------------------------------------
 
     async def agregar_renglones(self, hoja_id: UUID, filas: list[dict[str, Any]]) -> None:
@@ -159,10 +176,10 @@ class RepositorioHojasSQL:
                 """
                 insert into hoja_renglon (id, org_id, hoja_id, parent_id, tipo, orden, concepto_id, clave, descripcion, unidad, cantidad,
                                           version_id, version_fija, precio_unitario, precio_destajo, clave_cliente, descripcion_cliente,
-                                          unidad_cliente, semana, semanas)
+                                          unidad_cliente, fila_cliente, semana, semanas)
                 values (:id, app.current_org_id(), :hoja_id, :parent_id, :tipo, :orden, :concepto_id, :clave, :descripcion, :unidad, :cantidad,
                         :version_id, :version_fija, :precio_unitario, :precio_destajo, :clave_cliente, :descripcion_cliente, :unidad_cliente,
-                        :semana, :semanas)
+                        :fila_cliente, :semana, :semanas)
                 """
             ),
             [
@@ -172,7 +189,7 @@ class RepositorioHojasSQL:
                         c: _valor(f.get(c))
                         for c in (
                             "parent_id", "concepto_id", "clave", "unidad", "cantidad", "version_id", "precio_unitario", "precio_destajo",
-                            "clave_cliente", "descripcion_cliente", "unidad_cliente", "semana", "semanas",
+                            "clave_cliente", "descripcion_cliente", "unidad_cliente", "fila_cliente", "semana", "semanas",
                         )
                     },
                     "id": str(f.get("id") or uuid4()),

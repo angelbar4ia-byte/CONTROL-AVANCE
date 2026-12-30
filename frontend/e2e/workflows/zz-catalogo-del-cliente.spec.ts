@@ -6,12 +6,13 @@ import { entrarComo, expect, test } from '../infraestructura';
 import { partesDelXlsx, xlsxCon } from '../soporte/xlsx';
 
 /**
- * Del Excel de un cliente al análisis de sus precios, con el rol Proyectos y sin recargar la página.
+ * Del Excel de un cliente a su mismo Excel con precios, con el rol Proyectos y sin recargar la página.
  *
  *  1. Sube su lista: lo idéntico al catálogo se liga solo, lo parecido lo decide una persona, lo que no tenemos entra fuera de catálogo y lo
  *     que no se pudo leer se dice.
  *  2. La hoja conserva el orden, las claves y las palabras del cliente.
- *  3. Baja el análisis de toda la hoja, el de un renglón y el de la versión en el catálogo global.
+ *  3. La cotiza y le devuelve su Excel: los precios van en columnas nuevas, junto a lo que él escribió.
+ *  4. Baja el análisis de toda la hoja, el de un renglón y el de la versión en el catálogo global.
  *
  * El precio de E2E-CGL cambia en `zz-catalogo-global.spec.ts` y el de E2E-HSP, en `zz-hoja-de-presupuesto.spec.ts`: aquí no se comprueban.
  */
@@ -70,7 +71,41 @@ test('Presupuesto a un cliente: su catálogo en Excel y el análisis de los prec
   await expect(page.getByRole('row', { name: '1.2 E2E-HSP' })).toContainText('Cliente: A.2 · Suministro de pérgola');
   await expect(page.getByRole('row', { name: '1.3 Fuente de cantera labrada' })).toContainText('Sin precio');
 
-  // --- 3. El análisis -----------------------------------------------------------------------------------
+  // --- 3. Su Excel con precios --------------------------------------------------------------------------
+  // Lo que no tiene precio no se cotiza con cantidad; E2E-HSP lo tiene o no según qué recorrido corrió antes.
+  for (const cual of ['Fuente de cantera labrada', 'E2E-HSP']) {
+    await page.getByLabel(`Cantidad de ${cual}`).fill('0');
+    await page.getByLabel(`Cantidad de ${cual}`).press('Enter');
+    await expect(page.getByLabel(`Cantidad de ${cual}`)).toHaveValue('0');
+  }
+  await page.getByRole('tab', { name: 'Cotizaciones' }).click();
+  await page.getByRole('button', { name: 'Emitir cotización' }).click();
+  await page.getByRole('dialog', { name: 'Emitir cotización' }).getByRole('button', { name: 'Emitir', exact: true }).click();
+  await page.getByRole('button', { name: /^En su Excel: COT-/ }).click();
+  const suyo = page.getByRole('dialog', { name: /en el Excel del cliente$/ });
+  const queda = suyo.getByRole('status', { name: 'Cómo queda su Excel' });
+  await expect(queda).toContainText('1 de 3');
+  await expect(queda).toContainText('Igual que la cotización');
+  await expect(suyo.getByRole('table', { name: 'Sin precio' })).toContainText(/Fuente de cantera labrada.*No está en la cotización/);
+  await expect(suyo.getByRole('combobox', { name: 'Precio unitario' })).toHaveValue('nueva');
+  const [lleno, respuesta] = await Promise.all([
+    page.waitForEvent('download'),
+    page.waitForResponse(/excel-del-cliente\/archivo$/),
+    suyo.getByRole('button', { name: 'Descargar su Excel' }).click(),
+  ]);
+  // En la cabecera y no en la descarga: en una máquina sin UTF-8, Chromium cambia por «download» un nombre con acentos.
+  expect(decodeURIComponent(respuesta.headers()['content-disposition']!)).toMatch(/Clínica rural - COT-\d{4}\.xlsx/);
+  const xml = partesDelXlsx(await readFile((await lleno.path())!)).get('xl/hoja.xml')!;
+  const numero = (celda: string) => Number(new RegExp(`<c r="${celda}"[^>]*><v>([\\d.]+)</v>`).exec(xml)?.[1]);
+  expect(xml).toMatch(/r="E2"[^>]*><is><t[^>]*>Precio unitario/);
+  expect(xml).toContain('Suministro de pérgola con el precio de la lista');
+  expect(numero('E4')).toBeGreaterThan(0);
+  expect(numero('F4')).toBeCloseTo(numero('E4') * 120.5, 1);
+  expect(numero('E5')).toBeNaN();
+  await suyo.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('tab', { name: 'Costo directo' }).click();
+
+  // --- 4. El análisis -----------------------------------------------------------------------------------
   await page.getByRole('button', { name: 'Análisis de precios' }).click();
   const imprimir = page.getByRole('dialog', { name: 'Análisis de precios unitarios' });
   await expect(imprimir).toContainText('2 de 3 conceptos van al final, sin análisis');

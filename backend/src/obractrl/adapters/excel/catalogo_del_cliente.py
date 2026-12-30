@@ -53,6 +53,10 @@ def leer_libro_del_cliente(contenido: bytes, hoja: str | None = None) -> LibroDe
         if hoja not in visibles:
             raise ErrorDeArchivo(f"El archivo no tiene la hoja «{hoja}».")
         return LibroDelCliente(tuple(visibles), hoja, list(_filas(visibles[hoja])))
+    except ErrorDeArchivo:
+        raise
+    except Exception as exc:  # openpyxl lee cada fila cuando se le pide, y levanta de todo si está dañada.
+        raise ErrorDeArchivo("El archivo está dañado: ábrelo en Excel, guárdalo otra vez como .xlsx y vuelve a subirlo.") from exc
     finally:
         libro.close()
 

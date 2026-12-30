@@ -55,10 +55,9 @@ import {
   SEMANA_LABORAL,
   SEMANA_NATURAL,
   descripcionDeSemana,
-  inicialDeDia,
-  nombreDeDia,
   tipoDeSemana,
 } from './calendario';
+import { DiasHabiles } from './DiasHabiles';
 import { CLAVES_COLUMNAS, COLUMNAS_FIJAS, COLUMNAS_PROGRAMA } from './columnasPrograma';
 import { TIPOS_LIGA, type TipoLiga } from './grafo';
 import { ayudaTipoDependencia, etiquetaTipoDependencia } from './reglas';
@@ -827,24 +826,7 @@ function PanelEscalas({
         >
           Laboral
         </button>
-        <span className="barra-prog__dias" role="group" aria-label="Días hábiles">
-          {SEMANA_NATURAL.map((dia) => {
-            const habil = diasHabiles.includes(dia);
-            return (
-              <button
-                key={dia}
-                type="button"
-                className={`barra-prog__dia${habil ? ' is-habil' : ''}`}
-                aria-pressed={habil}
-                aria-label={nombreDeDia(dia)}
-                title={`${nombreDeDia(dia)}: ${habil ? 'se trabaja' : 'no se trabaja'}`}
-                onClick={() => onAlternarDia(dia)}
-              >
-                {inicialDeDia(dia)}
-              </button>
-            );
-          })}
-        </span>
+        <DiasHabiles dias={diasHabiles} onAlternar={onAlternarDia} />
         <span className="cinta__nota">{descripcionDeSemana(diasHabiles)}</span>
       </Grupo>
     </>
